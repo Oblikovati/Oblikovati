@@ -14,11 +14,11 @@ use crate::{
     features::PartFeatureSlice,
 };
 use oblikovati_api::wire::{
-    CreatePrimitiveArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE, METHOD_BODY_LIST,
-    METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_FEATURES_ADD, METHOD_FEATURES_RENAME,
-    METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_CREASE_EDGES, METHOD_FREEFORM_GET_CAGE,
-    METHOD_FREEFORM_MOVE_VERTICES, METHOD_FREEFORM_SET_LEVEL, METHOD_MODEL_REFERENCE_KEYS,
-    featureargs,
+    CreatePrimitiveArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE,
+    METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_LIST, METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE,
+    METHOD_FEATURES_ADD, METHOD_FEATURES_RENAME, METHOD_FREEFORM_CONVERT_TO_NURBS,
+    METHOD_FREEFORM_CREASE_EDGES, METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_MOVE_VERTICES,
+    METHOD_FREEFORM_SET_LEVEL, METHOD_MODEL_REFERENCE_KEYS, featureargs,
 };
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
@@ -250,26 +250,120 @@ fn measure_length_integrates_a_circular_edge_exactly() {
 }
 
 #[test]
-fn measure_loop_length_sums_all_edges_and_rejects_missing_keys() {
+fn measure_loop_length_uses_canonical_incident_face_on_rectangular_box() {
+    let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "RectBoxPart");
+    let mut eval = PartEvaluationService::new();
+    append_primitive_box(&mut doc, "RectBox", [0.0, 0.0, 0.0], [4.0, 2.0, 1.0]);
+    let refs = call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let faces = collect_ref_keys(&refs["bodies"][0]["faces"]);
+    let perims: Vec<f64> = faces
+        .iter()
+        .map(|k| measure_val(&mut doc, &mut eval, "loopLength", k))
+        .collect();
+    for expected in [60.0, 100.0, 120.0] {
+        assert!(perims.iter().any(|p| (p - expected).abs() < 1.0e-6));
+    }
+    assert_edge_loop_matches_canonical_face(&mut doc, &mut eval, &refs);
+}
+
+fn assert_edge_loop_matches_canonical_face(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    refs: &Value,
+) {
+    let evaluated = eval.evaluate(doc).unwrap();
+    let (_, solid) = evaluated.evaluation().ordered_body_slots().next().unwrap();
+    let checked: usize = collect_ref_keys(&refs["bodies"][0]["edges"])
+        .into_iter()
+        .filter(|ek| check_distinct_edge_loop(doc, eval, solid, &evaluated, ek))
+        .count();
+    assert!(checked > 0, "expected distinct-perimeter adjacent faces");
+}
+
+fn check_distinct_edge_loop(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    solid: &crate::kernel::NamedSolid,
+    evaluated: &crate::eval::EvaluatedPart,
+    ek: &str,
+) -> bool {
+    let mut inc = super::wire_continuity::incident_face_keys(solid, evaluated, ek);
+    inc.sort();
+    let (f0, f1) = (
+        measure_val(doc, eval, "loopLength", &inc[0]),
+        measure_val(doc, eval, "loopLength", &inc[1]),
+    );
+    if (f0 - f1).abs() <= 1.0 {
+        return false;
+    }
+    let edge_loop = measure_val(doc, eval, "loopLength", ek);
+    assert!(
+        (edge_loop - f0).abs() < 1.0e-6,
+        "got {edge_loop}, want {f0}"
+    );
+    true
+}
+
+#[test]
+fn measure_loop_length_face_measures_only_outer_wire_excluding_inner_hole() {
+    let (mut doc, mut eval) = new_holed_plate_part();
+    let refs = call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let face_loops: Vec<f64> = collect_ref_keys(&refs["bodies"][0]["faces"])
+        .iter()
+        .map(|k| measure_val(&mut doc, &mut eval, "loopLength", k))
+        .collect();
+    assert!(
+        face_loops.iter().any(|p| (p - 160.0).abs() < 1.0e-4),
+        "expected outer-wire-only 160 mm loop (not 160+10pi) among {face_loops:?}"
+    );
+}
+
+fn new_holed_plate_part() -> (PartDocument, PartEvaluationService) {
+    let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "HoledPlate");
+    let mut sk = oblikovati_sketch::Sketch2D::default();
+    add_rect_with_center_hole(&mut sk);
+    let sk_id = doc
+        .add_sketch("PlateSketch", oblikovati_sketch::SketchPlane::xy(), sk)
+        .unwrap();
+    let profiles = doc
+        .discover_sketch_profiles(sk_id, crate::eval::default_part_policy())
+        .unwrap();
+    let holed = profiles
+        .iter()
+        .find(|p| !p.holes.is_empty())
+        .expect("holed plate profile");
+    let ext = PartFeatureDefinition::extrude_new_body(sk_id, holed.selection(), 1.0, 0.0).unwrap();
+    let _ = doc.append_feature("Plate", ext).unwrap();
+    (doc, PartEvaluationService::new())
+}
+
+fn add_rect_with_center_hole(sk: &mut oblikovati_sketch::Sketch2D) {
+    use oblikovati_sketch::SketchEntityId as Id;
+    let pts = [
+        (1, [0.0, 0.0]),
+        (2, [4.0, 0.0]),
+        (3, [4.0, 4.0]),
+        (4, [0.0, 4.0]),
+    ];
+    for (id, xy) in pts {
+        sk.add_point(Id(id), xy).unwrap();
+    }
+    for (id, a, b) in [(5, 1, 2), (6, 2, 3), (7, 3, 4), (8, 4, 1)] {
+        sk.add_line(Id(id), [Id(a), Id(b)]).unwrap();
+    }
+    sk.add_point(Id(9), [2.0, 2.0]).unwrap();
+    sk.add_circle(Id(10), Id(9), 0.5).unwrap();
+}
+
+#[test]
+fn edge_geometry_and_measure_reject_blank_and_invalid_keys() {
     let (mut doc, mut eval) = new_part_with_two_boxes();
     let refs = call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, json!({}));
     let edge_key = refs["bodies"][0]["edges"][0]["key"].as_str().unwrap();
     let face_key = refs["bodies"][0]["faces"][0]["key"].as_str().unwrap();
-    let loop_edge = call_part(
-        &mut doc,
-        &mut eval,
-        METHOD_ANALYSIS_MEASURE,
-        json!({ "bodyIndex": 0, "type": "loopLength", "keyA": edge_key }),
-    );
-    let loop_face = call_part(
-        &mut doc,
-        &mut eval,
-        METHOD_ANALYSIS_MEASURE,
-        json!({ "bodyIndex": 0, "type": "loopLength", "keyA": face_key }),
-    );
-    assert!((loop_edge["value"].as_f64().unwrap() - 80.0).abs() < 1.0e-6);
-    assert!((loop_face["value"].as_f64().unwrap() - 80.0).abs() < 1.0e-6);
     assert_measure_rejects_blank_keys(&mut doc, &mut eval, edge_key);
+    assert_measure_area_and_angle_reject_bad_keys(&mut doc, &mut eval, face_key);
+    assert_edge_geometry_rejects_bad_keys(&mut doc, &mut eval);
 }
 
 fn assert_measure_rejects_blank_keys(
@@ -278,27 +372,65 @@ fn assert_measure_rejects_blank_keys(
     edge_key: &str,
 ) {
     let cases = [
-        (
-            json!({ "bodyIndex": 0, "type": "distance", "keyA": edge_key, "keyB": "" }),
-            "keyB",
-        ),
-        (
-            json!({ "bodyIndex": 0, "type": "length", "keyA": "  " }),
-            "keyA",
-        ),
-        (
-            json!({ "bodyIndex": 0, "type": "loopLength", "keyA": "" }),
-            "keyA",
-        ),
+        ("distance", edge_key, "", "keyB"),
+        ("length", "  ", "", "keyA"),
+        ("loopLength", "", "", "keyA"),
     ];
-    for (req, expected_field) in cases {
-        let err =
-            PartFeatureSlice::dispatch_wire(doc, eval, METHOD_ANALYSIS_MEASURE, &req.to_string())
-                .unwrap_err()
-                .to_string();
-        assert!(
-            err.contains(expected_field),
-            "expected {expected_field} in {err}"
-        );
+    for (ty, key_a, key_b, expected) in cases {
+        let req = json!({ "bodyIndex": 0, "type": ty, "keyA": key_a, "keyB": key_b });
+        assert_wire_rejects(doc, eval, METHOD_ANALYSIS_MEASURE, req, expected);
     }
+}
+
+fn assert_measure_area_and_angle_reject_bad_keys(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    face_key: &str,
+) {
+    let cases = [
+        ("area", "", "", "keyA"),
+        ("area", "bad-face", "", "bad-face"),
+        ("angle", "", "", "keyA"),
+        ("angle", face_key, "", "keyA"),
+        ("angle", face_key, "bad", "bad"),
+    ];
+    for (ty, key_a, key_b, expected) in cases {
+        let req = json!({ "bodyIndex": 0, "type": ty, "keyA": key_a, "keyB": key_b });
+        assert_wire_rejects(doc, eval, METHOD_ANALYSIS_MEASURE, req, expected);
+    }
+}
+
+fn assert_edge_geometry_rejects_bad_keys(doc: &mut PartDocument, eval: &mut PartEvaluationService) {
+    let blank = json!({ "bodyIndex": 0, "edgeKey": "  ", "asNurbs": false });
+    assert_wire_rejects(doc, eval, METHOD_BODY_EDGE_GEOMETRY, blank, "edgeKey");
+    let invalid = json!({ "bodyIndex": 0, "edgeKey": "not-an-edge", "asNurbs": false });
+    assert_wire_rejects(doc, eval, METHOD_BODY_EDGE_GEOMETRY, invalid, "not-an-edge");
+}
+
+fn assert_wire_rejects(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    req: Value,
+    expected: &str,
+) {
+    let err = PartFeatureSlice::dispatch_wire(doc, eval, method, &req.to_string())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains(expected), "expected {expected:?} in {err}");
+}
+
+fn collect_ref_keys(arr: &Value) -> Vec<String> {
+    arr.as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["key"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn measure_val(doc: &mut PartDocument, eval: &mut PartEvaluationService, ty: &str, k: &str) -> f64 {
+    let req = json!({ "bodyIndex": 0, "type": ty, "keyA": k });
+    call_part(doc, eval, METHOD_ANALYSIS_MEASURE, req)["value"]
+        .as_f64()
+        .unwrap()
 }

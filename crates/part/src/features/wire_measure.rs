@@ -14,7 +14,7 @@ use crate::{
     },
     kernel::{
         NamedSolid,
-        body_queries::{EDGE_EVAL_TANGENT, hex_key, shape_distance_cm},
+        body_queries::{EDGE_EVAL_TANGENT, shape_distance_cm},
     },
 };
 use martensite_tkbrep::topods::Shape;
@@ -64,33 +64,12 @@ fn measure_area_mm2(
     evaluated: &EvaluatedPart,
     key_a: &str,
 ) -> Result<f64, DomainError> {
+    let face_key = require_measure_key(key_a, "keyA", "a non-empty face reference key")?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    if !key_a.trim().is_empty()
-        && let Ok(area_cm2) = solid.face_area_cm2(scope, guid, key_a.trim())
-    {
-        return Ok(area_cm2 * 100.0);
-    }
-    if !solid.is_surface()
-        && let Ok(key) = solid.body_reference_key(scope, guid)
-        && let Ok(props) = solid.physical_properties(scope, guid, key)
-    {
-        return Ok(props.area * 100.0);
-    }
-    sum_all_faces_area_mm2(solid, evaluated)
-}
-
-fn sum_all_faces_area_mm2(solid: &NamedSolid, ev: &EvaluatedPart) -> Result<f64, DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let keys = solid
-        .face_reference_keys(scope, guid)
+    let area_cm2 = solid
+        .face_area_cm2(scope, guid, face_key)
         .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-    let mut total_cm2 = 0.0;
-    for raw in keys {
-        total_cm2 += solid
-            .face_area_cm2(scope, guid, &hex_key(&raw))
-            .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-    }
-    Ok(total_cm2 * 100.0)
+    Ok(area_cm2 * 100.0)
 }
 
 fn require_measure_key<'a>(
@@ -173,19 +152,27 @@ fn measure_angle_deg(
     evaluated: &EvaluatedPart,
     args: &MeasureArgs,
 ) -> Result<f64, DomainError> {
+    let key_a = require_measure_key(
+        &args.key_a,
+        "keyA",
+        "a non-empty face or edge reference key",
+    )?;
     if !args.key_b.trim().is_empty() {
-        let da = resolve_entity_direction(solid, evaluated, &args.key_a, 0)?;
-        let db = resolve_entity_direction(solid, evaluated, &args.key_b, 1)?;
+        let da = resolve_entity_direction(solid, evaluated, key_a, "keyA")?;
+        let db = resolve_entity_direction(solid, evaluated, args.key_b.trim(), "keyB")?;
         return Ok(angle_between_deg(da, db));
     }
-    let inc = incident_face_keys(solid, evaluated, args.key_a.trim());
-    let (k0, k1) = if inc.len() >= 2 {
-        (&*inc[0], &*inc[1])
-    } else {
-        ("", "")
-    };
-    let d0 = resolve_entity_direction(solid, evaluated, k0, 0)?;
-    let d1 = resolve_entity_direction(solid, evaluated, k1, 1)?;
+    let inc = incident_face_keys(solid, evaluated, key_a);
+    if inc.len() < 2 {
+        return Err(wire_err(
+            METHOD_ANALYSIS_MEASURE,
+            format!(
+                "keyA {key_a:?}: expected a manifold edge with 2 incident faces, or provide keyB"
+            ),
+        ));
+    }
+    let d0 = resolve_entity_direction(solid, evaluated, &inc[0], "keyA")?;
+    let d1 = resolve_entity_direction(solid, evaluated, &inc[1], "keyA")?;
     Ok(angle_between_deg(d0, d1))
 }
 
@@ -193,15 +180,9 @@ fn resolve_entity_direction(
     primary: &NamedSolid,
     evaluated: &EvaluatedPart,
     key: &str,
-    fallback_idx: usize,
+    field: &str,
 ) -> Result<[f64; 3], DomainError> {
-    let trimmed = key.trim();
-    if trimmed.is_empty() {
-        let fk = primary
-            .face_wire_key_at(evaluated.scope(), evaluated.document_guid(), fallback_idx)
-            .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-        return try_entity_direction_on(primary, evaluated, &fk);
-    }
+    let trimmed = require_measure_key(key, field, "a non-empty face or edge reference key")?;
     try_entity_direction_on(primary, evaluated, trimmed)
         .or_else(|_| find_direction_in_other_bodies(evaluated, trimmed))
 }

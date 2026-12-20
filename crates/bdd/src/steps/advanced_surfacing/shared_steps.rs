@@ -3,7 +3,8 @@
 
 use super::shared::{
     add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
-    create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, submit_line,
+    create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
+    submit_line,
 };
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
@@ -201,21 +202,11 @@ fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
 }
 
 #[when(
-    regex = r"^I start (File(?: .+)?|Surface(?:s)?(?: .+)?|Curve(?:s)?(?: .+)?|CV(?: .+)?|Edit(?: .+)?|SubD(?: .+)?|Subdiv(?: .+)?|Mesh(?: .+)?|Freeform(?: .+)?|Align(?: .+)?|Array(?: .+)?|Attach(?: .+)?|Bend(?: .+)?|Bevel(?: .+)?|Birail(?: .+)?|Blend(?: .+)?|Bridge(?: .+)?|Canvas(?: .+)?|Center(?: .+)?|Cone(?: .+)?|Construction(?: .+)?|Corner(?: .+)?|Cube(?: .+)?|Curvature(?: .+)?|Cylinder(?: .+)?|Deform(?: .+)?|Detach(?: .+)?|Diagnostic(?: .+)?|Display(?: .+)?|Draft(?: .+)?|Duplicate(?: .+)?|Extend(?: .+)?|Extrude(?: .+)?|Fair(?: .+)?|Fillet(?: .+)?|Fit(?: .+)?|Flange(?: .+)?|Intersect(?: .+)?|Keypoint(?: .+)?|Lattice(?: .+)?|Layer(?: .+)?|Local(?: .+)?|Locator(?:s)?(?: .+)?|Measure(?: .+)?|Mirror(?: .+)?|Move(?: .+)?|Multi-Surface(?: .+)?|Network(?: .+)?|New (?:CV|Edit Point|Sketch) Curve|Check Model|Horizon|Markup|Non-Proportional(?: .+)?|Object(?: .+)?|Offset(?: .+)?|Paint(?: .+)?|Patch(?: .+)?|Path(?: .+)?|Pick(?: .+)?|Pivot(?: .+)?|Planar(?: .+)?|Planarize(?: .+)?|Plane(?: .+)?|Preferences(?: .+)?|Primitive(?:s)?(?: .+)?|Project(?: .+)?|Proportional(?: .+)?|Rail(?: .+)?|Rebuild(?: .+)?|Render(?: .+)?|Reverse(?: .+)?|Revolve(?: .+)?|Rotate(?: .+)?|Round(?: .+)?|Ruled(?: .+)?|Scale(?: .+)?|Set Planar(?: .+)?|Shell(?: .+)?|Skin(?: .+)?|Smooth(?: .+)?|Sphere(?: .+)?|Square(?: .+)?|Stitch(?: .+)?|Stretch(?: .+)?|Sweep(?: .+)?|Symmetry(?: .+)?|Taper(?: .+)?|Torus(?: .+)?|Transform(?: .+)?|Trim(?: .+)?|Tube(?: .+)?|Twist(?: .+)?|Untrim(?: .+)?|Unwrap(?: .+)?|Utilities(?: .+)?|View(?: .+)?|Windows(?: .+)?|Zebra(?: .+)?)(?: from the (?:Surface )?ribbon)?$"
+    regex = r"^I start (File(?: .+)?|Surface(?:s)?(?: .+)?|Curve(?:s)?(?: .+)?|CV(?: .+)?|Edit(?: .+)?|SubD(?: .+)?|Subdiv(?: .+)?|Mesh(?: .+)?|Freeform(?: .+)?|Align(?: .+)?|Array(?: .+)?|Attach(?: .+)?|Bend(?: .+)?|Bevel(?: .+)?|Birail(?: .+)?|Blend(?: .+)?|Bridge(?: .+)?|Canvas(?: .+)?|Center(?: .+)?|Cone(?: .+)?|Construction(?: .+)?|Corner(?: .+)?|Cube(?: .+)?|Curvature(?: .+)?|Cylinder(?: .+)?|Deform(?: .+)?|Detach(?: .+)?|Diagnostic(?: .+)?|Display(?: .+)?|Draft(?: .+)?|Duplicate(?: .+)?|Extend(?: .+)?|Extrude(?: .+)?|Fair(?: .+)?|Fillet(?: .+)?|Fit(?: .+)?|Flange(?: .+)?|Intersect(?: .+)?|Keypoint(?: .+)?|Lattice(?: .+)?|Layer(?: .+)?|Local(?: .+)?|Locator(?:s)?(?: .+)?|Measure(?: .+)?|Mirror(?: .+)?|Move(?: .+)?|Multi-Surface(?: .+)?|Network(?: .+)?|New (?:CV|Edit Point) Curve|Non-Proportional(?: .+)?|Object(?: .+)?|Offset(?: .+)?|Paint(?: .+)?|Patch(?: .+)?|Path(?: .+)?|Pick(?: .+)?|Pivot(?: .+)?|Planar(?: .+)?|Planarize(?: .+)?|Plane(?: .+)?|Preferences(?: .+)?|Primitive(?:s)?(?: .+)?|Project(?: .+)?|Proportional(?: .+)?|Rail(?: .+)?|Rebuild(?: .+)?|Render(?: .+)?|Reverse(?: .+)?|Revolve(?: .+)?|Rotate(?: .+)?|Round(?: .+)?|Ruled(?: .+)?|Scale(?: .+)?|Set Planar(?: .+)?|Shell(?: .+)?|Skin(?: .+)?|Smooth(?: .+)?|Sphere(?: .+)?|Square(?: .+)?|Stitch(?: .+)?|Stretch(?: .+)?|Sweep(?: .+)?|Symmetry(?: .+)?|Taper(?: .+)?|Torus(?: .+)?|Transform(?: .+)?|Trim(?: .+)?|Tube(?: .+)?|Twist(?: .+)?|Untrim(?: .+)?|Unwrap(?: .+)?|Utilities(?: .+)?|View(?: .+)?|Windows(?: .+)?|Zebra(?: .+)?)(?: from the (?:Surface )?ribbon)?$"
 )]
 fn when_start_tool(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);
-    let trimmed = tool.trim();
-    match trimmed {
-        "New CV Curve" => exec_cmd(world, "Surface.CvCurve"),
-        "New Edit Point Curve" => exec_cmd(world, "Surface.EditPointCurve"),
-        "New Sketch Curve" | "Check Model" | "Horizon" | "Markup" => panic!(
-            "unsupported surfacing command {trimmed:?}: expected a canonical command ID rather than routing through REPL"
-        ),
-        _ => {
-            submit_line(world, trimmed);
-        }
-    }
+    start_named_tool(world, &tool);
 }
 
 #[then("it shows these controls with these defaults:")]

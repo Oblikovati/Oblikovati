@@ -17,6 +17,7 @@ use crate::{
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::BRepAdaptorSurface,
+    brep_tools::outer_wire,
     topods::{self, Edge, Face, Shape},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -51,24 +52,62 @@ impl NamedSolid {
     }
 
     /// Integrate the exact perimeter length in centimeters of the closed edge loop
-    /// belonging to face or containing edge `entity_key`.
+    /// belonging to face (outer wire) or containing edge `entity_key` (canonical face order).
     pub(crate) fn body_loop_length_cm(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
         entity_key: &str,
     ) -> Result<f64, String> {
-        if let Ok(face) = self.resolve_face_by_wire_key(history, document, entity_key) {
-            return sum_shape_edges_length_cm(face);
+        if let Ok(face_shape) = self.resolve_face_by_wire_key(history, document, entity_key) {
+            return face_outer_loop_length_cm(face_shape);
         }
         let edge = self.resolve_edge_by_wire_key(history, document, entity_key)?;
+        if let Some(len) = self.incident_face_loop_length_cm(history, document, edge)? {
+            return Ok(len);
+        }
         let body = self.native_shape(history, document)?;
         let wires = collect_unique_shapes(body, ShapeEnum::Wire, ShapeEnum::Shape)?;
         let wire = find_wire_containing_edge(&wires, edge)?.ok_or_else(|| {
             format!("keyA {entity_key:?}: edge does not belong to a wire loop on body")
         })?;
-        sum_shape_edges_length_cm(wire)
+        sum_wire_edges_length_cm(wire, None)
     }
+
+    fn incident_face_loop_length_cm(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edge: &Shape,
+    ) -> Result<Option<f64>, String> {
+        let mut keys = self.face_reference_keys(history, document)?;
+        keys.sort_by_key(|k| super::hex_key(k));
+        for key in keys {
+            let face_shape = self.native_face(history, document, &key)?;
+            if let Some(len) = face_loop_length_for_edge(face_shape, edge)? {
+                return Ok(Some(len));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn face_outer_loop_length_cm(face_shape: &Shape) -> Result<f64, String> {
+    let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+    let wire = outer_wire(&face).map_err(|cause| cause.to_string())?;
+    sum_wire_edges_length_cm(wire.as_ref(), Some(&face))
+}
+
+fn face_loop_length_for_edge(
+    face_shape: &Shape,
+    target_edge: &Shape,
+) -> Result<Option<f64>, String> {
+    let wires = collect_unique_shapes(face_shape, ShapeEnum::Wire, ShapeEnum::Shape)?;
+    let Some(wire) = find_wire_containing_edge(&wires, target_edge)? else {
+        return Ok(None);
+    };
+    let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+    sum_wire_edges_length_cm(wire, Some(&face)).map(Some)
 }
 
 fn find_wire_containing_edge<'a>(
@@ -84,16 +123,28 @@ fn find_wire_containing_edge<'a>(
     Ok(None)
 }
 
-fn sum_shape_edges_length_cm(container: &Shape) -> Result<f64, String> {
-    let edges = collect_unique_shapes(container, ShapeEnum::Edge, ShapeEnum::Shape)?;
+fn sum_wire_edges_length_cm(wire: &Shape, face: Option<&Face>) -> Result<f64, String> {
+    let edges = collect_unique_shapes(wire, ShapeEnum::Edge, ShapeEnum::Shape)?;
     let mut total_cm = 0.0;
     for edge_shape in &edges {
-        let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
-        if !BRepTool::degenerated(&edge).unwrap_or(false) {
+        if is_measurable_loop_edge(edge_shape, face)? {
             total_cm += crate::kernel::prism::named::analytic_edge_length(edge_shape)?;
         }
     }
     Ok(total_cm)
+}
+
+fn is_measurable_loop_edge(edge_shape: &Shape, face: Option<&Face>) -> Result<bool, String> {
+    let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+    if BRepTool::degenerated(&edge).unwrap_or(false) {
+        return Ok(false);
+    }
+    if let Some(f) = face
+        && BRepTool::is_closed_on_face(&edge, f).unwrap_or(false)
+    {
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 fn match_incident_face(

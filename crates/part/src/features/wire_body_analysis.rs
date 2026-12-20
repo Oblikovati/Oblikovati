@@ -68,30 +68,27 @@ fn handle_edge_geometry(
     let evaluated = eval.evaluate(doc)?;
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let solid = resolve_body(&evaluated, args.body_index, body_key)?;
-    let edge_key = resolve_or_first_edge(solid, &evaluated, &args.edge_key, "edgeKey")?;
+    let edge_key = require_edge_key(&args.edge_key)?;
     let out = solid
         .body_edge_geometry(
             evaluated.scope(),
             evaluated.document_guid(),
-            &edge_key,
+            edge_key,
             args.as_nurbs,
         )
         .map_err(|e| wire_err(METHOD_BODY_EDGE_GEOMETRY, e))?;
     encode_json(&to_wire_edge_geometry(&out))
 }
 
-pub(super) fn resolve_or_first_edge(
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    explicit: &str,
-    subject: &str,
-) -> Result<String, DomainError> {
-    if !explicit.trim().is_empty() {
-        return Ok(explicit.trim().to_owned());
+fn require_edge_key(raw: &str) -> Result<&str, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(wire_err(
+            METHOD_BODY_EDGE_GEOMETRY,
+            format!("edgeKey {raw:?}: expected a non-empty edge reference key"),
+        ));
     }
-    solid
-        .edge_wire_key_at(evaluated.scope(), evaluated.document_guid(), 0)
-        .map_err(|e| wire_err(subject, e))
+    Ok(trimmed)
 }
 
 fn handle_calculate_strokes(
