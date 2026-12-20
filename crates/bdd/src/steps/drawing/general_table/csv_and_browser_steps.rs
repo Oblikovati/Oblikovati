@@ -3,8 +3,9 @@
 
 use super::{
     SORT_TABLE_DIALOG, TABLE_ANCHOR_MM, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
-    click_dialog_button, click_sheet_mm_for_table, right_click_browser_table_entry,
-    settled_table_count, staged_csv_path, start_general_table_ribbon, table_count,
+    accept_table_create_dialog, click_dialog_button, click_sheet_mm_for_table,
+    right_click_browser_table_entry, settled_table_count, staged_csv_path,
+    start_general_table_ribbon, table_count,
 };
 use crate::{
     steps::drawing::{
@@ -159,8 +160,10 @@ fn empty_counts_replaced(world: &mut BddWorld) {
 
 #[when("I accept the dialog and click a location on the sheet")]
 pub(super) fn accept_dialog_and_place(world: &mut BddWorld) {
-    click_dialog_button(world, "OK");
+    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
+    accept_table_create_dialog(world);
     click_sheet_mm_for_table(world, TABLE_ANCHOR_MM);
+    assert!(table_count(world) >= 1, "expected table placed on sheet");
 }
 
 #[then("a table appears with headings Item and Length and rows A, 10 and B, 20")]

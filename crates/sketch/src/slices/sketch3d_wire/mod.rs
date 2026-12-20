@@ -9,6 +9,7 @@ mod entities_curves;
 mod host_context;
 mod lifecycle;
 mod paths;
+mod silhouette;
 mod surface_curves;
 mod transform;
 

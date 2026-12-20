@@ -4,10 +4,46 @@
 use super::{DesktopRuntime, RuntimeUpdater};
 use oblikovati_api::types::PROJECT_FILE_EXTENSION;
 use oblikovati_command_core::InteractiveTool;
-use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine, SoftwareUpdateSnapshot};
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{
+    BrowserFeatureRow, GuiAccessibleWidget, GuiFrameEngine, SoftwareUpdateSnapshot,
+};
 use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 use std::path::{Path, PathBuf};
+
+#[derive(Default)]
+pub(super) struct RuntimeFlags {
+    pub(super) last_scene_stamp: Option<(DocumentId, u64)>,
+    pub(super) scene_dirty: bool,
+    pub(super) camera_dirty: bool,
+    pub(super) pending_events: Vec<ViewportEvent>,
+    pub(super) normal_debug: bool,
+    pub(super) mesh_colors: (bool, bool),
+    pub(super) want_text_input: bool,
+    pub(super) popup_open: bool,
+    pub(super) frames_rendered: u64,
+    pub(super) exit_requested: bool,
+    pub(super) auto_update_check: bool,
+    pub(super) startup_update_checked: bool,
+    pub(super) sketch3d_selector_explicit: bool,
+    pub(super) last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    pub(super) accessible_widgets: Vec<GuiAccessibleWidget>,
+}
+
+impl RuntimeFlags {
+    pub(super) fn new() -> Self {
+        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+            .map(|v| v != "1")
+            .unwrap_or(true);
+        Self {
+            scene_dirty: true,
+            camera_dirty: true,
+            auto_update_check,
+            ..Self::default()
+        }
+    }
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Borrow the active [`Workspace`].
@@ -117,7 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert_eq!(rt.frames_rendered(), 0);
     /// ```
     pub fn frames_rendered(&self) -> u64 {
-        self.frames_rendered
+        self.flags.frames_rendered
     }
 
     /// Return `true` when window close or exit has been requested.
@@ -127,7 +163,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.exit_requested());
     /// ```
     pub fn exit_requested(&self) -> bool {
-        self.exit_requested
+        self.flags.exit_requested
     }
 
     /// Mark the runtime for clean shutdown on the next loop iteration.
@@ -137,7 +173,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.request_exit();
     /// ```
     pub fn request_exit(&mut self) {
-        self.exit_requested = true;
+        self.flags.exit_requested = true;
     }
 
     /// Return whether automatic startup software-update checks are enabled.
@@ -147,7 +183,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.auto_update_check();
     /// ```
     pub fn auto_update_check(&self) -> bool {
-        self.auto_update_check
+        self.flags.auto_update_check
     }
 
     /// Enable or disable automatic startup software-update checks.
@@ -157,7 +193,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_auto_update_check(false);
     /// ```
     pub fn set_auto_update_check(&mut self, enabled: bool) {
-        self.auto_update_check = enabled;
+        self.flags.auto_update_check = enabled;
     }
 
     /// Return whether surface-normal diagnostic shading is enabled.
@@ -167,7 +203,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.normal_debug());
     /// ```
     pub fn normal_debug(&self) -> bool {
-        self.normal_debug
+        self.flags.normal_debug
     }
 
     /// Return the `(face_colors, edge_colors)` mesh diagnostic flags.
@@ -177,7 +213,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.mesh_colors();
     /// ```
     pub fn mesh_colors(&self) -> (bool, bool) {
-        self.mesh_colors
+        self.flags.mesh_colors
     }
 
     /// Take and clear the scene-dirty flag indicating a GPU scene upload is required.
@@ -187,7 +223,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_scene_dirty();
     /// ```
     pub fn take_scene_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.scene_dirty)
+        std::mem::take(&mut self.flags.scene_dirty)
     }
 
     /// Return `true` when a pending workspace camera update has not yet been uploaded to the GPU.
@@ -198,7 +234,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(rt.camera_dirty());
     /// ```
     pub fn camera_dirty(&self) -> bool {
-        self.camera_dirty
+        self.flags.camera_dirty
     }
 
     /// Take and clear the camera-dirty flag indicating a GPU camera upload is required.
@@ -208,7 +244,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_camera_dirty();
     /// ```
     pub fn take_camera_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.camera_dirty)
+        std::mem::take(&mut self.flags.camera_dirty)
     }
 
     /// Stage a live [`ViewportCamera`] pose back into the active workspace document so saves persist it.
@@ -220,7 +256,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.sync_viewport_camera(oblikovati_viewport::ViewportCamera::default().isometric());
     /// ```
     pub fn sync_viewport_camera(&mut self, camera: ViewportCamera) {
-        if self.camera_dirty || camera == self.current_camera {
+        if self.flags.camera_dirty || camera == self.current_camera {
             return;
         }
         let state = super::scene_upload::camera_state_from_viewport(&camera);
@@ -260,8 +296,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         extent: [u32; 2],
     ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
-        if !self.accessible_widgets.is_empty() {
-            return super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets);
+        if !self.flags.accessible_widgets.is_empty() {
+            return super::accessibility_ui::collect_gui_widgets_ui_nodes(
+                &self.flags.accessible_widgets,
+            );
         }
         super::accessibility_legacy::collect_runtime_fallback_nodes(
             &self.shell,
@@ -316,10 +354,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
     /// ```
     pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
-        if !self.auto_update_check || self.startup_update_checked {
+        if !self.flags.auto_update_check || self.flags.startup_update_checked {
             return false;
         }
-        self.startup_update_checked = true;
+        self.flags.startup_update_checked = true;
         self.updater.spawn_background_check();
         true
     }
@@ -366,7 +404,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
     /// ```
     pub fn push_viewport_event(&mut self, event: ViewportEvent) {
-        self.pending_events.push(event);
+        self.flags.pending_events.push(event);
     }
 }
 

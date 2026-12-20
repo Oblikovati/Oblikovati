@@ -13,8 +13,7 @@ use oblikovati_api::{
     wire::{AddSketch3DEntityArgs, AddSketch3DSurfaceCurveArgs},
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadAxis};
-use oblikovati_viewport::ViewportModifiers;
+use oblikovati_gui::Sketch3DPanelKind;
 use std::collections::BTreeMap;
 
 pub(super) struct Sketch3DPicks<'a> {
@@ -278,33 +277,49 @@ fn build_silhouette_args(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DSurfaceCurveArgs, String> {
     let faces = required_selector_refs(picks, "faces", "Silhouette Curve")?;
-    let view_dir = silhouette_direction_from_picks(picks)?;
+    let (view_dir, work_refs) = silhouette_direction_from_picks(picks)?;
     Ok(AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "silhouette".into(),
         face_refs: Some(faces),
-        view_dir: Some(view_dir.to_vec()),
+        work_refs,
+        view_dir,
         ..Default::default()
     })
 }
 
-fn silhouette_direction_from_picks(picks: &Sketch3DPicks<'_>) -> Result<[f64; 3], String> {
-    let Some((pt, raw)) = picks.for_selector("direction").last() else {
+type SilhouetteDirectionArgs = (Option<Vec<f64>>, Option<Vec<String>>);
+
+fn silhouette_direction_from_picks(
+    picks: &Sketch3DPicks<'_>,
+) -> Result<SilhouetteDirectionArgs, String> {
+    let Some((_, raw)) = picks.for_selector("direction").last() else {
         return Err(
             "Silhouette Curve: selector \"direction\" is empty (expected >= 1 direction pick)"
                 .into(),
         );
     };
-    if let Some(dir) = named_direction_vec(raw) {
-        return Ok(dir);
+    let trimmed = raw.trim();
+    if let Some(dir) = named_direction_vec(trimmed) {
+        return Ok((Some(dir.to_vec()), None));
     }
-    let len_sq = pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2];
-    if pt.iter().all(|v| v.is_finite()) && len_sq > 1e-12 {
-        return Ok(*pt);
+    if trimmed.is_empty() || is_point_only_ref(trimmed) {
+        return Err(format!(
+            "Silhouette Curve direction: invalid pick {raw:?} (expected axis, plane, planar face, edge, or line ref)"
+        ));
     }
-    Err(format!(
-        "Silhouette Curve direction: unrecognized pick {raw:?} (expected x|y|z, origin/axis/<x|y|z>, xy|xz|yz, or a nonzero vector)"
-    ))
+    Ok((None, Some(vec![trimmed.to_owned()])))
+}
+
+fn is_point_only_ref(raw: &str) -> bool {
+    let lower = raw.to_ascii_lowercase();
+    lower.starts_with("vertex:")
+        || lower.starts_with("vertex/")
+        || lower.starts_with("pt:")
+        || lower.starts_with("point:")
+        || lower.starts_with("point/")
+        || lower.starts_with("origin/point/")
+        || lower == "center point"
 }
 
 fn named_direction_vec(raw: &str) -> Option<[f64; 3]> {
@@ -363,7 +378,7 @@ fn project_surface_request(
         face_refs: Some(vec![face.to_owned()]),
         source_entity_id,
         projection_type: mode.into(),
-        project_direction: (mode == "alongVector").then(|| vec![0.0, 0.0, -1.0]),
+        project_direction: None,
         wrap_plane_ref: if mode == "wrap" {
             face.to_owned()
         } else {
@@ -425,27 +440,6 @@ pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
         .trim_start_matches("occ:")
         .parse::<u64>()
         .map_err(|_| format!("3D sketch entity: expected numeric id, got {trimmed:?}"))
-}
-
-pub(super) fn pos_f64<T: Into<f64> + Copy>(p: [T; 2]) -> [f64; 2] {
-    [p[0].into(), p[1].into()]
-}
-
-pub(super) fn in_central_3d_viewport(pos: [f64; 2]) -> bool {
-    (260.0..=980.0).contains(&pos[0]) && (120.0..=740.0).contains(&pos[1])
-}
-
-pub(super) fn screen_to_world_3d(pos: [f64; 2]) -> [f64; 3] {
-    [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0]
-}
-
-pub(super) fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {
-    match (mods.control, mods.alt) {
-        (true, true) => Sketch3DTriadAxis::Xy,
-        (true, false) => Sketch3DTriadAxis::Z,
-        (false, true) => Sketch3DTriadAxis::Y,
-        (false, false) => Sketch3DTriadAxis::X,
-    }
 }
 
 #[derive(Clone, Debug)]

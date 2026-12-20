@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Static command metadata table for all 17 3D Sketch vertical command slices (#4303).
+
+use super::sketch3d_slice::Sketch3DCommandKind;
+
+#[derive(Clone, Copy)]
+pub(super) struct Sketch3DMeta {
+    pub(super) id: &'static str,
+    pub(super) label: &'static str,
+    pub(super) alias: &'static str,
+    pub(super) keywords: &'static [&'static str],
+    pub(super) prompt: &'static str,
+    pub(super) syntax: &'static str,
+    pub(super) min_points: usize,
+    pub(super) auto_commit_points: Option<usize>,
+    pub(super) wire_method: &'static str,
+}
+
+const fn entry(
+    identity: (&'static str, &'static str, &'static str),
+    keywords: &'static [&'static str],
+    prompt: &'static str,
+    syntax: &'static str,
+    points: (usize, Option<usize>),
+    wire_method: &'static str,
+) -> Sketch3DMeta {
+    Sketch3DMeta {
+        id: identity.0,
+        label: identity.1,
+        alias: identity.2,
+        keywords,
+        prompt,
+        syntax,
+        min_points: points.0,
+        auto_commit_points: points.1,
+        wire_method,
+    }
+}
+
+const SKETCH3D_META: &[Sketch3DMeta] = &[
+    entry(
+        ("Sketch3D.Line", "3D Line", "LINE3D"),
+        &["LINE3D"],
+        "Pick start and end points for 3D line",
+        "LINE3D <x,y,z> <x,y,z>",
+        (2, Some(2)),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.Arc", "3D Arc", "ARC3D"),
+        &["ARC3D"],
+        "Pick center, start, and end points for 3D arc",
+        "ARC3D <x,y,z> <x,y,z> <x,y,z>",
+        (3, Some(3)),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.Circle", "3D Circle", "CIRCLE3D"),
+        &["CIRCLE3D"],
+        "Pick center and radius for 3D circle",
+        "CIRCLE3D <x,y,z> <radius>",
+        (1, None),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.Point", "3D Point", "POINT3D"),
+        &["POINT3D"],
+        "Pick 3D point coordinates",
+        "POINT3D <x,y,z>",
+        (1, Some(1)),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.Spline", "3D Spline", "SPLINE3D"),
+        &["SPLINE3D", "SPLINEFIT3D", "Sketch3D.SplineFit"],
+        "Pick fit points for 3D interpolation spline",
+        "SPLINE3D <x,y,z> <x,y,z> ...",
+        (2, None),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.ControlPointSpline", "3D CV Spline", "CVSPLINE3D"),
+        &["CVSPLINE3D"],
+        "Pick control vertices for 3D CV spline",
+        "CVSPLINE3D <x,y,z> <x,y,z> ...",
+        (2, None),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.SmoothG2", "Smooth (G2)", "SMOOTH3D"),
+        &["SMOOTH3D", "Sketch3D.Smooth"],
+        "Select 3D spline and connected curve for G2 continuity",
+        "SMOOTH3D",
+        (0, None),
+        "sketch3d.addConstraint",
+    ),
+    entry(
+        ("Sketch3D.Bend", "Bend", "BEND3D"),
+        &["BEND3D"],
+        "Select two connected 3D lines and enter bend radius",
+        "BEND3D",
+        (0, None),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.HelicalCurve", "Helical Curve", "HELIX3D"),
+        &["HELIX3D", "HELICAL3D", "Sketch3D.Helix", "Sketch3D.Helical"],
+        "Pick axis and parameters for 3D helical curve",
+        "HELIX3D",
+        (0, None),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        ("Sketch3D.EquationCurve", "Equation Curve", "EQUATIONCURVE"),
+        &["EQUATIONCURVE"],
+        "Enter parametric equations x(t), y(t), z(t) and t range",
+        "EQUATIONCURVE",
+        (0, None),
+        "sketch3d.addEntity",
+    ),
+    entry(
+        (
+            "Sketch3D.IntersectionCurve",
+            "Intersection Curve",
+            "INTERSECT3D",
+        ),
+        &["INTERSECT3D"],
+        "Select two faces, surfaces, or planes to intersect",
+        "INTERSECT3D",
+        (0, None),
+        "sketch3d.addSurfaceCurve",
+    ),
+    entry(
+        (
+            "Sketch3D.ProjectToSurface",
+            "Project to Surface",
+            "PROJECT3D",
+        ),
+        &["PROJECT3D"],
+        "Select target face and 3D curve to project",
+        "PROJECT3D",
+        (0, None),
+        "sketch3d.addSurfaceCurve",
+    ),
+    entry(
+        ("Sketch3D.CurveOnFace", "Curve on Face", "SURFACECURVE"),
+        &["SURFACECURVE", "Sketch3D.SurfaceCurve"],
+        "Select face and pick UV points for curve on face",
+        "SURFACECURVE",
+        (0, None),
+        "sketch3d.addSurfaceCurve",
+    ),
+    entry(
+        (
+            "Sketch3D.SilhouetteCurve",
+            "Silhouette Curve",
+            "SILHOUETTE3D",
+        ),
+        &["SILHOUETTE3D"],
+        "Select faces and pull direction for silhouette curve",
+        "SILHOUETTE3D",
+        (0, None),
+        "sketch3d.addSurfaceCurve",
+    ),
+    entry(
+        ("Sketch3D.IncludeGeometry", "Include Geometry", "INCLUDE3D"),
+        &["INCLUDE3D", "Sketch3D.Include"],
+        "Select model edges, vertices, or 2D sketch geometry to include",
+        "INCLUDE3D",
+        (0, None),
+        "sketch3d.include",
+    ),
+    entry(
+        ("Sketch3D.Dimension", "3D Dimension", "DIMENSION3D"),
+        &["DIMENSION3D"],
+        "Select 3D sketch entity to dimension",
+        "DIMENSION3D",
+        (0, None),
+        "sketch3d.addDimension",
+    ),
+    entry(
+        ("Sketch3D.Transform", "Transform 3D", "TRANSFORM3D"),
+        &["TRANSFORM3D"],
+        "Select 3D sketch entities and enter transform vector or angle",
+        "TRANSFORM3D",
+        (0, None),
+        "sketch3d.transform",
+    ),
+];
+
+const _: () = assert!(SKETCH3D_META.len() == Sketch3DCommandKind::ALL.len());
+
+pub(super) const fn meta_for(kind: Sketch3DCommandKind) -> Sketch3DMeta {
+    SKETCH3D_META[kind as usize]
+}

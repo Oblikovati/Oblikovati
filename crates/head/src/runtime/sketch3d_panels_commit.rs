@@ -158,10 +158,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
         picks: &Sketch3DPicks<'_>,
     ) -> Result<String, String> {
-        for args in build_surface_curve_requests(sid, kind, spec, picks)? {
-            self.sketch3d_wire(METHOD_SKETCH3_D_ADD_SURFACE_CURVE, &args)?;
+        let requests = build_surface_curve_requests(sid, kind, spec, picks)?;
+        for (committed, args) in requests.iter().enumerate() {
+            if let Err(err) = self.sketch3d_wire(METHOD_SKETCH3_D_ADD_SURFACE_CURVE, args) {
+                self.rollback_s3d_surface_commits(committed);
+                return Err(err);
+            }
         }
         Ok(format!("Committed {}", kind.title()))
+    }
+
+    fn rollback_s3d_surface_commits(&mut self, committed: usize) {
+        let Some(doc_id) = self.workspace.active_document().map(|d| d.id()) else {
+            return;
+        };
+        for _ in 0..committed {
+            if self.workspace.undo(doc_id).is_err() {
+                break;
+            }
+        }
     }
 
     fn commit_s3d_relation_or_transform(
