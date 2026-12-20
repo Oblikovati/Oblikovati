@@ -210,6 +210,25 @@ impl GenericPropertyPanel {
         }
     }
 
+    /// Clear transient diagnostics on the active spec so fixed edits re-enable `OK`/`Apply`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// panel.push_diagnostic(Diagnostic::new(Severity::Error, "validation", "Zero depth"));
+    /// panel.clear_diagnostics();
+    /// assert!(panel.active_spec().unwrap().diagnostics.is_empty());
+    /// ```
+    pub fn clear_diagnostics(&mut self) {
+        if let Some(spec) = self.spec.as_mut() {
+            spec.diagnostics.clear();
+        }
+    }
+
     /// Programmatically apply a named preset to the active spec, returning emitted events.
     ///
     /// # Example

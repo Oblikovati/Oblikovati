@@ -242,18 +242,7 @@ fn extended_drawing_dimensions_workflow() {
             .is_none()
     );
 
-    let lin = dims
-        .add_linear(&AddLinearDimensionArgs {
-            name: "L1".into(),
-            view_name: "FRONT".into(),
-            type_: "horizontal".into(),
-            x1: 100.0,
-            y1: 100.0,
-            x2: 140.0,
-            y2: 100.0,
-            offset_mm: 12.0,
-        })
-        .expect("addLinear");
+    let lin = dims.add_linear(&horizontal_l1_args()).expect("addLinear");
     assert_eq!(lin.dimension.type_, "horizontal");
     assert!((lin.dimension.value_mm - 20.0).abs() < 1e-6);
 
@@ -429,23 +418,8 @@ fn extended_drawing_dimensions_workflow() {
     );
 }
 
-#[test]
-fn wire_dimension_text_formats_limits_diameter_prefix_suffix_and_hidden() {
-    let (mut files, mut guids) = drawing_workspace();
-    let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
-    let dims = client.drawing_dimensions();
-    let tol = DimensionTolerance {
-        type_: LIMITS_TOLERANCE,
-        plus: 0.05,
-        minus: 0.02,
-        precision: 2,
-        ..Default::default()
-    };
-    let text_of = |r: oblikovati_api::wire::ListDrawingDimensionsResult, n: &str| {
-        let list = r.dimensions.expect("dims");
-        list.into_iter().find(|d| d.name == n).expect(n).text
-    };
-    dims.add_linear(&AddLinearDimensionArgs {
+fn horizontal_l1_args() -> AddLinearDimensionArgs {
+    AddLinearDimensionArgs {
         name: "L1".into(),
         view_name: "FRONT".into(),
         type_: "horizontal".into(),
@@ -454,41 +428,65 @@ fn wire_dimension_text_formats_limits_diameter_prefix_suffix_and_hidden() {
         x2: 140.0,
         y2: 100.0,
         offset_mm: 12.0,
-    })
-    .expect("addLinear");
+    }
+}
+
+fn dim_text(result: oblikovati_api::wire::ListDrawingDimensionsResult, name: &str) -> String {
+    let dims = result.dimensions.expect("dims");
+    dims.into_iter().find(|d| d.name == name).expect(name).text
+}
+
+fn limits_tol_args(name: &str) -> SetDimensionToleranceArgs {
+    let tolerance = DimensionTolerance {
+        type_: LIMITS_TOLERANCE,
+        plus: 0.05,
+        minus: 0.02,
+        precision: 2,
+        ..Default::default()
+    };
+    SetDimensionToleranceArgs {
+        name: name.into(),
+        tolerance,
+    }
+}
+
+#[test]
+fn wire_dimension_text_formats_linear_limits_with_prefix_and_suffix() {
+    let (mut files, mut guids) = drawing_workspace();
+    let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
+    let dims = client.drawing_dimensions();
+    dims.add_linear(&horizontal_l1_args()).expect("addLinear");
     let lim = dims
-        .set_tolerance(&SetDimensionToleranceArgs {
-            name: "L1".into(),
-            tolerance: tol.clone(),
-        })
+        .set_tolerance(&limits_tol_args("L1"))
         .expect("setLimits");
-    assert_eq!(text_of(lim, "L1"), "20.05 / 19.98");
-    let styled = dims
-        .set_text_style(&SetDimensionTextStyleArgs {
-            name: "L1".into(),
-            prefix: Some(Box::new("TYP ".into())),
-            suffix: Some(Box::new(" mm".into())),
-            ..Default::default()
-        })
-        .expect("setTextStyle");
-    assert_eq!(text_of(styled, "L1"), "TYP 20.05 / 19.98 mm");
-    let dia = dims
-        .add_radial(&AddRadialDimensionArgs {
-            name: "D1".into(),
-            view_name: "FRONT".into(),
-            type_: "diameter".into(),
-            pick_xmm: 130.0,
-            pick_ymm: 100.0,
-        })
-        .expect("addDiameter");
+    assert_eq!(dim_text(lim, "L1"), "20.05 / 19.98");
+    let style = SetDimensionTextStyleArgs {
+        name: "L1".into(),
+        prefix: Some(Box::new("TYP ".into())),
+        suffix: Some(Box::new(" mm".into())),
+        ..Default::default()
+    };
+    let styled = dims.set_text_style(&style).expect("setTextStyle");
+    assert_eq!(dim_text(styled, "L1"), "TYP 20.05 / 19.98 mm");
+}
+
+#[test]
+fn wire_dimension_text_formats_diameter_with_limits_stacked() {
+    let (mut files, mut guids) = drawing_workspace();
+    let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
+    let dims = client.drawing_dimensions();
+    let add = AddRadialDimensionArgs {
+        name: "D1".into(),
+        view_name: "FRONT".into(),
+        type_: "diameter".into(),
+        pick_xmm: 130.0,
+        pick_ymm: 100.0,
+    };
+    let dia = dims.add_radial(&add).expect("addDiameter");
     assert!(dia.dimension.text.starts_with('Ø'));
-    let d1 = text_of(
-        dims.set_tolerance(&SetDimensionToleranceArgs {
-            name: "D1".into(),
-            tolerance: tol,
-        })
-        .expect("setDiameterLimits"),
-        "D1",
-    );
+    let res = dims
+        .set_tolerance(&limits_tol_args("D1"))
+        .expect("setLimits");
+    let d1 = dim_text(res, "D1");
     assert!(d1.starts_with('Ø') && d1.contains(" / "), "got {d1}");
 }

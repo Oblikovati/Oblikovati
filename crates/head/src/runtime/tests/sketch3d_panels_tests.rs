@@ -271,3 +271,81 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
 }
+
+fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    let mut guids = super::DesktopGuidSource::default();
+    rt.workspace_mut()
+        .create_document(
+            oblikovati_foundation::DocumentKind::Part,
+            name,
+            "0.170.0",
+            &mut guids,
+        )
+        .expect("create part");
+    rt
+}
+
+#[test]
+fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SymIsoPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_assembly_panel(
+        oblikovati_gui::AssemblyPanelKind::Constraint,
+        ToolLaunchMode::Create,
+    );
+    assert_eq!(rt.active_sketch3d_panel(), None);
+
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_drawing_panel(
+        oblikovati_gui::DrawingPanelKind::BaseView,
+        ToolLaunchMode::Create,
+    );
+    assert_eq!(rt.active_sketch3d_panel(), None);
+
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    assert_eq!(rt.active_drawing_panel(), None);
+    rt.start_command("Create.Revolve").expect("start repl tool");
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert!(rt.workspace().repl().active_tool().is_some());
+}
+
+#[test]
+fn editing_sketch3d_field_after_commit_error_clears_diagnostics_and_allows_ok() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("DiagResetPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
+    let clear_x = PropertyPanelEvent::FieldChanged {
+        field_id: "xExpr".into(),
+        value: PanelValue::Text(String::new()),
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(clear_x));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    let spec = rt
+        .shell()
+        .property_panel()
+        .active_spec()
+        .expect("open spec");
+    assert!(
+        !spec.diagnostics.is_empty(),
+        "commit error must push diagnostic"
+    );
+
+    let fix_x = PropertyPanelEvent::FieldChanged {
+        field_id: "xExpr".into(),
+        value: PanelValue::Text("t".into()),
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(fix_x));
+    let spec = rt
+        .shell()
+        .property_panel()
+        .active_spec()
+        .expect("open spec");
+    assert!(
+        spec.diagnostics.is_empty(),
+        "field edit must clear diagnostics"
+    );
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+}

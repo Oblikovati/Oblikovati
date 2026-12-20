@@ -23,10 +23,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_sketch3d_panel(Sketch3DPanelKind::HelicalCurve, ToolLaunchMode::Create);
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) {
-        if self.assembly_viewport.active_panel().is_some() {
-            drop(self.assembly_viewport.cancel());
-        }
-        drop(self.workspace.escape_command_line());
+        self.dismiss_all_domain_panels(true);
         let spec = kind.panel_spec(mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
@@ -37,10 +34,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        let _ = self
-            .shell
-            .property_panel_mut()
-            .edit_field(field_id, value.clone());
+        let panel = self.shell.property_panel_mut();
+        panel.clear_diagnostics();
+        drop(panel.edit_field(field_id, value.clone()));
         self.sketch3d_panels
             .set_field(field_id, panel_value_string(&value));
         self.status_message = format!("{}: updated {field_id}", kind.title());

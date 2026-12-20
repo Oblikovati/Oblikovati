@@ -26,8 +26,7 @@ use oblikovati_assembly::{
     SavedAssemblyTriangle, SavedAssemblyView, identity_transform,
 };
 use oblikovati_command_core::{
-    CommandSlice, CommandToken, FeatureSlice, PanelValue, Surface, ToolLaunchMode, ToolPick,
-    ToolStepOutcome,
+    CommandSlice, FeatureSlice, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome,
 };
 use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, EditHistory, FeatureId, ParameterId, RecipeDigest,
@@ -355,12 +354,7 @@ fn assembly_command_slices_and_wire_methods_cover_all_operations() {
             panic!("expected tool");
         };
         let _ = tool.on_viewport_pick(ToolPick::Point3D([1.0, 2.0, 3.0]));
-        if *kind == AssemblyCommandKind::Transform {
-            let _ = tool.on_command_token(&CommandToken::Value(4.0));
-            let _ = tool.on_panel_edit("offset", PanelValue::Expression("4 cm".into()));
-        } else if *kind == AssemblyCommandKind::Replace {
-            let _ = tool.on_panel_edit("replacement_path", PanelValue::Text("2".into()));
-        }
+        replace_slice_tests::seed_required_tool_fields(*kind, tool.as_mut());
         assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
     }
     let mut doc = AssemblyDocument::new(DocumentId::new(50).unwrap(), "WireAsm");

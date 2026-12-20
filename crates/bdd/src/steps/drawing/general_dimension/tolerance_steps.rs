@@ -196,8 +196,11 @@ fn when_select_basic_tolerance(world: &mut BddWorld) {
 #[then("the dimension value is previewed inside a rectangular frame")]
 fn then_previewed_in_basic_frame(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    wait_for_drawn_label(world, "76.6");
-    wait_for_drawn_label(world, "Basic Frame");
+    let labels = wait_for_drawn_label(world, "76.6");
+    assert!(
+        !labels.iter().any(|l| l == "(76.6)"),
+        "expected unparenthesized Basic preview 76.6, got labels {labels:?}"
+    );
     capture_drawing_frame(world, "general-dim-basic-frame");
 }
 
@@ -211,8 +214,8 @@ fn then_frame_replaced_by_parens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
     let labels = wait_for_drawn_label(world, "(76.6)");
     assert!(
-        !labels.iter().any(|l| l == "Basic Frame"),
-        "expected Basic Frame to be removed under Reference tolerance, got labels {labels:?}"
+        !labels.iter().any(|l| l == "76.6"),
+        "expected bare 76.6 to be replaced by (76.6) under Reference tolerance, got labels {labels:?}"
     );
     capture_drawing_frame(world, "general-dim-reference-parens");
 }
@@ -361,6 +364,16 @@ fn when_select_fits_show_size(world: &mut BddWorld) {
 #[then("the nominal value and hole designation are followed by stacked size limits in parentheses")]
 fn then_fits_show_size_preview(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    let labels = wait_for_stacked_labels(
+        world,
+        "stacked fit size limits",
+        |s| !s.starts_with(['+', '-']) && s.parse::<f64>().is_ok(),
+        |s| !s.starts_with(['+', '-']) && s.parse::<f64>().is_ok(),
+    );
+    assert!(
+        labels.iter().any(|l| l.ends_with(" H7")),
+        "expected nominal value with H7 hole designation, got labels {labels:?}"
+    );
     capture_drawing_frame(world, "general-dim-fits-show-size");
 }
 
@@ -380,6 +393,16 @@ fn when_select_fits_show_tolerance(world: &mut BddWorld) {
 )]
 fn then_fits_show_tolerance_preview(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    let labels = wait_for_stacked_labels(
+        world,
+        "stacked signed fit deviations",
+        |s| s.starts_with(['+', '-']) && s[1..].parse::<f64>().is_ok(),
+        |s| s.starts_with(['+', '-']) && s[1..].parse::<f64>().is_ok(),
+    );
+    assert!(
+        labels.iter().any(|l| l.ends_with(" H7")),
+        "expected nominal value with H7 hole designation, got labels {labels:?}"
+    );
     capture_drawing_frame(world, "general-dim-fits-show-tolerance");
 }
 

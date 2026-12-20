@@ -1,154 +1,74 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Integration tests for `documents.closeAll` saving dirty bound docs and topological close order.
 
+use crate::seq_guids::SeqGuids;
 use oblikovati_api::{client::Caller, wire::METHOD_DOCUMENTS_CLOSE_ALL};
-use oblikovati_foundation::{
-    DocumentGuid, DocumentId, DocumentKind, GuidSource, IdentityTransitionError,
-};
+use oblikovati_foundation::{DocumentId, DocumentKind};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{DomainEvent, Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
-#[derive(Default)]
-struct SeqGuids(u64);
+struct CloseAllHarness {
+    ws: Workspace<MemoryDocumentFiles>,
+    guids: SeqGuids,
+}
 
-impl GuidSource for SeqGuids {
-    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
-        self.0 += 1;
-        Ok(format!("00000000-0000-4000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap())
+impl CloseAllHarness {
+    fn new() -> Self {
+        Self {
+            ws: Workspace::new(MemoryDocumentFiles::default()),
+            guids: SeqGuids::default(),
+        }
     }
-}
 
-fn call_wire(
-    ws: &mut Workspace<MemoryDocumentFiles>,
-    guids: &mut SeqGuids,
-    method: &str,
-    args: Value,
-) -> Result<Value, String> {
-    let host = WorkspaceHost::new(ws, guids, "0.170.0");
-    let payload = serde_json::to_vec(&args).unwrap();
-    host.call(method, &payload)
-        .map(|reply| serde_json::from_slice(&reply).unwrap())
-        .map_err(|err| err.to_string())
-}
+    fn call(&mut self, method: &str, args: Value) -> Result<Value, String> {
+        let host = WorkspaceHost::new(&mut self.ws, &mut self.guids, "0.170.0");
+        let payload = serde_json::to_vec(&args).unwrap();
+        host.call(method, &payload)
+            .map(|reply| serde_json::from_slice(&reply).unwrap())
+            .map_err(|err| err.to_string())
+    }
 
-#[test]
-fn close_all_force_false_saves_dirty_bound_documents() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    let created = call_wire(
-        &mut ws,
-        &mut guids,
-        "documents.create",
-        json!({"type": "part", "name": "Bound"}),
-    )
-    .unwrap();
-    let id = created["id"].as_u64().unwrap();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "documents.saveAs",
-        json!({"document": id, "newFullDocumentName": "/mem/bound.opd"}),
-    )
-    .unwrap();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "parameters.add",
-        json!({"name": "width", "expression": "42 mm"}),
-    )
-    .unwrap();
-    let res = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_DOCUMENTS_CLOSE_ALL,
-        json!({"force": false}),
-    )
-    .unwrap();
-    assert_eq!(res["closed"], 1);
-    assert!(ws.documents().is_empty());
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "documents.open",
-        json!({"fullDocumentName": "/mem/bound.opd"}),
-    )
-    .unwrap();
-    let param = call_wire(
-        &mut ws,
-        &mut guids,
-        "parameters.get",
-        json!({"name": "width"}),
-    )
-    .unwrap();
-    assert_eq!(param["expression"], "42 mm");
-}
+    fn create_dirty_part(&mut self, name: &str, save_as: Option<&str>, param: (&str, &str)) {
+        let doc = self
+            .call("documents.create", json!({"type": "part", "name": name}))
+            .unwrap();
+        let id = doc["id"].as_u64().unwrap();
+        if let Some(path) = save_as {
+            let args = json!({"document": id, "newFullDocumentName": path});
+            self.call("documents.saveAs", args).unwrap();
+        }
+        let args = json!({"name": param.0, "expression": param.1});
+        self.call("parameters.add", args).unwrap();
+    }
 
-#[test]
-fn close_all_force_false_rejects_dirty_unbound_document() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "documents.create",
-        json!({"type": "part", "name": "Scratch"}),
-    )
-    .unwrap();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "parameters.add",
-        json!({"name": "h", "expression": "10 mm"}),
-    )
-    .unwrap();
-    let err = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_DOCUMENTS_CLOSE_ALL,
-        json!({"force": false}),
-    )
-    .unwrap_err();
-    assert!(err.contains("no path"), "unexpected error: {err}");
-    assert_eq!(ws.documents().len(), 1);
-}
+    fn close_all(&mut self, force: bool) -> Result<Value, String> {
+        self.call(METHOD_DOCUMENTS_CLOSE_ALL, json!({"force": force}))
+    }
 
-#[test]
-fn close_all_force_true_discards_dirty_unbound_documents() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "documents.create",
-        json!({"type": "part", "name": "DirtyPart"}),
-    )
-    .unwrap();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "parameters.add",
-        json!({"name": "h", "expression": "10 mm"}),
-    )
-    .unwrap();
-    call_wire(
-        &mut ws,
-        &mut guids,
-        "documents.create",
-        json!({"type": "assembly", "name": "DirtyAsm"}),
-    )
-    .unwrap();
-    let res = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_DOCUMENTS_CLOSE_ALL,
-        json!({"force": true}),
-    )
-    .unwrap();
-    assert_eq!(res["closed"], 2);
-    assert!(ws.documents().is_empty());
+    fn setup_hierarchy(&mut self) -> (DocumentId, DocumentId, DocumentId) {
+        let parent = self
+            .ws
+            .create_document(
+                DocumentKind::Assembly,
+                "ParentAsm",
+                "0.170.0",
+                &mut self.guids,
+            )
+            .unwrap();
+        let child = self
+            .ws
+            .create_document(DocumentKind::Assembly, "SubAsm", "0.170.0", &mut self.guids)
+            .unwrap();
+        let part = self
+            .ws
+            .create_document(DocumentKind::Part, "LeafPart", "0.170.0", &mut self.guids)
+            .unwrap();
+        assert!(parent.raw() < child.raw() && child.raw() < part.raw());
+        self.ws.link_documents(part, child, "LeafPart.opd").unwrap();
+        self.ws.link_documents(child, parent, "SubAsm.oad").unwrap();
+        (parent, child, part)
+    }
 }
 
 fn closed_doc_ids(events: Vec<DomainEvent>) -> Vec<DocumentId> {
@@ -162,33 +82,43 @@ fn closed_doc_ids(events: Vec<DomainEvent>) -> Vec<DocumentId> {
 }
 
 #[test]
+fn close_all_force_false_saves_dirty_bound_documents() {
+    let mut h = CloseAllHarness::new();
+    h.create_dirty_part("Bound", Some("/mem/bound.opd"), ("width", "42 mm"));
+    assert_eq!(h.close_all(false).unwrap()["closed"], 1);
+    assert!(h.ws.documents().is_empty());
+    let open = json!({"fullDocumentName": "/mem/bound.opd"});
+    h.call("documents.open", open).unwrap();
+    let param = h.call("parameters.get", json!({"name": "width"})).unwrap();
+    assert_eq!(param["expression"], "42 mm");
+}
+
+#[test]
+fn close_all_force_false_rejects_dirty_unbound_document() {
+    let mut h = CloseAllHarness::new();
+    h.create_dirty_part("Scratch", None, ("h", "10 mm"));
+    let err = h.close_all(false).unwrap_err();
+    assert!(err.contains("no path"), "unexpected error: {err}");
+    assert_eq!(h.ws.documents().len(), 1);
+}
+
+#[test]
+fn close_all_force_true_discards_dirty_unbound_documents() {
+    let mut h = CloseAllHarness::new();
+    h.create_dirty_part("DirtyPart", None, ("h", "10 mm"));
+    let asm = json!({"type": "assembly", "name": "DirtyAsm"});
+    h.call("documents.create", asm).unwrap();
+    assert_eq!(h.close_all(true).unwrap()["closed"], 2);
+    assert!(h.ws.documents().is_empty());
+}
+
+#[test]
 fn close_all_closes_lower_id_parent_before_higher_id_sub_assembly() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    let parent = ws
-        .create_document(DocumentKind::Assembly, "ParentAsm", "0.170.0", &mut guids)
-        .unwrap();
-    let child = ws
-        .create_document(DocumentKind::Assembly, "SubAsm", "0.170.0", &mut guids)
-        .unwrap();
-    let part = ws
-        .create_document(DocumentKind::Part, "LeafPart", "0.170.0", &mut guids)
-        .unwrap();
-    assert!(parent.raw() < child.raw() && child.raw() < part.raw());
-    ws.link_documents(part, child, "LeafPart.opd").unwrap();
-    ws.link_documents(child, parent, "SubAsm.oad").unwrap();
-    let mut sub = ws.events().subscribe_from_start();
-    let _ = ws.events().drain_for(&mut sub);
-    let res = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_DOCUMENTS_CLOSE_ALL,
-        json!({"force": true}),
-    )
-    .unwrap();
-    assert_eq!(res["closed"], 3);
-    assert_eq!(
-        closed_doc_ids(ws.events().drain_for(&mut sub)),
-        vec![parent, child, part]
-    );
+    let mut h = CloseAllHarness::new();
+    let (parent, child, part) = h.setup_hierarchy();
+    let mut sub = h.ws.events().subscribe_from_start();
+    let _ = h.ws.events().drain_for(&mut sub);
+    assert_eq!(h.close_all(true).unwrap()["closed"], 3);
+    let closed = closed_doc_ids(h.ws.events().drain_for(&mut sub));
+    assert_eq!(closed, vec![parent, child, part]);
 }
