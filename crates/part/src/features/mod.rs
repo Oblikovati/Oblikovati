@@ -28,12 +28,14 @@ mod thicken_offset;
 mod tool;
 mod wire;
 mod wire_body_analysis;
+mod wire_body_queries;
 mod wire_continuity;
 mod wire_continuity_curve;
 mod wire_cut_edges;
 mod wire_ext;
 mod wire_freeform;
 mod wire_helpers;
+mod wire_lifecycle;
 mod wire_measure;
 mod wire_plane_ref;
 mod wire_surfacing;
@@ -53,6 +55,7 @@ mod wire_surfacing_refs;
 mod wire_surfacing_studio;
 mod wire_surfacing_subd;
 mod wire_surfacing_trim;
+mod wire_threads_model;
 mod work_axis;
 mod work_plane;
 mod work_point;
@@ -61,6 +64,8 @@ mod work_point;
 mod edit_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tool_tests;
 #[cfg(test)]
 mod wire_plane_ref_tests;
 #[cfg(test)]
@@ -90,9 +95,10 @@ use oblikovati_command_core::{
     CommandError, CommandRepl, CommandSlice, FeatureSlice, InteractiveTool, KeyboardRouter,
     PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
+use oblikovati_parameters::ParameterSheet;
 pub(crate) use registry::spec_for;
-use registry::{datum_kind_from_def, solid_kind_from_def};
+use registry::{datum_kind_from_def, evaluate_part_slice, solid_kind_from_def};
 use serde::{Deserialize, Serialize};
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
@@ -315,18 +321,41 @@ impl PartFeatureSlice {
         Ok(())
     }
 
-    /// Register interactive tool factories for all 24 Part slices on [`CommandRepl`].
+    /// Register interactive tool factories for all Part slices on [`CommandRepl`] using default
+    /// units; prefer [`Self::register_tool_factories_with_parameters`] for live documents.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// oblikovati_part::PartFeatureSlice::register_tool_factories(&mut repl);
+    /// ```
     pub fn register_tool_factories(repl: &mut CommandRepl) {
+        let units = UnitsOfMeasure::default();
+        Self::register_tool_factories_with_parameters(repl, move || {
+            ParameterSheet::new(units.clone())
+        });
+    }
+
+    /// Register interactive tool factories resolving live parameters from `parameters_provider`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// use oblikovati_foundation::UnitsOfMeasure;
+    /// use oblikovati_parameters::ParameterSheet;
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// oblikovati_part::PartFeatureSlice::register_tool_factories_with_parameters(&mut repl, || ParameterSheet::new(UnitsOfMeasure::default()));
+    /// ```
+    pub fn register_tool_factories_with_parameters<F>(
+        repl: &mut CommandRepl,
+        parameters_provider: F,
+    ) where
+        F: Fn() -> ParameterSheet + 'static,
+    {
+        let provider = std::rc::Rc::new(parameters_provider);
         for &kind in PartFeatureKind::ALL {
-            let slice = Self::new(kind);
-            if let Some(desc) = slice.command_descriptor().into_option() {
-                repl.register_tool_factory(desc.id, move || {
-                    slice
-                        .start_tool(ToolLaunchMode::Create)
-                        .into_option()
-                        .expect("Part slice always provides an InteractiveTool")
-                });
-            }
+            tool::register_one_factory(repl, Self::new(kind), std::rc::Rc::clone(&provider));
         }
     }
 
@@ -340,14 +369,21 @@ impl PartFeatureSlice {
 
     /// Open a pre-populated Browser Edit [`InteractiveTool`] (`PropertyPanelSpec`) for `feature_id`.
     /// Shared by both Browser right-click Edit and Browser double-click Edit.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DocumentId, FeatureId};
+    /// use oblikovati_part::{PartDocument, PartFeatureSlice};
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(PartFeatureSlice::edit_tool(&doc, FeatureId::new(1).unwrap()).is_err());
+    /// ```
     pub fn edit_tool(
         doc: &PartDocument,
         feature_id: FeatureId,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        let part_id = PartFeatureId(feature_id.raw());
         let authored = doc
             .features()
-            .get(part_id)
+            .get(PartFeatureId(feature_id.raw()))
             .map_err(|e| wire_helpers::wire_err("edit_tool", e))?;
         let def = authored.definition();
         let kind = PartFeatureKind::from_definition(def)
@@ -357,7 +393,37 @@ impl PartFeatureSlice {
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,
         };
-        Ok(Box::new(PartInteractiveTool::new(spec, mode, initial)))
+        Ok(Box::new(PartInteractiveTool::new(
+            spec,
+            mode,
+            initial,
+            doc.parameters().clone(),
+        )))
+    }
+
+    /// Start an [`InteractiveTool`] bound to a live [`oblikovati_parameters::ParameterSheet`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_foundation::UnitsOfMeasure;
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+    /// let tool = PartFeatureSlice::new(PartFeatureKind::Extrude)
+    ///     .start_tool_with_parameters(ToolLaunchMode::Create, ParameterSheet::new(UnitsOfMeasure::default()));
+    /// assert_eq!(tool.command_id(), "Create.Extrude");
+    /// ```
+    pub fn start_tool_with_parameters(
+        &self,
+        mode: ToolLaunchMode,
+        parameters: oblikovati_parameters::ParameterSheet,
+    ) -> Box<dyn InteractiveTool> {
+        Box::new(PartInteractiveTool::new(
+            spec_for(self.kind),
+            mode,
+            InitialPanelValues::new(),
+            parameters,
+        ))
     }
 
     /// Dispatch one canonical `oblikovati_api::wire::METHOD_*` request against `doc` and `eval`.
@@ -393,19 +459,19 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
+        let init = InitialPanelValues::new();
         Surface::Provided(build_panel(
             spec_for(self.kind),
             ToolLaunchMode::Create,
-            &InitialPanelValues::new(),
+            &init,
         ))
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(PartInteractiveTool::new(
-            spec_for(self.kind),
-            mode,
-            InitialPanelValues::new(),
-        )))
+        let units = UnitsOfMeasure::default();
+        let params = ParameterSheet::new(units);
+        let tool = self.start_tool_with_parameters(mode, params);
+        Surface::Provided(tool)
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
@@ -430,34 +496,4 @@ impl FeatureSlice for PartFeatureSlice {
     ) -> Surface<Result<Self::EvalOutput, DomainError>> {
         Surface::Provided(evaluate_part_slice(self.kind, feature_id, recipe, ctx))
     }
-}
-
-fn evaluate_part_slice(
-    expected_kind: PartFeatureKind,
-    feature_id: FeatureId,
-    recipe: &PartFeatureDefinition,
-    ctx: &mut (&mut PartDocument, &mut PartEvaluationService),
-) -> Result<EvaluatedPart, DomainError> {
-    if PartFeatureKind::from_definition(recipe) != Some(expected_kind) {
-        let exp = format!("{expected_kind:?}");
-        return Err(wire_helpers::wire_err("partFeature.kind", exp));
-    }
-    let (doc, eval) = ctx;
-    upsert_feature(doc, expected_kind, PartFeatureId(feature_id.raw()), recipe)?;
-    eval.evaluate(doc)
-}
-
-fn upsert_feature(
-    doc: &mut PartDocument,
-    kind: PartFeatureKind,
-    id: PartFeatureId,
-    recipe: &PartFeatureDefinition,
-) -> Result<(), DomainError> {
-    if doc.features().get(id).is_ok() {
-        doc.replace_feature(id, recipe.clone())?;
-        return Ok(());
-    }
-    let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
-    doc.append_feature(&name, recipe.clone())?;
-    Ok(())
 }

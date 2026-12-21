@@ -476,16 +476,7 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
         .map_err(|_| wire_err(prefix, format!("valid datum ref {raw:?}")))
 }
 
-pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {
-    let Some(slice) = raw else {
-        return Ok(default);
-    };
-    let arr = <[f64; 3]>::try_from(slice).map_err(|_| wire_err("vec3", "3 finite f64 values"))?;
-    if arr.iter().any(|v| !v.is_finite()) {
-        return Err(wire_err("vec3", "finite coordinates"));
-    }
-    Ok(arr)
-}
+pub(crate) use self::dto::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,

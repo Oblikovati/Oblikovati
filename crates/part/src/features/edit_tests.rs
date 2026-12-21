@@ -38,7 +38,7 @@ use oblikovati_foundation::DocumentId;
 use serde_json::json;
 use std::collections::BTreeSet;
 
-fn doc_with_box() -> (
+pub(super) fn doc_with_box() -> (
     PartDocument,
     PartEvaluationService,
     crate::feature::FeatureId,
@@ -51,20 +51,15 @@ fn doc_with_box() -> (
         .add_sketch("S1", xy(0.0), rect(10, 0.0, 0.0, 4.0, 4.0))
         .unwrap();
     let sel = doc.discover_sketch_profiles(sk, policy()).unwrap()[0].selection();
-    let fid = doc
-        .append_feature(
-            "Base",
-            PartFeatureDefinition::extrude_new_body(sk, sel, 4.0, 0.0).unwrap(),
-        )
-        .unwrap();
+    let def = PartFeatureDefinition::extrude_new_body(sk, sel, 4.0, 0.0).unwrap();
+    let fid = doc.append_feature("Base", def).unwrap();
     let ev = eval.evaluate(&mut doc).unwrap();
     let body = ev.body_reference_key(fid).unwrap();
-    let face = ev
+    let hit = ev
         .pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
         .unwrap()
-        .unwrap()
-        .face_key;
-    (doc, eval, fid, body, face)
+        .unwrap();
+    (doc, eval, fid, body, hit.face_key)
 }
 
 #[test]
@@ -415,7 +410,7 @@ fn feature_get_reports_non_empty_health_error_when_feature_fails_evaluation() {
     );
 }
 
-fn xy(z: f64) -> SketchPlane {
+pub(super) fn xy(z: f64) -> SketchPlane {
     SketchPlane::new(
         [0.0, 0.0, z],
         [1.0, 0.0, 0.0],
@@ -445,7 +440,7 @@ fn rect(base: u64, x0: f64, y0: f64, w: f64, h: f64) -> Sketch2D {
     Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap()
 }
 
-fn circle(base: u64, radius: f64) -> Sketch2D {
+pub(super) fn circle(base: u64, radius: f64) -> Sketch2D {
     let raw = json!({
         "version": 5,
         "points": [{"id": base + 1, "position": [0.0, 0.0]}],

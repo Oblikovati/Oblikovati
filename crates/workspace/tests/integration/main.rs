@@ -16,6 +16,8 @@ mod documents_close_all;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
 mod host_caller;
+mod part_mass_aggregation;
+mod part_wave5_wire;
 mod review_b1_b2;
 mod review_b3_b5;
 mod seq_guids;

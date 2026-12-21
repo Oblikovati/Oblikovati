@@ -58,16 +58,16 @@ const FIELDS: &[FieldBlueprint] = &[
         max_count: Some(1),
     },
     FieldBlueprint::Quantity {
-        id: "count",
-        label: "Placement Count",
-        dimension: Dimension::Unitless,
-        default_expr: "6",
-    },
-    FieldBlueprint::Quantity {
         id: "angle",
         label: "Placement Angle",
         dimension: Dimension::Angle,
         default_expr: "360 deg",
+    },
+    FieldBlueprint::PositiveQuantity {
+        id: "count",
+        label: "Placement Count",
+        dimension: Dimension::Unitless,
+        default_expr: "6",
     },
     FieldBlueprint::Choice {
         id: "spacing",

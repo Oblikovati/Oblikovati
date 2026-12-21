@@ -5,12 +5,8 @@
 
 use crate::{
     document::PartDocument,
-    eval::{EvaluatedPart, PartEvaluationService},
-    feature::{
-        FeatureEvaluationStatus, FeatureHealthRecord,
-        non_parametric_base::{BrepCurveModel, BsplineCurveModel},
-        part::PartFeatureFailure,
-    },
+    eval::{EvaluatedPart, PartEvaluationService, to_wire_edge_geometry},
+    feature::{FeatureEvaluationStatus, FeatureHealthRecord, part::PartFeatureFailure},
     features::{
         wire::build_feature_info,
         wire_continuity::handle_continuity,
@@ -19,21 +15,14 @@ use crate::{
         wire_measure::handle_measure,
         wire_surfacing_inspect::resolve_body,
     },
-    kernel::{
-        EvaluationFailure, NamedSolid,
-        body_queries::{BodyEdgeGeometryOutput, hex_key},
-    },
+    kernel::{EvaluationFailure, NamedSolid},
 };
-use oblikovati_api::{
-    types::{BSplineCurveDef, BrepCurveDef, Point},
-    wire::{
-        BodyEdgeGeometryArgs, BodyEdgeGeometryResult, BodyRangeBoxArgs, BodyRenameArgs,
-        BodySetVisibleArgs, CalculateStrokesArgs, FeatureHealth, FeatureInfo, FindUsingRayArgs,
-        METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE, METHOD_ANALYSIS_MODEL_HEALTH,
-        METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY,
-        METHOD_BODY_RANGE_BOX, METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_MODEL_TREE,
-        ModelHealthResult, ModelTreeResult, OKResult,
-    },
+use oblikovati_api::wire::{
+    BodyEdgeGeometryArgs, BodyRangeBoxArgs, CalculateStrokesArgs, FeatureHealth, FeatureInfo,
+    FindUsingRayArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE,
+    METHOD_ANALYSIS_MODEL_HEALTH, METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_EDGE_GEOMETRY,
+    METHOD_BODY_FIND_USING_RAY, METHOD_BODY_RANGE_BOX, METHOD_MODEL_TREE, ModelHealthResult,
+    ModelTreeResult,
 };
 use oblikovati_foundation::DomainError;
 
@@ -49,8 +38,6 @@ pub(super) fn try_dispatch_body_analysis(
         METHOD_BODY_CALCULATE_STROKES => handle_calculate_strokes(doc, eval, json),
         METHOD_BODY_RANGE_BOX => handle_range_box(doc, eval, json),
         METHOD_BODY_FIND_USING_RAY => handle_find_using_ray(doc, eval, json),
-        METHOD_BODY_RENAME => handle_body_rename(doc, eval, json),
-        METHOD_BODY_SET_VISIBLE => handle_body_set_visible(doc, eval, json),
         METHOD_ANALYSIS_MODEL_HEALTH => handle_model_health(doc, eval),
         METHOD_ANALYSIS_MEASURE => handle_measure(doc, eval, json),
         METHOD_ANALYSIS_CONTINUITY => handle_continuity(doc, eval, json),
@@ -162,39 +149,6 @@ fn eval_ray_hits(
         .map_err(|e| wire_err(METHOD_BODY_FIND_USING_RAY, e))
 }
 
-fn handle_body_rename(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: BodyRenameArgs = decode_json(METHOD_BODY_RENAME, json)?;
-    let trimmed = args.name.trim();
-    if trimmed.is_empty() {
-        return Err(wire_err(
-            METHOD_BODY_RENAME,
-            format!("name {:?}: expected a non-empty body name", args.name),
-        ));
-    }
-    let evaluated = eval.evaluate(doc)?;
-    let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let key = body_hex_key(solid, &evaluated, METHOD_BODY_RENAME)?;
-    doc.set_body_name(key, trimmed);
-    encode_json(&OKResult { ok: true })
-}
-
-fn handle_body_set_visible(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: BodySetVisibleArgs = decode_json(METHOD_BODY_SET_VISIBLE, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let key = body_hex_key(solid, &evaluated, METHOD_BODY_SET_VISIBLE)?;
-    doc.set_body_visible(key, args.visible);
-    encode_json(&OKResult { ok: true })
-}
-
 fn handle_model_health(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -286,17 +240,6 @@ fn feature_display_name(doc: &PartDocument, id: crate::feature::FeatureId) -> St
         .unwrap_or_else(|| format!("Feature{}", id.0))
 }
 
-fn body_hex_key(
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    method: &str,
-) -> Result<String, DomainError> {
-    let raw = solid
-        .body_reference_key(evaluated.scope(), evaluated.document_guid())
-        .map_err(|e| wire_err(method, e))?;
-    Ok(hex_key(raw))
-}
-
 fn require_xyz(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], DomainError> {
     let vals = raw.ok_or_else(|| {
         wire_err(
@@ -311,49 +254,4 @@ fn require_xyz(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], DomainError
         ));
     }
     Ok([vals[0], vals[1], vals[2]])
-}
-
-fn to_wire_edge_geometry(src: &BodyEdgeGeometryOutput) -> BodyEdgeGeometryResult {
-    BodyEdgeGeometryResult {
-        curve: curve_to_wire(&src.curve),
-        param_range: src.param_range,
-        reversed: src.reversed,
-        form: src.form.clone().unwrap_or_default(),
-    }
-}
-
-fn curve_to_wire(src: &BrepCurveModel) -> BrepCurveDef {
-    BrepCurveDef {
-        kind: src.kind.clone(),
-        points: src.points.clone(),
-        center: src.center.clone(),
-        normal: src.normal.clone(),
-        ref_dir: src.ref_dir.clone(),
-        radius: src.radius,
-        start_angle: src.start_angle,
-        sweep_angle: src.sweep_angle,
-        b_spline: src
-            .bspline
-            .as_ref()
-            .map(|b| Box::new(bspline_curve_to_wire(b))),
-    }
-}
-
-fn bspline_curve_to_wire(src: &BsplineCurveModel) -> BSplineCurveDef {
-    let poles = src
-        .poles
-        .iter()
-        .map(|p| Point {
-            x: p.x,
-            y: p.y,
-            z: p.z,
-        })
-        .collect();
-    BSplineCurveDef {
-        degree: i64::from(src.degree),
-        poles: Some(poles),
-        weights: src.weights.clone(),
-        knots: Some(src.knots.clone()),
-        periodic: src.periodic,
-    }
 }

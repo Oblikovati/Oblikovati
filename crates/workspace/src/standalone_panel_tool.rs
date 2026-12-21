@@ -253,12 +253,10 @@ pub(crate) fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str
         .map(|k| k.wire_kind())
 }
 
-pub(crate) fn expr_value<'a>(
-    values: &'a BTreeMap<String, PanelValue>,
-    key: &str,
-) -> Option<&'a str> {
+pub(crate) fn expr_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
     match values.get(key) {
-        Some(PanelValue::Expression(s)) => Some(s.as_str()),
+        Some(PanelValue::Expression(s)) => Some(s.clone()),
+        Some(PanelValue::Quantity(q)) => Some(q.format_expr()),
         _ => None,
     }
 }
@@ -309,16 +307,17 @@ pub(crate) fn scalar_create_arg<'a>(
     }
 }
 
-pub(crate) fn insert_selector_create_arg(
+pub(crate) fn insert_selector_arg(
     id: &str,
     max_count: Option<usize>,
     values: &BTreeMap<String, PanelValue>,
     out: &mut serde_json::Map<String, serde_json::Value>,
+    allow_empty: bool,
 ) {
     let Some(PanelValue::Selection(items)) = values.get(id) else {
         return;
     };
-    if items.is_empty() {
+    if !allow_empty && items.is_empty() {
         return;
     }
     let val = if max_count == Some(1) && items.len() == 1 {
@@ -327,4 +326,27 @@ pub(crate) fn insert_selector_create_arg(
         serde_json::json!(items)
     };
     out.insert(id.to_owned(), val);
+}
+
+pub(crate) fn loft_panel_edit_args(
+    command_id: &str,
+    args: oblikovati_api::json::JsonValue,
+    values: &BTreeMap<String, PanelValue>,
+    baseline: &BTreeMap<String, PanelValue>,
+) -> oblikovati_api::json::JsonValue {
+    if command_id != "Create.Loft" {
+        return args;
+    }
+    let mut map = match args.0 {
+        Some(serde_json::Value::Object(obj)) => obj,
+        _ => serde_json::Map::new(),
+    };
+    map.insert("panelEdit".into(), serde_json::Value::Bool(true));
+    if values.get("takeoff_weight") != baseline.get("takeoff_weight") {
+        map.insert("takeoffDirty".into(), serde_json::Value::Bool(true));
+    }
+    if values.get("placed_position") != baseline.get("placed_position") {
+        map.insert("placedDirty".into(), serde_json::Value::Bool(true));
+    }
+    oblikovati_api::json::JsonValue(Some(serde_json::Value::Object(map)))
 }

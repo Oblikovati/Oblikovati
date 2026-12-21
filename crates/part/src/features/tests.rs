@@ -28,10 +28,10 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{
     CommandSlice, CommandToken, FeatureSlice, KeyInputEvent, KeyModifiers, KeyboardRouter,
-    PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
+    PanelValue, PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
     ToolStepOutcome,
 };
-use oblikovati_foundation::{DocumentId, FeatureId};
+use oblikovati_foundation::{Dimension, DocumentId, FeatureId, Quantity, Severity};
 use oblikovati_sketch::WorkPlaneOrigin;
 use std::collections::BTreeSet;
 
@@ -327,4 +327,140 @@ fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds(
     assert_eq!(axes[1].origin.as_deref(), Some(&[0.0, 0.0, 0.0][..]));
     let dir = axes[1].direction.as_deref().unwrap();
     assert!(dir[0] > 0.2 && dir[1] > 0.5 && dir[2] > 0.7);
+}
+
+fn start_picked_extrude_tool() -> Box<dyn oblikovati_command_core::InteractiveTool> {
+    let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
+    let mut tool = slice
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    let _ = tool.on_viewport_pick(ToolPick::Entity {
+        id: "sketch:1/profile:0".into(),
+        role: "profile".into(),
+    });
+    tool
+}
+
+#[test]
+fn extrude_panel_edit_rejects_zero_distance_and_clears_on_positive() {
+    let mut tool = start_picked_extrude_tool();
+    assert!(tool.panel_spec().is_valid());
+    let zero = tool.on_panel_edit("distance", PanelValue::Expression("0".into()));
+    assert!(matches!(zero, ToolStepOutcome::Rejected { .. }));
+    let invalid = tool.panel_spec();
+    let has_err = invalid
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == Severity::Error);
+    assert!(!invalid.is_valid() && has_err);
+    let ok = tool.on_panel_edit("distance", PanelValue::Expression("8".into()));
+    assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
+    let valid = tool.panel_spec();
+    assert!(valid.is_valid() && valid.diagnostics.is_empty());
+}
+
+#[test]
+fn extrude_panel_edit_validates_panel_quantity_values() {
+    let mut tool = start_picked_extrude_tool();
+    let zero = tool.on_panel_edit(
+        "distance",
+        PanelValue::Quantity(Quantity::new(0.0, Dimension::Length)),
+    );
+    assert!(matches!(zero, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let ok = tool.on_panel_edit(
+        "distance",
+        PanelValue::Quantity(Quantity::new(8.0, Dimension::Length)),
+    );
+    assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+}
+
+#[test]
+fn extrude_panel_edit_validates_units_dimension_and_commit_grammar() {
+    let mut tool = start_picked_extrude_tool();
+    let zero_mm = tool.on_panel_edit("distance", PanelValue::Expression("0 mm".into()));
+    assert!(matches!(zero_mm, ToolStepOutcome::Rejected { .. }));
+    let pos_mm = tool.on_panel_edit("distance", PanelValue::Expression("8 mm".into()));
+    assert!(matches!(pos_mm, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+    let sum_mm = tool.on_panel_edit("distance", PanelValue::Expression("4 mm + 4 mm".into()));
+    assert!(matches!(sum_mm, ToolStepOutcome::Continue { .. }));
+    let bad_dialect = tool.on_panel_edit("distance", PanelValue::Expression("(4 + 4) mm".into()));
+    assert!(matches!(bad_dialect, ToolStepOutcome::Rejected { .. }));
+    let bad_dim = tool.on_panel_edit("distance", PanelValue::Expression("8 deg".into()));
+    assert!(matches!(bad_dim, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+}
+
+#[test]
+fn extrude_panel_edit_evaluates_against_live_parameter_sheet() {
+    let mut doc = PartDocument::new(DocumentId::new(9).unwrap(), "ParamPart");
+    let _ = doc.add_model_parameter("10 mm").unwrap();
+    let mut tool = PartFeatureSlice::new(PartFeatureKind::Extrude)
+        .start_tool_with_parameters(ToolLaunchMode::Create, doc.parameters().clone());
+    tool.on_viewport_pick(ToolPick::Entity {
+        id: "sketch:1".into(),
+        role: "profile".into(),
+    });
+    let bound = tool.on_panel_edit("distance", PanelValue::Expression("d0".into()));
+    assert!(matches!(bound, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+    let zero_param = tool.on_panel_edit("distance", PanelValue::Expression("d0 - d0".into()));
+    assert!(matches!(zero_param, ToolStepOutcome::Rejected { .. }));
+    let unknown = tool.on_panel_edit("distance", PanelValue::Expression("bogus".into()));
+    assert!(matches!(unknown, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+}
+
+#[test]
+fn extrude_panel_edit_rejects_zero_formulas_and_malformed_tokens() {
+    let mut tool = start_picked_extrude_tool();
+    let zero_formula = tool.on_panel_edit("distance", PanelValue::Expression("8 - 8".into()));
+    assert!(matches!(zero_formula, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let bogus = tool.on_panel_edit("distance", PanelValue::Expression("8bogus".into()));
+    assert!(matches!(bogus, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+}
+
+#[test]
+fn extrude_secondary_taper_quantity_validation_disables_ok() {
+    let mut tool = start_picked_extrude_tool();
+    assert!(tool.panel_spec().is_valid());
+    let bad = tool.on_panel_edit("taper", PanelValue::Expression("bad_angle".into()));
+    assert!(matches!(bad, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let wrong_dim = tool.on_panel_edit(
+        "taper",
+        PanelValue::Quantity(Quantity::new(5.0, Dimension::Length)),
+    );
+    let ToolStepOutcome::Rejected { reason } = wrong_dim else {
+        panic!("expected Angle mismatch rejection");
+    };
+    assert!(reason.contains("Length") && reason.contains("Angle"));
+    assert!(!tool.panel_spec().is_valid());
+    let ok = tool.on_panel_edit("taper", PanelValue::Expression("5 deg".into()));
+    assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+}
+
+#[test]
+fn move_body_secondary_dy_dz_validation_disables_ok() {
+    let mut tool = PartFeatureSlice::new(PartFeatureKind::MoveBody)
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    tool.on_viewport_pick(ToolPick::Entity {
+        id: "body:1".into(),
+        role: "body".into(),
+    });
+    assert!(tool.panel_spec().is_valid());
+    let bad_dy = tool.on_panel_edit("dy", PanelValue::Expression("10 deg".into()));
+    assert!(matches!(bad_dy, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let ok_dy = tool.on_panel_edit("dy", PanelValue::Expression("10 mm".into()));
+    assert!(matches!(ok_dy, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
 }

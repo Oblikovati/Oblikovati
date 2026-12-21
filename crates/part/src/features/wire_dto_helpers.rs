@@ -132,25 +132,43 @@ pub(crate) fn unique_body_source_index(sources: &[FeatureId], raw: &str) -> Opti
     matches.next().is_none().then_some(first)
 }
 
-/// Resolve a panel body selector (`"body:<id>"`, 0-based index, or hex/base64 reference key).
+/// Resolve a panel body selector (`"body:<id>"`, `"feature:<id>"`, `"body/<idx>"`, 0-based index, or hex/base64 key).
 pub(crate) fn resolve_body_selector(
     evaluated: &EvaluatedPart,
     raw: &str,
     field: &str,
 ) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
-    if let Some(rest) = trimmed.strip_prefix("body:") {
-        let id = rest
-            .parse::<u64>()
-            .map_err(|_| wire_err(field, format!("body:<feature_id>, got {trimmed:?}")))?;
-        return evaluated
-            .body_reference_key(crate::feature::FeatureId(id))
-            .map_err(|e| wire_err(field, format!("existing body for {trimmed:?} ({e})")));
+    if let Some(rest) = trimmed
+        .strip_prefix("body:")
+        .or_else(|| trimmed.strip_prefix("feature:"))
+    {
+        return resolve_feature_body_key(evaluated, rest, trimmed, field);
+    }
+    if let Some(rest) = trimmed.strip_prefix("body/") {
+        let idx = rest
+            .parse::<i64>()
+            .map_err(|_| wire_err(field, format!("body/<index>, got {trimmed:?}")))?;
+        return body_key_in_evaluated(evaluated, idx, field);
     }
     if let Ok(idx) = trimmed.parse::<i64>() {
         return body_key_in_evaluated(evaluated, idx, field);
     }
     decode_wire_ref(trimmed, field)
+}
+
+fn resolve_feature_body_key(
+    evaluated: &EvaluatedPart,
+    rest: &str,
+    raw: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let id = rest
+        .parse::<u64>()
+        .map_err(|_| wire_err(field, format!("body:<id> or feature:<id>, got {raw:?}")))?;
+    evaluated
+        .body_reference_key(crate::feature::FeatureId(id))
+        .map_err(|e| wire_err(field, format!("existing body for {raw:?} ({e})")))
 }
 
 /// Format a `WorkPlaneReference` as a canonical selector token accepted by `plane_ref`.
@@ -365,6 +383,17 @@ pub(crate) fn resolve_open_or_closed_profile(
         .into_iter()
         .nth(idx)
         .ok_or_else(|| wire_err("profileIndex", "closed region or open sketch chain"))
+}
+
+pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {
+    let Some(slice) = raw else {
+        return Ok(default);
+    };
+    let arr = <[f64; 3]>::try_from(slice).map_err(|_| wire_err("vec3", "3 finite f64 values"))?;
+    if arr.iter().any(|v| !v.is_finite()) {
+        return Err(wire_err("vec3", "finite coordinates"));
+    }
+    Ok(arr)
 }
 
 #[cfg(test)]

@@ -2,9 +2,12 @@
 //! Single authoritative interactive-tool execution and transactional `Workspace` commit path
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
+pub(crate) use crate::standalone_panel_tool::scalar_create_arg;
 pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
 use crate::{
-    standalone_panel_tool::{choice_value, control_id, expr_value, text_value, toggle_value},
+    standalone_panel_tool::{
+        choice_value, control_id, expr_value, insert_selector_arg, text_value, toggle_value,
+    },
     types::WorkspaceError,
     workspace::Workspace,
     workspace_assembly_commit::commit_assembly_tool,
@@ -63,8 +66,17 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
+    ///
+    /// # Example
+    /// ```
+    /// let mut ws = oblikovati_workspace::Workspace::new(
+    ///     oblikovati_workspace::MemoryDocumentFiles::default(),
+    /// );
+    /// let res = ws.submit_command_line("EXTRUDE");
+    /// assert!(res.awaiting || !res.error.is_empty());
+    /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
-        let mut res = self.state.repl.submit(&SubmitCommandLineArgs {
+        let mut res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
         let Some(tool) = self.state.repl.take_pending_commit() else {
@@ -206,10 +218,16 @@ fn build_edit_payload(
 ) -> Result<Option<String>, WorkspaceError> {
     let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
     let scalars = build_scalar_edits(state, doc_id, spec, values)?;
-    let args = build_edit_args(spec, values, &baseline);
-    if scalars.is_empty() && args.0.is_none() {
+    let raw_args = build_edit_args(spec, values, &baseline);
+    if scalars.is_empty() && raw_args.0.is_none() {
         return Ok(None);
     }
+    let args = crate::standalone_panel_tool::loft_panel_edit_args(
+        &spec.command_id,
+        raw_args,
+        values,
+        &baseline,
+    );
     let mut req = EditFeatureArgs::default();
     (req.id, req.args) = (target_id.raw(), args);
     req.scalars = (!scalars.is_empty()).then_some(scalars);
@@ -279,8 +297,8 @@ fn build_scalar_edits(
             ..
         } = control
         {
-            let raw = expr_value(values, id).unwrap_or(expression.as_str());
-            let model_val = eval_quantity_for_edit(doc, id, *dimension, raw)?;
+            let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
+            let model_val = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
             edits.push(ScalarEdit {
                 index: scalar_idx,
                 value: format!("{model_val:.6}"),
@@ -304,7 +322,7 @@ pub(crate) fn build_edit_args(
             continue;
         }
         if let PanelControlSpec::Selector { id, max_count, .. } = control {
-            insert_selector_create_arg(id, *max_count, values, &mut map);
+            insert_selector_arg(id, *max_count, values, &mut map, true);
         } else if let Some((id, val)) = explicit_edit_arg(control, values) {
             map.insert(id.to_owned(), val);
         }
@@ -431,8 +449,8 @@ fn insert_create_arg(
         ..
     } = control
     {
-        let raw = expr_value(values, id).unwrap_or(expression.as_str());
-        let _ = eval_quantity_for_edit(doc, id, *dimension, raw)?;
+        let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
+        let _validated = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
         out.insert(id.clone(), json!(raw));
         return Ok(());
     }
@@ -446,14 +464,12 @@ fn insert_non_quantity_create_arg(
     out: &mut Map<String, Value>,
 ) {
     if let PanelControlSpec::Selector { id, max_count, .. } = control {
-        return insert_selector_create_arg(id, *max_count, values, out);
+        return insert_selector_arg(id, *max_count, values, out, false);
     }
     if let Some((id, value)) = scalar_create_arg(control, values) {
         out.insert(id.to_owned(), value);
     }
 }
-
-pub(crate) use crate::standalone_panel_tool::{insert_selector_create_arg, scalar_create_arg};
 
 fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {
     serde_json::to_string(val).map_err(|e| WorkspaceError::Codec(e.to_string()))

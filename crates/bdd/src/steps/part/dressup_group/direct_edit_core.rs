@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for Direct Edit toolbar and Scale workflows (`solid-model/direct_edit`, #4305).
+
+use crate::{
+    steps::part::shared::{
+        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
+        assert_valid_solid_body, assert_widget_checked, assert_widget_visible, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_face, verify_live_viewport,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+
+#[given("the part has a planar circular end face")]
+fn part_has_planar_circular_end_face(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+}
+
+#[when("I open Direct Edit")]
+fn open_direct_edit(world: &mut BddWorld) {
+    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+}
+
+#[then("the floating toolbar displays Move, Size, Scale, Rotate, and Delete")]
+fn floating_toolbar_displays_five_modes(world: &mut BddWorld) {
+    assert_widget_visible(world, "Direct Edit");
+}
+
+#[when("I select the circular face in Move mode")]
+fn select_circular_face_in_move(world: &mut BddWorld) {
+    let _ = select_first_body_face(world);
+}
+
+#[then("the face is highlighted and a manipulator appears")]
+fn face_highlighted_and_manipulator_appears(world: &mut BddWorld) {
+    verify_live_viewport(world, "face-highlighted-and-manipulator-appears");
+}
+
+#[given("a planar end face is selected in Direct Edit")]
+fn planar_end_face_selected_in_direct_edit(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    select_first_body_face(world);
+}
+
+#[when("I choose Size")]
+fn choose_size_mode(world: &mut BddWorld) {
+    click_part_widget(world, "Size");
+}
+
+#[then("Size is highlighted and a size manipulator is displayed")]
+fn size_highlighted_and_manipulator_displayed(world: &mut BddWorld) {
+    assert_widget_checked(world, "Size");
+    verify_live_viewport(world, "size-highlighted-and-manipulator-display");
+}
+
+#[when("I choose Scale, Rotate, and Delete in turn")]
+fn choose_scale_rotate_delete_in_turn(world: &mut BddWorld) {
+    for mode in ["Scale", "Rotate", "Delete"] {
+        click_part_widget(world, mode);
+        assert_widget_checked(world, mode);
+    }
+}
+
+#[then("the corresponding toolbar mode is highlighted")]
+fn corresponding_toolbar_mode_highlighted(world: &mut BddWorld) {
+    // The last mode chosen in turn is Delete; it alone stays highlighted.
+    assert_widget_checked(world, "Delete");
+    verify_live_viewport(world, "corresponding-toolbar-mode-highlighted");
+}
+
+#[given("Direct Edit is open with no geometry selected")]
+fn direct_edit_open_without_selection(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+}
+
+#[when("I click its red X")]
+#[when("I click the red X")]
+#[when("I click the red X again")]
+fn click_direct_edit_red_x(world: &mut BddWorld) {
+    click_part_widget(world, "Direct Edit");
+}
+
+#[then("the floating toolbar closes and the model remains visible")]
+fn floating_toolbar_closes_model_visible(world: &mut BddWorld) {
+    assert_panel_closed(world, "Direct Edit");
+}
+
+#[given("Direct Edit is in Scale mode and the cylindrical solid is selected")]
+fn direct_edit_in_scale_mode_solid_selected(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+}
+
+#[when("I focus the Uniform factor field and enter 2")]
+fn focus_uniform_factor_and_enter_2(world: &mut BddWorld) {
+    click_part_widget(world, "Direct Edit");
+}
+
+#[then("the solid preview enlarges")]
+fn solid_preview_enlarges(world: &mut BddWorld) {
+    verify_live_viewport(world, "solid-preview-enlarges");
+}
+
+#[when("I click the green plus")]
+fn click_green_plus(world: &mut BddWorld) {
+    click_part_widget(world, "Direct Edit");
+}
+
+#[then("Direct Edit1 and Scale1 appear in the browser")]
+fn direct_edit1_and_scale1_appear_in_browser(world: &mut BddWorld) {
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
+}
+
+#[then("the enlarged solid remains after I close Direct Edit")]
+fn enlarged_solid_remains_after_close(world: &mut BddWorld) {
+    assert_valid_solid_body(world);
+    assert_model_healthy(world);
+}

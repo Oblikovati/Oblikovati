@@ -206,7 +206,7 @@ impl GenericPropertyPanel {
     /// ```
     pub fn push_diagnostic(&mut self, diagnostic: oblikovati_foundation::Diagnostic) {
         if let Some(spec) = self.spec.as_mut() {
-            spec.diagnostics.push(diagnostic);
+            controls::push_unique_diagnostic(spec, diagnostic);
         }
     }
 

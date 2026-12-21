@@ -465,11 +465,13 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
     Ok(())
 }
 
+/// Encode raw reference key bytes as a lowercase hexadecimal string.
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{byte:02x}");
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
     }
     out
 }

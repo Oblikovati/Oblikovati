@@ -20,7 +20,7 @@ use helpers::{
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
-    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs},
+    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
 };
 use oblikovati_command_core::{
     BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
@@ -267,21 +267,56 @@ impl WorkspaceState {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
-        if let ToolLaunchMode::Edit { target_id } = mode
-            && let Some(active_id) = self.active_document
-            && self
-                .documents
-                .get(&active_id)
-                .is_some_and(|doc| doc.kind() == DocumentKind::Part)
-            && let Ok(tool) = self.edit_feature_tool(active_id, target_id)
-        {
+        if let Some(tool) = self.try_edit_active_part(mode) {
             return Ok(tool);
         }
         let resolved_id =
             crate::workspace_sketch3d_commit::resolve_enabled_command_id(self, command_id)?;
-        start_slice_tool(&resolved_id, mode).ok_or_else(|| {
+        start_slice_tool(&resolved_id, mode, self.active_part_parameters()).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })
+    }
+
+    fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {
+        let ToolLaunchMode::Edit { target_id } = mode else {
+            return None;
+        };
+        let active_id = self.active_document?;
+        if !self
+            .documents
+            .get(&active_id)
+            .is_some_and(|doc| doc.kind() == DocumentKind::Part)
+        {
+            return None;
+        }
+        self.edit_feature_tool(active_id, target_id).ok()
+    }
+
+    pub(crate) fn refresh_part_tool_factories(&mut self) {
+        if self.repl.active_tool().is_none() {
+            let params = self.active_part_parameters().unwrap_or_else(|| {
+                oblikovati_parameters::ParameterSheet::new(
+                    oblikovati_foundation::UnitsOfMeasure::default(),
+                )
+            });
+            PartFeatureSlice::register_tool_factories_with_parameters(&mut self.repl, move || {
+                params.clone()
+            });
+        }
+    }
+
+    pub(crate) fn submit_repl(&mut self, args: &SubmitCommandLineArgs) -> CommandLineResult {
+        if self.repl.active_tool().is_none() {
+            self.refresh_part_tool_factories();
+        }
+        self.repl.submit(args)
+    }
+
+    fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {
+        self.active_document
+            .and_then(|id| self.documents.get(&id))
+            .and_then(OpenDocument::as_part)
+            .map(|part| part.document().parameters().clone())
     }
 
     pub(crate) fn active_display_snapshot(

@@ -51,6 +51,8 @@ pub struct PartBddState {
     pub last_feature_id: Option<i64>,
     pub last_volume_cm3: Option<f64>,
     pub last_area_cm2: Option<f64>,
+    pub last_feature_count: Option<usize>,
+    pub active_dialog: Option<String>,
     pub last_face_count: Option<i64>,
     pub verified_planar_faces: usize,
     pub reference_key_count: usize,
@@ -453,14 +455,17 @@ fn stage_cad_fixture_tree(
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }
-    let Some(first_dir) = (rel.components().count() >= 2)
-        .then(|| rel.components().next())
-        .flatten()
-    else {
+    let Some(first_dir) = first_subdir_component(rel) else {
         return Ok(None);
     };
     ensure_copied_dir(&fixtures_cad.join(first_dir), &cad_dst.join(first_dir))?;
     Ok(Some(cad_dst.join(rel)))
+}
+
+fn first_subdir_component(rel: &Path) -> Option<std::path::Component<'_>> {
+    (rel.components().count() >= 2)
+        .then(|| rel.components().next())
+        .flatten()
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {

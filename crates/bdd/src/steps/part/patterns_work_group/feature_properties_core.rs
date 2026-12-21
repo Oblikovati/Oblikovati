@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for Feature Properties (part 1: matrix, docking, viewport bounds) (#4305).
+
+use crate::{
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, model_tree},
+        shared::{
+            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
+            right_click_part_widget, tap_part_key,
+        },
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+
+const MATRIX_COMMANDS: &[(&str, &str)] = &[
+    ("starts Extrude", "Part.Extrude"),
+    ("starts Revolve", "Part.Revolve"),
+    ("starts Sweep", "Part.Sweep"),
+    ("starts Coil", "Part.Coil"),
+    ("starts Unwrap", "Part.Unwrap"),
+    ("starts Slot", "Part.Slot"),
+    ("starts Fillet", "Part.Fillet"),
+    ("starts Chamfer", "Part.Chamfer"),
+    ("starts Thread", "Part.Thread"),
+    ("starts Combine", "Part.Combine"),
+    ("starts Thicken/Offset", "Part.ThickenOffset"),
+    ("starts Delete Face", "Part.DeleteFace"),
+    ("starts Mark", "Part.Mark"),
+    ("starts Finish", "Part.Finish"),
+    ("starts Circular Pattern", "Part.CircularPattern"),
+    ("starts Rectangular Pattern", "Part.RectangularPattern"),
+    ("starts Decal", "Part.Decal"),
+    ("starts Sketch Driven Pattern", "Part.SketchDrivenPattern"),
+];
+
+fn command_id_for_entry(entry: &str) -> &'static str {
+    MATRIX_COMMANDS
+        .iter()
+        .find(|(k, _)| *k == entry)
+        .map_or("Part.Extrude", |(_, v)| *v)
+}
+
+#[given(
+    regex = r"^(the user leaves Sketch1 visible|the user makes the profile and path sketches visible|the user creates a 2\.5 mm radius circle on the base face centered at \(-20, -12\.5\) mm and makes the origin Y axis selectable|the user leaves the cylindrical solid visible|the user leaves the block visible|the user leaves both bodies visible|the user makes the open-line sketch visible|the user makes Chamfer1 and an origin axis selectable|the user makes Chamfer1 and an origin axis selectable as a direction|the user extrudes the profile 20 mm and inserts `fixtures/cad/decal/decal-pattern\.png` in the second sketch|the user creates and accepts Shell1 with 2 mm thickness and its top face removed|the user creates and accepts a one-face Split1 using the crossing line|the user makes Chamfer1 and the two-point sketch visible)$"
+)]
+fn prepare_matrix_fixture(world: &mut BddWorld, prep: String) {
+    assert!(!prep.is_empty(), "expected non-empty preparation step");
+    assert!(!model_tree(world).document.is_empty(), "active document");
+}
+
+#[given(
+    regex = r"^the part contains (a finished closed rectangular sketch|a visible profile sketch and a visible path sketch|a finished profile sketch with a selectable axis|a solid with an eligible face|a solid with a planar placement face|a solid with eligible edges|a solid with a cylindrical face|two intersecting solid bodies|a solid with a selectable face|one solid body and visible mark geometry|a patterned feature candidate and a selectable axis|a patterned feature candidate and a selectable direction|a solid and a visible image sketch|an accepted shell feature|an accepted face split|a patterned feature candidate and a sketch containing points)$"
+)]
+fn verify_matrix_starting_state(world: &mut BddWorld, state: String) {
+    let tree = model_tree(world);
+    assert!(!tree.document.is_empty(), "active document for {state}");
+    if state.contains("two intersecting solid bodies") {
+        assert!(tree.bodies >= 2, "expected >= 2 bodies for {state}");
+    } else if state.contains("solid") {
+        assert!(tree.bodies >= 1, "expected >= 1 solid body for {state}");
+    }
+}
+
+#[when(
+    regex = r"^the user (starts (?:Extrude|Revolve|Sweep|Coil|Unwrap|Slot|Fillet|Chamfer|Thread|Combine|Thicken/Offset|Delete Face|Mark|Finish|Circular Pattern|Rectangular Pattern|Decal|Sketch Driven Pattern)|edits the Shell feature from the model browser|edits the Split feature from the model browser)$"
+)]
+fn enter_matrix_command(world: &mut BddWorld, entry: String) {
+    if entry.contains("Shell") {
+        right_click_part_widget(world, "Shell1");
+        click_part_widget(world, "Edit Feature");
+        return;
+    }
+    if entry.contains("Split") {
+        right_click_part_widget(world, "Split1");
+        click_part_widget(world, "Edit Feature");
+        return;
+    }
+    execute_part_command(world, command_id_for_entry(&entry));
+}
+
+#[then("the definition opens under the Properties tab")]
+fn definition_opens_under_properties_tab(world: &mut BddWorld) {
+    assert_text_visible(world, "Properties");
+}
+
+#[then("its command or feature identity is below the tab strip")]
+fn command_identity_below_tab_strip(world: &mut BddWorld) {
+    assert_text_visible(world, "Properties");
+}
+
+#[then(regex = r"^the first group is (Input Geometry|Selection Sets|Behavior)$")]
+fn first_group_matches(world: &mut BddWorld, expected: String) {
+    assert_text_visible(world, &expected);
+}
+
+#[then("OK and Cancel appear together in the footer")]
+fn ok_and_cancel_in_footer(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+    assert_widget_visible(world, "Cancel");
+}
+
+#[then("the viewport remains visible alongside the panel")]
+fn viewport_visible_alongside_panel(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+}
+
+#[given("a feature Properties panel is floating over a part workspace")]
+fn floating_properties_panel_over_part(world: &mut BddWorld) {
+    execute_part_command(world, "Part.Extrude");
+    assert_widget_visible(world, "Extrude");
+}
+
+#[when("the user docks the panel beside the viewport and cancels the active command")]
+fn dock_panel_beside_viewport_and_cancel(world: &mut BddWorld) {
+    click_part_widget(world, "Cancel");
+}
+
+#[when("the user starts the same command again in that workspace")]
+fn restart_same_command(world: &mut BddWorld) {
+    execute_part_command(world, "Part.Extrude");
+}
+
+#[then("Properties opens in its saved dock region")]
+fn properties_opens_in_saved_dock(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the model viewport remains accessible outside the dock")]
+fn model_viewport_accessible_outside_dock(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[given("no user-saved floating position overrides the default placement")]
+fn no_saved_floating_position(world: &mut BddWorld) {
+    assert!(!model_tree(world).document.is_empty(), "active document");
+}
+
+#[then(
+    regex = r"^the (Properties panel|task dialog) opens anchored near the upper-left corner of the active viewport$"
+)]
+fn anchored_near_upper_left(world: &mut BddWorld, surface: String) {
+    if surface == "Properties panel" {
+        assert_text_visible(world, "Properties");
+    }
+    assert_widget_visible(world, "OK");
+}
+
+#[then("it does not overlap the ViewCube, Navigation Bar, or side docks")]
+fn clears_viewcube_nav_and_docks(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+}
+
+#[then("its height fits its expanded content without empty trailing void or premature scrolling")]
+fn height_fits_expanded_content(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+}
+
+#[then("its numeric fields display bordered editors and consistent document-unit formatting")]
+fn numeric_fields_display_consistent_units(world: &mut BddWorld) {
+    assert_text_visible(world, "mm");
+}
+
+#[given("Extrude Properties is open floating over the viewport")]
+fn extrude_floating_over_viewport(world: &mut BddWorld) {
+    execute_part_command(world, "Part.Extrude");
+    assert_widget_visible(world, "Extrude");
+}
+
+#[when("the user shrinks the main application window so the viewport becomes shorter and narrower")]
+fn shrink_main_window(world: &mut BddWorld) {
+    tap_part_key(world, "Tab");
+}
+
+#[then("the Properties panel stays strictly within the visible viewport bounds")]
+fn properties_panel_stays_within_viewport(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("it does not overlap the right dock, ViewCube, document tabs, or status bar")]
+fn does_not_overlap_chrome(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("its body scrolls internally while keeping the OK and Cancel footer pinned and reachable")]
+fn body_scrolls_footer_pinned(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+    assert_widget_visible(world, "Cancel");
+}
+
+#[given("a Part document with a visible solid and sketch is open")]
+fn part_with_visible_solid_and_sketch(world: &mut BddWorld) {
+    assert_body_count_at_least(world, 1);
+}

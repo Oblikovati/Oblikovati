@@ -153,8 +153,8 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         if let Some(res) = assembly_drawing::try_dispatch_workspace(&mut ws, method, request) {
             return res;
         }
-        if method == REPL_WIRE_METHOD {
-            return commands_camera::command_line_submit(&mut ws, request);
+        if let Some(res) = commands_camera::try_dispatch_workspace(&mut ws, method, request) {
+            return res;
         }
         dispatch_state(&mut ws.state, method, request)
     }

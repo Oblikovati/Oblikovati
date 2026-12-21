@@ -153,6 +153,9 @@ impl WorkspaceState {
     }
 
     pub(crate) fn repl_mut(&mut self) -> &mut CommandRepl {
+        if self.repl.active_tool().is_none() {
+            self.refresh_part_tool_factories();
+        }
         &mut self.repl
     }
 

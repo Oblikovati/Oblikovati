@@ -172,6 +172,19 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
 }
 
 #[test]
+fn macos_a11y_probes_report_checked_state_for_toggles() {
+    let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
+    assert!(
+        objc.contains("copy_ax_checked")
+            && objc.contains("@\"checked\"")
+            && objc.contains("AXCheckBox")
+            && objc.contains("AXRadioButton")
+    );
+    let jxa = crate::a11y::MACOS_A11Y_PROBE_SCRIPT;
+    assert!(jxa.contains("checked: checked"));
+}
+
+#[test]
 fn resolve_label_frame_rect_detects_2x_hidpi_scale_when_ribbon_is_prescaled() {
     use crate::steps::drawing::frame_probe::{
         RgbaImage, has_rectangular_frame, resolve_label_frame_rect,

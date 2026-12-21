@@ -2,11 +2,12 @@
 //! External unit tests for `runtime::accessibility_ui` and `runtime::accessibility_legacy`
 //! (ADR-0045 external unit test submodule, #4301).
 
+use crate::accessibility::frame::FrameSemantics;
 use crate::runtime::{
     accessibility_legacy::collect_runtime_fallback_nodes,
     accessibility_ui::{MAX_UI_ACCESSIBLE_NODES, UiNodeCollector, collect_gui_widgets_ui_nodes},
 };
-use accesskit::Role;
+use accesskit::{Role, Toggled};
 use oblikovati_command_core::{
     CustomViewId, PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind,
 };
@@ -143,4 +144,51 @@ fn runtime_fallback_includes_property_panel_browser_command_window_and_status() 
             "missing {expected:?} in {names:?}"
         );
     }
+}
+
+fn radio_widget(label: &str, x: f32, checked: bool) -> GuiAccessibleWidget {
+    GuiAccessibleWidget {
+        role: GuiAccessibleRole::RadioButton,
+        label: label.into(),
+        bounds: [x, 120.0, x + 60.0, 144.0],
+        enabled: true,
+        focused: false,
+        checked: Some(checked),
+    }
+}
+
+fn frame_tree_for_widgets(widgets: &[GuiAccessibleWidget]) -> accesskit::TreeUpdate {
+    FrameSemantics {
+        title: "Part1.opd".into(),
+        maximized: false,
+        enabled: true,
+        bounds: [[0.0; 4]; 3],
+        focused: None,
+        prompt: None,
+        ui_nodes: collect_gui_widgets_ui_nodes(widgets),
+    }
+    .tree()
+}
+
+fn find_tree_node<'a>(tree: &'a accesskit::TreeUpdate, label: &str) -> &'a accesskit::Node {
+    &tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some(label))
+        .unwrap_or_else(|| panic!("missing AccessKit node {label:?}"))
+        .1
+}
+
+#[test]
+fn radio_button_checked_emits_accesskit_radio_role_and_toggled_state() {
+    let tree = frame_tree_for_widgets(&[
+        radio_widget("Join", 10.0, true),
+        radio_widget("Cut", 80.0, false),
+    ]);
+    let join = find_tree_node(&tree, "Join");
+    let cut = find_tree_node(&tree, "Cut");
+    assert_eq!(join.role(), Role::RadioButton);
+    assert_eq!(join.toggled(), Some(Toggled::True));
+    assert_eq!(cut.role(), Role::RadioButton);
+    assert_eq!(cut.toggled(), Some(Toggled::False));
 }
