@@ -400,13 +400,12 @@ fn verify_measure_and_continuity(
     edge_a: &str,
 ) {
     for (mtype, ka, kb) in [
-        ("area", "", ""),
         ("area", face_a, ""),
         ("length", edge_a, ""),
-        ("loopLength", "", ""),
+        ("loopLength", face_a, ""),
         ("distance", face_a, face_b),
-        ("minDistance", edge_a, ""),
-        ("angle", "", ""),
+        ("minDistance", edge_a, face_b),
+        ("angle", face_a, face_b),
     ] {
         let m = wire_ok(
             doc,

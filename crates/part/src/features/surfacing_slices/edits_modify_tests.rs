@@ -64,11 +64,10 @@ fn edit_req_for(id: u64, args: serde_json::Value) -> EditFeatureArgs {
 
 #[test]
 fn stitch_edit_allows_args_only_and_updates_maintain_and_surfaces() {
-    let (mut doc, mut eval, [_, _, sid], _, def) = live_stitch_fixture(1);
-    let (k4, k5) = (body_key(4), body_key(5));
+    let (mut doc, mut eval, [_, _, sid], [k1, k2], def) = live_stitch_fixture(1);
     let req = edit_req_for(
         sid.0,
-        json!({"maintainAsSurface": false, "surfaces": [hex_key(&k4), hex_key(&k5)]}),
+        json!({"maintainAsSurface": false, "surfaces": [hex_key(&k2), hex_key(&k1)]}),
     );
     let updated = stitch_edit(&mut doc, &mut eval, &def, &req).unwrap();
     let PartFeatureDefinition::Stitch(s) = updated else {
@@ -76,7 +75,7 @@ fn stitch_edit_allows_args_only_and_updates_maintain_and_surfaces() {
     };
     assert!(!s.maintain_as_surface());
     assert!((s.maximum_tolerance_mm() - 0.25).abs() < 1e-9);
-    assert_eq!(s.surfaces(), &[k4, k5]);
+    assert_eq!(s.surfaces(), &[k2, k1]);
 }
 
 #[test]
@@ -257,21 +256,20 @@ fn add_plane(
 fn stitch_edit_accepts_body_id_selector_picks() {
     let mut doc = PartDocument::new(DocumentId::new(8).unwrap(), "StitchBodySel");
     let mut eval = PartEvaluationService::new();
-    let p1 = add_plane(&mut doc, &mut eval, "4 cm");
-    let p2 = add_plane(&mut doc, &mut eval, "6 cm");
-    let def = sample_stitch_def();
+    let [p1, p2, p3] = ["4 cm", "4 cm", "6 cm"].map(|size| add_plane(&mut doc, &mut eval, size));
+    let before = eval.evaluate(&mut doc).unwrap();
+    let [k1, k2, k3] = [p1, p2, p3].map(|id| before.body_reference_key(id).unwrap());
+    let def = stitch_def_from_keys(vec![k1.clone(), k2]);
     let sid = doc.append_feature("Stitch 1", def.clone()).unwrap();
     let req = edit_req_for(
         sid.0,
-        json!({"surfaces": [format!("body:{}", p1.0), format!("body:{}", p2.0)]}),
+        json!({"surfaces": [format!("body:{}", p1.0), format!("body:{}", p3.0)]}),
     );
     let updated = stitch_edit(&mut doc, &mut eval, &def, &req).unwrap();
     let PartFeatureDefinition::Stitch(s) = updated else {
         panic!("expected Stitch");
     };
-    let evaluated = eval.evaluate(&mut doc).unwrap();
-    assert_eq!(s.surfaces()[0], evaluated.body_reference_key(p1).unwrap());
-    assert_eq!(s.surfaces()[1], evaluated.body_reference_key(p2).unwrap());
+    assert_eq!(s.surfaces(), &[k1, k3]);
 }
 
 fn edit_req_with_scalar(args: serde_json::Value, val: &str) -> EditFeatureArgs {
