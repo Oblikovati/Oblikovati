@@ -307,35 +307,19 @@ pub(crate) fn scalar_create_arg<'a>(
     }
 }
 
-pub(crate) fn insert_selector_create_arg(
+pub(crate) fn insert_selector_arg(
     id: &str,
     max_count: Option<usize>,
     values: &BTreeMap<String, PanelValue>,
     out: &mut serde_json::Map<String, serde_json::Value>,
+    allow_empty: bool,
 ) {
     let Some(PanelValue::Selection(items)) = values.get(id) else {
         return;
     };
-    if items.is_empty() {
+    if !allow_empty && items.is_empty() {
         return;
     }
-    let val = if max_count == Some(1) && items.len() == 1 {
-        serde_json::json!(items[0])
-    } else {
-        serde_json::json!(items)
-    };
-    out.insert(id.to_owned(), val);
-}
-
-pub(crate) fn insert_selector_edit_arg(
-    id: &str,
-    max_count: Option<usize>,
-    values: &BTreeMap<String, PanelValue>,
-    out: &mut serde_json::Map<String, serde_json::Value>,
-) {
-    let Some(PanelValue::Selection(items)) = values.get(id) else {
-        return;
-    };
     let val = if max_count == Some(1) && items.len() == 1 {
         serde_json::json!(items[0])
     } else {

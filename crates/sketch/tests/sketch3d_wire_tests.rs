@@ -405,3 +405,38 @@ fn wire_spline_and_snapped_line_tangent_solve_aligns_spline_cv() {
     assert_eq!(solved["converged"], true);
     assert!(point_pos(&fx, sp_pts[1])[1].abs() < 1e-6);
 }
+
+#[test]
+fn wire_circle_supports_major_axis_transform_dim_paths_and_surface_offset() {
+    let mut fx = WireFixture::new();
+    let _ = fx.cmd(METHOD_SKETCH3_D_CREATE, json!({}));
+    let c = fx.cmd(
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        json!({"sketchIndex": 0, "kind": "circle", "points": [[1.0, 2.0, 0.0]], "radius": "3 cm", "axis": [0.0, 0.0, 1.0], "majorAxis": [0.0, 1.0, 0.5]}),
+    );
+    let cid = c["entityId"].as_u64().expect("circle id");
+    let ents = fx.query(METHOD_SKETCH3_D_ENTITIES, json!({"sketchIndex": 0}));
+    assert_eq!(ents["entities"][0]["points"].as_array().unwrap().len(), 3);
+    let dof = fx.query(METHOD_SKETCH3_D_GET, json!({"sketchIndex": 0}));
+    assert_eq!(dof["dof"].as_i64(), Some(4));
+    let _ = fx.cmd(
+        METHOD_SKETCH3_D_ADD_DIMENSION,
+        json!({"sketchIndex": 0, "kind": "radius", "entities": [cid], "expression": "40 mm"}),
+    );
+    let _ = fx.cmd(
+        METHOD_SKETCH3_D_TRANSFORM,
+        json!({"sketchIndex": 0, "op": "move", "entities": [cid], "vector": [2.0, 0.0, 0.0]}),
+    );
+    let paths = fx.query(METHOD_SKETCH3_D_PATHS, json!({"sketchIndex": 0}));
+    assert_eq!(paths["paths"].as_array().unwrap().len(), 1);
+    let off = fx.cmd(
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
+        json!({"sketchIndex": 0, "kind": "offset", "sourceEntityId": cid, "offsetDistance": 1.0}),
+    );
+    assert_eq!(off["healthy"], true);
+    let _ = fx.cmd(
+        METHOD_SKETCH3_D_TRANSFORM,
+        json!({"sketchIndex": 0, "op": "delete", "entities": [cid]}),
+    );
+    assert_eq!(fx.sketches.spatial_sketches()[0].circles().len(), 1);
+}

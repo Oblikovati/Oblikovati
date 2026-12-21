@@ -9,8 +9,7 @@ use crate::{
         work_geometry::WorkAxisPoints,
     },
     features::wire_helpers::{
-        dto::reject_unsupported_choice, json_str_list, point_ref, scalar, scalar_f64_at, vec3_from,
-        wire_err,
+        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
 };
 use oblikovati_api::{
@@ -87,30 +86,45 @@ pub(crate) fn edit_line(
         let msg = format!("Axis definition, got {:?}", def.kind());
         return Err(wire_err("edit workAxis", msg));
     };
-    reject_line_direction_arg(req)?;
-    let origin = updated_vec3(line.origin(), req, "edit workAxis")?;
-    WorkAxisLine::new(origin, line.direction())
+    let dir_arg = parse_line_direction_arg(req, line.direction())?;
+    let (origin, origin_changed) = updated_vec3(line.origin(), req);
+    if !origin_changed && dir_arg.is_none() {
+        return Err(wire_err(
+            "edit workAxis",
+            "origin scalar 0..=2 or axis_direction (X|Y|Z|Custom)",
+        ));
+    }
+    WorkAxisLine::new(origin, dir_arg.unwrap_or_else(|| line.direction()))
         .map(PartFeatureDefinition::Axis)
         .map_err(|e| wire_err("edit workAxis", e))
 }
 
-fn reject_line_direction_arg(req: &EditFeatureArgs) -> Result<(), DomainError> {
-    let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
-        return Ok(());
+fn parse_line_direction_arg(
+    req: &EditFeatureArgs,
+    current: [f64; 3],
+) -> Result<Option<[f64; 3]>, DomainError> {
+    let Some(raw) = req
+        .args
+        .0
+        .as_ref()
+        .and_then(|v| v.get("axis_direction"))
+        .filter(|v| !v.is_null())
+    else {
+        return Ok(None);
     };
-    reject_unsupported_choice(
-        args,
-        "edit workAxis",
-        "axis_direction",
-        "origin scalars 0..=2",
-    )
+    match raw.as_str().map(str::to_ascii_lowercase).as_deref() {
+        Some("x") => Ok(Some([1.0, 0.0, 0.0])),
+        Some("y") => Ok(Some([0.0, 1.0, 0.0])),
+        Some("z") => Ok(Some([0.0, 0.0, 1.0])),
+        Some("custom") => Ok(Some(current)),
+        _ => Err(wire_err(
+            "edit workAxis axis_direction",
+            format!("X, Y, Z, or Custom, got {raw}"),
+        )),
+    }
 }
 
-fn updated_vec3(
-    mut v: [f64; 3],
-    req: &EditFeatureArgs,
-    label: &str,
-) -> Result<[f64; 3], DomainError> {
+fn updated_vec3(mut v: [f64; 3], req: &EditFeatureArgs) -> ([f64; 3], bool) {
     let mut changed = false;
     for (idx, slot) in v.iter_mut().enumerate() {
         if let Some(val) = scalar_f64_at(req, idx as i64) {
@@ -118,9 +132,7 @@ fn updated_vec3(
             changed = true;
         }
     }
-    changed
-        .then_some(v)
-        .ok_or_else(|| wire_err(label, "scalar at index 0, 1, or 2"))
+    (v, changed)
 }
 
 fn axis_edit_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
@@ -138,13 +150,6 @@ pub(crate) fn edit_through_points(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = axis_edit_args(req)?;
-    apply_through_points_args(def, args)
-}
-
-fn apply_through_points_args(
-    def: &PartFeatureDefinition,
-    args: &serde_json::Value,
-) -> Result<PartFeatureDefinition, DomainError> {
     let dir = args.get("direction").filter(|v| !v.is_null());
     let key = ["refs", "points"]
         .into_iter()

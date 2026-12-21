@@ -70,12 +70,13 @@ fn escape_dismiss_target_prefers_topmost_modal_dialog_over_status_prompt() {
         node("button", "Open"),
         node("status bar", "Select a view"),
         node("dialog", "Overlay View"),
-        node("window", "Open"),
+        node("button", "OK"),
+        node("frame", "Open"),
     ];
     assert_eq!(
         escape_dismiss_target_from_nodes(&nodes),
         Some(EscapeDismissTarget {
-            role: "window".to_owned(),
+            role: "frame".to_owned(),
             name: "Open".to_owned(),
         })
     );
@@ -84,7 +85,7 @@ fn escape_dismiss_target_prefers_topmost_modal_dialog_over_status_prompt() {
 #[test]
 fn escape_dismiss_target_falls_back_to_status_prompt_and_ignores_main_frame() {
     let prompt_only = [
-        node("frame", "Oblikovati"),
+        node("frame", "Drawing1 - Oblikovati"),
         node("status bar", "Select origin point"),
     ];
     assert_eq!(
@@ -99,14 +100,99 @@ fn escape_dismiss_target_falls_back_to_status_prompt_and_ignores_main_frame() {
 }
 
 #[test]
-fn escape_dismiss_target_returns_none_while_popup_menu_is_open() {
+fn escape_dismiss_target_keeps_auxiliary_view_with_closed_combo_list_item() {
+    let nodes = [
+        node("frame", "Oblikovati"),
+        node("status bar", "Select an edge"),
+        node("dialog", "Auxiliary View"),
+        node("list item", "Scale"),
+        node("button", "OK"),
+        node("button", "Cancel"),
+    ];
+    assert_eq!(
+        escape_dismiss_target_from_nodes(&nodes),
+        Some(EscapeDismissTarget {
+            role: "dialog".to_owned(),
+            name: "Auxiliary View".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn escape_dismiss_target_keeps_format_text_over_overlay_view_with_combos() {
     let nodes = [
         node("frame", "Oblikovati"),
         node("dialog", "Overlay View"),
+        node("list item", "Model State"),
+        node("list item", "Layer"),
+        node("button", "OK"),
+        node("button", "Cancel"),
+        node("dialog", "Format Text"),
+        node("list item", "Font"),
+        node("list item", "Precision"),
+        node("button", "OK"),
+        node("button", "Cancel"),
+    ];
+    assert_eq!(
+        escape_dismiss_target_from_nodes(&nodes),
+        Some(EscapeDismissTarget {
+            role: "dialog".to_owned(),
+            name: "Format Text".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn escape_dismiss_target_skips_dockable_property_panel() {
+    let panel_only = [
+        node("frame", "Oblikovati"),
+        node("status bar", "Ready"),
+        node("dialog", "Extrude"),
+        node("text", "Distance"),
+        node("button", "OK"),
+        node("button", "Apply"),
+        node("button", "Cancel"),
+    ];
+    assert_eq!(escape_dismiss_target_from_nodes(&panel_only), None);
+}
+
+#[test]
+fn escape_dismiss_target_prefers_modal_above_dockable_property_panel() {
+    let with_modal = [
+        node("frame", "Oblikovati"),
+        node("dialog", "Extrude"),
+        node("button", "OK"),
+        node("button", "Apply"),
+        node("button", "Cancel"),
+        node("dialog", "Format Text"),
+        node("button", "OK"),
+    ];
+    assert_eq!(
+        escape_dismiss_target_from_nodes(&with_modal),
+        Some(EscapeDismissTarget {
+            role: "dialog".to_owned(),
+            name: "Format Text".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn escape_dismiss_target_returns_none_while_popup_menu_is_open() {
+    let over_dialog = [
+        node("frame", "Oblikovati"),
+        node("dialog", "Overlay View"),
+        node("list item", "Model State"),
+        node("button", "OK"),
+        node("button", "Cancel"),
+        node("list item", "Reverse Direction"),
+    ];
+    assert_eq!(escape_dismiss_target_from_nodes(&over_dialog), None);
+    let over_prompt = [
+        node("frame", "Oblikovati"),
         node("status bar", "Select a view"),
         node("list item", "Reverse Direction"),
     ];
-    assert_eq!(escape_dismiss_target_from_nodes(&nodes), None);
+    assert_eq!(escape_dismiss_target_from_nodes(&over_prompt), None);
 }
 
 #[test]
@@ -116,7 +202,7 @@ fn role_and_name_match_distinguishes_dialog_from_ribbon_button_and_substrings() 
         node("button", "Break Out"),
         node("dialog", "Break Out"),
     ];
-    assert!(!has_node_with_role_and_name(&after_close, "window", "Open"));
+    assert!(!has_node_with_role_and_name(&after_close, "frame", "Open"));
     assert!(has_node_with_role_and_name(&after_close, "button", "Open"));
     assert!(!has_node_with_role_and_name(
         &after_close,

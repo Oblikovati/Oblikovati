@@ -258,24 +258,131 @@ fn reject_unsupported_choice_on_delete_body_and_work_point() {
 }
 
 #[test]
-fn reject_unsupported_choice_on_axis_offset_and_angle_plane() {
-    let (mut doc, mut eval) = empty_part(9, "RejectChoice2");
+fn axis_line_and_offset_plane_support_advertised_choices_without_scalars() {
+    let (mut doc, mut eval) = empty_part(9, "ChoiceSupport1");
     let wa = PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap());
-    let r_wa = req_with_scalar(5, "1", json!({"axis_direction": "X"}));
-    assert!(work_axis::wire::edit_line(&mut doc, &mut eval, &wa, &r_wa).is_err());
+    let r_wa = req(5, json!({"axis_direction": "X"}));
+    let out_wa = work_axis::wire::edit_line(&mut doc, &mut eval, &wa, &r_wa).unwrap();
+    let exp_wa = PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [1.0, 0.0, 0.0]).unwrap());
+    assert_eq!(out_wa, exp_wa);
+    let base = WorkPlaneReference::Origin(WorkPlaneOrigin::XY);
     let off = PartFeatureDefinition::Offset {
-        base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
-        distance: WorkPlaneDistance::Constant(1.0),
+        base: base.clone(),
+        distance: WorkPlaneDistance::Constant(2.0),
     };
-    let r_off = req_with_scalar(6, "2", json!({"direction": "Flip"}));
-    assert!(wire_edit::edit_offset(&mut doc, &mut eval, &off, &r_off).is_err());
+    let r_off = req(6, json!({"direction": "Flip"}));
+    let out_off = wire_edit::edit_offset(&mut doc, &mut eval, &off, &r_off).unwrap();
+    let exp = PartFeatureDefinition::Offset {
+        base,
+        distance: WorkPlaneDistance::Constant(-2.0),
+    };
+    assert_eq!(out_off, exp);
+}
+
+#[test]
+fn angle_plane_supports_clockwise_choice_without_scalars_and_rejects_bad() {
+    let (mut doc, mut eval) = empty_part(18, "ChoiceSupport2");
     let ang = PartFeatureDefinition::AtAngleAboutAxis(WorkPlaneLineAngle {
         line: WorkAxisReference::OriginX,
         base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
-        angle: DatumAngle::constant(0.5).unwrap(),
+        angle: DatumAngle::constant(45.0_f64.to_radians()).unwrap(),
     });
-    let r_ang = req_with_scalar(7, "45", json!({"direction": "Clockwise"}));
-    assert!(wire_edit::edit_angle_axis(&mut doc, &mut eval, &ang, &r_ang).is_err());
+    let r_ang = req(7, json!({"direction": "Clockwise"}));
+    let PartFeatureDefinition::AtAngleAboutAxis(ang_out) =
+        wire_edit::edit_angle_axis(&mut doc, &mut eval, &ang, &r_ang).unwrap()
+    else {
+        panic!("expected AtAngleAboutAxis");
+    };
+    let deg = ang_out
+        .angle
+        .resolve(doc.parameters())
+        .unwrap()
+        .to_degrees();
+    assert!((deg + 45.0).abs() < 1e-6);
+    let bad = req(7, json!({"direction": "Bogus"}));
+    assert!(wire_edit::edit_angle_axis(&mut doc, &mut eval, &ang, &bad).is_err());
+}
+
+#[test]
+fn unchanged_default_choices_are_accepted_on_direct_features_edit() {
+    let (mut doc, mut eval) = empty_part(15, "DefaultChoices");
+    let b1 = add_box(&mut doc, &mut eval);
+    let ev = eval.evaluate(&mut doc).unwrap();
+    let key = ev.body_reference_key(b1).unwrap();
+    let db = PartFeatureDefinition::DeleteBody(DeleteBodyDefinition::new(key).unwrap());
+    let r_db = req(
+        2,
+        json!({"bodies": format!("body:{}", b1.0), "scope": "SingleBody"}),
+    );
+    assert!((delete_body::SPEC.apply_edit)(&mut doc, &mut eval, &db, &r_db).is_ok());
+    let wp_c = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
+    let r_c = req_with_scalar(4, "1", json!({"frame": "ModelOrigin"}));
+    assert!(work_point::wire::edit_coordinates(&mut doc, &mut eval, &wp_c, &r_c).is_ok());
+    let wp_r = PartFeatureDefinition::PointAtReference(WorkPointReference::Origin);
+    let r_r = req(
+        3,
+        json!({"reference": oblikovati_api::types::WORK_REF_CENTER, "mode": "Associative"}),
+    );
+    assert!(work_point::wire::edit_at_reference(&mut doc, &mut eval, &wp_r, &r_r).is_ok());
+}
+
+#[test]
+fn sculpt_prefix_edit_rejects_downstream_and_surface_target_solid() {
+    let mut f = sculpt_fixture(16);
+    let downstream = add_plane(&mut f.doc, &mut f.eval);
+    let bad_sel = req(
+        f.sculpt_id.0,
+        json!({"surfaces": [format!("body:{}", downstream.0)]}),
+    );
+    assert!((sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &f.sculpt_def, &bad_sel).is_err());
+    let bad_target = req(
+        f.sculpt_id.0,
+        json!({"operation": "Fill", "affectedBodyIndex": 1}),
+    );
+    assert!(
+        (sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &f.sculpt_def, &bad_target).is_err()
+    );
+    let (mut doc2, mut eval2) = empty_part(17, "SculptCreatePanel");
+    let _b = add_box(&mut doc2, &mut eval2);
+    let pl = add_plane(&mut doc2, &mut eval2);
+    let v = json!({"surfaces": [format!("body:{}", pl.0)], "operation": "NewSolid"});
+    assert!(sculpt::wire_add(&mut doc2, &mut eval2, &v).is_ok());
+}
+
+fn multi_body_key(feature: u64, slot: u64) -> Vec<u8> {
+    let guid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    crate::identity::SemanticReferenceName::new(guid, feature, 4, "thicken", "body", &[slot])
+        .unwrap()
+        .encode()
+        .unwrap()
+}
+
+fn sculpt_from_keys(keys: &[Vec<u8>]) -> PartFeatureDefinition {
+    let surfaces = keys
+        .iter()
+        .map(|k| SculptSurfaceSelection {
+            body: k.clone(),
+            side: SculptSurfaceSide::Direction1,
+        })
+        .collect();
+    let recipe = SculptRecipe {
+        version: 1,
+        operation: SculptOperation::NewSolid,
+        surfaces,
+        target_solid: None,
+    };
+    PartFeatureDefinition::Sculpt(Box::new(SculptDefinition::from_recipe(recipe).unwrap()))
+}
+
+#[test]
+fn sculpt_hydrate_emits_distinct_hex_tokens_for_multi_output_producer() {
+    use crate::kernel::body_queries::hex_key;
+    let doc = PartDocument::new(DocumentId::new(19).unwrap(), "SculptMulti");
+    let (k1, k2) = (multi_body_key(5, 1), multi_body_key(5, 2));
+    let def = sculpt_from_keys(&[k1.clone(), k2.clone()]);
+    let hyd = (sculpt::SPEC.hydrate_edit)(&def, doc.parameters());
+    let exp = PanelValue::Selection(vec![hex_key(&k1), hex_key(&k2)]);
+    assert_eq!(hyd.get("surfaces"), Some(&exp));
 }
 
 #[test]
@@ -327,10 +434,6 @@ fn partial_multi_pick_datum_edits_preserve_unmodified_refs() {
     assert_eq!(out, PartFeatureDefinition::ParallelThroughPoint(expected));
 }
 
-fn choice(s: &str) -> PanelValue {
-    PanelValue::Choice(s.into())
-}
-
 #[test]
 fn hydrate_work_axis_and_work_point_choice_controls() {
     let doc = PartDocument::new(DocumentId::new(12).unwrap(), "HydrateChoice1");
@@ -338,22 +441,23 @@ fn hydrate_work_axis_and_work_point_choice_controls() {
     let wa = PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap());
     assert_eq!(
         (work_axis::LINE_SPEC.hydrate_edit)(&wa, p).get("axis_direction"),
-        Some(&choice("Z"))
+        Some(&PanelValue::Choice("Z".into()))
     );
     let wp = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
     assert_eq!(
         (work_point::COORDINATES_SPEC.hydrate_edit)(&wp, p).get("frame"),
-        Some(&choice("ModelOrigin"))
+        Some(&PanelValue::Choice("ModelOrigin".into()))
     );
     let pr = PartFeatureDefinition::PointAtReference(WorkPointReference::Origin);
     assert_eq!(
         (work_point::AT_REFERENCE_SPEC.hydrate_edit)(&pr, p).get("mode"),
-        Some(&choice("Associative"))
+        Some(&PanelValue::Choice("Associative".into()))
     );
 }
 
 #[test]
 fn hydrate_work_plane_choice_controls() {
+    use PanelValue::Choice;
     let doc = PartDocument::new(DocumentId::new(13).unwrap(), "HydrateChoice2");
     let p = doc.parameters();
     let off = PartFeatureDefinition::Offset {
@@ -363,7 +467,7 @@ fn hydrate_work_plane_choice_controls() {
     let h1 = (work_plane::OFFSET_SPEC.hydrate_edit)(&off, p);
     let h2 = (work_plane::THREE_POINTS_SPEC.hydrate_edit)(&three_pts(1, 2, 3), p);
     let h3 = (work_plane::TWO_AXES_SPEC.hydrate_edit)(&two_axes(1, 2), p);
-    assert_eq!(h1.get("direction"), Some(&choice("Positive")));
-    assert_eq!(h2.get("normal"), Some(&choice("RightHanded")));
-    assert_eq!(h3.get("normal"), Some(&choice("RightHanded")));
+    assert_eq!(h1.get("direction"), Some(&Choice("Positive".into())));
+    assert_eq!(h2.get("normal"), Some(&Choice("RightHanded".into())));
+    assert_eq!(h3.get("normal"), Some(&Choice("RightHanded".into())));
 }

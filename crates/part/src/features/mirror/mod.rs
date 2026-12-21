@@ -399,13 +399,14 @@ fn apply_mirror_mode(
     recipe: &mut MirrorRecipe,
     mode_arg: Option<&str>,
 ) -> Result<(), DomainError> {
-    match mode_arg {
+    let lower = mode_arg.map(|s| s.trim().to_ascii_lowercase());
+    match lower.as_deref() {
         None => Ok(()),
-        Some("Solid") => switch_mirror_to_solid(doc, eval, recipe),
-        Some("Features") => switch_mirror_to_features(def, recipe),
-        Some(other) => Err(wire_err(
-            format!("edit mirror mode {other:?}"),
-            "Features or Solid",
+        Some("solid") | Some("body") => switch_mirror_to_solid(doc, eval, recipe),
+        Some("features") => switch_mirror_to_features(def, recipe),
+        Some(_) => Err(wire_err(
+            format!("edit mirror mode {:?}", mode_arg.unwrap_or("")),
+            "Features, Solid, or Body",
         )),
     }
 }
@@ -419,15 +420,18 @@ fn switch_mirror_to_solid(
         return Ok(());
     }
     let ev = eval.evaluate(doc)?;
-    let key = recipe
+    let mut keys: Vec<_> = recipe
         .sources
-        .first()
-        .and_then(|id| ev.body_reference_key(*id).ok())
-        .map(Ok)
-        .unwrap_or_else(|| primary_solid_body_key(&ev, "edit mirror solid target"))?;
+        .iter()
+        .filter_map(|id| ev.body_reference_key(*id).ok())
+        .collect();
+    if keys.is_empty() {
+        keys.push(primary_solid_body_key(&ev, "edit mirror solid target")?);
+    }
     recipe.mode = MirrorMode::Solid;
     recipe.sources.clear();
-    recipe.target_body = Some(key);
+    recipe.target_body = Some(keys.remove(0));
+    recipe.additional_target_bodies = keys;
     Ok(())
 }
 
@@ -444,6 +448,9 @@ fn switch_mirror_to_features(
     recipe.mode = MirrorMode::Features;
     recipe.target_body = None;
     recipe.additional_target_bodies.clear();
+    recipe.solid_operation = MirrorSolidOperation::NewSolid;
+    recipe.remove_original = false;
+    recipe.included_surfaces.clear();
     Ok(())
 }
 
@@ -454,8 +461,14 @@ fn apply_mirror_operation(
     let Some(raw) = op_arg else {
         return Ok(());
     };
-    recipe.solid_operation =
-        MirrorSolidOperation::from_wire(raw).map_err(|e| wire_err("edit mirror", e))?;
+    let op = MirrorSolidOperation::from_wire(raw).map_err(|e| wire_err("edit mirror", e))?;
+    if recipe.mode == MirrorMode::Features && op == MirrorSolidOperation::Join {
+        return Err(wire_err(
+            format!("edit mirror operation {raw:?} in Features mode"),
+            "NewSolid in Features mode, or Solid/Body mode for Join",
+        ));
+    }
+    recipe.solid_operation = op;
     Ok(())
 }
 
