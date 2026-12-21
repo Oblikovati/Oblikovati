@@ -28,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_part_panel(&mut self, kind: PartPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
+        self.clear_active_sketch_for_part_feature();
         let spec = self.resolve_part_panel_spec(kind, mode);
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);

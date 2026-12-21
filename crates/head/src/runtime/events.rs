@@ -444,6 +444,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {
         self.status_message = msg;
+        self.clear_active_sketch_for_part_feature();
         if keep_open {
             if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
                 self.shell.update_property_panel(spec);

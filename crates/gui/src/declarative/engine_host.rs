@@ -4,11 +4,11 @@
 
 use super::{
     ActiveDomainPanels, BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow,
-    DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser,
-    DeclarativePromptPreferences, DeclarativeQuickAccess, DeclarativeRibbon,
-    DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
-    PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SoftwareUpdateSnapshot,
-    SurfacingPanelKind, assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
+    DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess,
+    DeclarativeRibbon, DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel,
+    PartPanelKind, PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction,
+    SoftwareUpdateSnapshot, SurfacingPanelKind, assembly_panels::AssemblyPanelKind,
+    sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -49,7 +49,7 @@ impl EngineDeclarativeDocks {
             last_committed_shell_spec: None,
             last_cancelled_shell_panel: None,
             active_panels: ActiveDomainPanels::default(),
-            prompts: DeclarativePromptPreferences::default(),
+            prompts: oblikovati_foundation::PromptPreferences::default(),
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }

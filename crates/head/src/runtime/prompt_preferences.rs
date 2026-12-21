@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unified `<config_dir>/options.yaml` persistence for declarative prompt frequencies (`#4307`).
+//! Unified `<config_dir>/options.yaml` persistence for application prompt frequencies (`#4307`).
 
-use oblikovati_gui::{
-    DeclarativePromptFrequency, DeclarativePromptKind, DeclarativePromptPreferences,
-};
+use oblikovati_foundation::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 use oblikovati_workspace::NativeDocumentFiles;
 use serde_yaml_ng::{Mapping, Value};
 use std::io;
@@ -15,10 +13,10 @@ const PROMPTS_KEY: &str = "prompts";
 /// Persist a single durable prompt-frequency update into `<config_dir>/options.yaml`.
 pub(super) fn persist_prompt_update(
     path: &Path,
-    kind: DeclarativePromptKind,
-    frequency: DeclarativePromptFrequency,
+    kind: ApplicationPrompt,
+    frequency: PromptFrequency,
 ) -> Result<(), String> {
-    if !frequency.is_durable() {
+    if !frequency.durable() {
         return Ok(());
     }
     let updated = load_from_path(path)?.with(kind, frequency);
@@ -27,32 +25,31 @@ pub(super) fn persist_prompt_update(
 
 /// Load prompt frequencies from `<config_dir>/options.yaml`, treating a missing or empty file as
 /// defaults and rejecting session-only or malformed entries with path, value, and expected shape.
-pub(super) fn load_from_path(path: &Path) -> Result<DeclarativePromptPreferences, String> {
+pub(super) fn load_from_path(path: &Path) -> Result<PromptPreferences, String> {
     let mapping = read_options_mapping(path)?;
     let key = Value::String(PROMPTS_KEY.to_owned());
     let Some(section) = mapping.get(&key) else {
-        return Ok(DeclarativePromptPreferences::default());
+        return Ok(PromptPreferences::default());
     };
     if section.is_null() {
-        return Ok(DeclarativePromptPreferences::default());
+        return Ok(PromptPreferences::default());
     }
-    let loaded: DeclarativePromptPreferences =
-        serde_yaml_ng::from_value(section.clone()).map_err(|err| {
-            format!(
-                "options file '{}' prompts section {section:?}: expected a mapping of prompt names to durable frequencies ({err})",
-                path.display()
-            )
-        })?;
+    let loaded: PromptPreferences = serde_yaml_ng::from_value(section.clone()).map_err(|err| {
+        format!(
+            "options file '{}' prompts section {section:?}: expected a mapping of prompt names to durable frequencies ({err})",
+            path.display()
+        )
+    })?;
     validate_stored_prompts(path, loaded)
 }
 
 fn validate_stored_prompts(
     path: &Path,
-    prefs: DeclarativePromptPreferences,
-) -> Result<DeclarativePromptPreferences, String> {
-    for kind in DeclarativePromptKind::ALL {
+    prefs: PromptPreferences,
+) -> Result<PromptPreferences, String> {
+    for kind in ApplicationPrompt::ALL {
         let freq = prefs.frequency(kind);
-        if !freq.is_durable() {
+        if !freq.durable() {
             return Err(format!(
                 "options file '{}' prompt {kind:?} has value {freq:?}: expected a durable frequency (always_show, once_per_operation, or suppress_permanently)",
                 path.display()
@@ -63,7 +60,7 @@ fn validate_stored_prompts(
 }
 
 /// Save durable prompt frequencies into `<config_dir>/options.yaml` while preserving other groups.
-pub(super) fn save_to_path(path: &Path, prefs: DeclarativePromptPreferences) -> Result<(), String> {
+pub(super) fn save_to_path(path: &Path, prefs: PromptPreferences) -> Result<(), String> {
     let mut mapping = read_options_mapping(path)?;
     let durable = prefs.for_persistence();
     let section = serde_yaml_ng::to_value(durable).map_err(|err| {

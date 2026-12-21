@@ -2,19 +2,21 @@
 //! Shell-panel synchronization and workspace-document command helpers for [`crate::GuiFrameEngine`] (#4307).
 
 use super::{
-    DeclarativePromptFrequency, DeclarativePromptKind, DeclarativePromptPreferences,
     EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelAction, ShellPanelInteraction,
     ShellPanelKind,
 };
 use crate::{
     GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
-    GuiInputEvent,
+    GuiInputEvent, GuiShellAction,
 };
 use oblikovati_api::{
     types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
     wire::DocumentInfo,
 };
 use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_foundation::{
+    ApplicationPrompt, PromptFrequency, PromptPreferences, UiScaleOptions,
+};
 
 impl EngineDeclarativeDocks {
     pub(super) fn sync_shell_panel_events(&mut self, panel_events: &[PropertyPanelEvent]) {
@@ -170,24 +172,19 @@ impl GuiFrameEngine {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_gui::{
-    /// #     DeclarativePromptFrequency, DeclarativePromptKind, GuiFrameEngine,
-    /// # };
+    /// # use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
+    /// # use oblikovati_gui::GuiFrameEngine;
     /// let mut engine = GuiFrameEngine::new().unwrap();
     /// engine.set_prompt_frequency(
-    ///     DeclarativePromptKind::SaveChanges,
-    ///     DeclarativePromptFrequency::OncePerOperation,
+    ///     ApplicationPrompt::SaveChanges,
+    ///     PromptFrequency::OncePerOperation,
     /// );
     /// assert_eq!(
     ///     engine.prompt_preferences().save_changes,
-    ///     DeclarativePromptFrequency::OncePerOperation,
+    ///     PromptFrequency::OncePerOperation,
     /// );
     /// ```
-    pub fn set_prompt_frequency(
-        &mut self,
-        prompt: DeclarativePromptKind,
-        frequency: DeclarativePromptFrequency,
-    ) {
+    pub fn set_prompt_frequency(&mut self, prompt: ApplicationPrompt, frequency: PromptFrequency) {
         self.declarative.prompts = self.declarative.prompts.with(prompt, frequency);
     }
 
@@ -195,11 +192,12 @@ impl GuiFrameEngine {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_gui::{DeclarativePromptPreferences, GuiFrameEngine};
+    /// # use oblikovati_foundation::PromptPreferences;
+    /// # use oblikovati_gui::GuiFrameEngine;
     /// let mut engine = GuiFrameEngine::new().unwrap();
-    /// engine.set_prompt_preferences(DeclarativePromptPreferences::default());
+    /// engine.set_prompt_preferences(PromptPreferences::default());
     /// ```
-    pub fn set_prompt_preferences(&mut self, prompts: DeclarativePromptPreferences) {
+    pub fn set_prompt_preferences(&mut self, prompts: PromptPreferences) {
         self.declarative.prompts = prompts;
     }
 
@@ -207,14 +205,15 @@ impl GuiFrameEngine {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_gui::{DeclarativePromptFrequency, GuiFrameEngine};
+    /// # use oblikovati_foundation::PromptFrequency;
+    /// # use oblikovati_gui::GuiFrameEngine;
     /// let engine = GuiFrameEngine::new().unwrap();
     /// assert_eq!(
     ///     engine.prompt_preferences().save_changes,
-    ///     DeclarativePromptFrequency::AlwaysShow,
+    ///     PromptFrequency::AlwaysShow,
     /// );
     /// ```
-    pub fn prompt_preferences(&self) -> DeclarativePromptPreferences {
+    pub fn prompt_preferences(&self) -> PromptPreferences {
         self.declarative.prompts
     }
 
@@ -228,9 +227,9 @@ impl GuiFrameEngine {
     /// ```
     pub fn close_prompt_frequency_label(&self, prompt_title: &str) -> &'static str {
         let prompt = if prompt_title == "Exit environment" {
-            DeclarativePromptKind::ExitEnvironment
+            ApplicationPrompt::ExitEnvironment
         } else {
-            DeclarativePromptKind::SaveChanges
+            ApplicationPrompt::SaveChanges
         };
         self.declarative.prompts.frequency(prompt).label()
     }
@@ -311,19 +310,57 @@ impl GuiFrameEngine {
     }
 }
 
+impl GuiCommandState {
+    /// Set the uniform UI font and icon scale factor, clamping finite floats to
+    /// [`UiScaleOptions`] bounds (`font` `0.5..=2.0`, `icon` `0.5..=2.5`) and clearing
+    /// `ui_scale` on non-finite values (`NaN` / infinity).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiCommandState;
+    /// let mut commands = GuiCommandState::default();
+    /// commands.set_ui_scale_factor(1.25);
+    /// assert!(commands.ui_scale.is_some());
+    /// ```
+    pub fn set_ui_scale_factor(&mut self, factor: f32) {
+        if let Ok(options) = UiScaleOptions::new(factor, factor) {
+            self.ui_scale = Some(options);
+        } else {
+            self.ui_scale = None;
+        }
+    }
+}
+
+impl GuiShellAction {
+    /// Extract the icon scale factor from a `SetUiScale` action, if applicable.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiShellAction;
+    /// assert_eq!(GuiShellAction::Exit.ui_scale_factor(), None);
+    /// ```
+    pub fn ui_scale_factor(&self) -> Option<f32> {
+        let Self::SetUiScale(options) = self else {
+            return None;
+        };
+        let factor = options.icon();
+        Some(factor)
+    }
+}
+
 pub(super) fn build_workspace_commands_with_prompts(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
     document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
     sketch_active: bool,
-    prompts: DeclarativePromptPreferences,
+    prompts: PromptPreferences,
 ) -> GuiCommandState {
     let mut commands = GuiCommandState {
         documents: open_documents,
         document_storage,
+        prompts,
         ..GuiCommandState::default()
     };
-    commands.apply_declarative_prompts(prompts);
     if let Some((doc_id, doc_type)) = active_document {
         populate_active_document_commands(&mut commands, doc_id, doc_type, sketch_active);
     }

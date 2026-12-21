@@ -33,8 +33,10 @@ mod native_shell_surfaces;
 mod panel_dispatch;
 mod part_panels;
 pub(crate) mod part_select_other;
+mod prompt_modals;
 mod prompt_preferences;
 pub mod scene_upload;
+mod section_view_modals;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
@@ -120,7 +122,9 @@ struct RuntimeFrameState {
     sketch3d_selector_explicit: bool,
     prompt_prefs_path: Option<std::path::PathBuf>,
     active_sketch_doc: Option<DocumentId>,
-    shown_once_prompts: std::collections::BTreeSet<oblikovati_gui::DeclarativePromptKind>,
+    shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
+    last_constraint_command: Option<String>,
+    applied_sketch_constraints: std::collections::BTreeSet<(DocumentId, i64, String, Vec<u64>)>,
     section_view: oblikovati_gui::GuiSectionViewState,
     constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
@@ -449,28 +453,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(reply)
     }
 
-    fn call_display_host_checked(
-        &mut self,
-        method: &str,
-        request: &[u8],
-        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
-    ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let result = self.call_display_host(method, request, capture);
-        if let Err(ref err) = result
-            && matches!(
-                method,
-                oblikovati_api::wire::METHOD_SKETCH_ADD_CONSTRAINT
-                    | oblikovati_api::wire::METHOD_SKETCH_ADD_DIMENSION
-            )
-        {
-            self.maybe_open_constraint_dialog_for_error(&err.0);
-        }
-        result
-    }
-
     fn sync_active_sketch_doc_after_wire(&mut self, method: &str) {
         if method == oblikovati_api::wire::METHOD_SKETCH_CREATE {
+            self.clear_sketch_operation_prompts();
             self.frame.active_sketch_doc = self.workspace.active_document_id();
+            return;
+        }
+        if method == oblikovati_api::wire::METHOD_FEATURES_ADD {
+            self.clear_active_sketch_for_part_feature();
             return;
         }
         if let Some(doc_id) = self.frame.active_sketch_doc

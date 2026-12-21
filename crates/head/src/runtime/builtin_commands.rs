@@ -63,6 +63,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn builtin_undo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
         self.workspace.undo(active).map_err(|e| e.to_string())?;
+        self.frame
+            .applied_sketch_constraints
+            .retain(|(id, ..)| *id != active);
         let _ = self.sync_display_from_workspace()?;
         self.status_message = "Undid last edit".into();
         Ok(true)
@@ -76,6 +79,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn builtin_save(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
+        if self.guard_sketch_before_save(active) {
+            return Ok(true);
+        }
         self.workspace
             .save_document(active, &self.version, &mut self.guids)
             .map_err(|e| e.to_string())?;

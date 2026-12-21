@@ -40,6 +40,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_property_panel(spec);
         self.shell.sketch_panels_mut().activate(kind);
         self.sketch_panels.activate(kind);
+        if kind == SketchPanelKind::Move {
+            self.begin_sketch_move_geometry_selection();
+        }
         self.status_message = kind.viewport_prompt().to_owned();
         self.frame.scene_dirty = true;
     }
@@ -115,6 +118,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Option<SketchViewportAction> {
         let action = self.sketch_panels.record_pick(point_cm)?;
         let _ = self.shell.sketch_panels_mut().record_pick(point_cm);
+        if self.sketch_panels.active_panel() == Some(SketchPanelKind::Move) {
+            self.note_sketch_move_pick();
+        }
         self.status_message = format!("Picked ({:.2}, {:.2}) cm", point_cm[0], point_cm[1]);
         self.frame.scene_dirty = true;
         Some(action)
@@ -173,6 +179,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn finalize_sketch_panel_commit(&mut self, kind: SketchPanelKind, keep_open: bool) {
         let _ = self.sketch_panels.commit(keep_open);
+        if kind == SketchPanelKind::Move && !keep_open {
+            self.frame.sketch_move = None;
+        }
         if keep_open {
             self.shell.sketch_panels_mut().activate(kind);
             self.status_message = kind.viewport_prompt().to_owned();

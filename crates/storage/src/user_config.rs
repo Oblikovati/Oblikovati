@@ -80,7 +80,8 @@ impl NativeDocumentFiles {
     pub fn write_atomic_creating_parents(path: &Path, bytes: &[u8]) -> Result<(), String> {
         ensure_parent_directory(path)?;
         let mut files = NativeAtomicFiles;
-        replace_file(path, bytes, &mut files).map_err(|err| err.to_string())
+        let result = replace_file(path, bytes, &mut files);
+        result.map_err(|err| err.to_string())
     }
 }
 

@@ -9,7 +9,6 @@ mod assembly_panel_specs;
 pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
-mod command_bridge;
 pub mod command_window;
 pub mod customize;
 pub mod drawing_canvas;
@@ -23,7 +22,6 @@ pub mod part_panel_interaction;
 pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
-pub mod prompt_prefs;
 pub mod property_panel;
 mod shell_panel_specs;
 pub mod shell_panels;
@@ -49,9 +47,6 @@ pub use drawing_panels::{
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
-pub use prompt_prefs::{
-    DeclarativePromptFrequency, DeclarativePromptKind, DeclarativePromptPreferences,
-};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_panels::{
@@ -132,7 +127,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,
     pub(crate) active_panels: ActiveDomainPanels,
-    pub(crate) prompts: DeclarativePromptPreferences,
+    pub(crate) prompts: oblikovati_foundation::PromptPreferences,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }
