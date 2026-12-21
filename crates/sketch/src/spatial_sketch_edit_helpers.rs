@@ -275,6 +275,7 @@ impl SpatialSketch {
         &mut self,
         mut ext: SpatialSketchExtended,
     ) -> Result<(), String> {
+        self.set_validated_circles(std::mem::take(&mut ext.circles))?;
         self.set_validated_on_face_constraints(std::mem::take(&mut ext.on_face_constraints))?;
         self.set_validated_smooth_constraints(std::mem::take(&mut ext.smooth_constraints))?;
         self.set_validated_dimensions(std::mem::take(&mut ext.dimensions))?;
@@ -291,7 +292,6 @@ impl SpatialSketch {
         self.set_validated_included_curves(ext.included_curves)?;
         self.set_validated_intersection_curves(ext.intersection_curves)?;
         self.set_validated_projected_curves(ext.projected_curves)?;
-        self.set_validated_circles(ext.circles)?;
         self.set_validated_projected_from_2d(ext.projected_from_2d)?;
         self.set_validated_planar_point_links(ext.planar_point_links)?;
         self.set_validated_silhouette_curves(ext.silhouette_curves)?;

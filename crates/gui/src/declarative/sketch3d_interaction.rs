@@ -243,6 +243,7 @@ impl Sketch3DPanelInteraction {
             .map(|r| (existing_pick_point(&existing, r), r.clone()))
             .collect();
         self.selector_picks.insert(selector_id.to_owned(), next);
+        self.picks = self.selector_picks.values().flatten().cloned().collect();
     }
 
     /// Begin a 3D Triad drag along `axis` starting from `origin`.

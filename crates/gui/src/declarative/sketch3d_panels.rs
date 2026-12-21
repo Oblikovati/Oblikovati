@@ -259,6 +259,9 @@ fn basic_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
     if matches!(kind, Sketch3DPanelKind::Circle | Sketch3DPanelKind::Arc) {
         out.push(qty("radius", "Radius", Dimension::Length, "10 mm"));
     }
+    if kind == Sketch3DPanelKind::Circle {
+        out.push(enum_choice("plane", "Plane", &["XY", "YZ", "XZ"]));
+    }
     out.push(toggle("construction", "Construction", false));
     out
 }

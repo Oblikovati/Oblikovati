@@ -95,7 +95,8 @@ fn dimension_line_to_120_mm(host: &WorkspaceHost<'_, MemoryDocumentFiles>, line_
 }
 
 fn submit_wire_line(host: &WorkspaceHost<'_, MemoryDocumentFiles>, line: &str) {
-    let res = call_json(host, METHOD_COMMAND_LINE_SUBMIT, json!({"line": line}));
+    let payload = json!({"line": line});
+    let res = call_json(host, METHOD_COMMAND_LINE_SUBMIT, payload);
     let err = res["error"].as_str().unwrap_or("");
     assert!(err.is_empty(), "{line:?} failed: {err}");
 }
@@ -132,18 +133,29 @@ fn wire_command_line_submit_commits_line3d_and_circle3d() {
     assert_eq!(circles[0]["radius"].as_f64(), Some(5.0));
 }
 
-#[test]
-fn commit_sketch3d_batch_is_atomic_on_error_and_single_undo_on_success() {
+fn create_part_workspace(
+    name: &str,
+    seed: u64,
+) -> (
+    Workspace<MemoryDocumentFiles>,
+    oblikovati_foundation::DocumentId,
+) {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = FixedGuids(20);
+    let mut guids = FixedGuids(seed);
     let doc_id = ws
         .create_document(
             oblikovati_foundation::DocumentKind::Part,
-            "Batch3D",
+            name,
             "0.170.0",
             &mut guids,
         )
         .expect("create part");
+    (ws, doc_id)
+}
+
+#[test]
+fn commit_sketch3d_batch_is_atomic_on_error_and_single_undo_on_success() {
+    let (mut ws, doc_id) = create_part_workspace("Batch3D", 20);
     let err = ws.commit_sketch3d_batch("Bad Batch", false, |sid| {
         Ok(vec![
             encode_entity_cmd(sid, "point", Some([1.0, 2.0, 3.0])),
@@ -181,4 +193,18 @@ fn repl_spline3d_requires_three_points_and_non_point_commands_do_not_commit() {
     let rejected = ws.submit_command_line("");
     assert!(!rejected.error.is_empty());
     assert!(ws.repl().active_tool().is_some());
+}
+
+#[test]
+fn circle3d_radius_before_center_accepts_second_axis_token_and_closed_sketch_is_not_reopened() {
+    let (mut ws, _doc_id) = create_part_workspace("CircleOrder3D", 40);
+    let mut guids = FixedGuids(41);
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
+    submit_wire_line(&host, "CIRCLE3D 5 0,0,0 0,1,0");
+    let ents = call_json(&host, METHOD_SKETCH3_D_ENTITIES, json!({"sketchIndex": 0}));
+    assert_eq!(ents["entities"][0]["points"][1], json!([0.0, 1.0, 0.0]));
+    let _ = call_json(&host, METHOD_SKETCH3_D_EXIT_EDIT, json!({"sketchIndex": 0}));
+    submit_wire_line(&host, "POINT3D 1,2,3");
+    let list = call_json(&host, METHOD_SKETCH3_D_LIST, json!({}));
+    assert_eq!(list["sketches"].as_array().unwrap().len(), 2);
 }

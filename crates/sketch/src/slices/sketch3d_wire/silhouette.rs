@@ -309,3 +309,56 @@ fn silhouette_direction_label(view_dir: [f64; 3]) -> String {
         view_dir[0], view_dir[1], view_dir[2]
     )
 }
+
+pub(super) fn try_offset_circle(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    src_id: SketchEntityId,
+    dist: f64,
+) -> Result<Option<SketchEntityId>, Error> {
+    let Some(mut circle) = recipe.circles.iter().find(|c| c.id == src_id).copied() else {
+        return Ok(None);
+    };
+    let next_r = circle.radius + dist;
+    if !next_r.is_finite() || next_r <= crate::tolerances::PARAMETRIC_TOL {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: offset radius {next_r} from radius {} + {dist} must be > 0",
+            circle.radius
+        )));
+    }
+    circle.id = alloc_entity_id(ids)?;
+    circle.radius = next_r;
+    recipe.circles.push(circle);
+    Ok(Some(circle.id))
+}
+
+pub(super) fn try_project_circle(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    src_id: SketchEntityId,
+    frame: super::host_context::ResolvedPlane,
+    proj_dir: [f64; 3],
+) -> Result<Option<SketchEntityId>, Error> {
+    let Some(circle) = recipe.circles.iter().find(|c| c.id == src_id).copied() else {
+        return Ok(None);
+    };
+    let face = crate::spatial_sketch::SpatialProjectFacePlane {
+        face_index: frame.face_index,
+        origin: frame.origin,
+        x_axis: frame.u_axis,
+        y_axis: frame.v_axis,
+        normal: frame.normal,
+    };
+    let cid = alloc_entity_id(ids)?;
+    let projected = crate::spatial_sketch::project_2d_circle_onto_plane(
+        cid,
+        circle.center,
+        proj_dir,
+        circle.radius,
+        &face,
+        circle.construction,
+    )
+    .map_err(Error)?;
+    recipe.circles.push(projected);
+    Ok(Some(cid))
+}

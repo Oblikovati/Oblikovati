@@ -107,12 +107,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
             DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
             DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
-            DeclarativeGuiEvent::PinToQuickAccess(id) => {
-                self.shell.quick_access_declarative_mut().pin(id.clone());
-            }
-            DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
-                self.shell.quick_access_declarative_mut().unpin(id);
-            }
             DeclarativeGuiEvent::RebindOperation {
                 operation_id,
                 chord,
@@ -123,6 +117,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn handle_update_gui_event(&mut self, event: &DeclarativeGuiEvent) -> bool {
         match event {
+            DeclarativeGuiEvent::PinToQuickAccess(id) => {
+                self.shell.quick_access_declarative_mut().pin(id.clone());
+            }
+            DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
+                self.shell.quick_access_declarative_mut().unpin(id);
+            }
             DeclarativeGuiEvent::OpenSoftwareUpdate => {
                 let dirty = self.has_unsaved_documents();
                 self.shell.set_update_snapshot(self.updater.snapshot(dirty));
