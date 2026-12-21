@@ -179,27 +179,23 @@ fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 }
 
 #[test]
-fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
+fn sketch3d_basic_entity_payload_builds_line_arc_and_circle() {
     use super::super::sketch3d_panels_helpers::{Sketch3DPicks, basic_entity_payload};
-    use oblikovati_command_core::PropertyPanelSpec;
-    let spec = PropertyPanelSpec::new("Sketch3D.Test", "Test");
-    let raw = vec![([1.0, 2.0, 3.0], "vertex:a".to_owned())];
+    let spec = Sketch3DPanelKind::Circle.panel_spec(ToolLaunchMode::Create);
+    let p0 = [1.0, 2.0, 3.0];
+    let raw = vec![(p0, "vertex:a".to_owned())];
     let by_sel = std::collections::BTreeMap::from([("points".into(), raw.clone())]);
-    let picks = Sketch3DPicks {
-        all: &raw,
-        by_selector: &by_sel,
-    };
-    let (line_kind, line) =
-        basic_entity_payload(Sketch3DPanelKind::Line, &spec, &picks, [0.0; 3]).expect("line");
-    assert_eq!(line_kind, "line");
-    assert_eq!(line, vec![[1.0, 2.0, 3.0], [2.0, 2.0, 3.0]]);
-    let (arc_kind, arc) =
-        basic_entity_payload(Sketch3DPanelKind::Arc, &spec, &picks, [0.0; 3]).expect("arc");
-    assert_eq!(arc_kind, "arc");
-    assert_eq!(arc, vec![[1.0, 2.0, 3.0], [1.1, 2.0, 3.0], [1.0, 2.1, 3.0]]);
-    let err = basic_entity_payload(Sketch3DPanelKind::Circle, &spec, &picks, [0.0; 3])
-        .expect_err("a full circle has no 3D sketch entity");
-    assert!(err.contains("Circle"), "{err}");
+    let picks = Sketch3DPicks::new(&raw, &by_sel);
+    let line = basic_entity_payload(Sketch3DPanelKind::Line, &spec, &picks, [0.0; 3]).unwrap();
+    assert_eq!((line.0, line.1), ("line", vec![p0, [2.0, 2.0, 3.0]]));
+    let arc = basic_entity_payload(Sketch3DPanelKind::Arc, &spec, &picks, [0.0; 3]).unwrap();
+    assert_eq!(arc.0, "arc");
+    assert_eq!(arc.1, vec![p0, [2.0, 2.0, 3.0], [1.0, 3.0, 3.0]]);
+    let cir = basic_entity_payload(Sketch3DPanelKind::Circle, &spec, &picks, [0.0; 3]).unwrap();
+    assert_eq!(
+        (cir.0, cir.1, cir.2.as_str()),
+        ("circle", vec![p0], "10 mm")
+    );
 }
 
 fn set_text_override(
@@ -397,12 +393,12 @@ fn sketch3d_commit_error_preserves_state_and_pick_syncs_selector() {
     let mut rt = part_runtime("ErrStatePart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Circle, ToolLaunchMode::Create);
     let _ = rt.handle_sketch3d_viewport_pick("vertex:1", [1.0, 2.0, 3.0]);
-    send_panel_field(&mut rt, "radius", PanelValue::Expression("5 mm".into()));
+    send_panel_field(&mut rt, "radius", PanelValue::Expression("-5 mm".into()));
     assert!(rt.begin_sketch3d_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]));
     assert!(rt.commit_sketch3d_panel(false).is_none());
     assert_eq!(active_diag_count(&rt), 1);
     assert_eq!(rt.sketch3d_panels.picks().len(), 1);
-    assert_eq!(rt.sketch3d_panels.field("radius"), Some("5 mm"));
+    assert_eq!(rt.sketch3d_panels.field("radius"), Some("-5 mm"));
     assert!(rt.sketch3d_triad_drag().is_some());
     let _ = rt.handle_sketch3d_viewport_pick("vertex:2", [2.0, 0.0, 0.0]);
     assert_eq!(active_diag_count(&rt), 0);

@@ -424,9 +424,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT {
+            return self.dispatch_wire_command_line_submit(request);
+        }
         let reply = self.call_display_host(method, request, capture)?;
         self.sync_camera_from_workspace();
         Ok(reply)
+    }
+
+    fn dispatch_wire_command_line_submit(
+        &mut self,
+        request: &[u8],
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
+        let args: oblikovati_api::wire::SubmitCommandLineArgs = serde_json::from_slice(request)
+            .map_err(|e| oblikovati_api::Error(format!("invalid arguments for {method}: {e}")))?;
+        let reply = self.submit_repl_line(&args.line);
+        self.sync_camera_from_workspace();
+        serde_json::to_vec(&reply).map_err(|e| oblikovati_api::Error(e.to_string()))
     }
 }
 

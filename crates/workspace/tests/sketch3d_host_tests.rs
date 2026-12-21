@@ -94,6 +94,24 @@ fn dimension_line_to_120_mm(host: &WorkspaceHost<'_, MemoryDocumentFiles>, line_
     );
 }
 
+fn submit_wire_line(host: &WorkspaceHost<'_, MemoryDocumentFiles>, line: &str) {
+    let res = call_json(host, METHOD_COMMAND_LINE_SUBMIT, json!({"line": line}));
+    let err = res["error"].as_str().unwrap_or("");
+    assert!(err.is_empty(), "{line:?} failed: {err}");
+}
+
+fn encode_entity_cmd(sid: i64, kind: &str, pt: Option<[f64; 3]>) -> (String, Vec<u8>) {
+    let points = pt.map(|p| vec![Some(p.to_vec())]);
+    let args = AddSketch3DEntityArgs {
+        sketch_index: sid,
+        kind: kind.into(),
+        points,
+        ..Default::default()
+    };
+    let payload = serde_json::to_vec(&args).expect("encode");
+    (METHOD_SKETCH3_D_ADD_ENTITY.into(), payload)
+}
+
 #[test]
 fn wire_command_line_submit_commits_line3d_and_circle3d() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
@@ -104,23 +122,14 @@ fn wire_command_line_submit_commits_line3d_and_circle3d() {
         METHOD_DOCUMENTS_CREATE,
         json!({"type": "part", "name": "WireRepl3D"}),
     );
-    let line_res = call_json(
-        &host,
-        METHOD_COMMAND_LINE_SUBMIT,
-        json!({"line": "LINE3D 0,0,0 10,0,5"}),
-    );
-    assert!(line_res["error"].as_str().unwrap_or("").is_empty());
-    let circle_res = call_json(
-        &host,
-        METHOD_COMMAND_LINE_SUBMIT,
-        json!({"line": "CIRCLE3D 0,0,0 5"}),
-    );
-    assert!(circle_res["error"].as_str().unwrap_or("").is_empty());
+    submit_wire_line(&host, "LINE3D 0,0,0 10,0,5");
+    submit_wire_line(&host, "CIRCLE3D 0,0,0 5");
     let ents = call_json(&host, METHOD_SKETCH3_D_ENTITIES, json!({"sketchIndex": 0}));
     let list = ents["entities"].as_array().expect("entities");
-    let arcs = list.iter().filter(|e| e["kind"] == "arc").count();
     let lines = list.iter().filter(|e| e["kind"] == "line").count();
-    assert_eq!((lines, arcs), (1, 2));
+    let circles: Vec<_> = list.iter().filter(|e| e["kind"] == "circle").collect();
+    assert_eq!((lines, circles.len()), (1, 1));
+    assert_eq!(circles[0]["radius"].as_f64(), Some(5.0));
 }
 
 #[test]
@@ -136,35 +145,15 @@ fn commit_sketch3d_batch_is_atomic_on_error_and_single_undo_on_success() {
         )
         .expect("create part");
     let err = ws.commit_sketch3d_batch("Bad Batch", false, |sid| {
-        let good = serde_json::to_vec(&AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: "point".into(),
-            points: Some(vec![Some(vec![1.0, 2.0, 3.0])]),
-            ..Default::default()
-        })
-        .expect("encode");
-        let bad = serde_json::to_vec(&AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: "unknownKind".into(),
-            ..Default::default()
-        })
-        .expect("encode");
         Ok(vec![
-            (METHOD_SKETCH3_D_ADD_ENTITY.into(), good),
-            (METHOD_SKETCH3_D_ADD_ENTITY.into(), bad),
+            encode_entity_cmd(sid, "point", Some([1.0, 2.0, 3.0])),
+            encode_entity_cmd(sid, "unknownKind", None),
         ])
     });
     assert!(err.is_err());
     assert!(ws.undo(doc_id).is_err());
     let ok = ws.commit_sketch3d_batch("Good Batch", false, |sid| {
-        let pt = serde_json::to_vec(&AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: "point".into(),
-            points: Some(vec![Some(vec![1.0, 2.0, 3.0])]),
-            ..Default::default()
-        })
-        .expect("encode");
-        Ok(vec![(METHOD_SKETCH3_D_ADD_ENTITY.into(), pt)])
+        Ok(vec![encode_entity_cmd(sid, "point", Some([1.0, 2.0, 3.0]))])
     });
     assert!(ok.is_ok());
     assert!(ws.undo(doc_id).is_ok());

@@ -281,26 +281,15 @@ impl Sketch3DInteractiveTool {
 
 impl InteractiveTool for Sketch3DInteractiveTool {
     fn command_id(&self) -> &str {
-        let idx = self.kind as usize;
-        let meta = SKETCH3D_META
-            .get(idx)
-            .expect("Sketch3DCommandKind index within SKETCH3D_META");
-        meta.id
+        SKETCH3D_META[self.kind as usize].id
     }
 
     fn launch_mode(&self) -> ToolLaunchMode {
-        match self.mode {
-            ToolLaunchMode::Create => ToolLaunchMode::Create,
-            ToolLaunchMode::Edit { target_id } => ToolLaunchMode::Edit { target_id },
-        }
+        self.mode
     }
 
     fn prompt(&self) -> &str {
-        let idx = self.kind as usize;
-        let meta = SKETCH3D_META
-            .get(idx)
-            .expect("Sketch3DCommandKind index within SKETCH3D_META");
-        meta.prompt
+        SKETCH3D_META[self.kind as usize].prompt
     }
 
     fn options(&self) -> &[&str] {

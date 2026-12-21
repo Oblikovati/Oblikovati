@@ -102,11 +102,12 @@ fn build_basic_entity_batch(
     triad_delta: [f64; 3],
 ) -> Result<WireBatch, String> {
     let construction = spec_toggle(spec, "construction", false);
-    let (wire_kind, points) = basic_entity_payload(kind, spec, picks, triad_delta)?;
+    let (wire_kind, points, radius) = basic_entity_payload(kind, spec, picks, triad_delta)?;
     let args = AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: wire_kind.into(),
         points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
+        radius,
         construction,
         ..Default::default()
     };
@@ -270,9 +271,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((kind, seeded)) = self.active_sketch3d_repl_tool_state() else {
             return false;
         };
-        self.open_sketch3d_panel_preserving_repl(kind, ToolLaunchMode::Create);
-        for (idx, pt) in seeded.into_iter().enumerate() {
-            let _ = self.handle_sketch3d_viewport_pick(&format!("point:{}", idx + 1), pt);
+        if self.active_sketch3d_panel() != Some(kind) {
+            self.open_sketch3d_panel_preserving_repl(kind, ToolLaunchMode::Create);
+        }
+        let existing = self.sketch3d_panels.selector_picks("points").len();
+        for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
+            drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
         }
         if !err_msg.is_empty() {
             self.status_message = err_msg.to_owned();
