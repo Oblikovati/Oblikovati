@@ -297,8 +297,8 @@ impl WorkspaceState {
             generation,
             faces,
             browser_features,
-            camera: self.camera.clone(),
-            display_mode: self.display_mode,
+            camera: self.camera().clone(),
+            display_mode: self.display_mode(),
         }))
     }
 
@@ -349,24 +349,64 @@ impl WorkspaceState {
         &mut self,
         consumer: DocumentId,
     ) -> Result<(), WorkspaceError> {
-        let sources: Vec<DocumentId> = self
-            .dependencies
+        let mut visited = std::collections::BTreeSet::from([consumer]);
+        for src in self.direct_sources(consumer) {
+            self.ensure_component_evaluated_rec(src, &mut visited)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ensure_component_evaluated(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<(), WorkspaceError> {
+        let mut visited = std::collections::BTreeSet::new();
+        self.ensure_component_evaluated_rec(id, &mut visited)
+    }
+
+    fn ensure_component_evaluated_rec(
+        &mut self,
+        id: DocumentId,
+        visited: &mut std::collections::BTreeSet<DocumentId>,
+    ) -> Result<(), WorkspaceError> {
+        if !visited.insert(id) {
+            return Ok(());
+        }
+        match self.documents.get(&id).map(OpenDocument::kind) {
+            Some(DocumentKind::Part) => self.eval_part_if_missing(id),
+            Some(DocumentKind::Assembly) => self.eval_sub_assembly_if_missing(id, visited),
+            _ => Ok(()),
+        }
+    }
+
+    fn eval_part_if_missing(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
+        if self.dependencies.part_snapshot(id).is_none() {
+            let _ = self.evaluate_part(id)?;
+        }
+        Ok(())
+    }
+
+    fn eval_sub_assembly_if_missing(
+        &mut self,
+        id: DocumentId,
+        visited: &mut std::collections::BTreeSet<DocumentId>,
+    ) -> Result<(), WorkspaceError> {
+        for src in self.direct_sources(id) {
+            self.ensure_component_evaluated_rec(src, visited)?;
+        }
+        if self.dependencies.assembly_snapshot(id).is_none() {
+            let _ = self.evaluate_assembly(id)?;
+        }
+        Ok(())
+    }
+
+    fn direct_sources(&self, consumer: DocumentId) -> Vec<DocumentId> {
+        self.dependencies
             .edges()
             .into_iter()
             .filter(|e| e.consumer == consumer)
             .map(|e| e.source)
-            .collect();
-        for src in sources {
-            if self.dependencies.part_snapshot(src).is_none()
-                && self
-                    .documents
-                    .get(&src)
-                    .is_some_and(|d| d.kind() == DocumentKind::Part)
-            {
-                let _ = self.evaluate_part(src)?;
-            }
-        }
-        Ok(())
+            .collect()
     }
 
     fn non_part_browser_items(&self, id: DocumentId) -> Vec<WorkspaceBrowserItem> {

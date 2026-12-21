@@ -419,4 +419,76 @@ impl_desktop_owner! {
             .map_err(|e| e.to_string())?;
         Ok(true)
     }
+
+    pub(in crate::owner) fn pick_assembly_constraint_geometry(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+    ) -> Result<Option<bool>, String> {
+        if self.create_features.assembly_constraint.dialog.is_none() {
+            return Ok(None);
+        }
+        let hits = self
+            .part_scenes
+            .occurrences_on_line(&mut self.files, document, line)
+            .unwrap_or_default();
+        let hit_names: Vec<String> = self
+            .resolve_candidate_names(document, &hits)?
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        let Some(candidate) = self.build_picked_constraint_ref(document, &hit_names, line)? else {
+            return Ok(Some(false));
+        };
+        let accepted = self.assembly_constraint_command(
+            GuiAssemblyConstraintAction::PickReference(candidate),
+        )?;
+        Ok(Some(accepted))
+    }
+
+    fn build_picked_constraint_ref(
+        &self,
+        document: u64,
+        hit_names: &[String],
+        line: [[f64; 3]; 2],
+    ) -> Result<Option<oblikovati_model::assembly_constraint::AssemblyConstraintRef>, String> {
+        use super::owner_assembly_constraint_view::{
+            build_viewport_constraint_ref, resolve_viewport_pick_occurrence,
+        };
+        let d = self
+            .create_features
+            .assembly_constraint
+            .dialog
+            .as_ref()
+            .ok_or("expected active constraint dialog")?;
+        let rows = self.cloned_assembly_rows(document)?;
+        let curved = self.occurrence_curved_flags(document, &rows);
+        let Some((occ, origin, has_curved)) =
+            resolve_viewport_pick_occurrence(&rows, &curved, hit_names, d, line)
+        else {
+            return Ok(None);
+        };
+        Ok(Some(build_viewport_constraint_ref(
+            d,
+            occ.to_owned(),
+            origin,
+            has_curved,
+        )))
+    }
+
+    fn occurrence_curved_flags(
+        &self,
+        doc: u64,
+        rows: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    ) -> Vec<bool> {
+        use super::owner_assembly_constraint_view::component_has_curved_geometry;
+        rows.iter()
+            .map(|o| {
+                self.files
+                    .document_reference(doc, &o.component)
+                    .and_then(|cid| self.files.workspace().session(cid).ok())
+                    .is_some_and(|s| component_has_curved_geometry(s.snapshot()))
+            })
+            .collect()
+    }
 }

@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Extended Tier-1 unit tests for `oblikovati-bdd` Cucumber tee writers, OS scripts, and widgets.
+
+use crate::input::InputChannelProvenance;
+
+#[test]
+fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
+    use std::sync::{Arc, Mutex};
+    let tmp = tempfile::tempdir().unwrap();
+    let feature_path = tmp.path().join("real_report.feature");
+    std::fs::write(
+        &feature_path,
+        concat!(
+            "Feature: Real Cucumber JSON output\n",
+            "  Background:\n",
+            "    Given no physical-property update has been requested for the body since this document instance was opened\n",
+            "\n",
+            "  Scenario: Emit real steps and hooks\n",
+            "    When the user chooses Properties\n",
+        ),
+    )
+    .unwrap();
+    let report_dir = tmp.path().join("reports");
+    let provenance_err = Arc::new(Mutex::new(None));
+    let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
+    let targets = vec![(feature_path.clone(), "Emit real steps and hooks".to_owned())];
+    let stats = crate::cucumber_runner::run_cucumber_targets(
+        &feature_path,
+        &targets,
+        None,
+        Some(&report_dir),
+        &provenance_err,
+        &recorded_provenance,
+    )
+    .expect("run cucumber with tee writers");
+    assert!(!stats.execution_has_failed);
+    assert_eq!(stats.passed_steps, 2);
+
+    let cuc_raw = std::fs::read_to_string(report_dir.join("cucumber.json")).unwrap();
+    let cuc_json: serde_json::Value = serde_json::from_str(&cuc_raw).unwrap();
+    let features = cuc_json.as_array().expect("cucumber.json array");
+    assert_eq!(features.len(), 1);
+    assert!(
+        features[0]["uri"]
+            .as_str()
+            .unwrap()
+            .ends_with("real_report.feature")
+    );
+    let elements = features[0]["elements"].as_array().unwrap();
+    assert_eq!(elements.len(), 2);
+    assert_eq!(elements[0]["type"], "background");
+    assert_eq!(elements[0]["steps"][0]["keyword"], "Given ");
+    assert_eq!(elements[0]["steps"][0]["line"], 3);
+    assert_eq!(elements[0]["steps"][0]["result"]["status"], "passed");
+    assert_eq!(elements[1]["type"], "scenario");
+    assert_eq!(elements[1]["name"], "Emit real steps and hooks");
+    assert_eq!(elements[1]["line"], 5);
+    assert_eq!(elements[1]["steps"][0]["keyword"], "When ");
+    assert_eq!(
+        elements[1]["steps"][0]["name"],
+        "the user chooses Properties"
+    );
+    assert_eq!(elements[1]["steps"][0]["line"], 6);
+    assert_eq!(elements[1]["steps"][0]["result"]["status"], "passed");
+    let after_hooks = elements[1]["after"].as_array().expect("after hooks");
+    assert!(!after_hooks.is_empty());
+    assert_eq!(after_hooks[0]["result"]["status"], "passed");
+
+    let junit_raw = std::fs::read_to_string(report_dir.join("junit.xml")).unwrap();
+    assert!(junit_raw.contains("Emit real steps and hooks"));
+}
+
+#[test]
+fn cross_platform_input_scripts_and_a11y_probes_cover_win32_and_macos() {
+    use crate::{
+        a11y::probe_scripts_present,
+        input_actions::{KEYSYM_CONTROL_L, KEYSYM_RETURN},
+        input_platform::PointerAction,
+        input_platform_scripts::{
+            macos_scripts::{
+                macos_drag_script, macos_key_combo_script, macos_keycode, macos_pointer_script,
+                macos_scroll_script,
+            },
+            win32_scripts::{
+                win32_drag_script, win32_key_combo_script, win32_pointer_script,
+                win32_scroll_script, win32_vk_code,
+            },
+        },
+    };
+    assert!(InputChannelProvenance::NativeOsWin32.is_native_os());
+    assert!(InputChannelProvenance::NativeOsMacOsQuartz.is_native_os());
+    assert_eq!(probe_scripts_present(), (true, true, true));
+
+    assert!(win32_pointer_script(PointerAction::Click, [10, 20]).contains("SetCursorPos(10,20)"));
+    assert!(win32_pointer_script(PointerAction::DoubleClick, [10, 20]).contains("Start-Sleep"));
+    assert!(win32_pointer_script(PointerAction::RightClick, [10, 20]).contains("mouse_event(8"));
+    assert!(win32_scroll_script([10, 20], 2).contains("240"));
+    assert!(win32_drag_script([0, 0], [10, 10], 2).contains("SetCursorPos(10,10)"));
+    assert_eq!(win32_vk_code(KEYSYM_RETURN).unwrap(), 0x0D);
+    assert!(
+        win32_key_combo_script(&[KEYSYM_CONTROL_L], b'z' as u32)
+            .unwrap()
+            .contains("keybd_event(90")
+    );
+
+    assert!(macos_pointer_script(PointerAction::Click, [10, 20]).contains("kCGEventLeftMouseDown"));
+    assert!(macos_pointer_script(PointerAction::DoubleClick, [10, 20]).contains("i<=2"));
+    assert!(
+        macos_pointer_script(PointerAction::RightClick, [10, 20])
+            .contains("kCGEventRightMouseDown")
+    );
+    assert!(macos_scroll_script([10, 20], -3).contains("CGEventCreateScrollWheelEvent"));
+    assert!(macos_drag_script([0, 0], [10, 10], 2).contains("kCGEventLeftMouseDragged"));
+    assert_eq!(macos_keycode(KEYSYM_RETURN).unwrap(), 36);
+    assert!(
+        macos_key_combo_script(&[KEYSYM_CONTROL_L], b'z' as u32)
+            .unwrap()
+            .contains("CGEventCreateKeyboardEvent(null,6,true)")
+    );
+}
+
+#[test]
+fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
+    use crate::{a11y::A11yNode, world::BddWorld, world_widgets::widget_center};
+    let mut world = BddWorld::new();
+    assert!(world.query_widgets().is_err());
+    assert!(world.find_widget("OK").is_err());
+    assert!(world.click_widget("OK").is_err());
+    assert!(world.double_click_widget("OK").is_err());
+    assert!(world.right_click_widget("OK").is_err());
+    assert!(world.scroll_at(100, 100, 0).is_err());
+
+    let ok = A11yNode {
+        name: "OK".into(),
+        role: "push button".into(),
+        bounds: Some([10, 20, 40, 20]),
+        enabled: true,
+        checked: false,
+    };
+    assert_eq!(widget_center(&ok, "OK").unwrap(), [30, 30]);
+    let missing = A11yNode {
+        name: "Hidden".into(),
+        role: "panel".into(),
+        bounds: None,
+        enabled: true,
+        checked: false,
+    };
+    assert!(widget_center(&missing, "Hidden").is_err());
+}
+
+/// Shared dialog steps pick the drawing or assembly behavior from the live active
+/// document; without a running host they must fail closed, never guess (#4302).
+#[test]
+#[should_panic(expected = "wire client to read the active document type")]
+fn active_document_type_fails_closed_without_a_live_host() {
+    let world = crate::world::BddWorld::new();
+    let _ = crate::steps::shell::active_document_type(&world);
+}
+
+/// An assembly notice step with no notice open names the titles it expected.
+#[test]
+#[should_panic(expected = "expected an open assembly notice")]
+fn assembly_notice_acknowledgement_fails_closed_when_no_notice_is_open() {
+    let mut world = crate::world::BddWorld::new();
+    crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(&mut world);
+}

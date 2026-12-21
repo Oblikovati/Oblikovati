@@ -222,6 +222,7 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
         bounds: [0.0, 0.0, 40.0, 20.0],
         enabled,
         focused: false,
+        checked: None,
     };
     let mut widgets = Vec::new();
     push_or_refresh_widget(&mut widgets, ok(true));
@@ -249,6 +250,7 @@ fn record_drawn_text_publishes_a_static_text_label_with_its_rectangle() {
             bounds: [10.0, 20.0, 46.0, 34.0],
             enabled: true,
             focused: false,
+            checked: None,
         }]
     );
 }

@@ -5,7 +5,7 @@ use crate::{
     document::AssemblyDocument,
     slices::{
         wire::{decode_json, encode_json, wire_err},
-        wire_relations_health::compute_health,
+        wire_relations_health::{compute_health, handle_constraints_solve},
     },
 };
 use oblikovati_api::wire::*;
@@ -54,7 +54,7 @@ fn try_constraint_command(
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY => handle_add_symmetry(doc, method, json),
         METHOD_ASSEMBLY_CONSTRAINTS_DELETE => handle_constraint_delete(doc, json),
         METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS => handle_constraint_limits(doc, json),
-        METHOD_ASSEMBLY_CONSTRAINTS_SOLVE => encode_json(&compute_health(doc)),
+        METHOD_ASSEMBLY_CONSTRAINTS_SOLVE => handle_constraints_solve(doc),
         _ => return None,
     })
 }
@@ -156,7 +156,10 @@ fn commit_constraint_draft(
     validate_geom_ref(doc, &draft.a)?;
     validate_geom_ref(doc, &draft.b)?;
     if !draft.value.is_finite() {
-        return Err(wire_err(draft.kind, "finite numeric offset/angle"));
+        return Err(wire_err(
+            draft.kind,
+            format!("finite numeric offset/angle, got {}", draft.value),
+        ));
     }
     let constraint = doc.mutate_wire_state(|st| push_constraint_record(st, draft));
     encode_json(&ConstraintResult { constraint })
@@ -224,7 +227,7 @@ fn handle_constraint_limits(doc: &mut AssemblyDocument, json: &str) -> Result<St
     let constraint = updated.ok_or_else(|| {
         wire_err(
             METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
-            format!("constraint {}", args.id),
+            format!("existing constraint id, got {}", args.id),
         )
     })?;
     encode_json(&ConstraintResult { constraint })
@@ -323,7 +326,10 @@ fn handle_joint_limits(doc: &mut AssemblyDocument, json: &str) -> Result<String,
     {
         return Err(wire_err(
             METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
-            "min limit <= max limit",
+            format!(
+                "min limit <= max limit, got linear=({}..{}) angular=({}..{})",
+                l.linear_min, l.linear_max, l.angular_min, l.angular_max
+            ),
         ));
     }
     let joint = mutate_joint_by_id(doc, args.id, METHOD_ASSEMBLY_JOINTS_SET_LIMITS, |j| {

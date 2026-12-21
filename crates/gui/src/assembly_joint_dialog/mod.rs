@@ -77,7 +77,10 @@ impl AssemblyJointDialog {
             Self::dockable_window(ui, title, &mut keep_open)
                 .position([area.left + 24.0, area.top + 24.0], Condition::FirstUseEver)
                 .size([420.0, 340.0], Condition::FirstUseEver)
-                .build(|| controls::draw_dialog_body(ui, dialog, actions));
+                .build(|| {
+                    crate::accessibility::record_dialog(ui, title);
+                    controls::draw_dialog_body(ui, dialog, actions);
+                });
             if !keep_open {
                 actions.push(GuiShellAction::AssemblyJoint(Box::new(
                     GuiAssemblyJointAction::Close,

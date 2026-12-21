@@ -87,6 +87,10 @@ impl AssemblyBomDialog {
         }
         let changed_doc = self.document != Some(document);
         self.document = Some(document);
+        if changed_doc {
+            self.column_widths.clear();
+            self.best_fit_all = true;
+        }
         if changed_doc || self.source_components != state.assembly_bom_components {
             self.source_components = state.assembly_bom_components.clone();
             self.rebuild_all_views();
@@ -208,6 +212,7 @@ impl AssemblyBomDialog {
         ];
         Self::fit_dockable(ui, BOM_WINDOW_TITLE, origin, size);
         if let Some(_window) = Self::dockable_window(ui, BOM_WINDOW_TITLE, &mut open).begin() {
+            crate::accessibility::record_dialog(ui, BOM_WINDOW_TITLE);
             self.draw_toolbar(ui);
             ui.separator();
             self.draw_formula_bar(ui);
@@ -229,7 +234,9 @@ impl AssemblyBomDialog {
     fn draw_toolbar(&mut self, ui: &Ui) {
         let can_export = self.structured_enabled || self.parts_only_enabled;
         let export_disabled = ui.begin_disabled(!can_export);
-        if ui.button("Export Bill of Materials") {
+        let export_clicked = ui.button("Export Bill of Materials");
+        crate::accessibility::record_button(ui, "Export Bill of Materials", can_export);
+        if export_clicked {
             self.export_modals.open_export_bom(
                 self.active_tab,
                 self.structured_enabled,
@@ -244,30 +251,39 @@ impl AssemblyBomDialog {
             BomViewTab::Structured | BomViewTab::PartsOnly
         ) && self.is_active_view_enabled();
         let renumber_disabled = ui.begin_disabled(!can_renumber);
-        if ui.button("Item Renumber") {
+        let renum_clicked = ui.button("Item Renumber");
+        crate::accessibility::record_button(ui, "Item Renumber", can_renumber);
+        if renum_clicked {
             self.modals.open_renumber();
         }
         drop(renumber_disabled);
         ui.same_line();
-        let sort_disabled = ui.begin_disabled(!self.is_active_view_enabled());
-        if ui.button("Sort") {
+        let can_sort = self.is_active_view_enabled();
+        let sort_disabled = ui.begin_disabled(!can_sort);
+        let sort_clicked = ui.button("Sort");
+        crate::accessibility::record_button(ui, "Sort", can_sort);
+        if sort_clicked {
             self.modals.open_sort(&self.sort_spec);
         }
         drop(sort_disabled);
         ui.same_line();
-        if ui.button("Add Custom Property Columns") {
+        let custom_clicked = ui.button("Add Custom Property Columns");
+        crate::accessibility::record_button(ui, "Add Custom Property Columns", true);
+        if custom_clicked {
             self.modals.open_custom_props(&self.custom_columns);
         }
     }
 
     fn draw_formula_bar(&mut self, ui: &Ui) {
         ui.text("Cell Value:");
+        crate::accessibility::record_list_item(ui, "Cell Value:", true);
         ui.same_line();
         let width = ui.content_region_avail()[0].max(160.);
         ui.set_next_item_width(width);
         ui.input_text("##bom-selected-cell-value", &mut self.formula_bar_text)
             .read_only(true)
             .build();
+        crate::accessibility::record_input(ui, "Cell Value", true);
     }
 
     fn draw_view_tabs(&mut self, ui: &Ui) {
@@ -294,23 +310,23 @@ impl AssemblyBomDialog {
             ui.open_popup("##bom-structured-tab-menu");
         }
         if let Some(_popup) = ui.begin_popup("##bom-structured-tab-menu") {
-            if ui
-                .menu_item_config("Enable BOM View")
-                .selected(self.structured_enabled)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                "Enable BOM View",
+                self.structured_enabled,
+            ) {
                 self.structured_enabled = true;
                 self.rebuild_structured();
             }
-            if ui
-                .menu_item_config("Disable BOM View")
-                .selected(!self.structured_enabled)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                "Disable BOM View",
+                !self.structured_enabled,
+            ) {
                 self.structured_enabled = false;
                 self.sync_formula_bar();
             }
-            if ui.menu_item("View Properties") {
+            if crate::accessibility::menu_item(ui, "View Properties") {
                 self.modals.open_structured_props(&self.structured_props);
             }
         }
@@ -332,22 +348,22 @@ impl AssemblyBomDialog {
             ui.open_popup("##bom-parts-only-tab-menu");
         }
         if let Some(_popup) = ui.begin_popup("##bom-parts-only-tab-menu") {
-            if ui
-                .menu_item_config("Enable BOM View")
-                .selected(self.parts_only_enabled)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                "Enable BOM View",
+                self.parts_only_enabled,
+            ) {
                 self.parts_only_enabled = true;
             }
-            if ui
-                .menu_item_config("Disable BOM View")
-                .selected(!self.parts_only_enabled)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                "Disable BOM View",
+                !self.parts_only_enabled,
+            ) {
                 self.parts_only_enabled = false;
                 self.sync_formula_bar();
             }
-            if ui.menu_item("View Properties") {
+            if crate::accessibility::menu_item(ui, "View Properties") {
                 self.modals.open_parts_only_props(&self.parts_only_props);
             }
         }
@@ -355,16 +371,23 @@ impl AssemblyBomDialog {
 
     fn draw_footer(&mut self, ui: &Ui) -> bool {
         let _ = ui.button("Help");
+        crate::accessibility::record_button(ui, "Help", true);
         ui.same_line();
-        if ui.button("Import") {
+        let imp = ui.button("Import");
+        crate::accessibility::record_button(ui, "Import", true);
+        if imp {
             self.modals.open_import_customization();
         }
         ui.same_line();
-        if ui.button("Export") {
+        let exp = ui.button("Export");
+        crate::accessibility::record_button(ui, "Export", true);
+        if exp {
             self.modals.open_export_customization();
         }
         ui.same_line();
-        ui.button("Done")
+        let done = ui.button("Done");
+        crate::accessibility::record_button(ui, "Done", true);
+        done
     }
 }
 
@@ -376,6 +399,7 @@ fn tab_button(ui: &Ui, label: &str, active: bool) -> bool {
         )
     });
     let clicked = ui.button(label);
+    crate::accessibility::record_button(ui, label, true);
     drop(style);
     clicked
 }

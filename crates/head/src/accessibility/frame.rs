@@ -14,6 +14,7 @@ pub(crate) struct UiAccessibleNode {
     pub role: Role,
     pub bounds: [f64; 4],
     pub enabled: bool,
+    pub checked: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +103,12 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
     node.set_bounds(Rect::new(x0, y0, x1, y1));
     if !entry.enabled {
         node.set_disabled();
+    }
+    if let Some(checked) = entry.checked {
+        node.set_toggled(accesskit::Toggled::from(checked));
+        if matches!(entry.role, Role::ListItem | Role::TreeItem | Role::Tab) {
+            node.set_selected(checked);
+        }
     }
     node
 }
@@ -236,12 +243,14 @@ mod tests {
                     role: Role::TreeItem,
                     bounds: [10., 40., 190., 62.],
                     enabled: true,
+                    checked: None,
                 },
                 UiAccessibleNode {
                     name: "OK".into(),
                     role: Role::Button,
                     bounds: [200., 300., 260., 326.],
                     enabled: false,
+                    checked: None,
                 },
             ],
         };

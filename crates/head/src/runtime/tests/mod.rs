@@ -3,6 +3,9 @@
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
 mod accessibility_tests;
+mod assembly_constraint_request_tests;
+mod assembly_panel_helper_tests;
+mod assembly_panels_tests;
 mod camera_tests;
 mod drawing_canvas_tests;
 mod drawing_shell_action_tests;

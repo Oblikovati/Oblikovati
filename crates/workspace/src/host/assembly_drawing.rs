@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assembly and Drawing wire routing for [`crate::WorkspaceHost`].
 
-use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use crate::{
+    session::OpenDocument, workspace::Workspace,
+    workspace_assembly_resolve::resolve_open_component_id, workspace_state::WorkspaceState,
+};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
 use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
-use std::sync::Arc;
+use oblikovati_storage::DocumentFiles;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_ASSEMBLY_OCCURRENCES,
@@ -77,6 +81,56 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_SKETCHES_LIST,
 ];
 
+pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    match method {
+        METHOD_ASSEMBLY_PLACE => Some(dispatch_wire_place(ws, request)),
+        METHOD_ASSEMBLY_REPLACE => Some(dispatch_wire_replace(ws, request)),
+        _ => None,
+    }
+}
+
+fn dispatch_wire_place<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let asm_id = active_assembly_id(&ws.state)?;
+    let args: PlaceOccurrenceArgs = super::decode_wire_arguments(METHOD_ASSEMBLY_PLACE, request)?;
+    let comp = resolve_open_component_id(ws, asm_id, args.document, METHOD_ASSEMBLY_PLACE)
+        .map_err(|e| Error(e.to_string()))?;
+    let (reply, _) = ws
+        .state
+        .edit_assembly(asm_id, METHOD_ASSEMBLY_PLACE, |doc| {
+            let id =
+                doc.place_occurrence(args.name, comp.reference, args.transform.cells.to_vec())?;
+            AssemblyCommandSlice::encode_occurrence_result(doc, id)
+        })
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(reply.into_bytes())
+}
+
+fn dispatch_wire_replace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let asm_id = active_assembly_id(&ws.state)?;
+    let args: ReplaceOccurrenceArgs =
+        super::decode_wire_arguments(METHOD_ASSEMBLY_REPLACE, request)?;
+    let comp = resolve_open_component_id(ws, asm_id, args.document, METHOD_ASSEMBLY_REPLACE)
+        .map_err(|e| Error(e.to_string()))?;
+    let (reply, _) = ws
+        .state
+        .edit_assembly(asm_id, METHOD_ASSEMBLY_REPLACE, |doc| {
+            doc.replace_occurrence(args.id, comp.reference)?;
+            AssemblyCommandSlice::encode_occurrence_result(doc, args.id)
+        })
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(reply.into_bytes())
+}
+
 pub(super) fn try_dispatch(
     ws: &mut WorkspaceState,
     method: &str,
@@ -115,17 +169,6 @@ fn is_drawing_read_only(method: &str) -> bool {
     )
 }
 
-fn assembly_mutates_references(method: &str) -> bool {
-    matches!(
-        method,
-        METHOD_ASSEMBLY_PLACE
-            | METHOD_ASSEMBLY_PLACE_BY_DEFINITION
-            | METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH
-            | METHOD_ASSEMBLY_REPLACE
-            | METHOD_ASSEMBLY_REMOVE
-    )
-}
-
 fn is_assembly_read_only(method: &str) -> bool {
     matches!(
         method,
@@ -136,7 +179,11 @@ fn is_assembly_read_only(method: &str) -> bool {
             | METHOD_ASSEMBLY_CONSTRAINTS_LIST
             | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
             | METHOD_ASSEMBLY_JOINTS_LIST
+            | METHOD_ASSEMBLY_DRIVE_PREVIEW
             | METHOD_ASSEMBLY_PATTERN_LIST
+            | METHOD_ASSEMBLY_DERIVE_STATUS
+            | METHOD_ASSEMBLY_FEATURES_LIST
+            | METHOD_ASSEMBLY_GET_END_OF_FEATURES
     )
 }
 
@@ -147,23 +194,32 @@ fn dispatch_assembly(
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
+    let sources = collect_assembly_revisions(ws);
     if is_assembly_read_only(method) {
-        return dispatch_assembly_query(ws, id, method, json);
+        return dispatch_assembly_query(ws, id, &sources, method, json);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
-            AssemblyCommandSlice::dispatch_wire(doc, method, json)
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, id.raw(), &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
-    if assembly_mutates_references(method) {
-        ws.relink_document_references(id);
-    }
     Ok(reply.into_bytes())
+}
+
+fn collect_assembly_revisions(ws: &WorkspaceState) -> BTreeMap<u64, String> {
+    ws.documents()
+        .iter()
+        .filter_map(|(doc_id, open)| {
+            open.as_assembly()
+                .map(|s| (doc_id.raw(), format!("rev-{}", s.document().generation())))
+        })
+        .collect()
 }
 
 fn dispatch_assembly_query(
     ws: &WorkspaceState,
     id: DocumentId,
+    sources: &BTreeMap<u64, String>,
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -172,7 +228,7 @@ fn dispatch_assembly_query(
         .and_then(OpenDocument::as_assembly)
         .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
         .document();
-    AssemblyCommandSlice::dispatch_query(doc, method, json)
+    AssemblyCommandSlice::dispatch_query_with_sources(doc, id.raw(), sources, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }

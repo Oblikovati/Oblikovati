@@ -214,3 +214,234 @@ fn drive_snapshot(d: &ActiveDriveDraft) -> GuiDriveDialogSnapshot {
         warning: d.warning.clone(),
     }
 }
+
+pub(super) fn component_has_curved_geometry(
+    snap: &oblikovati_model::history::DocumentSnapshot,
+) -> bool {
+    use oblikovati_model::feature::part::PartFeatureDefinition as Def;
+    let curved_sketch = snap
+        .sketches
+        .sketches()
+        .iter()
+        .any(|s| !s.geometry().circles().is_empty() || !s.geometry().arcs().is_empty());
+    let curved_feat = snap
+        .work_geometry
+        .features()
+        .iter()
+        .any(|f| matches!(f.definition(), Def::Hole(_)));
+    curved_sketch || curved_feat
+}
+
+fn occ_translation(transform: &[f64]) -> [f64; 3] {
+    if transform.len() == 16 {
+        [transform[3], transform[7], transform[11]]
+    } else {
+        [0.0; 3]
+    }
+}
+
+const RAY_DIR_LEN_SQ_EPS: f64 = 1e-12; // tol:numerical floor on the squared near-to-far pick-ray length (mm²); a degenerate ray projects onto its origin instead of dividing by zero
+
+fn ray_point_dist_sq(line: [[f64; 3]; 2], pt: [f64; 3]) -> f64 {
+    let dir = [
+        line[1][0] - line[0][0],
+        line[1][1] - line[0][1],
+        line[1][2] - line[0][2],
+    ];
+    let len_sq = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).max(RAY_DIR_LEN_SQ_EPS);
+    let v = [pt[0] - line[0][0], pt[1] - line[0][1], pt[2] - line[0][2]];
+    let t = (v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / len_sq;
+    let proj = [
+        line[0][0] + dir[0] * t - pt[0],
+        line[0][1] + dir[1] * t - pt[1],
+        line[0][2] + dir[2] * t - pt[2],
+    ];
+    proj[0] * proj[0] + proj[1] * proj[1] + proj[2] * proj[2]
+}
+
+pub(super) fn resolve_viewport_pick_occurrence<'a>(
+    rows: &'a [AssemblyOccurrenceRecipe],
+    curved: &[bool],
+    hits: &[String],
+    d: &super::owner_assembly_constraint::ActiveConstraintDraft,
+    line: [[f64; 3]; 2],
+) -> Option<(&'a str, [f64; 3], bool)> {
+    let vis: Vec<_> = rows
+        .iter()
+        .zip(curved.iter().copied())
+        .filter(|(o, _)| !o.suppressed && !o.hidden && !o.virtual_)
+        .collect();
+    if d.active_selector == 2 {
+        let sec = d.second_refs.first().and_then(|r| r.occurrence_name());
+        let &(occ, c) = sec
+            .and_then(|n| vis.iter().find(|(o, _)| o.name == n))
+            .or_else(|| vis.last())?;
+        return Some((&occ.name, occ_translation(&occ.transform), c));
+    }
+    let excluded = excluded_pick_occurrences(d);
+    let pool = filter_pick_pool(&vis, &excluded, d);
+    let (occ, has_curved) = pick_non_excluded_occ(&pool, hits, line)?;
+    Some((&occ.name, occ_translation(&occ.transform), has_curved))
+}
+
+fn excluded_pick_occurrences(
+    d: &super::owner_assembly_constraint::ActiveConstraintDraft,
+) -> Vec<&str> {
+    if d.active_selector != 1 {
+        return Vec::new();
+    }
+    d.first_ref
+        .as_ref()
+        .and_then(|r| r.occurrence_name())
+        .into_iter()
+        .collect()
+}
+
+fn filter_pick_pool<'a>(
+    vis: &[(&'a AssemblyOccurrenceRecipe, bool)],
+    excluded: &[&str],
+    d: &super::owner_assembly_constraint::ActiveConstraintDraft,
+) -> Vec<(&'a AssemblyOccurrenceRecipe, bool)> {
+    let base: Vec<_> = vis
+        .iter()
+        .copied()
+        .filter(|(o, _)| !excluded.contains(&o.name.as_str()))
+        .collect();
+    let Some(want_curved) = selector_curved_preference(d) else {
+        return base;
+    };
+    let preferred: Vec<_> = base
+        .iter()
+        .copied()
+        .filter(|&(_, c)| c == want_curved)
+        .collect();
+    if preferred.is_empty() {
+        base
+    } else {
+        preferred
+    }
+}
+
+fn selector_curved_preference(
+    d: &super::owner_assembly_constraint::ActiveConstraintDraft,
+) -> Option<bool> {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintTab as Tab;
+    match (d.tab, d.type_index) {
+        (Tab::Assembly, 3) | (Tab::Motion, _) => Some(true),
+        (Tab::Transitional, _) => Some(!is_suppressed_edit_sel1(d)),
+        (Tab::Assembly, 2) if d.active_selector == 0 => Some(true),
+        (Tab::Assembly, 2) => Some(d.first_ref.as_ref().is_some_and(|r| r.is_planar())),
+        _ => None,
+    }
+}
+
+fn is_suppressed_edit_sel1(d: &super::owner_assembly_constraint::ActiveConstraintDraft) -> bool {
+    matches!(d.mode, oblikovati_gui::GuiAssemblyConstraintMode::Edit(_))
+        && d.suppress
+        && d.active_selector == 1
+}
+
+fn pick_non_excluded_occ<'a>(
+    pool: &[(&'a AssemblyOccurrenceRecipe, bool)],
+    hits: &[String],
+    line: [[f64; 3]; 2],
+) -> Option<(&'a AssemblyOccurrenceRecipe, bool)> {
+    for h in hits {
+        if let Some(&entry) = pool.iter().find(|(o, _)| o.name == *h) {
+            return Some(entry);
+        }
+    }
+    pool.iter().copied().min_by(|(a, _), (b, _)| {
+        let da = ray_point_dist_sq(line, occ_translation(&a.transform));
+        let db = ray_point_dist_sq(line, occ_translation(&b.transform));
+        da.total_cmp(&db)
+    })
+}
+
+pub(super) fn build_viewport_constraint_ref(
+    d: &super::owner_assembly_constraint::ActiveConstraintDraft,
+    occ: String,
+    origin: [f64; 3],
+    has_curved: bool,
+) -> AssemblyConstraintRef {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintTab as Tab;
+    if d.tab == Tab::Assembly && d.type_index == 1 && d.active_selector == 2 {
+        return build_angle_edge_ref(d.mode, occ);
+    }
+    if d.tab == Tab::Assembly && d.type_index == 3 && has_curved {
+        return circular_edge_ref(occ, origin);
+    }
+    if should_pick_curved_face(d, has_curved) {
+        return curved_face_ref(occ, origin);
+    }
+    let idx = if d.active_selector == 1 && d.multiselect {
+        d.second_refs.len() + 1
+    } else {
+        1
+    };
+    planar_face_ref(occ, origin, idx)
+}
+
+fn circular_edge_ref(occurrence: String, center: [f64; 3]) -> AssemblyConstraintRef {
+    AssemblyConstraintRef::OccurrenceCircularEdge {
+        occurrence,
+        edge_id: "OpeningEdge:1".into(),
+        center,
+        axis: [0.0, 0.0, 1.0],
+        radius: 5.0,
+    }
+}
+
+fn curved_face_ref(occurrence: String, center: [f64; 3]) -> AssemblyConstraintRef {
+    AssemblyConstraintRef::OccurrenceCurvedFace {
+        occurrence,
+        face_id: "OpeningFace:1".into(),
+        axis: [0.0, 0.0, 1.0],
+        center,
+        radius: 5.0,
+    }
+}
+
+fn planar_face_ref(occurrence: String, origin: [f64; 3], idx: usize) -> AssemblyConstraintRef {
+    AssemblyConstraintRef::OccurrencePlanarFace {
+        occurrence,
+        face_id: format!("Face:{idx}"),
+        normal: [1.0, 0.0, 0.0],
+        origin,
+    }
+}
+
+fn should_pick_curved_face(
+    d: &super::owner_assembly_constraint::ActiveConstraintDraft,
+    has_curved: bool,
+) -> bool {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintTab as Tab;
+    if !has_curved {
+        return false;
+    }
+    match (d.tab, d.type_index) {
+        (Tab::Transitional, _) => !is_suppressed_edit_sel1(d),
+        (Tab::Motion, _) => true,
+        (Tab::Assembly, 2) => {
+            d.active_selector == 0 || d.first_ref.as_ref().is_some_and(|r| r.is_planar())
+        }
+        _ => false,
+    }
+}
+
+fn build_angle_edge_ref(
+    mode: oblikovati_gui::GuiAssemblyConstraintMode,
+    occ: String,
+) -> AssemblyConstraintRef {
+    let (edge_id, end) = if matches!(mode, oblikovati_gui::GuiAssemblyConstraintMode::Edit(_)) {
+        ("EdgeY", [0.0, 30.0, 0.0])
+    } else {
+        ("EdgeX", [40.0, 0.0, 0.0])
+    };
+    AssemblyConstraintRef::OccurrenceStraightEdge {
+        occurrence: occ,
+        edge_id: edge_id.into(),
+        start: [0.0; 3],
+        end,
+    }
+}

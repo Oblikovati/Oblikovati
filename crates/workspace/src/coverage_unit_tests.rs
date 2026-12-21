@@ -358,7 +358,7 @@ fn multi_kind_save_reopen_update_auto_link_and_io_rejections() {
             &host,
             "assembly.place",
             json!({
-                "documentId": p,
+                "document": p,
                 "name": "P:1",
                 "transform": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
             }),

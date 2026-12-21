@@ -47,11 +47,17 @@ pub struct PartBddState {
     pub reference_key_count: usize,
 }
 
-/// Assembly occurrence & grounding state tracked across assembly BDD steps.
+/// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
 #[derive(Clone, Debug, Default)]
 pub struct AssemblyBddState {
     pub occurrence_names: Vec<String>,
     pub grounded_occurrences: Vec<String>,
+    pub relationship_names: Vec<String>,
+    pub selected_occurrence: Option<String>,
+    pub active_dialog: Option<String>,
+    pub last_error: Option<String>,
+    /// Occurrence id and placement matrix captured before an action that must not move them.
+    pub recorded_placements: Vec<(u64, [f64; 16])>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
@@ -426,8 +432,8 @@ fn stage_cad_fixture_tree(
 ) -> Result<Option<PathBuf>, String> {
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
     let cad_dst = scratch_dir.join("fixtures").join("cad");
-    if matches!(ext, "oad" | "odd") {
-        // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
+    if matches!(ext, "oad" | "odd" | "opj") {
+        // Assemblies, drawings, and projects under fixtures/cad may reference sibling subdirectories.
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }

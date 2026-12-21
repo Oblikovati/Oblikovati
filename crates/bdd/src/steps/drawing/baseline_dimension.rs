@@ -254,6 +254,10 @@ fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
 
 #[when("I choose OK")]
 fn when_choose_ok(world: &mut BddWorld) {
+    // The assembly area shares this step text; Cucumber binds one function (#4302).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::assembly::shared_dialog::choose_assembly_dialog_button(world, "OK");
+    }
     let edit_open = world.find_widget("Edit Dimension").is_ok();
     for _ in 0..3 {
         crate::steps::drawing::helpers::click_dialog_button_live(world, "OK");

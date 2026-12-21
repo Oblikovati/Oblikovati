@@ -469,6 +469,9 @@ impl_desktop_owner! {
         Ok(true)
     }
     fn click_assembly(&mut self, document: u64, line: [[f64; 3]; 2]) -> Result<bool, String> {
+        if let Some(changed) = self.pick_assembly_constraint_geometry(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_assembly_simplify_occurrence(document, line)? {
             return Ok(changed);
         }

@@ -7,6 +7,8 @@ mod cmdline;
 mod keymap;
 mod marking_menu;
 mod panel;
+#[cfg(test)]
+mod panel_tests;
 mod repl;
 mod router;
 mod slice;
@@ -32,7 +34,7 @@ pub use marking_menu::{
 };
 pub use panel::{
     CustomViewId, PanelControlSpec, PanelLifecycleActions, PanelPreset, PanelSection, PanelValue,
-    PropertyPanelSpec, SelectorKind,
+    PropertyPanelSpec, SelectorKind, collect_selected_tags,
 };
 pub use repl::{CommandRepl, REPL_WIRE_METHOD, ToolFactory};
 pub use router::{

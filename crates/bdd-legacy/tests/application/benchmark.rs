@@ -55,73 +55,9 @@ mod appearance_browser_scenarios;
 mod appearance_editor_scenarios;
 #[path = "application-closing/steps.rs"]
 mod application_closing;
-#[path = "../assembly/assembly-bill-of-materials/steps.rs"]
-mod assembly_bill_of_materials;
-#[path = "../assembly/assembly-browser-tree/steps.rs"]
-mod assembly_browser_tree;
-#[path = "../assembly/assembly-component-copy/steps.rs"]
-mod assembly_component_copy;
-#[path = "../assembly/assembly-component-mirror/steps.rs"]
-mod assembly_component_mirror;
-#[path = "../assembly/assembly-component-pattern/steps.rs"]
-mod assembly_component_pattern;
-#[path = "../assembly/assembly-component-placement/steps.rs"]
-mod assembly_component_placement;
-#[path = "../assembly/assembly-constraint-dialog/steps.rs"]
-mod assembly_constraint_dialog;
-#[path = "../assembly/assembly-constraint-set/steps.rs"]
-mod assembly_constraint_set;
-#[path = "../assembly/assembly-document-basics/steps.rs"]
-mod assembly_document_basics;
-#[path = "../assembly/assembly-document-creation/steps.rs"]
-mod assembly_document_creation;
-#[path = "../assembly/assembly-document-loading/steps.rs"]
-mod assembly_document_loading;
-#[path = "../assembly/assembly-document-saving/steps.rs"]
-mod assembly_document_saving;
-#[path = "../assembly/assembly-finish/steps.rs"]
-mod assembly_finish;
-#[path = "../assembly/assembly-free-move/steps.rs"]
-mod assembly_free_move;
-#[path = "../assembly/assembly-in-place-component/steps.rs"]
-mod assembly_in_place_component;
-#[path = "../assembly/assembly-joint-dialog/steps.rs"]
-mod assembly_joint_dialog;
-#[path = "../assembly/occurrence-browser-tree/steps.rs"]
-mod assembly_occurrence_browser_tree;
-#[path = "../assembly/occurrence-enabled/steps.rs"]
-mod assembly_occurrence_enabled;
-#[path = "../assembly/occurrence-grounding/steps.rs"]
-mod assembly_occurrence_grounding;
-#[path = "../assembly/occurrence-selection/steps.rs"]
-mod assembly_occurrence_selection;
-#[path = "../assembly/occurrence-suppression/steps.rs"]
-mod assembly_occurrence_suppression;
-#[path = "../assembly/occurrence-visibility/steps.rs"]
-mod assembly_occurrence_visibility;
-#[path = "../assembly/assembly-root-context-menu/steps.rs"]
-mod assembly_root_context_menu;
-#[path = "../assembly/assembly-simplify/steps.rs"]
-mod assembly_simplify;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;
-#[path = "../assembly/common-occurrence-context-menu/steps.rs"]
-mod common_occurrence_context_menu;
-#[path = "../assembly/common-relationship-conflict/steps.rs"]
-mod common_relationship_conflict;
-#[path = "../assembly/common-relationship-drive/steps.rs"]
-mod common_relationship_drive;
-#[path = "../assembly/common-relationship-edit/steps.rs"]
-mod common_relationship_edit;
-#[path = "../assembly/common-relationship-other-half/steps.rs"]
-mod common_relationship_other_half;
-#[path = "../assembly/common-relationship-placement/steps.rs"]
-mod common_relationship_placement;
-#[path = "../assembly/common-relationship-suppression/steps.rs"]
-mod common_relationship_suppression;
-#[path = "../assembly/common-relationship-visibility/steps.rs"]
-mod common_relationship_visibility;
 #[path = "document-creation/steps.rs"]
 mod document_creation;
 #[path = "document-opening/steps.rs"]

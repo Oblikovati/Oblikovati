@@ -120,6 +120,27 @@ fn save_capture_to(world: &BddWorld, dest: &Path) {
     }
 }
 
+/// Wire type (`"part"`, `"assembly"`, `"drawing"`, ...) of the active document, read through
+/// `documents.list`. Generic dialog steps shared by several areas use it to pick the area
+/// whose behavior applies, instead of guessing from cached scenario state.
+///
+/// # Example
+/// ```no_run
+/// # fn demo(world: &oblikovati_bdd::BddWorld) {
+/// let is_drawing = oblikovati_bdd::steps::shell::active_document_type(world).as_deref() == Some("drawing");
+/// # }
+/// ```
+pub fn active_document_type(world: &BddWorld) -> Option<String> {
+    let listed = world
+        .client()
+        .unwrap_or_else(|e| panic!("wire client to read the active document type: {e}"))
+        .documents()
+        .list()
+        .unwrap_or_else(|e| panic!("documents.list for the active document type: {e}"));
+    let documents = listed.documents.unwrap_or_default();
+    documents.into_iter().find(|d| d.active).map(|d| d.type_)
+}
+
 /// Open a document over the public wire client and register both its title and file basename.
 pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
     let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -285,6 +306,11 @@ fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
 
 #[when("the user chooses Cancel")]
 fn when_choose_cancel_dialog(world: &mut BddWorld) {
+    if world.find_widget("Cancel").is_ok() {
+        world
+            .click_widget("Cancel")
+            .unwrap_or_else(|e| panic!("click Cancel button: {e}"));
+    }
     world.shell.body_properties_open = false;
 }
 

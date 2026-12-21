@@ -69,6 +69,7 @@ impl CopyComponentsDialog {
         Self::fit_dockable(ui, WINDOW_TITLE, [460., 340.], [560., 400.]);
         let mut open = true;
         Self::dockable_window(ui, WINDOW_TITLE, &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, WINDOW_TITLE);
             match copy_state.stage {
                 GuiCopyComponentsStage::Status => status_stage::draw(ui, copy_state, actions),
                 GuiCopyComponentsStage::FileNames => {

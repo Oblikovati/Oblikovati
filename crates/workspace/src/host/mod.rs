@@ -22,7 +22,7 @@ mod updater;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_assembly::ASSEMBLY_COMMAND_METHODS;
+use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 use oblikovati_assets::AssetWireService;
 use oblikovati_command_core::{CATALOG_WIRE_METHODS, REPL_WIRE_METHOD};
 use oblikovati_drawing::DRAWING_COMMAND_METHODS;
@@ -128,6 +128,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, sketch::METHODS);
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
+        insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
         insert_all(&mut methods, &DRAWING_COMMAND_METHODS);
         insert_all(&mut methods, assembly_drawing::EXTRA_METHODS);
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
@@ -140,6 +141,9 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut ws = self.workspace.borrow_mut();
         let mut guids = self.guids.borrow_mut();
         if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
+            return res;
+        }
+        if let Some(res) = assembly_drawing::try_dispatch_workspace(&mut ws, method, request) {
             return res;
         }
         dispatch_state(&mut ws.state, method, request)
