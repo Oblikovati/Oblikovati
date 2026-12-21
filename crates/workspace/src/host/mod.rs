@@ -8,6 +8,8 @@ mod assembly_drawing_tests;
 mod commands_camera;
 mod documents;
 pub(crate) mod live_clipping;
+mod mass_properties;
+mod mass_rollup;
 mod params_assets;
 mod part_body;
 mod shell_documents;

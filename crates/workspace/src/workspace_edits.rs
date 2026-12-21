@@ -421,7 +421,7 @@ impl WorkspaceState {
             .ok_or_else(|| expected_kind(id, "a Part"))
     }
 
-    fn require_assembly(
+    pub(crate) fn require_assembly(
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<AssemblyDocument>, WorkspaceError> {

@@ -4,6 +4,7 @@
 
 ### Added
 
+- `analysis.massProperties` with `includeAssembly` gives the mass, centroid, and inertia of an assembly. `overrides` set the mass of virtual and lumped occurrences, and `shellThicknessCm` includes open surface bodies.
 - `view.setClippingPlanes` and `view.getClippingPlanes` clip the live viewport with up to six planes. The caps are optional, and the document does not change.
 - Added in-place `features.edit` of `nonParametricBaseFeature` with `clientId`, `clientFeatureId`, and `drivingParameters` lineage stored in `.opd`, and `targetBodyKeys` on the `stitch` feature (`Oblikovati.API v0.171.0`) (#4301).
 - Added `brep.stitch` and `brep.splitFaces` (`Oblikovati.API v0.171.0`) to the live host: sew transient or document bodies into one solid or quilt, and split faces along `(u, v)` curves or tool bodies with caller-supplied associative IDs. `nonParametricBaseFeature` now accepts a handle from any `brep.*` method (#4301).

@@ -30,13 +30,14 @@ pub use assembly::{
     AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
 };
 pub use assembly_bom::{BomRow, BomViewTab};
+pub use assembly_in_place::effective_bom_structure;
 pub use assembly_joint::AssemblyJointRecipe;
 pub use assembly_pattern::AssemblyPatternRecipe;
 pub use codec::AssemblyCodec;
 pub use document::{AssemblyDocument, OccurrenceAssetOverride, identity_transform};
 pub use eval::{
     AssemblyEvaluationService, ComponentSnapshot, ComponentSnapshotRegistry, EvaluatedAssembly,
-    EvaluatedOccurrence,
+    EvaluatedOccurrence, compose_placements,
 };
 pub use express::{
     AssemblyLoadMode, AssemblySourceRecord, ExpressSourceState, SavedAssemblyTriangle,

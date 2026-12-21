@@ -131,6 +131,7 @@ mod frame_origin;
 pub use face_mesh::NamedFaceMesh;
 mod captured;
 mod face_topology;
+mod sheet_mass;
 pub(crate) mod solid;
 pub use captured::{
     CapturedNamedSolid, capture_full_named_candidate, complete_named_candidate,

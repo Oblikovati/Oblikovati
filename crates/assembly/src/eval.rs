@@ -414,6 +414,12 @@ fn identity_array() -> [f64; 16] {
     ]
 }
 
+/// Compose two row-major placements: `parent` first, then `child` in the frame of `parent`.
+/// Example: `compose_placements(&sub_assembly_world, &occurrence_local)`.
+pub fn compose_placements(parent: &[f64; 16], child: &[f64; 16]) -> [f64; 16] {
+    mul_mat4(parent, child)
+}
+
 fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
     let mut out = [0.0; 16];
     for r in 0..4 {

@@ -44,7 +44,7 @@ fn completed_integrals(volume: &GProps, area: f64) -> Result<AnalyticBodyPropert
     certify_integrals(&result)?;
     Ok(result)
 }
-fn inertia_integrals(properties: &GProps) -> Result<[[f64; 3]; 3], String> {
+pub(super) fn inertia_integrals(properties: &GProps) -> Result<[[f64; 3]; 3], String> {
     let matrix = properties.matrix_of_inertia();
     let mut rows = [[0.; 3]; 3];
     for (row, row_index) in rows.iter_mut().zip(1..=3) {
@@ -56,7 +56,9 @@ fn inertia_integrals(properties: &GProps) -> Result<[[f64; 3]; 3], String> {
     }
     Ok(rows)
 }
-fn principal_integrals(properties: &GProps) -> Result<([f64; 3], [[f64; 3]; 3]), String> {
+pub(super) fn principal_integrals(
+    properties: &GProps,
+) -> Result<([f64; 3], [[f64; 3]; 3]), String> {
     let principal = properties
         .principal_properties()
         .map_err(|cause| cause.to_string())?;
@@ -130,6 +132,20 @@ fn certify_integrals(properties: &AnalyticBodyProperties) -> Result<(), String> 
     certify_orthogonal(properties.principal_axes)
 }
 fn certify_principal(inertia: [[f64; 3]; 3], moment: f64, axis: [f64; 3]) -> Result<(), String> {
+    if moment <= 0. {
+        return Err(format!(
+            "principal moment {moment}: expected a positive moment of a solid body"
+        ));
+    }
+    certify_eigenpair(inertia, moment, axis)
+}
+
+/// Certify one eigenpair; a point mass or a line of point masses may have a zero moment.
+pub(super) fn certify_eigenpair(
+    inertia: [[f64; 3]; 3],
+    moment: f64,
+    axis: [f64; 3],
+) -> Result<(), String> {
     let relative = PRINCIPAL_RELATIVE_ERROR;
     let scale = inertia
         .iter()
@@ -144,9 +160,9 @@ fn certify_principal(inertia: [[f64; 3]; 3], moment: f64, axis: [f64; 3]) -> Res
             (row.iter().zip(axis).map(|(a, b)| a * b).sum::<f64>() - moment * coordinate).abs()
         })
         .fold(0., f64::max);
-    if moment <= 0. || (norm - 1.).abs() > relative || residual > relative * scale {
+    if moment < -relative * scale || (norm - 1.).abs() > relative || residual > relative * scale {
         return Err(format!(
-            "principal moment {moment}, axis {axis:?}, residual {residual}: expected a positive normalized eigenpair within {}",
+            "principal moment {moment}, axis {axis:?}, residual {residual}: expected a nonnegative normalized eigenpair within {}",
             relative * scale
         ));
     }
@@ -197,10 +213,25 @@ fn integrate_nonempty<'a>(
     completed_integrals(&volume, area)
 }
 pub fn surface_integral(shape: &Shape) -> Result<f64, String> {
+    Ok(surface_integrals(shape)?.mass())
+}
+fn surface_integrals(shape: &Shape) -> Result<GProps, String> {
     let mut surface = GProps::new();
     BRepGProp::surface_properties(shape, &mut surface, false, false)
         .map_err(|cause| cause.to_string())?;
-    Ok(surface.mass())
+    Ok(surface)
+}
+
+/// Integrate an open surface body as a thin sheet of uniform `thickness`, from its exact faces.
+/// `area` stays the modelled face area, not the two sides of the sheet.
+/// Example: `integrate_sheet(&shell, 0.2)?` gives the unit-density integrals of a 2 mm sheet.
+pub fn integrate_sheet(shape: &Shape, thickness: f64) -> Result<AnalyticBodyProperties, String> {
+    let surface = surface_integrals(shape)?;
+    let mut sheet = GProps::new();
+    sheet.add(&surface, thickness).map_err(|cause| {
+        format!("sheet thickness {thickness}: expected a positive finite thickness: {cause}")
+    })?;
+    completed_integrals(&sheet, surface.mass())
 }
 
 /// Compose cached per-body analytic properties into one unit-density system using the
@@ -230,9 +261,14 @@ pub fn compose_body_properties(
 }
 
 fn body_as_gprops(item: &AnalyticBodyProperties) -> GProps {
-    let [cx, cy, cz] = item.geometry.centroid;
-    let mut props = GProps::with_location(martensite_tkmath::gp::Point3::new(cx, cy, cz));
-    props.dim = item.geometry.volume;
-    props.inertia = martensite_tkmath::gp::Matrix3::new(item.inertia);
+    centroidal_gprops(item.geometry.volume, item.geometry.centroid, item.inertia)
+}
+
+/// Build kernel integrals from a mass and its inertia about `centroid`.
+pub(super) fn centroidal_gprops(mass: f64, centroid: [f64; 3], inertia: [[f64; 3]; 3]) -> GProps {
+    let [x, y, z] = centroid;
+    let mut props = GProps::with_location(martensite_tkmath::gp::Point3::new(x, y, z));
+    props.dim = mass;
+    props.inertia = martensite_tkmath::gp::Matrix3::new(inertia);
     props
 }

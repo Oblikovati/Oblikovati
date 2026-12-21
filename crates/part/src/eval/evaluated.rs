@@ -205,40 +205,6 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("physical_properties", e))
     }
 
-    /// Compose every solid body (excluding surface bodies) into one unit-density system:
-    /// summed volume and area, volume-weighted centroid, and parallel-axis inertia about the
-    /// combined centroid. Returns `None` when the part has no solid body.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::{PartDocument, PartEvaluationService};
-    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
-    /// assert!(evaluated.combined_solid_properties().unwrap().is_none());
-    /// ```
-    pub fn combined_solid_properties(&self) -> Result<Option<AnalyticBodyProperties>, DomainError> {
-        let solids = self
-            .evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface());
-        crate::kernel::named_solid_part_properties(&self.scope, self.document, solids)
-            .map_err(|e| eval_err("combined_solid_properties", e))
-    }
-
-    /// Compute real OCCT analytic physical properties for solid body `index` (excluding surface bodies).
-    pub fn solid_body_properties(
-        &self,
-        index: usize,
-    ) -> Result<AnalyticBodyProperties, DomainError> {
-        let body = self.solid_body_at(index)?;
-        let key = body
-            .body_reference_key(&self.scope, self.document)
-            .map_err(|e| eval_err("body_reference_key", e))?;
-        body.physical_properties(&self.scope, self.document, key)
-            .map_err(|e| eval_err("physical_properties", e))
-    }
-
     /// Extract exact analytic surface geometry and trim loops for one face of solid body `index`.
     pub fn solid_face_geometry(
         &self,
@@ -470,7 +436,7 @@ fn collect_transformed_shapes(
     Ok(shapes)
 }
 
-fn eval_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
+pub(super) fn eval_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {
         subject: subject.into(),
         expected: detail.to_string(),

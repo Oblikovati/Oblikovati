@@ -234,7 +234,7 @@ fn surfacing_symmetry_accepts_origin_and_custom_work_planes_and_rejects_unknown(
 
 fn solid_volume(doc: &mut PartDocument, eval: &mut PartEvaluationService) -> f64 {
     let ev = eval.evaluate(doc).expect("evaluate drafted solid");
-    ev.solid_body_properties(0)
+    ev.body_mass_integrals(0, 0.0)
         .expect("solid properties")
         .geometry
         .volume
