@@ -12,6 +12,9 @@ use oblikovati_command_core::{
 };
 use std::collections::BTreeMap;
 
+// tol:numerical — minimum positive scalar radius/dimension accepted by 3D sketch REPL tools.
+const REPL_SCALAR_MIN_TOL: f64 = 1e-9;
+
 /// Exhaustive enumeration of 3D Sketch commands registered in [`CommandCatalog`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Sketch3DCommandKind {
@@ -55,6 +58,18 @@ impl Sketch3DCommandKind {
         Self::Dimension,
         Self::Transform,
     ];
+
+    pub(super) fn accepts_repl_commit(self) -> bool {
+        matches!(
+            self,
+            Self::Point
+                | Self::Line
+                | Self::Arc
+                | Self::Circle
+                | Self::Spline
+                | Self::ControlPointSpline
+        )
+    }
 }
 
 /// Vertical [`CommandSlice`] wrapper for one [`Sketch3DCommandKind`].
@@ -97,6 +112,7 @@ impl Sketch3DCommandSlice {
             kind,
             mode,
             points: Vec::new(),
+            scalar: None,
         };
         Box::new(tool)
     }
@@ -153,6 +169,7 @@ impl CommandSlice for Sketch3DCommandSlice {
             kind: self.kind,
             mode,
             points: Vec::new(),
+            scalar: None,
         };
         Surface::Provided(Box::new(tool))
     }
@@ -160,7 +177,8 @@ impl CommandSlice for Sketch3DCommandSlice {
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
         let meta = SKETCH3D_META[self.kind as usize];
         let endpoint = WireEndpoint::host_command(meta.wire_method, meta.label);
-        Surface::Provided(vec![endpoint])
+        let endpoints = vec![endpoint];
+        Surface::Provided(endpoints)
     }
 }
 
@@ -185,6 +203,7 @@ struct Sketch3DInteractiveTool {
     kind: Sketch3DCommandKind,
     mode: ToolLaunchMode,
     points: Vec<[f64; 3]>,
+    scalar: Option<f64>,
 }
 
 impl Sketch3DInteractiveTool {
@@ -193,6 +212,7 @@ impl Sketch3DInteractiveTool {
             kind,
             mode,
             points: Vec::new(),
+            scalar: None,
         }
     }
 
@@ -207,7 +227,9 @@ impl Sketch3DInteractiveTool {
     fn push_point(&mut self, pt: [f64; 3]) -> ToolStepOutcome {
         self.points.push(pt);
         let meta = SKETCH3D_META[self.kind as usize];
-        if meta.auto_commit_points == Some(self.points.len()) {
+        let ready = meta.auto_commit_points == Some(self.points.len())
+            || (self.kind == Sketch3DCommandKind::Circle && self.scalar.is_some());
+        if ready {
             return ToolStepOutcome::Committed {
                 message: format!("Committed {}", meta.label),
             };
@@ -217,23 +239,76 @@ impl Sketch3DInteractiveTool {
             message: Some(format!("Recorded point {}", self.points.len())),
         }
     }
+
+    fn push_scalar(&mut self, value: f64) -> ToolStepOutcome {
+        let meta = SKETCH3D_META[self.kind as usize];
+        if !value.is_finite() || value <= REPL_SCALAR_MIN_TOL {
+            return ToolStepOutcome::Rejected {
+                reason: format!(
+                    "{}: invalid value {value} (expected finite positive number)",
+                    meta.id
+                ),
+            };
+        }
+        self.scalar = Some(value);
+        if self.kind == Sketch3DCommandKind::Circle && !self.points.is_empty() {
+            return ToolStepOutcome::Committed {
+                message: format!("Committed {}", meta.label),
+            };
+        }
+        ToolStepOutcome::Continue {
+            prompt: meta.prompt.into(),
+            message: Some(format!("Recorded value {value}")),
+        }
+    }
+
+    fn validate_enter(&self) -> Result<(), String> {
+        let meta = SKETCH3D_META[self.kind as usize];
+        let (id, label, min) = (meta.id, meta.label, meta.min_points);
+        if !self.kind.accepts_repl_commit() {
+            return Err(format!("{id}: use the {label} panel for interactive picks"));
+        }
+        let n = self.points.len();
+        if n < min {
+            return Err(format!("{id}: expected >= {min} 3D point(s), got {n}"));
+        }
+        if self.kind == Sketch3DCommandKind::Circle && self.scalar.is_none() {
+            return Err(format!("{id}: missing radius (expected <x,y,z> <radius>)"));
+        }
+        Ok(())
+    }
 }
 
 impl InteractiveTool for Sketch3DInteractiveTool {
     fn command_id(&self) -> &str {
-        SKETCH3D_META[self.kind as usize].id
+        let idx = self.kind as usize;
+        let meta = SKETCH3D_META
+            .get(idx)
+            .expect("Sketch3DCommandKind index within SKETCH3D_META");
+        meta.id
     }
 
     fn launch_mode(&self) -> ToolLaunchMode {
-        self.mode
+        match self.mode {
+            ToolLaunchMode::Create => ToolLaunchMode::Create,
+            ToolLaunchMode::Edit { target_id } => ToolLaunchMode::Edit { target_id },
+        }
     }
 
     fn prompt(&self) -> &str {
-        SKETCH3D_META[self.kind as usize].prompt
+        let idx = self.kind as usize;
+        let meta = SKETCH3D_META
+            .get(idx)
+            .expect("Sketch3DCommandKind index within SKETCH3D_META");
+        meta.prompt
     }
 
     fn options(&self) -> &[&str] {
-        &["Done"]
+        if self.kind.accepts_repl_commit() {
+            &["Done"]
+        } else {
+            &[]
+        }
     }
 
     fn panel_spec(&self) -> PropertyPanelSpec {
@@ -248,10 +323,7 @@ impl InteractiveTool for Sketch3DInteractiveTool {
         match token {
             CommandToken::Coord(c) => self.push_point(self.resolve_coord(c)),
             CommandToken::Keyword(k) if k.eq_ignore_ascii_case("Done") => self.on_enter(),
-            CommandToken::Value(v) => ToolStepOutcome::Continue {
-                prompt: meta.prompt.into(),
-                message: Some(format!("Recorded value {v}")),
-            },
+            CommandToken::Value(v) => self.push_scalar(*v),
             CommandToken::Keyword(other) => ToolStepOutcome::Rejected {
                 reason: format!(
                     "{}: unexpected token {other:?} (expected 3D coordinate x,y,z or Done)",
@@ -282,19 +354,12 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        let meta = SKETCH3D_META[self.kind as usize];
-        if self.points.len() < meta.min_points {
-            return ToolStepOutcome::Rejected {
-                reason: format!(
-                    "{}: expected >= {} 3D point(s), got {}",
-                    meta.id,
-                    meta.min_points,
-                    self.points.len()
-                ),
-            };
+        if let Err(reason) = self.validate_enter() {
+            return ToolStepOutcome::Rejected { reason };
         }
+        let label = SKETCH3D_META[self.kind as usize].label;
         ToolStepOutcome::Committed {
-            message: format!("Committed {}", meta.label),
+            message: format!("Committed {label}"),
         }
     }
 
@@ -314,6 +379,9 @@ impl InteractiveTool for Sketch3DInteractiveTool {
             .collect::<Vec<_>>()
             .join(";");
         out.insert("points".into(), PanelValue::Text(encoded));
+        if let Some(radius) = self.scalar {
+            out.insert("radius".into(), PanelValue::Expression(radius.to_string()));
+        }
         out
     }
 }
