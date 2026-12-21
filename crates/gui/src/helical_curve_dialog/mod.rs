@@ -343,10 +343,24 @@ impl HelicalCurveDialog {
         actions: &mut Vec<GuiShellAction>,
     ) {
         if let Some(_tabs) = ui.tab_bar("##helix-tabs") {
-            if let Some(_shape) = ui.tab_item("Helical Shape") {
+            let shape_tab = ui.tab_item("Helical Shape");
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::Tab,
+                "Helical Shape",
+                true,
+            );
+            if let Some(_shape) = shape_tab {
                 self.draw_shape_tab(ui, actions);
             }
-            if let Some(_ends) = ui.tab_item("Helix Ends") {
+            let ends_tab = ui.tab_item("Helix Ends");
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::Tab,
+                "Helix Ends",
+                true,
+            );
+            if let Some(_ends) = ends_tab {
                 helix_ui::draw_helix_ends_tab(
                     ui,
                     &mut self.start_cond,

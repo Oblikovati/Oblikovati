@@ -165,7 +165,7 @@ fn native_test_name(pkg: &str, area: BddArea) -> &'static str {
             BddArea::SolidModel => "solid_model_scenarios_use_the_native_window",
             BddArea::Assembly => "assembly_scenarios_",
             BddArea::Drawing => "drawing_scenarios_",
-            BddArea::Sketch3d => "sketch3d_scenarios_use_the_native_window",
+            BddArea::Sketch3d => "sketch3d_scenarios_",
         };
     }
     match area {

@@ -27,6 +27,9 @@ pub(crate) mod native_automation;
 pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod sketch3d_panels;
+mod sketch3d_panels_commit;
+mod sketch3d_panels_helpers;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -50,10 +53,10 @@ use oblikovati_api::types::{
 };
 use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{
-    DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
+    DocumentGuid, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
 };
 use oblikovati_gui::{BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
-use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
+use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 
 /// Deterministic offline GUID source for desktop document sessions.
@@ -85,28 +88,16 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     guids: DesktopGuidSource,
     version: String,
     shell: GuiFrameEngine,
-    last_scene_stamp: Option<(DocumentId, u64)>,
     current_scene: ViewportScene,
     current_camera: ViewportCamera,
-    scene_dirty: bool,
-    camera_dirty: bool,
     browser_rows: Vec<BrowserFeatureRow>,
-    pending_events: Vec<ViewportEvent>,
     status_message: String,
     window_title: String,
-    normal_debug: bool,
-    mesh_colors: (bool, bool),
-    want_text_input: bool,
-    popup_open: bool,
-    frames_rendered: u64,
-    exit_requested: bool,
-    auto_update_check: bool,
-    startup_update_checked: bool,
     updater: RuntimeUpdater,
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
-    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
-    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
+    sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
+    flags: accessors::RuntimeFlags,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -141,37 +132,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         shell: GuiFrameEngine,
         producer_digest: express_producer::SharedProducerDigest,
     ) -> Self {
-        let camera = scene_upload::build_viewport_camera(workspace.camera());
-        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
-            .map(|v| v != "1")
-            .unwrap_or(true);
+        let current_camera = scene_upload::build_viewport_camera(workspace.camera());
         Self {
             workspace,
             guids: DesktopGuidSource::default(),
             version,
             shell,
-            last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
-            current_camera: camera,
-            scene_dirty: true,
-            camera_dirty: true,
+            current_camera,
             browser_rows: Vec::new(),
-            pending_events: Vec::new(),
             status_message: "Ready".into(),
             window_title: "Oblikovati".into(),
-            normal_debug: false,
-            mesh_colors: (false, false),
-            want_text_input: false,
-            popup_open: false,
-            frames_rendered: 0,
-            exit_requested: false,
-            auto_update_check,
-            startup_update_checked: false,
             updater,
             assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
-            last_drawing_click: None,
-            accessible_widgets: Vec::new(),
+            sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
+            flags: accessors::RuntimeFlags::new(),
             producer_digest,
         }
     }
@@ -188,10 +164,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .active_document()
             .map(|doc| (doc.id(), doc.generation()));
-        if stamp == self.last_scene_stamp {
+        if stamp == self.flags.last_scene_stamp {
             return Ok(false);
         }
-        self.last_scene_stamp = stamp;
+        self.flags.last_scene_stamp = stamp;
         let snapshot = self
             .workspace
             .active_display_snapshot()
@@ -218,6 +194,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
+        self.activate_repl_panel(spec);
+        Ok(())
+    }
+
+    pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
+        if self.drawing_canvas.active_panel().is_some() {
+            drop(self.drawing_canvas.cancel());
+        }
+        if self.assembly_viewport.active_panel().is_some() {
+            drop(self.assembly_viewport.cancel());
+        }
+        self.sketch3d_panels.cancel();
+        self.flags.sketch3d_selector_explicit = false;
+        if escape_repl {
+            drop(self.workspace.escape_command_line());
+        }
+    }
+
+    fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
+        self.dismiss_all_domain_panels(false);
         self.status_message = self
             .workspace
             .repl()
@@ -225,7 +221,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|t| t.prompt().to_owned())
             .unwrap_or_else(|| spec.title.clone());
         self.shell.open_property_panel(spec);
-        Ok(())
     }
 
     /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
@@ -253,6 +248,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_assembly_panel(kind, ToolLaunchMode::Create);
             return true;
         }
+        if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
+            self.open_sketch3d_panel_from_command(kind);
+            return true;
+        }
         false
     }
 
@@ -263,13 +262,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return false;
         };
-        self.status_message = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| spec.title.clone());
-        self.shell.open_property_panel(spec);
+        self.activate_repl_panel(spec);
         true
     }
 
@@ -278,8 +271,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !res.error.is_empty() {
             return Err(res.error);
         }
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace();
+        self.dismiss_all_domain_panels(false);
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.shell.open_property_panel(spec);
+        } else {
+            self.shell.close_property_panel();
+        }
+        self.sync_display_from_workspace()?;
         self.status_message = if res.prompt.is_empty() {
             format!("Executed {command_id}")
         } else {
@@ -308,7 +306,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
-        let raw_events = std::mem::take(&mut self.pending_events);
+        let raw_events = std::mem::take(&mut self.flags.pending_events);
         if let Some((snap, detail)) = self
             .updater
             .poll_background_check(self.has_unsaved_documents())
@@ -354,10 +352,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
-        self.want_text_input = output.capture.text;
-        self.popup_open = output.capture.popup;
-        self.accessible_widgets = output.accessible_widgets.clone();
-        self.frames_rendered = self.frames_rendered.saturating_add(1);
+        self.flags.want_text_input = output.capture.text;
+        self.flags.popup_open = output.capture.popup;
+        self.flags.accessible_widgets = output.accessible_widgets.clone();
+        self.flags.frames_rendered = self.flags.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
         }
@@ -390,8 +388,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         extent: [u32; 2],
     ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
-        if !self.accessible_widgets.is_empty() {
-            return accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets);
+        if !self.flags.accessible_widgets.is_empty() {
+            return accessibility_ui::collect_gui_widgets_ui_nodes(&self.flags.accessible_widgets);
         }
         accessibility_legacy::collect_runtime_fallback_nodes(
             &self.shell,
@@ -426,9 +424,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT {
+            return self.dispatch_wire_command_line_submit(request);
+        }
         let reply = self.call_display_host(method, request, capture)?;
         self.sync_camera_from_workspace();
         Ok(reply)
+    }
+
+    fn dispatch_wire_command_line_submit(
+        &mut self,
+        request: &[u8],
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
+        let args: oblikovati_api::wire::SubmitCommandLineArgs =
+            oblikovati_workspace::decode_wire_arguments(method, request)?;
+        let reply = self.submit_repl_line(&args.line);
+        self.sync_camera_from_workspace();
+        oblikovati_workspace::encode_wire_reply(&reply)
     }
 }
 

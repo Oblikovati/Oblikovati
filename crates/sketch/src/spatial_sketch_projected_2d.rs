@@ -23,20 +23,43 @@ pub struct SpatialSketchCircle {
 }
 
 impl SpatialSketchCircle {
-    /// Validate identity, finite frame vectors, and positive finite radius.
+    /// Construct a validated 3D sketch circle with an optional in-plane `x_axis` orthonormalized
+    /// against `normal`.
+    pub(crate) fn from_center_normal_x_axis_radius(
+        id: SketchEntityId,
+        center: [f64; 3],
+        normal: [f64; 3],
+        x_axis: Option<[f64; 3]>,
+        radius: f64,
+        construction: bool,
+    ) -> Result<Self, String> {
+        let unit_normal = normalize3(normal)
+            .ok_or_else(|| format!("spatial circle {id:?}: normal {normal:?} must be nonzero"))?;
+        let unit_x = match x_axis {
+            Some(raw_x) => orthonormalize_x_axis(unit_normal, raw_x).ok_or_else(|| {
+                format!(
+                    "spatial circle {id:?}: major_axis {raw_x:?} is degenerate or parallel to normal {unit_normal:?}"
+                )
+            })?,
+            None => orthogonal_axis(unit_normal),
+        };
+        let circle = Self {
+            id,
+            center,
+            normal: unit_normal,
+            x_axis: unit_x,
+            radius,
+            construction,
+        };
+        circle.validate()?;
+        Ok(circle)
+    }
+
+    /// Validate identity, finite orthonormal frame vectors, and positive finite radius.
     pub fn validate(&self) -> Result<(), String> {
         if self.id.0 == 0 {
             return Err(format!(
                 "spatial circle {:?}: expected a nonzero identity",
-                self.id
-            ));
-        }
-        if !self.center.iter().all(|v| v.is_finite())
-            || !self.normal.iter().all(|v| v.is_finite())
-            || !self.x_axis.iter().all(|v| v.is_finite())
-        {
-            return Err(format!(
-                "spatial circle {:?}: center, normal, and x_axis must be finite",
                 self.id
             ));
         }
@@ -46,15 +69,7 @@ impl SpatialSketchCircle {
                 self.id, self.radius
             ));
         }
-        if norm3(self.normal) <= crate::tolerances::DIRECTION_TOL
-            || norm3(self.x_axis) <= crate::tolerances::DIRECTION_TOL
-        {
-            return Err(format!(
-                "spatial circle {:?}: normal and x_axis must be nonzero",
-                self.id
-            ));
-        }
-        Ok(())
+        validate_circle_frame(self.id, self.center, self.normal, self.x_axis)
     }
 
     /// Sample a closed polyline around the circle for viewport display.
@@ -84,6 +99,24 @@ impl SpatialSketchCircle {
             && same_vec3(self.x_axis, other.x_axis)
             && self.radius.to_bits() == other.radius.to_bits()
             && self.construction == other.construction
+    }
+
+    /// Project a 3D point onto this circle's circumference in its supporting plane.
+    pub(crate) fn project_point(&self, p: [f64; 3]) -> [f64; 3] {
+        let d = [
+            p[0] - self.center[0],
+            p[1] - self.center[1],
+            p[2] - self.center[2],
+        ];
+        let n = normalize3(self.normal).unwrap_or([0.0, 0.0, 1.0]);
+        let h = dot3(d, n);
+        let in_plane = [d[0] - h * n[0], d[1] - h * n[1], d[2] - h * n[2]];
+        let dir = normalize3(in_plane).unwrap_or(self.x_axis);
+        [
+            self.center[0] + dir[0] * self.radius,
+            self.center[1] + dir[1] * self.radius,
+            self.center[2] + dir[2] * self.radius,
+        ]
     }
 }
 
@@ -197,7 +230,8 @@ pub fn project_2d_circle_onto_plane(
             })?;
     let normal = normalize3(face.normal)
         .ok_or_else(|| "project to 3D sketch: target face normal is zero".to_owned())?;
-    let x_axis = normalize3(face.x_axis).unwrap_or_else(|| orthogonal_axis(normal));
+    let x_axis =
+        orthonormalize_x_axis(normal, face.x_axis).unwrap_or_else(|| orthogonal_axis(normal));
     let circle = SpatialSketchCircle {
         id,
         center: projected_center,
@@ -344,7 +378,37 @@ impl SpatialSketch {
     }
 }
 
-use crate::vec3::norm as norm3;
+use crate::vec3::{cross as cross3, dot as dot3, norm as norm3};
+
+fn validate_circle_frame(
+    id: SketchEntityId,
+    center: [f64; 3],
+    normal: [f64; 3],
+    x_axis: [f64; 3],
+) -> Result<(), String> {
+    let all_finite = center
+        .iter()
+        .chain(&normal)
+        .chain(&x_axis)
+        .all(|v| v.is_finite());
+    if !all_finite {
+        return Err(format!(
+            "spatial circle {id:?}: center, normal, and x_axis must be finite"
+        ));
+    }
+    let (Some(n), Some(x)) = (normalize3(normal), normalize3(x_axis)) else {
+        return Err(format!(
+            "spatial circle {id:?}: normal {normal:?} and x_axis {x_axis:?} must be nonzero"
+        ));
+    };
+    let ortho = dot3(n, x).abs();
+    if ortho > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        return Err(format!(
+            "spatial circle {id:?}: x_axis {x_axis:?} not orthogonal to normal {normal:?} (|dot|={ortho:.3e})"
+        ));
+    }
+    Ok(())
+}
 
 fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     let len = norm3(v);
@@ -355,7 +419,17 @@ fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     ])
 }
 
-use crate::vec3::cross as cross3;
+fn orthonormalize_x_axis(unit_normal: [f64; 3], raw_x: [f64; 3]) -> Option<[f64; 3]> {
+    if !raw_x.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let d = dot3(raw_x, unit_normal);
+    normalize3([
+        raw_x[0] - d * unit_normal[0],
+        raw_x[1] - d * unit_normal[1],
+        raw_x[2] - d * unit_normal[2],
+    ])
+}
 
 fn orthogonal_axis(normal: [f64; 3]) -> [f64; 3] {
     let ref_axis = if normal[0].abs() < 0.9 {

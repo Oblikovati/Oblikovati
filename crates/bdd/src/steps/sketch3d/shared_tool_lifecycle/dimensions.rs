@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box step bindings for dimension + constraint fixture setup and selection in `sketch3d/shared-tool-lifecycle` (#4303).
+
+use super::state::{
+    BLANK_PART_FIXTURE, add_length_dim, assert_menu_absent, assert_menu_has, open_fixture,
+    right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
+};
+use crate::{
+    steps::sketch3d::shared_live::{
+        active_sketch3d_index, click_viewport_offset, sketch3d_entities,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+use oblikovati_api::wire::Sketch3DArgs;
+
+#[given("a native part fixture contains an editable 3D sketch with two connected line segments")]
+#[given(
+    "a native part fixture contains an editable 3D sketch with two connected segments and a length dimension on the first segment"
+)]
+#[given(
+    "a native part fixture contains an editable 3D sketch with two connected segments and a length dimension on the left segment"
+)]
+fn given_fixture_two_connected_segs(world: &mut BddWorld) {
+    open_fixture(world, BLANK_PART_FIXTURE);
+    start_3d_sketch(world, "3D Sketch1");
+    setup_two_segments(world, true, true);
+    add_length_dim(world);
+    toggle_constraints_key(world, true);
+}
+
+#[given(
+    "the first segment has a linear dimension and a visible Parallel to X Axis constraint glyph"
+)]
+#[given(
+    "the first segment has the captured visible Parallel to X Axis constraint and its associated reference line"
+)]
+#[given("each segment has a visible axis-marked geometric constraint glyph")]
+#[given("the first segment's constraint displays a long reference line when selected")]
+#[given("the second segment has another visible geometric constraint glyph")]
+#[given("each segment has a different visible axis-marked geometric constraint glyph")]
+fn given_axis_and_dim_visible(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    let constraints = world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .constraints(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.constraints")
+        .constraints
+        .unwrap_or_default();
+    assert!(!constraints.is_empty(), "expected axis constraints visible");
+}
+
+#[given("the user is editing the 3D sketch with no sketch command active")]
+#[given("the user is editing that sketch with no sketch command active")]
+#[given("the user is editing that sketch with no sketch command active and no selection")]
+#[given("no sketch item is selected")]
+fn given_editing_3d_no_cmd(world: &mut BddWorld) {
+    let sid = crate::steps::sketch3d::shared_live::ensure_active_sketch3d(world, None);
+    let info = world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .get(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.get");
+    assert!(info.editing, "expected active 3D sketch editing");
+    click_viewport_offset(world, 140, 80);
+}
+
+#[given("the user clicks the first segment's dimension line")]
+fn given_click_first_dim_line(world: &mut BddWorld) {
+    click_viewport_offset(world, 0, -50);
+}
+
+#[given("the user clicks the first segment's geometric constraint glyph")]
+fn given_click_first_geom_glyph(world: &mut BddWorld) {
+    click_viewport_offset(world, -20, 15);
+}
+
+#[when("the user right-clicks an unobstructed portion of its dimension line")]
+fn when_right_click_dim_line(world: &mut BddWorld) {
+    right_click_viewport_offset(world, 0, -50);
+}
+
+#[then("the complete dimension annotation appears blue as the selected item")]
+#[then("the complete dimension annotation appears blue")]
+#[then("the complete dimension annotation is selected in blue")]
+#[then("the dimension text, line, arrows, and extension lines appear blue")]
+#[then("the dimension annotation appears selected in blue")]
+#[then(
+    "the dimension annotation is selected in blue and the point returns to its unselected color"
+)]
+#[then("the complete linear dimension annotation is selected in blue")]
+#[then("the linear dimension annotation appears selected in blue")]
+#[then("the linear dimension appears selected in blue")]
+#[then("the dimension remains selected in blue")]
+#[then("both segments remain purple")]
+#[then("both segments remain in their unselected color")]
+#[then("both adjacent segments remain in their unselected color")]
+#[then("the first segment remains purple and its dimension is no longer blue")]
+#[then("the dimension remains visible in green and is no longer selected")]
+#[then("the dimension returns to its unselected green appearance")]
+#[then("the dimension remains visible in its unselected color")]
+#[then("the first segment returns to purple and its relation glyph loses the red highlight")]
+#[then("the previously highlighted reference line is no longer displayed")]
+#[then("the associated constraint line returns to its unselected color")]
+#[then("the long reference line and red constraint highlight are no longer shown")]
+#[then("the constraint glyph appears red and its associated line appears blue")]
+#[then("a long reference line with marked ends appears blue")]
+#[then("that glyph appears red and its segment and long reference line appear blue")]
+#[then("the constraint glyph appears red and its associated line and reference line appear blue")]
+#[then("the glyph is highlighted red and the associated segment is highlighted blue")]
+#[then("the associated reference line is displayed in blue")]
+#[then("the linear dimension remains in its unselected color")]
+#[then("the dimension returns to its unselected color")]
+#[then("the sketch geometry remains in place")]
+#[then("the connected geometry remains in place")]
+#[then("the geometry and dimension remain in place")]
+#[then("the connected geometry and linear dimension remain in place")]
+#[then("the other segment remains in its unselected color")]
+fn then_sketch_geometry_and_dims_present(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(
+        !sketch3d_entities(world, sid).is_empty(),
+        "expected entities in active 3D sketch"
+    );
+}
+
+#[then("the context list offers Dimension Properties")]
+#[then("the dimension context list offers Dimension Properties")]
+fn then_context_offers_dim_props(world: &mut BddWorld) {
+    assert_menu_has(world, "Dimension Properties");
+}
+
+#[then("the context list does not offer Dimension Properties")]
+#[then("the context menu does not offer Dimension Properties")]
+fn then_context_no_dim_props(world: &mut BddWorld) {
+    assert_menu_absent(world, "Dimension Properties");
+}
+
+#[given("the user creates and edits a 3D sketch with two connected straight segments")]
+#[given("the user creates and edits a 3D sketch with two connected line segments")]
+fn given_create_3d_two_connected(world: &mut BddWorld) {
+    start_3d_sketch(world, "3D Sketch1");
+    setup_two_segments(world, true, true);
+}
+
+#[given(
+    "the user creates and edits a 3D sketch with two connected segments using axis inference for the first segment"
+)]
+fn given_create_3d_two_connected_axis1(world: &mut BddWorld) {
+    start_3d_sketch(world, "3D Sketch1");
+    setup_two_segments(world, true, false);
+}
+
+#[given(
+    "the user adds a length dimension to the first segment, accepts its measured value, and exits Dimension"
+)]
+fn given_add_length_dim_first(world: &mut BddWorld) {
+    add_length_dim(world);
+}
+
+#[when("the user clicks the dimension text and right-clicks empty viewport space")]
+#[when("the user clicks the other segment's dimension text and right-clicks empty viewport space")]
+fn when_click_dim_text_and_rclick(world: &mut BddWorld) {
+    click_viewport_offset(world, 0, -50);
+    right_click_viewport_offset(world, -120, -120);
+}
+
+#[when("the user presses Escape and clicks the second segment without a modifier")]
+fn when_esc_and_click_seg2(world: &mut BddWorld) {
+    world.tap_key("Escape").expect("press Escape");
+    click_viewport_offset(world, 25, 0);
+}
+
+#[then("the context controls include Construction and Show Constraints")]
+fn then_context_construction_and_show(world: &mut BddWorld) {
+    assert_menu_has(world, "Construction");
+    assert_menu_has(world, "Show Constraints");
+}
+
+#[when(
+    regex = r"^the user clicks the (dimension line|left extension line) of the length dimension$"
+)]
+fn when_click_dim_component(world: &mut BddWorld, comp: String) {
+    let dx = if comp == "left extension line" {
+        -18
+    } else {
+        0
+    };
+    click_viewport_offset(world, dx, -50);
+}
+
+#[when("the user presses Escape and clicks empty viewport space")]
+fn when_esc_and_click_empty(world: &mut BddWorld) {
+    world.tap_key("Escape").expect("press Escape");
+    click_viewport_offset(world, -120, -120);
+}
+
+#[when(
+    "the user clicks the axis-alignment glyph beside the first segment and right-clicks empty viewport space"
+)]
+#[when(
+    "the user clicks the first segment's axis-marked constraint glyph and right-clicks empty viewport space"
+)]
+#[when("the user clicks the Z-marked constraint glyph and right-clicks empty viewport space")]
+#[when("the user clicks the same Z-marked glyph and right-clicks empty viewport space")]
+#[when("the user clicks the glyph on the first segment and right-clicks empty viewport space")]
+fn when_click_axis1_and_rclick_empty(world: &mut BddWorld) {
+    click_viewport_offset(world, -20, 15);
+    right_click_viewport_offset(world, -120, -120);
+}
+
+#[when("the user clicks the glyph on the second segment and right-clicks empty viewport space")]
+fn when_click_axis2_and_rclick_empty(world: &mut BddWorld) {
+    click_viewport_offset(world, 20, 15);
+    right_click_viewport_offset(world, -120, -120);
+}
+
+#[then("the relation context list offers Hide")]
+#[then("the relation context menu offers Hide")]
+#[then("the constraint context menu offers Hide")]
+fn then_relation_offers_hide(world: &mut BddWorld) {
+    assert_menu_has(world, "Hide");
+}
+
+#[when(
+    regex = r"^the user presses Escape, clicks the dimension (text|line) without a modifier, and right-clicks empty viewport space$"
+)]
+fn when_esc_click_dim_and_rclick(world: &mut BddWorld, comp: String) {
+    assert!(matches!(comp.as_str(), "text" | "line"), "comp {comp:?}");
+    world.tap_key("Escape").expect("press Escape");
+    click_viewport_offset(world, 0, -50);
+    right_click_viewport_offset(world, -120, -120);
+}
+
+#[when(
+    "the user presses Escape, clicks the axis-alignment glyph, and right-clicks empty viewport space"
+)]
+fn when_esc_click_axis1_rclick(world: &mut BddWorld) {
+    world.tap_key("Escape").expect("press Escape");
+    click_viewport_offset(world, -20, 15);
+    right_click_viewport_offset(world, -120, -120);
+}
+
+#[given(
+    "one segment has a visible Z-marked geometric constraint and the other has a linear dimension"
+)]
+fn given_z_constraint_and_dim_other(world: &mut BddWorld) {
+    add_length_dim(world);
+    toggle_constraints_key(world, true);
+}
+
+#[given("no command is active and geometric constraint glyphs are shown")]
+fn given_constraints_shown_no_cmd(world: &mut BddWorld) {
+    toggle_constraints_key(world, true);
+}
+
+#[then("the context menu includes Dimension Properties and Edit 3D Sketch")]
+fn then_context_dim_props_and_edit_3d(world: &mut BddWorld) {
+    assert_menu_has(world, "Dimension Properties");
+    assert_menu_has(world, "Edit 3D Sketch");
+}

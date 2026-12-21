@@ -42,6 +42,9 @@ pub(crate) fn start_slice_tool(
             return slice.start_tool(mode).into_option();
         }
     }
+    if let Some(tool) = SketchToolSlice::start_sketch3d_tool(command_id, mode) {
+        return Some(tool);
+    }
     start_assembly_or_drawing_tool(command_id, mode)
 }
 

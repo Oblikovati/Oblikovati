@@ -253,6 +253,30 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     }
 }
 
+fn find_matching_dialog(world: &BddWorld, titles: &[&str]) -> Option<A11yNode> {
+    let nodes = world.query_widgets().ok()?;
+    nodes
+        .into_iter()
+        .find(|n| n.role == "dialog" && titles.iter().any(|t| n.name.eq_ignore_ascii_case(t)))
+}
+
+/// Wait until a dialog (`role == "dialog"`) whose name matches one of `titles` is exposed;
+/// panics naming every title when none appears, so a shared step accepts only a real dialog.
+pub(crate) fn wait_for_any_dialog(world: &BddWorld, titles: &[&str]) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Some(node) = find_matching_dialog(world, titles) {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "none of the accessible dialogs {titles:?} appeared within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
+            super::canvas_coords::visible_widget_summary(world)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
     let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
     loop {

@@ -67,6 +67,13 @@ fn draw_cue(ui: &imgui::Ui, position: [f32; 2], size: [f32; 2], text: &str) {
         ui.style_color(imgui::StyleColor::Text),
         text,
     );
+    crate::accessibility::record_widget(
+        crate::GuiAccessibleRole::StaticText,
+        text,
+        [position[0], position[1], end[0], end[1]],
+        true,
+        false,
+    );
 }
 
 fn cue_position(

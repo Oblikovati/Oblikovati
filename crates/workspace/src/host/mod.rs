@@ -10,6 +10,7 @@ mod documents;
 mod params_assets;
 mod part_body;
 mod sketch;
+pub(crate) mod sketch3d;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
@@ -126,6 +127,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, &AssetWireService::ASSIGNMENT_METHODS);
         insert_all(&mut methods, &AssetWireService::COLOR_SCHEME_METHODS);
         insert_all(&mut methods, sketch::METHODS);
+        insert_all(&mut methods, sketch3d::METHODS);
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
         insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
@@ -146,6 +148,9 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         if let Some(res) = assembly_drawing::try_dispatch_workspace(&mut ws, method, request) {
             return res;
         }
+        if method == REPL_WIRE_METHOD {
+            return commands_camera::command_line_submit(&mut ws, request);
+        }
         dispatch_state(&mut ws.state, method, request)
     }
 }
@@ -155,20 +160,23 @@ fn dispatch_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if let Some(res) = params_assets::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = sketch::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = part_body::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = assembly_drawing::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
-        return res;
+    type Handler = fn(
+        &mut crate::workspace_state::WorkspaceState,
+        &str,
+        &[u8],
+    ) -> Option<Result<Vec<u8>, Error>>;
+    const HANDLERS: &[Handler] = &[
+        params_assets::try_dispatch,
+        sketch::try_dispatch,
+        sketch3d::try_dispatch,
+        part_body::try_dispatch,
+        assembly_drawing::try_dispatch,
+        commands_camera::try_dispatch,
+    ];
+    for handler in HANDLERS {
+        if let Some(res) = handler(ws, method, request) {
+            return res;
+        }
     }
     Err(Error(format!(
         "unsupported workspace wire method {method:?}"

@@ -22,7 +22,14 @@ pub(super) fn draw_point_coord_fields(ui: &Ui, line: &GuiSpatialLineState) {
         } else {
             ""
         };
-        ui.text(format!("{active}{axis}: {value}{lock}"));
+        let line_text = format!("{active}{axis}: {value}{lock}");
+        ui.text(&line_text);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StaticText,
+            &line_text,
+            true,
+        );
     }
 }
 
@@ -32,45 +39,38 @@ pub(super) fn draw_generic_spatial_menu(
     line: &GuiSpatialLineState,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if ui.menu_item("Line") {
+    if crate::accessibility::menu_item(ui, "Line") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::StartLine,
         ));
     }
-    if ui.menu_item("Point") {
+    if crate::accessibility::menu_item(ui, "Point") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::StartPoint,
         ));
     }
-    if ui
-        .menu_item_config("Dynamic Dimension")
-        .selected(line.dynamic_input_enabled)
-        .build()
+    if crate::accessibility::menu_item_selected(ui, "Dynamic Dimension", line.dynamic_input_enabled)
     {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleDynamicInput(!line.dynamic_input_enabled),
         ));
     }
-    if ui
-        .menu_item_config("Snap Object")
-        .selected(line.snap_object)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Snap Object", line.snap_object) {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleSnapObject(!line.snap_object),
         ));
     }
-    if ui.menu_item("Show All Constraints") {
+    if crate::accessibility::menu_item(ui, "Show All Constraints") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleShowConstraints(true),
         ));
     }
-    if ui.menu_item("Hide All Constraints") {
+    if crate::accessibility::menu_item(ui, "Hide All Constraints") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleShowConstraints(false),
         ));
     }
-    if ui.menu_item("Finish 3D Sketch") {
+    if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::Finish,
         ));

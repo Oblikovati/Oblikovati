@@ -92,6 +92,30 @@ pub(super) fn collect_part_face_meshes(
     Ok(out)
 }
 
+pub(super) fn collect_part_sketch3d_polylines(part: &PartDocument) -> Vec<Vec<[f64; 3]>> {
+    let mut out = Vec::new();
+    for sketch in part
+        .sketches()
+        .spatial_sketches()
+        .iter()
+        .filter(|s| s.visible())
+    {
+        append_sketch3d_polylines(sketch, &mut out);
+    }
+    out
+}
+
+fn append_sketch3d_polylines(sketch: &oblikovati_sketch::Sketch3D, out: &mut Vec<Vec<[f64; 3]>>) {
+    let lines = sketch
+        .lines()
+        .iter()
+        .filter_map(|l| sketch.line_endpoints(l));
+    out.extend(lines.map(|(a, b)| vec![a, b]));
+    out.extend(sketch.circles().iter().map(|c| c.sample_points(32)));
+    let arcs = sketch.arcs().iter().filter_map(|a| sketch.arc_points(a));
+    out.extend(arcs.map(|(c, s, e)| vec![s, c, e]));
+}
+
 fn append_feature_face_meshes(
     evaluated: &EvaluatedPart,
     part_feat_id: oblikovati_foundation::DatumFeatureId,

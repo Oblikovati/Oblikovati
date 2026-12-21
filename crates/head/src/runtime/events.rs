@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
-use super::drawing_canvas::drawing_panel_from_shell_action;
-use super::{DesktopRuntime, input_routing};
+use super::{DesktopRuntime, drawing_canvas::drawing_panel_from_shell_action, input_routing};
+use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{RouteDecision, RouterContext, ToolLaunchMode};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{
@@ -18,10 +18,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut gui_events = Vec::new();
         for event in events {
             if matches!(event, ViewportEvent::CloseRequested) {
-                self.exit_requested = true;
+                self.flags.exit_requested = true;
                 continue;
             }
-            if self.try_route_key_event(event) || self.try_route_drawing_pointer_event(event) {
+            if self.try_route_key_event(event)
+                || self.try_route_drawing_pointer_event(event)
+                || self.try_route_sketch3d_pointer_event(event)
+            {
                 continue;
             }
             gui_events.extend(input_routing::viewport_event_to_gui(event));
@@ -62,8 +65,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pressed: bool,
     ) -> bool {
         let mut ctx = RouterContext {
-            modal_text_focus: self.want_text_input,
-            popup_open: self.popup_open,
+            modal_text_focus: self.flags.want_text_input,
+            popup_open: self.flags.popup_open,
             in_canvas_dimension_focus: false,
             ribbon_keytips_active: self.shell.show_key_tips(),
             active_tool: None,
@@ -100,16 +103,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match event {
             DeclarativeGuiEvent::ExecuteCommand(id) => self.run_command_or_status(id),
-            DeclarativeGuiEvent::SubmitCommandLine(line) => self.submit_repl_line(line),
+            DeclarativeGuiEvent::SubmitCommandLine(line) => drop(self.submit_repl_line(line)),
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
             DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
             DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
-            DeclarativeGuiEvent::PinToQuickAccess(id) => {
-                self.shell.quick_access_declarative_mut().pin(id.clone());
-            }
-            DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
-                self.shell.quick_access_declarative_mut().unpin(id);
-            }
             DeclarativeGuiEvent::RebindOperation {
                 operation_id,
                 chord,
@@ -120,6 +117,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn handle_update_gui_event(&mut self, event: &DeclarativeGuiEvent) -> bool {
         match event {
+            DeclarativeGuiEvent::PinToQuickAccess(id) => {
+                self.shell.quick_access_declarative_mut().pin(id.clone());
+            }
+            DeclarativeGuiEvent::UnpinFromQuickAccess(id) => {
+                self.shell.quick_access_declarative_mut().unpin(id);
+            }
             DeclarativeGuiEvent::OpenSoftwareUpdate => {
                 let dirty = self.has_unsaved_documents();
                 self.shell.set_update_snapshot(self.updater.snapshot(dirty));
@@ -161,17 +164,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn perform_apply_update_and_restart(&mut self) {
         let dirty = self.has_unsaved_documents();
-        if dirty {
-            let (snap, msg, _) = self.updater.apply_staged(true);
-            self.shell.set_update_snapshot(snap);
-            self.status_message = msg;
-            return;
-        }
-        let (snap, msg, should_exit) = self.updater.apply_staged(false);
+        let (snap, msg, should_exit) = self.updater.apply_staged(dirty);
         self.shell.set_update_snapshot(snap);
         self.status_message = msg;
-        if should_exit {
-            self.exit_requested = true;
+        if !dirty && should_exit {
+            self.flags.exit_requested = true;
         }
     }
 
@@ -211,32 +208,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn has_non_repl_declarative_panel(&self) -> bool {
+    pub(super) fn has_non_repl_declarative_panel(&self) -> bool {
         self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
             || self.shell.active_assembly_panel().is_some()
+            || self.sketch3d_panels.active_panel().is_some()
+            || self.shell.active_sketch3d_panel().is_some()
     }
 
-    fn submit_repl_line(&mut self, line: &str) {
-        let res = self.workspace.submit_command_line(line);
-        let err_msg = res.error.clone();
-        if !res.error.is_empty() {
-            self.status_message = res.error;
-        } else if !res.prompt.is_empty() {
-            self.status_message = res.prompt;
+    pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
+        if self.prepare_sketch3d_repl_line(line) {
+            return CommandLineResult::default();
         }
-        self.sync_panel_after_repl(&err_msg);
+        let res = self.workspace.submit_command_line(line);
+        if self.promote_active_sketch3d_tool(&res.error) {
+            return res;
+        }
+        if !res.error.is_empty() {
+            self.status_message = res.error.clone();
+        } else if !res.prompt.is_empty() {
+            self.status_message = res.prompt.clone();
+        }
+        self.sync_panel_after_repl(&res.error);
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
+        res
     }
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {
+        let had_domain = self.has_non_repl_declarative_panel();
+        if had_domain && !err_msg.is_empty() {
+            return;
+        }
+        self.dismiss_all_domain_panels(false);
         let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) else {
             self.shell.close_property_panel();
             return;
         };
-        if self.shell.property_panel().is_open() {
+        if self.shell.property_panel().is_open() && !had_domain {
             self.shell.update_property_panel(spec);
         } else {
             self.shell.open_property_panel(spec);
@@ -257,6 +267,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_assembly_panel();
             return;
         }
+        if self.cancel_sketch3d_panel() {
+            return;
+        }
         let res = self.workspace.escape_command_line();
         self.shell.close_property_panel();
         self.status_message = if res.prompt.is_empty() {
@@ -274,8 +287,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
-            PropertyPanelEvent::SelectorActivated { .. }
-            | PropertyPanelEvent::PresetSelected(_) => {}
+            PropertyPanelEvent::SelectorActivated { field_id, .. } => {
+                self.shell
+                    .property_panel_mut()
+                    .set_active_selector(Some(field_id.clone()));
+                self.flags.sketch3d_selector_explicit =
+                    self.sketch3d_panels.active_panel().is_some();
+            }
+            PropertyPanelEvent::PresetSelected(_) => {}
         }
     }
 
@@ -284,7 +303,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: oblikovati_command_core::PanelValue,
     ) {
-        if self.apply_sliceless_assembly_field_change(field_id, &value) {
+        if self.apply_sliceless_assembly_field_change(field_id, &value)
+            || self.apply_sketch3d_field_edit(field_id, value.clone())
+        {
             return;
         }
         let res = self.workspace.edit_active_tool_field(field_id, value);
@@ -307,6 +328,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_panel_tool(&mut self, keep_open: bool) {
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
+        if self.sketch3d_panels.active_panel().is_some() {
+            let _ = self.commit_sketch3d_panel(keep_open);
             return;
         }
         match self.workspace.commit_active_tool(keep_open) {
@@ -428,10 +453,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_head::runtime::DesktopRuntime;
-    /// # use oblikovati_workspace::MemoryDocumentFiles;
-    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// let _idx = rt.start_sketch_on_plane("XY");
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_sketch_on_plane("XY");
     /// ```
     pub fn start_sketch_on_plane(&mut self, plane: &str) -> Result<i64, String> {
         let req = serde_json::to_vec(&oblikovati_api::wire::CreateSketchArgs {

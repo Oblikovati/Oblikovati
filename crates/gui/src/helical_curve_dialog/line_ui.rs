@@ -53,7 +53,7 @@ pub(crate) fn draw_overlays(
         || !line.bend_annotations.is_empty()
         || !line.helix.diameter_annotations.is_empty()
     {
-        draw_pick_cue_and_annotations(ui, line, area);
+        draw_pick_cue_and_annotations(ui, line, area, actions);
     }
 }
 
@@ -69,7 +69,11 @@ fn draw_coincident_error(ui: &Ui, line: &GuiSpatialLineState, actions: &mut Vec<
     else {
         return;
     };
-    ui.text("Failed to create a 3D line because the end points were coincident");
+    crate::accessibility::record_dialog(ui, COINCIDENT_ERROR_TITLE);
+    record_hud_text(
+        ui,
+        "Failed to create a 3D line because the end points were coincident",
+    );
     ui.separator();
     if crate::widget_abi::button(ui, "Cancel", [80., 28.])
         || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
@@ -109,7 +113,7 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
             } else {
                 line.spline.dynamic_dimension_text.clone()
             };
-            ui.text(&display);
+            record_hud_text(ui, &display);
             return;
         }
         if line.dynamic_dimension_visible {
@@ -118,7 +122,7 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
             } else {
                 line.dynamic_dimension_text.clone()
             };
-            ui.text(&display);
+            record_hud_text(ui, &display);
             return;
         }
         if line.dynamic_angle_visible {
@@ -127,7 +131,7 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
             } else {
                 line.dynamic_angle_text.clone()
             };
-            ui.text(&display);
+            record_hud_text(ui, &display);
             return;
         }
         let lock_suffix = if line.length_locked { " [Locked]" } else { "" };
@@ -136,10 +140,17 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
         } else {
             format!("{}{lock_suffix}", line.length_text)
         };
-        ui.text(&length_display);
+        record_hud_text(ui, &length_display);
+        crate::accessibility::record_input(ui, "Length", true);
         if let Some(tooltip) = &line.length_tooltip {
             ui.same_line();
             ui.text_disabled(tooltip);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StaticText,
+                tooltip,
+                true,
+            );
         }
         if line.second_active {
             ui.same_line();
@@ -148,7 +159,7 @@ fn draw_dynamic_hud(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
             } else {
                 line.second_text.clone()
             };
-            ui.text(&second_display);
+            record_hud_text(ui, &second_display);
         }
     });
 }
@@ -178,17 +189,35 @@ fn draw_candidate_list(
         });
 }
 
-fn draw_pick_cue_and_annotations(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
-    let pos = [area.left + 18.0, area.top + 18.0];
+fn record_hud_text(ui: &Ui, text: &str) {
+    ui.text(text);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, text, true);
+}
+
+fn draw_pick_cue_and_annotations(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    area: WorkspaceArea,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let pos = [area.left + 300.0, area.top + 18.0];
     crate::widget_abi::window_position(ui, pos, imgui::Condition::Always);
-    ui.window(CUE_WINDOW).flags(overlay_flags(true)).build(|| {
+    ui.window(CUE_WINDOW).flags(overlay_flags(false)).build(|| {
         if let Some(cue) = &line.pick_cue {
-            ui.text(cue);
+            record_hud_text(ui, cue);
+            if line.context_overlap_available {
+                ui.same_line();
+                if crate::widget_abi::button(ui, "Select Other##spatial-cue-dropdown", [92., 20.]) {
+                    actions.push(GuiShellAction::SpatialSketch(
+                        GuiSpatialSketchAction::OpenSelectOther,
+                    ));
+                }
+            }
         }
         for (_, text) in &line.length_annotations {
             let _color =
                 crate::widget_abi::push_style_color(ui, StyleColor::Text, [0.2, 0.85, 0.3, 1.]);
-            ui.text(text);
+            record_hud_text(ui, text);
         }
         for (_, text, selected) in &line.bend_annotations {
             let rgba = if *selected {
@@ -197,7 +226,7 @@ fn draw_pick_cue_and_annotations(ui: &Ui, line: &GuiSpatialLineState, area: Work
                 [0.2, 0.85, 0.3, 1.0]
             };
             let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
-            ui.text(text);
+            record_hud_text(ui, text);
         }
         for (_, text, selected) in &line.helix.diameter_annotations {
             let rgba = if *selected {
@@ -206,7 +235,7 @@ fn draw_pick_cue_and_annotations(ui: &Ui, line: &GuiSpatialLineState, area: Work
                 [0.2, 0.85, 0.3, 1.0]
             };
             let _color = crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba);
-            ui.text(text);
+            record_hud_text(ui, text);
         }
     });
 }
@@ -234,7 +263,7 @@ pub(crate) fn spatial_context_menu(
     let Some(line) = state.spatial_line.as_ref() else {
         if let Some((sketch, helix)) = state.context_helix
             && state.active_spatial_sketch == Some(sketch)
-            && ui.menu_item("Edit Helical Curve")
+            && crate::accessibility::menu_item(ui, "Edit Helical Curve")
         {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
@@ -255,19 +284,19 @@ pub(crate) fn spatial_context_menu(
     if line.selected_bend_annotation.is_some()
         || line.dimension.annotations.iter().any(|a| a.selected)
     {
-        let _ = ui.menu_item("Dimension Properties");
-        let _ = ui.menu_item("Edit 3D Sketch");
-        if ui.menu_item("General Dimension") {
+        let _ = crate::accessibility::menu_item(ui, "Dimension Properties");
+        let _ = crate::accessibility::menu_item(ui, "Edit 3D Sketch");
+        if crate::accessibility::menu_item(ui, "General Dimension") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::StartDimension,
             ));
         }
-        if ui.menu_item("Finish 3D Sketch") {
+        if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::Finish,
             ));
         }
-        if ui.menu_item("Delete") {
+        if crate::accessibility::menu_item(ui, "Delete") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
@@ -277,18 +306,18 @@ pub(crate) fn spatial_context_menu(
     if let Some((_, _, kind)) = line.planar_selection {
         use super::line_types::GuiSpatialPlanarSelectionKind as PK;
         if kind == PK::Dimension {
-            let _ = ui.menu_item("Dimension Properties");
+            let _ = crate::accessibility::menu_item(ui, "Dimension Properties");
         }
-        let _ = ui.menu_item("Edit Sketch");
+        let _ = crate::accessibility::menu_item(ui, "Edit Sketch");
         if kind == PK::Circle {
-            let _ = ui.menu_item("Display Curvature");
+            let _ = crate::accessibility::menu_item(ui, "Display Curvature");
         }
-        if ui.menu_item("Include Geometry") {
+        if crate::accessibility::menu_item(ui, "Include Geometry") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::StartIncludeGeometry,
             ));
         }
-        if ui.menu_item("Finish 3D Sketch") {
+        if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::Finish,
             ));
@@ -300,26 +329,26 @@ pub(crate) fn spatial_context_menu(
     }
     if line.selected_arc.is_some() {
         draw_repeat_action(ui, line, actions);
-        if ui
-            .menu_item_config("Construction")
-            .selected(line.selected_arc_construction)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Construction",
+            line.selected_arc_construction,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedArcConstruction,
             ));
         }
         draw_delete_undo_finish_items(ui, actions);
-        if ui
-            .menu_item_config("Display Curvature")
-            .selected(line.selected_arc_curvature)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Display Curvature",
+            line.selected_arc_curvature,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedArcCurvature,
             ));
         }
-        if line.context_overlap_available && ui.menu_item("Select Other") {
+        if line.context_overlap_available && crate::accessibility::menu_item(ui, "Select Other") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::OpenSelectOther,
             ));
@@ -335,38 +364,34 @@ pub(crate) fn spatial_context_menu(
     }
     if line.selected_point.is_some() {
         draw_repeat_action(ui, line, actions);
-        if ui
-            .menu_item_config("Center Point")
-            .selected(line.selected_point_is_center)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Center Point",
+            line.selected_point_is_center,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedPointCenterPoint,
             ));
         }
-        let _ = ui.menu_item("3D Transform");
-        if ui.menu_item("Hide All Constraints") {
+        let _ = crate::accessibility::menu_item(ui, "3D Transform");
+        if crate::accessibility::menu_item(ui, "Hide All Constraints") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleShowConstraints(false),
             ));
         }
         if let Some(poly_vis) = line.selected_point_spline_polygon_visible {
-            if ui.menu_item("Activate Handle") {
+            if crate::accessibility::menu_item(ui, "Activate Handle") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ActivateSplineHandle,
                 ));
             }
-            if ui
-                .menu_item_config("Polygon Visibility")
-                .selected(poly_vis)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(ui, "Polygon Visibility", poly_vis) {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
                 ));
             }
         }
-        if line.context_overlap_available && ui.menu_item("Select Other") {
+        if line.context_overlap_available && crate::accessibility::menu_item(ui, "Select Other") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::OpenSelectOther,
             ));
@@ -380,13 +405,15 @@ pub(crate) fn spatial_context_menu(
         return true;
     }
     draw_repeat_action(ui, line, actions);
-    if ui
-        .menu_item_config("Construction")
-        .selected(line.selected_line_construction)
-        .build()
+    if crate::accessibility::menu_item_selected(ui, "Construction", line.selected_line_construction)
     {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleConstruction,
+        ));
+    }
+    if line.context_overlap_available && crate::accessibility::menu_item(ui, "Select Other") {
+        actions.push(GuiShellAction::SpatialSketch(
+            GuiSpatialSketchAction::OpenSelectOther,
         ));
     }
     draw_delete_undo_finish_items(ui, actions);
@@ -395,22 +422,22 @@ pub(crate) fn spatial_context_menu(
 }
 
 pub(super) fn draw_constraint_menu_items(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-    if ui.menu_item("Hide") {
+    if crate::accessibility::menu_item(ui, "Hide") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::HideSelectedConstraint,
         ));
     }
-    if ui.menu_item("Delete") {
+    if crate::accessibility::menu_item(ui, "Delete") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::DeleteSelectedEntity,
         ));
     }
-    if ui.menu_item("Show All Constraints") {
+    if crate::accessibility::menu_item(ui, "Show All Constraints") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleShowConstraints(true),
         ));
     }
-    if ui.menu_item("Hide All Constraints") {
+    if crate::accessibility::menu_item(ui, "Hide All Constraints") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleShowConstraints(false),
         ));
@@ -418,15 +445,15 @@ pub(super) fn draw_constraint_menu_items(ui: &Ui, actions: &mut Vec<GuiShellActi
 }
 
 pub(super) fn draw_delete_undo_finish_items(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-    if ui.menu_item("Delete") {
+    if crate::accessibility::menu_item(ui, "Delete") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::DeleteSelectedEntity,
         ));
     }
-    if ui.menu_item("Undo") {
+    if crate::accessibility::menu_item(ui, "Undo") {
         actions.push(GuiShellAction::Undo);
     }
-    if ui.menu_item("Finish 3D Sketch") {
+    if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::Finish,
         ));

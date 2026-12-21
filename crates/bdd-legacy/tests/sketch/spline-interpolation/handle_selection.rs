@@ -156,10 +156,6 @@ fn handle_initially_selected(world: &mut ApplicationWorld) {
     regex = r"^the (spline handle|Parallel constraint|spline curve|Horizontal constraint) is the only selected object$"
 )]
 fn given_sole_selected(world: &mut ApplicationWorld, name: String) {
-    if world.state().active_spatial_sketch.is_some() {
-        super::super::sketch3d_spline::select_spatial_named_object(world, &name);
-        return;
-    }
     select_named_object(world, &name);
 }
 
@@ -167,10 +163,6 @@ fn given_sole_selected(world: &mut ApplicationWorld, name: String) {
     regex = r"^the user clicks the (spline body|handle line|Horizontal glyph) without a modifier$"
 )]
 fn click_target_without_modifier(world: &mut ApplicationWorld, target: String) {
-    if world.state().active_spatial_sketch.is_some() {
-        super::super::sketch3d_spline::click_spatial_target_no_modifier(world, &target);
-        return;
-    }
     let spline = first_spline(world);
     let px = match target.as_str() {
         "spline body" => spline_curve_pixel(world, &spline),
@@ -190,10 +182,6 @@ fn click_target_without_modifier(world: &mut ApplicationWorld, target: String) {
     regex = r"^the user right-clicks the (Parallel glyph|spline handle line|handle line|spline body|Horizontal glyph)$"
 )]
 fn right_click_named_target(world: &mut ApplicationWorld, target: String) {
-    if world.state().active_spatial_sketch.is_some() {
-        super::super::sketch3d_spline::right_click_spatial_target(world, &target);
-        return;
-    }
     let spline = first_spline(world);
     let px = match target.as_str() {
         "Parallel glyph" => {

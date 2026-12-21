@@ -417,7 +417,12 @@ impl SpatialSketch {
     ) -> Result<(), String> {
         let mut identities = self.collect_entity_identities();
         let line_ids: BTreeSet<_> = self.lines.iter().map(|l| l.id).collect();
-        let arc_ids: BTreeSet<_> = self.arcs.iter().map(|a| a.id).collect();
+        let arc_ids: BTreeSet<_> = self
+            .arcs
+            .iter()
+            .map(|a| a.id)
+            .chain(self.extended.circles.iter().map(|c| c.id))
+            .collect();
         validate_dimensions(&dimensions, &line_ids, &arc_ids, &mut identities)?;
         self.extended.dimensions = dimensions;
         Ok(())
@@ -428,6 +433,7 @@ impl SpatialSketch {
         ids.extend(self.points.iter().map(|p| p.id));
         ids.extend(self.lines.iter().map(|l| l.id));
         ids.extend(self.arcs.iter().map(|a| a.id));
+        ids.extend(self.extended.circles.iter().map(|c| c.id));
         ids.extend(self.splines.iter().map(|s| s.id));
         ids.extend(self.helices.iter().map(|h| h.id));
         ids.extend(self.constraints.iter().map(|c| c.id));

@@ -2,7 +2,7 @@
 use super::*;
 use crate::native::{drawn_windows, quick_access_icons};
 use cucumber::{World as _, WriterExt as _, writer::Stats as _};
-use std::{fmt, fs, path::PathBuf};
+use std::{fmt, path::PathBuf};
 mod binding_inventory;
 mod capture_only;
 #[cfg(target_os = "linux")]
@@ -111,7 +111,6 @@ mod ribbon_panel_visibility;
 mod section_view;
 #[path = "../sketch/benchmark.rs"]
 mod sketch;
-include!("benchmark_sketch3d.rs");
 #[path = "../solid-model/extrusion/steps.rs"]
 mod solid_extrusion;
 #[path = "../solid-model/loft/steps.rs"]

@@ -12,10 +12,15 @@ mod drawing_shell_action_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
+mod sketch3d_panels_tests;
+mod sketch3d_selector_tests;
+mod sketch3d_sync_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;
 mod workflow_tests;
+
+use oblikovati_viewport::ViewportEvent;
 
 #[test]
 fn resolve_runtime_paths_handles_macos_app_bundle_and_sibling_cli() {

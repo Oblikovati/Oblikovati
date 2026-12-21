@@ -248,9 +248,6 @@ fn click_cancel(world: &mut ApplicationWorld) {
 #[when("the user clicks OK")]
 #[when("the user chooses OK")]
 fn click_ok(world: &mut ApplicationWorld) {
-    if super::sketch3d_intersection_curve::handle_ok(world) {
-        return;
-    }
     #[cfg(target_os = "linux")]
     if world.state().sketch_text.is_some() {
         let button = world.run_in_window("Format Text", "OK").center();

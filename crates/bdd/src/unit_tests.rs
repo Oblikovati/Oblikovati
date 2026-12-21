@@ -5,7 +5,9 @@ use crate::{
     areas::{BddArea, discover_features, resolve_feature_path},
     driver::{LaunchMode, await_automation_addr, effective_child_env},
     input::{InputChannelProvenance, InputProvenanceLedger},
-    snapshot::{resolve_root_with, validate_gate_filters, verify_required},
+    snapshot::{
+        pinned_fixture_path_with, resolve_root_with, validate_gate_filters, verify_required,
+    },
     wait::pump_until,
 };
 use std::{io::Cursor, path::Path, time::Duration};
@@ -15,9 +17,12 @@ fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
     assert_eq!(BddArea::ALL.len(), 6);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
-        if matches!(area, BddArea::Drawing | BddArea::Assembly) {
+        if matches!(
+            area,
+            BddArea::Drawing | BddArea::Assembly | BddArea::Sketch3d
+        ) {
             assert!(
-                area.ported_scenarios().is_empty(),
+                area.runs_full_area() && area.ported_scenarios().is_empty(),
                 "{} runs all pinned scenarios without a partial allowlist",
                 area.as_str()
             );
@@ -355,4 +360,16 @@ fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
             dirty: None,
         }
     );
+}
+
+#[test]
+fn strict_pinned_runs_refuse_the_bundled_fixture_fallback() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    let relative = "features/sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd";
+    let bundled = pinned_fixture_path_with(root.path(), relative, false)
+        .expect("diagnostic runs may use the bundled fixture");
+    assert!(bundled.ends_with("sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd"));
+    let err = pinned_fixture_path_with(root.path(), relative, true)
+        .expect_err("strict pinned runs must not use the bundled fixture");
+    assert!(err.contains(relative), "{err}");
 }

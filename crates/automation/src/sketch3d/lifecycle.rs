@@ -91,21 +91,52 @@ pub(super) fn delete<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
 }
 
 pub(super) fn set_edit<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
+    files: &mut FileWorkspace<O, W, F>,
     request: Sketch3DArgs,
     editing: bool,
 ) -> Result<Vec<u8>, Error> {
     let document = active_host(files)?;
-    let snapshot = files
-        .workspace()
-        .session(document)
-        .map_err(api_error)?
-        .snapshot();
-    let _ = spatial_at(snapshot, request.sketch_index)?;
-    encode(&EditSketch3DResult {
-        sketch_index: request.sketch_index,
-        editing,
-    })
+    let mut commands = files.commands(document).map_err(api_error)?;
+    commands
+        .run_projected(
+            "Toggle 3D Sketch Edit",
+            |snapshot, _ids| apply_edit_flag(snapshot, request.sketch_index, editing),
+            |_, ()| {
+                encode(&EditSketch3DResult {
+                    sketch_index: request.sketch_index,
+                    editing,
+                })
+            },
+        )
+        .map_err(api_error)
+}
+
+fn apply_edit_flag(
+    snapshot: &mut DocumentSnapshot,
+    sketch_index: i64,
+    editing: bool,
+) -> Result<(), Error> {
+    let target_id = spatial_at(snapshot, sketch_index)?.id();
+    let all: Vec<SpatialSketch> = snapshot.sketches.spatial_sketches().to_vec();
+    for s in all {
+        let next = if s.id() == target_id {
+            editing
+        } else if editing {
+            false
+        } else {
+            continue;
+        };
+        if s.editing() != next {
+            let mut r = s.recipe();
+            r.editing = next;
+            let updated = SpatialSketch::from_recipe(&r).map_err(Error)?;
+            snapshot
+                .sketches
+                .replace_spatial(updated)
+                .map_err(api_error)?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn set_property<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

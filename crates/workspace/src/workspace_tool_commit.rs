@@ -147,6 +147,15 @@ fn commit_part_tool(
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
         return commit_part_feature_edit(state, doc_id, target_id, spec, values);
     }
+    if tool.command_id().starts_with("Sketch3D.") {
+        return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
+            state,
+            doc_id,
+            tool.command_id(),
+            spec,
+            values,
+        );
+    }
     commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
 }
 

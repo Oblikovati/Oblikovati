@@ -65,3 +65,49 @@ fn projects_concentric_circles_and_breaks_link_preserving_curves() {
     assert!(broken.projected_from_2d().is_empty());
     assert_eq!(broken.circles().len(), 2);
 }
+
+#[test]
+fn circle_frame_validation_and_projection_orthonormalize_x_axis() {
+    let skewed = SpatialSketchCircle {
+        id: SketchEntityId(1),
+        center: [0.0; 3],
+        normal: [0.0, 0.0, 1.0],
+        x_axis: [1.0, 0.0, 1.0],
+        radius: 2.0,
+        construction: false,
+    };
+    assert!(skewed.validate().is_err());
+    let built = SpatialSketchCircle::from_center_normal_x_axis_radius(
+        SketchEntityId(2),
+        [0.0; 3],
+        [0.0, 0.0, 2.0],
+        Some([1.0, 0.0, 1.0]),
+        2.0,
+        false,
+    )
+    .expect("orthonormalized");
+    assert!((built.normal[2] - 1.0).abs() < 1e-12);
+    assert!(built.x_axis[2].abs() < 1e-12);
+}
+
+#[test]
+fn project_2d_circle_onto_skewed_face_orthonormalizes_x_axis() {
+    let face = SpatialProjectFacePlane {
+        face_index: 0,
+        origin: [0.0; 3],
+        x_axis: [1.0, 0.0, 0.5],
+        y_axis: [0.0, 1.0, 0.0],
+        normal: [0.0, 0.0, 1.0],
+    };
+    let circle = project_2d_circle_onto_plane(
+        SketchEntityId(3),
+        [1.0, 2.0, 5.0],
+        [0.0, 0.0, 1.0],
+        1.5,
+        &face,
+        false,
+    )
+    .expect("projected circle");
+    assert!(circle.x_axis[2].abs() < 1e-12);
+    assert!((circle.x_axis[0] - 1.0).abs() < 1e-12);
+}

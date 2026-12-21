@@ -12,7 +12,7 @@ use crate::steps::drawing::helpers::{
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
-        open_ribbon_tab, refresh_drawing_state, wait_for_widget,
+        open_ribbon_tab, refresh_drawing_state, wait_for_any_dialog, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -116,9 +116,18 @@ fn then_placeholder_returns(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Dimension Text");
 }
 
+/// Dialogs whose scenarios end with the shared "the dialog remains open" step: drawing
+/// Edit Dimension, 3D Sketch Constraint Visibility, and 3D Sketch Create Silhouette Curve.
+const REMAINING_OPEN_DIALOGS: [&str; 3] = [
+    "Edit Dimension",
+    "Constraint Visibility",
+    "Create Silhouette Curve",
+];
+
 #[then("the dialog remains open")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
+    let node = wait_for_any_dialog(world, &REMAINING_OPEN_DIALOGS);
+    assert_eq!(node.role, "dialog", "expected open dialog, got {node:?}");
 }
 
 #[then("the numeric dimension preview returns")]

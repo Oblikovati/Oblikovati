@@ -64,6 +64,12 @@ fn draw_dimension_labels(
                 };
                 let _tint = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
                 ui.text(&ann.label);
+                crate::accessibility::record_last_item(
+                    ui,
+                    crate::GuiAccessibleRole::StaticText,
+                    &ann.label,
+                    true,
+                );
                 drop(_tint);
                 if can_double_click {
                     let min = ui.item_rect_min();
@@ -108,6 +114,7 @@ fn draw_dimension_editor(
     let mut confirmed = false;
     let mut closed = false;
     ui.window(title).opened(&mut open).flags(flags).build(|| {
+        crate::accessibility::record_dialog(ui, &editor.title);
         if ui.is_window_appearing() {
             ui.set_keyboard_focus_here();
         }
@@ -118,6 +125,7 @@ fn draw_dimension_editor(
             .auto_select_all(true)
             .enter_returns_true(true)
             .build();
+        crate::accessibility::record_input(ui, &editor.title, true);
         if buf != editor.value_text {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::SetDimensionEditorText(buf),

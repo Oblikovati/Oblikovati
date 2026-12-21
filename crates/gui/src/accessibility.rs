@@ -171,11 +171,12 @@ pub(crate) fn record_last_item_checked(
 ) {
     let min = ui.item_rect_min();
     let max = ui.item_rect_max();
+    let effective_enabled = enabled && !crate::widget_abi::current_item_disabled(ui);
     record_widget_with_checked(
         role,
         label,
         [min[0], min[1], max[0], max[1]],
-        enabled,
+        effective_enabled,
         ui.is_item_focused(),
         checked,
     );
@@ -215,7 +216,13 @@ pub(crate) fn menu_item_enabled(ui: &imgui::Ui, label: &str, enabled: bool) -> b
 
 pub(crate) fn menu_item_selected(ui: &imgui::Ui, label: &str, selected: bool) -> bool {
     let clicked = ui.menu_item_config(label).selected(selected).build();
-    record_last_item_checked(ui, GuiAccessibleRole::ListItem, label, true, Some(selected));
+    record_last_item_checked(
+        ui,
+        GuiAccessibleRole::CheckBox,
+        label,
+        true,
+        Some(selected || clicked),
+    );
     clicked
 }
 

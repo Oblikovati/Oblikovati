@@ -49,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_drawing_panel(DrawingPanelKind::BaseView, ToolLaunchMode::Create);
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_drawing_panel_spec(kind, mode);
         self.shell.open_property_panel(spec);
         self.drawing_canvas.activate(kind);
@@ -125,7 +126,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.popup_open || active_drawing_document(&self.workspace).is_err() {
+        if self.flags.popup_open || active_drawing_document(&self.workspace).is_err() {
             return false;
         }
         let double_click = self.record_drawing_click(position);
@@ -136,12 +137,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {
         let now = Instant::now();
-        let double = self.last_drawing_click.is_some_and(|(prev, ts)| {
+        let double = self.flags.last_drawing_click.is_some_and(|(prev, ts)| {
             now.saturating_duration_since(ts) <= DOUBLE_CLICK_WINDOW
                 && (prev[0] - position[0]).abs() <= DOUBLE_CLICK_RADIUS_PX
                 && (prev[1] - position[1]).abs() <= DOUBLE_CLICK_RADIUS_PX
         });
-        self.last_drawing_click = (!double).then_some((position, now));
+        self.flags.last_drawing_click = (!double).then_some((position, now));
         double
     }
 

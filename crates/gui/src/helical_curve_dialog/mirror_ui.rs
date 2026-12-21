@@ -25,6 +25,7 @@ pub(crate) fn draw_mirror_palette(
         .opened(&mut open)
         .flags(flags)
         .build(|| {
+            crate::accessibility::record_dialog(ui, MIRROR_PALETTE_WINDOW);
             let select_active = line.mirror.pick_mode == GuiSpatialMirrorPickMode::Select;
             let _sel_color = select_active.then(|| {
                 let active = ui.style_color(StyleColor::ButtonActive);
