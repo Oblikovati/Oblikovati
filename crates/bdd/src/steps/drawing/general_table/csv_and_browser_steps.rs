@@ -136,6 +136,7 @@ pub(super) fn browse_and_select_csv(world: &mut BddWorld) {
         click_browse_source(world);
     }
     let _ = click_widget_live(world, "File name");
+    std::thread::sleep(std::time::Duration::from_millis(120));
     world.type_text(&path).expect("type staged CSV path");
     click_dialog_button(world, "Open");
     assert_widget_absent(world, "File name");
