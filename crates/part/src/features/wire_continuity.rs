@@ -297,23 +297,26 @@ fn face_seam_normal_and_curv(
         .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
     let normal = first_xyz(diff.normals.as_deref())
         .or_else(|_| fallback_face_normal(solid, ev, face_key, &uv))?;
-    Ok((
-        normal,
-        normal_curvature_across_seam(&diff, normal, edge_tan),
-    ))
+    let curvature = normal_curvature_across_seam(&diff, normal, edge_tan).ok_or_else(|| {
+        wire_err(
+            METHOD_ANALYSIS_CONTINUITY,
+            format!("face {face_key:?} at uv {uv:?}: expected a curvature sample, got none"),
+        )
+    })?;
+    Ok((normal, curvature))
 }
 
+/// Curvature normal to the seam, or `None` when the kernel gave no sample. A missing sample is
+/// not a flat face: a zero here would report false G2 continuity.
 fn normal_curvature_across_seam(
     diff: &crate::kernel::body_queries::FaceDifferentialOutput,
     normal: [f64; 3],
     edge_tan: [f64; 3],
-) -> f64 {
-    let Some(c) = diff.curvature.as_deref().and_then(|list| list.first()) else {
-        return 0.0;
-    };
+) -> Option<f64> {
+    let c = diff.curvature.as_deref()?.first()?;
     let across = unit_or_x(cross(normal, unit_or_x(edge_tan)));
     let (c1, c2) = (dot(across, c.dir1), dot(across, c.dir2));
-    c.k1 * c1 * c1 + c.k2 * c2 * c2
+    Some(c.k1 * c1 * c1 + c.k2 * c2 * c2)
 }
 
 fn fallback_face_normal(
@@ -419,3 +422,7 @@ fn first_uv(raw: Option<&[f64]>) -> [f64; 2] {
         _ => [0.5, 0.5],
     }
 }
+
+#[cfg(test)]
+#[path = "wire_continuity_tests.rs"]
+mod tests;

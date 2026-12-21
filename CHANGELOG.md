@@ -316,6 +316,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- `analysis.continuity` reports an error when the kernel gives no curvature sample instead of reading it as a flat face (#4304).
 - `sketch.addAssociativeEntity` reports a failed construction flag instead of dropping it, and `sketch.project` / `sketch.projectSilhouette` report `healthy` from the projected result instead of always `true` (#4306).
 - The 2D sketch BDD fixture steps open the named fixture, sketch, and view instead of running unrelated commands, and the `acad-import` steps import through `importDXF` and assert the stated geometry and DOF (#4306).
 
