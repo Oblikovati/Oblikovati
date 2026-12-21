@@ -11,7 +11,7 @@ license = "GPL-2.0-only"
 publish = false
 
 [workspace.dependencies]
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "c65340fb2d89c5b4f9718b2573bbffb032cb802f", version = "=0.170.0" }
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "f385a7d42f4204ea3c14a97115eca31a23e38ff8", version = "=0.171.0" }
 martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "78f31440ca899e6be5cdc52711f106114796e915", version = "=0.1.3" }
 martensite-tkbo = { git = "https://github.com/Oblikovati/Martensite", rev = "78f31440ca899e6be5cdc52711f106114796e915", version = "=0.9.4" }
 martensite-tkbrep = { git = "https://github.com/Oblikovati/Martensite", rev = "78f31440ca899e6be5cdc52711f106114796e915", version = "=0.4.2" }

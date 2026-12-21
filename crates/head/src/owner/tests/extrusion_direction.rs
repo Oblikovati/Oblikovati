@@ -104,6 +104,7 @@ fn assert_asymmetric_body(owner: &mut TestOwner, volume_mm3: f64, centroid_z_mm:
             body_index: 0,
             density_g_cm3: 1.,
             accuracy: String::new(),
+            ..Default::default()
         })
         .unwrap();
     assert!(
@@ -170,6 +171,7 @@ fn assert_centered_volume(owner: &mut TestOwner, expected: f64) {
             body_index: 0,
             density_g_cm3: 1.,
             accuracy: String::new(),
+            ..Default::default()
         })
         .unwrap();
     assert!(body.centroid_z_mm.abs() < 1e-8, "{body:?}");
@@ -246,6 +248,7 @@ fn assert_flipped_depth(owner: &mut TestOwner, depth_mm: f64) {
             body_index: 0,
             density_g_cm3: 1.,
             accuracy: String::new(),
+            ..Default::default()
         })
         .unwrap();
     assert!((properties.centroid_z_mm + depth_mm / 2.).abs() < 1e-8);
