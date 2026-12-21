@@ -37,6 +37,9 @@ impl HeadWindow for NativeHeadWindow {
     fn open_software_update_modal(&mut self) {
         self.show_software_update_modal();
     }
+    fn open_shell_panel(&mut self, kind: oblikovati_gui::ShellPanelKind) {
+        self.show_shell_panel(kind);
+    }
     fn open_sketch_panel(&mut self, kind: SketchPanelKind) {
         self.show_sketch_panel(kind);
     }
@@ -457,17 +460,7 @@ impl HeadWindow for NativeHeadWindow {
         self.submit_model_scene(update)
     }
     fn events(&mut self, limit: usize) -> Result<Vec<ViewportEvent>, String> {
-        #[cfg(target_os = "linux")]
-        self.clipboard.service_pending(limit);
-        let queued = limit.min(self.injected_events.len());
-        let mut events: Vec<_> = self.injected_events.drain(..queued).collect();
-        if events.len() < limit {
-            events.extend(self.view.poll_events(limit - events.len())?);
-        }
-        if std::mem::take(&mut self.exit_requested) {
-            events.push(ViewportEvent::CloseRequested);
-        }
-        Ok(events)
+        self.poll_native_events(limit)
     }
     fn capture_window_preview(&mut self, state: &GuiCommandState) -> Result<bool, String> {
         self.publish_window_preview(state)

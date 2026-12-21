@@ -403,7 +403,7 @@ impl WorkspaceState {
         self.documents.contains_key(&id).then_some(id)
     }
 
-    fn require_part(
+    pub(crate) fn require_part(
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<PartDocument>, WorkspaceError> {

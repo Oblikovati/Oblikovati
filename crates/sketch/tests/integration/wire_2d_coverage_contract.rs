@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Tier-2 wire contract tests for 2D `SketchToolSlice` constraints, silhouette, and formatting.
+
+use std::collections::BTreeMap;
+
+use oblikovati_api::{Error, types::*, wire::*};
+use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
+use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::{
+    DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchPlane, SketchToolSlice,
+    SketchWireSession,
+};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+
+pub(super) struct WireEnv2D {
+    pub(super) sk: DocumentSketches,
+    pub(super) ids: RecipeIdAllocator,
+    pub(super) guid: DocumentGuid,
+    pub(super) units: UnitsOfMeasure,
+    pub(super) ses: SketchWireSession,
+    pub(super) id: i64,
+}
+
+fn seed_base_2d(ids: &mut RecipeIdAllocator) -> Sketch2D {
+    let mut g = Sketch2D::default();
+    let [p0, p1, p2, p3, l0, l1] =
+        std::array::from_fn(|_| SketchEntityId(ids.allocate().expect("eid")));
+    let [c0, c1, c2, c3] = std::array::from_fn(|_| ids.allocate().expect("cid"));
+    for (id, pt) in [
+        (p0, [0.0, 0.0]),
+        (p1, [10.0, 0.0]),
+        (p2, [0.0, 6.0]),
+        (p3, [0.0, 0.0]),
+    ] {
+        g.add_point(id, pt).expect("seed pt");
+    }
+    g.add_line(l0, [p0, p1]).expect("l0");
+    g.add_line(l1, [p3, p2]).expect("l1");
+    g.add_coincident_constraint(c0, [p0, p3])
+        .expect("coincident");
+    g.add_ground_point(c1, p0).expect("ground");
+    g.add_horizontal_constraint(c2, [p0, p1]).expect("horiz");
+    g.add_vertical_constraint(c3, [p3, p2]).expect("vert");
+    g
+}
+
+pub(super) fn new_env() -> WireEnv2D {
+    let (mut sk, mut ids) = (DocumentSketches::default(), RecipeIdAllocator::default());
+    let units = UnitsOfMeasure::default();
+    let geom = seed_base_2d(&mut ids);
+    let sk_id = DocumentSketchId(ids.allocate().expect("sk id"));
+    sk.add(sk_id, "Sketch1", SketchPlane::xy(), geom)
+        .expect("add sketch");
+    let mut host_p = ParameterSheet::new(units.clone());
+    for k in 1..=35_u64 {
+        host_p
+            .insert_expression(9_000 + k, &format!("d{k}"), MODEL_PARAM, "1 cm")
+            .unwrap();
+    }
+    let dep = SketchDependent {
+        id: 77,
+        name: "Extrude1".into(),
+        kind: "extrude".into(),
+    };
+    let mut ses = SketchWireSession::default();
+    ses.set_host_state(host_p, BTreeMap::from([(sk_id.0, vec![dep])]));
+    let guid = "4f424c4b-5654-4000-8000-000000000099"
+        .parse()
+        .expect("guid");
+    WireEnv2D {
+        sk,
+        ids,
+        guid,
+        units,
+        ses,
+        id: sk_id.0 as i64,
+    }
+}
+
+fn raw2d<Req: Serialize>(e: &mut WireEnv2D, m: &str, req: &Req) -> Result<Vec<u8>, Error> {
+    let b = serde_json::to_vec(req).expect("encode 2d req");
+    let u = e.units.clone();
+    SketchToolSlice::dispatch_extra_wire(&mut e.sk, &mut e.ids, e.guid, u, &mut e.ses, m, &b)
+        .expect("2d method dispatched")
+}
+
+pub(super) fn call2d<Req: Serialize, Res: DeserializeOwned>(
+    e: &mut WireEnv2D,
+    m: &str,
+    req: &Req,
+) -> Res {
+    let out = raw2d(e, m, req).unwrap_or_else(|err| panic!("2d {m} failed: {err}"));
+    serde_json::from_slice(&out).expect("decode 2d res")
+}
+
+pub(super) fn err2d<Req: Serialize>(e: &mut WireEnv2D, m: &str, req: &Req) -> String {
+    raw2d(e, m, req).expect_err("expected 2d wire error").0
+}
+
+pub(super) fn add_ent2d(e: &mut WireEnv2D, body: Value) -> u64 {
+    let res: AddSketchEntityResult = call2d(e, METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY, &body);
+    assert!(res.entity_id > 0);
+    res.entity_id
+}
+
+fn seed_auto_dim_curves(e: &mut WireEnv2D) -> [u64; 4] {
+    let s = e.id;
+    let h = json!({"sketchIndex": s, "kind": "line", "points": [[2.0, 2.0], [8.0, 2.0]]});
+    let v = json!({"sketchIndex": s, "kind": "line", "points": [[2.0, 2.0], [2.0, 7.0]]});
+    let c = json!({"sketchIndex": s, "kind": "circle", "points": [[4.0, 4.0]], "radius": "1.5 cm"});
+    let a = json!({"sketchIndex": s, "kind": "arc", "points": [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]], "ccw": true});
+    [
+        add_ent2d(e, h),
+        add_ent2d(e, v),
+        add_ent2d(e, c),
+        add_ent2d(e, a),
+    ]
+}
+
+fn assert_glyph_visibility(e: &mut WireEnv2D) {
+    let sid = e.id;
+    let arg = json!({"sketchIndex": sid});
+    let v0: ConstraintGlyphsVisibilityResult =
+        call2d(e, METHOD_SKETCH_CONSTRAINT_GLYPH_VISIBILITY, &arg);
+    let rels = v0.relation_i_ds.expect("relation ids");
+    assert!(!v0.shown && rels.len() >= 6);
+    let all: OKResult = call2d(
+        e,
+        METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
+        &json!({"sketchIndex": sid, "visible": true}),
+    );
+    let one: OKResult = call2d(
+        e,
+        METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY,
+        &json!({"sketchIndex": sid, "constraintId": rels[0], "visible": false}),
+    );
+    let v1: ConstraintGlyphsVisibilityResult =
+        call2d(e, METHOD_SKETCH_CONSTRAINT_GLYPH_VISIBILITY, &arg);
+    assert!(all.ok && one.ok && v1.shown && v1.hidden_i_ds.as_deref() == Some(&[rels[0]]));
+    let bad = json!({"sketchIndex": sid, "constraintId": 999_999, "visible": false});
+    assert!(err2d(e, METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY, &bad).contains("relation"));
+}
+
+fn assert_dimension_ops(e: &mut WireEnv2D) {
+    let (s, m_mv, m_dr) = (
+        e.id,
+        METHOD_SKETCH_MOVE_DIMENSION,
+        METHOD_SKETCH_DRIVE_DIMENSION,
+    );
+    let mv: OKResult = call2d(
+        e,
+        m_mv,
+        &json!({"sketchIndex": s, "dimensionIndex": 0, "textPoint": [3.0, 4.0]}),
+    );
+    assert!(mv.ok && err2d(e, m_mv, &json!({"sketchIndex": s})).contains("textPoint"));
+    assert!(err2d(e, m_mv, &json!({"sketchIndex": s, "dimensionIndex": -1})).contains("-1"));
+    let drv: OKResult = call2d(
+        e,
+        m_dr,
+        &json!({"sketchIndex": s, "dimensionIndex": 0, "setLimits": true, "min": 1.0, "max": 30.0, "expression": "12 cm"}),
+    );
+    assert!(drv.ok && e.ses.take_updated_expressions().len() == 1);
+    assert_dimension_driven_and_delete(e, s, m_dr);
+}
+
+fn assert_dimension_driven_and_delete(e: &mut WireEnv2D, s: i64, m_dr: &str) {
+    let ok_ref: OKResult = call2d(
+        e,
+        m_dr,
+        &json!({"sketchIndex": s, "dimensionIndex": 0, "setDriven": true, "driven": true}),
+    );
+    let ro = json!({"sketchIndex": s, "dimensionIndex": 0, "expression": "15 cm"});
+    assert!(ok_ref.ok && err2d(e, m_dr, &ro).contains("reference"));
+    let ok_un: OKResult = call2d(
+        e,
+        m_dr,
+        &json!({"sketchIndex": s, "dimensionIndex": 0, "setDriven": true, "driven": false}),
+    );
+    let del: DeleteSketchDimensionResult = call2d(
+        e,
+        METHOD_SKETCH_DELETE_DIMENSION,
+        &json!({"sketchIndex": s}),
+    );
+    let oob = json!({"sketchIndex": s, "dimensionIndex": 99});
+    assert!(
+        ok_un.ok && del.dof >= 0 && err2d(e, METHOD_SKETCH_DELETE_DIMENSION, &oob).contains("99")
+    );
+}
+
+#[test]
+fn constraints_glyphs_auto_and_drive_dimensions_contract() {
+    let mut e = new_env();
+    let sid = e.id;
+    assert_eq!(seed_auto_dim_curves(&mut e).len(), 4);
+    let (sk_arg, m_del) = (
+        SketchArgs { sketch_index: sid },
+        METHOD_SKETCH_DELETE_CONSTRAINT,
+    );
+    let auto: AutoDimensionResult = call2d(&mut e, METHOD_SKETCH_AUTO_DIMENSION, &sk_arg);
+    assert!(auto.added >= 6 && e.ses.take_added_parameters().iter().any(|p| p.1 == "d36"));
+    assert_glyph_visibility(&mut e);
+    assert_dimension_ops(&mut e);
+    let list: ListConstraintsResult = call2d(&mut e, METHOD_SKETCH_CONSTRAINTS, &sk_arg);
+    let rows = list.constraints.expect("constraints");
+    assert!(rows.iter().any(|c| c.kind == "coincident") && rows.iter().any(|c| c.kind == "fix"));
+    let last = rows.len() - 1;
+    let d1: OKResult = call2d(
+        &mut e,
+        m_del,
+        &json!({"sketchIndex": sid, "constraintIndex": last}),
+    );
+    let d0: OKResult = call2d(
+        &mut e,
+        m_del,
+        &json!({"sketchIndex": sid, "constraintIndex": 0}),
+    );
+    let bad = json!({"sketchIndex": sid, "constraintIndex": -1});
+    assert!(d1.ok && d0.ok && err2d(&mut e, m_del, &bad).contains("-1"));
+}
+
+fn make_facets(vc: i64, fc: i64, coords: Vec<f64>, indices: Vec<i64>) -> FacetSetResult {
+    FacetSetResult {
+        vertex_count: vc,
+        facet_count: fc,
+        vertex_coordinates: Some(coords),
+        vertex_indices: Some(indices),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn silhouette_projection_welds_merges_dedups_and_falls_back_to_surface_boundary() {
+    let mut e = new_env();
+    let (s, m) = (e.id, METHOD_SKETCH_PROJECT_SILHOUETTE);
+    assert!(err2d(&mut e, m, &json!({"sketchIndex": s, "faceRef": " "})).contains("faceRef"));
+    let bad_p = json!({"sketchIndex": s, "faceRef": "B1", "proximityPoint": [1.0]});
+    assert!(err2d(&mut e, m, &bad_p).contains("proximityPoint"));
+    assert!(err2d(&mut e, m, &json!({"sketchIndex": s, "faceRef": "B1"})).contains("B1"));
+    let a = [
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [1.0, 2.0, 1.0],
+        [1.0, 2.0, -1.0],
+    ];
+    let b = [
+        [2.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [3.0, 2.0, 1.0],
+        [3.0, 2.0, -1.0],
+    ];
+    let wc: Vec<f64> = a.into_iter().chain(b).flatten().collect();
+    let w = make_facets(8, 5, wc, vec![0, 1, 2, 0, 3, 1, 4, 5, 6, 4, 7, 5, 0, 0, 1]);
+    let f = make_facets(
+        3,
+        1,
+        vec![0.0, 5.0, 0.0, 3.0, 5.0, 0.0, 0.0, 8.0, 0.0],
+        vec![0, 1, 2],
+    );
+    e.ses.set_host_silhouette_facets(vec![
+        (FacetSetResult::default(), false),
+        (w.clone(), false),
+        (w, false),
+        (f, true),
+    ]);
+    let req = json!({"sketchIndex": s, "faceRef": "B1", "proximityPoint": [1.0, 2.0, 3.0]});
+    let res: ProjectGeometryResult = call2d(&mut e, m, &req);
+    assert!(res.healthy && res.created.as_deref().map(<[_]>::len) == Some(4));
+}
+
+pub(super) fn override_color() -> Color {
+    Color {
+        r: 200,
+        g: 80,
+        b: 40,
+        opacity: 1.0,
+        source: OVERRIDE_COLOR_SOURCE,
+    }
+}
+
+fn assert_entity_format(e: &mut WireEnv2D, entity_id: u64) {
+    let q = SketchEntityFormatArgs { entity_id };
+    let v0: SketchEntityFormatView = call2d(e, METHOD_SKETCH_GET_ENTITY_FORMAT, &q);
+    assert!(!v0.has_format);
+    let format = SketchEntityFormat {
+        line_type: SketchLineType("Dashed".into()),
+        override_color: override_color(),
+        line_weight: 0.5,
+    };
+    let set_req = SetSketchEntityFormatArgs { entity_id, format };
+    let v1: SketchEntityFormatView = call2d(e, METHOD_SKETCH_SET_ENTITY_FORMAT, &set_req);
+    let v2: SketchEntityFormatView = call2d(e, METHOD_SKETCH_GET_ENTITY_FORMAT, &q);
+    assert!(v1.has_format && v2.has_format && (v2.format.line_weight - 0.5).abs() < 1e-9);
+    let miss = json!({"entityId": 999_999, "format": SketchEntityFormat::default()});
+    assert!(err2d(e, METHOD_SKETCH_SET_ENTITY_FORMAT, &miss).contains("999999"));
+}
+
+fn assert_custom_linetypes(e: &mut WireEnv2D) {
+    let (s, m_set) = (e.id, METHOD_SKETCH_SET_CUSTOM_LINE_TYPE);
+    let sk_arg = SketchArgs { sketch_index: s };
+    let c0: SketchCustomLineTypeResult = call2d(e, METHOD_SKETCH_GET_CUSTOM_LINE_TYPE, &sk_arg);
+    assert!(!c0.loaded);
+    assert!(err2d(e, m_set, &json!({"sketchIndex": s, "lineTypeName": " "})).contains("non-empty"));
+    for name in [
+        "CONTINUOUS",
+        "CENTER",
+        "HIDDEN",
+        "PHANTOM",
+        "DOT",
+        "DASHDOT",
+        "OTHER",
+    ] {
+        let r: SketchCustomLineTypeResult =
+            call2d(e, m_set, &json!({"sketchIndex": s, "lineTypeName": name}));
+        assert!(r.loaded && !r.pattern.unwrap_or_default().is_empty());
+    }
+    let path = std::env::temp_dir().join(format!("obk_lt_{}.lin", std::process::id()));
+    std::fs::write(&path, "*MYDASH,Dash\nA,1.5,-0.5,0.25,-0.5\n").expect("write lin");
+    let f_req = json!({"sketchIndex": s, "fullFileName": path, "lineTypeName": "mydash"});
+    let fr: SketchCustomLineTypeResult = call2d(e, m_set, &f_req);
+    let c1: SketchCustomLineTypeResult = call2d(e, METHOD_SKETCH_GET_CUSTOM_LINE_TYPE, &sk_arg);
+    std::fs::remove_file(&path).expect("clean lin");
+    assert!(fr.loaded && c1.pattern == Some(vec![1.5, -0.5, 0.25, -0.5]));
+}
+
+fn assert_inference_and_modes(e: &mut WireEnv2D, el_id: u64) {
+    let sid = e.id;
+    let modes = SketchFormatModes {
+        suppress_format_overrides: true,
+        ..Default::default()
+    };
+    let mv: SketchFormatModesView = call2d(
+        e,
+        METHOD_SKETCH_SET_FORMAT_MODES,
+        &SketchFormatModesView { modes },
+    );
+    let inf = json!({"inferEnabled": true, "constrainEnabled": false, "priority": "none"});
+    let iv: InferenceOptionsView = call2d(e, METHOD_SKETCH_SET_INFERENCE_OPTIONS, &inf);
+    assert!(mv.modes.suppress_format_overrides && !e.sk.show_format() && iv.priority == "none");
+    let bad = json!({"priority": "x"});
+    assert!(err2d(e, METHOD_SKETCH_SET_INFERENCE_OPTIONS, &bad).contains("x"));
+    let sc_q = SketchInferenceScopeArgs { sketch_index: sid };
+    let sc0: SketchInferenceScopeView = call2d(e, METHOD_SKETCH_GET_INFERENCE_SCOPE, &sc_q);
+    let sc_set = SketchInferenceScopeView {
+        sketch_index: sid,
+        scope: INFERENCE_SCOPE_SELECTED_GEOMETRY,
+        entities: Some(vec![el_id]),
+    };
+    let sc1: SketchInferenceScopeView = call2d(e, METHOD_SKETCH_SET_INFERENCE_SCOPE, &sc_set);
+    let sc2: SketchInferenceScopeView = call2d(e, METHOD_SKETCH_GET_INFERENCE_SCOPE, &sc_q);
+    assert!(sc0.entities.unwrap().is_empty() && sc1.entities == sc2.entities);
+}
+
+#[test]
+fn format_modes_custom_linetypes_and_inference_settings_contract() {
+    let mut e = new_env();
+    let sid = e.id;
+    let el_req = json!({
+        "sketchIndex": sid, "kind": "ellipse",
+        "points": [[1.0, 1.0]], "majorRadius": "3 cm", "minorRadius": "1 cm", "axis": [0.0, 2.0]
+    });
+    let el_id = add_ent2d(&mut e, el_req);
+    assert_entity_format(&mut e, el_id);
+    assert_custom_linetypes(&mut e);
+    assert_inference_and_modes(&mut e, el_id);
+}

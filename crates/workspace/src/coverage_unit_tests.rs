@@ -267,7 +267,8 @@ fn sketch_entities_curves_constraints_dimensions_and_dof_status() {
     assert!(ents["entities"].as_array().unwrap().len() >= 10);
     let dims = call_json(&host, "sketch.dimensions", json!({"sketchIndex": sid}));
     assert_eq!(dims["dimensions"].as_array().unwrap().len(), 1);
-    assert_eq!(dims["dimensions"][0]["name"], "rad");
+    assert_eq!(dims["dimensions"][0]["name"], "d0");
+    assert_eq!(dims["dimensions"][0]["expression"], "rad");
     let status = call_json(
         &host,
         "sketch.constraintStatus",

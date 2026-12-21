@@ -195,8 +195,15 @@ fn forward_to_ui(
 }
 
 /// Serve headless `oblikovati --wire-stdio` over stdin/stdout JSON lines.
+///
+/// # Example
+/// ```no_run
+/// # use std::path::PathBuf;
+/// oblikovati_head::runtime::run_wire_stdio(&[PathBuf::from("bracket.opd")]).unwrap();
+/// ```
 pub fn run_wire_stdio(documents: &[PathBuf]) -> Result<(), String> {
-    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?
+        .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path())?;
     desktop.open_initial_paths(documents)?;
     let stdin = io::stdin();
     let stdout = io::stdout();

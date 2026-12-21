@@ -217,7 +217,7 @@ For nested Weston runs (`--compositor wayland-weston`), the harness starts a
 private Weston compositor with `--debug` inside Xvfb, sets
 `OBK_BDD_WESTON_DEBUG` and `OBK_BDD_WESTON_NESTED_X11=1`, and tears down all
 processes on exit or signal. For perimeter-resize cursor tests, run
-`python3 crates/head/tests/application/main-window-frame/cursor_theme.py "$XCURSOR_PATH"`
+`python3 tools/bdd/compositor/cursor_theme.py "$XCURSOR_PATH"`
 and set `XCURSOR_THEME=oblikovati-frame`. Stock Weston 13 ignores xdg-toplevel
 minimum size during desktop-shell resize; apply the
 [private Weston 13 test patch](receipts/2026-11-26-wayland-minimum-frame-4063/weston-13-min-size.patch)

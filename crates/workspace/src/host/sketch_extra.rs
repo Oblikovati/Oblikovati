@@ -23,7 +23,7 @@ pub(super) fn try_dispatch(
 fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     let doc_id = active_part_id(ws)?;
     let mut session = ws
-        .aux
+        .session_scalars
         .sketch_wire_sessions
         .get(&doc_id)
         .cloned()
@@ -34,7 +34,9 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
             run_with_document_context(doc, &mut session, method, request)
         })
         .map_err(|e| Error(e.to_string()))?;
-    ws.aux.sketch_wire_sessions.insert(doc_id, session);
+    ws.session_scalars
+        .sketch_wire_sessions
+        .insert(doc_id, session);
     Ok(reply)
 }
 

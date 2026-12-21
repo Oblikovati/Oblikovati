@@ -257,30 +257,26 @@ fn verify_view_document(ws: &WorkspaceState, raw: u64, method: &str) -> Result<(
     Ok(())
 }
 
-fn camera_view_from(ws: &WorkspaceState) -> CameraView {
+pub(super) fn camera_view_from(ws: &WorkspaceState) -> CameraView {
     let cam = ws.camera();
     CameraView {
-        eye: Point {
-            x: cam.eye[0],
-            y: cam.eye[1],
-            z: cam.eye[2],
-        },
-        target: Point {
-            x: cam.target[0],
-            y: cam.target[1],
-            z: cam.target[2],
-        },
-        up: Vector {
-            x: cam.up[0],
-            y: cam.up[1],
-            z: cam.up[2],
-        },
+        eye: point_from_xyz(cam.eye),
+        target: point_from_xyz(cam.target),
+        up: vector_from_xyz(cam.up),
         fov: cam.fov_degrees.to_radians(),
         projection: ws.camera_projection(),
     }
 }
 
-fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
+fn point_from_xyz([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vector_from_xyz([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
+}
+
+pub(super) fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
     let cam = ws.camera_mut();
     cam.eye = [view.eye.x, view.eye.y, view.eye.z];
     cam.target = [view.target.x, view.target.y, view.target.z];

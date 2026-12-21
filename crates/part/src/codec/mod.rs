@@ -46,6 +46,7 @@ impl DocumentPackageCodec for PartDocument {
         });
         let pkg = encode_core_sections(&base_pkg, self)?;
         let pkg = encode_part_sections(pkg, self)?;
+        let pkg = capture_parameter_ids_after_schema_upgrade(pkg, self)?;
         metadata::capture_from_base(
             &pkg,
             self.base(),
@@ -134,6 +135,19 @@ fn encode_optional_sections(
         part_pkg = part_pkg.with_body_names(doc.body_names())?;
     }
     Ok(part_pkg.raw)
+}
+
+/// Recipe sections written after the parameter section may upgrade a legacy schema-2 package to
+/// schema 3, which requires `parameterIds`/`parameterHighWater`; capture them so the first save
+/// and every later save encode identical parameter identity metadata.
+fn capture_parameter_ids_after_schema_upgrade(
+    pkg: RawDocumentPackage,
+    doc: &PartDocument,
+) -> Result<RawDocumentPackage, PackageCodecError> {
+    if pkg.manifest().schema_version < 3 || has_section(&pkg, "parameterIds") {
+        return Ok(pkg);
+    }
+    ParameterCodec::with_parameters(&pkg, doc.parameters(), doc.parameters().units().clone())
 }
 
 fn max_id_or(ids: impl Iterator<Item = u64>, floor: u64) -> u64 {

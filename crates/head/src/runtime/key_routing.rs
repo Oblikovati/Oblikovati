@@ -25,8 +25,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn build_router_context(&self) -> RouterContext {
         let hud_focused = self.sketch_panels.focused_hud_field().is_some();
         let mut ctx = RouterContext {
-            modal_text_focus: self.flags.want_text_input,
-            popup_open: self.flags.popup_open,
+            modal_text_focus: self.frame.want_text_input,
+            popup_open: self.frame.popup_open,
             in_canvas_dimension_focus: hud_focused,
             ribbon_keytips_active: self.shell.show_key_tips(),
             active_tool: None,
@@ -62,7 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if event.pressed {
             self.apply_hud_key(event);
-            self.flags.scene_dirty = true;
+            self.frame.scene_dirty = true;
         }
         true
     }

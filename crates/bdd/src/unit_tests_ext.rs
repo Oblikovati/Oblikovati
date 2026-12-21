@@ -221,3 +221,60 @@ fn assembly_notice_acknowledgement_fails_closed_when_no_notice_is_open() {
     let mut world = crate::world::BddWorld::new();
     crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(&mut world);
 }
+
+#[test]
+fn named_key_keysym_maps_super_cmd_command_and_meta_to_super_l() {
+    use crate::input_actions::{KEYSYM_SUPER_L, named_key_keysym};
+    for name in ["Super", "super", "Cmd", "command", "META"] {
+        assert_eq!(
+            named_key_keysym(name).unwrap(),
+            KEYSYM_SUPER_L,
+            "expected {name:?} to map to KEYSYM_SUPER_L"
+        );
+    }
+}
+
+fn loopback_tcp_io() -> crate::driver_transport::TransportIo {
+    use std::io::BufReader;
+    use std::net::{TcpListener, TcpStream};
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let writer = TcpStream::connect(listener.local_addr().unwrap()).expect("connect loopback");
+    let (peer, _) = listener.accept().expect("accept loopback");
+    crate::driver_transport::TransportIo::Tcp {
+        writer,
+        reader: BufReader::new(peer),
+    }
+}
+
+fn spawn_stdin_blocking_process() -> (crate::driver::AppProcess, std::process::ChildStdin) {
+    use crate::driver::{AppProcess, LaunchMode};
+    use std::process::{Command, Stdio};
+    let prog = if cfg!(windows) { "more" } else { "cat" };
+    let mut child = Command::new(prog)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let stdin = child.stdin.take().unwrap();
+    let proc = AppProcess::from_io(
+        LaunchMode::LiveWindowTcp,
+        child,
+        loopback_tcp_io(),
+        None,
+        None,
+    );
+    (proc, stdin)
+}
+
+#[test]
+fn app_process_has_exited_and_wait_for_exit_track_child_lifecycle() {
+    use std::time::Duration;
+
+    let (mut proc, stdin) = spawn_stdin_blocking_process();
+    assert!(!proc.has_exited().unwrap());
+    assert!(proc.wait_for_exit(Duration::ZERO).unwrap().is_none());
+    drop(stdin);
+    let status = proc.wait_for_exit(Duration::from_secs(2)).unwrap();
+    assert!(status.is_some_and(|s| s.success()));
+    assert!(proc.has_exited().unwrap());
+}

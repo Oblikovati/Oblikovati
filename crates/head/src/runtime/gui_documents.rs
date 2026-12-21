@@ -8,11 +8,57 @@ use oblikovati_api::{
     },
     wire::DocumentInfo,
 };
-use oblikovati_foundation::DocumentKind;
+use oblikovati_foundation::{DocumentId, DocumentKind};
+use oblikovati_gui::{GuiCommandState, GuiDocumentStorage};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
+
+type GuiDocumentsSnapshot = (
+    Option<(u64, DocumentType)>,
+    Vec<DocumentInfo>,
+    BTreeMap<u64, GuiDocumentStorage>,
+);
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn active_gui_documents(&self) -> (Option<(u64, DocumentType)>, Vec<DocumentInfo>) {
+    pub(super) fn build_frame_commands(&self) -> GuiCommandState {
+        let (active_doc, open_docs, doc_storage) = self.active_gui_documents();
+        let sketch_active = self.is_sketch_authoring_active(self.workspace.active_document_id());
+        let mut commands =
+            self.shell
+                .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
+        commands.prompts = self.effective_frame_prompts();
+        let scale = self.workspace.preferences().ui_scale.factor() as f32;
+        commands.set_ui_scale_factor(scale);
+        commands.section_view = self.frame.section_view.clone();
+        commands.constraint_dialog = self.frame.constraint_dialog;
+        commands.sketch_move = self.frame.sketch_move;
+        commands
+    }
+
+    fn effective_frame_prompts(&self) -> oblikovati_foundation::PromptPreferences {
+        use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
+        let mut prompts = self.frame.prompt_preferences;
+        if prompts.exit_environment == PromptFrequency::OncePerOperation
+            && self
+                .frame
+                .shown_once_prompts
+                .contains(&ApplicationPrompt::ExitEnvironment)
+        {
+            prompts.exit_environment = PromptFrequency::SuppressForSession;
+        }
+        prompts
+    }
+
+    pub(super) fn is_sketch_authoring_active(&self, active_id: Option<DocumentId>) -> bool {
+        let Some(id) = active_id else {
+            return false;
+        };
+        self.frame.active_sketch_doc == Some(id)
+            || self.sketch_panels.active_panel().is_some()
+            || self.sketch3d_panels.active_panel().is_some()
+    }
+
+    pub(super) fn active_gui_documents(&self) -> GuiDocumentsSnapshot {
         let active_id = self.workspace.active_document_id();
         let active_doc = self
             .workspace
@@ -24,8 +70,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .map(|(&id, doc)| build_gui_doc_info(&self.workspace, id, doc, active_id))
             .collect();
-        (active_doc, open_docs)
+        (
+            active_doc,
+            open_docs,
+            collect_gui_doc_storage(&self.workspace),
+        )
     }
+}
+
+fn collect_gui_doc_storage<F: DocumentFiles>(
+    ws: &oblikovati_workspace::Workspace<F>,
+) -> BTreeMap<u64, GuiDocumentStorage> {
+    ws.documents()
+        .iter()
+        .map(|(&id, doc)| {
+            (
+                id.raw(),
+                GuiDocumentStorage {
+                    path: doc.path().map(|p| p.to_string_lossy().into_owned()),
+                    unsaved_edits: doc.is_dirty(),
+                },
+            )
+        })
+        .collect()
 }
 
 fn build_gui_doc_info<F: DocumentFiles>(

@@ -3,6 +3,7 @@
 //! document metadata collections, diagnostics, and polymorphic `Document` / `EditHistory<D>`.
 
 mod allocation;
+mod application_prompts;
 mod attachment;
 mod attribute;
 mod clock;
@@ -24,15 +25,21 @@ mod property;
 mod quantity;
 mod resource;
 mod tolerances;
+mod ui_scale;
 mod units;
 mod vec3;
 
 #[cfg(test)]
+mod application_prompts_tests;
+#[cfg(test)]
 mod document_tests;
 #[cfg(test)]
 mod ids_tests;
+#[cfg(test)]
+mod ui_scale_tests;
 
 pub use allocation::{RecipeIdAllocator, RecipeIdError};
+pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 pub use attachment::{
     AttachmentContents, AttachmentError, AttachmentStatus, DocumentAttachments,
     ExternalAttachmentFiles, FileAttachment, ResolvedAttachmentSource,
@@ -88,6 +95,7 @@ pub use property::{
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
+pub use ui_scale::UiScaleOptions;
 pub use units::{
     AngleFormat, DisplayOptions, UnitError, UnitsOfMeasure, angle_ticks, category_name,
     convert_value, format_fixed_decimal, format_fraction, format_with_unit, numeric_prefix_len,

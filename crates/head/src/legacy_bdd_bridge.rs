@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Feature-gated (`test-support`) bridge for `crates/bdd-legacy` (#4298).
+//! Feature-gated (`test-support`) bridge for frozen legacy head tests (#4298).
 //!
 //! Never compiled into default production builds of `oblikovati-head` or the `oblikovati` binary.
-//! Deleted together with `crates/bdd-legacy` and `DesktopOwner` in #4298.
+//! Deleted together with `DesktopOwner` in #4298.
 
 #![allow(unused_imports, dead_code)]
 

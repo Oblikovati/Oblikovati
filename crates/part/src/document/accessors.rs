@@ -106,6 +106,28 @@ impl PartDocument {
         &self.extras.design_views
     }
 
+    /// Update or clear the active design view's persisted section view.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.set_active_section_view(None).is_ok());
+    /// ```
+    pub fn set_active_section_view(
+        &mut self,
+        section: Option<crate::PartDesignViewSection>,
+    ) -> Result<(), oblikovati_foundation::DomainError> {
+        self.extras
+            .design_views
+            .set_active_section_view(section)
+            .map_err(|expected| oblikovati_foundation::DomainError::Validation {
+                subject: "part.design_views.section_view".into(),
+                expected,
+            })
+    }
+
     /// Borrow origin plane, axis, and center-point visibility settings.
     ///
     /// # Example

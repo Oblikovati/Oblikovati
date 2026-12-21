@@ -14,7 +14,7 @@ use crate::{
     },
     world::BddWorld,
 };
-use cucumber::given;
+use cucumber as _;
 use oblikovati_api::{
     json::EmptyObject,
     types::{Point, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE, Vector},
@@ -324,8 +324,7 @@ pub(crate) fn given_mcad_software_is_running(world: &mut BddWorld) {
     }
 }
 
-#[given("the MCAD Software has a part document open")]
-fn given_mcad_has_part_document_open(world: &mut BddWorld) {
+pub(crate) fn given_mcad_has_part_document_open(world: &mut BddWorld) {
     if world.app().is_err() {
         open_pinned_in_live_window(world, "fixtures/cad/blank-metric-part.opd");
         return;

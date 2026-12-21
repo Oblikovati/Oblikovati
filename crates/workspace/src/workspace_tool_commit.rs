@@ -188,6 +188,13 @@ fn commit_part_tool(
             values,
         );
     }
+    if let Some(wire_kind) =
+        crate::workspace_sketch_commit::sketch_constraint_wire_kind(tool.command_id())
+    {
+        return crate::workspace_sketch_commit::commit_sketch_constraint_repl_tool(
+            state, doc_id, wire_kind, values,
+        );
+    }
     commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
 }
 
@@ -267,8 +274,11 @@ fn commit_drawing_tool(
     if command_id != "Drawing.AddSheet" {
         return Ok(format!("Committed {command_id}"));
     }
-    let name = text_value(values, "name").unwrap_or_else(|| "Sheet".into());
-    let payload = encode_json(&json!({ "name": name }))?;
+    let name = text_value(values, "name").unwrap_or_default();
+    let size = choice_value(values, "size")
+        .unwrap_or("a3")
+        .to_ascii_lowercase();
+    let payload = encode_json(&json!({ "name": name, "size": size }))?;
     let method = oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET;
     let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
         DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)

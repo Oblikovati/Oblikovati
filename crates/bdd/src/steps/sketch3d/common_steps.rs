@@ -13,9 +13,8 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
 
-#[given("no command or modal dialog is active")]
 #[when("no command or modal dialog is active")]
-fn given_no_command_or_modal_dialog_active(world: &mut BddWorld) {
+pub(crate) fn given_no_command_or_modal_dialog_active(world: &mut BddWorld) {
     if !status_text(world).contains("Ready") {
         tap_key_live(world, "Escape");
     }
@@ -54,15 +53,13 @@ fn when_right_click_empty_viewport_space(world: &mut BddWorld) {
     super::shared_live::right_click_viewport_offset(world, 140, 80);
 }
 
-#[when("the user presses Ctrl+Y")]
-fn when_press_ctrl_y(world: &mut BddWorld) {
+pub(crate) fn when_press_ctrl_y(world: &mut BddWorld) {
     world
         .key_combo(&[KEYSYM_CONTROL_L], b'y' as u32)
         .expect("press Ctrl+Y");
 }
 
-#[when("the user presses Ctrl+Z")]
-fn when_press_ctrl_z(world: &mut BddWorld) {
+pub(crate) fn when_press_ctrl_z(world: &mut BddWorld) {
     world
         .key_combo(&[KEYSYM_CONTROL_L], b'z' as u32)
         .expect("press Ctrl+Z");
@@ -77,14 +74,7 @@ pub(crate) fn when_press_f9(world: &mut BddWorld) {
     tap_key_live(world, "F9");
 }
 
-#[when("the user presses Escape again")]
-#[when("the user dismisses the menu with Escape")]
-fn when_press_escape_again(world: &mut BddWorld) {
-    tap_key_live(world, "Escape");
-}
-
-#[when("the user clicks Apply")]
-fn when_click_apply_btn(world: &mut BddWorld) {
+pub(crate) fn when_click_apply_btn(world: &mut BddWorld) {
     world.click_widget("Apply").expect("click Apply");
 }
 
@@ -92,8 +82,7 @@ pub(crate) fn when_click_done_btn(world: &mut BddWorld) {
     world.click_widget("Done").expect("click Done");
 }
 
-#[then("Apply is disabled")]
-fn then_apply_is_disabled(world: &mut BddWorld) {
+pub(crate) fn then_apply_is_disabled(world: &mut BddWorld) {
     super::shared_live::assert_widget_disabled(world, "Apply");
 }
 
@@ -110,7 +99,6 @@ fn then_pick_cue_identifies_specific(world: &mut BddWorld, cue: String) {
     capture_and_verify_vulkan_frame(world, "sketch3d-pick-cue");
 }
 
-#[then("a compact contextual toolbar appears beside the pointer")]
 #[then("the viewport shows a distinct selected state")]
 #[then("the solid face is highlighted green beneath the cue")]
 #[then("the arc curve is selected in blue and its center marker returns to its ordinary color")]
@@ -118,7 +106,6 @@ pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(world: &mut Bdd
     capture_and_verify_vulkan_frame(world, "sketch3d-selected-state");
 }
 
-#[then("the file picker closes")]
 pub(crate) fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
     super::shared_live::assert_widget_absent(world, "File name");
 }

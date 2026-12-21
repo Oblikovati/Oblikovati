@@ -67,7 +67,7 @@ fn has_test_filename(path: &Path) -> bool {
 /// Default fail-closed production line-coverage threshold for every non-BDD crate.
 pub(crate) const DEFAULT_MIN_COVERAGE_RATIO: f64 = 0.80;
 
-/// Frozen `#4298` legacy strangler crates retained solely for `crates/bdd-legacy`.
+/// Frozen `#4298` legacy strangler crates pending retirement.
 /// New production `.rs` files in these surfaces are blocked by `archguard::ratchets`;
 /// delete each entry as `#4298` retires the legacy surface.
 pub(crate) const LEGACY_STRANGLER_FLOORS: &[(&str, f64)] = &[
@@ -85,7 +85,7 @@ pub(crate) const REQUIRED_M50_SUBTREES: &[(&str, &str)] = &[
 ];
 
 pub(crate) fn is_bdd_package(name: &str) -> bool {
-    matches!(name, "oblikovati-bdd" | "oblikovati-bdd-legacy")
+    name == "oblikovati-bdd"
 }
 
 pub(crate) fn has_bdd_package(workspace: &Metadata) -> bool {

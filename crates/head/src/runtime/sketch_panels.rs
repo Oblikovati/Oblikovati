@@ -40,8 +40,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_property_panel(spec);
         self.shell.sketch_panels_mut().activate(kind);
         self.sketch_panels.activate(kind);
+        if kind == SketchPanelKind::Move {
+            self.begin_sketch_move_geometry_selection();
+        } else if kind == SketchPanelKind::DimensionProperties {
+            self.reset_constraint_once_prompts();
+        }
         self.status_message = kind.viewport_prompt().to_owned();
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
     }
 
     fn resolve_sketch_panel_spec(
@@ -86,8 +91,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_sketch_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.flags.popup_open
-            || self.flags.want_text_input
+        if self.frame.popup_open
+            || self.frame.want_text_input
             || self.sketch_panels.active_panel().is_none()
         {
             return false;
@@ -115,8 +120,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Option<SketchViewportAction> {
         let action = self.sketch_panels.record_pick(point_cm)?;
         let _ = self.shell.sketch_panels_mut().record_pick(point_cm);
+        if self.sketch_panels.active_panel() == Some(SketchPanelKind::Move) {
+            self.note_sketch_move_pick(point_cm);
+        }
         self.status_message = format!("Picked ({:.2}, {:.2}) cm", point_cm[0], point_cm[1]);
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
         Some(action)
     }
 
@@ -141,7 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .sketch_panels_mut()
             .commit_hud_field(field_id, value);
         self.status_message = format!("Set {field_id} = {value}");
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
         Some(action)
     }
 
@@ -173,6 +181,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn finalize_sketch_panel_commit(&mut self, kind: SketchPanelKind, keep_open: bool) {
         let _ = self.sketch_panels.commit(keep_open);
+        if kind == SketchPanelKind::Move && !keep_open {
+            self.frame.sketch_move = None;
+        }
         if keep_open {
             self.shell.sketch_panels_mut().activate(kind);
             self.status_message = kind.viewport_prompt().to_owned();
@@ -180,7 +191,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.close_sketch_panel();
             self.status_message = "Ready".into();
         }
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
     }
 
     /// Toggle 2D sketch constraint glyph visibility in both the active workspace sketch and renderer.
@@ -199,7 +210,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .sketch_panels_mut()
             .set_constraint_glyphs_visible(visible);
         self.sync_workspace_constraint_glyphs(visible);
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
         self.status_message = if visible {
             "Constraint glyphs shown".into()
         } else {
@@ -223,7 +234,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .shell
             .sketch_panels_mut()
             .set_dof_glyphs_visible(visible);
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
         self.status_message = if visible {
             "Degrees of freedom shown".into()
         } else {
@@ -246,7 +257,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let _ = self.workspace.escape_command_line();
         self.shell.close_sketch_panel();
         self.status_message = "Ready".into();
-        self.flags.scene_dirty = true;
+        self.frame.scene_dirty = true;
         action
     }
 

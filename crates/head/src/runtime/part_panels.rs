@@ -69,10 +69,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn commit_part_panel(&mut self, keep_open: bool) -> Result<String, String> {
         if self.workspace.repl().active_tool().is_some() {
-            return self
+            let msg = self
                 .workspace
                 .commit_active_tool(keep_open)
-                .map_err(|e| e.to_string());
+                .map_err(|e| e.to_string())?;
+            self.clear_active_sketch_for_part_feature();
+            return Ok(msg);
         }
         let Some(kind) = self.part_panel.active_panel() else {
             return Err(
@@ -84,10 +86,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Route a primary viewport click into [`Self::pick_part_viewport_entity`] when a Part panel is active.
     pub(super) fn try_route_part_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if !self.part_panel.is_active() || self.flags.popup_open {
+        if !self.part_panel.is_active() || self.frame.popup_open {
             return false;
         }
-        if point_hits_any_widget(&self.flags.accessible_widgets, position) {
+        if point_hits_any_widget(&self.frame.accessible_widgets, position) {
             return false;
         }
         let Some(entity_ref) = self.resolve_part_viewport_pick_ref() else {

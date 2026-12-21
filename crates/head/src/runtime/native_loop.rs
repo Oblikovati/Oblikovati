@@ -35,6 +35,9 @@ pub fn run_desktop_documents_with_automation(
 ) -> Result<HeadSummary, String> {
     let mut desktop = init_desktop_runtime(documents)?;
     let (mut ctx, wake, _viewport_runtime) = NativeLoopContext::open(&desktop)?;
+    if let Ok(initial_extent) = ctx.view.drawable_extent() {
+        desktop.sync_window_extent(initial_extent);
+    }
     if listen.is_some() {
         ctx.settle_for_capture(&mut desktop)?;
     }
@@ -49,7 +52,8 @@ pub fn run_desktop_documents_with_automation(
 fn init_desktop_runtime(
     documents: &[PathBuf],
 ) -> Result<DesktopRuntime<NativeDocumentFiles>, String> {
-    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?
+        .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path())?;
     desktop.open_initial_paths(documents)?;
     desktop.run_startup_update_check_if_enabled();
     Ok(desktop)
@@ -259,8 +263,8 @@ fn drain_accessibility_requests(
 pub(super) enum AccessibilityAction {
     Window(ViewportWindowAction),
     Exit,
+    Answer(oblikovati_gui::GuiClosePromptChoice),
     Focus,
-    Ignore,
 }
 
 pub(super) fn classify_accessibility_request(
@@ -275,7 +279,7 @@ pub(super) fn classify_accessibility_request(
             AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
         }
         FrameRequest::Click(FrameControl::Close) => AccessibilityAction::Exit,
-        FrameRequest::Click(FrameControl::Answer(_)) => AccessibilityAction::Ignore,
+        FrameRequest::Click(FrameControl::Answer(choice)) => AccessibilityAction::Answer(choice),
         FrameRequest::Focus(_) => AccessibilityAction::Focus,
     }
 }
@@ -288,11 +292,14 @@ fn apply_accessibility_request(
     match classify_accessibility_request(request) {
         AccessibilityAction::Window(action) => view.window_action(action),
         AccessibilityAction::Exit => {
-            desktop.request_exit();
+            desktop.handle_close_requested();
+            Ok(())
+        }
+        AccessibilityAction::Answer(choice) => {
+            desktop.answer_close_prompt(choice);
             Ok(())
         }
         AccessibilityAction::Focus => view.request_accessible_focus(),
-        AccessibilityAction::Ignore => Ok(()),
     }
 }
 
@@ -367,16 +374,15 @@ type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameA
 #[cfg(target_os = "macos")]
 type PlatformAccessibility = Option<super::macos_accessibility::MacosFrameAccessibility>;
 
+type NativeViewportParts = (
+    Viewport,
+    PlatformAccessibility,
+    ViewportWake,
+    ViewportRuntime,
+);
+
 #[cfg(target_os = "linux")]
-fn open_native_viewport() -> Result<
-    (
-        Viewport,
-        PlatformAccessibility,
-        ViewportWake,
-        ViewportRuntime,
-    ),
-    String,
-> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: cfg!(debug_assertions)
             && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
@@ -394,15 +400,7 @@ fn open_native_viewport() -> Result<
 }
 
 #[cfg(target_os = "windows")]
-fn open_native_viewport() -> Result<
-    (
-        Viewport,
-        PlatformAccessibility,
-        ViewportWake,
-        ViewportRuntime,
-    ),
-    String,
-> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),
@@ -423,15 +421,7 @@ fn open_native_viewport() -> Result<
 }
 
 #[cfg(target_os = "macos")]
-fn open_native_viewport() -> Result<
-    (
-        Viewport,
-        PlatformAccessibility,
-        ViewportWake,
-        ViewportRuntime,
-    ),
-    String,
-> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),

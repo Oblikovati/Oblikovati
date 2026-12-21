@@ -334,13 +334,6 @@ fn live_repository_passes_hardened_archguard_with_all_ratchets() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let legacy = crate::archguard::bdd_reachability::count_compiled_crate(
-        &repo_root.join("crates/bdd-legacy"),
-        ratchets::count_step_attrs_in_source,
-    )
-    .unwrap();
-    assert_eq!(legacy.files, ratchets::MAX_LEGACY_BDD_FILES);
-    assert_eq!(legacy.bindings, ratchets::MAX_LEGACY_BDD_STEP_BINDINGS);
     for &(pkg_rel, excluded_subdir, ceiling) in ratchets::FROZEN_LEGACY_SURFACES {
         let actual =
             ratchets::count_frozen_surface_prod_files(&repo_root, pkg_rel, excluded_subdir)

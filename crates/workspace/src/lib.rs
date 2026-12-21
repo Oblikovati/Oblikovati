@@ -12,6 +12,7 @@ mod project;
 mod propagation;
 mod selection;
 mod session;
+mod shell_state;
 mod standalone_panel_tool;
 mod types;
 mod update_slice;
@@ -26,6 +27,8 @@ mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
 mod workspace_sketch3d_commit;
+mod workspace_sketch_commit;
+mod workspace_sketch_queries;
 mod workspace_state;
 mod workspace_tool_commit;
 

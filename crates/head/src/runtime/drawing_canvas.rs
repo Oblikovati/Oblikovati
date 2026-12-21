@@ -126,7 +126,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.flags.popup_open || active_drawing_document(&self.workspace).is_err() {
+        if self.frame.popup_open || active_drawing_document(&self.workspace).is_err() {
             return false;
         }
         let double_click = self.record_drawing_click(position);
@@ -137,12 +137,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {
         let now = Instant::now();
-        let double = self.flags.last_drawing_click.is_some_and(|(prev, ts)| {
+        let double = self.frame.last_drawing_click.is_some_and(|(prev, ts)| {
             now.saturating_duration_since(ts) <= DOUBLE_CLICK_WINDOW
                 && (prev[0] - position[0]).abs() <= DOUBLE_CLICK_RADIUS_PX
                 && (prev[1] - position[1]).abs() <= DOUBLE_CLICK_RADIUS_PX
         });
-        self.flags.last_drawing_click = (!double).then_some((position, now));
+        self.frame.last_drawing_click = (!double).then_some((position, now));
         double
     }
 

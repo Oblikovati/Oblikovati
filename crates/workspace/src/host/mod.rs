@@ -9,7 +9,11 @@ mod commands_camera;
 mod documents;
 mod params_assets;
 mod part_body;
-mod sketch;
+mod shell_documents;
+mod shell_prefs;
+mod shell_ui;
+mod shell_views;
+pub(crate) mod sketch;
 pub(crate) mod sketch3d;
 mod sketch_brep_projection;
 mod sketch_dimensions;
@@ -125,8 +129,8 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     /// ```
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
-        register_document_and_asset_methods(&mut methods);
-        register_modeling_and_shell_methods(&mut methods);
+        insert_domain_methods(&mut methods);
+        insert_shell_methods(&mut methods);
         insert_all(&mut methods, views_selection::METHODS);
         insert_all(&mut methods, studio_lighting::METHODS);
         methods.into_iter().collect()
@@ -136,6 +140,11 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut ws = self.workspace.borrow_mut();
         let mut guids = self.guids.borrow_mut();
         if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
+            return res;
+        }
+        if let Some(res) =
+            shell_documents::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
             return res;
         }
         if let Some(res) = assembly_drawing::try_dispatch_workspace(&mut ws, method, request) {
@@ -148,18 +157,22 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     }
 }
 
-fn register_document_and_asset_methods(methods: &mut BTreeSet<String>) {
+fn insert_domain_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, documents::METHODS);
-    insert_all(methods, updater::METHODS);
     insert_all(methods, ParameterWireService::QUERY_METHODS);
     insert_all(methods, params_assets::MUTATION_METHODS);
+    insert_asset_methods(methods);
+    insert_modeling_methods(methods);
+}
+
+fn insert_asset_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, &AssetWireService::QUERY_METHODS);
     insert_all(methods, &AssetWireService::COMMAND_METHODS);
     insert_all(methods, &AssetWireService::ASSIGNMENT_METHODS);
     insert_all(methods, &AssetWireService::COLOR_SCHEME_METHODS);
 }
 
-fn register_modeling_and_shell_methods(methods: &mut BTreeSet<String>) {
+fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, sketch::METHODS);
     insert_all(
         methods,
@@ -171,9 +184,17 @@ fn register_modeling_and_shell_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, &ASSEMBLY_EXTRA_METHODS);
     insert_all(methods, &DRAWING_COMMAND_METHODS);
     insert_all(methods, assembly_drawing::EXTRA_METHODS);
+}
+
+fn insert_shell_methods(methods: &mut BTreeSet<String>) {
+    insert_all(methods, updater::METHODS);
     insert_all(methods, CATALOG_WIRE_METHODS);
     methods.insert(REPL_WIRE_METHOD.into());
     insert_all(methods, commands_camera::METHODS);
+    insert_all(methods, shell_prefs::METHODS);
+    insert_all(methods, shell_ui::METHODS);
+    insert_all(methods, shell_views::METHODS);
+    insert_all(methods, shell_documents::METHODS);
 }
 
 fn dispatch_state(
@@ -181,30 +202,43 @@ fn dispatch_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    type Handler = fn(
-        &mut crate::workspace_state::WorkspaceState,
-        &str,
-        &[u8],
-    ) -> Option<Result<Vec<u8>, Error>>;
-    const HANDLERS: &[Handler] = &[
-        params_assets::try_dispatch,
-        sketch::try_dispatch,
-        sketch_extra::try_dispatch,
-        sketch3d::try_dispatch,
-        part_body::try_dispatch,
-        assembly_drawing::try_dispatch,
-        commands_camera::try_dispatch,
-        views_selection::try_dispatch,
-        studio_lighting::try_dispatch,
-    ];
-    for handler in HANDLERS {
-        if let Some(res) = handler(ws, method, request) {
-            return res;
-        }
+    if let Some(res) = params_assets::try_dispatch(ws, method, request) {
+        return res;
     }
-    Err(Error(format!(
-        "unsupported workspace wire method {method:?}"
-    )))
+    if let Some(res) = try_dispatch_modeling_state(ws, method, request) {
+        return res;
+    }
+    dispatch_shell_state(ws, method, request)
+}
+
+fn try_dispatch_modeling_state(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    sketch::try_dispatch(ws, method, request)
+        .or_else(|| sketch_extra::try_dispatch(ws, method, request))
+        .or_else(|| sketch3d::try_dispatch(ws, method, request))
+        .or_else(|| part_body::try_dispatch(ws, method, request))
+        .or_else(|| assembly_drawing::try_dispatch(ws, method, request))
+}
+
+fn dispatch_shell_state(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    commands_camera::try_dispatch(ws, method, request)
+        .or_else(|| shell_prefs::try_dispatch(ws, method, request))
+        .or_else(|| shell_ui::try_dispatch(ws, method, request))
+        .or_else(|| shell_views::try_dispatch(ws, method, request))
+        .or_else(|| views_selection::try_dispatch(ws, method, request))
+        .or_else(|| studio_lighting::try_dispatch(ws, method, request))
+        .unwrap_or_else(|| {
+            Err(Error(format!(
+                "unsupported workspace wire method {method:?}"
+            )))
+        })
 }
 
 impl<F: DocumentFiles> Caller for WorkspaceHost<'_, F> {

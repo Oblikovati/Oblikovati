@@ -3,6 +3,7 @@
 
 use crate::{
     project::DesignProject,
+    session::OpenDocument,
     types::WorkspaceError,
     workspace_desktop::{WorkspaceBrowserItem, WorkspaceFaceMesh},
 };
@@ -21,6 +22,14 @@ pub(super) fn display_mesh_options() -> PrismMeshOptions {
     PrismMeshOptions {
         chord_error: DISPLAY_CHORD_ERROR,
         angular_error: DISPLAY_ANGULAR_ERROR,
+    }
+}
+
+pub(super) fn non_part_browser_items(doc: Option<&OpenDocument>) -> Vec<WorkspaceBrowserItem> {
+    match doc {
+        Some(OpenDocument::Assembly(session)) => assembly_browser_items(session.document()),
+        Some(OpenDocument::Drawing(session)) => drawing_browser_items(session.document()),
+        _ => Vec::new(),
     }
 }
 

@@ -139,3 +139,21 @@ pub(crate) fn connect_tcp_io(addr: &str) -> Result<TransportIo, String> {
         reader: BufReader::new(stream),
     })
 }
+
+const CLEAN_EXIT_POLL: Duration = Duration::from_millis(25);
+
+pub(crate) fn poll_child_exit(
+    child: &mut std::process::Child,
+    timeout: Duration,
+) -> std::io::Result<Option<std::process::ExitStatus>> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if std::time::Instant::now() >= deadline {
+            return child.try_wait();
+        }
+        std::thread::sleep(CLEAN_EXIT_POLL);
+    }
+}

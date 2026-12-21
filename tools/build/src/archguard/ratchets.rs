@@ -2,11 +2,7 @@
 //! Anti-deletion capability ratchets and dead-dependency spoofing checks.
 
 use crate::{
-    archguard::{
-        ast::CrateAstSummary,
-        bdd_reachability::{CompiledBddMetrics, count_compiled_crate},
-        rules::CrateRule,
-    },
+    archguard::{ast::CrateAstSummary, bdd_reachability::count_compiled_crate, rules::CrateRule},
     cargo_tree::{Metadata, Package},
     process::BuildResult,
     tree::{read_text, source_files},
@@ -25,12 +21,6 @@ pub(crate) const MIN_WIRED_METHODS: usize = 685;
 
 /// Exact 8fdd9b04d `syn`-parsed baseline of Cucumber `#[given]`/`#[when]`/`#[then]` bindings.
 pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
-
-/// Non-increasing frozen ceiling on `crates/bdd-legacy` step bindings (#4298, #4301..#4306 Waves 1-6).
-pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 7_627;
-
-/// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4301..#4306 Waves 1-6).
-pub(crate) const MAX_LEGACY_BDD_FILES: usize = 505;
 
 /// Non-increasing production `.rs` file-count ceilings on frozen `#4298` legacy surfaces.
 /// Prevents adding new production files under a `<80%` legacy coverage floor; all new work
@@ -216,30 +206,13 @@ fn check_method_ratchet(
 
 fn check_bdd_binding_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
     let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
-    let legacy = count_compiled_crate(&root.join("crates/bdd-legacy"), count_step_attrs_in_source)?;
-    let total = bdd.bindings + legacy.bindings;
-    if total < MIN_BDD_STEP_BINDINGS {
+    if bdd.bindings < MIN_BDD_STEP_BINDINGS {
         violations.push(format!(
-            "Ratchet: compiled Cucumber step-binding count dropped to {total} (minimum is {MIN_BDD_STEP_BINDINGS})"
+            "Ratchet: compiled Cucumber step-binding count dropped to {} (minimum is {MIN_BDD_STEP_BINDINGS})",
+            bdd.bindings
         ));
     }
-    check_legacy_bdd_ceiling(legacy, violations);
     Ok(())
-}
-
-fn check_legacy_bdd_ceiling(legacy: CompiledBddMetrics, violations: &mut Vec<String>) {
-    if legacy.bindings > MAX_LEGACY_BDD_STEP_BINDINGS {
-        violations.push(format!(
-            "Ratchet: crates/bdd-legacy step bindings grew to {} (frozen ceiling is {MAX_LEGACY_BDD_STEP_BINDINGS}; add new steps to crates/bdd, #4298)",
-            legacy.bindings
-        ));
-    }
-    if legacy.files > MAX_LEGACY_BDD_FILES {
-        violations.push(format!(
-            "Ratchet: crates/bdd-legacy compiled files grew to {} (frozen ceiling is {MAX_LEGACY_BDD_FILES}; add new modules to crates/bdd, #4298)",
-            legacy.files
-        ));
-    }
 }
 
 fn check_fixture_ratchet(root: &Path, violations: &mut Vec<String>) -> BuildResult<()> {
@@ -306,14 +279,6 @@ pub(crate) fn count_cad_fixtures(root: &Path) -> BuildResult<usize> {
         })
         .count();
     Ok(count)
-}
-
-/// Counts compiled `#[given]`, `#[when]`, and `#[then]` attributes across `crates/bdd` and `crates/bdd-legacy`.
-#[allow(dead_code)]
-pub(crate) fn count_cucumber_step_bindings(root: &Path) -> BuildResult<usize> {
-    let bdd = count_compiled_crate(&root.join("crates/bdd"), count_step_attrs_in_source)?;
-    let legacy = count_compiled_crate(&root.join("crates/bdd-legacy"), count_step_attrs_in_source)?;
-    Ok(bdd.bindings + legacy.bindings)
 }
 
 pub(crate) fn count_step_attrs_in_source(source: &str) -> BuildResult<usize> {

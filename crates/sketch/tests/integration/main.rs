@@ -122,3 +122,6 @@ mod spatial_sketch_extend;
 mod spatial_sketch_mirror;
 mod spatial_sketch_split;
 mod spatial_sketch_trim;
+mod wire_2d_coverage_contract;
+mod wire_2d_ops_coverage_contract;
+mod wire_3d_coverage_contract;
