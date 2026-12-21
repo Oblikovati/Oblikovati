@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch Dimension Cucumber steps (`sketch/auto-dimension` and `sketch/dimension-*`, #4306).
+
+mod aligned_1;
+mod aligned_2;
+mod angular_1;
+mod angular_2;
+mod arc_length_1;
+mod arc_length_2;
+mod arc_length_3;
+mod auto_dim_1;
+mod auto_dim_2;
+mod diameter_1;
+mod diameter_2;
+mod diameter_3;
+mod dim_edit_1;
+mod dim_edit_2;
+mod dim_edit_3;
+mod dim_edit_4;
+mod dim_edit_5;
+mod dim_edit_6;
+mod dim_edit_7;
+mod dim_edit_8;
+mod driven_1;
+mod driven_2;
+mod expression_1;
+mod expression_2;
+mod expression_3;
+mod linear_1;
+mod linear_2;
+mod linear_3;
+mod linear_4;
+mod linear_5;
+mod ops;
+mod radius_1;
+mod radius_2;
+mod radius_3;
+mod radius_4;
+mod settings_1;
+mod settings_2;
+mod settings_3;
+mod settings_4;

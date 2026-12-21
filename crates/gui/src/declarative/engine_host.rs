@@ -6,7 +6,7 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
-    PropertyPanelEvent, SoftwareUpdateSnapshot, SurfacingPanelKind,
+    PropertyPanelEvent, SketchPanelInteraction, SoftwareUpdateSnapshot, SurfacingPanelKind,
     assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{
@@ -44,6 +44,7 @@ impl EngineDeclarativeDocks {
             quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
+            sketch_panels: SketchPanelInteraction::default(),
             show_key_tips: false,
             customize_open: false,
             active_assembly_panel: None,
@@ -99,6 +100,7 @@ impl EngineDeclarativeDocks {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
         self.property_panel.draw(ui, None, &mut panel_events);
+        self.sketch_panels.sync_panel_events(&panel_events);
         if !self.property_panel.is_open() {
             self.active_part_panel = None;
         }
@@ -191,11 +193,12 @@ impl GuiFrameEngine {
         self.declarative.property_panel.open(spec);
     }
 
-    fn clear_active_domain_panels(&mut self) {
+    pub(super) fn clear_active_domain_panels(&mut self) {
         self.declarative.active_assembly_panel = None;
         self.declarative.active_part_panel = None;
         self.declarative.active_sketch3d_panel = None;
         self.declarative.active_surfacing_panel = None;
+        let _ = self.declarative.sketch_panels.cancel();
     }
 
     /// Open a declarative Part feature or datum property panel and record its [`PartPanelKind`].
@@ -243,29 +246,21 @@ impl GuiFrameEngine {
         self.declarative.property_panel.open(spec);
     }
 
-    /// Returns the currently open [`AssemblyPanelKind`], or `None` when closed or non-assembly.
-    ///
+    /// Returns the active [`AssemblyPanelKind`], or `None` when closed.
     /// # Example
     /// ```no_run
-    /// use oblikovati_gui::GuiFrameEngine;
-    /// fn is_open(engine: &GuiFrameEngine) -> bool {
-    ///     engine.active_assembly_panel().is_some()
-    /// }
+    /// # let engine: oblikovati_gui::GuiFrameEngine = todo!();
+    /// let _ = engine.active_assembly_panel();
     /// ```
     pub fn active_assembly_panel(&self) -> Option<AssemblyPanelKind> {
         self.declarative.active_assembly_panel
     }
 
-    /// Opens a declarative 3D sketch property panel and records its active [`Sketch3DPanelKind`].
-    ///
+    /// Opens a declarative 3D sketch panel and records its active [`Sketch3DPanelKind`].
     /// # Example
     /// ```no_run
-    /// use oblikovati_command_core::PropertyPanelSpec;
-    /// use oblikovati_gui::{GuiFrameEngine, Sketch3DPanelKind};
-    /// fn show(engine: &mut GuiFrameEngine, spec: PropertyPanelSpec) {
-    ///     engine.open_sketch3d_panel(Sketch3DPanelKind::Line, spec);
-    ///     assert_eq!(engine.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
-    /// }
+    /// # let (mut e, s): (oblikovati_gui::GuiFrameEngine, _) = todo!();
+    /// e.open_sketch3d_panel(oblikovati_gui::Sketch3DPanelKind::Line, s);
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
@@ -273,14 +268,11 @@ impl GuiFrameEngine {
         self.declarative.property_panel.open(spec);
     }
 
-    /// Returns the currently open [`Sketch3DPanelKind`], or `None` when closed or non-3D-sketch.
-    ///
+    /// Returns the active [`Sketch3DPanelKind`], or `None` when closed.
     /// # Example
     /// ```no_run
-    /// use oblikovati_gui::GuiFrameEngine;
-    /// fn is_open(engine: &GuiFrameEngine) -> bool {
-    ///     engine.active_sketch3d_panel().is_some()
-    /// }
+    /// # let engine: oblikovati_gui::GuiFrameEngine = todo!();
+    /// let _ = engine.active_sketch3d_panel();
     /// ```
     pub fn active_sketch3d_panel(&self) -> Option<Sketch3DPanelKind> {
         self.declarative.active_sketch3d_panel

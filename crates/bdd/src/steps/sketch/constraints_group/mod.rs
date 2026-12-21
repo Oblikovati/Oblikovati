@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch geometric constraint & DOF Cucumber step modules (#4306).
+
+mod common;
+
+mod coincident_fixtures;
+mod coincident_moves;
+mod coincident_points;
+mod collinear_core;
+mod collinear_ellipse;
+mod concentric_core_a;
+mod concentric_core_b;
+mod concentric_curves;
+mod degrees_of_freedom;
+mod equal_arcs;
+mod equal_core;
+mod fix_core;
+mod fix_moves;
+mod glyph_hover_core;
+mod glyph_hover_selection;
+mod horizontal_fixtures;
+mod horizontal_points;
+mod horizontal_targets_a;
+mod horizontal_targets_b;
+mod inference_scope;
+mod parallel_core_a;
+mod parallel_core_b;
+mod parallel_ellipse;
+mod perpendicular_core;
+mod perpendicular_ellipse;
+mod settings_inference_a;
+mod settings_inference_b;
+mod settings_options;
+mod settings_relax;
+mod smooth_curves;
+mod smooth_splines_a;
+mod smooth_splines_b;
+mod state_display;
+mod symmetric_circles;
+mod symmetric_fixtures;
+mod symmetric_lines_a;
+mod symmetric_lines_b;
+mod tangent_circles;
+mod tangent_ellipse;
+mod tangent_fixtures;
+mod vertical_fixtures;
+mod vertical_points_a;
+mod vertical_points_b;
+mod vertical_targets;

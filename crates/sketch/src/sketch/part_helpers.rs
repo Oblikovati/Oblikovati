@@ -155,14 +155,13 @@ impl Sketch2D {
     /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.dimension_parameters().is_empty());
     /// ```
     pub fn dimension_parameters(&self) -> Vec<(u64, &'static str, u64)> {
-        self.constraints()
-            .iter()
-            .filter_map(|c| match c.relation {
-                PlanarConstraint::Radius { parameter, .. } => Some((c.id.0, "radius", parameter)),
-                PlanarConstraint::Distance { parameter, .. } => {
-                    Some((c.id.0, "distance", parameter))
-                }
-                _ => None,
+        self.dimensional_constraints()
+            .map(|(c, param)| {
+                (
+                    c.id.0,
+                    super::part_helpers_dim::dimension_relation_kind(&c.relation),
+                    param,
+                )
             })
             .collect()
     }

@@ -9,6 +9,7 @@ mod panel_tests;
 mod part_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;
+mod sketch_panels_tests;
 mod surfacing_panels_tests;
 
 use super::*;

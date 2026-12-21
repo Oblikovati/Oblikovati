@@ -328,7 +328,7 @@ fn setup_two_text_sketch2(world: &mut ApplicationWorld) {
     world.add_part();
     world.add_finished_sketch();
     world.start_sketch();
-    super::super::super::sketch::dimension_label_overlap::place_midpoint_dimensions(world, "10");
+    super::super::super::dimension_label_overlap::place_midpoint_dimensions(world, "10");
     let ab_anchor = world.sketch_point_of([880, 560]).to_vec();
     let linked_anchor = world.sketch_point_of([1100, 680]).to_vec();
     let blue_ab = AddTextArgs {

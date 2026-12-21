@@ -23,7 +23,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: SurfacingPanelKind,
         mode: ToolLaunchMode,
     ) -> Result<(), String> {
-        let spec = self.resolve_surfacing_panel_spec(kind, mode)?;
+        self.open_surfacing_panel_for_command(kind, kind.slice_command_id(), mode)
+    }
+
+    pub(super) fn open_surfacing_panel_for_command(
+        &mut self,
+        kind: SurfacingPanelKind,
+        slice_command_id: &str,
+        mode: ToolLaunchMode,
+    ) -> Result<(), String> {
+        let spec = self.resolve_surfacing_panel_spec(kind, slice_command_id, mode)?;
+        self.dismiss_all_domain_panels(false);
         self.shell.open_surfacing_panel(kind, spec);
         self.status_message = kind.viewport_prompt().to_owned();
         Ok(())
@@ -58,6 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn resolve_surfacing_panel_spec(
         &mut self,
         kind: SurfacingPanelKind,
+        slice_command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, String> {
         // Stitch resolves through the workspace command catalog, which owns its only spec.
@@ -70,7 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(diagnostic_spec);
         }
         self.workspace
-            .start_command_in_repl(kind.slice_command_id(), mode)
+            .start_command_in_repl(slice_command_id, mode)
             .map_err(|err| format!("open surfacing panel {}: {err}", kind.command_id()))
     }
 }

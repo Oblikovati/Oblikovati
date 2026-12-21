@@ -13,6 +13,14 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+std::thread_local! {
+    static ACTIVE_BDD_AREA: std::cell::Cell<Option<BddArea>> = const { std::cell::Cell::new(None) };
+}
+
+pub(crate) fn current_active_bdd_area() -> Option<BddArea> {
+    ACTIVE_BDD_AREA.with(std::cell::Cell::get)
+}
+
 pub(crate) struct CucumberRunStats {
     pub passed_steps: usize,
     pub failed_steps: usize,
@@ -45,6 +53,7 @@ pub(crate) fn run_cucumber_targets(
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
 ) -> Result<CucumberRunStats, String> {
+    ACTIVE_BDD_AREA.with(|slot| slot.set(infer_area_from_path(feature_root)));
     let target_list: Vec<(PathBuf, String)> = targets
         .iter()
         .map(|(p, name)| (canonical_or_owned(p), name.clone()))
@@ -143,6 +152,21 @@ where
                 })
         }));
     CucumberRunStats::from_writer(&result)
+}
+
+fn infer_area_from_path(path: &Path) -> Option<BddArea> {
+    let norm = format!("{}/", path.to_string_lossy().replace('\\', "/"));
+    [
+        BddArea::Sketch3d,
+        BddArea::AdvancedSurfacing,
+        BddArea::SolidModel,
+        BddArea::Assembly,
+        BddArea::Drawing,
+        BddArea::Application,
+        BddArea::Sketch,
+    ]
+    .into_iter()
+    .find(|area| norm.contains(&format!("/features/{}/", area.as_str())))
 }
 
 fn create_report_file(path: &Path) -> Result<File, String> {

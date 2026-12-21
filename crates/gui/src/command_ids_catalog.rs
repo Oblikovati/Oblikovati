@@ -29,42 +29,113 @@ pub(crate) fn resolve_command_id(id: &str) -> Option<GuiShellAction> {
         .or_else(|| resolve_env_and_view(id))
 }
 
+/// Sketch placement tool command IDs (canonical `Sketch.*` id and its legacy ribbon alias).
+const SKETCH_TOOL_IDS: &[(&str, GuiSketchTool)] = &[
+    ("Sketch.Line", GuiSketchTool::Line),
+    ("sketch-line", GuiSketchTool::Line),
+    ("Sketch.MidpointLine", GuiSketchTool::MidpointLine),
+    ("sketch-midpoint-line", GuiSketchTool::MidpointLine),
+    ("Sketch.Circle", GuiSketchTool::Circle),
+    ("sketch-circle", GuiSketchTool::Circle),
+    ("Sketch.Circle.ThreePoint", GuiSketchTool::ThreePointCircle),
+    ("sketch-three-point-circle", GuiSketchTool::ThreePointCircle),
+    ("Sketch.Arc", GuiSketchTool::ThreePointArc),
+    ("Sketch.ThreePointArc", GuiSketchTool::ThreePointArc),
+    ("sketch-three-point-arc", GuiSketchTool::ThreePointArc),
+    ("Sketch.Arc.CenterPoint", GuiSketchTool::CenterPointArc),
+    ("sketch-center-arc", GuiSketchTool::CenterPointArc),
+    ("Sketch.Rectangle", GuiSketchTool::Rectangle),
+    ("sketch-rectangle", GuiSketchTool::Rectangle),
+    ("Sketch.Rectangle.Center", GuiSketchTool::CenterRectangle),
+    ("sketch-center-rectangle", GuiSketchTool::CenterRectangle),
+    (
+        "Sketch.Rectangle.ThreePoint",
+        GuiSketchTool::ThreePointRectangle,
+    ),
+    (
+        "sketch-three-point-rectangle",
+        GuiSketchTool::ThreePointRectangle,
+    ),
+    (
+        "Sketch.Rectangle.ThreePointCenter",
+        GuiSketchTool::ThreePointCenterRectangle,
+    ),
+    (
+        "sketch-three-point-center-rectangle",
+        GuiSketchTool::ThreePointCenterRectangle,
+    ),
+    ("Sketch.Point", GuiSketchTool::Point),
+    ("sketch-point", GuiSketchTool::Point),
+    ("Sketch.Polygon", GuiSketchTool::Polygon),
+    ("sketch-polygon", GuiSketchTool::Polygon),
+    ("Sketch.Ellipse", GuiSketchTool::Ellipse),
+    ("sketch-ellipse", GuiSketchTool::Ellipse),
+    ("Sketch.Spline", GuiSketchTool::SplineInterpolation),
+    (
+        "sketch-spline-interpolation",
+        GuiSketchTool::SplineInterpolation,
+    ),
+    ("Sketch.Slot", GuiSketchTool::SlotCenterToCenter),
+    ("Sketch.StraightSlot", GuiSketchTool::SlotCenterToCenter),
+    (
+        "sketch-slot-center-to-center",
+        GuiSketchTool::SlotCenterToCenter,
+    ),
+    ("Sketch.Slot.Arc", GuiSketchTool::SlotArc),
+    ("sketch-slot-arc", GuiSketchTool::SlotArc),
+    ("Sketch.Text", GuiSketchTool::Text),
+    ("sketch-text", GuiSketchTool::Text),
+    ("Sketch.Fillet", GuiSketchTool::Fillet),
+    ("sketch-fillet", GuiSketchTool::Fillet),
+    ("Sketch.Chamfer", GuiSketchTool::Chamfer),
+    ("sketch-chamfer", GuiSketchTool::Chamfer),
+];
+
+/// Geometric constraint command IDs (canonical `Sketch.*` id and its `constraint-*` alias).
+const SKETCH_CONSTRAINT_IDS: &[(&str, GuiSketchConstraint)] = &[
+    ("Sketch.Coincident", GuiSketchConstraint::Coincident),
+    ("constraint-coincident", GuiSketchConstraint::Coincident),
+    ("Sketch.Collinear", GuiSketchConstraint::Collinear),
+    ("constraint-collinear", GuiSketchConstraint::Collinear),
+    ("Sketch.Concentric", GuiSketchConstraint::Concentric),
+    ("constraint-concentric", GuiSketchConstraint::Concentric),
+    ("Sketch.Equal", GuiSketchConstraint::Equal),
+    ("constraint-equal", GuiSketchConstraint::Equal),
+    ("Sketch.Fix", GuiSketchConstraint::Fix),
+    ("constraint-fix", GuiSketchConstraint::Fix),
+    ("Sketch.Horizontal", GuiSketchConstraint::Horizontal),
+    ("constraint-horizontal", GuiSketchConstraint::Horizontal),
+    ("Sketch.Vertical", GuiSketchConstraint::Vertical),
+    ("constraint-vertical", GuiSketchConstraint::Vertical),
+    ("Sketch.Parallel", GuiSketchConstraint::Parallel),
+    ("constraint-parallel", GuiSketchConstraint::Parallel),
+    ("Sketch.Perpendicular", GuiSketchConstraint::Perpendicular),
+    (
+        "constraint-perpendicular",
+        GuiSketchConstraint::Perpendicular,
+    ),
+    ("Sketch.Tangent", GuiSketchConstraint::Tangent),
+    ("constraint-tangent", GuiSketchConstraint::Tangent),
+    ("Sketch.Symmetric", GuiSketchConstraint::Symmetric),
+    ("constraint-symmetric", GuiSketchConstraint::Symmetric),
+    ("Sketch.Smooth", GuiSketchConstraint::Smooth),
+];
+
+fn lookup_id<T: Copy>(table: &[(&str, T)], id: &str) -> Option<T> {
+    table.iter().find(|(key, _)| *key == id).map(|(_, v)| *v)
+}
+
 fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
+    lookup_id(SKETCH_TOOL_IDS, id)
+        .map(GuiShellAction::PlaceSketchTool)
+        .or_else(|| lookup_id(SKETCH_CONSTRAINT_IDS, id).map(GuiShellAction::ConstrainSketch))
+        .or_else(|| resolve_sketch_session(id))
+        .or_else(|| resolve_sketch_modify(id))
+}
+
+fn resolve_sketch_session(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
-        "Sketch.Line" | "sketch-line" => A::PlaceSketchTool(GuiSketchTool::Line),
-        "Sketch.MidpointLine" | "sketch-midpoint-line" => {
-            A::PlaceSketchTool(GuiSketchTool::MidpointLine)
-        }
-        "Sketch.Circle" | "sketch-circle" => A::PlaceSketchTool(GuiSketchTool::Circle),
-        "Sketch.Circle.ThreePoint" | "sketch-three-point-circle" => {
-            A::PlaceSketchTool(GuiSketchTool::ThreePointCircle)
-        }
-        "Sketch.Arc" | "sketch-three-point-arc" => A::PlaceSketchTool(GuiSketchTool::ThreePointArc),
-        "Sketch.Arc.CenterPoint" | "sketch-center-arc" => {
-            A::PlaceSketchTool(GuiSketchTool::CenterPointArc)
-        }
-        "Sketch.Rectangle" | "sketch-rectangle" => A::PlaceSketchTool(GuiSketchTool::Rectangle),
-        "Sketch.Rectangle.Center" | "sketch-center-rectangle" => {
-            A::PlaceSketchTool(GuiSketchTool::CenterRectangle)
-        }
-        "Sketch.Rectangle.ThreePoint" | "sketch-three-point-rectangle" => {
-            A::PlaceSketchTool(GuiSketchTool::ThreePointRectangle)
-        }
-        "Sketch.Rectangle.ThreePointCenter" | "sketch-three-point-center-rectangle" => {
-            A::PlaceSketchTool(GuiSketchTool::ThreePointCenterRectangle)
-        }
-        "Sketch.Point" | "sketch-point" => A::PlaceSketchTool(GuiSketchTool::Point),
-        "Sketch.Polygon" | "sketch-polygon" => A::PlaceSketchTool(GuiSketchTool::Polygon),
-        "Sketch.Ellipse" | "sketch-ellipse" => A::PlaceSketchTool(GuiSketchTool::Ellipse),
-        "Sketch.Spline" | "sketch-spline-interpolation" => {
-            A::PlaceSketchTool(GuiSketchTool::SplineInterpolation)
-        }
-        "Sketch.Slot" | "sketch-slot-center-to-center" => {
-            A::PlaceSketchTool(GuiSketchTool::SlotCenterToCenter)
-        }
-        "Sketch.Slot.Arc" | "sketch-slot-arc" => A::PlaceSketchTool(GuiSketchTool::SlotArc),
-        "Sketch.Text" | "sketch-text" => A::PlaceSketchTool(GuiSketchTool::Text),
         "Sketch.Dimension" | "dimension" => A::Dimension(GuiDimensionAction::Start),
         "Sketch.AutoDimension" => A::Dimension(GuiDimensionAction::AutoDimension(
             crate::GuiAutoDimensionAction::Start,
@@ -77,8 +148,15 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Create2D" => A::ChooseSketchPlane,
         "Sketch.Create3D" => A::SpatialSketch(GuiSpatialSketchAction::Start),
         "Sketch.Finish" => A::FinishSketch,
-        "Sketch.Fillet" | "sketch-fillet" => A::PlaceSketchTool(GuiSketchTool::Fillet),
-        "Sketch.Chamfer" | "sketch-chamfer" => A::PlaceSketchTool(GuiSketchTool::Chamfer),
+        "Sketch3D.Line" => A::SpatialSketch(GuiSpatialSketchAction::StartLine),
+        "Sketch3D.Finish" => A::SpatialSketch(GuiSpatialSketchAction::Finish),
+        _ => return None,
+    })
+}
+
+fn resolve_sketch_modify(id: &str) -> Option<GuiShellAction> {
+    use GuiShellAction as A;
+    Some(match id {
         "Sketch.Trim" => A::SketchTrim(GuiSketchTrimAction::Start),
         "Sketch.Extend" => A::SketchExtend(GuiSketchExtendAction::Start),
         "Sketch.Offset" | "sketch-offset" => A::SketchOffset(GuiSketchOffsetAction::Start),
@@ -90,36 +168,6 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Stretch" => A::SketchStretch(GuiSketchStretchAction::Start),
         "Sketch.Split" | "sketch-split" => A::SketchSplit(GuiSketchSplitAction::Start),
         "Sketch.CircularPattern" => A::SketchCircularPattern(GuiSketchCircularPatternAction::Start),
-        "Sketch.Coincident" | "constraint-coincident" => {
-            A::ConstrainSketch(GuiSketchConstraint::Coincident)
-        }
-        "Sketch.Collinear" | "constraint-collinear" => {
-            A::ConstrainSketch(GuiSketchConstraint::Collinear)
-        }
-        "Sketch.Concentric" | "constraint-concentric" => {
-            A::ConstrainSketch(GuiSketchConstraint::Concentric)
-        }
-        "Sketch.Equal" | "constraint-equal" => A::ConstrainSketch(GuiSketchConstraint::Equal),
-        "Sketch.Fix" | "constraint-fix" => A::ConstrainSketch(GuiSketchConstraint::Fix),
-        "Sketch.Horizontal" | "constraint-horizontal" => {
-            A::ConstrainSketch(GuiSketchConstraint::Horizontal)
-        }
-        "Sketch.Vertical" | "constraint-vertical" => {
-            A::ConstrainSketch(GuiSketchConstraint::Vertical)
-        }
-        "Sketch.Parallel" | "constraint-parallel" => {
-            A::ConstrainSketch(GuiSketchConstraint::Parallel)
-        }
-        "Sketch.Perpendicular" | "constraint-perpendicular" => {
-            A::ConstrainSketch(GuiSketchConstraint::Perpendicular)
-        }
-        "Sketch.Tangent" | "constraint-tangent" => A::ConstrainSketch(GuiSketchConstraint::Tangent),
-        "Sketch.Symmetric" | "constraint-symmetric" => {
-            A::ConstrainSketch(GuiSketchConstraint::Symmetric)
-        }
-        "Sketch.Smooth" => A::ConstrainSketch(GuiSketchConstraint::Smooth),
-        "Sketch3D.Line" => A::SpatialSketch(GuiSpatialSketchAction::StartLine),
-        "Sketch3D.Finish" => A::SpatialSketch(GuiSpatialSketchAction::Finish),
         _ => return None,
     })
 }

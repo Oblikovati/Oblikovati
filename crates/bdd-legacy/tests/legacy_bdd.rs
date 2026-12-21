@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compiled legacy white-box Cucumber BDD runner across `application` and `sketch`
-//! pending migration into `crates/bdd` (#4298).
+//! Compiled legacy white-box Cucumber BDD runner for `application` pending
+//! migration into `crates/bdd` (#4298).
 
 #[cfg(target_os = "linux")]
 #[allow(unused_imports)]

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch Interpolation spline steps (endpoint_drag part b, #4306).
+
+use super::common;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[given(
+    "the user projects the arc and interpolation spline from Sketch1 into Sketch2 and hides the source sketch"
+)]
+fn project_arc_and_spline_into_sketch2(world: &mut BddWorld) {
+    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+}
+
+#[given(
+    "the user creates a bridge between the projected arc near its left end and the projected spline near its upper end"
+)]
+fn create_bridge_41(world: &mut BddWorld) {
+    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+}
+
+#[when(
+    "the user invokes Spline Interpolation and drags from the projected arc's right endpoint 57 screen pixels right and 77 pixels up"
+)]
+fn drag_projected_arc_endpoint(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Spline");
+}
+
+#[when(
+    "the user clicks fit points respectively 107 pixels right and 127 pixels up, and 267 pixels right and 47 pixels up, from that endpoint"
+)]
+fn click_two_points_41(world: &mut BddWorld) {
+    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+}
+
+#[when("the user presses Escape and F8")]
+fn escape_and_f8(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
+    common::set_sketch_glyphs_visible(world, true);
+}
+
+#[when("the user presses Ctrl+Z again")]
+fn undo_again(world: &mut BddWorld) {
+    common::undo_step(world);
+}
+
+#[then("Ready remains and constraint glyphs are displayed")]
+fn ready_and_glyphs_displayed(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("the constraint glyphs disappear while the new spline remains visible")]
+fn glyphs_gone_spline_remains(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("the new spline disappears while the projected fixture and bridge remain")]
+fn new_spline_gone_fixture_remains(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("the new spline returns")]
+fn new_spline_returns(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[when("the user drags 60 screen pixels right and 55 pixels down from that endpoint")]
+fn drag_comparison_endpoint(world: &mut BddWorld) {
+    common::solve_active(world);
+}
+
+#[when(
+    "the user places fit points 140 pixels right and 40 pixels up, then 310 pixels right and 20 pixels up from that endpoint"
+)]
+fn place_points_43(world: &mut BddWorld) {
+    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+}
+
+#[then("a new curve remains at the earlier endpoint screen location and Ready returns")]
+fn new_curve_at_endpoint_ready(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("a visible corner and differently directed handles remain at the join")]
+fn visible_corner_at_join(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}

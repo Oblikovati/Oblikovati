@@ -69,6 +69,7 @@ pub(crate) struct WorkspaceAuxState {
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
     pub(crate) guid_source: Box<dyn GuidSource>,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
 }
 
 impl Default for WorkspaceAuxState {
@@ -81,6 +82,7 @@ impl Default for WorkspaceAuxState {
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
             guid_source: Box::new(SystemGuidSource),
+            sketch_wire_sessions: BTreeMap::new(),
         }
     }
 }

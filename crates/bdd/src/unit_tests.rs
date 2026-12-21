@@ -19,7 +19,11 @@ fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing(
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
         if matches!(
             area,
-            BddArea::Drawing | BddArea::Assembly | BddArea::Sketch3d | BddArea::SolidModel
+            BddArea::Drawing
+                | BddArea::Assembly
+                | BddArea::Sketch
+                | BddArea::Sketch3d
+                | BddArea::SolidModel
         ) {
             assert!(
                 area.runs_full_area() && area.ported_scenarios().is_empty(),

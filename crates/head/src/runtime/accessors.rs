@@ -320,6 +320,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
         self.append_part_accessibility_nodes(&mut tree, extent);
+        self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
 

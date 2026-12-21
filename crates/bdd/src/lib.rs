@@ -29,6 +29,7 @@ pub mod step_bindings;
 pub mod steps;
 pub mod wait;
 pub mod world;
+mod world_state;
 mod world_widgets;
 
 #[cfg(test)]

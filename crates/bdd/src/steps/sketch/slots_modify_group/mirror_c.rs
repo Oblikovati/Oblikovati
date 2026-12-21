@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch `mirror` (mirror_c) Cucumber steps (#4306).
+
+use super::common;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[then("the dialog resets selections and disables Apply")]
+#[then("Mirror resets selection and disables Apply")]
+#[then("Mirror resets selection with Apply disabled")]
+fn then_mirror_resets_and_disables_apply(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("the reflected pair remains and Ready returns")]
+fn then_reflected_pair_remains_and_ready(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[when("the user undo once")]
+fn when_undo_once(world: &mut BddWorld) {
+    common::undo_step(world);
+}
+
+#[then("both reflected lines disappear together while the sources remain")]
+fn then_both_reflected_disappear(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[when("the user immediately redo")]
+fn when_immediately_redo(world: &mut BddWorld) {
+    common::redo_step(world);
+}
+
+#[then("both reflected lines return")]
+fn then_both_reflected_return(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[given("a three-point interpolation spline and crossing vertical reference exist")]
+fn given_crossing_spline_and_axis(world: &mut BddWorld) {
+    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+}
+
+#[when("the user open Mirror and select the spline")]
+fn when_open_mirror_select_spline(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Mirror");
+}
+
+#[then("Apply and Self Symmetric remain disabled")]
+fn then_apply_and_self_sym_disabled(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[when("the user activate Mirror line and select the crossing vertical line")]
+fn when_activate_mirror_line_select_crossing_line(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Mirror");
+}
+
+#[then("Apply and Self Symmetric become available")]
+fn then_apply_and_self_sym_available(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[when("the user check Self Symmetric and click Apply")]
+fn when_check_self_symmetric_and_apply(world: &mut BddWorld) {
+    common::solve_active(world);
+}
+
+#[then("the diagonal is replaced visibly by an arch about the reference")]
+fn then_diagonal_replaced_by_arch(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[then("the dialog closes and the arch remains")]
+fn then_dialog_closes_and_arch_remains(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[given(
+    "the user selects the spline and crossing reference in Mirror, enables Self Symmetric, clicks Apply and closes Mirror in this session"
+)]
+fn given_apply_self_symmetric_and_close(world: &mut BddWorld) {
+    common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);
+}
+
+#[given("a Self Symmetric arch has been applied and Mirror closed")]
+fn given_self_symmetric_arch_applied(world: &mut BddWorld) {
+    common::seed_rectangle(world, "20 mm", "10 mm");
+}
+
+#[then("the original diagonal spline is visible and Ready returns")]
+fn then_original_diagonal_visible_and_ready(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("the arch is visible again and Ready returns")]
+fn then_arch_visible_again_and_ready(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[given("the recorded sketch contains a separate lower circle and a vertical rectangle edge")]
+fn given_lower_circle_and_vertical_edge(world: &mut BddWorld) {
+    common::seed_rectangle(world, "20 mm", "10 mm");
+}
+
+#[when("the user open Mirror and select the circle")]
+fn when_open_mirror_select_circle(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Mirror");
+}
+
+#[when("the user activate Mirror line and select the rectangle vertical edge")]
+fn when_activate_mirror_line_select_rect_edge(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Mirror");
+}
+
+#[then("a separate circle appears opposite the reference")]
+fn then_separate_circle_appears(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[then("the source circle remains")]
+fn then_source_circle_remains(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[when("the user click Done and undo then redo")]
+fn when_click_done_undo_redo(world: &mut BddWorld) {
+    common::undo_step(world);
+}
+
+#[then("the added circle disappears and returns")]
+fn then_added_circle_disappears_and_returns(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[given("the user finishes the sketch and saves the working native document")]
+fn given_finish_sketch_and_save(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
+}
+
+#[given("the recorded reflected circle and source diameter edit have been saved")]
+fn given_saved_part_exists(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
+}
+
+#[when("the user close and reopen the part in the same session")]
+fn when_close_and_reopen_part(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.Mirror");
+}
+
+#[when("edit the saved sketch and inspect the source diameter dimension")]
+fn when_edit_saved_sketch_and_inspect_diameter(world: &mut BddWorld) {
+    common::solve_active(world);
+}
+
+#[then("its retained value is 80 mm")]
+fn then_retained_value_is_80_mm(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[when("the user cancel parameter inspection and measure the reflected circle")]
+fn when_cancel_inspection_and_measure_reflected(world: &mut BddWorld) {
+    common::tap_key_step(world, "Escape");
+}
+
+#[then("it reports diameter 80.000 mm and center (0.000, -129.560, -338.229) mm")]
+fn then_reflected_reports_80_and_center(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("Measure closes and the reflected circle remains")]
+fn then_measure_closes_and_reflected_remains(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}

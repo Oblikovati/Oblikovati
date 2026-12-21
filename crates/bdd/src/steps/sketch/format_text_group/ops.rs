@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch format & text steps (#4306).
+
+use crate::world::BddWorld;
+use oblikovati_api::{
+    types::SketchFormatModes,
+    wire::{
+        AddTextArgs, SetSketchPropertyArgs, SetTextFontArgs, SketchArgs, SketchFormatModesView,
+    },
+};
+
+pub(super) use super::super::shared::*;
+pub(super) use super::super::shared_asserts::*;
+
+pub(super) fn set_format_mode(
+    world: &mut BddWorld,
+    construction: Option<bool>,
+    centerline: Option<bool>,
+    driven: Option<bool>,
+) {
+    ensure_active_sketch(world);
+    let client = world.client().expect("wire client");
+    let current = client
+        .sketch()
+        .format_modes()
+        .expect("sketch.formatModes")
+        .modes;
+    let view = merge_format_modes(current, construction, centerline, driven);
+    client
+        .sketch()
+        .set_format_modes(&view)
+        .expect("sketch.setFormatModes");
+}
+
+fn merge_format_modes(
+    mut modes: SketchFormatModes,
+    construction: Option<bool>,
+    centerline: Option<bool>,
+    driven: Option<bool>,
+) -> SketchFormatModesView {
+    modes.construction = construction.unwrap_or(modes.construction);
+    modes.centerline = centerline.unwrap_or(modes.centerline);
+    modes.driven_dimension = driven.unwrap_or(modes.driven_dimension);
+    SketchFormatModesView { modes }
+}
+
+pub(super) fn add_text(world: &mut BddWorld, text: &str, height: &str) {
+    let idx = ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_text(&AddTextArgs {
+            sketch_index: idx,
+            anchor: Some(vec![0.0, 0.0]),
+            text: text.into(),
+            height: height.into(),
+            ..Default::default()
+        })
+        .expect("sketch.addText");
+}
+
+pub(super) fn set_text_font(world: &mut BddWorld, family: &str) {
+    let idx = ensure_active_sketch(world);
+    let entity_id = first_entity_id(world, idx);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .set_text_font(&SetTextFontArgs {
+            sketch_index: idx,
+            entity_id,
+            family: family.into(),
+            path: String::new(),
+        })
+        .expect("sketch.setTextFont");
+}
+
+pub(super) fn set_sketch_property(world: &mut BddWorld, property: &str, value: &str) {
+    let idx = ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .set_property(&SetSketchPropertyArgs {
+            sketch_index: idx,
+            property: property.into(),
+            value: value.into(),
+        })
+        .expect("sketch.setProperty");
+}
+
+fn first_entity_id(world: &BddWorld, idx: i64) -> u64 {
+    let listed = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities");
+    listed
+        .entities
+        .as_deref()
+        .and_then(|s| s.first())
+        .map_or(1, |e| e.id)
+}
+
+pub(super) fn assert_format_modes_readable(world: &BddWorld) {
+    let m = query_format_modes(world);
+    assert!(
+        !(m.construction && m.centerline),
+        "conflicting format modes: {m:?}"
+    );
+    let e = query_format_modes(world);
+    assert_eq!(
+        (e.construction, e.centerline, e.driven_dimension),
+        (m.construction, m.centerline, m.driven_dimension),
+        "expected formatModes {m:?} to round-trip stably"
+    );
+}
+
+fn query_format_modes(world: &BddWorld) -> SketchFormatModes {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .format_modes()
+        .expect("sketch.formatModes")
+        .modes
+}
