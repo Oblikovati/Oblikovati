@@ -398,3 +398,32 @@ fn sketch3d_entity_count(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> usize 
         .as_u64()
         .expect("entityCount") as usize
 }
+
+#[test]
+fn promoted_spline3d_and_cvspline3d_commit_on_enter_and_circle3d_commits_inline() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("PromotedSplineEnterPart");
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "SPLINE3D 0,0,0 1,1,1".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Spline));
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Spline));
+    assert!(rt.status_message().contains("expected >= 3"));
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("2,0,2".into()));
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    let after_spline = sketch3d_entity_count(&mut rt);
+    assert_eq!(after_spline, 4);
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "CVSPLINE3D 0,0,0 1,2,0 2,0,1".into(),
+    ));
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(sketch3d_entity_count(&mut rt), after_spline + 4);
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "CIRCLE3D 0,0,0 5".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert!(sketch3d_entity_count(&mut rt) > after_spline + 4);
+}

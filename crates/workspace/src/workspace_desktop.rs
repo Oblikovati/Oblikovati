@@ -269,19 +269,8 @@ impl WorkspaceState {
         {
             return Ok(tool);
         }
-        let resolved_id = match self.catalog().resolve_id_or_alias(command_id) {
-            Some(desc)
-                if desc.id.starts_with("Sketch3D.")
-                    && !desc.is_enabled_for(&self.catalog().catalog_state()) =>
-            {
-                return Err(WorkspaceError::Invalid(format!(
-                    "command {} is disabled in the current document/environment",
-                    desc.id
-                )));
-            }
-            Some(desc) => desc.id.clone(),
-            None => command_id.to_owned(),
-        };
+        let resolved_id =
+            crate::workspace_sketch3d_commit::resolve_enabled_command_id(self, command_id)?;
         start_slice_tool(&resolved_id, mode).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })

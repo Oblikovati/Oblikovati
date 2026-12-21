@@ -249,15 +249,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
-            if self
-                .workspace
-                .start_command_in_repl(kind.command_id(), ToolLaunchMode::Create)
-                .is_ok()
-            {
-                self.open_sketch3d_panel_preserving_repl(kind, ToolLaunchMode::Create);
-            } else {
-                self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-            }
+            self.open_sketch3d_panel_from_command(kind);
             return true;
         }
         false

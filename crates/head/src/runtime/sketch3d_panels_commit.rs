@@ -241,7 +241,7 @@ fn encode_wire_cmd<T: Serialize>(method: &str, args: &T) -> Result<(String, Vec<
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn prepare_sketch3d_repl_line(&mut self, line: &str) -> bool {
         let trimmed = line.trim();
-        if trimmed.is_empty() && self.has_non_repl_declarative_panel() {
+        if trimmed.is_empty() && self.should_swallow_empty_repl_enter() {
             return true;
         }
         let first = trimmed.split_whitespace().next().unwrap_or("");
@@ -251,6 +251,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.escape_active_sketch3d_repl_tool();
         }
         false
+    }
+
+    fn should_swallow_empty_repl_enter(&self) -> bool {
+        if !self.has_non_repl_declarative_panel() {
+            return false;
+        }
+        let is_multi_point_repl = self.workspace.repl().active_tool().is_some_and(|t| {
+            matches!(
+                t.command_id(),
+                "Sketch3D.Spline" | "Sketch3D.ControlPointSpline" | "Sketch3D.Circle"
+            )
+        });
+        !is_multi_point_repl
     }
 
     pub(super) fn promote_active_sketch3d_tool(&mut self, err_msg: &str) -> bool {
@@ -309,16 +322,6 @@ pub(super) struct SelectorSlot {
     pub(super) min_count: usize,
     pub(super) max_count: Option<usize>,
     pub(super) selected_count: usize,
-}
-
-impl SelectorSlot {
-    pub(super) fn has_room(&self) -> bool {
-        self.max_count.is_none_or(|m| self.selected_count < m)
-    }
-
-    pub(super) fn is_unsatisfied(&self) -> bool {
-        self.selected_count < self.min_count
-    }
 }
 
 pub(super) fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
