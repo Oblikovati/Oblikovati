@@ -324,18 +324,29 @@ fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
     assert!((updated.joint.origin_one_x_offset - 2.5).abs() < 1e-9);
     assert!((updated.joint.origin_one_y_offset + 1.5).abs() < 1e-9);
 
-    let drive_json = format!(
-        r#"{{"joint":{},"settings":{{"variable":"linear","start":0.0,"end":-12.0,"step":2.0,"repetitionCount":1,"repetitionStartEndStart":false,"collisionDetection":true}}}}"#,
-        joint_res.joint.id
-    );
+    let drive_request = |collision: bool| {
+        format!(
+            r#"{{"joint":{},"settings":{{"variable":"linear","start":0.0,"end":-12.0,"step":2.0,"repetitionCount":1,"repetitionStartEndStart":false,"collisionDetection":{collision}}}}}"#,
+            joint_res.joint.id
+        )
+    };
+    let refused = AssemblyCommandSlice::dispatch_wire(
+        &mut doc,
+        METHOD_ASSEMBLY_DRIVE_PREVIEW,
+        &drive_request(true),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(refused.contains("collisionDetection"), "{refused}");
+    let drive_json = drive_request(false);
     let drive: DriveResult = serde_json::from_str(
         &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_DRIVE_PREVIEW, &drive_json)
             .unwrap(),
     )
     .unwrap();
-    assert!(drive.stopped_by_collision);
-    assert_eq!(drive.stopped_at_step, 5);
+    assert!(!drive.stopped_by_collision);
     let frames = drive.frames.unwrap();
+    assert_eq!(frames.len(), 7);
     assert_ne!(
         frames[0].placements.as_ref().unwrap()[1].transform.cells[3],
         frames[1].placements.as_ref().unwrap()[1].transform.cells[3]

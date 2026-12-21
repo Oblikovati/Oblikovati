@@ -14,7 +14,6 @@ use oblikovati_api::{types::Matrix, wire::*};
 use oblikovati_foundation::DomainError;
 
 const MAX_DRIVE_STEPS: usize = 2048;
-const DRIVE_COLLISION_CLEARANCE_SQ: f64 = 1.0e-6;
 
 /// Dispatch read-only drive preview queries.
 pub(super) fn try_dispatch_query(
@@ -236,13 +235,26 @@ fn apply_joint_origin(j: &mut JointInfo, args: &SetJointOriginArgs, mode: &str) 
 
 fn handle_drive_preview(doc: &AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: DriveJointArgs = decode_json(METHOD_ASSEMBLY_DRIVE_PREVIEW, json)?;
+    refuse_collision_detection(&args.settings)?;
     let joint = find_joint(doc, args.joint)?;
     let variable = resolve_drive_variable(&joint.type_, &args.settings.variable, args.joint)?;
     let values = sample_drive_values(&args.settings)?;
     let base = snapshot_placements(doc)?;
     let driven_occ = pick_driven_occurrence(doc, joint);
-    let result = evaluate_drive_frames(&values, &base, driven_occ, variable, &args.settings);
+    let result = evaluate_drive_frames(&values, &base, driven_occ, variable);
     encode_json(&result)
+}
+
+/// Collision needs evaluated bodies, and the document holds only placements. Coincident origins
+/// are not a collision, and separate origins do not prove clearance.
+fn refuse_collision_detection(settings: &DriveSettingsDTO) -> Result<(), DomainError> {
+    if !settings.collision_detection {
+        return Ok(());
+    }
+    Err(wire_err(
+        METHOD_ASSEMBLY_DRIVE_PREVIEW,
+        "collisionDetection false, got true: drive preview has no evaluated bodies to test",
+    ))
 }
 
 fn resolve_drive_variable(
@@ -300,41 +312,19 @@ fn evaluate_drive_frames(
     base: &[DrivePlacement],
     driven_occ: u64,
     variable: &str,
-    settings: &DriveSettingsDTO,
 ) -> DriveResult {
-    let mut frames = Vec::with_capacity(values.len());
-    for (idx, &value) in values.iter().enumerate() {
-        let (frame, collided) = build_drive_frame(base, driven_occ, variable, idx, value);
-        frames.push(frame);
-        if collided && settings.collision_detection {
-            return build_drive_result(frames, true, idx as i64);
-        }
-    }
-    build_drive_result(frames, false, 0)
-}
-
-fn build_drive_frame(
-    base: &[DrivePlacement],
-    driven_occ: u64,
-    variable: &str,
-    idx: usize,
-    value: f64,
-) -> (DriveFrame, bool) {
-    let placements = step_placements(base, driven_occ, variable, value);
-    let collided = idx > 0 && has_driven_collision(&placements, driven_occ);
-    let frame = DriveFrame {
-        value,
-        placements: Some(placements),
-        collided,
-    };
-    (frame, collided)
-}
-
-fn build_drive_result(frames: Vec<DriveFrame>, stopped: bool, step: i64) -> DriveResult {
+    let frames = values
+        .iter()
+        .map(|&value| DriveFrame {
+            value,
+            placements: Some(step_placements(base, driven_occ, variable, value)),
+            collided: false,
+        })
+        .collect();
     DriveResult {
         frames: Some(frames),
-        stopped_by_collision: stopped,
-        stopped_at_step: step,
+        stopped_by_collision: false,
+        stopped_at_step: 0,
     }
 }
 
@@ -372,26 +362,6 @@ fn drive_delta_mat4(variable: &str, value: f64) -> [f64; 16] {
     [
         c, -s, 0.0, 0.0, s, c, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
     ]
-}
-
-fn has_driven_collision(placements: &[DrivePlacement], driven_occ: u64) -> bool {
-    let Some(driven) = placements.iter().find(|p| p.occurrence == driven_occ) else {
-        return false;
-    };
-    let dc = [
-        driven.transform.cells[3],
-        driven.transform.cells[7],
-        driven.transform.cells[11],
-    ];
-    placements
-        .iter()
-        .filter(|p| p.occurrence != driven_occ)
-        .any(|other| {
-            let dx = dc[0] - other.transform.cells[3];
-            let dy = dc[1] - other.transform.cells[7];
-            let dz = dc[2] - other.transform.cells[11];
-            dx * dx + dy * dy + dz * dz <= DRIVE_COLLISION_CLEARANCE_SQ
-        })
 }
 
 fn find_joint(doc: &AssemblyDocument, id: u64) -> Result<&JointInfo, DomainError> {

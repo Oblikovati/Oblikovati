@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed domain model, validation, and solver support for assembly constraints.
 pub mod constraint_set;
+pub(crate) mod entity_ref;
 pub mod reference;
 pub mod solver;
 #[cfg(test)]

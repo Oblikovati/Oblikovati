@@ -255,45 +255,49 @@ fn build_stored_constraint_refs(
     c: &super::state::StoredConstraint,
     occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
 ) -> Vec<oblikovati_model::assembly_constraint::AssemblyConstraintRef> {
-    use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
-    let mut refs = vec![
-        AssemblyConstraintRef::OccurrenceOriginPlane {
-            occurrence: stored_occ_name(c.a.occurrence, occurrences),
-            plane: "XY Plane".into(),
-        },
-        AssemblyConstraintRef::OccurrenceOriginPlane {
-            occurrence: stored_occ_name(c.b.occurrence, occurrences),
-            plane: "XY Plane".into(),
-        },
-    ];
-    if let Some(extra) = &c.extra {
-        refs.push(AssemblyConstraintRef::OccurrenceOriginPlane {
-            occurrence: stored_occ_name(extra.occurrence, occurrences),
-            plane: "YZ Plane".into(),
-        });
-    }
-    refs
+    [Some(&c.a), Some(&c.b), c.extra.as_ref()]
+        .into_iter()
+        .flatten()
+        .map(|picked| stored_geom_ref(picked, occurrences))
+        .collect()
 }
 
-fn parse_stored_joint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
+fn stored_geom_ref(
+    picked: &super::state::StoredGeomRef,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> oblikovati_model::assembly_constraint::AssemblyConstraintRef {
+    let owner = (picked.occurrence != 0).then(|| stored_occ_name(picked.occurrence, occurrences));
+    oblikovati_model::assembly_constraint::AssemblyConstraintRef::from_entity(
+        owner.as_deref(),
+        &picked.entity,
+    )
+}
+
+fn parse_stored_joint_kind(
+    raw: &str,
+) -> Option<oblikovati_model::assembly::AssemblyRelationshipKind> {
     use oblikovati_model::assembly::AssemblyRelationshipKind;
-    match raw.to_ascii_lowercase().as_str() {
+    Some(match raw.to_ascii_lowercase().as_str() {
+        "rigid" => AssemblyRelationshipKind::Rigid,
         "rotational" => AssemblyRelationshipKind::Rotational,
         "slider" => AssemblyRelationshipKind::Slider,
         "cylindrical" => AssemblyRelationshipKind::Cylindrical,
         "planar" => AssemblyRelationshipKind::Planar,
         "ball" => AssemblyRelationshipKind::Ball,
-        _ => AssemblyRelationshipKind::Rigid,
-    }
+        _ => return None,
+    })
 }
 
 fn joint_recipe(
     j: &super::state::StoredJoint,
 ) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    let kind = parse_stored_joint_kind(&j.kind);
     oblikovati_model::assembly::AssemblyRelationshipRecipe {
         id: j.id.saturating_add(100_000),
         name: j.name.clone(),
-        kind: parse_stored_joint_kind(&j.kind),
+        // A kind that this version does not know must show as sick, not as a healthy rigid joint.
+        inconsistent: kind.is_none(),
+        kind: kind.unwrap_or(oblikovati_model::assembly::AssemblyRelationshipKind::Rigid),
         offset: j.gap,
         suppressed: j.suppressed,
         joint: Some(oblikovati_model::assembly_joint::AssemblyJointRecipe {
@@ -330,8 +334,12 @@ fn joint_limits_from_stored(
 
 #[cfg(test)]
 mod tests {
-    use super::{attach_recipe, stored_occ_name};
-    use oblikovati_model::assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe};
+    use super::super::state::{StoredConstraint, StoredGeomRef, StoredJoint};
+    use super::{attach_recipe, build_stored_constraint_refs, joint_recipe, stored_occ_name};
+    use oblikovati_model::assembly::{
+        AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
+    };
+    use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
 
     fn occurrence(session_id: u64, name: &str) -> AssemblyOccurrenceRecipe {
         AssemblyOccurrenceRecipe {
@@ -381,5 +389,51 @@ mod tests {
         assert_eq!(stored_occ_name(7, &occurrences), "Plate:1");
         assert_eq!(stored_occ_name(1, &occurrences), "Nut:1");
         assert_eq!(stored_occ_name(9, &occurrences), "Component:9");
+    }
+
+    fn picked(occurrence: u64, entity: &str) -> StoredGeomRef {
+        StoredGeomRef {
+            occurrence,
+            entity: entity.into(),
+        }
+    }
+
+    #[test]
+    fn constraint_references_keep_the_picked_entities() {
+        let constraint = StoredConstraint {
+            a: picked(7, "xz"),
+            b: picked(0, "z axis"),
+            extra: Some(picked(1, "origin")),
+            ..Default::default()
+        };
+        let refs = build_stored_constraint_refs(&constraint, &reordered_occurrences());
+        assert_eq!(
+            refs,
+            vec![
+                AssemblyConstraintRef::OccurrenceOriginPlane {
+                    occurrence: "Plate:1".into(),
+                    plane: "XZ Plane".into(),
+                },
+                AssemblyConstraintRef::AssemblyOriginAxis("Z Axis".into()),
+                AssemblyConstraintRef::OccurrenceOriginCenterPoint {
+                    occurrence: "Nut:1".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn only_an_unknown_joint_kind_is_inconsistent() {
+        let recipe_of = |kind: &str| {
+            joint_recipe(&StoredJoint {
+                kind: kind.into(),
+                ..Default::default()
+            })
+        };
+        let slider = recipe_of("slider");
+        assert_eq!(slider.kind, AssemblyRelationshipKind::Slider);
+        assert!(!slider.inconsistent);
+        assert!(!recipe_of("Rigid").inconsistent);
+        assert!(recipe_of("gearbox").inconsistent);
     }
 }

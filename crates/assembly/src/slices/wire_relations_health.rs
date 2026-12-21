@@ -5,6 +5,7 @@ use crate::{
     assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe},
     assembly_constraint::{
         AssemblyConstraintRef,
+        entity_ref::resolve_plane_label,
         solver::{detect_relationship_conflict, solve_occurrence_transform_in_assembly},
     },
     document::AssemblyDocument,
@@ -243,83 +244,13 @@ fn wire_constraint_to_recipe(
 
 fn wire_geom_ref(doc: &AssemblyDocument, r: &ConstraintGeomRef) -> AssemblyConstraintRef {
     if r.occurrence == 0 {
-        return map_assembly_entity(&r.entity);
+        return AssemblyConstraintRef::from_entity(None, &r.entity);
     }
     let occ = doc
         .find_occurrence(r.occurrence)
         .map(|o| o.name.clone())
         .unwrap_or_else(|_| format!("Occurrence:{}", r.occurrence));
-    map_occurrence_entity(occ, &r.entity)
-}
-
-fn resolve_plane_label(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "xz" | "xz plane" => "XZ Plane".into(),
-        "yz" | "yz plane" => "YZ Plane".into(),
-        "xy" | "xy plane" | "" => "XY Plane".into(),
-        _ => raw.trim().to_owned(),
-    }
-}
-
-fn map_assembly_entity(raw: &str) -> AssemblyConstraintRef {
-    let lower = raw.trim().to_ascii_lowercase();
-    if let Some(axis) = origin_axis_label(&lower) {
-        return AssemblyConstraintRef::AssemblyOriginAxis(axis);
-    }
-    match lower.as_str() {
-        "center point" | "origin" => AssemblyConstraintRef::AssemblyOriginCenterPoint,
-        _ => AssemblyConstraintRef::AssemblyOriginPlane(resolve_plane_label(raw)),
-    }
-}
-
-fn map_occurrence_entity(occurrence: String, raw: &str) -> AssemblyConstraintRef {
-    let trimmed = raw.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    if let Some(axis) = origin_axis_label(&lower) {
-        return AssemblyConstraintRef::OccurrenceOriginAxis { occurrence, axis };
-    }
-    if matches!(lower.as_str(), "center point" | "origin") {
-        return AssemblyConstraintRef::OccurrenceOriginCenterPoint { occurrence };
-    }
-    if lower.starts_with("face") {
-        return map_occurrence_face(occurrence, trimmed, &lower);
-    }
-    AssemblyConstraintRef::OccurrenceOriginPlane {
-        occurrence,
-        plane: resolve_plane_label(trimmed),
-    }
-}
-
-/// Origin axis label (`"X Axis"`) for a lower-case axis entity name, if it is one.
-fn origin_axis_label(lower: &str) -> Option<String> {
-    match lower {
-        "x" | "x axis" => Some("X Axis".into()),
-        "y" | "y axis" => Some("Y Axis".into()),
-        "z" | "z axis" => Some("Z Axis".into()),
-        _ => None,
-    }
-}
-
-fn map_occurrence_face(occurrence: String, face_id: &str, lower: &str) -> AssemblyConstraintRef {
-    let normal = if lower.contains("-x") {
-        [-1.0, 0.0, 0.0]
-    } else if lower.contains("+x") {
-        [1.0, 0.0, 0.0]
-    } else if lower.contains("-y") {
-        [0.0, -1.0, 0.0]
-    } else if lower.contains("+y") {
-        [0.0, 1.0, 0.0]
-    } else if lower.contains("-z") {
-        [0.0, 0.0, -1.0]
-    } else {
-        [0.0, 0.0, 1.0]
-    };
-    AssemblyConstraintRef::OccurrencePlanarFace {
-        occurrence,
-        face_id: face_id.to_owned(),
-        normal,
-        origin: [0.0, 0.0, 0.0],
-    }
+    AssemblyConstraintRef::from_entity(Some(&occ), &r.entity)
 }
 
 fn apply_constraint_healths(constraints: &mut [AssemblyConstraintInfo], healths: &[(u64, &str)]) {
@@ -329,7 +260,3 @@ fn apply_constraint_healths(constraints: &mut [AssemblyConstraintInfo], healths:
         }
     }
 }
-
-#[cfg(test)]
-#[path = "wire_relations_health_tests.rs"]
-mod tests;
