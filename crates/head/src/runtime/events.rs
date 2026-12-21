@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
-use super::drawing_canvas::drawing_panel_from_shell_action;
-use super::{DesktopRuntime, input_routing};
+use super::{DesktopRuntime, drawing_canvas::drawing_panel_from_shell_action, input_routing};
+use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{RouteDecision, RouterContext, ToolLaunchMode};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{
@@ -103,7 +103,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match event {
             DeclarativeGuiEvent::ExecuteCommand(id) => self.run_command_or_status(id),
-            DeclarativeGuiEvent::SubmitCommandLine(line) => self.submit_repl_line(line),
+            DeclarativeGuiEvent::SubmitCommandLine(line) => drop(self.submit_repl_line(line)),
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
             DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
             DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
@@ -219,13 +219,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
-    fn submit_repl_line(&mut self, line: &str) {
+    pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
         if self.prepare_sketch3d_repl_line(line) {
-            return;
+            return CommandLineResult::default();
         }
         let res = self.workspace.submit_command_line(line);
         if self.promote_active_sketch3d_tool(&res.error) {
-            return;
+            return res;
         }
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
@@ -236,6 +236,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
+        res
     }
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {

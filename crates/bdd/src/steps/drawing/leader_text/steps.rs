@@ -127,7 +127,11 @@ fn given_user_enters_accepts_and_ends(world: &mut BddWorld, text: String) {
     world.type_text(&text).expect("type leader note text");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    world.tap_key("Escape").expect("end Leader Text command");
+    crate::steps::drawing::canvas_coords::dismiss_widget_with_escape(
+        world,
+        "status bar",
+        "Select a location",
+    );
     assert_widget_absent(world, "Select a location");
     refresh_drawing_state(world);
 }

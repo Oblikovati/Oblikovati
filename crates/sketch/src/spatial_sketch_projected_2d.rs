@@ -23,6 +23,28 @@ pub struct SpatialSketchCircle {
 }
 
 impl SpatialSketchCircle {
+    /// Construct a validated 3D sketch circle from center, plane normal, and radius.
+    pub(crate) fn from_center_normal_radius(
+        id: SketchEntityId,
+        center: [f64; 3],
+        normal: [f64; 3],
+        radius: f64,
+        construction: bool,
+    ) -> Result<Self, String> {
+        let unit_normal = normalize3(normal)
+            .ok_or_else(|| format!("spatial circle {id:?}: normal {normal:?} must be nonzero"))?;
+        let circle = Self {
+            id,
+            center,
+            normal: unit_normal,
+            x_axis: orthogonal_axis(unit_normal),
+            radius,
+            construction,
+        };
+        circle.validate()?;
+        Ok(circle)
+    }
+
     /// Validate identity, finite frame vectors, and positive finite radius.
     pub fn validate(&self) -> Result<(), String> {
         if self.id.0 == 0 {

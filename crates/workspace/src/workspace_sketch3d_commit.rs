@@ -7,8 +7,8 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_LINE,
-        SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
+        SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CIRCLE, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
+        SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
     },
     wire::{AddSketch3DEntityArgs, METHOD_SKETCH3_D_ADD_ENTITY},
 };
@@ -81,12 +81,13 @@ pub(crate) fn commit_sketch3d_repl_tool(
     let label = format!("Create {}", spec.title);
     if command_id == "Sketch3D.Circle" {
         let radius = parse_repl_radius(command_id, values)?;
-        commit_circle3d_repl(state, doc_id, &label, points[0], radius)?;
+        let axis = points.get(1).map(|n| n.to_vec());
+        commit_circle3d_repl(state, doc_id, &label, points[0], axis, radius)?;
         return Ok(format!("Committed {}", spec.title));
     }
     let entity_kind = entity_kind_for_sketch3d_command(command_id)?;
     let _ = commit_sketch3d_batch(state, doc_id, &label, false, |sid| {
-        encode_entity_cmd(sid, entity_kind, points, None)
+        encode_entity_cmd(sid, entity_kind, points, None, String::new())
     })?;
     Ok(format!("Committed {}", spec.title))
 }
@@ -96,21 +97,13 @@ fn commit_circle3d_repl(
     doc_id: DocumentId,
     label: &str,
     center: [f64; 3],
+    axis: Option<Vec<f64>>,
     radius: f64,
 ) -> Result<(), WorkspaceError> {
-    let [cx, cy, cz] = center;
-    let (p_pos, p_neg) = ([cx + radius, cy, cz], [cx - radius, cy, cz]);
-    let axis = Some(vec![0.0, 0.0, 1.0]);
-    let kind = SKETCH3_D_ENTITY_ARC.0.as_ref();
+    let kind = SKETCH3_D_ENTITY_CIRCLE.0.as_ref();
+    let radius_expr = format!("{radius} cm");
     let _ = commit_sketch3d_batch(state, doc_id, label, false, |sid| {
-        let mut cmds = encode_entity_cmd(sid, kind, vec![center, p_pos, p_neg], axis.clone())?;
-        cmds.extend(encode_entity_cmd(
-            sid,
-            kind,
-            vec![center, p_neg, p_pos],
-            axis,
-        )?);
-        Ok(cmds)
+        encode_entity_cmd(sid, kind, vec![center], axis, radius_expr)
     })?;
     Ok(())
 }
@@ -120,11 +113,13 @@ fn encode_entity_cmd(
     entity_kind: &str,
     points: Vec<[f64; 3]>,
     axis: Option<Vec<f64>>,
+    radius: String,
 ) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError> {
     let args = AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: entity_kind.into(),
         points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
+        radius,
         axis,
         ..Default::default()
     };
