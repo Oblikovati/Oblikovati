@@ -70,7 +70,7 @@ pub(crate) fn body_key_in_evaluated(
         .map_err(|e| wire_err(field, e))
 }
 
-/// Resolve a panel body selector (`"body:<id>"`, 0-based index, or hex/base64 reference key).
+/// Resolve a panel body selector (`"body:<id>"`, `"body/<idx>"`, 0-based index, or hex/base64 key).
 pub(crate) fn resolve_body_selector(
     evaluated: &EvaluatedPart,
     raw: &str,
@@ -85,6 +85,12 @@ pub(crate) fn resolve_body_selector(
             .body_reference_key(crate::feature::FeatureId(id))
             .map_err(|e| wire_err(field, format!("existing body for {trimmed:?} ({e})")));
     }
+    if let Some(rest) = trimmed.strip_prefix("body/") {
+        let idx = rest
+            .parse::<i64>()
+            .map_err(|_| wire_err(field, format!("body/<index>, got {trimmed:?}")))?;
+        return body_key_in_evaluated(evaluated, idx, field);
+    }
     if let Ok(idx) = trimmed.parse::<i64>() {
         return body_key_in_evaluated(evaluated, idx, field);
     }
@@ -93,13 +99,29 @@ pub(crate) fn resolve_body_selector(
 
 /// Format a `WorkPlaneReference` as a canonical selector token accepted by `plane_ref`.
 pub(crate) fn format_plane_ref(r: &WorkPlaneReference) -> String {
+    use crate::kernel::body_queries::hex_key;
     match r {
         WorkPlaneReference::Origin(WorkPlaneOrigin::XY) => WORK_REF_XY_PLANE.into(),
         WorkPlaneReference::Origin(WorkPlaneOrigin::XZ) => WORK_REF_XZ_PLANE.into(),
         WorkPlaneReference::Origin(WorkPlaneOrigin::YZ) => WORK_REF_YZ_PLANE.into(),
         WorkPlaneReference::Feature(id) => format!("plane/{}", id.0),
-        WorkPlaneReference::Face(f) | WorkPlaneReference::GoPrismFace(f) => format!("{f:?}"),
+        WorkPlaneReference::Face(f) => format!("face:{}", hex_key(f.key())),
+        WorkPlaneReference::GoPrismFace(f) => format!("go-prism-face:{}", hex_key(f.key())),
     }
+}
+
+/// Reject a non-null unsupported choice control in `args` with an explicit diagnostic.
+pub(crate) fn reject_unsupported_choice(
+    args: &Value,
+    subject: &str,
+    key: &str,
+    expected: &str,
+) -> Result<(), DomainError> {
+    let Some(val) = args.get(key).filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    let msg = format!("{expected}; {key} {val} is not editable");
+    Err(wire_err(subject, msg))
 }
 
 /// Format a `WorkAxisReference` as a canonical selector token accepted by `axis_ref`.
@@ -281,6 +303,17 @@ pub(crate) fn resolve_open_or_closed_profile(
         .into_iter()
         .nth(idx)
         .ok_or_else(|| wire_err("profileIndex", "closed region or open sketch chain"))
+}
+
+pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {
+    let Some(slice) = raw else {
+        return Ok(default);
+    };
+    let arr = <[f64; 3]>::try_from(slice).map_err(|_| wire_err("vec3", "3 finite f64 values"))?;
+    if arr.iter().any(|v| !v.is_finite()) {
+        return Err(wire_err("vec3", "finite coordinates"));
+    }
+    Ok(arr)
 }
 
 #[cfg(test)]

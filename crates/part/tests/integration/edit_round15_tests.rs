@@ -259,7 +259,10 @@ fn hole_edit_switches_between_to_surface_through_all_and_distance() {
     let s = Some(vec![sc(0, "0.8")]);
     let thru = Some(json!({ "termination": "ThroughAll" }));
     assert!(dispatch_edit(&mut doc, &mut eval, fid, s.clone(), thru).is_ok());
-    let surf = Some(json!({ "termination": "ToSurface" }));
+    let surf = Some(json!({
+        "termination": "ToSurface",
+        "termination_surface": "origin/plane/xy"
+    }));
     assert!(dispatch_edit(&mut doc, &mut eval, fid, s, surf).is_ok());
     let sd = Some(vec![sc(0, "0.8"), sc(1, "2.5")]);
     let dist = Some(json!({ "termination": "Distance" }));

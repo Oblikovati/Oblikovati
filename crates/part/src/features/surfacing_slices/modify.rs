@@ -359,16 +359,23 @@ const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
+fn stitch_surface_tokens(s: &crate::feature::stitch::StitchDefinition) -> Vec<String> {
+    s.surfaces()
+        .iter()
+        .enumerate()
+        .map(|(i, raw)| {
+            s.surface_sources().get(i).map_or_else(
+                || crate::kernel::body_queries::hex_key(raw),
+                |src| format!("body:{}", src.0),
+            )
+        })
+        .collect()
+}
+
 fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
     let val = stitch_scalars(def, p).first().map_or(0.01, |s| s.value);
     let (keys, maintain) = match def {
-        PartFeatureDefinition::Stitch(s) => (
-            s.surfaces()
-                .iter()
-                .map(|raw| crate::kernel::body_queries::hex_key(raw))
-                .collect(),
-            s.maintain_as_surface(),
-        ),
+        PartFeatureDefinition::Stitch(s) => (stitch_surface_tokens(s), s.maintain_as_surface()),
         _ => (Vec::new(), true),
     };
     panel_map([

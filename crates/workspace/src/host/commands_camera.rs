@@ -24,7 +24,7 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_command_core::{CATALOG_WIRE_METHODS, REPL_WIRE_METHOD};
+use oblikovati_command_core::CATALOG_WIRE_METHODS;
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::DocumentFiles;
 
@@ -123,14 +123,14 @@ fn ui_search(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ws.catalog().search(&args))
 }
 
-fn command_line_submit<F: DocumentFiles>(
+pub(super) fn command_line_submit<F: DocumentFiles>(
     ws: &mut Workspace<F>,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: SubmitCommandLineArgs = decode_wire_arguments(METHOD_COMMAND_LINE_SUBMIT, request)?;
-    let line = args.line.as_str();
-    let result = ws.submit_command_line(line);
-    encode_wire_reply(&result)
+    let line = args.line;
+    let reply = ws.submit_command_line(&line);
+    encode_wire_reply(&reply)
 }
 
 fn try_view(

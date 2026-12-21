@@ -136,7 +136,8 @@ fn direct_edit_preserves_scale_fallback_on_switch_and_rejects_bad_scale() {
     let (mut doc, mut eval, fid) = direct_edit_move_doc();
     let s0 = Some(vec![sc(0, "0.0")]);
     let to_scale = Some(json!({ "mode": "Scale" }));
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0.clone(), to_scale).is_ok());
+    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0.clone(), to_scale.clone()).is_err());
+    assert!(dispatch_edit(&mut doc, &mut eval, fid, None, to_scale).is_ok());
     let PartFeatureDefinition::DirectEdit(de) = doc.features().get(fid).unwrap().definition()
     else {
         panic!("expected DirectEdit");

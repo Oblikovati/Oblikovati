@@ -16,6 +16,9 @@ use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_gui::Sketch3DPanelKind;
 use std::collections::BTreeMap;
 
+// tol:numerical — minimum Euclidean norm for non-degenerate 3D direction vectors.
+const VEC3_NORM_TOL: f64 = 1e-12;
+
 pub(super) struct Sketch3DPicks<'a> {
     pub(super) all: &'a [([f64; 3], String)],
     pub(super) by_selector: &'a BTreeMap<String, Vec<([f64; 3], String)>>,
@@ -317,7 +320,7 @@ fn parse_vec3_csv(raw: &str) -> Option<[f64; 3]> {
         return None;
     };
     let len = (x * x + y * y + z * z).sqrt();
-    (x.is_finite() && y.is_finite() && z.is_finite() && len > 1e-12).then_some([*x, *y, *z])
+    (x.is_finite() && y.is_finite() && z.is_finite() && len > VEC3_NORM_TOL).then_some([*x, *y, *z])
 }
 
 fn is_point_only_ref(raw: &str) -> bool {
@@ -358,22 +361,17 @@ fn build_project_surface_requests(
     let curve_ids =
         picked_entity_ids(picks.for_selector("curves"), "Project to Surface curves", 1)?;
     let mode = projection_mode_str(spec);
-    let direction = if mode == "alongVector" {
-        direction_from_picks(picks, "Project to Surface")?
-    } else {
-        (None, None)
+    let dir = match mode {
+        "alongVector" => direction_from_picks(picks, "Project to Surface")?,
+        _ => (None, None),
     };
     let mut out = Vec::with_capacity(curve_ids.len() * faces.len());
-    for source_entity_id in curve_ids {
-        for face in &faces {
-            out.push(project_surface_request(
-                sid,
-                face,
-                source_entity_id,
-                mode,
-                &direction,
-            ));
-        }
+    for id in curve_ids {
+        out.extend(
+            faces
+                .iter()
+                .map(|f| project_surface_request(sid, f, id, mode, &dir)),
+        );
     }
     Ok(out)
 }

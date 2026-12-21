@@ -215,8 +215,7 @@ fn apply_edit(
     };
     let mut recipe = d.recipe().clone();
     let args = req.args.0.as_ref();
-    let has_panel = args
-        .is_some_and(|v| json_bool(v, "panelEdit").unwrap_or(false) || v.get("output").is_some());
+    let has_panel = args.is_some_and(|v| json_bool(v, "panelEdit").unwrap_or(false));
     let mutated = apply_loft_args(&mut recipe, args)?
         | apply_loft_scalars(&mut recipe, req, args, has_panel)?;
     if !mutated && !has_panel {

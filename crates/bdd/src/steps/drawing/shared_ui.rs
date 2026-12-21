@@ -2,43 +2,47 @@
 //! Shared cross-area UI and dialog Cucumber steps used by Drawing BDD scenarios (#4301).
 
 use crate::{
+    a11y::A11yNode,
     steps::drawing::{
-        canvas_coords::retry_with_state,
+        canvas_coords::dismiss_widget_with_escape,
         helpers::{click_widget_live, wait_for_widget},
-        state_polling::poll_state_until,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use std::time::Duration;
 
 #[given("the MCAD Software uses an isolated application settings profile")]
 fn given_isolated_settings_profile(world: &mut BddWorld) {
     world.require_fresh_profile();
 }
 
-fn active_status_prompt(world: &BddWorld) -> Option<String> {
-    world
-        .query_widgets()
-        .ok()?
-        .into_iter()
+/// Return the active non-`"Ready"` status-bar prompt text from `nodes`, if any.
+pub(crate) fn active_status_prompt_from_nodes(nodes: &[A11yNode]) -> Option<String> {
+    nodes
+        .iter()
         .find(|n| n.role == "status bar" && !n.name.is_empty() && n.name != "Ready")
-        .map(|n| n.name)
+        .map(|n| n.name.clone())
+}
+
+/// Return the topmost open dialog/window name or active status prompt to dismiss with `Escape`.
+pub(crate) fn escape_dismiss_target_from_nodes(nodes: &[A11yNode]) -> Option<String> {
+    if let Some(dialog) = nodes
+        .iter()
+        .rfind(|n| matches!(n.role.as_str(), "dialog" | "window") && !n.name.is_empty())
+    {
+        return Some(dialog.name.clone());
+    }
+    active_status_prompt_from_nodes(nodes)
 }
 
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
-    let Some(prompt) = active_status_prompt(world) else {
-        world.tap_key("Escape").expect("press Escape via OS input");
+    let nodes = world.query_widgets().unwrap_or_default();
+    if let Some(target) = escape_dismiss_target_from_nodes(&nodes) {
+        dismiss_widget_with_escape(world, &target);
         return;
-    };
-    let wait = Duration::from_millis(1500);
-    retry_with_state(
-        world,
-        4,
-        |w| w.tap_key("Escape").expect("press Escape via OS input"),
-        |w| poll_state_until(w, wait, |w| w.find_widget(&prompt).is_err(), |ok| *ok),
-    );
+    }
+    world.tap_key("Escape").expect("press Escape via OS input");
 }
 
 #[when("I click OK")]

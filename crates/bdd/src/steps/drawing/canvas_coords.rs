@@ -8,7 +8,7 @@ use super::{
     },
     state_polling::poll_state_until,
 };
-use crate::world::BddWorld;
+use crate::{a11y::A11yNode, world::BddWorld};
 use std::time::{Duration, Instant};
 
 const SHEET_MARGIN_PX: f32 = 12.0;
@@ -191,15 +191,22 @@ fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) 
     None
 }
 
-/// Return up to 25 `role:name` summaries of currently visible accessible widgets for diagnostics.
-pub(crate) fn visible_widget_summary(world: &BddWorld) -> Vec<String> {
-    world
-        .query_widgets()
-        .unwrap_or_default()
-        .into_iter()
+/// Format up to 25 `role:name` summaries of accessible widgets for diagnostics.
+pub(crate) fn format_widget_summary(nodes: &[A11yNode]) -> String {
+    nodes
+        .iter()
         .take(25)
         .map(|n| format!("{}:{}", n.role, n.name))
-        .collect()
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Return up to 25 `role:name` summaries of currently visible accessible widgets for diagnostics.
+pub(crate) fn visible_widget_summary(world: &BddWorld) -> String {
+    match world.query_widgets() {
+        Ok(nodes) => format_widget_summary(&nodes),
+        Err(err) => format!("<query_widgets error: {err}>"),
+    }
 }
 
 /// Click `button` up to 4 times until `dialog` disappears from the accessibility tree (#4301).
@@ -211,9 +218,32 @@ pub(crate) fn dismiss_dialog_with_button(world: &mut BddWorld, dialog: &str, but
     retry_with_state(
         world,
         4,
-        |w| click_dialog_button_live(w, button),
+        |w| {
+            if w.find_widget(dialog).is_ok() {
+                click_dialog_button_live(w, button);
+            }
+        },
         |w| poll_state_until(w, CLICK_SETTLE_WINDOW, is_absent, |ok| *ok),
     )
+}
+
+/// Poll until `widget` disappears, retrying `Escape` when macOS drops a keystroke (#4301).
+pub(crate) fn dismiss_widget_with_escape(world: &mut BddWorld, widget: &str) {
+    let is_absent = |w: &BddWorld| w.find_widget(widget).is_err();
+    if poll_state_until(world, POLL_INTERVAL, is_absent, |ok| *ok) {
+        return;
+    }
+    let dismissed = retry_with_state(
+        world,
+        4,
+        |w| w.tap_key("Escape").expect("press Escape via OS input"),
+        |w| poll_state_until(w, CLICK_SETTLE_WINDOW, is_absent, |ok| *ok),
+    );
+    assert!(
+        dismissed,
+        "expected accessible widget {widget:?} to disappear after Escape; visible widgets: {}",
+        visible_widget_summary(world)
+    );
 }
 
 /// Focus `"File name"`, type `path`, wait for `"Open"` to enable, and confirm until `dialog` closes (#4301).
@@ -226,7 +256,7 @@ pub(crate) fn select_file_in_open_dialog(world: &mut BddWorld, dialog: &str, pat
     let closed = dismiss_dialog_with_button(world, dialog, "Open");
     assert!(
         closed,
-        "confirming \"Open\" in {dialog:?} for {path:?} never closed it; visible widgets: {:?}",
+        "confirming \"Open\" in {dialog:?} for {path:?} never closed it; visible widgets: {}",
         visible_widget_summary(world)
     );
 }
