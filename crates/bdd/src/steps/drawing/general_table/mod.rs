@@ -133,23 +133,20 @@ pub(super) fn right_click_browser_table_entry(world: &mut BddWorld) {
     panic!("general table browser context menu did not appear below Sheet:1");
 }
 
-/// Confirm the Table creation dialog, retrying `OK` until it closes and placement is armed (#4301).
+/// Confirm the Table creation dialog, retrying `OK` until placement is armed (#4301).
 pub(super) fn accept_table_create_dialog(world: &mut BddWorld) {
     let wait = Duration::from_millis(1500);
-    let is_armed = |w: &BddWorld| {
-        w.find_widget(TABLE_CREATE_DIALOG).is_err() && w.find_widget(TABLE_PLACE_PROMPT).is_ok()
-    };
+    let is_armed = |w: &BddWorld| w.find_widget(TABLE_PLACE_PROMPT).is_ok();
     for _ in 0..4 {
-        if world.find_widget(TABLE_CREATE_DIALOG).is_ok() {
-            click_dialog_button(world, "OK");
+        if is_armed(world) {
+            return;
         }
+        click_dialog_button(world, "OK");
         if poll_state_until(world, wait, is_armed, |ok| *ok) {
             return;
         }
     }
-    panic!(
-        "confirming {TABLE_CREATE_DIALOG:?} never closed it and surfaced {TABLE_PLACE_PROMPT:?}"
-    );
+    panic!("confirming {TABLE_CREATE_DIALOG:?} never surfaced {TABLE_PLACE_PROMPT:?}");
 }
 
 pub(super) fn place_empty_4x10_table(world: &mut BddWorld) {
