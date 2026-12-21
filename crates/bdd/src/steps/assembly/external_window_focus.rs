@@ -65,6 +65,7 @@ fn run_probe(program: &str, args: &[&str]) -> Result<String, String> {
 }
 
 /// Parse `_NET_ACTIVE_WINDOW(WINDOW): window id # 0x1a00007` into a non-null window id.
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn parse_active_window_id(out: &str) -> Result<String, String> {
     let id = out.split_whitespace().last().unwrap_or_default();
     let value = id
@@ -80,6 +81,7 @@ pub(crate) fn parse_active_window_id(out: &str) -> Result<String, String> {
 }
 
 /// Parse `WM_NAME(STRING) = "Files"` into its non-empty quoted title.
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn parse_wm_name(out: &str) -> Result<String, String> {
     let title = out
         .split_once('=')
