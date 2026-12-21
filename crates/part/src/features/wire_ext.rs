@@ -15,12 +15,9 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BodyInfo, BodyListResult, BodyTopology, BrepCreateFromDefinitionArgs, BrepHandleArgs,
-    BrepListResult, CreatePrimitiveArgs, ListWorkSurfacesResult, METHOD_BODY_LIST,
-    METHOD_BREP_CREATE_FROM_DEFINITION, METHOD_BREP_CREATE_PRIMITIVE, METHOD_BREP_DELETE,
-    METHOD_BREP_DESCRIBE, METHOD_BREP_LIST, METHOD_MODEL_REFERENCE_KEYS,
-    METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST, ReferenceKeysResult, TopologyRef,
-    WorkSurfaceInfo,
+    BodyInfo, BodyListResult, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST,
+    METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
+    ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
     featureargs::{
         KIND_NON_PARAMETRIC_BASE_FEATURE, KIND_STITCH, NonParametricBaseFeature, Stitch,
     },
@@ -28,6 +25,8 @@ use oblikovati_api::wire::{
 use oblikovati_foundation::DomainError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+mod brep_ops;
 
 /// Dispatch extended Part B-Rep, body, surface, reference-key, and cut-edge wire methods.
 pub(crate) fn dispatch_extended(
@@ -59,7 +58,7 @@ fn try_dispatch_extended_groups(
             crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
         })
         .or_else(|| crate::features::wire_threads_model::try_dispatch_threads(method, json))
-        .or_else(|| try_dispatch_brep(eval, method, json))
+        .or_else(|| brep_ops::try_dispatch_brep(doc, eval, method, json))
 }
 
 fn try_dispatch_surfacing_family(
@@ -140,74 +139,6 @@ fn build_stitch_recipe(
         show_edge_conditions: false,
         show_near_tangent: false,
     })
-}
-
-fn try_dispatch_brep(
-    eval: &mut PartEvaluationService,
-    method: &str,
-    json: &str,
-) -> Option<Result<String, DomainError>> {
-    Some(match method {
-        METHOD_BREP_LIST => handle_brep_list(eval),
-        METHOD_BREP_CREATE_PRIMITIVE => handle_brep_primitive(eval, json),
-        METHOD_BREP_CREATE_FROM_DEFINITION => handle_brep_from_def(eval, json),
-        METHOD_BREP_DESCRIBE => handle_brep_describe(eval, json),
-        METHOD_BREP_DELETE => handle_brep_delete(eval, method, json),
-        _ => return None,
-    })
-}
-
-fn handle_brep_list(eval: &PartEvaluationService) -> Result<String, DomainError> {
-    let handles = eval.transient_brep().list_handles();
-    encode_json(&BrepListResult {
-        handles: (!handles.is_empty()).then_some(handles),
-    })
-}
-
-fn handle_brep_primitive(
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: CreatePrimitiveArgs = decode_json(METHOD_BREP_CREATE_PRIMITIVE, json)?;
-    let res = eval
-        .transient_brep_mut()
-        .create_primitive(&args)
-        .map_err(|e| wire_err(METHOD_BREP_CREATE_PRIMITIVE, e))?;
-    encode_json(&res)
-}
-
-fn handle_brep_describe(eval: &PartEvaluationService, json: &str) -> Result<String, DomainError> {
-    let args: BrepHandleArgs = decode_json(METHOD_BREP_DESCRIBE, json)?;
-    let res = eval
-        .transient_brep()
-        .describe(args.handle)
-        .map_err(|e| wire_err(METHOD_BREP_DESCRIBE, e))?;
-    encode_json(&res)
-}
-
-fn handle_brep_delete(
-    eval: &mut PartEvaluationService,
-    method: &str,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: BrepHandleArgs = decode_json(method, json)?;
-    eval.transient_brep_mut()
-        .delete(args.handle)
-        .map_err(|e| wire_err(method, e))?;
-    encode_json(&oblikovati_api::wire::OKResult { ok: true })
-}
-
-fn handle_brep_from_def(
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: BrepCreateFromDefinitionArgs = decode_json(METHOD_BREP_CREATE_FROM_DEFINITION, json)?;
-    let model = BrepBodyModel::from(&args.definition);
-    let res = eval
-        .transient_brep_mut()
-        .create_from_model_definition(&model)
-        .map_err(|e| wire_err(METHOD_BREP_CREATE_FROM_DEFINITION, e))?;
-    encode_json(&res)
 }
 
 fn handle_body_list(
@@ -383,8 +314,7 @@ fn resolve_npb_body(
             .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
         return eval
             .transient_brep()
-            .definition_for_handle(handle)
-            .cloned()
+            .model_for_handle(handle)
             .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e));
     }
     let def = input

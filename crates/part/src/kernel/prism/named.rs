@@ -146,7 +146,7 @@ pub use blend::{
     ThreadableFaceInfo, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgb_u8,
     finish_appearance_rgba, preview_sculpt_curves,
 };
-pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody};
+pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody, stitch_shapes};
 pub use face_topology::{PrismFaceTopology, PrismSurfaceKind};
 pub use solid::{
     CertifiedNamedSolidEvaluator, NamedSolid, PartEvalCounts, PartKernelEvaluator,

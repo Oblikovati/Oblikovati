@@ -12,7 +12,6 @@ pub use certified::{
     retain_certified_profile_prisms,
 };
 pub mod named;
-pub(crate) use named::PreservedDerivedBody;
 pub use named::{
     AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
     CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
@@ -30,6 +29,7 @@ pub use named::{
     prepare_full_named_publication, preview_sculpt_curves, retain_certified_named_sketch_prism,
     retain_named_sketch_prism, validate_full_named_snapshot,
 };
+pub(crate) use named::{PreservedDerivedBody, stitch_shapes};
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;

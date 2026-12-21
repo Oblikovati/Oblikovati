@@ -252,13 +252,8 @@ fn verify_transient_brep_and_npb(doc: &mut PartDocument, eval: &mut PartEvaluati
         &BrepHandleArgs { handle: h_sph },
     );
     assert_eq!(del["ok"], true);
-    call_err(
-        doc,
-        eval,
-        METHOD_FEATURES_ADD,
-        &json!({
-            "kind": "nonParametricBaseFeature",
-            "args": { "bodyHandle": h_blk }
-        }),
-    );
+    // The contract accepts a handle "returned by brep.createFromDefinition or any brep.* method".
+    let base = |handle: i64| json!({ "kind": "nonParametricBaseFeature", "args": { "bodyHandle": handle } });
+    call_ok(doc, eval, METHOD_FEATURES_ADD, &base(h_blk));
+    call_err(doc, eval, METHOD_FEATURES_ADD, &base(h_sph));
 }

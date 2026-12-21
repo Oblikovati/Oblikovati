@@ -51,6 +51,7 @@ pub use repair_bodies_diag::{RepairBodyDiagnostic, RepairFaceNormalArrow};
 pub use rigid_motion::RigidMotion;
 pub use ruled_surface::RuledSurfaceArrow;
 pub use sculpt::{SculptPreviewReport, preview_sculpt_curves};
+pub(crate) use stitch::stitch_shapes;
 pub use stitch::{StitchAnalysisReport, StitchFreeEdgeReport, analyze_stitch_surfaces};
 pub use surface_trim::SurfaceTrimRegionPreview;
 pub use thread::ThreadableFaceInfo;
