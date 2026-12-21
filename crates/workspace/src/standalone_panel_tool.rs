@@ -329,10 +329,10 @@ pub(crate) fn insert_selector_create_arg(
 
 pub(crate) fn loft_panel_edit_args(
     command_id: &str,
-    args: oblikovati_api::wire::JsonValue,
+    args: oblikovati_api::json::JsonValue,
     values: &BTreeMap<String, PanelValue>,
     baseline: &BTreeMap<String, PanelValue>,
-) -> oblikovati_api::wire::JsonValue {
+) -> oblikovati_api::json::JsonValue {
     if command_id != "Create.Loft" {
         return args;
     }
@@ -347,5 +347,5 @@ pub(crate) fn loft_panel_edit_args(
     if values.get("placed_position") != baseline.get("placed_position") {
         map.insert("placedDirty".into(), serde_json::Value::Bool(true));
     }
-    oblikovati_api::wire::JsonValue(Some(serde_json::Value::Object(map)))
+    oblikovati_api::json::JsonValue(Some(serde_json::Value::Object(map)))
 }
