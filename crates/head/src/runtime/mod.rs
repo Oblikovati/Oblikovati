@@ -22,11 +22,12 @@ mod express_producer;
 mod gui_documents;
 pub mod input_routing;
 mod key_routing;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub(crate) mod native_automation;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_shell_surfaces;
@@ -103,7 +104,7 @@ impl GuidSource for DesktopGuidSource {
 /// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
 #[derive(Default)]
 struct RuntimeFrameState {
-    last_scene_stamp: Option<(DocumentId, u64)>,
+    last_scene_stamp: Option<(DocumentId, u64, u64)>,
     scene_dirty: bool,
     camera_dirty: bool,
     browser_rows: Vec<BrowserFeatureRow>,
@@ -228,10 +229,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn sync_display_from_workspace(&mut self) -> Result<bool, String> {
         self.sync_camera_from_workspace();
+        let clip_revision = self.workspace.live_clipping().1;
         let stamp = self
             .workspace
             .active_document()
-            .map(|doc| (doc.id(), doc.generation()));
+            .map(|doc| (doc.id(), doc.generation(), clip_revision));
         if stamp == self.frame.last_scene_stamp {
             return Ok(false);
         }

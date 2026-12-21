@@ -49,7 +49,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
-        self.current_scene = self.clip_scene_for_active_section(base_scene);
+        let sectioned = self.clip_scene_for_active_section(base_scene);
+        self.current_scene = self.clip_scene_for_live_planes(sectioned);
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.frame.scene_dirty = true;

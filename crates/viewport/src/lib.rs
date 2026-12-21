@@ -24,8 +24,10 @@ pub use input::{
 };
 pub use keyboard::ViewportPhysicalKey;
 pub use oblikovati_model::viewport_keyboard_keys;
+mod live_clipping;
 mod presentation;
 mod scene_placement;
+pub use live_clipping::clip_scene_with_planes;
 mod section_clip;
 pub use presentation::{PartPresentation, PartPresentationDecline};
 pub use section_clip::{

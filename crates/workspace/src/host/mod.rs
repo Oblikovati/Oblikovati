@@ -7,6 +7,7 @@ mod assembly_drawing;
 mod assembly_drawing_tests;
 mod commands_camera;
 mod documents;
+pub(crate) mod live_clipping;
 mod params_assets;
 mod part_body;
 mod shell_documents;
@@ -133,6 +134,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_shell_methods(&mut methods);
         insert_all(&mut methods, views_selection::METHODS);
         insert_all(&mut methods, studio_lighting::METHODS);
+        insert_all(&mut methods, live_clipping::METHODS);
         methods.into_iter().collect()
     }
 
@@ -234,6 +236,7 @@ fn dispatch_shell_state(
         .or_else(|| shell_views::try_dispatch(ws, method, request))
         .or_else(|| views_selection::try_dispatch(ws, method, request))
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
+        .or_else(|| live_clipping::try_dispatch(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"

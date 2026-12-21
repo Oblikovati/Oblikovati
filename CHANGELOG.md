@@ -4,6 +4,7 @@
 
 ### Added
 
+- `view.setClippingPlanes` and `view.getClippingPlanes` clip the live viewport with up to six planes. The caps are optional, and the document does not change.
 - Added in-place `features.edit` of `nonParametricBaseFeature` with `clientId`, `clientFeatureId`, and `drivingParameters` lineage stored in `.opd`, and `targetBodyKeys` on the `stitch` feature (`Oblikovati.API v0.171.0`) (#4301).
 - Added `brep.stitch` and `brep.splitFaces` (`Oblikovati.API v0.171.0`) to the live host: sew transient or document bodies into one solid or quilt, and split faces along `(u, v)` curves or tool bodies with caller-supplied associative IDs. `nonParametricBaseFeature` now accepts a handle from any `brep.*` method (#4301).
 - Added `56` application shell `METHOD_*` handlers to `WorkspaceHost` (`crates/workspace/src/host/shell_{documents,prefs,ui,views}.rs`) for preferences, ribbon, UI layout, windows, views, and documents, and `11` declarative `ShellPanelKind` panels (`crates/gui/src/declarative/shell_panels.rs`) that open from `DesktopRuntime` (`crates/head/src/runtime/shell_panels.rs`) and `NativeAutomation` (`native_automation.rs`), with OK/Apply applied by `DesktopRuntime`. The application option setters store and report their values; they do not drive the renderer, the UI, or persistence yet, and OK/Apply in the native window only records the committed panel (#4307).

@@ -4,7 +4,7 @@
 mod cap;
 
 use crate::{ViewportScene, ViewportTriangle};
-use cap::build_cap_triangles;
+pub(crate) use cap::build_cap_triangles;
 
 /// Distinct cut-surface appearance for section caps (vivid magenta-rose tone).
 pub const SECTION_CAP_COLOR: [f32; 4] = [0.96, 0.08, 0.58, 1.0];
@@ -26,6 +26,26 @@ pub struct SectionClipPlane {
 }
 
 impl SectionClipPlane {
+    /// Build a plane from a point and any nonzero normal; `None` when no unit normal exists.
+    /// Example: `SectionClipPlane::new([0.0; 3], [0.0, 0.0, 2.0])`.
+    pub fn new(origin: [f64; 3], normal: [f64; 3]) -> Option<Self> {
+        let length = vec_len(normal);
+        let usable = length.is_normal() && origin.iter().all(|c| c.is_finite());
+        if !usable {
+            return None;
+        }
+        let normal = normal.map(|c| c / length);
+        // The axis least aligned with the normal gives the best-conditioned in-plane direction.
+        let smallest = (0..3).min_by(|a, b| normal[*a].abs().total_cmp(&normal[*b].abs()))?;
+        let mut seed = [0.0; 3];
+        seed[smallest] = 1.0;
+        Some(Self {
+            origin,
+            normal,
+            u_axis: normalize(cross(seed, normal)),
+        })
+    }
+
     fn flipped(self) -> Self {
         Self {
             origin: self.origin,
@@ -192,7 +212,7 @@ struct ClipVert {
     norm: Option<[f64; 3]>,
 }
 
-fn split_triangle(
+pub(crate) fn split_triangle(
     tri: ViewportTriangle,
     plane: SectionClipPlane,
 ) -> (Vec<ViewportTriangle>, Vec<ViewportTriangle>) {
@@ -305,10 +325,13 @@ fn normalize(v: [f64; 3]) -> [f64; 3] {
 }
 
 #[cfg(test)]
+pub(crate) use tests::unit_box_scene;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    fn unit_box_scene() -> ViewportScene {
+    pub(crate) fn unit_box_scene() -> ViewportScene {
         let color = [0.7, 0.7, 0.7, 1.0];
         let v = [
             [-1.0_f32, -1.0, -1.0],

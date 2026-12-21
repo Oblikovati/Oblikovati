@@ -3,7 +3,7 @@
 use super::{SECTION_CAP_COLOR, SectionClipPlane, cross, dot, sub, vec_len};
 use crate::ViewportTriangle;
 
-pub(super) fn build_cap_triangles(
+pub(crate) fn build_cap_triangles(
     triangles: &[ViewportTriangle],
     plane: SectionClipPlane,
 ) -> Vec<ViewportTriangle> {

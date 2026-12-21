@@ -45,6 +45,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) shell: ShellHostState,
     pub(crate) session_scalars: WorkspaceSessionScalars,
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
+    pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
     pub(crate) guid_source: Box<dyn GuidSource>,
 }
 
@@ -64,6 +65,7 @@ impl WorkspaceState {
             shell: ShellHostState::default(),
             session_scalars: WorkspaceSessionScalars::default(),
             studio_lighting: Default::default(),
+            live_clipping: Default::default(),
             guid_source: Box::new(SystemGuidSource),
         };
         state.sync_catalog_state();
