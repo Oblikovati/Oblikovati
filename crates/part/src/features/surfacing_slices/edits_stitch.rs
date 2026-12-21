@@ -37,7 +37,7 @@ pub(super) fn stitch_edit(
         | apply_stitch_args(doc, eval, s, edited_id, &mut recipe, req.args.0.as_ref())?;
     if !changed {
         let msg = format!(
-            "scalar or args (tolerance, maintainAsSurface, surfaces), got scalars={:?}, args={:?}",
+            "scalar or args (tolerance, maintainAsSurface, targetBodyKeys), got scalars={:?}, args={:?}",
             req.scalars, req.args.0
         );
         return Err(wire_err("stitch.edit", msg));
@@ -69,15 +69,17 @@ fn apply_stitch_scalar(
 }
 
 fn validate_stitch_args_obj(val: &Value) -> Result<&serde_json::Map<String, Value>, DomainError> {
-    let exp = "non-empty JSON object (tolerance, maintainAsSurface, surfaces)";
+    let exp = "non-empty JSON object (tolerance, maintainAsSurface, targetBodyKeys)";
     let obj = val
         .as_object()
         .filter(|m| !m.is_empty())
         .ok_or_else(|| wire_err("stitch.edit", format!("{exp}, got {val}")))?;
-    if let Some(bad) = obj
-        .keys()
-        .find(|k| !matches!(k.as_str(), "tolerance" | "maintainAsSurface" | "surfaces"))
-    {
+    if let Some(bad) = obj.keys().find(|k| {
+        !matches!(
+            k.as_str(),
+            "tolerance" | "maintainAsSurface" | "surfaces" | "targetBodyKeys"
+        )
+    }) {
         let msg = format!("{exp}, got unknown key {bad:?}");
         return Err(wire_err("stitch.edit", msg));
     }
@@ -114,7 +116,14 @@ fn apply_stitch_args_obj(
     if let Some(f) = obj.get("maintainAsSurface") {
         recipe.maintain_as_surface = parse_stitch_bool(f)?;
     }
-    if let Some(raw) = obj.get("surfaces") {
+    let bodies = match (obj.get("targetBodyKeys"), obj.get("surfaces")) {
+        (Some(keys), Some(surfaces)) => {
+            let msg = format!("targetBodyKeys or surfaces, got both {keys} and {surfaces}");
+            return Err(wire_err("stitch.edit", msg));
+        }
+        (keys, surfaces) => keys.or(surfaces),
+    };
+    if let Some(raw) = bodies {
         recipe.surfaces = parse_stitch_surfaces(doc, eval, current, edited_id, raw)?;
     }
     Ok(())

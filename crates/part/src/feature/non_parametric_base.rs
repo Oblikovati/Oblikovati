@@ -3,7 +3,7 @@
 
 mod brep_model;
 
-use crate::feature::FeatureReadFootprint;
+use crate::feature::{FeatureReadFootprint, FeatureReadKey};
 pub use brep_model::{
     BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepEdgeUseModel, BrepFaceModel, BrepLoopModel,
     BrepLumpModel, BrepShellModel, BrepSurfaceModel, BrepVertexModel, BrepWireModel,
@@ -42,6 +42,15 @@ impl NonParametricBaseOutputType {
         }
     }
 
+    /// Return the scalar code that `features.edit` uses; example: `Solid.scalar_code() == 1.0`.
+    pub const fn scalar_code(self) -> f64 {
+        match self {
+            Self::Surface => 0.0,
+            Self::Solid => 1.0,
+            Self::Composite => 2.0,
+        }
+    }
+
     /// Default output type when omitted on wire, derived from `BrepBodyModel::solid`.
     pub fn default_for_solid(solid: bool) -> Self {
         if solid { Self::Solid } else { Self::Surface }
@@ -55,6 +64,31 @@ pub struct NonParametricBaseRecipe {
     pub version: u32,
     pub definition: BrepBodyModel,
     pub output_type: NonParametricBaseOutputType,
+    /// Absent in recipes written before Oblikovati.API v0.171.0.
+    #[serde(default, skip_serializing_if = "BaseFeatureLineage::is_empty")]
+    pub lineage: BaseFeatureLineage,
+}
+
+/// The add-in component that a base feature came from, and the parameters that drive it.
+///
+/// Example: `BaseFeatureLineage::default().is_empty()`
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BaseFeatureLineage {
+    /// The add-in that owns the feature, for example `org.oblikovati.openvsp`.
+    pub client_id: String,
+    /// The add-in's own identifier of the component; it does not change after creation.
+    pub client_feature_id: String,
+    /// Parameter IDs, not names, so that a renamed parameter still drives the feature.
+    pub driving_parameters: Vec<u64>,
+}
+
+impl BaseFeatureLineage {
+    /// Report whether no add-in and no parameter claims the feature.
+    /// Example: `assert!(BaseFeatureLineage::default().is_empty())`.
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
 }
 
 /// Validated owned definition of a `NonParametricBaseFeature` in part history.
@@ -80,8 +114,20 @@ impl NonParametricBaseDefinition {
             version: 1,
             definition,
             output_type,
+            lineage: BaseFeatureLineage::default(),
         };
         Self::from_recipe(&recipe)
+    }
+
+    /// Attach the add-in lineage; example: `definition.with_lineage(lineage)`.
+    pub fn with_lineage(mut self, lineage: BaseFeatureLineage) -> Self {
+        self.recipe.lineage = lineage;
+        self
+    }
+
+    /// Return the add-in lineage; example: `definition.lineage().client_id`.
+    pub fn lineage(&self) -> &BaseFeatureLineage {
+        &self.recipe.lineage
     }
 
     /// Restore from a persisted `.opd` recipe; example: `NonParametricBaseDefinition::from_recipe(&recipe)?`.
@@ -121,9 +167,11 @@ impl NonParametricBaseDefinition {
         self.recipe.output_type
     }
 
-    /// Non-parametric base features have no upstream sketch or feature reads.
+    /// The driving parameters are the only upstream reads; example: `definition.reads().keys()`.
+    /// A parameter change thus invalidates the feature, and a driving parameter cannot be deleted.
     pub fn reads(&self) -> FeatureReadFootprint {
-        FeatureReadFootprint::default()
+        let parameters = self.recipe.lineage.driving_parameters.iter();
+        FeatureReadFootprint::new(parameters.copied().map(FeatureReadKey::Parameter), false)
     }
 
     /// Resolve the definition for kernel evaluation; example: `definition.resolve()`.

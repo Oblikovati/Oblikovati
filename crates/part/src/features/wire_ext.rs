@@ -5,9 +5,6 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
-        non_parametric_base::{
-            BrepBodyModel, NonParametricBaseDefinition, NonParametricBaseOutputType,
-        },
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
     },
@@ -18,15 +15,16 @@ use oblikovati_api::wire::{
     BodyInfo, BodyListResult, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST,
     METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
     ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
-    featureargs::{
-        KIND_NON_PARAMETRIC_BASE_FEATURE, KIND_STITCH, NonParametricBaseFeature, Stitch,
-    },
+    featureargs::{KIND_STITCH, Stitch},
 };
 use oblikovati_foundation::DomainError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+mod base_feature;
 mod brep_ops;
+
+pub(crate) use base_feature::{edit_base_output, edit_non_parametric, wire_add_non_parametric};
 
 /// Dispatch extended Part B-Rep, body, surface, reference-key, and cut-edge wire methods.
 pub(crate) fn dispatch_extended(
@@ -81,34 +79,6 @@ fn try_dispatch_surfacing_family(
         .or_else(|| crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json))
 }
 
-/// Parse `features.add` for `kind = "nonParametricBaseFeature"`.
-pub(crate) fn wire_add_non_parametric(
-    doc: &PartDocument,
-    eval: &PartEvaluationService,
-    p: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let input: NonParametricBaseFeature = serde_json::from_value(p.clone())
-        .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
-    let body_def = resolve_npb_body(&input, eval)?;
-    let out_opt = (!input.output_type.trim().is_empty()).then_some(input.output_type.as_str());
-    let out_type = parse_output_type(out_opt, body_def.solid)?;
-    let def = NonParametricBaseDefinition::new(body_def, out_type)
-        .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
-    let name = npb_feature_name(doc, input.name);
-    Ok((
-        name,
-        PartFeatureDefinition::NonParametricBase(Box::new(def)),
-    ))
-}
-
-fn npb_feature_name(doc: &PartDocument, raw: String) -> String {
-    if raw.trim().is_empty() {
-        format!("Base{}", doc.features().features().len() + 1)
-    } else {
-        raw
-    }
-}
-
 /// Parse `features.add` for `kind = "stitch"`.
 pub(crate) fn wire_add_stitch(
     doc: &mut PartDocument,
@@ -116,7 +86,7 @@ pub(crate) fn wire_add_stitch(
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let input: Stitch = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_STITCH, e))?;
-    let surfaces = resolve_stitch_surfaces(doc, eval, extract_explicit_stitch_surfaces(p))?;
+    let surfaces = resolve_stitch_surfaces(doc, eval, explicit_stitch_bodies(&input, p)?)?;
     let recipe = build_stitch_recipe(doc, surfaces, &input, p)?;
     let def = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err(KIND_STITCH, e))?;
     let name = format!("Stitch Surface{}", doc.features().features().len() + 1);
@@ -305,45 +275,28 @@ fn to_topo_refs(keys: Vec<Vec<u8>>) -> Vec<TopologyRef> {
         .collect()
 }
 
-fn resolve_npb_body(
-    input: &NonParametricBaseFeature,
-    eval: &PartEvaluationService,
-) -> Result<BrepBodyModel, DomainError> {
-    if input.body_handle > 0 {
-        let handle = i64::try_from(input.body_handle)
-            .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
-        return eval
-            .transient_brep()
-            .model_for_handle(handle)
-            .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e));
+/// Return the bodies that the request names. `targetBodyKeys` is the contract field; `surfaces` is
+/// the older host spelling that saved scripts and the panels still send.
+fn explicit_stitch_bodies(input: &Stitch, p: &Value) -> Result<Option<Vec<String>>, DomainError> {
+    let targets = input.target_body_keys.clone().unwrap_or_default();
+    let surfaces = match p.get("surfaces") {
+        Some(raw) => serde_json::from_value::<Vec<String>>(raw.clone()).map_err(|e| {
+            wire_err(
+                "stitch surfaces",
+                format!("array of strings, got {raw} ({e})"),
+            )
+        })?,
+        None => Vec::new(),
+    };
+    match (targets.is_empty(), surfaces.is_empty()) {
+        (false, false) => Err(wire_err(
+            KIND_STITCH,
+            format!("targetBodyKeys or surfaces, got both {targets:?} and {surfaces:?}"),
+        )),
+        (false, true) => Ok(Some(targets)),
+        (true, false) => Ok(Some(surfaces)),
+        (true, true) => Ok(None),
     }
-    let def = input
-        .definition
-        .as_deref()
-        .ok_or_else(|| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, "bodyHandle or definition"))?;
-    Ok(BrepBodyModel::from(def))
-}
-
-fn parse_output_type(
-    raw: Option<&str>,
-    solid: bool,
-) -> Result<NonParametricBaseOutputType, DomainError> {
-    match raw.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(text) => NonParametricBaseOutputType::parse(text)
-            .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e)),
-        None => Ok(NonParametricBaseOutputType::default_for_solid(solid)),
-    }
-}
-
-fn extract_explicit_stitch_surfaces(p: &Value) -> Option<Vec<String>> {
-    p.get("surfaces")?
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(str::to_owned))
-                .collect::<Vec<_>>()
-        })
-        .filter(|list| !list.is_empty())
 }
 
 fn resolve_stitch_surfaces(
