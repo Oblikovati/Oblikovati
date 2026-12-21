@@ -282,7 +282,7 @@ pub(crate) mod macos_scripts {
             let code = macos_keycode(sym)?;
             let flags = if shifted { 0x0002_0000_u64 } else { 0 };
             cmds.push(format!(
-                "var d=$.CGEventCreateKeyboardEvent(null,{code},true); $.CGEventSetFlags(d,{flags}); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateKeyboardEvent(null,{code},false); $.CGEventSetFlags(u,{flags}); $.CGEventPost($.kCGHIDEventTap,u);"
+                "var d=$.CGEventCreateKeyboardEvent(null,{code},true); $.CGEventSetFlags(d,{flags}); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateKeyboardEvent(null,{code},false); $.CGEventSetFlags(u,{flags}); $.CGEventPost($.kCGHIDEventTap,u); delay(0.005);"
             ));
         }
         Ok(cmds.join(" "))
@@ -433,6 +433,7 @@ mod tests {
         let mac = macos_type_text_script("A1").expect("macOS type_text script");
         assert!(mac.contains("CGEventCreateKeyboardEvent(null,0,true)"));
         assert!(mac.contains("CGEventCreateKeyboardEvent(null,18,true)"));
+        assert!(mac.contains("delay(0.005);"));
     }
 
     #[test]
