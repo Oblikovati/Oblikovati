@@ -84,7 +84,7 @@ fn place_vertical_on_second_line(world: &mut BddWorld) {
 
 #[given("placement opens Edit Dimension d65 with 33.7390751 mm selected")]
 fn placement_opens_d65(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("slash replaces the selected value")]

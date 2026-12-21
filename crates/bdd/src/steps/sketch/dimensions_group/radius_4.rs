@@ -49,7 +49,7 @@ fn d74_opens_16_7706943(world: &mut BddWorld) {
     "the user opens General Dimension, selects the circle, chooses Radius and places its preview to open the editor"
 )]
 fn open_circle_radius_editor(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the circle Radius editor")]

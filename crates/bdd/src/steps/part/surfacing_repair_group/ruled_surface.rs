@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[given("Ruled Surface is open with Automatic Edge Chain checked")]
 fn ruled_surface_open_chain_checked(world: &mut BddWorld) {
-    execute_part_command(world, "Part.RuledSurface");
+    execute_part_command(world, "Surface.RuledSurface");
     assert_widget_visible(world, "Ruled Surface");
 }
 
@@ -45,7 +45,7 @@ fn surface_body_added_selection_cleared_dialog_open(world: &mut BddWorld) {
 
 #[given("Ruled Surface is open in the third mode with Automatic Edge Chain unchecked")]
 fn ruled_surface_open_third_mode_no_chain(world: &mut BddWorld) {
-    execute_part_command(world, "Part.RuledSurface");
+    execute_part_command(world, "Surface.RuledSurface");
     click_part_widget(world, "Automatic Edge Chain");
     click_part_widget(world, "Sweep");
 }
@@ -103,7 +103,7 @@ fn dialog_closes_and_applied_surface_remains(world: &mut BddWorld) {
 
 #[given("Ruled Surface is open in the second mode with Automatic Edge Chain unchecked")]
 fn ruled_surface_open_second_mode_no_chain(world: &mut BddWorld) {
-    execute_part_command(world, "Part.RuledSurface");
+    execute_part_command(world, "Surface.RuledSurface");
     click_part_widget(world, "Automatic Edge Chain");
     click_part_widget(world, "Tangent");
 }

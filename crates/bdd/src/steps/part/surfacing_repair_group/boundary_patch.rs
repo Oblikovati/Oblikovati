@@ -24,7 +24,7 @@ fn open_revolve_profile_rectangular(world: &mut BddWorld) {
 
 #[given("Boundary Patch is open with Automatic Edge Chain enabled")]
 fn boundary_patch_open_auto_chain(world: &mut BddWorld) {
-    execute_part_command(world, "Part.BoundaryPatch");
+    execute_part_command(world, "Surface.BoundaryPatch");
     assert_widget_visible(world, "Boundary Patch");
 }
 
@@ -86,7 +86,7 @@ fn make_sketch9_visible_again(world: &mut BddWorld) {
 
 #[given("Boundary Patch has automatically chained all four edges of that lower-right loop")]
 fn chain_lower_right_loop(world: &mut BddWorld) {
-    execute_part_command(world, "Part.BoundaryPatch");
+    execute_part_command(world, "Surface.BoundaryPatch");
     select_refs(world, &["sketch/8/loop/4"]);
 }
 
@@ -154,7 +154,7 @@ fn visible_diagonal_crosses_boundary(world: &mut BddWorld) {
 
 #[given("a new Boundary Patch is open with Automatic Edge Chain cleared")]
 fn open_boundary_patch_auto_chain_cleared(world: &mut BddWorld) {
-    execute_part_command(world, "Part.BoundaryPatch");
+    execute_part_command(world, "Surface.BoundaryPatch");
     click_part_widget(world, "Automatic Edge Chain");
 }
 

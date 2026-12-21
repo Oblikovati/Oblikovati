@@ -80,7 +80,7 @@ fn fit_trial_closed(world: &mut BddWorld) {
 #[given("Dimension Properties is open for d63 at nominal 30 mm with Default tolerance")]
 #[given("the user opens Dimension Properties for d63")]
 fn open_props_d63(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("Limits/Fits-Show Tolerance is selected and Shaft zc7 is applied")]
@@ -137,7 +137,7 @@ fn click_apply_then_cancel(world: &mut BddWorld) {
     "the user applies shaft fit zc7 to d63, closes Properties, then reopens and closes Properties without changes"
 )]
 fn apply_zc7_close_reopen_close(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the shaft-fit annotation remains")]

@@ -67,7 +67,7 @@ fn d75_initially_selects_5(world: &mut BddWorld) {
 
 #[when("the user accept unchanged and exit General Dimension")]
 fn accept_d75_and_exit_dimension(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[then("the sketch displays the 10 and 5 verification annotations")]

@@ -44,7 +44,7 @@ fn angular_table_empty(world: &mut BddWorld) {
     "the user opens Document Settings, enables Use Standard Tolerancing Values and applies a Linear row with precision 0.123 and tolerance 1 mm"
 )]
 fn setup_linear_0123_1mm(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("an Angular row is added")]

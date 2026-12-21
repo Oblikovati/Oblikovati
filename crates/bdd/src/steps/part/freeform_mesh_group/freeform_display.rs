@@ -21,7 +21,7 @@ fn ff_select_through_given_writable_blank_metric_part_open(world: &mut BddWorld)
 
 #[given("the user starts a Freeform Box on XY Plane and selects its center")]
 fn ff_select_through_given_starts_freeform_box_on_xy_and_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
 }
 

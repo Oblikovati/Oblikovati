@@ -44,7 +44,7 @@ fn new_work_plane_in_browser(world: &mut BddWorld) {
     "the user creates a default freeform Box on XY Plane, finishes Freeform and reopens Form1 for editing"
 )]
 fn create_default_freeform_box_and_reopen(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
@@ -60,7 +60,7 @@ fn freeform_body_open_for_editing(world: &mut BddWorld) {
 
 #[when("the user starts another Box and provides its placement and center")]
 fn start_another_freeform_box(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -82,7 +82,7 @@ fn second_box_removed_freeform_active(world: &mut BddWorld) {
 
 #[given("the user starts a freeform Box, selects XY Plane and places its center")]
 fn start_freeform_box_xy_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
 }
 

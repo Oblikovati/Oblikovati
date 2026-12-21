@@ -17,7 +17,7 @@ fn original_value_selected(world: &mut BddWorld) {
 
 #[given("the user reopens d76 with its initial value selected")]
 fn reopen_d76_initial_selected(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("the user enter a slash")]

@@ -12,7 +12,7 @@ fn given_reopen_annotation_editor(world: &mut BddWorld) {
 
 #[given("the user reopens d72 and cancels an edit without changing its value")]
 fn given_reopen_d72_and_cancel(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the user edits d72 to 120 degrees in this session and closes Measure")]

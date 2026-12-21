@@ -27,7 +27,7 @@ fn given_isolated_d37_initial(world: &mut BddWorld) {
 
 #[given("the user invokes General Dimension and opens d37")]
 fn given_open_d37(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("Edit Dimension d37 has the accepted value 1 mm selected")]

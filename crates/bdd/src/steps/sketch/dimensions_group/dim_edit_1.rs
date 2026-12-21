@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
     "Document Settings is open with Show Tolerance selected and Use Standard Tolerancing Values checked"
 )]
 fn doc_settings_open_show_tol_use(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("an Angular row with precision 0.12 and tolerance 2 deg is confirmed with OK")]

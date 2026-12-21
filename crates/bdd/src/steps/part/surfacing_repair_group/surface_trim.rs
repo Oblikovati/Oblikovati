@@ -30,7 +30,7 @@ fn hide_original_solid_step(world: &mut BddWorld) {
 
 #[given("Trim Surface is open without selections")]
 fn trim_surface_open_without_selections(world: &mut BddWorld) {
-    execute_part_command(world, "Part.TrimSurface");
+    execute_part_command(world, "Surface.Trim");
     assert_widget_visible(world, "Trim Surface");
 }
 

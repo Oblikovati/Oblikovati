@@ -70,7 +70,7 @@ fn enable_metric_decimal_comma(world: &mut BddWorld) {
 
 #[given("the user opens Dimension Properties for d50")]
 fn given_open_props_d50(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("Constraint Settings > General is open")]

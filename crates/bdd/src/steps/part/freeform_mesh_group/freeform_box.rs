@@ -21,7 +21,7 @@ fn ff_box_given_opens_blank_metric_part(world: &mut BddWorld) {
 
 #[when("the user opens the Box command")]
 fn ff_box_when_opens_box_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
 }
 
 #[then("Length is 75 mm, Width is 50 mm, and Height is 25 mm")]
@@ -54,7 +54,7 @@ fn ff_box_then_rounded_preview_and_ok_enabled(world: &mut BddWorld) {
 #[given("a Box preview is placed on XY Plane with each Faces count set to 2")]
 #[given("a default Box preview is placed on XY Plane")]
 fn ff_box_given_default_box_preview_on_xy(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -103,7 +103,7 @@ fn ff_box_then_solid_body_count_increases_by_one(world: &mut BddWorld) {
 
 #[given("a default Box is created and finished as Form1")]
 fn ff_box_given_default_box_created_and_finished(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
@@ -117,7 +117,7 @@ fn ff_box_when_opens_form1_for_freeform_editing(world: &mut BddWorld) {
 
 #[when("starts Box, chooses XY Plane, and clicks a center")]
 fn ff_box_when_starts_box_xy_and_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
 }
 

@@ -154,7 +154,7 @@ fn d1_editor_open(world: &mut BddWorld) {
 
 #[given("the user opens the d1 editor and enters 0 without accepting it")]
 fn d1_enter_zero_unaccepted(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("its selected expression is replaced with 0 and Return is pressed")]

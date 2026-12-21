@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("the user opens the Quadball command")]
 fn ff_quadball_when_opens_quadball_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformQuadball");
+    execute_part_command(world, "Freeform.QuadBall");
 }
 
 #[then("Radius is 50 mm and Faces is 2 Span")]
@@ -33,7 +33,7 @@ fn ff_quadball_then_preview_appears_and_ok_available(world: &mut BddWorld) {
 #[given("a Quadball preview is placed with symmetry cleared")]
 #[given("a Quadball preview is placed with radius 50 mm")]
 fn ff_quadball_given_quadball_preview_on_xy(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformQuadball");
+    execute_part_command(world, "Freeform.QuadBall");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -93,7 +93,7 @@ fn ff_quadball_then_generated_form_available_as_solid_body(world: &mut BddWorld)
     "the freeform is open and an additional Quadball preview is placed on XZ Plane with Faces set to 2 Span"
 )]
 fn ff_quadball_given_additional_quadball_preview_on_xz(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformQuadball");
+    execute_part_command(world, "Freeform.QuadBall");
     select_refs(world, &["origin/plane/xz"]);
 }
 

@@ -26,7 +26,7 @@ fn user_creates_1mm_offset_surface(world: &mut BddWorld) {
 
 #[given("Extend Surface is open and Edge Chain is cleared")]
 fn extend_surface_open_edge_chain_cleared(world: &mut BddWorld) {
-    execute_part_command(world, "Part.ExtendSurface");
+    execute_part_command(world, "Surface.Extend");
     click_part_widget(world, "Edge Chain");
 }
 
@@ -113,7 +113,7 @@ fn reopening_extend1_shows_10mm_and_stretch(world: &mut BddWorld) {
 
 #[given("Extend Surface is open with Edge Chain checked")]
 fn extend_surface_open_edge_chain_checked(world: &mut BddWorld) {
-    execute_part_command(world, "Part.ExtendSurface");
+    execute_part_command(world, "Surface.Extend");
     assert_widget_visible(world, "Extend Surface");
 }
 

@@ -129,7 +129,7 @@ fn ready_original_annotation_remains(world: &mut BddWorld) {
 
 #[given("the user opens the d73 radius annotation context menu")]
 fn open_d73_context_menu(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the radius annotation menu is opened")]

@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[given("the user creates a default freeform Box on the XY origin plane and accepts it")]
 fn ff_edit_form_given_creates_default_box_and_accepts(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "OK");
 }
@@ -113,7 +113,7 @@ fn ff_edit_form_then_dialog_closes_freeform_remains(world: &mut BddWorld) {
 
 #[given("the user creates a default freeform Box with Length Symmetry enabled")]
 fn ff_align_form_given_creates_default_box_with_length_symmetry(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "Length");
     click_part_widget(world, "OK");

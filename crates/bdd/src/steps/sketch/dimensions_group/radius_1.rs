@@ -46,7 +46,7 @@ fn measure_length_9_885_angle_141_59(world: &mut BddWorld) {
 
 #[given("the user opens General Dimension and selects d44 to reopen its editor")]
 fn reopen_d44_via_general_dimension(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the existing d44 is reopened")]

@@ -17,7 +17,7 @@ use cucumber::{given, then, when};
 
 #[given("the user creates and finishes a default freeform Box as Form1")]
 fn given_create_default_freeform_box(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformBox");
+    execute_part_command(world, "Freeform.Box");
     select_refs(world, &["origin/plane/xy"]);
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");

@@ -48,7 +48,7 @@ fn d75_opens_40_selected(world: &mut BddWorld) {
 
 #[given("the user reopens d75 with its value selected")]
 fn reopen_d75_selected(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("separate keys 5 then 0 then Return are performed")]

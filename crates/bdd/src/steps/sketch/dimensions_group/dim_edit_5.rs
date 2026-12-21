@@ -22,7 +22,7 @@ fn annotation_299_302(world: &mut BddWorld) {
 
 #[given("the user opens d63 Dimension Properties, selects Limits-Linear and applies it")]
 fn open_d63_apply_limits_linear(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("Upper is 30.200 mm and Lower is 29.900 mm")]
@@ -50,7 +50,7 @@ fn limits_linear_31_299(world: &mut BddWorld) {
     "the user opens d63 Dimension Properties, applies Limits-Linear and changes Upper to 31 mm"
 )]
 fn open_d63_limits_linear_31(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("Upper is replaced with 28 and Apply is clicked")]
@@ -73,7 +73,7 @@ fn annotation_299_28(world: &mut BddWorld) {
     "the user opens d63 Dimension Properties and applies Limits-Linear with Upper 31 mm and Lower 29.9 mm"
 )]
 fn open_d63_apply_31_299(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the user changes Upper to 28 mm and applies it in this session")]
@@ -95,7 +95,7 @@ fn annotation_returns_299_31(world: &mut BddWorld) {
     "the user opens d63 Dimension Properties, selects Limits-Linear, applies Upper 28 mm and Lower 29.9 mm, and reopens Properties"
 )]
 fn apply_28_299_and_reopen(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("Limits-Linear retains Upper 28.000 mm and Lower 29.900 mm")]
@@ -117,7 +117,7 @@ fn lower_27_annotation_27_28(world: &mut BddWorld) {
     "the user opens d63 Dimension Properties, selects Limits-Linear and applies Upper 28 mm and Lower 27 mm"
 )]
 fn open_d63_apply_28_27(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("the Lower text is replaced with a lone slash")]

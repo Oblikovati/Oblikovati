@@ -15,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("the user opens the Plane command")]
 fn ff_plane_when_opens_plane_command(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformPlane");
+    execute_part_command(world, "Freeform.Plane");
 }
 
 #[then("Length is 75 mm and Width is 50 mm")]
@@ -43,7 +43,7 @@ fn ff_plane_then_planar_preview_and_ok_enabled(world: &mut BddWorld) {
 #[given("a Plane preview is placed on XY Plane with its first Faces count set to 2")]
 #[given("a default Plane preview is placed on XY Plane")]
 fn ff_plane_given_default_plane_preview_on_xy(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformPlane");
+    execute_part_command(world, "Freeform.Plane");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -83,7 +83,7 @@ fn ff_plane_when_opens_form2_for_freeform_editing(world: &mut BddWorld) {
 
 #[when("starts Plane, selects XZ Plane, and clicks a center")]
 fn ff_plane_when_starts_plane_xz_and_center(world: &mut BddWorld) {
-    execute_part_command(world, "Part.FreeformPlane");
+    execute_part_command(world, "Freeform.Plane");
     select_refs(world, &["origin/plane/xz"]);
 }
 

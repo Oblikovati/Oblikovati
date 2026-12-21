@@ -124,12 +124,12 @@ fn annotation_45_longer_returns(world: &mut BddWorld) {
 
 #[given("the user reopens d70 for editing")]
 fn reopen_d70_for_editing(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[given("the user reopens d70 with 45 mm selected")]
 fn reopen_d70_45_selected(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("5 is typed and Escape is pressed")]

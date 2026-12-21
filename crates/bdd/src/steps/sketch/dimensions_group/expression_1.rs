@@ -10,7 +10,7 @@ use cucumber::{given, then, when};
     "d0 identifies the circle diameter parameter and the user opens the line dimension d1 editor"
 )]
 fn circle_and_line(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("the user type d then 0 and press Enter")]

@@ -7,7 +7,7 @@ use cucumber::{given, then, when};
 
 #[given("the user opens Dimension Properties, selects Upper, clicks Apply and closes the dialog")]
 fn open_select_upper_apply_close(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.GeneralDimension");
+    ops::invoke_command(world, "Sketch.Dimension");
 }
 
 #[when("the two component-controlled line endpoints are measured")]
