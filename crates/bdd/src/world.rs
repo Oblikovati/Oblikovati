@@ -37,6 +37,11 @@ pub struct SketchBddState {
     pub last_dof: Option<i64>,
     pub active_sketch3d_id: Option<i64>,
     pub dof_indicators_visible: bool,
+    pub active_dialog: Option<String>,
+    pub selected_entities: Vec<String>,
+    pub flags: std::collections::BTreeMap<String, bool>,
+    pub kv: std::collections::BTreeMap<String, String>,
+    pub counters: std::collections::BTreeMap<String, usize>,
     pub last_spline_endpoint_id: Option<u64>,
 }
 
@@ -49,6 +54,7 @@ pub struct PartBddState {
     pub last_face_count: Option<i64>,
     pub verified_planar_faces: usize,
     pub reference_key_count: usize,
+    pub named_feature_kinds: std::collections::BTreeMap<String, String>,
 }
 
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.

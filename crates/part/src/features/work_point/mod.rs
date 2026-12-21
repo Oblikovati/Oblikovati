@@ -5,9 +5,12 @@ pub(crate) mod wire;
 
 use crate::{
     feature::part::PartFeatureDefinition,
-    features::spec::{
-        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-        expr_val, panel_map, sel_val,
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::dto::format_point_ref,
     },
 };
 use oblikovati_api::{
@@ -17,7 +20,7 @@ use oblikovati_api::{
         METHOD_WORK_POINTS_LIST,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -148,6 +151,7 @@ fn hydrate_coordinates(def: &PartFeatureDefinition, params: &ParameterSheet) -> 
         ("x", expr_val(x, "cm")),
         ("y", expr_val(y, "cm")),
         ("z", expr_val(z, "cm")),
+        ("frame", PanelValue::Choice("ModelOrigin".into())),
     ])
 }
 
@@ -158,5 +162,8 @@ fn hydrate_at_reference(
     let PartFeatureDefinition::PointAtReference(r) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([("reference", sel_val(vec![format!("{r:?}")]))])
+    panel_map([
+        ("reference", sel_val(vec![format_point_ref(*r)])),
+        ("mode", PanelValue::Choice("Associative".into())),
+    ])
 }

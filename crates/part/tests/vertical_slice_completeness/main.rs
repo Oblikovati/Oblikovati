@@ -54,7 +54,7 @@ fn setup_command_spine() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 #[test]
 fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
     let (catalog, mut repl, _) = setup_command_spine();
-    assert_eq!(PartFeatureKind::ALL.len(), 55);
+    assert_eq!(PartFeatureKind::ALL.len(), 56);
 
     for &kind in PartFeatureKind::ALL {
         let slice = PartFeatureSlice::new(kind);

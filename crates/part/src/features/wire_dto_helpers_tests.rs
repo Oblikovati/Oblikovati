@@ -68,3 +68,45 @@ fn parse_thin_feature_value_rejects_non_string_fields() {
         "expected error naming thinDirection and true, got: {msg_dir}"
     );
 }
+
+#[test]
+fn resolve_body_selector_rejects_missing_feature_id_without_slot_fallback() {
+    use crate::features::wire_surfacing_subd::wire_add_freeform_box;
+    let id = oblikovati_foundation::DocumentId::new(2).unwrap();
+    let (mut doc, mut eval) = (
+        PartDocument::new(id, "BodySel"),
+        PartEvaluationService::new(),
+    );
+    let (name, def) =
+        wire_add_freeform_box(&mut doc, &mut eval, &json!({"sizeX": "2 cm"})).unwrap();
+    let box_id = doc.append_feature(&name, def).unwrap();
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    for bad in [format!("body:{}", box_id.0 + 99), "body:0".into()] {
+        let err = resolve_body_selector(&evaluated, &bad, "bodies")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(&bad), "expected {bad} in {err}");
+    }
+}
+
+#[test]
+fn format_plane_ref_and_plane_ref_roundtrip_face_and_go_prism_face() {
+    use crate::{
+        feature::work_plane::WorkPlaneFaceReference,
+        features::wire_helpers::plane_ref,
+        identity::{DocumentGuid, SemanticReferenceName},
+    };
+    let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let key = SemanticReferenceName::new(doc, 7, 1, "extrude", "face", &[2])
+        .unwrap()
+        .encode()
+        .unwrap();
+    let face = WorkPlaneFaceReference::new(key).unwrap();
+    for expected in [
+        WorkPlaneReference::Face(face.clone()),
+        WorkPlaneReference::GoPrismFace(face),
+    ] {
+        let token = format_plane_ref(&expected);
+        assert_eq!(plane_ref(&token).unwrap(), expected);
+    }
+}

@@ -224,7 +224,10 @@ fn selected_ported_targets(
     let needle = scenario_filter
         .filter(|s| !s.trim().is_empty())
         .map(str::to_ascii_lowercase);
-    if area.runs_full_area() || area.ported_scenarios().is_empty() {
+    if area.runs_full_area()
+        || area.ported_scenarios().is_empty()
+        || (area == BddArea::AdvancedSurfacing && area_dir.is_file())
+    {
         return Ok(needle
             .map(|n| vec![(PathBuf::new(), n)])
             .unwrap_or_default());

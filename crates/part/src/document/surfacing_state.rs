@@ -169,6 +169,39 @@ impl PartDocument {
         self.bump_generation();
         out
     }
+
+    /// Return whether a solid or surface body identified by `key` is visible (defaults to `true`).
+    pub(crate) fn body_visible(&self, key: &str) -> bool {
+        self.extras
+            .body_visibility
+            .get(key)
+            .copied()
+            .unwrap_or(true)
+    }
+
+    /// Set visibility of a solid or surface body identified by `key` and bump document generation.
+    pub(crate) fn set_body_visible(&mut self, key: impl Into<String>, visible: bool) {
+        let k = key.into();
+        self.extras.body_visibility.insert(k.clone(), visible);
+        self.extras.surface_visibility.insert(k, visible);
+        self.bump_generation();
+    }
+
+    /// Look up persisted control-cage edits for a Freeform feature ID.
+    pub(crate) fn freeform_cage(&self, feature_id: u64) -> Option<&super::FreeformCageEdits> {
+        self.extras.freeform_cages.get(&feature_id)
+    }
+
+    /// Mutate persisted control-cage edits for a Freeform feature ID and bump document generation.
+    pub(crate) fn mutate_freeform_cage<R>(
+        &mut self,
+        feature_id: u64,
+        f: impl FnOnce(&mut super::FreeformCageEdits) -> R,
+    ) -> R {
+        let out = f(self.extras.freeform_cages.entry(feature_id).or_default());
+        self.bump_generation();
+        out
+    }
 }
 
 fn default_symmetry_state() -> SymmetryState {

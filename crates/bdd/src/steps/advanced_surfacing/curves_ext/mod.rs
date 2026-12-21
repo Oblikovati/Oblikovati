@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Extended Advanced Surfacing curve black-box Cucumber step modules (#4304).
+
+mod blend_curves;
+mod blend_curves_b;
+mod cos_eval;
+mod cos_mesh;
+mod curve_edit_a;
+mod curve_edit_b;
+mod curve_edit_c;
+mod keypoints;
+mod keypoints_b;

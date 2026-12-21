@@ -30,6 +30,8 @@ use oblikovati_api::wire::{
 };
 
 mod adjacent_boundary;
+#[cfg(test)]
+pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod differential;
 mod evaluate;
 mod geometry_readback;
@@ -46,6 +48,7 @@ pub use differential::{
     FaceSecondDerivativeSample, compute_surface_curvature, curve_curvature_and_normal,
 };
 pub use geometry_readback::{BodyEdgeGeometryOutput, BodyFaceGeometryOutput, shape_to_brep_model};
+pub(crate) use spatial::shape_distance_cm;
 pub(crate) use strokes::{decode_hex_key, sample_edge_polyline};
 
 impl NamedSolid {

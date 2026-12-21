@@ -1,5 +1,2235 @@
 {
   "features": {
+    "features/advanced-surfacing/accelerated-surface/accelerated-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "c74fee6858f7abd86ed812cd6402212819a2330cc4318a2aa2eafaba861eb3a2"
+    },
+    "features/advanced-surfacing/align-continuity/align-continuity.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "069a0c0c57afe3f3d2db6ca556d5ba16a6c725f8aa02bf535a5111674d734958"
+    },
+    "features/advanced-surfacing/align-legacy/align-legacy.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "bffdf36ce4e6183cb971323db61fbb5d357f942db7b7ada012a7c26b5a0699c3"
+    },
+    "features/advanced-surfacing/angular-deviation/angular-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c6712077cb4efee71566d84a6c044feadf3fb7888ae65abd6cd632f9c8b0e555"
+    },
+    "features/advanced-surfacing/animation-sweep/animation-sweep.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "5010839a8f59b5d7f9c2c1153d061acf0df58874d0250721f5f8feec0b880423"
+    },
+    "features/advanced-surfacing/annotate-locator/annotate-locator.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6786cb6a32099a507a9c8fa91f7426f3555873dd127179951a6050303ff8d7c4"
+    },
+    "features/advanced-surfacing/array-objects/array-objects.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "f9416b89449d99d9168f660d25349891e2a336af0a228e2680bb58c937cae5eb"
+    },
+    "features/advanced-surfacing/assign-diagnostic-color-as-shader/assign-diagnostic-color-as-shader.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "476efa3c5bd8c1f46936d349b32b9bd0063c683a125b16528359fa4b0c4357cd"
+    },
+    "features/advanced-surfacing/attach/attach.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "6336c7b0fff8f48e56d26c0322dc4877798855f04eae066122d66322c74110ac"
+    },
+    "features/advanced-surfacing/ball-corner/ball-corner.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c7b3a5f622fcb91385eeeb9c6ebe80781a1f9f0cbe55e1e8b7e460a5da5762d9"
+    },
+    "features/advanced-surfacing/bend-rig/bend-rig.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9a7827fe6e40fc44316f035ad38a1673d61fa0ae4c15ee6064b2fd23a116f86b"
+    },
+    "features/advanced-surfacing/bevel/bevel.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0c9b4f9f08a619ea402d9cd0a66a57f2d8895f8e41430cb8c1fc0b3496d77c3c"
+    },
+    "features/advanced-surfacing/blend-constraint-continuity/blend-constraint-continuity.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "2e2b9e0dd24fe71fe5aa5dc5066bbe39f31797aad6d891a265b9737166055ab3"
+    },
+    "features/advanced-surfacing/blend-constraint-curvature-type/blend-constraint-curvature-type.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "24439096e4ea643734730a2c77fcf4c5e9e6ba316ecfc52f94d7f3a9fa5e6ff2"
+    },
+    "features/advanced-surfacing/blend-constraint-detach/blend-constraint-detach.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "caeb5df862d18fb43e7ac3a90817edd726cb5ae30759aaefc4389add6bff8a7d"
+    },
+    "features/advanced-surfacing/blend-constraint-direction-type/blend-constraint-direction-type.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0b3dfb7ae007852c25c7075476636383676936190e4c9461400df442010c2040"
+    },
+    "features/advanced-surfacing/blend-constraint-interpolation/blend-constraint-interpolation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6dda92b3b7084833a471f98424d974b767ac5a3888af94eac4ce97e544d84ebe"
+    },
+    "features/advanced-surfacing/blend-curve-add-points/blend-curve-add-points.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "8b1d1ac92753e2a504f10e4286d7ab717843274847e757eaa1aa7cb7172bc47c"
+    },
+    "features/advanced-surfacing/blend-curve-degree/blend-curve-degree.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "112e1ab0a1757161b68a5e59e7b23001eda9caac100d49acf570d93d12f46d93"
+    },
+    "features/advanced-surfacing/blend-curve-edit/blend-curve-edit.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "552d0a65c26d0bc97581647c44f1f33f2f7a9a7b633ad24ccef2ccd57d244e15"
+    },
+    "features/advanced-surfacing/blend-curve-knot-spacing/blend-curve-knot-spacing.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7b945283c523732775409e336afd53787503ddbe69f7f281ca4253183a7c7c53"
+    },
+    "features/advanced-surfacing/blend-curve-planarize/blend-curve-planarize.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2664423ef30ba2981597b0dc7643bff4e6465e8b6564a86d1555266e172b9e95"
+    },
+    "features/advanced-surfacing/blend-curve-shape-type/blend-curve-shape-type.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "77e3a7e5e1d123d95a55f5f728e593eb65483c8f8acf75a57d18dd1e83455b3a"
+    },
+    "features/advanced-surfacing/blend-curve/blend-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "17e1bef6301f70211fbbb332ee964a82888b2e2003623e64d648cf62510913e9"
+    },
+    "features/advanced-surfacing/blend-point-make-master/blend-point-make-master.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1f5e4c3b4e9d96cbdb1cd21e44243c513cd9a2083d28f3a092e8c05579157dd6"
+    },
+    "features/advanced-surfacing/break-curve-at-inflections/break-curve-at-inflections.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "03819033a7e5a9716ea1238a28ade0c615f23e7dc55ee02cb987644006a0d156"
+    },
+    "features/advanced-surfacing/bridge-fillet/bridge-fillet.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "3f0fdd9e17d05b0ddd62c999b6a7fc5731f7a754c36b91398788a96e20573ed4"
+    },
+    "features/advanced-surfacing/center-pivot/center-pivot.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9f56e3dfc85dee89a68140771cd975383590bc5cd62a3f1eab1a91cb556c81d2"
+    },
+    "features/advanced-surfacing/check-model/check-model.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "2cb20dec5aed5515c85352bd7cf537973aef6026e1d0f519fb4c83b4d5f08c08"
+    },
+    "features/advanced-surfacing/class-a-surface-fillet/class-a-surface-fillet.feature": {
+      "outlines": 0,
+      "scenario_declarations": 9,
+      "sha256": "ef9aede76a5034c3ace272d07b8716bcfc3f2fe967e29ee0ecb222dbd0f6f800"
+    },
+    "features/advanced-surfacing/close-object/close-object.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c9d34d3d462c13c14753c7559c4a0f5218db9f7a8e1c19713bbd58d4d0fdbce4"
+    },
+    "features/advanced-surfacing/closest-point-locator/closest-point-locator.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "14f17e7ab024c1cfe327f03777d51388d4c1d35a54b1f569b3c9a06fb5913834"
+    },
+    "features/advanced-surfacing/cloud-to-mesh/cloud-to-mesh.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c5e98fda78a5728ee9050e025b03572203782e8bd93c518fe7dfd8c20ae8031c"
+    },
+    "features/advanced-surfacing/combine-curves/combine-curves.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e7c8a58f1bad0c2ab1dff92eeba3ddf4e38671db29d2fbaaf67cec4758672d1d"
+    },
+    "features/advanced-surfacing/combine-surfaces/combine-surfaces.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "078e59b95a9dcfcd175636f2db6b203a18f5ba7c8f63276a37d6e5bdfd923c68"
+    },
+    "features/advanced-surfacing/common-class-a-surface-tool/common-class-a-surface-tool.feature": {
+      "outlines": 0,
+      "scenario_declarations": 11,
+      "sha256": "94f698c62e0568a65f016d8b51dc3745390485125b04f6863d58ae8ed99f8209"
+    },
+    "features/advanced-surfacing/conform-rig/conform-rig.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ab3c20dd17fb93844363f9c3a22b9cb6814c09b0ac2b220f3b32b42b6f94dc11"
+    },
+    "features/advanced-surfacing/construction-plane/construction-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c5fc5e976512196e25b9b93db5e145132e7256e045104befda7cfe33d7993979"
+    },
+    "features/advanced-surfacing/construction-point/construction-point.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a88151a7621583063eafe88550843c7f5c320b9f1c3a7fae0a36f8d1e24c2a12"
+    },
+    "features/advanced-surfacing/construction-vector/construction-vector.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0d46cc2ab19082dccb91530731bf0c70e9ed402dd198ee51a8db7dc3c930be04"
+    },
+    "features/advanced-surfacing/contact-analysis/contact-analysis.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e5db77563110dc6010067191914681ae9ed4e13548cd0c9e1f5b2e27800d682b"
+    },
+    "features/advanced-surfacing/contour-sections/contour-sections.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "8555fecd400d14e9a12e7a68ce3d4aaa034fb2746d252074a6cd034d17efe5d3"
+    },
+    "features/advanced-surfacing/corner-blend/corner-blend.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "06c9c8bab3c78eece31e1755f2d98e1093a6a795dc256f87e39091da58d0eba3"
+    },
+    "features/advanced-surfacing/curvature-evaluation/curvature-evaluation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "752974b58d9430ee30552ae3d17feaca05c018c78add0bc68f643132657ed4e0"
+    },
+    "features/advanced-surfacing/curve-add-points/curve-add-points.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "adfac56243741895c044f0f21300183ccbf0e6526841e3b5260e8f11da4166aa"
+    },
+    "features/advanced-surfacing/curve-continuity-check/curve-continuity-check.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "21f0c157985041e741ad7fbd32a54cd2c131d2b951181eb97dcce12956c54117"
+    },
+    "features/advanced-surfacing/curve-cos-offset/curve-cos-offset.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "2c3412eb32a34fd5661a5ede4a20935dde5cd14cd291028a0177f6bce32b5f36"
+    },
+    "features/advanced-surfacing/curve-cos-trim/curve-cos-trim.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6a89b8c5bec778bd9c91a234b06310804455dcc7dcdc275fe8ed43b9bdfc3eb7"
+    },
+    "features/advanced-surfacing/curve-curvature-comb/curve-curvature-comb.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "14b9ca08d5d7def759d5f91ce9f02929e1c3aa009eff7d18e0f1bf92db254e8f"
+    },
+    "features/advanced-surfacing/curve-fillet/curve-fillet.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "22d8e933d1dd27ee952c3459df0e46e537c88dce5354b3392af959e50f58c7a2"
+    },
+    "features/advanced-surfacing/curve-on-surface/curve-on-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6a0a3d5efb025c43b35dd397287efabfda5c50eb6111bfa1bea3f5d3356f6212"
+    },
+    "features/advanced-surfacing/curve-planarize/curve-planarize.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ff09e02e74d8babda7ca695528e2081ac24fc89b7e5a2d4eb864c0a609402571"
+    },
+    "features/advanced-surfacing/curve-section/curve-section.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ea7e1612d9c1280be4019c70ef0609619e8ee7803092ea5a94995c606a924f63"
+    },
+    "features/advanced-surfacing/curve-stretch/curve-stretch.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a7355df3f0a435a5d220443d2caf4bdaef759c0fc3972bf5f87024ca8ff01f12"
+    },
+    "features/advanced-surfacing/curve-to-curve-deviation/curve-to-curve-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "48371312217f110ffda8d690b05247ffb23a3193b46595121c75338aa6651f9d"
+    },
+    "features/advanced-surfacing/curve-to-surface-deviation/curve-to-surface-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c00e5d6709a03da202728a9034a9c3fd8b6c173ecd26771ab20fa9f4c85b7e60"
+    },
+    "features/advanced-surfacing/cv-proportional-modification/cv-proportional-modification.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a9d914320c6ddaccbc473d163da28760f058a643a72711ec2ba01df8a20e3786"
+    },
+    "features/advanced-surfacing/detach/detach.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "73f646e0b0af50e46566d920b9029d9e4312bb1d92e9e493753882159d7da67a"
+    },
+    "features/advanced-surfacing/deviation-locator/deviation-locator.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "54981362c3a8732d4290c142ffc9e9563c1ae95c4fe2725a095a560c177e7299"
+    },
+    "features/advanced-surfacing/deviation-map/deviation-map.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "09e60036b6e196158fae7f253cb924dbaabc121ef60df7129db23a23e9d4d520"
+    },
+    "features/advanced-surfacing/diagnostic-shading/diagnostic-shading.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "96112aabb1da951345537371c952eb4c587e2670f9bc8186861678eab5a81aa3"
+    },
+    "features/advanced-surfacing/displacement-map-to-mesh/displacement-map-to-mesh.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "398662e63e53c7436d66832f80b97452e4e149a2e7865912585318b6d3a89c28"
+    },
+    "features/advanced-surfacing/duplicate-curve/duplicate-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6d8c040b3fc76e20dc8404f93607a6debfc51bfcfea480de79c07055e2d5115e"
+    },
+    "features/advanced-surfacing/dynamic-measurement/dynamic-measurement.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "fa989cc4657bbd67850c93488b77528203bbd000b9d211e004811d2872ccc003"
+    },
+    "features/advanced-surfacing/dynamic-section/dynamic-section.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b0597f9a2f0f02709a33f5d2115ed0a14ba6c9132159f05356c070d11c9ff126"
+    },
+    "features/advanced-surfacing/dynamo-connection/dynamo-connection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "806186975a38ad92c7220f5f153bd9e6843c49c8264c05727e2b026bff5a120d"
+    },
+    "features/advanced-surfacing/dynamo-player/dynamo-player.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ea942cdf8ad98a704380f3fcbaf3ddda2b68dcf2fcf428d06c44619901d5e2b9"
+    },
+    "features/advanced-surfacing/edit-comment/edit-comment.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "05e824ebf5349035836a06ef8e2c6ecd987fa05d4540a9ed6b069654a1332fe4"
+    },
+    "features/advanced-surfacing/extend-surface-class-a/extend-surface-class-a.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1aa33e78cb8cf17921c3d04fd67a17c3ef43b997b98f772fc4e15dfb59167ef3"
+    },
+    "features/advanced-surfacing/extrude-legacy/extrude-legacy.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "ac5f5aa00f8b465065e8b529665bb60c59a810e02c4f4effd4c2340b05ac128c"
+    },
+    "features/advanced-surfacing/feature-modifier/feature-modifier.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1bcb92c3ab29e6687a8e477d8771e50d59613bbb26d265296d7be70ef71d6b41"
+    },
+    "features/advanced-surfacing/fillet-flange/fillet-flange.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "3f06ed799d4db29006e878428b134bf0dc79aeda7100f14f1ddf0ab18a772ab0"
+    },
+    "features/advanced-surfacing/fit-curve/fit-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "08de92a7ad4fb8b41a2a99f11beb1d0e4c38e8d370f6e7dadc99b797c8e0b452"
+    },
+    "features/advanced-surfacing/fit-scan/fit-scan.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "f11b7e1e036aa10c06618c38b2bbe51800ebb8b4a7225fcc2787c864c4a82b66"
+    },
+    "features/advanced-surfacing/freeform-blend/freeform-blend.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "3d4a33344ba1807da87fd5c32cf96f5d98a5f235216e3c441f63a0115dc27fd2"
+    },
+    "features/advanced-surfacing/freeform-curve-blend/freeform-curve-blend.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6bb45f019efbbe83c3dc6ef68a3af350fcee5ac4c42c97a7e263589a0029accd"
+    },
+    "features/advanced-surfacing/gap-check/gap-check.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "02b39f534faaa8e40c9ea51b8c8063d5a78b94db74f5a7d13b6ba8ef8bd27ffa"
+    },
+    "features/advanced-surfacing/geometry-mapping/geometry-mapping.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "07eea12b6965725d1e619ba7de3e2e0f00c165830133abe0d0febb6eb9fae426"
+    },
+    "features/advanced-surfacing/grid-preset/grid-preset.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "11710c0edb85ed96b8c308cc094ba83e61a93ef4d31fbab1e39152cbd3295b8f"
+    },
+    "features/advanced-surfacing/grow-selection/grow-selection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "10ad8908ba5da41ac455735e5a968d9e3cca1d22510073a63ab5812b986b0048"
+    },
+    "features/advanced-surfacing/highlight-lines/highlight-lines.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "069553354b6e9cf834a22f81235b866441d88301a043853972391ee3e7eff805"
+    },
+    "features/advanced-surfacing/horizon-lines/horizon-lines.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "be5553fb0e59ab9746c9e876db8ad15c687b7b2ff553bb99952d90311589687d"
+    },
+    "features/advanced-surfacing/insert-isoparm/insert-isoparm.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "63502daab4523c8ebd884e7f9b1446f082f446f2bbfa710c569b58402ebbbfc4"
+    },
+    "features/advanced-surfacing/integration.feature": {
+      "outlines": 0,
+      "scenario_declarations": 16,
+      "sha256": "9f12174446f1cdfaa531b07e23fb30d994bf00f5ec41b01ff72719b54beb1463"
+    },
+    "features/advanced-surfacing/intersect-curves-and-detach/intersect-curves-and-detach.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1f1aa437d826783d822b6d93e808452492c2cae4875d6f7e3a4967ffec443dfb"
+    },
+    "features/advanced-surfacing/intersect-surfaces/intersect-surfaces.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "377ba3c0306112de7bfd4f71178b9fa22edfb750dfc190e6f37c0003efd6224d"
+    },
+    "features/advanced-surfacing/keypoint-arc/keypoint-arc.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "37474687ad3510c2c2d68230265e2360949d1be4d91c6bf42caf56538c0a730a"
+    },
+    "features/advanced-surfacing/keypoint-break-join/keypoint-break-join.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "f635886365ecb79070f0bd641ea38e36bdc99a8948080f4ae2a61289d7bc0964"
+    },
+    "features/advanced-surfacing/keypoint-circle/keypoint-circle.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "061c1d26ef8e169cdc3b9f86ebc6389f31f4e6874b2afef55d4666ef5913ffe8"
+    },
+    "features/advanced-surfacing/keypoint-drag/keypoint-drag.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "79452e725fbe4a9ea9dbddeb0763f7662c74e7d76cb557d1092eed587e112330"
+    },
+    "features/advanced-surfacing/keypoint-ellipse/keypoint-ellipse.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "88b7da41e0976d06b1115885e008e44283bdd3b232afa6d742df1c0cd223dbf3"
+    },
+    "features/advanced-surfacing/keypoint-line-arc/keypoint-line-arc.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9843deb2ad16b9756b12184033e087265e2522da364af63d5c91312d4548cc3f"
+    },
+    "features/advanced-surfacing/keypoint-line-tangent/keypoint-line-tangent.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ef2cda86a769724cef2808825a1773038480460b4098fcc40330faee9f532616"
+    },
+    "features/advanced-surfacing/keypoint-lines/keypoint-lines.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "6ba7c7e4877d97bb46fecbf818bdcfd4fbc19f1ec4590b58d49c581c37d1ca1a"
+    },
+    "features/advanced-surfacing/keypoint-rectangle/keypoint-rectangle.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "236d32fc9e3d1c2d7543714a2bed9432a8b6ebb27a4b19ae9e9efab242027670"
+    },
+    "features/advanced-surfacing/lattice-rig/lattice-rig.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5c546e445798d59d16dc87fec9f1d04587dd55e3235ba2e42499da20449601eb"
+    },
+    "features/advanced-surfacing/markup-sketching/markup-sketching.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "9012b8ec4a8ea258b0e9e7dc8f7b3ed9921903d653aba4dcfd25111db053ebc0"
+    },
+    "features/advanced-surfacing/mass-properties/mass-properties.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0d5c8407e73489f0ea67c9ebdcbab4d0cc3dff5af72d25cc1189f5b37e357276"
+    },
+    "features/advanced-surfacing/measure-angle/measure-angle.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9f98fd74ba2f0a7b0320bbb4c1090ea1d66e48ce918be7853a408d05dbfc5464"
+    },
+    "features/advanced-surfacing/measure-arc-length/measure-arc-length.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1ead5b91d27dee38cf3fbecf1dece99237bae5443a0e2e45ab51581c777c1239"
+    },
+    "features/advanced-surfacing/measure-diameter/measure-diameter.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0584690afce03a4f303007cc48da10c0cdfa9687e32358c557826b875d591b9e"
+    },
+    "features/advanced-surfacing/measure-distance/measure-distance.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1cff9a015164a4e3b2b6c61f0ee5e56e768325d2d51e3c2594148f56135a5284"
+    },
+    "features/advanced-surfacing/measure-radius/measure-radius.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c14b93caba0b67e1439623cd73b7b43a0935234111ac4199961c77ceb5e16d7e"
+    },
+    "features/advanced-surfacing/menu-anim-auto-keyframe/menu-anim-auto-keyframe.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "69be2d357aab46d2a845e950d244edaeb56aac82929e258a6fff1b6502c25ef5"
+    },
+    "features/advanced-surfacing/menu-anim-editor/menu-anim-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e2e9b49e6cea6afaee187cc2cb72f7d1e4d834f5cda2741a036e318788326594"
+    },
+    "features/advanced-surfacing/menu-anim-motion-path/menu-anim-motion-path.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d073a4ad8a7205a150a6815a827553b759d9706975ae522019f4e0d00930e2b8"
+    },
+    "features/advanced-surfacing/menu-anim-parameter-control/menu-anim-parameter-control.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3955ef263f8191cf0a9c47df2e927336d465a9af52718095b2f574ace43b90a6"
+    },
+    "features/advanced-surfacing/menu-anim-playback-options/menu-anim-playback-options.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "23db1c030996f3e8808c3902c8e054c6e885d2fa7a8bc9e30d918d2a7d4c8a9f"
+    },
+    "features/advanced-surfacing/menu-anim-set-keyframe-at/menu-anim-set-keyframe-at.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "64db1497a03063805b20bd97b874e5d0c516d7e5573a471f22fc0ea1cfcdc367"
+    },
+    "features/advanced-surfacing/menu-anim-set-keyframe/menu-anim-set-keyframe.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8c3fcc7a66f2a5ef639ee6db737343903b4ea0f83897ed939566b91458d27b19"
+    },
+    "features/advanced-surfacing/menu-anim-turntable/menu-anim-turntable.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "22818edd846957e8dabe0a294e3e0514f2b96b38a55b4209facedbdfccb48d1c"
+    },
+    "features/advanced-surfacing/menu-delete-active/menu-delete-active.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7a38727bb10652a57e8409a0bdef44a18229ee25b6c26ae5a89dd9159b86d7ea"
+    },
+    "features/advanced-surfacing/menu-delete-animation-channels/menu-delete-animation-channels.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0ef73accccbb807ca1c31f8f7d2ad10e7a157a3a71c9fc29bfbf75887cd86342"
+    },
+    "features/advanced-surfacing/menu-delete-canvases/menu-delete-canvases.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "17843f91849311b049702dec64d1d86d9a1b159fffe3aefbd0b8d87e8cb115fa"
+    },
+    "features/advanced-surfacing/menu-delete-clean-up/menu-delete-clean-up.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "90fce984137a43904159001ad66bcee28f4646f3fa83af13d0d9698d9382c878"
+    },
+    "features/advanced-surfacing/menu-delete-guidelines/menu-delete-guidelines.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "48a082d96353c498adbf3f49b20845756889f1089ffea70bc7c00f026a36952c"
+    },
+    "features/advanced-surfacing/menu-delete-history/menu-delete-history.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "a7b8d04e30c421445b3a6562c36d98920c8d2ba1a389035e590ff39eab951fb1"
+    },
+    "features/advanced-surfacing/menu-delete-legacy-animation/menu-delete-legacy-animation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "017bf8edc5dd9a57e4da49354cfd6c20dbf9e478c03dc5426e535ce192b15edf"
+    },
+    "features/advanced-surfacing/menu-delete-locators/menu-delete-locators.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9bd954ef88101de1f055d21696d0fe6ff6975c2dae14743ff1f045744baff703"
+    },
+    "features/advanced-surfacing/menu-delete-metadata/menu-delete-metadata.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "90f88e5c4d6ba7734aa88eac48b64ae007df98df10d0207bfe6537a0bc5d2a74"
+    },
+    "features/advanced-surfacing/menu-delete-model/menu-delete-model.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6be654cedbbbeedb39189877acd49adfb60a05dce54597be6ff419ec6126b9b7"
+    },
+    "features/advanced-surfacing/menu-delete-null-nodes/menu-delete-null-nodes.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "941fd6f2b6e32cb6691213920aec3c3bd4e2e6d7acf0bea018ba969d688c3ae6"
+    },
+    "features/advanced-surfacing/menu-delete-projective-textures/menu-delete-projective-textures.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "972202003c89167b434ce92d75d4f38aafe16bf45169f74dd61acdc44be1f0a8"
+    },
+    "features/advanced-surfacing/menu-delete-static-actions/menu-delete-static-actions.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0e00a284eca996eb6375c41314703f07c9934758e528740570b2af22478bea47"
+    },
+    "features/advanced-surfacing/menu-display-bounding-box/menu-display-bounding-box.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "dde66e71cfded14939d878cd354d09dba57b8f59d359e5af21086be378ca78c0"
+    },
+    "features/advanced-surfacing/menu-display-control/menu-display-control.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1f3313d25ce93263304e5cdc1eac5ed121f23690983dfbd2db83384465c631b7"
+    },
+    "features/advanced-surfacing/menu-display-draw-precision/menu-display-draw-precision.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "51d702e508fc7c26bdb7b09767bd33430c1e1d33ad827898a78a943fab71b1f3"
+    },
+    "features/advanced-surfacing/menu-display-draw-style/menu-display-draw-style.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "fc636e2cbb2f0be40b1ebf7c8935c606ebbc6885df26411a98e98a2e1971b397"
+    },
+    "features/advanced-surfacing/menu-display-hide-unselected/menu-display-hide-unselected.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "bc2de6989b4c3b9e3e9e148df99d3de08aa48e573a1e1c4144077fbc029aec54"
+    },
+    "features/advanced-surfacing/menu-display-invisible/menu-display-invisible.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7b8eb05f705cee3efd47730154c522f1835507130419b7a9dab5b339145763aa"
+    },
+    "features/advanced-surfacing/menu-display-shaded-antialias/menu-display-shaded-antialias.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "aae7b939f55fe8a8386f7ecf6f188f4965629d237731dd8bd3ee07eed6ac10be"
+    },
+    "features/advanced-surfacing/menu-display-show/menu-display-show.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "f018201a6501b280dd2c296f3e1d93d6baddcc80a8f865d643d7b34cb85d0910"
+    },
+    "features/advanced-surfacing/menu-display-template/menu-display-template.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ab6f6f1b9f73000a6aca0839c769e5059f5d99438826dffb3f9b72c6e01a0dc0"
+    },
+    "features/advanced-surfacing/menu-display-toggle-visibility/menu-display-toggle-visibility.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9daee3f72c7e232d885b7d44996c8adfb1fa13724ef8ee2cf4bb7b054c0f8969"
+    },
+    "features/advanced-surfacing/menu-display-toggles/menu-display-toggles.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "90dcd6251385e68a77d16098b7d09dea0e59275217ce8fc1f311c3631294cd7d"
+    },
+    "features/advanced-surfacing/menu-display-transparency/menu-display-transparency.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "61f72bf2b129dd1935f1f143ba7d754836ef7764b5a4d4cc59c7b584189f63ba"
+    },
+    "features/advanced-surfacing/menu-display-visible/menu-display-visible.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1da3e5ef47bf271ed31ab80c8c415d62500cbd2e9a44d05fdc6b8c0afa504e3c"
+    },
+    "features/advanced-surfacing/menu-display-wireframe-antialias/menu-display-wireframe-antialias.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ed922cfb94eb95cf515d2226aa7c75ca23d23fbf135963d760fcba2e4fe6e5db"
+    },
+    "features/advanced-surfacing/menu-display-xray/menu-display-xray.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "fb61205c7f4effc2fb5fe835a15959f8d4bcaa65550d9870ed4727fa73e804b5"
+    },
+    "features/advanced-surfacing/menu-edit-copy/menu-edit-copy.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5336c4be0a6aae0f73275b62ff7c860df20219e47bb06a5e0dc3d9387ac532a0"
+    },
+    "features/advanced-surfacing/menu-edit-create-selection-set/menu-edit-create-selection-set.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "b83570c781a7260aa47d35aa397ba6f3d59ec232960dd837a4c643347f250081"
+    },
+    "features/advanced-surfacing/menu-edit-cut/menu-edit-cut.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "540e3e7cc07d8cc1b403e99f113db15b9954ff1927adcc1e4a9ec7e732e6a9ef"
+    },
+    "features/advanced-surfacing/menu-edit-duplicate-mirror/menu-edit-duplicate-mirror.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5fccd0439f51b6e1832cbea1750b9d4502922cea3e566790c6038d8b61ebc0c8"
+    },
+    "features/advanced-surfacing/menu-edit-duplicate-object/menu-edit-duplicate-object.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "949875a045004844c35f7ac39315db8cd8430762312caaed372329bed739d1ff"
+    },
+    "features/advanced-surfacing/menu-edit-expand-instances/menu-edit-expand-instances.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "970f08ce29158f6e94d0f40c7cc378951a3b113d8c57866af41f447a26b770c8"
+    },
+    "features/advanced-surfacing/menu-edit-group/menu-edit-group.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "01a59dc975bfd60ec277630c058748764785aa3df7151c4e51e5a008f030fc17"
+    },
+    "features/advanced-surfacing/menu-edit-paste/menu-edit-paste.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "38fa9702c7f155758cacb693a847bc4f0605193357f0e793c92cfb7338308e2b"
+    },
+    "features/advanced-surfacing/menu-edit-redo/menu-edit-redo.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3c113cb327e442e1320dfbaf3635a8a9f3bd77d5bb2704ab14200246fe190b0c"
+    },
+    "features/advanced-surfacing/menu-edit-reinvoke-last/menu-edit-reinvoke-last.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d5f5ebf6349e64aaef9eaa4c3d1c5f13e47294c496a93f437465a609c76456c7"
+    },
+    "features/advanced-surfacing/menu-edit-undo/menu-edit-undo.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "541f1d87b1d2f6ad860d62c9f006288afbc67effb558dc30a3c6b0013841c785"
+    },
+    "features/advanced-surfacing/menu-edit-ungroup/menu-edit-ungroup.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d9864913cffad961f72fe59b933e30b36921899a37a0b6b87280fb6538a41017"
+    },
+    "features/advanced-surfacing/menu-file-checkpoint/menu-file-checkpoint.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "bd521a7691acc353fd45654a8a0802fb1b3b766fe1293977ef695d60d0a39a9e"
+    },
+    "features/advanced-surfacing/menu-file-clear-recent/menu-file-clear-recent.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "582fcf1a7655a72a3f6f0d32fd442e9410ef77eb64306800b54395fc9f38b19b"
+    },
+    "features/advanced-surfacing/menu-file-export-active/menu-file-export-active.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ced5d970d91691751e0ed43a4769b21bdee96d4a2f6657095c6d425ef8ba83da"
+    },
+    "features/advanced-surfacing/menu-file-export-canvas/menu-file-export-canvas.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "75214038066029c958f2a4e003a08dc6e931dc41f7615899915b3ca450589ff9"
+    },
+    "features/advanced-surfacing/menu-file-export-markup/menu-file-export-markup.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "165849c3399af978d136cc48abdc37f37e9a0d84a4c6b9233d4f42057d374bad"
+    },
+    "features/advanced-surfacing/menu-file-export-rapid-prototype/menu-file-export-rapid-prototype.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "017b618e360c0a947bab706f37f08d377d25b3664ad12582e5c46ffccfb16a0d"
+    },
+    "features/advanced-surfacing/menu-file-export-slc/menu-file-export-slc.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "b1df8a929ad75d71e7230ca631195256757a6e2c2a1e4555263120f5ce049f71"
+    },
+    "features/advanced-surfacing/menu-file-export-subdiv/menu-file-export-subdiv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "134a59706b4c2b277077ce978ea5e94f1ab4a24396645d08d0eb1f2cc36bfa62"
+    },
+    "features/advanced-surfacing/menu-file-export-vector-curves/menu-file-export-vector-curves.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e97e218eb632e2aa0d5a720dc4c35475e1806bcb7ecff8d41da235eff55acd31"
+    },
+    "features/advanced-surfacing/menu-file-export-window/menu-file-export-window.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e935afe51fb1b853fac1596d851342c52d1ec56286d04dd71b9a4110436fdb5a"
+    },
+    "features/advanced-surfacing/menu-file-extract-image-references/menu-file-extract-image-references.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e5f3fef38f9c0196b5f1c941dda4156e411d8515ebf842781dae7176d176bff7"
+    },
+    "features/advanced-surfacing/menu-file-image-references/menu-file-image-references.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "bfb889c1679fc0cb38dd1c9bfd7a452463a110557c219d46a160fc4922d25d2f"
+    },
+    "features/advanced-surfacing/menu-file-import-canvas/menu-file-import-canvas.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ca1f758fc8c53f174f3eb9969ef0121eb50fbba0e8905f247719b9dd70af0e22"
+    },
+    "features/advanced-surfacing/menu-file-import-cloud/menu-file-import-cloud.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c0a9619c5a5a88a5c409b2c0c4f69c029efc83bbf7dced70d4a7bb64f0324c0b"
+    },
+    "features/advanced-surfacing/menu-file-import-reference/menu-file-import-reference.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e92aaa857a32d8d4bdeab79b6755324d9a7044f1457f23a3a200ccbf1bb7ee24"
+    },
+    "features/advanced-surfacing/menu-file-import-subdiv/menu-file-import-subdiv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0265b3f66adc6975222d2881965280e2d3ea1d3e2b90b922719a44c3d131d1c3"
+    },
+    "features/advanced-surfacing/menu-file-import/menu-file-import.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ae497818f5d060972cb38dc95171299d380d611990c62424ba177c8618125301"
+    },
+    "features/advanced-surfacing/menu-file-increment-save/menu-file-increment-save.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7009e9127950b02e8eda1c7631f920e833c1c41d08f4d9f03f030656497e5d04"
+    },
+    "features/advanced-surfacing/menu-file-new/menu-file-new.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "fdbe2c505ad2fd2ebce447c35c716581f3b8920b895c0a4553b2575d32a0fd53"
+    },
+    "features/advanced-surfacing/menu-file-open-stage-set/menu-file-open-stage-set.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "a4fdd4ae839c0e62b176ff6ceeae538418fcd6aa277e5db6f08b25bde042fadd"
+    },
+    "features/advanced-surfacing/menu-file-open/menu-file-open.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8609acccbbd5ab7b74d5990dc353bee1ecbff9e1c83bdd116003631a598a3fcf"
+    },
+    "features/advanced-surfacing/menu-file-pdm-check-in/menu-file-pdm-check-in.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "82658d758cec614c9e6a2bf1752495e1ad13444c5ea4d5f740287c46343ab66b"
+    },
+    "features/advanced-surfacing/menu-file-pdm-go-to-vault/menu-file-pdm-go-to-vault.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "bba4c0ccb51c54924c061000189a9169604dacccfa102332dcc18a96471941cd"
+    },
+    "features/advanced-surfacing/menu-file-pdm-login/menu-file-pdm-login.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5ec1b1b8064e1beb17dbe2d1838e14944ee8005b116554771d6758e2891ebc50"
+    },
+    "features/advanced-surfacing/menu-file-pdm-logout/menu-file-pdm-logout.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2fac2623ca30d494e8ae6a313c9f55e719cdc5fa995e3bae45c0d86bc0adc854"
+    },
+    "features/advanced-surfacing/menu-file-pdm-open/menu-file-pdm-open.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6baa005bf895b6b13a76cf350fde1baee0fec8b96b37c0054bf187829eca1394"
+    },
+    "features/advanced-surfacing/menu-file-pdm-options/menu-file-pdm-options.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "189025200569f7a4a7f64a81e04fd9dff3b3c254d98e2ec436ce0fb6e0742a15"
+    },
+    "features/advanced-surfacing/menu-file-pdm-undo-checkout/menu-file-pdm-undo-checkout.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "02ff6d9ab4c59190504e033eaa69b8dc85c7a8b1435a1b018e11ec2249f15c78"
+    },
+    "features/advanced-surfacing/menu-file-print/menu-file-print.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c70d7e3b83ebc9337713deaaafc2ba4a509c07f223885777c101a3212acdf623"
+    },
+    "features/advanced-surfacing/menu-file-save-as/menu-file-save-as.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0db55bdc0bc224bc8a4037b43a7987e9cc5a97067502e2ab18184a382206671f"
+    },
+    "features/advanced-surfacing/menu-file-save-stage-set-as/menu-file-save-stage-set-as.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e125518edb8d2768b5b170d312fdd2d617a12e8e499ad57ac3d3c446899465f3"
+    },
+    "features/advanced-surfacing/menu-file-save/menu-file-save.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e0e68b943454e11e702e5b13e3c55d2a9ce0052532e56b2727b45330682add3b"
+    },
+    "features/advanced-surfacing/menu-file-send-to-animation-app/menu-file-send-to-animation-app.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "678d06c40e747ac9cd7555b18ba388dd3402a41d95f26f9e2d533fe610559f25"
+    },
+    "features/advanced-surfacing/menu-file-send-to-visualization-app/menu-file-send-to-visualization-app.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8fe31770c8f9188c5e73158662ad2d5ade5f8d72dd4bcd9580e7a8774b13904a"
+    },
+    "features/advanced-surfacing/menu-file-shared-views/menu-file-shared-views.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "4bf7cd5ba047fd68191982e3b2739d92fd34422dd5a78166863b686b034da0c6"
+    },
+    "features/advanced-surfacing/menu-file-show-image/menu-file-show-image.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8ee39e187c79a7906aedcf7173fc8d82f11af914ca2f496b02a8e1601042cbab"
+    },
+    "features/advanced-surfacing/menu-help/menu-help.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "19b9ba105fe96ef57afb5d1ce47ee1fea571bb6bd4464469160d3ee881c31c2c"
+    },
+    "features/advanced-surfacing/menu-layers-assign/menu-layers-assign.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "28a8b59e032b60c9b94ad5987b42ee7cae657154d5b88d9f56dd65520fa24850"
+    },
+    "features/advanced-surfacing/menu-layers-delete-unused/menu-layers-delete-unused.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "10f5b9f54b316181aedb9b64bef9d994a41cc83c92839cecdbf7515255d06f16"
+    },
+    "features/advanced-surfacing/menu-layers-delete-with-contents/menu-layers-delete-with-contents.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9cdda267522bc5a470de04865e396a7c0e0d08bab4994df3d981c2511da3baea"
+    },
+    "features/advanced-surfacing/menu-layers-delete/menu-layers-delete.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "44eb4806dc8206bcaeed6a12501422801f52f4dfb062bbdf47bcefd37d0fbade"
+    },
+    "features/advanced-surfacing/menu-layers-duplicate/menu-layers-duplicate.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "64f6980c7bc3593f7e5f069bccc966e903412234d492ef22375b11ec7f29c997"
+    },
+    "features/advanced-surfacing/menu-layers-merge-duplicates/menu-layers-merge-duplicates.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1b97d4a1589f2ad548bbe701f52ed605e41b6f5dc7e5fb35e49c6ddefb937556"
+    },
+    "features/advanced-surfacing/menu-layers-new-folder/menu-layers-new-folder.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d17e5633f266a27f57d9856bb7209e69910252b3dd7552d3ab149f4e1b6d98e7"
+    },
+    "features/advanced-surfacing/menu-layers-new-from-selected/menu-layers-new-from-selected.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "58af767f3f14fb626d98ae5b61ec018750be2ce81649bec1712557589580d690"
+    },
+    "features/advanced-surfacing/menu-layers-new/menu-layers-new.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "73f2b811f179c37d6faef5656d6f9c0efa0482ca92c3ee7a11c586ccd20acd20"
+    },
+    "features/advanced-surfacing/menu-layers-pick-objects/menu-layers-pick-objects.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0abf47fbbcafb1256d2072aae319aa242ad8f5c2d2e4c90c7f4a3dcae1b5ef0e"
+    },
+    "features/advanced-surfacing/menu-layers-range/menu-layers-range.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "efcc78fbe554ba9c8e740f300ee078e8150cfcfc3c5a702af9b0359827712e21"
+    },
+    "features/advanced-surfacing/menu-layers-select/menu-layers-select.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0d9701e116163572a39137bc2f46897e6222dac1071c0c642d57e4080b68c933"
+    },
+    "features/advanced-surfacing/menu-layers-set-colors/menu-layers-set-colors.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "fdbf329d67eb4fd3e4235870ed276300689e5723becebe333def4c1639fc28c1"
+    },
+    "features/advanced-surfacing/menu-layers-set-state/menu-layers-set-state.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "438168f44dd1e7bfd03b4c006db00d955751fe5bcb7178c960f51669f612eb88"
+    },
+    "features/advanced-surfacing/menu-layers-suspend-symmetry/menu-layers-suspend-symmetry.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6cdde5e0553a4bf611692810da340ad2d7b1da4caa349c21a81ea8f1a7b5169e"
+    },
+    "features/advanced-surfacing/menu-layers-symmetry-plane/menu-layers-symmetry-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "681a938346dd95c55840f34daca9ae0654b34f96ef560c25fd6a8adad578bfa5"
+    },
+    "features/advanced-surfacing/menu-layers-symmetry/menu-layers-symmetry.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ab81928ca6daa8371806d52bb578f98e6f5986b06ace7dff2eacd1da9f820ed1"
+    },
+    "features/advanced-surfacing/menu-layers-toggle-unused/menu-layers-toggle-unused.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "b962c2dc24065807add49b7e9b72e98af9e1eb527f622168285d0fb2852433b5"
+    },
+    "features/advanced-surfacing/menu-layers-undo-assign/menu-layers-undo-assign.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "42f9e1852fa8c7fa557bdfeb8bc8fff270e644ba8b029b1ad096750fc5abdab2"
+    },
+    "features/advanced-surfacing/menu-layers-visibility/menu-layers-visibility.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "40741e7f06b5a84594b7db117204d27275101722b86e161dcae73cd0de04c9d2"
+    },
+    "features/advanced-surfacing/menu-layouts/menu-layouts.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5f58e8aac019749bdae9b97728f6dfc460f1207e4870eca63dae54ffcd4c4a7a"
+    },
+    "features/advanced-surfacing/menu-pref-clutch-keys/menu-pref-clutch-keys.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3adbccc7e492c6e458bdd1a403730ba808571f9d99e5015a9be8de0ad3f04b57"
+    },
+    "features/advanced-surfacing/menu-pref-color-themes/menu-pref-color-themes.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "4a581f1e17b004adbffa0183cdc61a769a0b6734075f9fd15c85007470601f9c"
+    },
+    "features/advanced-surfacing/menu-pref-construction/menu-pref-construction.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "855effa4104b4531ca22c75cbb5311ddaf7fcbdfc10f484e2f34685f49b1581b"
+    },
+    "features/advanced-surfacing/menu-pref-general/menu-pref-general.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7228bdd710d6a266fafb649f2a95553537ed0e772f78d27894b4bc85b006afbc"
+    },
+    "features/advanced-surfacing/menu-pref-hotkeys/menu-pref-hotkeys.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0451746c5777e343a40ebd8cbc0a808b8de3c76ee7516aab67bbd239e67a92d8"
+    },
+    "features/advanced-surfacing/menu-pref-marking-menus/menu-pref-marking-menus.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "43db6b29ebdd40eb1fec69a7f1e30286e729885ad36d498c3254dc1a66017e08"
+    },
+    "features/advanced-surfacing/menu-pref-menus/menu-pref-menus.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2461c60b9b1cf6b454cb77ec9449d58b8d2a5d613d3d3d6b299f0caa75eced4c"
+    },
+    "features/advanced-surfacing/menu-pref-performance/menu-pref-performance.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "cb64488925a530095fd1ff9c121d72b362ef95dd21c7a83f22c65492c5c17390"
+    },
+    "features/advanced-surfacing/menu-pref-selection-options/menu-pref-selection-options.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d593730b05ed8ad67214acc38bad9ba5e57d1105dc396568f888b0ed99e7bd1a"
+    },
+    "features/advanced-surfacing/menu-pref-user/menu-pref-user.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "95b8966dbe02fc75b37a9219a85ac9e969ce0c97a536f6c971f9d5e00a511f4b"
+    },
+    "features/advanced-surfacing/menu-pref-workspaces/menu-pref-workspaces.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8ed1ef3252705585d3bd08bb5d95e5c2fc59e77fd22ae513601158f07d800512"
+    },
+    "features/advanced-surfacing/menu-util-app-manager/menu-util-app-manager.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2641d42178c2444dbdf6c58fcb51d2025af666f88e6c4e14c73174375bf17db9"
+    },
+    "features/advanced-surfacing/menu-util-errlog/menu-util-errlog.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "a4e2183880eff1f4313eea42c1486f659b5bc4b7557b0aed6d43182ddbe3d08e"
+    },
+    "features/advanced-surfacing/menu-util-export-construction-presets/menu-util-export-construction-presets.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c1e15b371eb82b090d04fbbd0abde26ac8cf6adfb0ee7e2c6bcbb3d9be3206e2"
+    },
+    "features/advanced-surfacing/menu-util-plugin-manager/menu-util-plugin-manager.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "4652c98e1438671c8f3db6663ff9c3e77c7f5c45e66abfbfab0d22497309c945"
+    },
+    "features/advanced-surfacing/menu-util-system-diagnostics/menu-util-system-diagnostics.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ee3dd17bac9171d4f1f4cd0c911ff001f2baabc97bf5918a1bfd1a3d2bbd8d58"
+    },
+    "features/advanced-surfacing/menu-util-tool-resets/menu-util-tool-resets.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e20aeb75367a5ba84a76a0c1b458b04b9600e165e8cbffb4102100a3eb45efc1"
+    },
+    "features/advanced-surfacing/menu-vis-ambient-occlusion/menu-vis-ambient-occlusion.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5eecb8282ee54fe90a43270846d827c53a07d146f1d8e54d5acf06c99bfe9eb1"
+    },
+    "features/advanced-surfacing/menu-vis-apply-shaders/menu-vis-apply-shaders.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7a2147ec1b16f133b2dfa95ac6c00004f88a93df5d853f74baaf3bf53412d761"
+    },
+    "features/advanced-surfacing/menu-vis-camera-editor/menu-vis-camera-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "f23c891c5abb8c552941b02cfeedea8950bfe31aec5857fcd843ba88d8a64dfe"
+    },
+    "features/advanced-surfacing/menu-vis-color-editor/menu-vis-color-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ad4f814d874a84cd0e5b1635ef9ad62815805d5ebeb6fe3c5881836e609746db"
+    },
+    "features/advanced-surfacing/menu-vis-diagnostic-light-control/menu-vis-diagnostic-light-control.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2c78134c6fdca1d7299a6220c3b2aa63631ccdf455339df406cc2ecfdefc3e79"
+    },
+    "features/advanced-surfacing/menu-vis-diagnostic-shading/menu-vis-diagnostic-shading.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5803ba1fcb0f570e3bca1f7b6d3c580bc3b4392eeb586516cc3d75e1c60eaad9"
+    },
+    "features/advanced-surfacing/menu-vis-environment-editor/menu-vis-environment-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ad0c42683e2a699f5a85a9ea840284e82580756d88fd081d9d4e05c4a325280d"
+    },
+    "features/advanced-surfacing/menu-vis-hardware-shade/menu-vis-hardware-shade.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "74fa4a3319d356a56823300416ea94feeadecf6892e966fc15853c4091ac25ac"
+    },
+    "features/advanced-surfacing/menu-vis-hidden-line/menu-vis-hidden-line.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5ae3454cbf2f6b2356cd99e288655d29aa0053c8da212a38984fbb0b7e0cff58"
+    },
+    "features/advanced-surfacing/menu-vis-light-editor/menu-vis-light-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "f60b5568720f309a236638ff1848e8e39dfbbe76f0efce1608795220399ceecb"
+    },
+    "features/advanced-surfacing/menu-vis-light-lister/menu-vis-light-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3cc4c657b893f7edfc5553542f5c624e93cb280c7f48bb48a5647d7ffbf70b4d"
+    },
+    "features/advanced-surfacing/menu-vis-shader-editor/menu-vis-shader-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3e97659f4a466728c0706358afa79c7fe4accf8e9761bd2091bc8a4239a472f8"
+    },
+    "features/advanced-surfacing/menu-vis-shader-library/menu-vis-shader-library.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1d13d8794b18cba5845fe2b4d0a29863941834bce250c6a1647bf560eb33668b"
+    },
+    "features/advanced-surfacing/menu-vis-shader-lister/menu-vis-shader-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c43221e130854f8bc915c107f0681fa7de2e95425d16a31c6a62fd813481a24d"
+    },
+    "features/advanced-surfacing/menu-vis-texture-editor/menu-vis-texture-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e6cf736a349a3caae07d538bc380d8a5990608315a34dc7c4c07fb6ae304798b"
+    },
+    "features/advanced-surfacing/menu-vis-view-in-vr/menu-vis-view-in-vr.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "862d527e40363c48ab25fc29cc3c518060ef6dc745150ad17de5e1ddf9980933"
+    },
+    "features/advanced-surfacing/menu-win-canvas-lister/menu-win-canvas-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7d0c01461586c15bf547f0551ca53c9da0c95aded36d47cf6a6d1cb22ad129d8"
+    },
+    "features/advanced-surfacing/menu-win-categories-lister/menu-win-categories-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6eaa8e77008458a9c65c44a8be3aa21ed800b4453b5f558d27cb339975bc16b9"
+    },
+    "features/advanced-surfacing/menu-win-control-panel/menu-win-control-panel.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "77efb360c2e01a2d99d15df4d09aa1f341694a45f7b209ccb6cb77cdeb609575"
+    },
+    "features/advanced-surfacing/menu-win-cplane-editor/menu-win-cplane-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "a507b44e61e0c8908a644457ffbb8334f9c3a3f289302a0d91900870ce6d6ca1"
+    },
+    "features/advanced-surfacing/menu-win-cross-section-editor/menu-win-cross-section-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "347244e5559a8913063f4326793062be10525e1c7a6fb3387e70ba2cdcf5bd79"
+    },
+    "features/advanced-surfacing/menu-win-deviation/menu-win-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "eb23df8b8dcf5d01b2ddf17f2d4c88d2e42fa0bf1853aa7367770e873e2f7bc9"
+    },
+    "features/advanced-surfacing/menu-win-gather/menu-win-gather.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0c9b41fa21207f2f4a7d27b82266ccbfa4df8f6558ac8fbfbed9f341481b57ad"
+    },
+    "features/advanced-surfacing/menu-win-history-view/menu-win-history-view.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "cc50bf16cb6ff7b3ca146fc039832a3801355b0b45530b3f6d60f9d2e53a7998"
+    },
+    "features/advanced-surfacing/menu-win-history-visualizer/menu-win-history-visualizer.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8567ab60f9b1d95f67130a570511de25731ac8e34cdf5d4d6bc57471d9afee55"
+    },
+    "features/advanced-surfacing/menu-win-information/menu-win-information.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c1f62b89c698a411ff9c8730389cc4aaca99749f45da8866899457a4da287070"
+    },
+    "features/advanced-surfacing/menu-win-layer-bar/menu-win-layer-bar.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2c2271836fa64e6e4a006f0c44b5072663a38a3cb26207a77041ab39f1e7a7c4"
+    },
+    "features/advanced-surfacing/menu-win-markup-lister/menu-win-markup-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9171ec68a65966df8196e0868adc25dee3521233be88733d92e134be6de60875"
+    },
+    "features/advanced-surfacing/menu-win-object-lister/menu-win-object-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "67c17cb60f11e3e7f4eed2ae101acb021128072d60bd2fc8b47e3247b62e5f2f"
+    },
+    "features/advanced-surfacing/menu-win-palette/menu-win-palette.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "7e7b1f8f2dd4108a0a75a255966bdd90959557179b6c72b5ce85b6acd0453893"
+    },
+    "features/advanced-surfacing/menu-win-reference-manager/menu-win-reference-manager.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "31f6c40aac2d58688f522efc1769bd1d3a8b7c4b6fabccd270bf1409d2c781e8"
+    },
+    "features/advanced-surfacing/menu-win-sbd/menu-win-sbd.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9db49c4887b4c41c802645f660da3c176d8e7967333d3b501d1bbff7083d3f50"
+    },
+    "features/advanced-surfacing/menu-win-selection-sets/menu-win-selection-sets.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "428811627ab94faea618c3e817dc36bccfef8c4a5dc318c5dddc4888e4da2c06"
+    },
+    "features/advanced-surfacing/menu-win-shelves/menu-win-shelves.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8dc019ff8856c3d7d11acd618360cef82177ee528b00d3c20fae055ececad093"
+    },
+    "features/advanced-surfacing/menu-win-stages/menu-win-stages.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "d31185fe0760eb51ae016d62aa634366771a77df91ef152743aca789284e6322"
+    },
+    "features/advanced-surfacing/menu-win-variant-lister/menu-win-variant-lister.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "368ec04261d812b056a06ca2af17f8f9023e41092cfa04312daa8a269fdecfac"
+    },
+    "features/advanced-surfacing/menu-win-workspace-bar/menu-win-workspace-bar.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "44cf367182ad258f48ce09a312cc6564943ec20b48d545883a7f77c22fa7a99f"
+    },
+    "features/advanced-surfacing/mesh-boundaries/mesh-boundaries.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e5f779999419b826c6b17021ac0d3fa0347d4e169b49e1a622ba368b47b85285"
+    },
+    "features/advanced-surfacing/mesh-bridge/mesh-bridge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "174033813c689b66dd5d098c1ef7c7b39a944b1b032ee6c8b139d22cafb75c1d"
+    },
+    "features/advanced-surfacing/mesh-collar/mesh-collar.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e9485c598a40d2e259fbca5dda09d00740f2f4ee8cca491eff0d59e7da70e6e6"
+    },
+    "features/advanced-surfacing/mesh-cut/mesh-cut.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "d975d5368ab3550379de813113bb12a98c8e9dd6064c9c9db7193e33a69c575d"
+    },
+    "features/advanced-surfacing/mesh-edge-reconstruct/mesh-edge-reconstruct.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "77e05970c9d823fec1935bc1679504b4ce350e348c0cbe7c2a6866778308f9db"
+    },
+    "features/advanced-surfacing/mesh-extract-theoretical-intersection/mesh-extract-theoretical-intersection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "329fde494b0b5c1a8809e298b40ed8ba98dca3c99c0b0ea3c6cdef24ef53052d"
+    },
+    "features/advanced-surfacing/mesh-hole-fill/mesh-hole-fill.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b476c3f62fe74dafa7f04aa383e00f88b15581e459bfd7006ebac6a380078873"
+    },
+    "features/advanced-surfacing/mesh-intersect/mesh-intersect.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b0d4ceff380d9bf3862d21d610fa103b8ed0e8da09d8d19245d6465a90c5bd6e"
+    },
+    "features/advanced-surfacing/mesh-merge/mesh-merge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8986f0dd140e167201dda50eb867ba62b732aaf34b94336dc13aef9d110dc5a7"
+    },
+    "features/advanced-surfacing/mesh-offset/mesh-offset.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ea63ca8dcf4705f85b4cada591641a3abf180e8352b2b93d3add83d5531bc263"
+    },
+    "features/advanced-surfacing/mesh-patch/mesh-patch.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a78b093ed8bd8cd32188973ed8bfc80ef078e7babd23121e9e9a6addf23eef2b"
+    },
+    "features/advanced-surfacing/mesh-positioning/mesh-positioning.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "081665631057964d16033ae3d7564e63fdb53283235b45139da79a107a6a9d4d"
+    },
+    "features/advanced-surfacing/mesh-project-curve/mesh-project-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0694db65ffb812e29f68d013a0fe62e27de5c1705dd9dfe8eb45478789eb6edd"
+    },
+    "features/advanced-surfacing/mesh-project-normal/mesh-project-normal.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9fc045ad90344f96f5964c98bf0a7186fbeff7aa6d1e376729a6431e32321409"
+    },
+    "features/advanced-surfacing/mesh-reduce/mesh-reduce.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "95328fe5dbbb68d0e12a8d62fc7c26eeb919d0a6a2c0693614fa88991f896e1a"
+    },
+    "features/advanced-surfacing/mesh-repair/mesh-repair.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5a0c2ca118f42a6a934b50e366dfe1a74bbbccfeedefa955550744e29de2e900"
+    },
+    "features/advanced-surfacing/mesh-smooth/mesh-smooth.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "d0489524273707fae6852f31bec758d8eebabca140a81b2425b3333bd8c9b605"
+    },
+    "features/advanced-surfacing/mesh-stitch/mesh-stitch.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "fa75787eabe770b68d7ba912e06efdac9a227c528622778e2671e037dcfced07"
+    },
+    "features/advanced-surfacing/mesh-subset/mesh-subset.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "fdd4eae85718f5c04acfb93683897fe9527f0998ffdd47c4f8b38bf269cb262c"
+    },
+    "features/advanced-surfacing/mesh-to-surface-deviation/mesh-to-surface-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "cfb05354a90ca1281e89ac91e4bc3326ef9f9bc31df14c83480f88b3dca88e97"
+    },
+    "features/advanced-surfacing/mesh-weld-vertices/mesh-weld-vertices.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "893e4b72cf2338ae98d1579869f6155348aa9d61a678374807a47fa250c526a3"
+    },
+    "features/advanced-surfacing/min-max-curvature/min-max-curvature.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9bfbc4ec51cb8113ba71e0a2c563f31a8005fadac6d533914bbbe727f02e478c"
+    },
+    "features/advanced-surfacing/move-cv-normal/move-cv-normal.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "f2e4fdc9be6268e930da4a52c9ba3e40fd4bca8d4a41ebd175a04bbb4d966405"
+    },
+    "features/advanced-surfacing/move-locator/move-locator.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6c74208538a1b53714725ca958a9e24c0c020ee88404c92f4d0a46b79d990de5"
+    },
+    "features/advanced-surfacing/move-transform/move-transform.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "c22ca276e8cca9c2674160a9834466ef335b7d9af8e3b2f3b483b7b0896f0911"
+    },
+    "features/advanced-surfacing/multi-edge-blend/multi-edge-blend.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "f2180fcec69c5812d2450f075285828c3f35d7dc769e8aa8464c9d833825fd27"
+    },
+    "features/advanced-surfacing/multi-surface-draft/multi-surface-draft.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "01846d44d1341b71dba25299753b6e4f8f66e8f2239ca50a8e740848da0f2ba3"
+    },
+    "features/advanced-surfacing/new-camera/new-camera.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "fba968463b743a2111ef11356c71bb575e6a97b9709c1628acd16b47172a8cee"
+    },
+    "features/advanced-surfacing/new-cv-curve/new-cv-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "4a4298fd9e4187126f9911703f4a815d6f08b7ed1d0323d29682c7772db4c5ca"
+    },
+    "features/advanced-surfacing/new-edit-point-curve/new-edit-point-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ff656786c95d35cccc99b5cc96f5739ad102290586a837597b01b5c804427f99"
+    },
+    "features/advanced-surfacing/new-sketch-curve/new-sketch-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0dd8e9b643cd9b17a96ac99731b3cafd734cd89db4482a41aaf0652fb6620666"
+    },
+    "features/advanced-surfacing/nurbs-circle/nurbs-circle.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "bd0fe21f9c172cd6a9dbe221ddff59cfb03f93a2b55fe9da104e18f67e9925a1"
+    },
+    "features/advanced-surfacing/nurbs-primitives/nurbs-primitives.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "49c18c609ca4806b6ade5a03c8fb6af5767459e4eb3ea13f714794e8ad2af1f0"
+    },
+    "features/advanced-surfacing/nurbs-to-bezier/nurbs-to-bezier.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0bb94898089553d156572986fc4ff23fd8a8bf7e9d5fecc5dfdde1895e2b592d"
+    },
+    "features/advanced-surfacing/nurbs-to-mesh/nurbs-to-mesh.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "93f884ad9cf99a0aa2599a784660c091c6c4623c1fa9c86da3e7e3641c94593b"
+    },
+    "features/advanced-surfacing/object-editor/object-editor.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "27bfb135409ddc1e09f5c6d9678ecff58e869cf923627c4c36df07d305f3c02a"
+    },
+    "features/advanced-surfacing/object-to-plane-deviation/object-to-plane-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b8012f0c845a720b96088e007a3762519c045b96e2f98a3a5e5c6859a53b93c7"
+    },
+    "features/advanced-surfacing/offset-object/offset-object.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "3e399f30efc3bee7b7e9a217b0fa1ae9e212a07ec28b6882d181045d88ced224"
+    },
+    "features/advanced-surfacing/paint-air-brush/paint-air-brush.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "004b9d8bd78756602f2358d6f148f3c0d1a32bf7db2a88ba0b469bf3dc40a3a1"
+    },
+    "features/advanced-surfacing/paint-brush/paint-brush.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "329c0b7035ed3dbeecbb49a261e5e0d4b5f276e82c5cf5c87e2079f562d11ddf"
+    },
+    "features/advanced-surfacing/paint-hard-eraser/paint-hard-eraser.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c68a33175e88af803078139597387fee2654eed27e1840711793241b8a54e22f"
+    },
+    "features/advanced-surfacing/paint-pen/paint-pen.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "52a201862e8e2cb5802b9d536e7153bd681c339ac2205287f1a6f74e33c17b03"
+    },
+    "features/advanced-surfacing/paint-pencil/paint-pencil.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "aa4a630d204da25d933b21e69acb479ddaaac3dc53d0456542555264ab547086"
+    },
+    "features/advanced-surfacing/paint-soft-eraser/paint-soft-eraser.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "9374f78a5cc996d57ae1b5c7f6afd56d5dd2ce064b01e89dd0908155e5608ca3"
+    },
+    "features/advanced-surfacing/paint-text-image/paint-text-image.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "b8bafacb525f882efd7079fbb69d2b18986a907c982af55f3cc1329ff5059e35"
+    },
+    "features/advanced-surfacing/paint-transform-layer/paint-transform-layer.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e10eecab3f0c99147f86e8103acdfee57c91d6a413eaa9af5c49bba456a31a81"
+    },
+    "features/advanced-surfacing/panel-gap/panel-gap.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "2ac58b0d80051f895810237d9a8937b5834dbca97578eba49246aaa85d2ee2df"
+    },
+    "features/advanced-surfacing/patch-precision/patch-precision.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "89be7c6d60f24d94a60fe662b08ee36452b16548757329cb90722d565f3a53e0"
+    },
+    "features/advanced-surfacing/path-array/path-array.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a0a9c59b75f978551785cefce17c28552910d83cb76b1bef935b59d6994b8776"
+    },
+    "features/advanced-surfacing/pedestrian-protection/pedestrian-protection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "f27ca9a0316067af00111b877ce4a61e61214d594c1c2d384b226940d5cd7719"
+    },
+    "features/advanced-surfacing/pick-all-objects/pick-all-objects.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0709856fa32d5971a05eff80565ab45b74f3df9e80340d9aedd895b4052c4cce"
+    },
+    "features/advanced-surfacing/pick-blend-point/pick-blend-point.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0291e83633afe8acd324d83d6c25c2dc1c4cae87f74f2cd491ead6cd2fb79afc"
+    },
+    "features/advanced-surfacing/pick-by-layer/pick-by-layer.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7efdeb322b164c358e3eee90f94e08ee6c757f3cca7cd2227e050a52f57cbc2f"
+    },
+    "features/advanced-surfacing/pick-by-shader/pick-by-shader.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c0b2b6f19fc57dd8ed6e997c98492b36c20ef276a268dd6f0bb8ed91220c9d58"
+    },
+    "features/advanced-surfacing/pick-chain/pick-chain.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7c881f567f255d6cf8c7559dc54cae0d179340bfdf8e28d9b9066b265e244aef"
+    },
+    "features/advanced-surfacing/pick-cloud/pick-cloud.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5ccf452d6c72ae5706d866774b8aa68c6aadf3a450699cc348545dc37d8fb4ec"
+    },
+    "features/advanced-surfacing/pick-component/pick-component.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7303455a2d8845c805352bb3407658b754520424c007314115fb110160843bce"
+    },
+    "features/advanced-surfacing/pick-curve-on-surface/pick-curve-on-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0477c16d0337ee4062b048c7b0079451d69fe3c7bbaa2683bb519c2de3810caa"
+    },
+    "features/advanced-surfacing/pick-cv/pick-cv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "33738b85dc2124fd04955ec7f7530f73b348b518b85b7710871b807cc5adec9e"
+    },
+    "features/advanced-surfacing/pick-edge/pick-edge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1f0f08e0e5437647f138099ba07d0cdcfa81cca09a34054d4a0ca2a4b77b1b65"
+    },
+    "features/advanced-surfacing/pick-edit-point/pick-edit-point.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c975475af3b6217eb92591e1886f47e756b836139591691613004f50e20fb256"
+    },
+    "features/advanced-surfacing/pick-face-loop/pick-face-loop.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "6b438e737b73e24eefa228256c92e90b6a8dac833b8810db6d528e67e83bfa53"
+    },
+    "features/advanced-surfacing/pick-face/pick-face.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e80b11d5baef2c5eb0574280be5042b03abb59ecdc11991455c831e73eca6ca6"
+    },
+    "features/advanced-surfacing/pick-hull/pick-hull.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "21d75f94aa2a4ee3dbc139500ae4b3b37ae1872066fe1092a0fe8c2efbaaff1b"
+    },
+    "features/advanced-surfacing/pick-locator/pick-locator.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "349aa8e435689547919cae1bfe69c789cc3d9d4790835e54913f7672782cc4c6"
+    },
+    "features/advanced-surfacing/pick-nothing/pick-nothing.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ccb36f05070670d8682d80254745762a326266db4c1d361bc5f773725b817381"
+    },
+    "features/advanced-surfacing/pick-object/pick-object.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "d8676084cc70064408b74ad529f1d766b5635ec8acdc35f5a8cd429a93eafc1f"
+    },
+    "features/advanced-surfacing/pick-reference/pick-reference.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b796752521162cc4204869efa2d5887e724b8901befb6a576803ea8c2f70540d"
+    },
+    "features/advanced-surfacing/pick-selection-set/pick-selection-set.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "ed99f6f0a22a2be77769085748239a3b033b0b3678723eb172c43fe99a3205d8"
+    },
+    "features/advanced-surfacing/pick-subdiv-edge-loop-from-edge/pick-subdiv-edge-loop-from-edge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8e8a80d1805a2f70054edc8a0b593d74b986cb4b50e7bee036f8846071ab2789"
+    },
+    "features/advanced-surfacing/pick-subdiv-edge-loop/pick-subdiv-edge-loop.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "8fffbf882f506dd8eaed8ce946750ff304fb6fbc388f5dc3e461e1ba47ea0d36"
+    },
+    "features/advanced-surfacing/pick-subdiv/pick-subdiv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1e81cc7d059afd3aa12bddd81c1bdd91be0298ae28c52a31232928978dbd1815"
+    },
+    "features/advanced-surfacing/pick-template/pick-template.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2ab5ecb9b6fdac91321b6d8f3b3497516c13e573984886a447d8b1bdb26bc9ed"
+    },
+    "features/advanced-surfacing/pick-visible/pick-visible.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "4754a925e2c741f4d6d001e3816b27d50d705c401635dc34d6e49b7b11c82489"
+    },
+    "features/advanced-surfacing/place-tool/place-tool.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "cecd7cdfa7ea6c9139a2835c25aa0b457a1eb8193221285ae0ed63a154ac237f"
+    },
+    "features/advanced-surfacing/planarize-hull/planarize-hull.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "84fc3957e95ec16be7766c4374e46933d6003ee8cffa56393fd1a3932495792f"
+    },
+    "features/advanced-surfacing/profile-blend/profile-blend.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "0ec04d738ebe7e458f7e537a377024f4b27a6b3738fa9ca662c5aa6b6e2bceb2"
+    },
+    "features/advanced-surfacing/profile-sweep/profile-sweep.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "a4cf793c2b2081d158cabf3a6a915e7c2d0b0a87bc60b83ebe54c8bf663756d4"
+    },
+    "features/advanced-surfacing/project-curve-on-surface/project-curve-on-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0c319a7e5ce8e5ca3113750179fe8654bf2779591b397331b0e7d52ddd59e0a1"
+    },
+    "features/advanced-surfacing/project-tangent/project-tangent.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "31d6bda6d2a321a57202a853a298e9098d3e879319e6b53e7fab51c741ccf786"
+    },
+    "features/advanced-surfacing/query-edit/query-edit.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a338ed7dde6d69e32bdf99f668bd63b391350098fdb92b13e8334777da713842"
+    },
+    "features/advanced-surfacing/rail-surface/rail-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "b4fe79dc4a83f47c03fc3539699cf74dade76f16119cabbaea11acb646215fba"
+    },
+    "features/advanced-surfacing/rebuild-curve/rebuild-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6ef82cb138a2ced7990b28d91cb10365c4c69ea79f9df290c4a1c75efb791976"
+    },
+    "features/advanced-surfacing/rebuild-surface/rebuild-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "61fca5a7a71bb0d943ac0d3d4cef0481fe3e10b8511e0348be170bd3ff97e991"
+    },
+    "features/advanced-surfacing/refit-surfaces/refit-surfaces.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "190c2c53e389f646d465989afbbdb5fce30a8e3095135e408d783000cdd441be"
+    },
+    "features/advanced-surfacing/reverse-curve/reverse-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "90cc3815c00831c64c4b0a1f7fbc361c7cacd6d81eded111320e890397cd9e1e"
+    },
+    "features/advanced-surfacing/reverse-mesh-orientation/reverse-mesh-orientation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "79c7916c53b96ffb708f208301468ae71108e06de70a67a894e5c6935dde28b1"
+    },
+    "features/advanced-surfacing/reverse-surface-uv/reverse-surface-uv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "02dc8cde7aa90abf2df65e6e98afd3a0faf4a434a7b06698290123a019becd58"
+    },
+    "features/advanced-surfacing/reverse-visual-surface-orientation/reverse-visual-surface-orientation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "25c9a959f928cf924c847e67a2655dde516240cb2bc6cd5a6c1d5edf1b11b74a"
+    },
+    "features/advanced-surfacing/revolve-class-a/revolve-class-a.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "39b078b482fe751e5ba52d372f8b6f1b71c5400bb1e907219146d91aa9b71bae"
+    },
+    "features/advanced-surfacing/rotate-transform/rotate-transform.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "54e5bd7f680bd9700e125ea1d8d282b598a79e895442865fa452f493e19e860d"
+    },
+    "features/advanced-surfacing/rotational-scale/rotational-scale.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "709d17ae8db87f6d0d02af5c1d97271a8909caa2e666f0487fd6c7b7dc508451"
+    },
+    "features/advanced-surfacing/round/round.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "cd40bf360dcf91728df79967756fe6aedc576823a7276f5a616b7ce62dbf6c34"
+    },
+    "features/advanced-surfacing/scale-non-proportional/scale-non-proportional.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "cd8ff4ea6d82e1701fe51925e4d9ef900f698ff2aaa781ad08a76a459f502fd9"
+    },
+    "features/advanced-surfacing/scale-uniform/scale-uniform.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2fb11cbdcf7025585531b182c18f8be79feb8d11aff192f13201e74123111ebb"
+    },
+    "features/advanced-surfacing/set-construction-plane/set-construction-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0f07bc45228e07206bde68baf6e7dc5770e90e16ca0822eb41cb949be2a8dc83"
+    },
+    "features/advanced-surfacing/set-geometric-surface-orientation/set-geometric-surface-orientation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1928732ccddc7d394a756101b2f43d6bbff789df72c2372b7be9261d819ea54b"
+    },
+    "features/advanced-surfacing/set-local-axes/set-local-axes.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "93dbfaa4c748722eba6b26420cc41cba105beeba2d88a3b22b20836f55d937e2"
+    },
+    "features/advanced-surfacing/set-pivot/set-pivot.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5f353d407c3cac3fef11ddf77d3f2dcf0de554f97a54f086ce9724d0aada0b14"
+    },
+    "features/advanced-surfacing/set-planar/set-planar.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a7e73e618f74e6b6981a2645d940c05adb1dd850123db95512c9349f76e539db"
+    },
+    "features/advanced-surfacing/set-visual-surface-orientation/set-visual-surface-orientation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5b8386ee45f1d6f2dab43125b64b224c1a04d7916284de1bbf40714590365aaf"
+    },
+    "features/advanced-surfacing/shell-intersect/shell-intersect.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "363c3cd4d05afe6ce505d226614263eb6971bf236cb482243544bda5032f3bd1"
+    },
+    "features/advanced-surfacing/shell-stitch/shell-stitch.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e9e62e9c6e3e35af208e783a12834187a38cebb9cd7096f8086949a970fb1b43"
+    },
+    "features/advanced-surfacing/shell-subtract/shell-subtract.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3c3d8a0def25bc859cb898d3905c5e789e2cf70941aced574bc1114cc97aa4d6"
+    },
+    "features/advanced-surfacing/shell-union/shell-union.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "5d1ccf17f2e99c116e55eeea37861f7488f41e65678232cb1353005e3a1feced"
+    },
+    "features/advanced-surfacing/shell-unstitch/shell-unstitch.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e0d3f668f7ef15988ad4aa47e6b119c8de4899e50f57ec52d0b98ed3b44126a6"
+    },
+    "features/advanced-surfacing/shrink-selection/shrink-selection.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c20d61cb8821f3d489bc5e84b62edaf5f783e6a3e9749677aa80b6c9e9d8f798"
+    },
+    "features/advanced-surfacing/skin-surface/skin-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 5,
+      "sha256": "35da496e654a3a9dcef5ad1f26e6e39151342f3b7c3306b6bea8e183b3cb9d39"
+    },
+    "features/advanced-surfacing/smooth-surface/smooth-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ab7c8e6a4121736535a976dcb3544987b19fcbda7eb3736560fe23b6e16bda71"
+    },
+    "features/advanced-surfacing/soft-proportional-modification/soft-proportional-modification.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "28426fff13a5a32f7a82cc1f1a7c50c7a411317e69cd58ce0522013ed87b766c"
+    },
+    "features/advanced-surfacing/sort-sections/sort-sections.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5271e00225be127cb209318071638288ff10d539fab81911e0aaee8ff7af763e"
+    },
+    "features/advanced-surfacing/square-surface/square-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 6,
+      "sha256": "e66bca26b8bf75db885470f8362c6e1366773affdb0169b42d7d6972ad4ee5c7"
+    },
+    "features/advanced-surfacing/stitch-and-seam/stitch-and-seam.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b233b07353993f8b7527bc1f2ddbe072f6ce352d8ca3fa84e68416f74c45b53f"
+    },
+    "features/advanced-surfacing/subdiv-align-to-curve/subdiv-align-to-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "ff2f659282446ea59b28b47cdc166a28617797b935d86e64797b3f216a5d049b"
+    },
+    "features/advanced-surfacing/subdiv-align-to-surface/subdiv-align-to-surface.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "3c99fe03cdfccdb021d32a2491ad1df5ae1c933d553382421424e959f26546d5"
+    },
+    "features/advanced-surfacing/subdiv-bevel/subdiv-bevel.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9b529ca42fba3e8457484827b8211fb6404eec455db7ffdb78ce84b7d53aca89"
+    },
+    "features/advanced-surfacing/subdiv-bridge/subdiv-bridge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "35f3b5777041cc42fffd6ff2623c53b9b2a21500babbf6d67268889bc62dad4c"
+    },
+    "features/advanced-surfacing/subdiv-cage-visibility/subdiv-cage-visibility.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1533e6bacb191fe0fca4ab279c4af3ac5f296afef38f681795d9e68afdc83f71"
+    },
+    "features/advanced-surfacing/subdiv-check-model/subdiv-check-model.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "d07810f66153920cf5eb75a2f4f8a8732140035e1c403c794a50e7522066060e"
+    },
+    "features/advanced-surfacing/subdiv-crease-edge/subdiv-crease-edge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "2493710b34e3c50628936827317588362a8d88a4abc784b06d37ad9f26cfff5b"
+    },
+    "features/advanced-surfacing/subdiv-cut/subdiv-cut.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9761dfd5299013b84a9098e08473e0fcd40e7010da99b0a518e1f4ede2f2b0c8"
+    },
+    "features/advanced-surfacing/subdiv-extract/subdiv-extract.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "257baebe02564561f90b61609dce9eaafe91ebe63c9b89d31bd33739062de940"
+    },
+    "features/advanced-surfacing/subdiv-extrude/subdiv-extrude.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5ebf2ce2b6eeae3409c32470c8123e522655e63d727d0fb68c6f51731a82490c"
+    },
+    "features/advanced-surfacing/subdiv-fill-hole/subdiv-fill-hole.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "81c362ed428c3f7f742b43adc7ff3dac8814e97591905e9d9f051f6f6cdc32e6"
+    },
+    "features/advanced-surfacing/subdiv-insert-edge/subdiv-insert-edge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "d341fe0d48ccc1f05fa40f42cb3eefbc858890d7f808e8aa03d527bcffcede01"
+    },
+    "features/advanced-surfacing/subdiv-modify-crease/subdiv-modify-crease.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "78e923dfba6f6c3c971c0ea84c39515852877f92be29ff22f1ec67fa80ac0059"
+    },
+    "features/advanced-surfacing/subdiv-planarize-edges/subdiv-planarize-edges.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "993de3247d5b5aedd07b06504873ed1ee29b08082c82fa794b74d007b821dabd"
+    },
+    "features/advanced-surfacing/subdiv-primitives/subdiv-primitives.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "c888eda56e2d8f54c98869f82f9551038642043100a37bd97a0c6138d0ff1608"
+    },
+    "features/advanced-surfacing/subdiv-reform/subdiv-reform.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a99293fb2ca9d6c1a869335c33262a317e510ae6bcae7cea697efff8930b31c0"
+    },
+    "features/advanced-surfacing/subdiv-retopo/subdiv-retopo.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "60a7769944eabce5b69db9664d85af0b027938110f8a4bbc66abbc16129f5ff9"
+    },
+    "features/advanced-surfacing/subdiv-revolve/subdiv-revolve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "60f98d3a5e960f3552b43368d48011837645b0c2c4ae90b1c2112e7721086f5a"
+    },
+    "features/advanced-surfacing/subdiv-smooth/subdiv-smooth.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "f96b43fe352de2af6d862b5b60bea8c958e7b06a14703928215b375aa19e0501"
+    },
+    "features/advanced-surfacing/subdiv-sweep/subdiv-sweep.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7dac6f78af0d341bdb12da07bab11befd2c2810918318378e7c97063f03a8cf8"
+    },
+    "features/advanced-surfacing/subdiv-symmetry-align/subdiv-symmetry-align.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9d3e0d02153bbc5d4c954fbe8ed1dbf016503997fbaa8692faf09bfe6b490804"
+    },
+    "features/advanced-surfacing/subdiv-thicken/subdiv-thicken.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "f148b04ef0071d3d8912773f112e3ed4b0b41aa1a824d5490a80f6faaf097163"
+    },
+    "features/advanced-surfacing/subdiv-to-mesh/subdiv-to-mesh.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "2e901a449db470ad9a9c1823ef511b4634aa931cc538911b7d7bed3789ec51d7"
+    },
+    "features/advanced-surfacing/subdiv-uncrease-edge/subdiv-uncrease-edge.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "78423c734c6f3dcefca8b0bce9dc1e623910494be78af22530c8cd78d4125caa"
+    },
+    "features/advanced-surfacing/subdiv-unweld-edges/subdiv-unweld-edges.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7f77af3c7a70a96fac06b34151bbc74ee5db88b31db41714ead4dc1451b88735"
+    },
+    "features/advanced-surfacing/subdiv-weld/subdiv-weld.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "b01d6be2916a564e634fce5e6097b710d2b5549ce9bfd66c44854539c6d0f527"
+    },
+    "features/advanced-surfacing/surface-array/surface-array.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "93575e7266b3a521d43561d149544c06b7787a08e138266c5f6370101196de80"
+    },
+    "features/advanced-surfacing/surface-continuity-check/surface-continuity-check.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "8c49d544015ae4ba1945d646b6d4b70b6dbb3f5b364b4bf2f7c2c0ba2ccbd163"
+    },
+    "features/advanced-surfacing/surface-from-mesh/surface-from-mesh.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "536670bba437fa9e512022bd365b178484ce2e612414714b1314d1172b32f1f2"
+    },
+    "features/advanced-surfacing/surface-from-subdiv/surface-from-subdiv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a31c3f9227991d08c08906f2c2328c2dcbd4b323aa6eb13ca005b5489e167c00"
+    },
+    "features/advanced-surfacing/surface-offset-advanced/surface-offset-advanced.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "599ec44696638b68ee68471f1d8a17822e7669e806634d4cf26b4afa3fedc7ac"
+    },
+    "features/advanced-surfacing/surface-to-surface-deviation/surface-to-surface-deviation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e67d48cf2a2ff9f0e45ea57e5762ec1f7e0ad9e95892dfab753c9ed24e19fa8c"
+    },
+    "features/advanced-surfacing/symmetric-fillet/symmetric-fillet.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "a468e24212c18e3a920b02ce283126a0d2bdbbf93ef75caefdb05c50d18c0f28"
+    },
+    "features/advanced-surfacing/symmetric-modeling/symmetric-modeling.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "7b26eda96acfcc523e0559edbb9368eb9898b6cf29305f452c330aba0c3fef25"
+    },
+    "features/advanced-surfacing/symmetry-plane-align/symmetry-plane-align.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "4c562660ffee6533af4833af53b4c85d95c8ecd06af115994148cafcf99dd501"
+    },
+    "features/advanced-surfacing/text-curves/text-curves.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "1da7c893a9490af4937d4afd9e2dd929d27a035cfec183d35a78f2762f6ea59f"
+    },
+    "features/advanced-surfacing/toggle-construction-plane/toggle-construction-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "60054670e55514ef904ac91bc72306aab3549eb2da3b49b7701cade9682bbe5e"
+    },
+    "features/advanced-surfacing/transform-curve/transform-curve.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0fafeac2b1ea138c1789aed85ffa0a51e73209c834a80e907df8b39c77ff103c"
+    },
+    "features/advanced-surfacing/transform-cv/transform-cv.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "2d728288ab0b75b03fe0e60e87adc334907e7bcc89cb4bd3de075b1c07fada87"
+    },
+    "features/advanced-surfacing/transformer-rig/transformer-rig.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9427346543de916a24109a9effd26ad6dd7cb76618be4490bf44173ea6d15b00"
+    },
+    "features/advanced-surfacing/trim-convert/trim-convert.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "fc97aa0c12d22fd7f0b490c4cb54edb42ee3cfaecf95de0d474164088c337c28"
+    },
+    "features/advanced-surfacing/trim-surface-class-a/trim-surface-class-a.feature": {
+      "outlines": 0,
+      "scenario_declarations": 4,
+      "sha256": "c24cffff108fd0cfbd2b24faecdb76fe869673e0a037498caf6e4ec7f75dc6e6"
+    },
+    "features/advanced-surfacing/tube-flange/tube-flange.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "8bad86752fa479e90ce5975630ad78b28d48c2b2e4a3c02d0d3ca4371d5cb36d"
+    },
+    "features/advanced-surfacing/tubular-offset/tubular-offset.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "4ac697c8a3e41da035f7c80519979c7b8008acf2d8d70db903c24b53d94ac6e1"
+    },
+    "features/advanced-surfacing/twist-rig/twist-rig.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "cda9da6a1a981eff2196deb3e7863acbbb61d58a3ad5ec49e0aead6f17d297c6"
+    },
+    "features/advanced-surfacing/unify-surface-orientation/unify-surface-orientation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "336f4ae9b091a459fbe9c423774009a52f541afa5914c5da1769202afc7b681f"
+    },
+    "features/advanced-surfacing/universal-transform/universal-transform.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6ce23b620bf8eac4baca313b35c29d3756c4f9396a6757aff6bfa0124ec42f61"
+    },
+    "features/advanced-surfacing/untrim/untrim.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "6fc48666f3ee59745526f2bce3baf55bea6f6f0e3381dc9584008c138b322b6e"
+    },
+    "features/advanced-surfacing/view-adjust-clipping-plane/view-adjust-clipping-plane.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "3669bd81d1951cb0368e92dea5b86db08c81b1f91ebb88d17b75aeeb8fa95e7e"
+    },
+    "features/advanced-surfacing/view-azimuth-elevation/view-azimuth-elevation.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "112a51460a36e4b6f54f97de7f9c19c39f2ed2fb0e2ee7516d34ced0fa0cbb68"
+    },
+    "features/advanced-surfacing/view-both/view-both.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "0d3e7284e114121421e2f6069ff28ca5fce6c23c1e2845f50c0420997e495eea"
+    },
+    "features/advanced-surfacing/view-calibrate-true-scale/view-calibrate-true-scale.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "99583dd8b3b97053a82da778f9b5cbefb3efadb7397d0407feedc98ccf253a92"
+    },
+    "features/advanced-surfacing/view-dolly/view-dolly.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "1fbd5f0f5d6f0ba2849fce4a8fa2cc488db5f0ed17ee9bd77ac5dd8f58e4745a"
+    },
+    "features/advanced-surfacing/view-flip/view-flip.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "e5082a26ac160745bbb5bb9892a123bb78ba936711a06ab26b93cbe5856e6d5f"
+    },
+    "features/advanced-surfacing/view-look-around/view-look-around.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c6da2ef87300d54051116d75f0ce74059cef06108b6ad7820f75cf9e78cea613"
+    },
+    "features/advanced-surfacing/view-look-at/view-look-at.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "2d4f9ec7935392fbfc9632da82acbb35984d42d2d5da07fc5e725d24525a8aeb"
+    },
+    "features/advanced-surfacing/view-previous/view-previous.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c66bb6f17fb10329929dc9a23202fcc1f25529895e375d1a5d07c635632dd0f9"
+    },
+    "features/advanced-surfacing/view-reset/view-reset.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "c4918bc3764bd7e25dd68e71299b2407450594a9e19c88f082a1dcb4dd638278"
+    },
+    "features/advanced-surfacing/view-set-non-proportional/view-set-non-proportional.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "30a36c18898c07e0c6dd62e6718d8be77cade8386b79071fefa95e7879dc5cd2"
+    },
+    "features/advanced-surfacing/view-toggle-non-proportional/view-toggle-non-proportional.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "3a024a8a0dd7f777dc8ebcfedf31474b8f089221eb9c10dae24c21c3263fde32"
+    },
+    "features/advanced-surfacing/view-toggle-perspective/view-toggle-perspective.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "f43f96977c8c8e43704c5748bed691b4d0e4e11646d38df84b78e251d174ad29"
+    },
+    "features/advanced-surfacing/view-toggle-true-scale/view-toggle-true-scale.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "e3d9613c2bb1078fc79e75b6d14fb1348beb9edb9a12f2850b9c3a0b007bbc15"
+    },
+    "features/advanced-surfacing/view-track-dolly-tumble/view-track-dolly-tumble.feature": {
+      "outlines": 0,
+      "scenario_declarations": 2,
+      "sha256": "0584c949243ed79ede6e4eacf70b15fdc07f0fbe91f026c7025bf962a6f0b974"
+    },
+    "features/advanced-surfacing/view-track/view-track.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "012b4fe4a46e9c2641501a4853279e6bcca4f0be5d885674afd0cc1bd405b780"
+    },
+    "features/advanced-surfacing/view-tumble/view-tumble.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "86ff3974e7c18fb4a30b305d5b975ae14b6b5bf2299e7b7d3bd8b60a576091bb"
+    },
+    "features/advanced-surfacing/view-twist/view-twist.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5ee037459b704e1185b946825cc8f39e12127eec426f3e68f1c5f945cffc5d48"
+    },
+    "features/advanced-surfacing/view-yaw-pitch/view-yaw-pitch.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "9791a13af725ebac09330eb0b63879ee3a24b77e86191914c71f46ebfb4e3a6c"
+    },
+    "features/advanced-surfacing/view-zoom/view-zoom.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "5399956ddf25a7cd08b6869d08f32bbc371bfd9ae398cff22e7aedb3fd77d031"
+    },
+    "features/advanced-surfacing/visual-clip/visual-clip.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "70f8a9c7e73cee7326aa57dec5ea4453586d8783e3ef688d243f97194ce95884"
+    },
+    "features/advanced-surfacing/zero-transforms/zero-transforms.feature": {
+      "outlines": 0,
+      "scenario_declarations": 3,
+      "sha256": "7d084ff97910da35d77304197c44765cca396a2e01be6b985b384a1d6f079a71"
+    },
     "features/application/appearance-browser/appearance-browser.feature": {
       "outlines": 0,
       "scenario_declarations": 6,

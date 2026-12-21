@@ -18,8 +18,11 @@ mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
 mod sketch_transform;
+pub(crate) mod studio_lighting;
 mod transactions;
 mod updater;
+mod views_args;
+pub(crate) mod views_selection;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -136,6 +139,8 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
         methods.insert(REPL_WIRE_METHOD.into());
         insert_all(&mut methods, commands_camera::METHODS);
+        insert_all(&mut methods, views_selection::METHODS);
+        insert_all(&mut methods, studio_lighting::METHODS);
         methods.into_iter().collect()
     }
 
@@ -172,11 +177,15 @@ fn dispatch_state(
         part_body::try_dispatch,
         assembly_drawing::try_dispatch,
         commands_camera::try_dispatch,
+        studio_lighting::try_dispatch,
     ];
     for handler in HANDLERS {
         if let Some(res) = handler(ws, method, request) {
             return res;
         }
+    }
+    if let Some(res) = views_selection::try_dispatch(ws, method, request) {
+        return res;
     }
     Err(Error(format!(
         "unsupported workspace wire method {method:?}"

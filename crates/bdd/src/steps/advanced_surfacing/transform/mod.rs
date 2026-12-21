@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Advanced Surfacing transform steps (#4304).
+
+mod arrays;
+mod basic_transforms;
+mod deform_rigs;
+mod pivot_place;
+mod proportional;
+mod scale_zero;
+mod symmetry_fillet;

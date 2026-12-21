@@ -55,17 +55,21 @@ fn start_assembly_or_drawing_tool(
     if matches_slice(&CheckForUpdatesSlice, command_id) {
         return CheckForUpdatesSlice.start_tool(mode).into_option();
     }
-    for slice in AssemblyCommandSlice::all() {
-        if matches_slice(&slice, command_id) {
-            return slice.start_tool(mode).into_option();
-        }
-    }
-    for slice in DrawingCommandSlice::all() {
-        if matches_slice(&slice, command_id) {
-            return slice.start_tool(mode).into_option();
-        }
-    }
-    None
+    AssemblyCommandSlice::all()
+        .into_iter()
+        .find(|s| matches_slice(s, command_id))
+        .and_then(|s| s.start_tool(mode).into_option())
+        .or_else(|| start_drawing_slice_tool(command_id, mode))
+}
+
+fn start_drawing_slice_tool(
+    command_id: &str,
+    mode: ToolLaunchMode,
+) -> Option<Box<dyn InteractiveTool>> {
+    DrawingCommandSlice::all()
+        .into_iter()
+        .find(|s| matches_slice(s, command_id))
+        .and_then(|s| s.start_tool(mode).into_option())
 }
 
 fn matches_slice<S: CommandSlice>(slice: &S, command_id: &str) -> bool {

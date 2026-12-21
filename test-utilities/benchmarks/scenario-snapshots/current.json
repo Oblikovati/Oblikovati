@@ -1,11 +1,11 @@
 {
-  "snapshot_commit": "7b3150a01243379490d74d4b9b243faba1c91c33",
+  "snapshot_commit": "e728d7e00787479b3eb74724efc3b5c8f64ba8f3",
   "branch": "snapshot",
-  "bundle": "mcad-scenarios-2026-12-03-7b3150a.bundle",
-  "bundle_sha256": "e7cb7fb9c1b7eecd78a8be52d2ee35f13fea4b08d8efc865cf04728b99536cbf",
-  "manifest": "mcad-scenarios-2026-12-03-7b3150a.sha256.json",
-  "manifest_sha256": "51433c6d97da7013be2db43a7df0951a84f4732367378f7046f2946d321a0b4b",
-  "file_count": 3239,
-  "captured_utc_date": "2026-12-03",
-  "provenance": "Local snapshot of unversioned MCAD-Scenarios. This is not an upstream commit. BLOCKERS.md, advanced-surfacing, build artifacts, and reference captures are excluded."
+  "bundle": "mcad-scenarios-2026-12-16-e728d7e.bundle",
+  "bundle_sha256": "70c533e52dd74266fb90824da3de1a5fa569fb3259050648d6c7e6ece8321aa3",
+  "manifest": "mcad-scenarios-2026-12-16-e728d7e.sha256.json",
+  "manifest_sha256": "923203e91fef25b57f808c1a077ba54deb0d52c19e4cc9f7f785de294518fba8",
+  "file_count": 5038,
+  "captured_utc_date": "2026-12-16",
+  "provenance": "Local snapshot of unversioned MCAD-Scenarios including all 7 areas (application, sketch, solid-model, assembly, drawing, sketch3d, advanced-surfacing). BLOCKERS.md, build artifacts, and reference captures are excluded."
 }

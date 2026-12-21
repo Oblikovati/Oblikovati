@@ -5,9 +5,18 @@ use super::{decode_hex_bytes, parse_angle_str_rad, parse_length_str_cm, wire_err
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
+    feature::{
+        FeatureId, work_axis::WorkAxisReference, work_geometry::WorkPointReference,
+        work_plane::WorkPlaneReference,
+    },
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
+use oblikovati_api::types::{
+    WORK_REF_CENTER, WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS,
+    WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
+};
 use oblikovati_foundation::DomainError;
+use oblikovati_sketch::WorkPlaneOrigin;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -61,6 +70,160 @@ pub(crate) fn body_key_in_evaluated(
         .map_err(|e| wire_err(field, e))
 }
 
+/// Resolve the ADR-0021 solid body reference key at 0-based `index` in `evaluated`, rejecting surface bodies.
+pub(crate) fn solid_body_key_in_evaluated(
+    evaluated: &EvaluatedPart,
+    index: i64,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let idx = usize::try_from(index)
+        .map_err(|_| wire_err(format!("{field} {index}"), "non-negative solid body index"))?;
+    let (_, body) = evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .nth(idx)
+        .ok_or_else(|| wire_err(format!("{field} {index}"), "existing solid body index"))?;
+    if body.is_surface() {
+        let msg = format!("solid body index, got surface body at {index}");
+        return Err(wire_err(field, msg));
+    }
+    body.body_reference_key(evaluated.scope(), evaluated.document_guid())
+        .map(<[u8]>::to_vec)
+        .map_err(|e| wire_err(field, e))
+}
+
+/// Evaluate the document prefix strictly before `before`, rejecting unknown feature IDs.
+pub(crate) fn evaluate_before_feature(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    before: FeatureId,
+    subject: &str,
+) -> Result<EvaluatedPart, DomainError> {
+    let pos = doc
+        .features()
+        .features()
+        .iter()
+        .position(|f| f.id() == before)
+        .ok_or_else(|| wire_err(subject, format!("existing feature id, got {}", before.0)))?;
+    let mut prefix = doc.clone();
+    prefix.set_end_of_part(Some(pos))?;
+    eval.preview_edit(&mut prefix)
+}
+
+/// Format a panel selector token for a surface body, using hex when a producer has multiple outputs.
+pub(crate) fn body_selector_token(sources: &[FeatureId], idx: usize, raw: &[u8]) -> String {
+    match sources.get(idx) {
+        Some(&src) if sources.iter().filter(|&&f| f == src).count() == 1 => {
+            format!("body:{}", src.0)
+        }
+        _ => crate::kernel::body_queries::hex_key(raw),
+    }
+}
+
+/// Find the unique index in `sources` matching a `"body:<id>"` selector token.
+pub(crate) fn unique_body_source_index(sources: &[FeatureId], raw: &str) -> Option<usize> {
+    let id = raw.trim().strip_prefix("body:")?.parse::<u64>().ok()?;
+    let mut matches = sources
+        .iter()
+        .enumerate()
+        .filter(|(_, src)| src.0 == id)
+        .map(|(idx, _)| idx);
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
+/// Resolve a panel body selector (`"body:<id>"`, 0-based index, or hex/base64 reference key).
+pub(crate) fn resolve_body_selector(
+    evaluated: &EvaluatedPart,
+    raw: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let trimmed = raw.trim();
+    if let Some(rest) = trimmed.strip_prefix("body:") {
+        let id = rest
+            .parse::<u64>()
+            .map_err(|_| wire_err(field, format!("body:<feature_id>, got {trimmed:?}")))?;
+        return evaluated
+            .body_reference_key(crate::feature::FeatureId(id))
+            .map_err(|e| wire_err(field, format!("existing body for {trimmed:?} ({e})")));
+    }
+    if let Ok(idx) = trimmed.parse::<i64>() {
+        return body_key_in_evaluated(evaluated, idx, field);
+    }
+    decode_wire_ref(trimmed, field)
+}
+
+/// Format a `WorkPlaneReference` as a canonical selector token accepted by `plane_ref`.
+pub(crate) fn format_plane_ref(r: &WorkPlaneReference) -> String {
+    use crate::kernel::body_queries::hex_key;
+    match r {
+        WorkPlaneReference::Origin(WorkPlaneOrigin::XY) => WORK_REF_XY_PLANE.into(),
+        WorkPlaneReference::Origin(WorkPlaneOrigin::XZ) => WORK_REF_XZ_PLANE.into(),
+        WorkPlaneReference::Origin(WorkPlaneOrigin::YZ) => WORK_REF_YZ_PLANE.into(),
+        WorkPlaneReference::Feature(id) => format!("plane/{}", id.0),
+        WorkPlaneReference::Face(f) => format!("face:{}", hex_key(f.key())),
+        WorkPlaneReference::GoPrismFace(f) => format!("go-prism-face:{}", hex_key(f.key())),
+    }
+}
+
+/// Reject a non-null unsupported choice control in `args`, permitting the unchanged `allowed_default`.
+pub(crate) fn reject_unsupported_choice(
+    args: &Value,
+    subject: &str,
+    key: &str,
+    allowed_default: &str,
+    expected: &str,
+) -> Result<(), DomainError> {
+    let Some(val) = args.get(key).filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    if val
+        .as_str()
+        .is_some_and(|s| s.eq_ignore_ascii_case(allowed_default))
+    {
+        return Ok(());
+    }
+    let msg = format!("{expected}; {key} {val} is not editable (only {allowed_default:?})");
+    Err(wire_err(subject, msg))
+}
+
+/// Format a `WorkAxisReference` as a canonical selector token accepted by `axis_ref`.
+pub(crate) fn format_axis_ref(r: WorkAxisReference) -> String {
+    match r {
+        WorkAxisReference::OriginX => WORK_REF_X_AXIS.into(),
+        WorkAxisReference::OriginY => WORK_REF_Y_AXIS.into(),
+        WorkAxisReference::OriginZ => WORK_REF_Z_AXIS.into(),
+        WorkAxisReference::Feature(id) => format!("axis/{}", id.0),
+    }
+}
+
+/// Format a `WorkPointReference` as a canonical selector token accepted by `point_ref`.
+pub(crate) fn format_point_ref(r: WorkPointReference) -> String {
+    match r {
+        WorkPointReference::Origin => WORK_REF_CENTER.into(),
+        WorkPointReference::Feature(id) => format!("point/{}", id.0),
+    }
+}
+
+/// Extract a single selector string from a JSON string or 1-element string array.
+pub(crate) fn json_selector_str<'a>(
+    v: &'a Value,
+    field: &str,
+) -> Result<Option<&'a str>, DomainError> {
+    let Some(raw) = v.get(field).filter(|x| !x.is_null()) else {
+        return Ok(None);
+    };
+    if let Some(s) = raw.as_str() {
+        return Ok(Some(s));
+    }
+    if let Some([item]) = raw.as_array().map(Vec::as_slice)
+        && let Some(s) = item.as_str()
+    {
+        return Ok(Some(s));
+    }
+    Err(wire_err(field, format!("selector string, got {raw}")))
+}
+
 /// Resolve the first solid body key (or first body key) in `evaluated`.
 pub(crate) fn primary_solid_body_key(
     evaluated: &EvaluatedPart,
@@ -77,7 +240,7 @@ pub(crate) fn primary_solid_body_key(
         .map_err(|e| wire_err(field, e))
 }
 
-/// Resolve the last solid body key (or last body key) in `evaluated`.
+/// Resolve the last solid body key in `evaluated`, excluding surface bodies.
 pub(crate) fn last_solid_body_key(
     evaluated: &EvaluatedPart,
     field: &str,
@@ -87,7 +250,6 @@ pub(crate) fn last_solid_body_key(
         .ordered_bodies()
         .filter(|b| !b.is_surface())
         .last()
-        .or_else(|| evaluated.evaluation().ordered_bodies().last())
         .ok_or_else(|| wire_err(field, "at least one evaluated solid body"))?;
     body.body_reference_key(evaluated.scope(), evaluated.document_guid())
         .map(<[u8]>::to_vec)

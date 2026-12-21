@@ -145,6 +145,46 @@ impl PartDocument {
         Ok(())
     }
 
+    /// Rename an existing feature's display label to a non-empty name unique within the part.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn rename(doc: &mut PartDocument, id: FeatureId) {
+    ///     doc.rename_feature(id, "HoodOuter").expect("unique feature name");
+    /// }
+    /// ```
+    pub fn rename_feature(&mut self, id: FeatureId, name: &str) -> Result<(), DomainError> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(validation_err(
+                format!("feature {} name {name:?}", id.0),
+                "a non-empty feature name",
+            ));
+        }
+        self.require_unique_feature_name(id, trimmed)?;
+        self.features
+            .rename(id, trimmed)
+            .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    fn require_unique_feature_name(&self, id: FeatureId, name: &str) -> Result<(), DomainError> {
+        let clash = self
+            .features
+            .features()
+            .iter()
+            .any(|f| f.id() != id && f.name() == name);
+        if clash {
+            return Err(validation_err(
+                format!("feature {} name {name:?}", id.0),
+                "a name unique within the part",
+            ));
+        }
+        Ok(())
+    }
+
     /// Move the End-of-Part rollback marker.
     ///
     /// # Example

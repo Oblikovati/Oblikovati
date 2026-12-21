@@ -99,6 +99,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) dependencies: WorkspaceDependencies,
     pub(crate) view: WorkspaceViewState,
     pub(crate) aux: WorkspaceAuxState,
+    pub(crate) view_tabs: crate::host::views_selection::WorkspaceViewTabsState,
+    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
 }
 
 impl WorkspaceState {
@@ -117,6 +119,8 @@ impl WorkspaceState {
             dependencies: WorkspaceDependencies::new(),
             view: WorkspaceViewState::default(),
             aux: WorkspaceAuxState::default(),
+            view_tabs: Default::default(),
+            studio_lighting: Default::default(),
         };
         state.sync_catalog_state();
         state
@@ -452,19 +456,12 @@ impl WorkspaceState {
 
 pub(crate) fn save_as_display_name(doc: &OpenDocument, destination: &Path) -> Option<String> {
     let current = doc.display_name();
-    let old_stem = doc
-        .path()
-        .and_then(Path::file_stem)
-        .and_then(|s| s.to_str());
-    let should_rename = current.is_empty() || old_stem.is_some_and(|stem| stem == current);
-    if !should_rename {
+    let old_stem = doc.path().and_then(|p| p.file_stem()?.to_str());
+    if !current.is_empty() && !old_stem.is_some_and(|stem| stem == current) {
         return None;
     }
-    destination
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let stem = destination.file_stem()?.to_str()?;
+    (!stem.is_empty()).then(|| stem.to_owned())
 }
 
 fn wrap_new<D: Document>(mut doc: D, id: FileIdentity, undo: usize) -> Box<DocumentSession<D>> {

@@ -48,38 +48,52 @@ solid tetra
 endsolid tetra
 ";
 
+const SURFACING_EDIT_SCALARS: &[(PartFeatureKind, &str)] = &[
+    (PartFeatureKind::BoundaryPatch, "2.0"),
+    (PartFeatureKind::RuledSurface, "0.5"),
+    (PartFeatureKind::NetworkSurface, "0.4"),
+    (PartFeatureKind::FillSurface, "0.3"),
+    (PartFeatureKind::FitSurface, "2.0"),
+    (PartFeatureKind::BridgeSurface, "1.5"),
+    (PartFeatureKind::SurfaceOffset, "2.5"),
+    (PartFeatureKind::SurfaceFillet, "0.8"),
+    (PartFeatureKind::Trim, "keepOutside"),
+    (PartFeatureKind::Extend, "2.5"),
+    (PartFeatureKind::AlignSurface, "1.5"),
+    (PartFeatureKind::RebuildSurface, "3"),
+    (PartFeatureKind::FairSurface, "0.6"),
+    (PartFeatureKind::CvCurve, "1.2"),
+    (PartFeatureKind::EditPointCurve, "1.4"),
+    (PartFeatureKind::BlendCurve, "1.6"),
+    (PartFeatureKind::CvSculpt, "1.2"),
+    (PartFeatureKind::Deform, "25.0"),
+    (PartFeatureKind::FreeformBox, "6.0"),
+    (PartFeatureKind::FreeformPlane, "9.0"),
+    (PartFeatureKind::FreeformQuadBall, "6.0"),
+    (PartFeatureKind::ConvertToBaseFeature, "2"),
+    (PartFeatureKind::Mesh, "1"),
+    (PartFeatureKind::Stitch, "0.05"),
+];
+
 impl PartFixture {
     pub(crate) fn surfacing_edit_args(&self, kind: PartFeatureKind, req: &mut EditFeatureArgs) {
-        req.scalars = one_scalar(match kind {
-            PartFeatureKind::BoundaryPatch => "2.0",
-            PartFeatureKind::RuledSurface => "0.5",
-            PartFeatureKind::NetworkSurface => "0.4",
-            PartFeatureKind::FillSurface => "0.3",
-            PartFeatureKind::FitSurface => "2.0",
-            PartFeatureKind::BridgeSurface => "1.5",
-            PartFeatureKind::SurfaceOffset => "2.5",
-            PartFeatureKind::SurfaceFillet => "0.8",
-            PartFeatureKind::Trim => "keepOutside",
-            PartFeatureKind::Extend => "2.5",
-            PartFeatureKind::AlignSurface => "1.5",
-            PartFeatureKind::RebuildSurface => "3",
-            PartFeatureKind::FairSurface => "0.6",
-            PartFeatureKind::CvCurve => "1.2",
-            PartFeatureKind::EditPointCurve => "1.4",
-            PartFeatureKind::BlendCurve => "1.6",
-            PartFeatureKind::CvSculpt => "1.2",
-            PartFeatureKind::Deform => "25.0",
-            PartFeatureKind::FreeformBox => "6.0",
-            PartFeatureKind::FreeformPlane => "9.0",
-            PartFeatureKind::FreeformQuadBall => "6.0",
-            PartFeatureKind::ConvertToBaseFeature => "2",
-            PartFeatureKind::Mesh => "1",
-            other => panic!("unexpected non-surfacing kind {other:?}"),
-        });
+        let val = SURFACING_EDIT_SCALARS
+            .iter()
+            .find_map(|&(k, v)| (k == kind).then_some(v))
+            .unwrap_or_else(|| panic!("unexpected non-surfacing kind {kind:?}"));
+        req.scalars = one_scalar(val);
     }
 
     pub(crate) fn surfacing_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
-        match kind {
+        if let Some(id) = self.create_primary_or_modify_surface(kind) {
+            return id;
+        }
+        self.create_curve_or_freeform_surface(kind)
+            .unwrap_or_else(|| panic!("unexpected non-surfacing kind {kind:?}"))
+    }
+
+    fn create_primary_or_modify_surface(&mut self, kind: PartFeatureKind) -> Option<u64> {
+        Some(match kind {
             PartFeatureKind::BoundaryPatch => self.create_boundary_patch(),
             PartFeatureKind::RuledSurface => self.create_ruled_surface(),
             PartFeatureKind::NetworkSurface => self.create_network_surface(0.0, 0.0),
@@ -93,33 +107,56 @@ impl PartFixture {
             PartFeatureKind::AlignSurface => self.create_align_surface(),
             PartFeatureKind::RebuildSurface => self.create_rebuild_surface(),
             PartFeatureKind::FairSurface => self.create_fair_surface(),
+            PartFeatureKind::Stitch => self.create_stitch(),
+            _ => return None,
+        })
+    }
+
+    fn create_curve_or_freeform_surface(&mut self, kind: PartFeatureKind) -> Option<u64> {
+        Some(match kind {
             PartFeatureKind::CvCurve => self.create_cv_curve(0.0),
             PartFeatureKind::EditPointCurve => self.create_edit_point_curve(),
             PartFeatureKind::BlendCurve => self.create_blend_curve(),
             PartFeatureKind::CvSculpt => self.create_cv_sculpt(),
             PartFeatureKind::Deform => self.create_deform(),
-            PartFeatureKind::FreeformBox => self.add_dto(&FreeformBox {
-                size_x: "5 cm".into(),
-                size_y: "4 cm".into(),
-                size_z: "3 cm".into(),
-                level: 2,
-            }),
-            PartFeatureKind::FreeformPlane => self.add_dto(&FreeformPlane {
-                size_x: "7 cm".into(),
-                size_y: "5 cm".into(),
-                level: 2,
-            }),
-            PartFeatureKind::FreeformQuadBall => self.add_dto(&FreeformQuadBall {
-                radius: "4 cm".into(),
-                level: 2,
-            }),
+            PartFeatureKind::FreeformBox => self.create_freeform_box(),
+            PartFeatureKind::FreeformPlane => self.create_freeform_plane(),
+            PartFeatureKind::FreeformQuadBall => self.create_freeform_quad_ball(),
             PartFeatureKind::ConvertToBaseFeature => self.create_convert_to_base(),
-            PartFeatureKind::Mesh => self.add_dto(&Mesh {
-                path: SAMPLE_ASCII_STL.into(),
-                solid: false,
-            }),
-            other => panic!("unexpected non-surfacing kind {other:?}"),
-        }
+            PartFeatureKind::Mesh => self.create_mesh_surface(),
+            _ => return None,
+        })
+    }
+
+    fn create_freeform_box(&mut self) -> u64 {
+        self.add_dto(&FreeformBox {
+            size_x: "5 cm".into(),
+            size_y: "4 cm".into(),
+            size_z: "3 cm".into(),
+            level: 2,
+        })
+    }
+
+    fn create_freeform_plane(&mut self) -> u64 {
+        self.add_dto(&FreeformPlane {
+            size_x: "7 cm".into(),
+            size_y: "5 cm".into(),
+            level: 2,
+        })
+    }
+
+    fn create_freeform_quad_ball(&mut self) -> u64 {
+        self.add_dto(&FreeformQuadBall {
+            radius: "4 cm".into(),
+            level: 2,
+        })
+    }
+
+    fn create_mesh_surface(&mut self) -> u64 {
+        self.add_dto(&Mesh {
+            path: SAMPLE_ASCII_STL.into(),
+            solid: false,
+        })
     }
 
     fn add_dto<T: featureargs::Arg + Serialize>(&mut self, dto: &T) -> u64 {
@@ -431,6 +468,20 @@ impl PartFixture {
             body_index: None,
             name: "BakedPatch1".into(),
         })
+    }
+
+    fn create_stitch(&mut self) -> u64 {
+        let plane = FreeformPlane {
+            size_x: "4 cm".into(),
+            size_y: "4 cm".into(),
+            level: 1,
+        };
+        let _ = self.add_dto(&plane);
+        let _ = self.add_dto(&plane);
+        self.add_feature(
+            featureargs::KIND_STITCH,
+            serde_json::json!({ "tolerance": "0.01 cm", "maintainAsSurface": true }),
+        )
     }
 }
 

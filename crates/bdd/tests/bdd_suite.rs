@@ -431,3 +431,10 @@ mod sketch3d_features {
     sketch3d_feature_test!(sketch3d_scenarios_tangent, "tangent/tangent.feature");
     sketch3d_feature_test!(sketch3d_scenarios_trim, "trim/trim.feature");
 }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+#[test]
+fn advanced_surfacing_scenarios_use_the_native_window() {
+    run_area_scenarios(BddArea::AdvancedSurfacing)
+        .expect("advanced-surfacing black-box BDD scenarios");
+}

@@ -21,6 +21,7 @@ pub mod property_panel;
 pub mod sketch3d_interaction;
 mod sketch3d_panels;
 pub mod software_update;
+pub mod surfacing_panels;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use catalog_chrome::{
@@ -45,6 +46,7 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;
@@ -100,6 +102,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) customize_open: bool,
     pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
     pub(crate) active_sketch3d_panel: Option<Sketch3DPanelKind>,
+    pub(crate) active_surfacing_panel: Option<SurfacingPanelKind>,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

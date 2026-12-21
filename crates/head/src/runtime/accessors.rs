@@ -269,6 +269,59 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.current_camera = camera;
     }
 
+    /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub(crate) fn frame_semantics(
+        &self,
+        extent: [u32; 2],
+    ) -> crate::accessibility::frame::FrameSemantics {
+        let width = f64::from(extent[0].max(1));
+        crate::accessibility::frame::FrameSemantics {
+            title: self.window_title.clone(),
+            maximized: false,
+            enabled: true,
+            bounds: [
+                [width - 138.0, 0.0, width - 92.0, 32.0],
+                [width - 92.0, 0.0, width - 46.0, 32.0],
+                [width - 46.0, 0.0, width, 32.0],
+            ],
+            focused: None,
+            prompt: None,
+            ui_nodes: self.collect_ui_nodes(extent),
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    fn collect_ui_nodes(
+        &self,
+        extent: [u32; 2],
+    ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
+        if !self.flags.accessible_widgets.is_empty() {
+            return super::accessibility_ui::collect_gui_widgets_ui_nodes(
+                &self.flags.accessible_widgets,
+            );
+        }
+        super::accessibility_legacy::collect_runtime_fallback_nodes(
+            &self.shell,
+            &self.browser_rows,
+            &self.status_message,
+            extent,
+        )
+    }
+
+    /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.accessibility_tree([1280, 800]);
+    /// ```
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
+        let mut tree = self.frame_semantics(extent).tree();
+        self.append_drawing_accessibility_nodes(&mut tree, extent);
+        tree
+    }
+
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
     ///
     /// # Example

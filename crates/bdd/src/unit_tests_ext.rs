@@ -148,6 +148,63 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
     assert!(widget_center(&missing, "Hidden").is_err());
 }
 
+/// Regression for PR #4372 review: `when_start_tool` binds supported curve tools while leaving
+/// unimplemented commands unbound (never hidden behind panicking stubs).
+#[test]
+fn surfacing_start_tool_binds_supported_curve_commands_and_leaves_stubs_unbound() {
+    use crate::step_bindings::evaluate_step_bindings;
+    let tmp = tempfile::tempdir().unwrap();
+    let ok_tools = ["New CV Curve", "New Edit Point Curve"];
+    let un_tools = ["New Sketch Curve", "Check Model", "Horizon", "Markup"];
+    let ok = evaluate_step_bindings(&[write_start_feature(tmp.path(), "ok.feature", &ok_tools)])
+        .unwrap();
+    let un = evaluate_step_bindings(&[write_start_feature(tmp.path(), "un.feature", &un_tools)])
+        .unwrap();
+    assert_eq!(
+        (ok.step_count, ok.bound_steps, ok.ambiguous_steps),
+        (2, 2, 0)
+    );
+    assert_eq!((un.step_count, un.bound_steps), (4, 0));
+}
+
+fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std::path::PathBuf {
+    let path = dir.join(name);
+    let steps: String = tools
+        .iter()
+        .map(|t| format!("    When I start {t}\n"))
+        .collect();
+    std::fs::write(&path, format!("Feature: start\n  Scenario: start\n{steps}")).unwrap();
+    path
+}
+
+#[test]
+fn select_command_id_requires_exact_match_and_rejects_fuzzy_single_hits() {
+    use crate::steps::advanced_surfacing::shared::select_command_id;
+    let hits = vec![
+        cmd_info("Surface.CvCurve", "CV Curve", "CVCURVE"),
+        cmd_info("Surface.BoundaryPatch", "Boundary Patch", "BOUNDARYPATCH"),
+    ];
+    assert_eq!(
+        select_command_id("CV Curve", &hits).unwrap(),
+        "Surface.CvCurve"
+    );
+    assert_eq!(
+        select_command_id("BOUNDARYPATCH", &hits).unwrap(),
+        "Surface.BoundaryPatch"
+    );
+    assert!(select_command_id("Unknown Multi Word", &hits).is_err());
+    assert!(select_command_id("Curve", &hits[..1]).is_err());
+}
+
+fn cmd_info(id: &str, display_name: &str, alias: &str) -> oblikovati_api::wire::CommandInfo {
+    oblikovati_api::wire::CommandInfo {
+        id: id.into(),
+        display_name: display_name.into(),
+        alias: alias.into(),
+        ..oblikovati_api::wire::CommandInfo::default()
+    }
+}
+
 /// Shared dialog steps pick the drawing or assembly behavior from the live active
 /// document; without a running host they must fail closed, never guess (#4302).
 #[test]

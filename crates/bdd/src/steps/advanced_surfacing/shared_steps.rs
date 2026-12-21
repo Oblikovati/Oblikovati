@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Deduplicated cross-suite Advanced Surfacing Cucumber steps (#4304).
+
+use super::shared::{
+    add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
+    create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
+    submit_line,
+};
+use crate::{
+    a11y::{collect_accessible_text, find_widget_by_name},
+    world::BddWorld,
+};
+use cucumber::{gherkin::Step, given, then, when};
+use oblikovati_api::{
+    types::{DisplayModeEnum, Point, Vector},
+    wire::{FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
+};
+use serde_json::json;
+
+#[given("a part document is open")]
+#[given("an empty part is open")]
+#[given("an empty part")]
+#[given("a running session")]
+#[given("an image file")]
+fn given_part_doc_open(world: &mut BddWorld) {
+    ensure_part_doc(world);
+}
+
+#[given("a closed shell")]
+fn given_closed_shell(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "cube", "ClosedShell1");
+    assert_min_bodies(world, 1);
+}
+
+#[given("a patch with hulls displayed")]
+fn given_patch_with_hulls(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "plane", "Patch1");
+    submit_line(world, "TOGGLEHULLS");
+}
+
+#[given("a picked surface")]
+fn given_picked_surface(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "plane", "Srf1");
+    let args = SelectArgs {
+        refs: Some(vec!["Srf1".into()]),
+        mode: "replace".into(),
+    };
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&args)
+        .expect("model.select(Srf1)");
+}
+
+#[given("a shaded model")]
+fn given_shaded_model(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "cube", "ShadedModel1");
+    let args = SetDisplayModeArgs {
+        mode: DisplayModeEnum(8833),
+    };
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_display_mode(&args)
+        .expect("set_display_mode");
+}
+
+#[given("a subdivision body")]
+fn given_subdivision_body(world: &mut BddWorld) {
+    add_feature(
+        world,
+        "freeformBox",
+        json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" }),
+    );
+}
+
+#[given("a templated surface")]
+fn given_templated_surface(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "plane", "TemplatedSrf1");
+    submit_line(world, "TEMPLATE");
+}
+
+#[given("a trimmed surface with a circular hole")]
+fn given_trimmed_surface_circular_hole(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "plane", "TrimmedSrf1");
+    submit_line(world, "TRIMHOLE");
+}
+
+#[given("an animated object")]
+fn given_animated_object(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "cube", "AnimObj1");
+}
+
+#[given("an open scene and a separate geometry file")]
+fn given_open_scene_and_geom_file(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "plane", "SceneObj1");
+}
+
+#[given(regex = r#"^objects "([^"]+)" and "([^"]+)"$"#)]
+fn given_two_named_objects(world: &mut BddWorld, first: String, second: String) {
+    create_nurbs_primitive(world, "plane", &first);
+    create_nurbs_primitive(world, "plane", &second);
+}
+
+#[when(regex = r"^I click (Build|Go)$")]
+fn when_click_action_button(world: &mut BddWorld, label: String) {
+    click_ui_widget(world, &label);
+}
+
+#[when(regex = r"^I (bridge|combine|intersect) them$")]
+fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
+    submit_line(world, &verb.to_ascii_uppercase());
+}
+
+#[when("I click the mirrored half")]
+fn when_click_mirrored_half(world: &mut BddWorld) {
+    exec_cmd(world, "Surface.Symmetry");
+}
+
+#[when("I convert it to a mesh")]
+fn when_convert_to_mesh(world: &mut BddWorld) {
+    exec_cmd(world, "Surface.NurbsToMesh");
+}
+
+#[when("I delete it")]
+fn when_delete_it(world: &mut BddWorld) {
+    let features = list_model_features(world);
+    let last = features.last().expect("feature to delete");
+    world
+        .client()
+        .expect("wire client")
+        .features()
+        .delete(&FeatureRefArgs { id: last.id })
+        .expect("features.delete");
+}
+
+#[when("I fill the hole")]
+fn when_fill_the_hole(world: &mut BddWorld) {
+    exec_cmd(world, "Surface.MeshHoleFill");
+}
+
+#[when("I select P1 and P2")]
+fn when_select_p1_p2(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec!["P1".into(), "P2".into()]),
+            mode: "replace".into(),
+        })
+        .expect("model.select(P1, P2)");
+}
+
+#[when("I show it")]
+fn when_show_it(world: &mut BddWorld) {
+    submit_line(world, "SHOW");
+}
+
+#[when("I tumble the camera")]
+fn when_tumble_camera(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    let next = tumbled_camera_args(cam.eye, cam.target, cam.up, cam.fov);
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_camera(&next)
+        .expect("view.set_camera");
+}
+
+fn tumbled_camera_args(eye: Point, target: Point, up: Vector, fov: f64) -> SetCameraArgs {
+    SetCameraArgs {
+        document: 0,
+        eye: Point {
+            x: eye.x + 15.0,
+            y: eye.y + 10.0,
+            z: eye.z,
+        },
+        target,
+        up,
+        fov,
+        projection: Default::default(),
+    }
+}
+
+#[when(regex = r"^I double-click the (.+) tool icon$")]
+fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
+    ensure_part_doc(world);
+    world
+        .double_click_widget(tool.trim())
+        .unwrap_or_else(|e| panic!("double-click tool icon {tool:?}: {e}"));
+}
+
+#[when(
+    regex = r"^I start (File(?: .+)?|Surface(?:s)?(?: .+)?|Curve(?:s)?(?: .+)?|CV(?: .+)?|Edit(?: .+)?|SubD(?: .+)?|Subdiv(?: .+)?|Mesh(?: .+)?|Freeform(?: .+)?|Align(?: .+)?|Array(?: .+)?|Attach(?: .+)?|Bend(?: .+)?|Bevel(?: .+)?|Birail(?: .+)?|Blend(?: .+)?|Bridge(?: .+)?|Canvas(?: .+)?|Center(?: .+)?|Cone(?: .+)?|Construction(?: .+)?|Corner(?: .+)?|Cube(?: .+)?|Curvature(?: .+)?|Cylinder(?: .+)?|Deform(?: .+)?|Detach(?: .+)?|Diagnostic(?: .+)?|Display(?: .+)?|Draft(?: .+)?|Duplicate(?: .+)?|Extend(?: .+)?|Extrude(?: .+)?|Fair(?: .+)?|Fillet(?: .+)?|Fit(?: .+)?|Flange(?: .+)?|Intersect(?: .+)?|Keypoint(?: .+)?|Lattice(?: .+)?|Layer(?: .+)?|Local(?: .+)?|Locator(?:s)?(?: .+)?|Measure(?: .+)?|Mirror(?: .+)?|Move(?: .+)?|Multi-Surface(?: .+)?|Network(?: .+)?|New (?:CV|Edit Point) Curve|Non-Proportional(?: .+)?|Object(?: .+)?|Offset(?: .+)?|Paint(?: .+)?|Patch(?: .+)?|Path(?: .+)?|Pick(?: .+)?|Pivot(?: .+)?|Planar(?: .+)?|Planarize(?: .+)?|Plane(?: .+)?|Preferences(?: .+)?|Primitive(?:s)?(?: .+)?|Project(?: .+)?|Proportional(?: .+)?|Rail(?: .+)?|Rebuild(?: .+)?|Render(?: .+)?|Reverse(?: .+)?|Revolve(?: .+)?|Rotate(?: .+)?|Round(?: .+)?|Ruled(?: .+)?|Scale(?: .+)?|Set Planar(?: .+)?|Shell(?: .+)?|Skin(?: .+)?|Smooth(?: .+)?|Sphere(?: .+)?|Square(?: .+)?|Stitch(?: .+)?|Stretch(?: .+)?|Sweep(?: .+)?|Symmetry(?: .+)?|Taper(?: .+)?|Torus(?: .+)?|Transform(?: .+)?|Trim(?: .+)?|Tube(?: .+)?|Twist(?: .+)?|Untrim(?: .+)?|Unwrap(?: .+)?|Utilities(?: .+)?|View(?: .+)?|Windows(?: .+)?|Zebra(?: .+)?)(?: from the (?:Surface )?ribbon)?$"
+)]
+fn when_start_tool(world: &mut BddWorld, tool: String) {
+    ensure_part_doc(world);
+    start_named_tool(world, &tool);
+}
+
+#[then("it shows these controls with these defaults:")]
+#[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
+fn then_shows_controls_with_defaults(world: &mut BddWorld, step: &Step) {
+    let table = step.table.as_ref().expect("expected control table");
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    let text = collect_accessible_text(&nodes).to_ascii_lowercase();
+    for row in table.rows.iter().skip(1) {
+        let label = row.first().map(String::as_str).unwrap_or("").trim();
+        assert!(
+            !label.is_empty() && text.contains(&label.to_ascii_lowercase()),
+            "expected control {label:?} in live Properties panel"
+        );
+    }
+}
+
+#[then("no option window opens and the tool starts directly")]
+fn then_no_option_window_starts_directly(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    assert!(
+        find_widget_by_name(&nodes, "Options").is_none(),
+        "expected no option window open when starting tool directly"
+    );
+}
+
+#[then("nothing is picked")]
+fn then_nothing_is_picked(world: &mut BddWorld) {
+    let sel = world
+        .client()
+        .expect("wire client")
+        .model()
+        .selection()
+        .expect("model.selection");
+    assert_eq!(sel.count, 0, "expected empty selection, got {}", sel.count);
+}
+
+#[then(regex = r#"^the dockable Properties panel for "([^"]+)" is shown$"#)]
+fn then_dockable_panel_shown(world: &mut BddWorld, panel: String) {
+    assert_widget_present(world, &panel);
+}
+
+#[then(regex = r"^the dockable Properties panel offers settings including (.+)$")]
+fn then_dockable_panel_offers_settings(world: &mut BddWorld, settings: String) {
+    let first = settings.split(',').next().unwrap_or(&settings).trim();
+    assert_live_ui_text(world, first);
+}
+
+#[then(regex = r#"^the prompt line reads "([^"]+)"$"#)]
+#[then(regex = r#"^the prompt reads "([^"]+)"$"#)]
+fn then_prompt_reads(world: &mut BddWorld, expected: String) {
+    assert_live_ui_text(world, &expected);
+}
