@@ -70,20 +70,18 @@ pub(crate) fn body_key_in_evaluated(
         .map_err(|e| wire_err(field, e))
 }
 
-/// Resolve a panel body selector (`"body:<id>"`, `"body/<idx>"`, 0-based index, or hex/base64 key).
+/// Resolve a panel body selector (`"body:<id>"`, `"feature:<id>"`, `"body/<idx>"`, 0-based index, or hex/base64 key).
 pub(crate) fn resolve_body_selector(
     evaluated: &EvaluatedPart,
     raw: &str,
     field: &str,
 ) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
-    if let Some(rest) = trimmed.strip_prefix("body:") {
-        let id = rest
-            .parse::<u64>()
-            .map_err(|_| wire_err(field, format!("body:<feature_id>, got {trimmed:?}")))?;
-        return evaluated
-            .body_reference_key(crate::feature::FeatureId(id))
-            .map_err(|e| wire_err(field, format!("existing body for {trimmed:?} ({e})")));
+    if let Some(rest) = trimmed
+        .strip_prefix("body:")
+        .or_else(|| trimmed.strip_prefix("feature:"))
+    {
+        return resolve_feature_body_key(evaluated, rest, trimmed, field);
     }
     if let Some(rest) = trimmed.strip_prefix("body/") {
         let idx = rest
@@ -95,6 +93,20 @@ pub(crate) fn resolve_body_selector(
         return body_key_in_evaluated(evaluated, idx, field);
     }
     decode_wire_ref(trimmed, field)
+}
+
+fn resolve_feature_body_key(
+    evaluated: &EvaluatedPart,
+    rest: &str,
+    raw: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let id = rest
+        .parse::<u64>()
+        .map_err(|_| wire_err(field, format!("body:<id> or feature:<id>, got {raw:?}")))?;
+    evaluated
+        .body_reference_key(crate::feature::FeatureId(id))
+        .map_err(|e| wire_err(field, format!("existing body for {raw:?} ({e})")))
 }
 
 /// Format a `WorkPlaneReference` as a canonical selector token accepted by `plane_ref`.

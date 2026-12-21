@@ -175,22 +175,41 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// `None` when no Part document is active, or a sketch selector has no sketch to pick from:
-    /// a reference to an entity that does not exist must never reach the panel.
-    fn resolve_part_viewport_pick_ref(&self) -> Option<String> {
-        let part = self
+    /// `None` when no Part document is active, or the active selector has no existing entity
+    /// to pick from: a reference to an entity that does not exist must never reach the panel.
+    fn resolve_part_viewport_pick_ref(&mut self) -> Option<String> {
+        let (first_sketch_id, work_plane_ids) = self.part_pick_ids()?;
+        let has_bodies = self
             .workspace
-            .active_document()
-            .and_then(OpenDocument::as_part)?;
-        let first_sketch_id = part
-            .document()
-            .sketches()
-            .sketches()
-            .first()
-            .map(|sk| sk.id().0);
+            .active_display_snapshot()
+            .ok()
+            .flatten()
+            .is_some_and(|snap| !snap.faces.is_empty());
         let ordinal = self.part_panel.picked_refs().len();
         let kind = active_selector_kind(self.shell.property_panel());
-        default_entity_ref_for_selector(kind, first_sketch_id, ordinal)
+        let ctx = PickContext {
+            first_sketch_id,
+            work_plane_ids: &work_plane_ids,
+            has_bodies,
+        };
+        default_entity_ref_for_selector(kind, &ctx, ordinal)
+    }
+
+    fn part_pick_ids(&self) -> Option<(Option<u64>, Vec<u64>)> {
+        let doc = self
+            .workspace
+            .active_document()
+            .and_then(OpenDocument::as_part)?
+            .document();
+        let first_sketch_id = doc.sketches().sketches().first().map(|sk| sk.id().0);
+        let work_plane_ids = doc
+            .features()
+            .features()
+            .iter()
+            .filter(|f| !f.suppressed() && f.definition().kind() == "work-plane")
+            .map(|f| f.id().0)
+            .collect();
+        Some((first_sketch_id, work_plane_ids))
     }
 
     /// Dismiss the active declarative Part feature panel and clear its viewport prompt.
@@ -280,29 +299,41 @@ fn active_selector_kind(panel: &oblikovati_gui::GenericPropertyPanel) -> Selecto
 }
 
 const AXIS_REFS: [&str; 3] = ["origin/axis/z", "origin/axis/y", "origin/axis/x"];
-const PLANE_REFS: [&str; 4] = [
-    "origin/plane/xy",
-    "origin/plane/xz",
-    "origin/plane/yz",
-    "body/0/face/0",
-];
+const ORIGIN_PLANE_REFS: [&str; 3] = ["origin/plane/xy", "origin/plane/xz", "origin/plane/yz"];
+
+pub(super) struct PickContext<'a> {
+    pub(super) first_sketch_id: Option<u64>,
+    pub(super) work_plane_ids: &'a [u64],
+    pub(super) has_bodies: bool,
+}
 
 pub(super) fn default_entity_ref_for_selector(
     kind: SelectorKind,
-    first_sketch_id: Option<u64>,
+    ctx: &PickContext<'_>,
     ordinal: usize,
 ) -> Option<String> {
-    Some(match kind {
+    match kind {
         SelectorKind::Profile | SelectorKind::SketchEntity => {
-            sketch_pick_ref(first_sketch_id?, ordinal)
+            Some(sketch_pick_ref(ctx.first_sketch_id?, ordinal))
         }
-        SelectorKind::Face => format!("body/0/face/{ordinal}"),
-        SelectorKind::Edge => format!("body/0/edge/{ordinal}"),
-        SelectorKind::Vertex => format!("body/0/vertex/{ordinal}"),
-        SelectorKind::Axis => AXIS_REFS[ordinal % AXIS_REFS.len()].into(),
-        SelectorKind::WorkPlane => PLANE_REFS[ordinal % PLANE_REFS.len()].into(),
-        SelectorKind::Body | SelectorKind::AnyEntity => format!("body/{ordinal}"),
-    })
+        SelectorKind::Face => ctx.has_bodies.then(|| format!("body/0/face/{ordinal}")),
+        SelectorKind::Edge => ctx.has_bodies.then(|| format!("body/0/edge/{ordinal}")),
+        SelectorKind::Vertex => ctx.has_bodies.then(|| format!("body/0/vertex/{ordinal}")),
+        SelectorKind::Axis => Some(AXIS_REFS[ordinal % AXIS_REFS.len()].into()),
+        SelectorKind::WorkPlane => Some(work_plane_pick_ref(ctx.work_plane_ids, ordinal)),
+        SelectorKind::Body | SelectorKind::AnyEntity => {
+            ctx.has_bodies.then(|| format!("body/{ordinal}"))
+        }
+    }
+}
+
+fn work_plane_pick_ref(work_plane_ids: &[u64], ordinal: usize) -> String {
+    let total = ORIGIN_PLANE_REFS.len() + work_plane_ids.len();
+    let idx = ordinal % total;
+    if idx < ORIGIN_PLANE_REFS.len() {
+        return ORIGIN_PLANE_REFS[idx].into();
+    }
+    format!("plane/{}", work_plane_ids[idx - ORIGIN_PLANE_REFS.len()])
 }
 
 fn sketch_pick_ref(sketch_id: u64, ordinal: usize) -> String {

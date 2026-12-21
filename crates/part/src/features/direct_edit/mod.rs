@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.DirectEdit` (alias `"DE"`) (#3918).
 
+mod edit;
+
+use self::edit::apply_edit;
 use crate::{
     feature::direct_edit::{
         DirectEditCoordinateMode, DirectEditDefinition, DirectEditOperation,
@@ -10,7 +13,7 @@ use crate::{
         spec::prelude::*,
         wire_helpers::{
             dto::{json_selector_str, resolve_body_selector},
-            json_opt_angle_rad, json_opt_length_cm, parse_leading_f64,
+            json_opt_angle_rad, json_opt_length_cm,
         },
     },
 };
@@ -275,7 +278,7 @@ fn parse_rotate_op(
     })
 }
 
-fn selection_filter(faces: &[Vec<u8>]) -> DirectEditSelectionFilter {
+pub(super) fn selection_filter(faces: &[Vec<u8>]) -> DirectEditSelectionFilter {
     if faces.is_empty() {
         DirectEditSelectionFilter::Solids
     } else {
@@ -318,175 +321,4 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
     };
     let (label, unit, value) = primary_scalar(&first.kind);
     vec![scalar(0, label, unit, value)]
-}
-
-fn apply_edit(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::DirectEdit(d) = def else {
-        return Err(wire_err("edit directEdit", "DirectEdit definition"));
-    };
-    let mut recipe = d.recipe();
-    apply_direct_edit_patch(doc, eval, &mut recipe, req)?;
-    let updated =
-        DirectEditDefinition::from_recipe(recipe).map_err(|e| wire_err("edit directEdit", e))?;
-    Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
-}
-
-fn apply_direct_edit_patch(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    recipe: &mut crate::feature::direct_edit::DirectEditRecipe,
-    req: &EditFeatureArgs,
-) -> Result<(), DomainError> {
-    let args = req.args.0.as_ref();
-    let body_arg = args
-        .and_then(|v| json_selector_str(v, "body").transpose())
-        .transpose()?;
-    let mode_arg = args.and_then(|v| v.get("mode")).and_then(Value::as_str);
-    let val = parse_optional_scalar_0(req)?;
-    if body_arg.is_none() && mode_arg.is_none() && val.is_none() {
-        let got = format!("edit directEdit scalars={:?} args={args:?}", req.scalars);
-        return Err(wire_err(got, "scalar 0, mode, or body arg"));
-    }
-    if let Some(raw_body) = body_arg {
-        let ev = eval.evaluate(doc)?;
-        recipe.body = resolve_body_selector(&ev, raw_body, "body")?;
-    }
-    let first = recipe
-        .operations
-        .first_mut()
-        .ok_or_else(|| wire_err("edit directEdit", "at least one sub-operation"))?;
-    apply_direct_edit_op_patch(first, mode_arg, val)
-}
-
-fn apply_direct_edit_op_patch(
-    op: &mut DirectEditOperation,
-    mode_arg: Option<&str>,
-    val: Option<f64>,
-) -> Result<(), DomainError> {
-    let switched = mode_arg.is_some_and(|m| !op.kind.mode().label().eq_ignore_ascii_case(m));
-    if let Some(mode) = mode_arg {
-        switch_direct_edit_mode(op, mode, val)?;
-    }
-    if !switched && let Some(v) = val {
-        apply_scalar_to_op(&mut op.kind, v);
-    }
-    Ok(())
-}
-
-fn parse_optional_scalar_0(req: &EditFeatureArgs) -> Result<Option<f64>, DomainError> {
-    let Some(entry) = req
-        .scalars
-        .as_deref()
-        .and_then(|s| s.iter().find(|e| e.index == 0))
-    else {
-        return Ok(None);
-    };
-    let val = parse_leading_f64(&entry.value).ok_or_else(|| {
-        wire_err(
-            format!("edit directEdit scalar {:?}", entry.value),
-            "finite numeric scalar",
-        )
-    })?;
-    Ok(Some(val))
-}
-
-fn switch_direct_edit_mode(
-    op: &mut DirectEditOperation,
-    mode: &str,
-    val: Option<f64>,
-) -> Result<(), DomainError> {
-    if op.kind.mode().label().eq_ignore_ascii_case(mode) {
-        return Ok(());
-    }
-    let faces = direct_edit_faces(&op.kind);
-    op.kind = build_switched_op(mode, faces, val)?;
-    op.name = format!("{}1", op.kind.mode().label());
-    Ok(())
-}
-
-fn direct_edit_faces(kind: &DirectEditOperationKind) -> Vec<Vec<u8>> {
-    match kind {
-        DirectEditOperationKind::Move { faces, .. }
-        | DirectEditOperationKind::Size { faces, .. }
-        | DirectEditOperationKind::Rotate { faces, .. }
-        | DirectEditOperationKind::Delete { faces } => faces.clone(),
-        DirectEditOperationKind::Scale { .. } => Vec::new(),
-    }
-}
-
-fn build_switched_op(
-    mode: &str,
-    faces: Vec<Vec<u8>>,
-    val: Option<f64>,
-) -> Result<DirectEditOperationKind, DomainError> {
-    let filter = selection_filter(&faces);
-    let lower = mode.trim().to_ascii_lowercase();
-    match lower.as_str() {
-        "move" => Ok(DirectEditOperationKind::Move {
-            filter,
-            faces,
-            translation: [val.unwrap_or(1.0), 0.0, 0.0],
-        }),
-        "size" => Ok(DirectEditOperationKind::Size {
-            faces,
-            offset: val.unwrap_or(0.2),
-        }),
-        "scale" => parse_switched_scale(val),
-        "rotate" => Ok(default_rotate_op(filter, faces, val.unwrap_or(15.0))),
-        "delete" => Ok(DirectEditOperationKind::Delete { faces }),
-        other => Err(wire_err(
-            format!("edit directEdit mode {other:?}"),
-            "Move, Size, Scale, Rotate, or Delete",
-        )),
-    }
-}
-
-fn parse_switched_scale(val: Option<f64>) -> Result<DirectEditOperationKind, DomainError> {
-    let uniform = val.unwrap_or(1.1);
-    if !uniform.is_finite() || uniform <= 0.0 {
-        return Err(wire_err(
-            format!("edit directEdit scale {uniform}"),
-            "positive finite scale factor",
-        ));
-    }
-    Ok(DirectEditOperationKind::Scale {
-        mode: DirectEditScaleMode::Uniform,
-        uniform,
-        factors: [uniform, uniform, uniform],
-    })
-}
-
-fn default_rotate_op(
-    filter: DirectEditSelectionFilter,
-    faces: Vec<Vec<u8>>,
-    angle_deg: f64,
-) -> DirectEditOperationKind {
-    DirectEditOperationKind::Rotate {
-        filter,
-        faces,
-        coordinate: DirectEditCoordinateMode::World,
-        origin: [0.0; 3],
-        axis: [0.0, 0.0, 1.0],
-        angle_deg,
-    }
-}
-
-fn apply_scalar_to_op(kind: &mut DirectEditOperationKind, val: f64) {
-    match kind {
-        DirectEditOperationKind::Scale {
-            uniform, factors, ..
-        } => {
-            *uniform = val;
-            *factors = [val, val, val];
-        }
-        DirectEditOperationKind::Move { translation, .. } => translation[0] = val,
-        DirectEditOperationKind::Size { offset, .. } => *offset = val,
-        DirectEditOperationKind::Rotate { angle_deg, .. } => *angle_deg = val,
-        DirectEditOperationKind::Delete { .. } => {}
-    }
 }

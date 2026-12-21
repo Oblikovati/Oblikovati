@@ -6,8 +6,7 @@ pub(crate) use crate::standalone_panel_tool::scalar_create_arg;
 pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
 use crate::{
     standalone_panel_tool::{
-        choice_value, control_id, expr_value, insert_selector_create_arg, insert_selector_edit_arg,
-        text_value, toggle_value,
+        choice_value, control_id, expr_value, insert_selector_arg, text_value, toggle_value,
     },
     types::WorkspaceError,
     workspace::Workspace,
@@ -323,7 +322,7 @@ pub(crate) fn build_edit_args(
             continue;
         }
         if let PanelControlSpec::Selector { id, max_count, .. } = control {
-            insert_selector_edit_arg(id, *max_count, values, &mut map);
+            insert_selector_arg(id, *max_count, values, &mut map, true);
         } else if let Some((id, val)) = explicit_edit_arg(control, values) {
             map.insert(id.to_owned(), val);
         }
@@ -465,7 +464,7 @@ fn insert_non_quantity_create_arg(
     out: &mut Map<String, Value>,
 ) {
     if let PanelControlSpec::Selector { id, max_count, .. } = control {
-        return insert_selector_create_arg(id, *max_count, values, out);
+        return insert_selector_arg(id, *max_count, values, out, false);
     }
     if let Some((id, value)) = scalar_create_arg(control, values) {
         out.insert(id.to_owned(), value);

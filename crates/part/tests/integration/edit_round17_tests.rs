@@ -12,28 +12,27 @@ use oblikovati_api::{
 use oblikovati_command_core::PanelValue;
 use oblikovati_part::{
     PartDocument, PartEvaluationService, PartFeatureSlice,
-    legacy::{
-        feature::{
-            FeatureId,
-            direct_edit::{
-                DirectEditDefinition, DirectEditOperation, DirectEditOperationKind,
-                DirectEditSelectionFilter,
-            },
-            hole::{HoleExtent, HoleTerminationSurface},
-            mirror::{
-                MirrorDefinition, MirrorMode, MirrorOriginPlane, MirrorPlaneRef, MirrorRecipe,
-            },
-            part::PartFeatureDefinition,
-            sketch_loft::{
-                SketchLoftDefinition, SketchLoftOutput, SketchLoftRecipe, SketchLoftSection,
-            },
+    legacy::feature::{
+        FeatureId,
+        direct_edit::{
+            DirectEditDefinition, DirectEditOperation, DirectEditOperationKind,
+            DirectEditSelectionFilter,
         },
-        kernel::body_queries::hex_key,
+        hole::{HoleExtent, HoleTerminationSurface},
+        mirror::{MirrorDefinition, MirrorMode, MirrorOriginPlane, MirrorPlaneRef, MirrorRecipe},
+        part::PartFeatureDefinition,
+        sketch_loft::{
+            SketchLoftDefinition, SketchLoftOutput, SketchLoftRecipe, SketchLoftSection,
+        },
     },
 };
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+
+fn hex_key(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
 
 fn dispatch_add(
     doc: &mut PartDocument,

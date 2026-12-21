@@ -89,9 +89,17 @@ impl PartInteractiveTool {
         self.continue_with("Recorded Part selection")
     }
 
+    fn requires_positive_primary(&self) -> bool {
+        if self.spec.meta.command_id == "Modify.DirectEdit" {
+            return direct_edit_value_rule(&self.values).1;
+        }
+        self.spec.require_positive_primary
+    }
+
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
-        if !value.is_finite() || (self.spec.require_positive_primary && value <= 0.0) {
-            let msg = if self.spec.require_positive_primary {
+        let positive = self.requires_positive_primary();
+        if !value.is_finite() || (positive && value <= 0.0) {
+            let msg = if positive {
                 "numeric magnitude must be finite and strictly positive"
             } else {
                 "numeric parameter must be finite"
@@ -175,12 +183,6 @@ impl PartInteractiveTool {
             FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension, true),
             _ => return None,
         };
-        if self.spec.meta.command_id == "Modify.DirectEdit"
-            && id == "value"
-            && self.direct_edit_mode() == Some("Delete")
-        {
-            return None;
-        }
         let val = self.values.get(id)?;
         let (dim, require_positive) =
             self.effective_quantity_rule(id, declared_dim, positive_field);
