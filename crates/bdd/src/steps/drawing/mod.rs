@@ -29,3 +29,6 @@ mod shared_ui;
 mod sheets;
 mod slice_view;
 mod text_note;
+
+#[cfg(test)]
+mod drawing_helpers_tests;

@@ -246,12 +246,8 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
         };
         assert!(
             Instant::now() < deadline,
-            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
-            world.query_widgets().map(|v| v
-                .into_iter()
-                .take(25)
-                .map(|n| format!("{}:{}", n.role, n.name))
-                .collect::<Vec<_>>())
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {})",
+            super::canvas_coords::visible_widget_summary(world)
         );
         std::thread::sleep(WIDGET_POLL_INTERVAL);
     }
