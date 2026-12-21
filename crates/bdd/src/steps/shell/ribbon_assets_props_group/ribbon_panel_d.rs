@@ -49,7 +49,7 @@ fn sketch_remains_active(world: &mut BddWorld) {
 
 #[when("the user presses Alt, then S, then D")]
 fn open_create_by_keys(world: &mut BddWorld) {
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[then("the Create additional-command area opens")]

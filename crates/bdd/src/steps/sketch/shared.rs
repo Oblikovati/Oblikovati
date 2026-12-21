@@ -148,6 +148,15 @@ pub(super) fn open_sketch_fixture(world: &mut BddWorld, relative: &str) -> i64 {
     active_sketch_index(world)
 }
 
+/// Open the sketch fixture and apply the optional view part of the step text.
+///
+/// # Example
+/// `open_sketch_fixture_in_view(world, "fixtures/cad/slot-arc/a.opd", " in RIGHT view")`
+pub(super) fn open_sketch_fixture_in_view(world: &mut BddWorld, relative: &str, view: &str) {
+    open_sketch_fixture(world, relative);
+    apply_view_capture(world, view);
+}
+
 pub(super) fn ensure_active_sketch(world: &mut BddWorld) -> i64 {
     if world.process.is_none() {
         world.launch_app(&[]).expect("launch live oblikovati");

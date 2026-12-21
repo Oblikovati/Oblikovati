@@ -9,7 +9,10 @@ use cucumber::{given, then, when};
     regex = r"^a copy of `fixtures/cad/circle-tangent/(square-supports|ellipse-dimensioned|measured-rectangle-candidate|bounded-supports-candidate|three-tangent-aligned|three-tangent-aligned-diameter10)\.opd` is open with Sketch1 being edited( and Ready)?$"
 )]
 fn open_circle_tangent_fixture(world: &mut BddWorld, fixture: String, ready: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, ready));
+    common::open_sketch_fixture(world, &format!("fixtures/cad/circle-tangent/{fixture}.opd"));
+    if !ready.is_empty() {
+        common::verify_sketch_status_ready(world);
+    }
 }
 
 #[given("its top, left and right support lines are distinct")]

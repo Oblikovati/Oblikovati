@@ -129,7 +129,7 @@ fn one_face_still_selected(world: &mut BddWorld) {
 
 #[when("the user presses Alt")]
 fn alt(world: &mut BddWorld) {
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[then("key tips appear on the ribbon tabs and quick-access controls")]
@@ -143,7 +143,7 @@ fn tips_shown(world: &mut BddWorld) {
 #[given("top-level ribbon key tips are visible after pressing Alt")]
 fn top_level_tips_active(world: &mut BddWorld) {
     ensure_live_part(world);
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[then("the key tips disappear")]
@@ -220,7 +220,7 @@ fn hole_key_tip_visible(world: &mut BddWorld) {
 
 #[when("the user presses Alt and then \"M\"")]
 fn show_model_tips(world: &mut BddWorld) {
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[when("the user presses \"H\"")]

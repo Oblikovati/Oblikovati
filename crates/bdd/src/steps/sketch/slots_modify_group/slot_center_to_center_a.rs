@@ -9,14 +9,14 @@ use cucumber::{given, then, when};
     regex = r"^a writable copy of `(fixtures/cad/(?:slot-center-to-center/[^`]+|ellipse/empty-yz)\.opd)` is open with Sketch1 being edited( in RIGHT view)?$"
 )]
 fn open_writable_slot_fixture(world: &mut BddWorld, fixture: String, right: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, right));
+    common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
 #[given(
     regex = r"^`(fixtures/cad/slot-center-to-center/[^`]+\.opd)` is open with Sketch1 being edited( in RIGHT view)?$"
 )]
 fn open_readonly_slot_fixture(world: &mut BddWorld, fixture: String, right: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, right));
+    common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
 #[given("Sketch1 is empty")]

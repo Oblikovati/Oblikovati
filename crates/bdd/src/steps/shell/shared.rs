@@ -9,6 +9,7 @@ use crate::{
 };
 use cucumber::gherkin::Step;
 use oblikovati_api::wire::{CreateDocumentArgs, DocumentInfo, OpenDocumentArgs};
+use std::path::{Path, PathBuf};
 
 pub(crate) fn ensure_app_running(world: &mut BddWorld) {
     if world.process.is_none() {
@@ -90,16 +91,20 @@ pub(crate) fn open_fixture_doc(world: &mut BddWorld, relative: &str) -> u64 {
     let staged = world
         .copy_pinned_fixture(relative)
         .expect("copy pinned fixture");
+    open_document_path(world, &staged)
+}
+
+fn open_document_path(world: &mut BddWorld, path: &Path) -> u64 {
     let info = world
         .client()
         .expect("wire client")
         .documents()
         .open(&OpenDocumentArgs {
-            full_document_name: staged.to_string_lossy().into_owned(),
+            full_document_name: path.to_string_lossy().into_owned(),
             visible: true,
             ..Default::default()
         })
-        .expect("documents.open should succeed");
+        .unwrap_or_else(|e| panic!("documents.open({}) failed: {e}", path.display()));
     record_active_doc(world, &info);
     info.id
 }
@@ -114,6 +119,44 @@ pub(crate) fn open_fixture_live(world: &mut BddWorld, relative: &str) {
         .expect("resolve pinned fixture");
     assert!(path.exists(), "pinned fixture {relative} must exist");
     ensure_live_part(world);
+}
+
+/// Start a process whose Recent list holds each document of a pinned fixture directory.
+///
+/// # Example
+/// `open_recent_profile(world, "fixtures/cad/home-recent-native")`
+pub(crate) fn open_recent_profile(world: &mut BddWorld, relative_dir: &str) {
+    let folder = world
+        .copy_pinned_fixture(relative_dir)
+        .expect("copy pinned fixture directory");
+    world.require_fresh_profile();
+    ensure_app_running(world);
+    for path in native_documents_in(&folder) {
+        open_document_path(world, &path);
+    }
+}
+
+/// Native documents directly in `folder`, sorted so that the Recent order is repeatable.
+fn native_documents_in(folder: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(folder)
+        .unwrap_or_else(|e| panic!("read fixture directory {}: {e}", folder.display()));
+    let mut found: Vec<PathBuf> = entries
+        .map(|entry| entry.expect("fixture directory entry").path())
+        .filter(|path| is_native_document(path))
+        .collect();
+    found.sort();
+    assert!(
+        !found.is_empty(),
+        "fixture directory {}: expected .opd, .oad, or .odd documents",
+        folder.display()
+    );
+    found
+}
+
+fn is_native_document(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| matches!(ext, "opd" | "oad" | "odd"))
 }
 
 pub(crate) fn click_control(world: &mut BddWorld, label: &str) {

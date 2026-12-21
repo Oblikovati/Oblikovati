@@ -52,7 +52,7 @@ fn open_writable_slot_center_point_arc_fixture(
     fixture: String,
     right: String,
 ) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, right));
+    common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
 #[when(

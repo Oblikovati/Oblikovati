@@ -36,14 +36,14 @@ fn then_open_options_and_metadata_different_symbols(world: &mut BddWorld) {
     "the MCAD Software starts with an isolated Recent profile prepared from a disposable copy of `fixtures/cad/home-recent-native`"
 )]
 fn given_published_profile_prepare_published_profile(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/home-recent-native");
+    ops::open_recent_profile(world, "fixtures/cad/home-recent-native");
 }
 
 #[given(
     "a fresh MCAD Software process starts with an isolated Recent profile prepared from a disposable copy of `fixtures/cad/home-recent-native`"
 )]
 fn given_published_profile_prepare_published_profile_2(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/home-recent-native");
+    ops::open_recent_profile(world, "fixtures/cad/home-recent-native");
 }
 
 #[given("Part23.opd from the disposable package is open with Sketch1 being edited")]

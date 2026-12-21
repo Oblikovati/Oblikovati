@@ -78,7 +78,7 @@ fn modify_group_command_tips(world: &mut BddWorld) {
 )]
 fn open_modify_with_keys(world: &mut BddWorld) {
     ensure_live_part(world);
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[then("the Modify panel and its command key tips remain visible")]
@@ -143,7 +143,7 @@ fn model_selected(world: &mut BddWorld) {
 
 #[when("the user presses Alt to show top-level ribbon key tips")]
 fn show_tips(world: &mut BddWorld) {
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[when("the user presses the Right Arrow key")]

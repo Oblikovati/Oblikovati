@@ -6,7 +6,8 @@ pub(super) use crate::steps::shell::shared::{
     assert_a11y_active, assert_checkbox_unchecked, assert_no_duplicate_tabs,
     assert_no_modal_prompt, assert_ui_absent, assert_ui_contains_any, assert_zero_open_documents,
     click_control, double_click_control, ensure_open_document, list_documents,
-    open_fixture_doc as open_fixture, press_live_combo, right_click_control, tap_key,
+    open_fixture_doc as open_fixture, open_recent_profile, press_live_combo, right_click_control,
+    tap_key,
 };
 use crate::world::BddWorld;
 use oblikovati_api::wire::{

@@ -169,6 +169,7 @@ fn drag_interpolation_and_keyboard_keysym_mapping_handle_valid_and_invalid_input
     assert_eq!(named_key_keysym("Return").unwrap(), KEYSYM_RETURN);
     assert_eq!(named_key_keysym("esc").unwrap(), KEYSYM_ESCAPE);
     assert_eq!(named_key_keysym("Tab").unwrap(), KEYSYM_TAB);
+    assert_eq!(named_key_keysym("Space").unwrap(), b' ' as u32);
     assert_eq!(named_key_keysym("z").unwrap(), b'z' as u32);
     assert!(named_key_keysym("unknown_key").is_err());
 }
@@ -370,6 +371,29 @@ fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
             commit: None,
             dirty: None,
         }
+    );
+}
+
+#[test]
+fn pinned_directory_fixtures_resolve_and_copy_with_their_content() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    let relative = "fixtures/preferences/ribbon-normal";
+    let source = root.path().join(relative);
+    std::fs::create_dir_all(&source).expect("create directory fixture");
+    std::fs::write(source.join("profile.xml"), "seed").expect("seed directory fixture");
+    assert_eq!(
+        pinned_fixture_path_with(root.path(), relative, true).unwrap(),
+        source
+    );
+    let mut world = crate::BddWorld::new();
+    world.checkout_root = root.path().to_path_buf();
+    let copy = world
+        .copy_pinned_fixture(relative)
+        .expect("copy directory fixture");
+    assert_ne!(copy, source);
+    assert_eq!(
+        std::fs::read_to_string(copy.join("profile.xml")).unwrap(),
+        "seed"
     );
 }
 

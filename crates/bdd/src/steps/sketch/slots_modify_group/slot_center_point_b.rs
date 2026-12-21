@@ -26,7 +26,7 @@ fn longitudinal_4_longer_width_4(world: &mut BddWorld) {
     regex = r"^a writable copy of `(fixtures/cad/slot-center-point/[^`]+\.opd)` is open with Sketch1 being edited( in RIGHT view)?$"
 )]
 fn open_writable_slot_center_point_fixture(world: &mut BddWorld, fixture: String, right: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, right));
+    common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
 #[given(

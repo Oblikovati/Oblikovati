@@ -157,6 +157,11 @@ impl BddWorld {
         let source = self.pinned_fixture(relative)?;
         let fixtures_cad = self.checkout_root.join("fixtures").join("cad");
         let dir = self.ensure_scratch_dir()?;
+        if source.is_dir() {
+            let dest = join_normalized(dir, relative);
+            ensure_copied_dir(&source, &dest)?;
+            return Ok(std::fs::canonicalize(&dest).unwrap_or(dest));
+        }
         if let Ok(rel) = source.strip_prefix(&fixtures_cad)
             && let Some(staged) = stage_cad_fixture_tree(&source, &fixtures_cad, dir, rel)?
         {

@@ -70,7 +70,8 @@ pub fn pinned_fixture_path_with(
     strict: bool,
 ) -> Result<PathBuf, String> {
     let path = root.join(relative);
-    if path.is_file() {
+    // A fixture can be a directory: a configuration profile or a folder of documents.
+    if path.exists() {
         return Ok(path);
     }
     if !strict && let Some(bundled) = bundled_fixture_fallback(relative) {
@@ -78,7 +79,7 @@ pub fn pinned_fixture_path_with(
     }
     Err(format!(
         "pinned fixture {relative:?}: missing at {} (strict pinned run: {strict}; expected the \
-         file inside the pinned MCAD-Scenarios snapshot)",
+         file or directory inside the pinned MCAD-Scenarios snapshot)",
         path.display()
     ))
 }

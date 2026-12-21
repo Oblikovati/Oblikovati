@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
     regex = r"^a (?:writable )?copy of `fixtures/cad/equation-curve/([^`]+)` is open with Sketch1 being edited$"
 )]
 fn open_equation_curve_fixture(world: &mut BddWorld, file: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/equation-curve/{}.opd", file));
+    common::open_sketch_fixture(world, &format!("fixtures/cad/equation-curve/{file}"));
 }
 
 #[given("an editable planar sketch and the Equation Curve dialog")]

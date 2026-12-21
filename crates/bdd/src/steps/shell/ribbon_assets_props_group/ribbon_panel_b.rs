@@ -238,7 +238,7 @@ fn plane_returns(world: &mut BddWorld) {
 
 #[when("the user presses Alt, then M, then Y")]
 fn open_modify_by_keys(world: &mut BddWorld) {
-    tap_live_key(world, "Alt_L");
+    tap_live_key(world, "Alt");
 }
 
 #[then("the Modify additional command area opens below the ribbon over the browser area")]

@@ -14,6 +14,8 @@ use std::{thread, time::Duration};
 pub const KEYSYM_RETURN: u32 = 0xFF0D;
 pub const KEYSYM_ESCAPE: u32 = 0xFF1B;
 pub const KEYSYM_TAB: u32 = 0xFF09;
+/// X11 encodes Latin-1 keysyms, Space included, as the character code.
+pub const KEYSYM_SPACE: u32 = 0x20;
 pub const KEYSYM_BACKSPACE: u32 = 0xFF08;
 pub const KEYSYM_DELETE: u32 = 0xFFFF;
 pub const KEYSYM_HOME: u32 = 0xFF50;
@@ -72,6 +74,7 @@ const NAMED_KEYSYMS: &[(&str, u32)] = &[
     ("escape", KEYSYM_ESCAPE),
     ("esc", KEYSYM_ESCAPE),
     ("tab", KEYSYM_TAB),
+    ("space", KEYSYM_SPACE),
     ("backspace", KEYSYM_BACKSPACE),
     ("delete", KEYSYM_DELETE),
     ("del", KEYSYM_DELETE),

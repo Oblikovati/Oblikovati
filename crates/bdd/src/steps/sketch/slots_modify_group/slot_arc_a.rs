@@ -121,14 +121,14 @@ fn ready_and_width_3_remains(world: &mut BddWorld) {
     regex = r"^a writable copy of `(fixtures/cad/slot-arc/[^`]+\.opd)` is open with Sketch1 being edited( in RIGHT view)?$"
 )]
 fn open_writable_slot_arc_fixture(world: &mut BddWorld, fixture: String, right: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, right));
+    common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
 #[given(
     regex = r"^`(fixtures/cad/slot-arc/[^`]+\.opd)` is open with Sketch1 being edited( in (?:RIGHT|FRONT) view)?$"
 )]
 fn open_readonly_slot_arc_fixture(world: &mut BddWorld, fixture: String, view: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, view));
+    common::open_sketch_fixture_in_view(world, &fixture, &view);
 }
 
 #[when("the user opens Measure")]

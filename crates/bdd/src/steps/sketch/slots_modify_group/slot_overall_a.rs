@@ -167,7 +167,7 @@ fn width_4_direction_90_remain(world: &mut BddWorld) {
     regex = r"^a writable copy of `(fixtures/cad/slot-overall/[^`]+\.opd)` is open with Sketch1 being edited( in RIGHT view)?$"
 )]
 fn open_writable_slot_overall_fixture(world: &mut BddWorld, fixture: String, right: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, right));
+    common::open_sketch_fixture_in_view(world, &fixture, &right);
 }
 
 #[given("the user creates an Overall Slot with width 4 mm and exits the command in this session")]
