@@ -12,7 +12,7 @@ use oblikovati_api::{
     },
     wire::{AddSketch3DEntityArgs, AddSketch3DSurfaceCurveArgs},
 };
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_gui::Sketch3DPanelKind;
 use std::collections::BTreeMap;
 
@@ -277,7 +277,7 @@ fn build_silhouette_args(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DSurfaceCurveArgs, String> {
     let faces = required_selector_refs(picks, "faces", "Silhouette Curve")?;
-    let (view_dir, work_refs) = silhouette_direction_from_picks(picks)?;
+    let (view_dir, work_refs) = direction_from_picks(picks, "Silhouette Curve")?;
     Ok(AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "silhouette".into(),
@@ -288,27 +288,36 @@ fn build_silhouette_args(
     })
 }
 
-type SilhouetteDirectionArgs = (Option<Vec<f64>>, Option<Vec<String>>);
+type DirectionArgs = (Option<Vec<f64>>, Option<Vec<String>>);
 
-fn silhouette_direction_from_picks(
-    picks: &Sketch3DPicks<'_>,
-) -> Result<SilhouetteDirectionArgs, String> {
+fn direction_from_picks(picks: &Sketch3DPicks<'_>, ctx: &str) -> Result<DirectionArgs, String> {
     let Some((_, raw)) = picks.for_selector("direction").last() else {
-        return Err(
-            "Silhouette Curve: selector \"direction\" is empty (expected >= 1 direction pick)"
-                .into(),
-        );
+        return Err(format!(
+            "{ctx}: selector \"direction\" is empty (expected >= 1 direction pick)"
+        ));
     };
     let trimmed = raw.trim();
-    if let Some(dir) = named_direction_vec(trimmed) {
+    if let Some(dir) = named_direction_vec(trimmed).or_else(|| parse_vec3_csv(trimmed)) {
         return Ok((Some(dir.to_vec()), None));
     }
     if trimmed.is_empty() || is_point_only_ref(trimmed) {
         return Err(format!(
-            "Silhouette Curve direction: invalid pick {raw:?} (expected axis, plane, planar face, edge, or line ref)"
+            "{ctx} direction: invalid pick {raw:?} (expected axis, plane, planar face, edge, line ref, or x,y,z)"
         ));
     }
     Ok((None, Some(vec![trimmed.to_owned()])))
+}
+
+fn parse_vec3_csv(raw: &str) -> Option<[f64; 3]> {
+    let parts: Vec<f64> = raw
+        .split(',')
+        .map(|s| s.trim().parse::<f64>().ok())
+        .collect::<Option<Vec<_>>>()?;
+    let [x, y, z] = parts.as_slice() else {
+        return None;
+    };
+    let len = (x * x + y * y + z * z).sqrt();
+    (x.is_finite() && y.is_finite() && z.is_finite() && len > 1e-12).then_some([*x, *y, *z])
 }
 
 fn is_point_only_ref(raw: &str) -> bool {
@@ -349,10 +358,21 @@ fn build_project_surface_requests(
     let curve_ids =
         picked_entity_ids(picks.for_selector("curves"), "Project to Surface curves", 1)?;
     let mode = projection_mode_str(spec);
+    let direction = if mode == "alongVector" {
+        direction_from_picks(picks, "Project to Surface")?
+    } else {
+        (None, None)
+    };
     let mut out = Vec::with_capacity(curve_ids.len() * faces.len());
     for source_entity_id in curve_ids {
         for face in &faces {
-            out.push(project_surface_request(sid, face, source_entity_id, mode));
+            out.push(project_surface_request(
+                sid,
+                face,
+                source_entity_id,
+                mode,
+                &direction,
+            ));
         }
     }
     Ok(out)
@@ -371,14 +391,16 @@ fn project_surface_request(
     face: &str,
     source_entity_id: u64,
     mode: &str,
+    direction: &DirectionArgs,
 ) -> AddSketch3DSurfaceCurveArgs {
     AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "projectToSurface".into(),
         face_refs: Some(vec![face.to_owned()]),
+        work_refs: direction.1.clone(),
         source_entity_id,
         projection_type: mode.into(),
-        project_direction: None,
+        project_direction: direction.0.clone(),
         wrap_plane_ref: if mode == "wrap" {
             face.to_owned()
         } else {
@@ -440,49 +462,4 @@ pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
         .trim_start_matches("occ:")
         .parse::<u64>()
         .map_err(|_| format!("3D sketch entity: expected numeric id, got {trimmed:?}"))
-}
-
-#[derive(Clone, Debug)]
-pub(super) struct SelectorSlot {
-    pub(super) id: String,
-    pub(super) min_count: usize,
-    pub(super) max_count: Option<usize>,
-    pub(super) selected_count: usize,
-}
-
-impl SelectorSlot {
-    pub(super) fn has_room(&self) -> bool {
-        self.max_count.is_none_or(|m| self.selected_count < m)
-    }
-
-    pub(super) fn is_unsatisfied(&self) -> bool {
-        self.selected_count < self.min_count
-    }
-}
-
-pub(super) fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .filter_map(selector_slot_from_control)
-        .collect()
-}
-
-fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot> {
-    let PanelControlSpec::Selector {
-        id,
-        min_count,
-        max_count,
-        selected_count,
-        ..
-    } = control
-    else {
-        return None;
-    };
-    Some(SelectorSlot {
-        id: id.clone(),
-        min_count: *min_count,
-        max_count: *max_count,
-        selected_count: *selected_count,
-    })
 }

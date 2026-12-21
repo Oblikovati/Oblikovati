@@ -209,7 +209,20 @@ impl SketchToolSlice {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Option<Box<dyn oblikovati_command_core::InteractiveTool>> {
-        sketch3d_slice::Sketch3DCommandSlice::start_by_id(command_id, mode)
+        let trimmed = command_id.trim();
+        for &kind in sketch3d_slice::Sketch3DCommandKind::ALL {
+            let meta = sketch3d_meta::SKETCH3D_META[kind as usize];
+            let matched = meta.id.eq_ignore_ascii_case(trimmed)
+                || meta.alias.eq_ignore_ascii_case(trimmed)
+                || meta
+                    .keywords
+                    .iter()
+                    .any(|k| k.eq_ignore_ascii_case(trimmed));
+            if matched {
+                return Some(sketch3d_slice::Sketch3DCommandSlice::new_tool(kind, mode));
+            }
+        }
+        None
     }
 }
 

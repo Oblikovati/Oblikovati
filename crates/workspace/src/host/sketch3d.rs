@@ -60,6 +60,105 @@ fn dispatch_command(
     Ok(reply)
 }
 
+pub(crate) fn commit_sketch3d_batch<F>(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: &str,
+    needs_host_context: bool,
+    build_commands: F,
+) -> Result<Vec<Vec<u8>>, crate::types::WorkspaceError>
+where
+    F: FnOnce(i64) -> Result<Vec<(String, Vec<u8>)>, crate::types::WorkspaceError>,
+{
+    let ctx = if needs_host_context {
+        build_host_context(ws, doc_id, METHOD_SKETCH3_D_ADD_SURFACE_CURVE)
+    } else {
+        BuiltHostContext::default()
+    };
+    let (replies, _) = ws.edit_part(doc_id, label, |doc| {
+        let sid = ensure_active_spatial_sketch_in_doc(doc, &ctx)?;
+        let commands = build_commands(sid).map_err(|e| DomainError::Validation {
+            subject: label.to_owned(),
+            expected: e.to_string(),
+        })?;
+        run_sketch3d_batch_in_doc(doc, &ctx, &commands)
+    })?;
+    Ok(replies)
+}
+
+fn ensure_active_spatial_sketch_in_doc(
+    doc: &mut PartDocument,
+    ctx: &BuiltHostContext,
+) -> Result<i64, DomainError> {
+    let existing = doc.sketches().spatial_sketches();
+    if let Some((idx, _)) = existing.iter().enumerate().find(|(_, s)| s.editing()) {
+        return sketch_index_i64(idx);
+    }
+    if let Some(last_idx) = existing.len().checked_sub(1) {
+        let sid = sketch_index_i64(last_idx)?;
+        let req = encode_sketch3d_req(METHOD_SKETCH3_D_EDIT, &Sketch3DArgs { sketch_index: sid })?;
+        let _ = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_EDIT, &req)?;
+        return Ok(sid);
+    }
+    create_and_edit_spatial_sketch_in_doc(doc, ctx)
+}
+
+fn create_and_edit_spatial_sketch_in_doc(
+    doc: &mut PartDocument,
+    ctx: &BuiltHostContext,
+) -> Result<i64, DomainError> {
+    let create_req = encode_sketch3d_req(
+        METHOD_SKETCH3_D_CREATE,
+        &CreateSketch3DArgs {
+            name: String::new(),
+        },
+    )?;
+    let raw = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_CREATE, &create_req)?;
+    let created: CreateSketch3DResult =
+        serde_json::from_slice(&raw).map_err(|e| DomainError::Validation {
+            subject: METHOD_SKETCH3_D_CREATE.into(),
+            expected: format!("CreateSketch3DResult JSON ({e})"),
+        })?;
+    let edit_req = encode_sketch3d_req(
+        METHOD_SKETCH3_D_EDIT,
+        &Sketch3DArgs {
+            sketch_index: created.sketch_index,
+        },
+    )?;
+    let _ = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_EDIT, &edit_req)?;
+    Ok(created.sketch_index)
+}
+
+fn sketch_index_i64(idx: usize) -> Result<i64, DomainError> {
+    i64::try_from(idx).map_err(|_| DomainError::Validation {
+        subject: "sketchIndex".into(),
+        expected: format!("i64-compatible spatial sketch index, got {idx}"),
+    })
+}
+
+fn encode_sketch3d_req<T: serde::Serialize>(
+    method: &str,
+    args: &T,
+) -> Result<Vec<u8>, DomainError> {
+    serde_json::to_vec(args).map_err(|e| DomainError::Validation {
+        subject: method.to_owned(),
+        expected: format!("serializable request JSON ({e})"),
+    })
+}
+
+fn run_sketch3d_batch_in_doc(
+    doc: &mut PartDocument,
+    ctx: &BuiltHostContext,
+    commands: &[(String, Vec<u8>)],
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let mut replies = Vec::with_capacity(commands.len());
+    for (method, payload) in commands {
+        let reply = apply_sketch3d_command(doc, ctx, method, payload)?;
+        replies.push(reply);
+    }
+    Ok(replies)
+}
+
 /// Run one mutating `sketch3d.*` command on the part's spatial sketches inside its edit.
 fn apply_sketch3d_command(
     doc: &mut PartDocument,
@@ -219,14 +318,12 @@ fn append_mesh_boundary_includes(mesh: &NamedFaceMesh, ctx: &mut BuiltHostContex
 }
 
 fn append_curved_mesh_triangles(mesh: &NamedFaceMesh, sil_faces: &mut Vec<HostSilFaceEntry>) {
-    for (tri_idx, tri) in mesh.triangles.iter().enumerate() {
+    for tri in &mesh.triangles {
         let Some(normal) = triangle_normal(tri) else {
             continue;
         };
-        let mut key = mesh.key.clone();
-        key.extend_from_slice(format!(":t{tri_idx}").as_bytes());
         let segs = vec![[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]];
-        sil_faces.push((key, normal, segs));
+        sil_faces.push((mesh.key.clone(), normal, segs));
     }
 }
 

@@ -161,8 +161,8 @@ fn add_project_to_surface(
 ) -> Result<Vec<u8>, Error> {
     let face_ref = single_face_ref(&request, "projectToSurface")?;
     let frame = resolve_plane_frame(face_ref, host)?;
-    let (mode, proj_dir, dir_enum) = parse_projection_mode(&request, frame.normal)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
+    let (mode, proj_dir, dir_enum) = parse_projection_mode(&request, frame.normal, host, &recipe)?;
     let (a, b, _) = line_endpoints_pos(&recipe, SketchEntityId(request.source_entity_id))?;
     let projected = project_segment_endpoints(a, b, frame, proj_dir)?;
     let cid = push_projected_curve(
@@ -247,6 +247,8 @@ fn single_face_ref<'a>(
 fn parse_projection_mode(
     request: &AddSketch3DSurfaceCurveArgs,
     normal: [f64; 3],
+    host: &SpatialHostContext,
+    recipe: &SpatialSketchRecipe,
 ) -> Result<
     (
         SpatialProjectOutputMode,
@@ -258,7 +260,7 @@ fn parse_projection_mode(
     match request.projection_type.as_str() {
         "" | "closestPoint" => Ok((SpatialProjectOutputMode::ClosestPoint, normal, None)),
         "alongVector" => {
-            let v = normalize_or_default(request.project_direction.as_deref(), normal)?;
+            let v = super::silhouette::resolve_project_along_vector(request, normal, host, recipe)?;
             Ok((
                 SpatialProjectOutputMode::AlongVector,
                 v,

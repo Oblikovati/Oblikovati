@@ -24,20 +24,17 @@ fn face_quad(prefix: &str, tag: &str, normal: [f64; 3], pts: [[f64; 3]; 4]) -> R
     (key, normal, segs)
 }
 
-fn box_faces(prefix: &str, x0: f64) -> Vec<RawFace> {
+fn quad_layer(x0: f64, z: f64) -> [[f64; 3]; 4] {
     let x1 = x0 + 1.0;
-    let p = [
-        [x0, 0.0, 0.0],
-        [x1, 0.0, 0.0],
-        [x1, 1.0, 0.0],
-        [x0, 1.0, 0.0],
-    ];
-    let q = [
-        [x0, 0.0, 1.0],
-        [x1, 0.0, 1.0],
-        [x1, 1.0, 1.0],
-        [x0, 1.0, 1.0],
-    ];
+    let a = [x0, 0.0, z];
+    let b = [x1, 0.0, z];
+    let c = [x1, 1.0, z];
+    let d = [x0, 1.0, z];
+    [a, b, c, d]
+}
+
+fn box_faces(prefix: &str, x0: f64) -> Vec<RawFace> {
+    let (p, q) = (quad_layer(x0, 0.0), quad_layer(x0, 1.0));
     vec![
         face_quad(prefix, "top", [0.0, 0.0, 1.0], q),
         face_quad(prefix, "bot", [0.0, 0.0, -1.0], p),

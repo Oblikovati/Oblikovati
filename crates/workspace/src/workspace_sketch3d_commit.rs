@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Atomic 3D Sketch REPL tool commit and batch panel commit helpers on [`Workspace`].
+
+use crate::{
+    host::sketch3d::commit_sketch3d_batch, types::WorkspaceError, workspace::Workspace,
+    workspace_state::WorkspaceState,
+};
+use oblikovati_api::{
+    types::{
+        SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_LINE,
+        SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
+    },
+    wire::{AddSketch3DEntityArgs, METHOD_SKETCH3_D_ADD_ENTITY},
+};
+use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
+use oblikovati_foundation::DocumentId;
+use oblikovati_storage::DocumentFiles;
+use std::collections::BTreeMap;
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Atomically ensure an active 3D sketch and execute one or more `sketch3d.*` wire commands
+    /// in a single `edit_part` transaction (one Undo entry on success, zero mutations on failure).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let _ = ws.commit_sketch3d_batch("3D Sketch Commit", false, |_| Ok(Vec::new()));
+    /// ```
+    pub fn commit_sketch3d_batch<B>(
+        &mut self,
+        label: &str,
+        needs_host_context: bool,
+        build_commands: B,
+    ) -> Result<Vec<Vec<u8>>, WorkspaceError>
+    where
+        B: FnOnce(i64) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError>,
+    {
+        let doc_id = self.state.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("{label}: no active document (expected a Part)"))
+        })?;
+        commit_sketch3d_batch(
+            &mut self.state,
+            doc_id,
+            label,
+            needs_host_context,
+            build_commands,
+        )
+    }
+}
+
+pub(crate) fn commit_sketch3d_repl_tool(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    command_id: &str,
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let entity_kind = entity_kind_for_sketch3d_command(command_id)?;
+    let points = parse_repl_points(command_id, values)?;
+    let label = format!("Create {}", spec.title);
+    let _ = commit_sketch3d_batch(state, doc_id, &label, false, |sid| {
+        let args = AddSketch3DEntityArgs {
+            sketch_index: sid,
+            kind: entity_kind.into(),
+            points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
+            ..Default::default()
+        };
+        let payload =
+            serde_json::to_vec(&args).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+        Ok(vec![(METHOD_SKETCH3_D_ADD_ENTITY.to_owned(), payload)])
+    })?;
+    Ok(format!("Committed {}", spec.title))
+}
+
+fn entity_kind_for_sketch3d_command(command_id: &str) -> Result<&'static str, WorkspaceError> {
+    match command_id {
+        "Sketch3D.Point" => Ok(SKETCH3_D_ENTITY_POINT.0.as_ref()),
+        "Sketch3D.Line" => Ok(SKETCH3_D_ENTITY_LINE.0.as_ref()),
+        "Sketch3D.Arc" => Ok(SKETCH3_D_ENTITY_ARC.0.as_ref()),
+        "Sketch3D.Spline" => Ok(SKETCH3_D_ENTITY_SPLINE.0.as_ref()),
+        "Sketch3D.ControlPointSpline" => Ok(SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()),
+        other => Err(WorkspaceError::Invalid(format!(
+            "3D Sketch REPL commit: command {other:?} is not a point-based entity command \
+             (expected Sketch3D.Point|Line|Arc|Spline|ControlPointSpline)"
+        ))),
+    }
+}
+
+fn parse_repl_points(
+    command_id: &str,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<Vec<[f64; 3]>, WorkspaceError> {
+    let raw = match values.get("points") {
+        Some(PanelValue::Text(text)) => text.trim(),
+        other => {
+            return Err(WorkspaceError::Invalid(format!(
+                "{command_id}: invalid points payload {other:?} (expected semicolon-delimited x,y,z)"
+            )));
+        }
+    };
+    if raw.is_empty() {
+        return Err(WorkspaceError::Invalid(format!(
+            "{command_id}: empty points payload {raw:?} (expected >= 1 x,y,z point)"
+        )));
+    }
+    raw.split(';')
+        .map(|entry| parse_repl_point(command_id, entry))
+        .collect()
+}
+
+fn parse_repl_point(command_id: &str, entry: &str) -> Result<[f64; 3], WorkspaceError> {
+    let parts: Vec<&str> = entry.split(',').map(str::trim).collect();
+    if parts.len() != 3 {
+        return Err(WorkspaceError::Invalid(format!(
+            "{command_id}: invalid 3D point {entry:?} (expected x,y,z)"
+        )));
+    }
+    let mut coords = [0.0_f64; 3];
+    for (idx, part) in parts.iter().enumerate() {
+        let val = part.parse::<f64>().map_err(|_| {
+            WorkspaceError::Invalid(format!(
+                "{command_id}: invalid coordinate {part:?} in {entry:?} (expected finite number)"
+            ))
+        })?;
+        if !val.is_finite() {
+            return Err(WorkspaceError::Invalid(format!(
+                "{command_id}: non-finite coordinate {part:?} in {entry:?} (expected finite number)"
+            )));
+        }
+        coords[idx] = val;
+    }
+    Ok(coords)
+}
+
+/// Resolve `command_id` or alias through `catalog`, enforcing `CatalogState` for `Sketch3D.*`.
+pub(crate) fn resolve_enabled_command_id(
+    catalog: &oblikovati_command_core::CommandCatalog,
+    command_id: &str,
+) -> Result<String, WorkspaceError> {
+    let Some(desc) = catalog.resolve_id_or_alias(command_id) else {
+        return Ok(command_id.to_owned());
+    };
+    if desc.id.starts_with("Sketch3D.") && !desc.is_enabled_for(&catalog.catalog_state()) {
+        return Err(WorkspaceError::Invalid(format!(
+            "command {} is disabled in the current document/environment",
+            desc.id
+        )));
+    }
+    Ok(desc.id.clone())
+}

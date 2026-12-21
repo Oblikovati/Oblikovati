@@ -217,10 +217,11 @@ fn apply_edit(
     let args = req.args.0.as_ref();
     let has_panel = args
         .is_some_and(|v| json_bool(v, "panelEdit").unwrap_or(false) || v.get("output").is_some());
-    let mutated =
-        apply_loft_args(&mut recipe, args)? | apply_loft_scalars(&mut recipe, req, has_panel)?;
+    let mutated = apply_loft_args(&mut recipe, args)?
+        | apply_loft_scalars(&mut recipe, req, args, has_panel)?;
     if !mutated && !has_panel {
-        return Err(wire_err("edit loft", "loft args or compatible scalar edit"));
+        let got = format!("edit loft scalars={:?} args={args:?}", req.scalars);
+        return Err(wire_err(got, "loft args or compatible scalar edit"));
     }
     let updated = SketchLoftDefinition::from_recipe(recipe).map_err(loft_err)?;
     Ok(PartFeatureDefinition::SketchLoft(Box::new(updated)))
@@ -265,15 +266,19 @@ fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {
 fn apply_loft_scalars(
     recipe: &mut SketchLoftRecipe,
     req: &EditFeatureArgs,
-    has_panel_output: bool,
+    args: Option<&Value>,
+    has_panel: bool,
 ) -> Result<bool, DomainError> {
     if recipe.center_line.is_some() {
-        return apply_centerline_scalars(recipe, req, has_panel_output);
+        return apply_centerline_scalars(recipe, req, args, has_panel);
     }
     let Some(weight) = scalar_f64_at(req, 0) else {
         return Ok(false);
     };
-    if recipe.output != SketchLoftOutput::Surface && has_panel_output {
+    let takeoff_dirty = args.is_some_and(|v| json_bool(v, "takeoffDirty").unwrap_or(false));
+    let skip_panel =
+        recipe.output != SketchLoftOutput::Surface || (recipe.takeoff.is_none() && !takeoff_dirty);
+    if has_panel && skip_panel {
         return Ok(false);
     }
     apply_surface_takeoff(recipe, weight)
@@ -282,10 +287,15 @@ fn apply_loft_scalars(
 fn apply_centerline_scalars(
     recipe: &mut SketchLoftRecipe,
     req: &EditFeatureArgs,
-    has_panel_output: bool,
+    args: Option<&Value>,
+    has_panel: bool,
 ) -> Result<bool, DomainError> {
+    let placed_dirty = args.is_some_and(|v| json_bool(v, "placedDirty").unwrap_or(false));
+    if has_panel && recipe.placed.is_none() && !placed_dirty {
+        return Ok(false);
+    }
     let cur = recipe.placed;
-    let pair = if has_panel_output {
+    let pair = if has_panel {
         scalar_f64_at(req, 1).map(|p| (p, cur.map_or(1.0, |c| c.area_scale)))
     } else {
         scalar_f64_at(req, 0).map(|s| {

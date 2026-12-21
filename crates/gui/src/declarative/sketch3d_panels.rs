@@ -373,6 +373,7 @@ fn project_to_surface_controls() -> Vec<PanelControlSpec> {
     vec![
         selector("faces", "Faces", SelectorKind::Face, 1, None),
         selector("curves", "Curves", SelectorKind::Edge, 1, None),
+        selector("direction", "Direction", SelectorKind::Axis, 0, Some(1)),
         enum_choice(
             "output",
             "Output",

@@ -121,19 +121,17 @@ fn face_unit_normal(verts: &[[f64; 3]], face: &FreeformCageFace) -> Option<[f64;
     (len > 1e-12).then_some([n[0] / len, n[1] / len, n[2] / len])
 }
 
+fn is_parallel_to_any(axes: &[[f64; 3]], n: [f64; 3]) -> bool {
+    axes.iter()
+        .any(|a| (a[0] * n[0] + a[1] * n[1] + a[2] * n[2]).abs() > 0.9999)
+}
+
 fn box_axes(verts: &[[f64; 3]], faces: &[FreeformCageFace]) -> Option<[[f64; 3]; 3]> {
     let mut axes: Vec<[f64; 3]> = Vec::new();
     for face in faces {
         let n = face_unit_normal(verts, face)?;
-        if axes
-            .iter()
-            .any(|a| (a[0] * n[0] + a[1] * n[1] + a[2] * n[2]).abs() > 0.9999)
-        {
-            continue;
-        }
-        axes.push(n);
-        if axes.len() > 3 {
-            return None;
+        if !is_parallel_to_any(&axes, n) {
+            axes.push(n);
         }
     }
     let [a, b, c] = axes.try_into().ok()?;
@@ -141,26 +139,29 @@ fn box_axes(verts: &[[f64; 3]], faces: &[FreeformCageFace]) -> Option<[[f64; 3];
     (ortho(a, b) && ortho(a, c) && ortho(b, c)).then_some([a, b, c])
 }
 
+fn axis_bounds(verts: &[[f64; 3]], a: [f64; 3]) -> (f64, f64) {
+    verts
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |b, v| {
+            let p = v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
+            (b.0.min(p), b.1.max(p))
+        })
+}
+
+fn vertex_on_box_face(v: [f64; 3], axes: [[f64; 3]; 3], bounds: [(f64, f64); 3]) -> bool {
+    axes.iter().zip(bounds).any(|(a, (lo, hi))| {
+        let p = v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
+        (p - lo).abs() <= 1e-5 || (p - hi).abs() <= 1e-5
+    })
+}
+
 fn is_box_cage(verts: &[[f64; 3]], faces: &[FreeformCageFace]) -> bool {
     let Some(axes) = box_axes(verts, faces) else {
         return false;
     };
-    let dot = |v: [f64; 3], a: [f64; 3]| v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
-    let bounds = axes.map(|a| {
-        let mut lo_hi = (f64::INFINITY, f64::NEG_INFINITY);
-        for &v in verts {
-            let p = dot(v, a);
-            lo_hi = (lo_hi.0.min(p), lo_hi.1.max(p));
-        }
-        lo_hi
-    });
+    let bounds = axes.map(|a| axis_bounds(verts, a));
     bounds.iter().all(|(lo, hi)| hi - lo > 1e-6)
-        && verts.iter().all(|&v| {
-            axes.iter().zip(bounds).any(|(&a, (lo, hi))| {
-                let p = dot(v, a);
-                (p - lo).abs() <= 1e-5 || (p - hi).abs() <= 1e-5
-            })
-        })
+        && verts.iter().all(|&v| vertex_on_box_face(v, axes, bounds))
 }
 
 fn is_spherical_cage(verts: &[[f64; 3]]) -> bool {

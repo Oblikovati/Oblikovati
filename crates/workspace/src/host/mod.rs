@@ -14,7 +14,7 @@ mod shell_prefs;
 mod shell_ui;
 mod shell_views;
 mod sketch;
-mod sketch3d;
+pub(crate) mod sketch3d;
 mod sketch_brep_projection;
 mod sketch_dimensions;
 mod sketch_drag;

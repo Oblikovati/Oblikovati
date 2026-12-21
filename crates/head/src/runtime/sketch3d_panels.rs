@@ -5,7 +5,8 @@
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::panel_value_string,
-    sketch3d_panels_helpers::{SelectorSlot, Sketch3DPicks, selector_slots},
+    sketch3d_panels_commit::{SelectorSlot, selector_slots},
+    sketch3d_panels_helpers::Sketch3DPicks,
 };
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
@@ -33,6 +34,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
         self.frame.sketch3d_selector_explicit = false;
+        self.status_message = kind.prompt().to_owned();
+    }
+
+    pub(super) fn open_sketch3d_panel_preserving_repl(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        mode: ToolLaunchMode,
+    ) {
+        self.dismiss_all_domain_panels(false);
+        let spec = kind.panel_spec(mode);
+        self.shell.open_sketch3d_panel(kind, spec);
+        self.sketch3d_panels.activate(kind);
+        self.flags.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
     }
 
@@ -65,14 +79,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match event {
             ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
-                self.route_s3d_cursor_move(pos_f64(*position))
+                self.route_s3d_cursor_move([f64::from(position[0]), f64::from(position[1])])
             }
             ViewportEvent::Input(ViewportInput::Button {
                 button: ViewportButton::Left,
                 pressed,
                 position,
                 modifiers,
-            }) => self.route_s3d_left_button(*pressed, pos_f64(*position), *modifiers),
+            }) => self.route_s3d_left_button(
+                *pressed,
+                [f64::from(position[0]), f64::from(position[1])],
+                *modifiers,
+            ),
             _ => false,
         }
     }
@@ -81,8 +99,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.sketch3d_panels.triad_drag().is_some_and(|d| d.active) {
             return false;
         }
-        self.update_sketch3d_triad_drag(screen_to_world_3d(pos))
-            .is_some()
+        let world = [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0];
+        self.update_sketch3d_triad_drag(world).is_some()
     }
 
     fn route_s3d_left_button(
@@ -94,10 +112,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !pressed {
             return self.end_sketch3d_triad_drag().is_some();
         }
-        if !in_central_3d_viewport(pos) {
+        if !(260.0..=980.0).contains(&pos[0]) || !(120.0..=740.0).contains(&pos[1]) {
             return false;
         }
-        let pt = screen_to_world_3d(pos);
+        let pt = [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0];
         if mods.shift {
             let axis = triad_axis_for_modifiers(mods);
             return self.begin_sketch3d_triad_drag(axis, pt);
@@ -263,6 +281,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             self.frame.sketch3d_selector_explicit = false;
             self.shell.close_property_panel();
+            self.escape_active_sketch3d_repl_tool();
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
@@ -299,6 +318,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.frame.sketch3d_selector_explicit = false;
         self.shell.close_property_panel();
+        self.escape_active_sketch3d_repl_tool();
         self.status_message = "Ready".into();
         true
     }
@@ -348,47 +368,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         let catalog = self.workspace.repl().catalog();
-        if let Some(desc) = catalog.resolve_id_or_alias(trimmed) {
-            return Sketch3DPanelKind::from_command_id(&desc.id);
-        }
-        Sketch3DPanelKind::from_command_id(trimmed)
-    }
-
-    pub(super) fn try_open_sketch3d_from_repl_line(&mut self, line: &str) -> bool {
-        if self.workspace.repl().active_tool().is_some() {
-            return false;
-        }
-        if line.trim().is_empty() && self.has_non_repl_declarative_panel() {
-            return true;
-        }
-        let Some(kind) = self.resolve_sketch3d_panel_kind(line) else {
-            return false;
-        };
-        let res = self.workspace.submit_command_line(line);
-        if !res.error.is_empty() {
-            self.status_message = res.error;
-            return true;
-        }
-        let _ = self.workspace.escape_command_line();
-        self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-        true
-    }
-
-    pub(super) fn promote_repeated_sketch3d_tool(&mut self, line: &str) -> bool {
-        if !line.trim().is_empty() {
-            return false;
-        }
-        let Some(kind) = self
-            .workspace
-            .repl()
-            .active_tool()
-            .and_then(|tool| Sketch3DPanelKind::from_command_id(tool.command_id()))
-        else {
-            return false;
-        };
-        let _ = self.workspace.escape_command_line();
-        self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-        true
+        let desc = catalog.resolve_id_or_alias(trimmed).or_else(|| {
+            let kind = Sketch3DPanelKind::from_command_id(trimmed)?;
+            catalog.resolve_id_or_alias(kind.command_id())
+        })?;
+        desc.is_enabled_for(&catalog.catalog_state())
+            .then(|| Sketch3DPanelKind::from_command_id(&desc.id))
+            .flatten()
     }
 }
 
@@ -451,18 +437,6 @@ fn advance_sketch3d_selector_pick(
     drop(panel.edit_field(target_id, PanelValue::Selection(selected)));
     let next_active = next_active_selector_after_pick(&slots, idx, next_count);
     panel.set_active_selector(Some(next_active));
-}
-
-fn pos_f64<T: Into<f64> + Copy>(p: [T; 2]) -> [f64; 2] {
-    [p[0].into(), p[1].into()]
-}
-
-fn in_central_3d_viewport(pos: [f64; 2]) -> bool {
-    (260.0..=980.0).contains(&pos[0]) && (120.0..=740.0).contains(&pos[1])
-}
-
-fn screen_to_world_3d(pos: [f64; 2]) -> [f64; 3] {
-    [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0]
 }
 
 fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {

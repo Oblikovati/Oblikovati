@@ -6,9 +6,12 @@ pub(crate) mod wire_edit;
 
 use crate::{
     feature::part::PartFeatureDefinition,
-    features::spec::{
-        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-        expr_val, panel_map, sel_val,
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::dto::{format_axis_ref, format_plane_ref, format_point_ref},
     },
 };
 use oblikovati_api::{
@@ -402,7 +405,7 @@ fn hydrate_offset(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initi
     };
     let d = distance.resolve(params).unwrap_or(1.0);
     panel_map([
-        ("base_plane", sel_val(vec![format!("{base:?}")])),
+        ("base_plane", sel_val(vec![format_plane_ref(base)])),
         ("distance", expr_val(d, "cm")),
     ])
 }
@@ -412,8 +415,8 @@ fn hydrate_parallel(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
         return InitialPanelValues::new();
     };
     panel_map([
-        ("base_plane", sel_val(vec![format!("{:?}", d.base)])),
-        ("point", sel_val(vec![format!("{:?}", d.point)])),
+        ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
+        ("point", sel_val(vec![format_point_ref(d.point)])),
     ])
 }
 
@@ -426,7 +429,7 @@ fn hydrate_three_points(
     };
     panel_map([(
         "points",
-        sel_val(pts.iter().map(|p| format!("{p:?}")).collect()),
+        sel_val(pts.iter().copied().map(format_point_ref).collect()),
     )])
 }
 
@@ -436,8 +439,8 @@ fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> 
         return InitialPanelValues::new();
     };
     panel_map([
-        ("axis", sel_val(vec![format!("{:?}", d.line)])),
-        ("point", sel_val(vec![format!("{:?}", d.point)])),
+        ("axis", sel_val(vec![format_axis_ref(d.line)])),
+        ("point", sel_val(vec![format_point_ref(d.point)])),
     ])
 }
 
@@ -447,8 +450,8 @@ fn hydrate_angle_axis(def: &PartFeatureDefinition, params: &ParameterSheet) -> I
     };
     let deg = d.angle.resolve(params).unwrap_or(0.0).to_degrees();
     panel_map([
-        ("axis", sel_val(vec![format!("{:?}", d.line)])),
-        ("base_plane", sel_val(vec![format!("{:?}", d.base)])),
+        ("axis", sel_val(vec![format_axis_ref(d.line)])),
+        ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
         ("angle", expr_val(deg, "deg")),
     ])
 }
@@ -459,6 +462,6 @@ fn hydrate_two_axes(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
     };
     panel_map([(
         "axes",
-        sel_val(axes.iter().map(|a| format!("{a:?}")).collect()),
+        sel_val(axes.iter().copied().map(format_axis_ref).collect()),
     )])
 }

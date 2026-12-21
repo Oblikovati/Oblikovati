@@ -51,16 +51,20 @@ pub(crate) fn resolve_work_plane_id(
 
 fn parse_origin_plane_name(raw: &str) -> Option<HoleOriginPlane> {
     match raw.to_ascii_lowercase().as_str() {
-        "xy" | "origin/plane/xy" => Some(HoleOriginPlane::Xy),
-        "xz" | "origin/plane/xz" => Some(HoleOriginPlane::Xz),
-        "yz" | "origin/plane/yz" => Some(HoleOriginPlane::Yz),
+        "xy" | "xy plane" | "origin/plane/xy" => Some(HoleOriginPlane::Xy),
+        "xz" | "xz plane" | "origin/plane/xz" => Some(HoleOriginPlane::Xz),
+        "yz" | "yz plane" | "origin/plane/yz" => Some(HoleOriginPlane::Yz),
         _ => None,
     }
 }
 
 fn find_work_plane_by_ref_or_name(doc: &PartDocument, trimmed: &str) -> Option<FeatureId> {
     let lower = trimmed.to_ascii_lowercase();
-    let numeric = lower.strip_prefix("plane/").unwrap_or(&lower);
+    let numeric = lower
+        .strip_prefix("plane/")
+        .or_else(|| lower.strip_prefix("plane:"))
+        .or_else(|| lower.strip_prefix("workplane:"))
+        .unwrap_or(&lower);
     if let Ok(num) = numeric.parse::<u64>() {
         return find_work_plane_by_number(doc, num);
     }

@@ -3,6 +3,7 @@
 #![allow(unused_crate_dependencies)]
 
 mod edit_round15_tests;
+mod edit_round16_tests;
 mod model_state_id_reservation;
 mod opd_fixtures_roundtrip;
 mod part_document_invariants;

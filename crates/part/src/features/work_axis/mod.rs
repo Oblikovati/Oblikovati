@@ -5,9 +5,12 @@ pub(crate) mod wire;
 
 use crate::{
     feature::part::PartFeatureDefinition,
-    features::spec::{
-        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-        expr_val, panel_map, sel_val,
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::dto::format_point_ref,
     },
 };
 use oblikovati_api::{
@@ -159,6 +162,6 @@ fn hydrate_through_points(
     };
     panel_map([(
         "points",
-        sel_val(vec![format!("{:?}", d.first), format!("{:?}", d.second)]),
+        sel_val(vec![format_point_ref(d.first), format_point_ref(d.second)]),
     )])
 }

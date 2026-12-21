@@ -10,6 +10,7 @@ mod steps;
 
 use crate::{
     steps::drawing::{
+        canvas_coords::{retry_with_state, visible_widget_summary},
         helpers::{
             click_widget_live, ensure_drawing_document, list_annotations, open_ribbon_tab,
             refresh_drawing_state, wait_for_widget,
@@ -137,16 +138,20 @@ pub(super) fn right_click_browser_table_entry(world: &mut BddWorld) {
 pub(super) fn accept_table_create_dialog(world: &mut BddWorld) {
     let wait = Duration::from_millis(1500);
     let is_armed = |w: &BddWorld| w.find_widget(TABLE_PLACE_PROMPT).is_ok();
-    for _ in 0..4 {
-        if is_armed(world) {
-            return;
-        }
-        click_dialog_button(world, "OK");
-        if poll_state_until(world, wait, is_armed, |ok| *ok) {
-            return;
-        }
+    if is_armed(world) {
+        return;
     }
-    panic!("confirming {TABLE_CREATE_DIALOG:?} never surfaced {TABLE_PLACE_PROMPT:?}");
+    let armed = retry_with_state(
+        world,
+        4,
+        |w| click_dialog_button(w, "OK"),
+        |w| poll_state_until(w, wait, is_armed, |ok| *ok),
+    );
+    assert!(
+        armed,
+        "confirming {TABLE_CREATE_DIALOG:?} never surfaced {TABLE_PLACE_PROMPT:?}; visible widgets: {:?}",
+        visible_widget_summary(world)
+    );
 }
 
 pub(super) fn place_empty_4x10_table(world: &mut BddWorld) {

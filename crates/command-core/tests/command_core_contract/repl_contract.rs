@@ -29,6 +29,7 @@ fn command_repl_drives_inline_tokens_relative_coords_repeat_escape_and_panel_spe
         has_active_document: true,
         active_environment: SKETCH_ENVIRONMENT,
         has_selection: false,
+        ..CatalogState::default()
     });
 
     let step1 = repl.submit(&SubmitCommandLineArgs {
