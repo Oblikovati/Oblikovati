@@ -220,11 +220,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn submit_repl_line(&mut self, line: &str) {
-        if self.try_open_sketch3d_from_repl_line(line) {
+        if self.prepare_sketch3d_repl_line(line) {
             return;
         }
         let res = self.workspace.submit_command_line(line);
-        if self.promote_repeated_sketch3d_tool(line) {
+        if self.promote_active_sketch3d_tool(&res.error) {
             return;
         }
         if !res.error.is_empty() {

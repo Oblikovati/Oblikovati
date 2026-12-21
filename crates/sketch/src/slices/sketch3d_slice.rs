@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `CommandSlice` registration and interactive REPL tool for 3D Sketch commands (#4303).
 
-use super::sketch3d_meta::{Sketch3DMeta, meta_for};
+use super::sketch3d_meta::{SKETCH3D_META, Sketch3DMeta};
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH3_D_ENVIRONMENT};
 use oblikovati_command_core::{
     BindableOperation, BindingError, BindingScope, CommandAvailability, CommandBarGrammar,
@@ -64,20 +64,17 @@ pub(super) struct Sketch3DCommandSlice {
 }
 
 impl Sketch3DCommandSlice {
-    pub(super) const fn new(kind: Sketch3DCommandKind) -> Self {
-        Self { kind }
-    }
-
     pub(super) fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
         for &kind in Sketch3DCommandKind::ALL {
-            catalog.register_slice(&Self::new(kind))?;
+            let slice = Self { kind };
+            catalog.register_slice(&slice)?;
         }
         Ok(())
     }
 
     pub(super) fn register_tool_factories(repl: &mut CommandRepl) {
         for &kind in Sketch3DCommandKind::ALL {
-            let meta = meta_for(kind);
+            let meta = SKETCH3D_META[kind as usize];
             repl.register_tool_factory(meta.id, move || {
                 Box::new(Sketch3DInteractiveTool::new(kind, ToolLaunchMode::Create))
             });
@@ -86,49 +83,42 @@ impl Sketch3DCommandSlice {
 
     pub(super) fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
         for &kind in Sketch3DCommandKind::ALL {
-            router.register_slice(&Self::new(kind))?;
+            let slice = Self { kind };
+            router.register_slice(&slice)?;
         }
         Ok(())
     }
 
-    pub(super) fn start_by_id(
-        command_id: &str,
+    pub(super) fn new_tool(
+        kind: Sketch3DCommandKind,
         mode: ToolLaunchMode,
-    ) -> Option<Box<dyn InteractiveTool>> {
-        let trimmed = command_id.trim();
-        for &kind in Sketch3DCommandKind::ALL {
-            let meta = meta_for(kind);
-            if meta.id.eq_ignore_ascii_case(trimmed)
-                || meta.alias.eq_ignore_ascii_case(trimmed)
-                || meta
-                    .keywords
-                    .iter()
-                    .any(|k| k.eq_ignore_ascii_case(trimmed))
-            {
-                return Some(Box::new(Sketch3DInteractiveTool::new(kind, mode)));
-            }
-        }
-        None
+    ) -> Box<dyn InteractiveTool> {
+        let tool = Sketch3DInteractiveTool {
+            kind,
+            mode,
+            points: Vec::new(),
+        };
+        Box::new(tool)
     }
 }
 
 impl CommandSlice for Sketch3DCommandSlice {
     fn command_descriptor(&self) -> Surface<CommandDescriptor> {
-        let meta = meta_for(self.kind);
+        let meta = SKETCH3D_META[self.kind as usize];
         let mut desc = CommandDescriptor::builtin(meta.id, meta.label);
         desc.ribbon = PART_RIBBON;
         desc.tab = "3D Sketch".into();
         desc.category = "3D Sketch".into();
         desc.alias = meta.alias.into();
         desc.button_style = LARGE_ICON_BUTTON;
-        desc.availability = CommandAvailability::RequiresActiveDocument;
+        desc.availability = CommandAvailability::RequiresPartDocument;
         desc.tooltip_title = meta.label.into();
         desc.keywords = meta.keywords.iter().map(|s| (*s).into()).collect();
         Surface::Provided(desc)
     }
 
     fn bindable_operations(&self) -> Surface<Vec<BindableOperation>> {
-        let meta = meta_for(self.kind);
+        let meta = SKETCH3D_META[self.kind as usize];
         let op = BindableOperation {
             operation_id: meta.id.into(),
             command_id: meta.id.into(),
@@ -141,7 +131,7 @@ impl CommandSlice for Sketch3DCommandSlice {
     }
 
     fn command_bar_grammar(&self) -> Surface<CommandBarGrammar> {
-        let meta = meta_for(self.kind);
+        let meta = SKETCH3D_META[self.kind as usize];
         let aliases = meta.keywords.iter().map(|s| (*s).into()).collect();
         Surface::Provided(CommandBarGrammar {
             primary_word: meta.alias.into(),
@@ -152,17 +142,23 @@ impl CommandSlice for Sketch3DCommandSlice {
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        let meta = meta_for(self.kind);
-        Surface::Provided(build_minimal_spec(meta))
+        let meta = SKETCH3D_META[self.kind as usize];
+        let mut spec = build_minimal_spec(meta);
+        spec.command_id = meta.id.into();
+        Surface::Provided(spec)
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        let tool = Sketch3DInteractiveTool::new(self.kind, mode);
+        let tool = Sketch3DInteractiveTool {
+            kind: self.kind,
+            mode,
+            points: Vec::new(),
+        };
         Surface::Provided(Box::new(tool))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
-        let meta = meta_for(self.kind);
+        let meta = SKETCH3D_META[self.kind as usize];
         let endpoint = WireEndpoint::host_command(meta.wire_method, meta.label);
         Surface::Provided(vec![endpoint])
     }
@@ -210,7 +206,7 @@ impl Sketch3DInteractiveTool {
 
     fn push_point(&mut self, pt: [f64; 3]) -> ToolStepOutcome {
         self.points.push(pt);
-        let meta = meta_for(self.kind);
+        let meta = SKETCH3D_META[self.kind as usize];
         if meta.auto_commit_points == Some(self.points.len()) {
             return ToolStepOutcome::Committed {
                 message: format!("Committed {}", meta.label),
@@ -225,7 +221,7 @@ impl Sketch3DInteractiveTool {
 
 impl InteractiveTool for Sketch3DInteractiveTool {
     fn command_id(&self) -> &str {
-        meta_for(self.kind).id
+        SKETCH3D_META[self.kind as usize].id
     }
 
     fn launch_mode(&self) -> ToolLaunchMode {
@@ -233,7 +229,7 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn prompt(&self) -> &str {
-        meta_for(self.kind).prompt
+        SKETCH3D_META[self.kind as usize].prompt
     }
 
     fn options(&self) -> &[&str] {
@@ -241,46 +237,52 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn panel_spec(&self) -> PropertyPanelSpec {
-        build_minimal_spec(meta_for(self.kind))
+        let meta = SKETCH3D_META[self.kind as usize];
+        let mut spec = build_minimal_spec(meta);
+        spec.command_id = meta.id.into();
+        spec
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
+        let meta = SKETCH3D_META[self.kind as usize];
         match token {
             CommandToken::Coord(c) => self.push_point(self.resolve_coord(c)),
             CommandToken::Keyword(k) if k.eq_ignore_ascii_case("Done") => self.on_enter(),
             CommandToken::Value(v) => ToolStepOutcome::Continue {
-                prompt: meta_for(self.kind).prompt.into(),
+                prompt: meta.prompt.into(),
                 message: Some(format!("Recorded value {v}")),
             },
             CommandToken::Keyword(other) => ToolStepOutcome::Rejected {
                 reason: format!(
                     "{}: unexpected token {other:?} (expected 3D coordinate x,y,z or Done)",
-                    meta_for(self.kind).id
+                    meta.id
                 ),
             },
         }
     }
 
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
+        let prompt = SKETCH3D_META[self.kind as usize].prompt;
         match pick {
             ToolPick::Point3D(pt) => self.push_point(pt),
             ToolPick::Point2D([x, y]) => self.push_point([x, y, 0.0]),
             ToolPick::Entity { .. } => ToolStepOutcome::Continue {
-                prompt: meta_for(self.kind).prompt.into(),
+                prompt: prompt.into(),
                 message: None,
             },
         }
     }
 
     fn on_panel_edit(&mut self, _field_id: &str, _value: PanelValue) -> ToolStepOutcome {
+        let prompt = SKETCH3D_META[self.kind as usize].prompt;
         ToolStepOutcome::Continue {
-            prompt: meta_for(self.kind).prompt.into(),
+            prompt: prompt.into(),
             message: None,
         }
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        let meta = meta_for(self.kind);
+        let meta = SKETCH3D_META[self.kind as usize];
         if self.points.len() < meta.min_points {
             return ToolStepOutcome::Rejected {
                 reason: format!(
@@ -297,7 +299,7 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn on_escape(&mut self) -> ToolStepOutcome {
-        let label = meta_for(self.kind).label;
+        let label = SKETCH3D_META[self.kind as usize].label;
         ToolStepOutcome::Cancelled {
             message: format!("Cancelled {label}"),
         }

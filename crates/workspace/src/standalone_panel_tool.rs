@@ -286,3 +286,45 @@ pub(crate) fn text_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Op
         _ => None,
     }
 }
+
+/// Committed value of an enum, toggle, or text control: the edited value, else the spec default.
+pub(crate) fn scalar_create_arg<'a>(
+    control: &'a PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Option<(&'a str, serde_json::Value)> {
+    match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } => Some((
+            id,
+            serde_json::json!(choice_value(values, id).unwrap_or(selected)),
+        )),
+        PanelControlSpec::Toggle { id, checked, .. } => Some((
+            id,
+            serde_json::json!(toggle_value(values, id).unwrap_or(*checked)),
+        )),
+        PanelControlSpec::TextInput { id, value, .. } => {
+            let text = text_value(values, id).unwrap_or_else(|| value.clone());
+            Some((id, serde_json::json!(text)))
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn insert_selector_create_arg(
+    id: &str,
+    max_count: Option<usize>,
+    values: &BTreeMap<String, PanelValue>,
+    out: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    let Some(PanelValue::Selection(items)) = values.get(id) else {
+        return;
+    };
+    if items.is_empty() {
+        return;
+    }
+    let val = if max_count == Some(1) && items.len() == 1 {
+        serde_json::json!(items[0])
+    } else {
+        serde_json::json!(items)
+    };
+    out.insert(id.to_owned(), val);
+}

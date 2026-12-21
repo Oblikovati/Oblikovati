@@ -167,6 +167,15 @@ fn commit_part_tool(
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
         return commit_part_feature_edit(state, doc_id, target_id, spec, values);
     }
+    if tool.command_id().starts_with("Sketch3D.") {
+        return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
+            state,
+            doc_id,
+            tool.command_id(),
+            spec,
+            values,
+        );
+    }
     commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
 }
 
@@ -444,45 +453,7 @@ fn insert_non_quantity_create_arg(
     }
 }
 
-/// Committed value of an enum, toggle, or text control: the edited value, else the spec default.
-pub(crate) fn scalar_create_arg<'a>(
-    control: &'a PanelControlSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Option<(&'a str, Value)> {
-    match control {
-        PanelControlSpec::EnumChoice { id, selected, .. } => {
-            Some((id, json!(choice_value(values, id).unwrap_or(selected))))
-        }
-        PanelControlSpec::Toggle { id, checked, .. } => {
-            Some((id, json!(toggle_value(values, id).unwrap_or(*checked))))
-        }
-        PanelControlSpec::TextInput { id, value, .. } => {
-            let text = text_value(values, id).unwrap_or_else(|| value.clone());
-            Some((id, json!(text)))
-        }
-        _ => None,
-    }
-}
-
-fn insert_selector_create_arg(
-    id: &str,
-    max_count: Option<usize>,
-    values: &BTreeMap<String, PanelValue>,
-    out: &mut Map<String, Value>,
-) {
-    let Some(PanelValue::Selection(items)) = values.get(id) else {
-        return;
-    };
-    if items.is_empty() {
-        return;
-    }
-    let val = if max_count == Some(1) && items.len() == 1 {
-        json!(items[0])
-    } else {
-        json!(items)
-    };
-    out.insert(id.to_owned(), val);
-}
+pub(crate) use crate::standalone_panel_tool::{insert_selector_create_arg, scalar_create_arg};
 
 fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {
     serde_json::to_string(val).map_err(|e| WorkspaceError::Codec(e.to_string()))
