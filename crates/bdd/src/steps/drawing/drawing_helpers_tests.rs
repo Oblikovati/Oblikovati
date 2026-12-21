@@ -13,6 +13,7 @@ fn node(role: &str, name: &str) -> A11yNode {
         role: role.into(),
         bounds: None,
         enabled: true,
+        checked: false,
     }
 }
 

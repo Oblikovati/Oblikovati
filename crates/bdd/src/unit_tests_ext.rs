@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended Tier-1 unit tests for `oblikovati-bdd` Cucumber tee writers, OS scripts, and widgets.
 
-use crate::input::InputChannelProvenance;
+use crate::{input::InputChannelProvenance, world::BddWorld};
+
+#[cucumber::when("the tee-writer probe step runs")]
+fn when_tee_writer_probe_step_runs(world: &mut BddWorld) {
+    world.shell.body_properties_requested = true;
+    world.shell.body_properties_open = true;
+    assert!(world.shell.body_properties_requested);
+    assert!(world.shell.body_properties_open);
+}
 
 #[test]
 fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
@@ -16,7 +24,7 @@ fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
             "    Given no physical-property update has been requested for the body since this document instance was opened\n",
             "\n",
             "  Scenario: Emit real steps and hooks\n",
-            "    When the user chooses Properties\n",
+            "    When the tee-writer probe step runs\n",
         ),
     )
     .unwrap();
@@ -58,7 +66,7 @@ fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
     assert_eq!(elements[1]["steps"][0]["keyword"], "When ");
     assert_eq!(
         elements[1]["steps"][0]["name"],
-        "the user chooses Properties"
+        "the tee-writer probe step runs"
     );
     assert_eq!(elements[1]["steps"][0]["line"], 6);
     assert_eq!(elements[1]["steps"][0]["result"]["status"], "passed");
