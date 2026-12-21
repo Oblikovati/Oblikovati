@@ -52,6 +52,26 @@ impl Quantity {
         Self::new(-self.value, self.dimension)
     }
 
+    /// Format a working-unit quantity with its canonical unit suffix.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Dimension, Quantity};
+    /// assert_eq!(Quantity::new(2.5, Dimension::Length).format_expr(), "2.5 cm");
+    /// assert_eq!(Quantity::new(6.0, Dimension::Unitless).format_expr(), "6");
+    /// ```
+    pub fn format_expr(self) -> String {
+        match self.dimension {
+            Dimension::Length => format!("{} cm", self.value),
+            Dimension::Angle => format!("{} rad", self.value),
+            Dimension::Area => format!("{} cm^2", self.value),
+            Dimension::Volume => format!("{} cm^3", self.value),
+            Dimension::Mass => format!("{} kg", self.value),
+            Dimension::Time => format!("{} s", self.value),
+            Dimension::Unitless | Dimension::Boolean | Dimension::Text => self.value.to_string(),
+        }
+    }
+
     fn same_dimension(
         self,
         other: Self,

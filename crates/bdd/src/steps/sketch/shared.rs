@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Deduplicated black-box wire RPC, fixture, and OS-input helpers shared across all
+//! 9 2D Sketch BDD step groups (#4306).
+
+use crate::{
+    steps::shell::{open_document_wire, open_pinned_in_live_window},
+    world::BddWorld,
+};
+use oblikovati_api::{
+    types::{FRONT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION},
+    wire::{
+        AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CreateSketchArgs,
+        ExecuteCommandArgs, SaveDocumentAsArgs, SetOrientationArgs, SketchArgs,
+    },
+};
+
+pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
+    if let Some(id) = world.sketch.active_sketch_index.filter(|&id| id > 0) {
+        return id;
+    }
+    world
+        .client()
+        .ok()
+        .and_then(|c| c.sketch().list().ok())
+        .and_then(|l| l.sketches?.first().map(|s| s.index))
+        .filter(|&id| id > 0)
+        .unwrap_or(1)
+}
+
+pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
+    open_pinned_in_live_window(world, relative);
+    world.sketch.active_sketch_index = None;
+    let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+}
+
+/// Open the pinned fixture `relative` and edit the sketch the step names, failing when
+/// the fixture has no sketch of that name (the step text is the contract, not "first sketch").
+///
+/// # Example
+/// `open_fixture_on_sketch(world, "fixtures/cad/bridge-curve/two-splines.opd", "Sketch2")`
+pub(super) fn open_fixture_on_sketch(world: &mut BddWorld, relative: &str, sketch: &str) -> i64 {
+    open_pinned_in_live_window(world, relative);
+    world.sketch.active_sketch_index = None;
+    let idx = sketch_index_named(world, sketch);
+    edit_and_sync(world, idx);
+    idx
+}
+
+/// Open the pinned fixture, save it under `target_name` beside the working copy, reopen
+/// that saved `.opd`, and edit its first sketch.
+pub(super) fn open_fixture_saved_as(world: &mut BddWorld, relative: &str, target_name: &str) {
+    let doc = open_pinned_in_live_window(world, relative);
+    world.sketch.active_sketch_index = None;
+    let target = world
+        .copy_pinned_fixture(relative)
+        .expect("copy pinned fixture")
+        .with_file_name(target_name);
+    save_document_copy(world, doc, &target, target_name);
+    let _ = open_document_wire(world, &target);
+    let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+}
+
+fn save_document_copy(world: &mut BddWorld, doc: u64, target: &std::path::Path, target_name: &str) {
+    let req = SaveDocumentAsArgs {
+        document: doc,
+        new_full_document_name: target.to_string_lossy().into_owned(),
+    };
+    let saved = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save_as(&req)
+        .unwrap_or_else(|e| panic!("documents.saveAs({target:?}) failed: {e}"));
+    assert!(
+        saved.full_document_name.ends_with(target_name),
+        "saved as {:?}: expected a document named {target_name:?}",
+        saved.full_document_name
+    );
+}
+
+/// Index of the sketch called `name` in the active document.
+pub(super) fn sketch_index_named(world: &BddWorld, name: &str) -> i64 {
+    let listed = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .list()
+        .expect("sketch.list")
+        .sketches
+        .unwrap_or_default();
+    let names: Vec<&str> = listed.iter().map(|s| s.name.as_str()).collect();
+    listed
+        .iter()
+        .find(|s| s.name == name)
+        .map(|s| s.index)
+        .unwrap_or_else(|| {
+            panic!("sketch {name:?}: expected in the open document, found {names:?}")
+        })
+}
+
+/// Apply the optional ` in RIGHT view` / `FRONT` / `TOP` part of a fixture step; an empty
+/// capture means the step names no view.
+pub(super) fn apply_view_capture(world: &BddWorld, capture: &str) {
+    let view = ["RIGHT", "FRONT", "TOP"]
+        .into_iter()
+        .find(|v| capture.contains(v));
+    match (capture.trim().is_empty(), view) {
+        (true, _) => {}
+        (false, Some(view)) => set_view_orientation(world, view),
+        (false, None) => panic!("view capture {capture:?}: expected RIGHT, FRONT, or TOP"),
+    }
+}
+
+/// Orient the live viewport to a named standard view through `view.setOrientation`.
+pub(super) fn set_view_orientation(world: &BddWorld, view: &str) {
+    let orientation = match view {
+        "RIGHT" => RIGHT_VIEW_ORIENTATION,
+        "FRONT" => FRONT_VIEW_ORIENTATION,
+        "TOP" => TOP_VIEW_ORIENTATION,
+        other => panic!("view {other:?}: expected RIGHT, FRONT, or TOP"),
+    };
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_orientation(&SetOrientationArgs {
+            orientation,
+            fit: true,
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("view.setOrientation({view}) failed: {e}"));
+}
+
+fn edit_and_sync(world: &mut BddWorld, idx: i64) {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .edit(&SketchArgs { sketch_index: idx })
+        .expect("sketch.edit");
+    sync_sketch_metrics(world, idx);
+}
+
+pub(super) fn open_sketch_fixture(world: &mut BddWorld, relative: &str) -> i64 {
+    open_fixture(world, relative);
+    active_sketch_index(world)
+}
+
+pub(super) fn ensure_active_sketch(world: &mut BddWorld) -> i64 {
+    if world.process.is_none() {
+        world.launch_app(&[]).expect("launch live oblikovati");
+    }
+    let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+    idx
+}
+
+pub(super) fn resolve_or_create_sketch(world: &BddWorld) -> i64 {
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list");
+    if let Some(first) = listed.sketches.as_deref().and_then(|s| s.first()) {
+        return world
+            .sketch
+            .active_sketch_index
+            .filter(|&id| id > 0)
+            .unwrap_or(first.index);
+    }
+    client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(xy)")
+        .sketch_index
+}
+
+pub(super) fn sync_sketch_metrics(world: &mut BddWorld, idx: i64) {
+    let client = world.client().expect("wire client");
+    let entities = client
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities");
+    let status = client
+        .sketch()
+        .constraint_status(&SketchArgs { sketch_index: idx })
+        .expect("sketch.constraintStatus");
+    world.sketch.active_sketch_index = Some(idx);
+    world.sketch.entity_count = entities.entities.as_deref().map_or(0, <[_]>::len);
+    world.sketch.last_dof = Some(status.dof);
+}
+
+pub(super) fn invoke_command(world: &mut BddWorld, id: &str) {
+    ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .commands()
+        .execute(&ExecuteCommandArgs { id: id.into() })
+        .unwrap_or_else(|e| panic!("commands.execute({id:?}) failed: {e}"));
+}
+
+pub(super) fn invoke_tool(world: &mut BddWorld, command_id: &str) {
+    invoke_command(world, command_id);
+}
+
+pub(super) fn click_ui(world: &mut BddWorld, label: &str) {
+    world
+        .click_widget(label)
+        .unwrap_or_else(|e| panic!("click_widget({label:?}) failed: {e}"));
+}
+
+pub(super) fn tap_key(world: &mut BddWorld, key: &str) {
+    world
+        .tap_key(key)
+        .unwrap_or_else(|e| panic!("tap_key({key:?}) failed: {e}"));
+}
+
+pub(super) fn tap_key_step(world: &mut BddWorld, key: &str) {
+    tap_key(world, key);
+}
+
+pub(super) fn type_value(world: &mut BddWorld, text: &str) {
+    world
+        .type_text(text)
+        .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
+}
+
+pub(super) fn undo(world: &mut BddWorld) {
+    world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .undo()
+        .expect("transactions.undo");
+}
+
+pub(super) fn undo_step(world: &mut BddWorld) {
+    undo(world);
+}
+
+pub(super) fn redo(world: &mut BddWorld) {
+    world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .redo()
+        .expect("transactions.redo");
+}
+
+pub(super) fn redo_step(world: &mut BddWorld) {
+    redo(world);
+}
+
+pub(super) fn solve_active(world: &mut BddWorld) {
+    let idx = ensure_active_sketch(world);
+    let solved = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .solve(&SketchArgs { sketch_index: idx })
+        .expect("sketch.solve");
+    world.sketch.last_dof = Some(solved.dof);
+}
+
+pub(super) fn collect_entity_ids(world: &BddWorld, idx: i64) -> Vec<u64> {
+    let listed = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities");
+    listed
+        .entities
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| e.id)
+        .collect()
+}
+
+pub(super) fn seed_line(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2]) -> u64 {
+    let sid = ensure_active_sketch(world);
+    let reply = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "line".into(),
+            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+            ..Default::default()
+        })
+        .expect("sketch.addEntity(line)");
+    world.sketch.entity_count += 1;
+    reply.entity_id
+}
+
+pub(super) fn set_sketch_glyphs_visible(world: &mut BddWorld, visible: bool) {
+    let sid = ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .set_all_glyphs_visible(&AllConstraintGlyphsVisibilityArgs {
+            sketch_index: sid,
+            visible,
+        })
+        .expect("constrain.setAllGlyphsVisible");
+}

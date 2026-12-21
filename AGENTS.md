@@ -113,8 +113,8 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `drawing`, `workspace`, `solve`, `script`, `addin-host`, `cli`, `viewport`,
   `web`, declarative `gui/src/declarative/`, thin `head/src/runtime/`, and
   black-box `bdd`), plus frozen `#4298` legacy strangler surfaces
-  (`model`, `session`, `automation`, `persistence`, `martensite`, legacy
-  `gui`/`head`, and `bdd-legacy`).
+  (`model`, `session`, `automation`, `persistence`, `martensite`, and legacy
+  `gui`/`head`).
 - `architecture/rust-port/`: the port plan, milestones, status, feature
   evidence, BDD workflow, and receipts.
 - `architecture/decisions/`: architecture decisions and the legacy map.
@@ -143,7 +143,7 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   Tier 2 crate `tests/` integration suites (both proving strictly `>80%`
   production line coverage on every M50/core crate plus
   `crates/gui/src/declarative/` and `crates/head/src/runtime/`, without
-  `crates/bdd` or `crates/bdd-legacy`), and Tier 3 live black-box UI
+  `crates/bdd`), and Tier 3 live black-box UI
   acceptance in `crates/bdd`.
 
 ## Work and verification

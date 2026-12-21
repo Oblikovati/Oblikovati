@@ -347,3 +347,74 @@ fn sheet_metal_and_flat_pattern_round_trip() {
             .is_empty()
     );
 }
+
+fn thread_client_query(args: ThreadTableQueryArgs) -> Result<ThreadTableQueryResult, String> {
+    let (mut files, mut guids, _) = workspace_with_doc(DOCUMENT_PART, "Threads", None);
+    let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
+    client
+        .threads()
+        .table_query(&args)
+        .map_err(|e| e.to_string())
+}
+
+/// JIS Pipe family names and a plain JIS query with a pipe size both route to the pipe table.
+#[test]
+fn jis_pipe_table_query_accepts_family_and_plain_jis_pipe_size() {
+    for kind in ["JIS Pipe Threads", "jis pipe", "JIS"] {
+        let res = thread_client_query(ThreadTableQueryArgs {
+            thread_type: kind.into(),
+            nominal_size: "13.157".into(),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+        assert_eq!(
+            res.designations,
+            Some(vec!["G 1/4".to_string()]),
+            "{kind:?}"
+        );
+        assert_eq!(res.classes, Some(vec!["A".to_string(), "B".to_string()]));
+    }
+}
+
+/// A plain metric size never reaches the pipe table, and an unknown size names the bad value.
+#[test]
+fn standard_table_query_lists_designations_and_rejects_unknown_size() {
+    let res = thread_client_query(ThreadTableQueryArgs {
+        thread_type: "JIS".into(),
+        nominal_size: "M8".into(),
+        ..Default::default()
+    })
+    .expect("JIS M8");
+    assert!(
+        res.designations
+            .expect("designations")
+            .contains(&"M8x1.25".to_string())
+    );
+    let err = thread_client_query(ThreadTableQueryArgs {
+        thread_type: "ISO".into(),
+        nominal_size: "M999".into(),
+        ..Default::default()
+    })
+    .expect_err("unknown size");
+    assert!(err.contains("M999"), "error must name the size: {err}");
+}
+
+/// A trailing `-LH` in any case marks a left-hand thread; without it the thread is right-hand.
+#[test]
+fn resolve_splits_left_hand_suffix() {
+    let (mut files, mut guids, _) = workspace_with_doc(DOCUMENT_PART, "Hand", None);
+    let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
+    for (designation, expected) in [
+        ("M8x1.25-lh", Some(false)),
+        ("M8x1.25", Some(true)),
+        ("G 1/2-LH", Some(false)),
+        ("-LH", None),
+    ] {
+        let args = ResolveThreadArgs {
+            designation: designation.into(),
+            ..Default::default()
+        };
+        let got = client.threads().resolve(&args).ok().map(|r| r.right_handed);
+        assert_eq!(got, expected, "resolve({designation:?})");
+    }
+}

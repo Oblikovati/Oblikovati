@@ -318,7 +318,7 @@ pub(crate) fn xtest_click_button(
 }
 
 #[cfg(target_os = "linux")]
-struct X11Atoms {
+pub(crate) struct X11Atoms {
     net_wm_pid: u32,
     net_wm_name: u32,
     utf8_string: u32,
@@ -328,7 +328,7 @@ struct X11Atoms {
 
 #[cfg(target_os = "linux")]
 impl X11Atoms {
-    fn intern(conn: &x11rb::rust_connection::RustConnection) -> Result<Self, String> {
+    pub(crate) fn intern(conn: &x11rb::rust_connection::RustConnection) -> Result<Self, String> {
         Ok(Self {
             net_wm_pid: intern_atom(conn, b"_NET_WM_PID")?,
             net_wm_name: intern_atom(conn, b"_NET_WM_NAME")?,
@@ -363,21 +363,18 @@ fn send_x11_scroll(position: [i16; 2], notches: i32) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-fn find_matching_window(
+pub(crate) fn find_matching_window(
     conn: &x11rb::rust_connection::RustConnection,
     win: u32,
     pid: u32,
     atoms: &X11Atoms,
 ) -> Result<Option<OsWindowInfo>, String> {
-    if let Some(info) = inspect_candidate_window(conn, win, pid, atoms)? {
-        return Ok(Some(info));
-    }
     for child in query_child_windows(conn, win)? {
         if let Some(found) = find_matching_window(conn, child, pid, atoms)? {
             return Ok(Some(found));
         }
     }
-    Ok(None)
+    inspect_candidate_window(conn, win, pid, atoms)
 }
 
 #[cfg(target_os = "linux")]
@@ -479,5 +476,15 @@ fn read_window_bounds(
         .map_err(|e| format!("X11 get_geometry: {e}"))?
         .reply()
         .map_err(|e| format!("X11 get_geometry reply: {e}"))?;
-    Ok([geom.x, geom.y, geom.width as i16, geom.height as i16])
+    let trans = conn
+        .translate_coordinates(win, geom.root, 0, 0)
+        .map_err(|e| format!("X11 translate_coordinates: {e}"))?
+        .reply()
+        .map_err(|e| format!("X11 translate_coordinates reply: {e}"))?;
+    Ok([
+        trans.dst_x,
+        trans.dst_y,
+        geom.width as i16,
+        geom.height as i16,
+    ])
 }

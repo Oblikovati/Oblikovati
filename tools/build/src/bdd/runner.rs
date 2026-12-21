@@ -149,7 +149,8 @@ pub(crate) fn resolve_bdd_package(root: &Path) -> &'static str {
 fn diagnostic_test_name(area: BddArea) -> &'static str {
     match area {
         BddArea::Sketch => "sketch_step_binding_diagnostic",
-        BddArea::Application
+        BddArea::AdvancedSurfacing
+        | BddArea::Application
         | BddArea::Assembly
         | BddArea::Drawing
         | BddArea::Sketch3d
@@ -159,22 +160,24 @@ fn diagnostic_test_name(area: BddArea) -> &'static str {
 
 fn native_test_name(pkg: &str, area: BddArea) -> &'static str {
     if pkg == "oblikovati-bdd" {
-        return match area {
-            BddArea::Application => "application_scenarios_use_the_native_window",
-            BddArea::Sketch => "sketch_scenarios_use_the_native_window",
-            BddArea::SolidModel => "solid_model_scenarios_use_the_native_window",
-            BddArea::Assembly => "assembly_scenarios_",
-            BddArea::Drawing => "drawing_scenarios_",
-            BddArea::Sketch3d => "sketch3d_scenarios_use_the_native_window",
-        };
+        return bdd_package_test_name(area);
     }
+    if area == BddArea::Sketch {
+        "sketch_scenarios_use_the_native_window"
+    } else {
+        "application_scenarios_use_the_native_window"
+    }
+}
+
+fn bdd_package_test_name(area: BddArea) -> &'static str {
     match area {
+        BddArea::Application => "application_scenarios_use_the_native_window",
         BddArea::Sketch => "sketch_scenarios_use_the_native_window",
-        BddArea::Application
-        | BddArea::Assembly
-        | BddArea::Drawing
-        | BddArea::Sketch3d
-        | BddArea::SolidModel => "application_scenarios_use_the_native_window",
+        BddArea::SolidModel => "solid_model_scenarios_",
+        BddArea::Assembly => "assembly_scenarios_",
+        BddArea::Drawing => "drawing_scenarios_",
+        BddArea::Sketch3d => "sketch3d_scenarios_",
+        BddArea::AdvancedSurfacing => "advanced_surfacing_scenarios_use_the_native_window",
     }
 }
 

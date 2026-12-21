@@ -87,6 +87,7 @@ fn map_accessible_role(role: GuiAccessibleRole, checked: Option<bool>) -> Role {
         GuiAccessibleRole::StaticText => Role::Label,
         GuiAccessibleRole::TextInput => Role::TextInput,
         GuiAccessibleRole::CheckBox => Role::CheckBox,
+        GuiAccessibleRole::RadioButton => Role::RadioButton,
         GuiAccessibleRole::ListItem if checked.is_some() => Role::MenuItemCheckBox,
         GuiAccessibleRole::ListItem => Role::MenuItem,
         GuiAccessibleRole::StatusBar => Role::Status,

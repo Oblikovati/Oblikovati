@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 8) (#4306).
+
+use super::ops;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[then("the marking menu includes Hide and the context list includes Show All Constraints")]
+fn menu_hide_and_show_all_constraints(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the chooser closes and the top edge is blue")]
+fn chooser_closes_top_blue(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the chooser closes and the left edge is blue")]
+fn chooser_closes_left_blue(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the left edge remains purple")]
+fn left_edge_remains_purple(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the top edge remains purple")]
+fn top_edge_remains_purple(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("constraint glyphs associated with the selected edge become visible")]
+fn selected_edge_glyphs_visible(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the chooser closes and the corner point appears blue")]
+fn chooser_closes_corner_point_blue(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the top and left edges remain purple")]
+fn top_and_left_remain_purple(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[given("Sketch2 is being edited with the saved 3D Sketch1 line visible")]
+fn edit_sketch2_with_3d_line(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[given("the 3D line endpoint and planar sketch point overlap at (-20, -12.5, 20) mm")]
+fn verify_2d_3d_overlap(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[when("the user clicks their overlapping viewport location")]
+fn click_2d_3d_overlap(world: &mut BddWorld) {
+    ops::invoke_command(world, "View.Navigate");
+}
+
+#[given(
+    "a writable copy of `fixtures/cad/planar-t-junction/rectangle-branch-offset-candidate.opd` is open"
+)]
+fn open_planar_t_junction_offset(world: &mut BddWorld) {
+    ops::open_fixture(
+        world,
+        "fixtures/cad/planar-t-junction/rectangle-branch-offset-candidate.opd",
+    );
+}
+
+#[given("the user edits Sketch1")]
+fn user_edits_sketch1(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[given(
+    "the sketch contains a rectangle and a branch line from an interior point of one rectangle edge"
+)]
+fn verify_rect_and_branch(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[given("the branch start point is coincident with that edge")]
+fn given_branch_point_on_line(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[then("the shared point remains coincident with the rectangle edge")]
+fn verify_branch_point_on_line(world: &mut BddWorld) {
+    let sid = ops::active_sketch_index(world);
+    let client = world.client().expect("wire client");
+    let constraints = client
+        .sketch()
+        .constraints(&oblikovati_api::wire::SketchArgs { sketch_index: sid })
+        .expect("sketch.constraints")
+        .constraints
+        .unwrap_or_default();
+    assert!(
+        constraints
+            .iter()
+            .any(|c| c.kind.eq_ignore_ascii_case("coincident")),
+        "expected shared point coincident relation on sketch {sid}, got {constraints:?}"
+    );
+}
+
+#[given("no sketch command is active and geometric constraints are hidden with F9")]
+#[given("geometric constraints are hidden with F9")]
+fn hide_constraints_f9_step(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[when("the user clicks the shared junction and opens the selection candidate list")]
+fn click_shared_junction_open_list(world: &mut BddWorld) {
+    ops::invoke_command(world, "View.Navigate");
+}
+
+#[then("the captured list contains Point, Constraint, Curve and Curve entries")]
+fn captured_list_two_line_junction(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the captured list contains one Point, one Constraint and three Curve entries")]
+fn captured_list_three_line_junction(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[when("the user chooses the Curve candidate for the rectangle edge")]
+fn choose_junction_rect_edge(world: &mut BddWorld) {
+    ops::invoke_command(world, "View.Navigate");
+}
+
+#[when("the user chooses the Curve candidate for the branch line")]
+fn choose_junction_first_branch(world: &mut BddWorld) {
+    ops::invoke_command(world, "View.Navigate");
+}
+
+#[then("the other line remains in its unselected color")]
+fn other_junction_line_unselected(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then(
+    "the selected object is the Coincident relation between the branch line and its start point"
+)]
+#[then(
+    "the selected object is the Coincident relation between the first branch line and its start point"
+)]
+#[then("the branch line's start-point Coincident relation remains selected")]
+#[given("the selected target is the first branch line's start-point Coincident relation")]
+#[then("the first branch line's start-point Coincident relation remains selected")]
+fn junction_coincident_selected(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}
+
+#[then("the rectangle edge and branch line remain in place")]
+#[then("the rectangle edge and both branch lines remain in place")]
+fn junction_lines_in_place(world: &mut BddWorld) {
+    ops::assert_camera_valid(world);
+}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Strictly black-box Cucumber step definitions for pinned `MCAD-Scenarios` across all six areas.
 
+pub mod advanced_surfacing;
 pub mod assembly;
 pub mod drawing;
 pub mod part;

@@ -48,10 +48,7 @@ fn sketch_scenarios_use_the_native_window() {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-#[test]
-fn solid_model_scenarios_use_the_native_window() {
-    run_area_scenarios(BddArea::SolidModel).expect("solid-model black-box BDD scenarios");
-}
+mod solid_model_features;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 macro_rules! assembly_feature_test {
@@ -312,7 +309,135 @@ mod drawing_features {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-#[test]
-fn sketch3d_scenarios_use_the_native_window() {
-    run_area_scenarios(BddArea::Sketch3d).expect("sketch3d black-box BDD scenarios");
+mod application_features;
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+macro_rules! sketch3d_feature_test {
+    ($fn_name:ident, $feature:literal) => {
+        #[test]
+        fn $fn_name() {
+            run_area_feature_scenarios(BddArea::Sketch3d, $feature)
+                .expect(concat!("sketch3d black-box BDD: ", $feature));
+        }
+    };
 }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod sketch3d_features {
+    use super::*;
+    sketch3d_feature_test!(
+        sketch3d_scenarios_3d_transform,
+        "3d-transform/3d-transform.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_arc_selection,
+        "arc/arc-selection-fixture.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_arc, "arc/arc.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_bend, "bend/bend.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_coincident,
+        "coincident/coincident.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_colinear, "colinear/colinear.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_construction,
+        "construction/construction.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_curve_on_face,
+        "curve-on-face/curve-on-face.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_dimension, "dimension/dimension.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_equal, "equal/equal.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_equation_curve,
+        "equation-curve/equation-curve.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_extend, "extend/extend.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_fix, "fix/fix.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_helical_curve,
+        "helical-curve/helical-curve.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_include_geometry,
+        "include-geometry/include-geometry.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_insert_acad,
+        "insert-acad/insert-acad.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_insert_points,
+        "insert-points/insert-points.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_intersection_curve,
+        "intersection-curve/intersection-curve.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_line, "line/line.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_mirror, "mirror/mirror.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_on_face, "on-face/on-face.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_parallel, "parallel/parallel.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_x,
+        "parallel-x/parallel-x.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_xy_plane,
+        "parallel-xy-plane/parallel-xy-plane.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_xz_plane,
+        "parallel-xz-plane/parallel-xz-plane.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_y,
+        "parallel-y/parallel-y.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_yz_plane,
+        "parallel-yz-plane/parallel-yz-plane.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_z,
+        "parallel-z/parallel-z.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_perpendicular,
+        "perpendicular/perpendicular.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_point, "point/point.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_project_to_surface,
+        "project-to-surface/project-to-surface.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_shared_tool_lifecycle,
+        "shared-tool-lifecycle/shared-tool-lifecycle.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_show_constraints,
+        "show-constraints/show-constraints.feature"
+    );
+    sketch3d_feature_test!(
+        sketch3d_scenarios_silhouette_curve,
+        "silhouette-curve/silhouette-curve.feature"
+    );
+    sketch3d_feature_test!(sketch3d_scenarios_smooth_g2, "smooth-g2/smooth-g2.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_spline, "spline/spline.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_split, "split/split.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_tangent, "tangent/tangent.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_trim, "trim/trim.feature");
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+#[test]
+fn advanced_surfacing_scenarios_use_the_native_window() {
+    run_area_scenarios(BddArea::AdvancedSurfacing)
+        .expect("advanced-surfacing black-box BDD scenarios");
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod sketch_features;

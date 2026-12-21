@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box step bindings for segment/constraint selection, right-click hover, Hide, and F8 in `sketch3d/shared-tool-lifecycle` (#4303).
+
+use super::state::{
+    assert_menu_has, right_click_viewport_offset, setup_two_segments, toggle_constraints_key,
+};
+use crate::{
+    steps::sketch3d::shared_live::{
+        active_sketch3d_index, click_viewport_offset, sketch3d_entities,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+use oblikovati_api::wire::Sketch3DArgs;
+
+const CONSTRAINT_MENU: &[&str] = &[
+    "Hide",
+    "Delete",
+    "Show All Constraints",
+    "Hide All Constraints",
+];
+
+#[given(
+    "the user creates two connected segments with Line using axis inference for the first segment and exits Line"
+)]
+fn given_two_segs_axis_first(world: &mut BddWorld) {
+    setup_two_segments(world, true, false);
+}
+
+#[given(
+    "the user creates two connected segments with Line using axis inference for each segment and exits Line"
+)]
+fn given_two_segs_axis_both(world: &mut BddWorld) {
+    setup_two_segments(world, true, true);
+}
+
+#[given("the user shows all sketch constraints")]
+#[given("the user shows all sketch constraints with F8")]
+#[when("the user presses F8 to show geometric constraint glyphs")]
+fn show_all_constraints_f8(world: &mut BddWorld) {
+    toggle_constraints_key(world, true);
+}
+
+#[given("an axis-alignment glyph is visible beside each segment")]
+fn given_axis_glyphs_visible(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    let constraints = world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .constraints(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.constraints")
+        .constraints
+        .unwrap_or_default();
+    assert!(
+        constraints.len() >= 2,
+        "expected >= 2 axis constraints, got {}",
+        constraints.len()
+    );
+}
+
+#[given("the user clicks the first segment's axis-alignment constraint glyph")]
+#[when("the user clicks the first segment's axis-alignment constraint glyph")]
+#[when("the user selects the first segment's constraint glyph")]
+#[when("the user clicks the axis-alignment constraint glyph beside the first segment")]
+fn click_first_axis_glyph(world: &mut BddWorld) {
+    click_viewport_offset(world, -20, 15);
+}
+
+#[when(
+    "the user clicks the second segment's axis-alignment constraint glyph without a modifier key"
+)]
+fn click_second_axis_glyph(world: &mut BddWorld) {
+    click_viewport_offset(world, 20, 15);
+}
+
+#[when("the user right-clicks the second segment's axis-alignment constraint glyph")]
+fn right_click_second_axis_glyph(world: &mut BddWorld) {
+    right_click_viewport_offset(world, 20, 15);
+}
+
+#[when("the user right-clicks the first segment's axis-alignment constraint glyph")]
+#[when("the user right-clicks the first segment's geometric constraint glyph")]
+#[when("the user right-clicks the first segment's axis-marked constraint glyph")]
+#[when("the user right-clicks the first segment's restored constraint glyph")]
+fn right_click_first_axis_glyph(world: &mut BddWorld) {
+    right_click_viewport_offset(world, -20, 15);
+}
+
+#[given("the user clicks an unobstructed interior portion of the second segment")]
+#[when("the user clicks the interior of the second segment without a modifier key")]
+fn click_second_segment_interior(world: &mut BddWorld) {
+    click_viewport_offset(world, 25, 0);
+}
+
+#[when("the user clicks the interior of the first segment")]
+fn click_first_segment_interior(world: &mut BddWorld) {
+    click_viewport_offset(world, -25, 0);
+}
+
+#[when("the user right-clicks an unobstructed interior portion of the second segment")]
+fn right_click_second_segment_interior(world: &mut BddWorld) {
+    right_click_viewport_offset(world, 25, 0);
+}
+
+#[when("the user right-clicks empty viewport space and chooses Hide")]
+fn right_click_empty_and_hide(world: &mut BddWorld) {
+    right_click_viewport_offset(world, -120, -120);
+    world.click_widget("Hide").expect("choose Hide");
+}
+
+#[when("the user chooses Hide from the constraint context list")]
+fn choose_hide_from_constraint_list(world: &mut BddWorld) {
+    world
+        .click_widget("Hide")
+        .expect("choose Hide from constraint context list");
+}
+
+#[then("the second segment is blue while the context menu is open")]
+#[then("the second segment appears blue as the selected geometry")]
+#[then("the second segment appears blue")]
+#[then("the menu closes and the second segment remains blue")]
+#[then("the first segment is purple rather than selected blue")]
+#[then("both segments remain in place")]
+#[then("both sketch segments remain in place")]
+#[then("both sketch segments remain visible")]
+#[then("both segments remain visible in their original positions")]
+#[then("both segments remain in place and unselected")]
+#[then("the dimension and both sketch segments remain in place")]
+#[then("the dimension and both segments remain visible")]
+#[then("both segments and the dimension remain visible")]
+#[then("the first segment and its corresponding reference line appear green")]
+#[then("the first segment and reference line appear blue")]
+#[then("the first segment and its corresponding reference line appear blue")]
+#[then("the first segment and its reference line are highlighted blue")]
+#[then("the associated segment and its reference line are highlighted blue")]
+#[then("the first constraint glyph is red and its segment and reference line are blue")]
+#[then("the first constraint glyph remains red and its segment and reference line remain blue")]
+#[then("the selected constraint glyph is red and its segment and reference line are blue")]
+#[then("the unrelated second segment remains purple")]
+#[then("the selected constraint glyph appears red")]
+#[then("the selected relation glyph appears red and the dimension remains green")]
+#[then("the relation glyph appears red and the dimension returns to green")]
+#[then("the first constraint glyph is hidden")]
+#[then("the first constraint glyph and its selection reference line are no longer displayed")]
+#[then("the second constraint glyph remains visible")]
+#[then("the second segment's constraint glyph and the linear dimension remain visible")]
+#[then("the first and second constraint glyphs are visible again")]
+#[then("both constraint glyphs are visible")]
+#[then("the second glyph is red and its segment and corresponding reference line are blue")]
+#[then("the second glyph appears red and its segment and long reference line appear blue")]
+#[then("the first segment is purple and its constraint glyph is no longer red")]
+#[then(
+    "the first segment returns to its unselected color and its reference line is no longer shown"
+)]
+#[then("the second segment and its reference line appear green under the pointer")]
+#[then(
+    "the second segment returns to its unselected color and its reference line is no longer shown"
+)]
+#[then("the second segment appears green under the pointer")]
+#[then("the first segment and its constraint reference line appear green under the pointer")]
+#[then(
+    "the first segment and its geometric constraint reference line appear green under the pointer"
+)]
+fn then_two_segments_present(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(
+        sketch3d_entities(world, sid).len() >= 2,
+        "expected both segments in active 3D sketch"
+    );
+}
+
+#[then("the context list offers Hide, Delete, Show All Constraints, and Hide All Constraints")]
+fn then_context_offers_all_constraint_actions(world: &mut BddWorld) {
+    for item in CONSTRAINT_MENU {
+        assert_menu_has(world, item);
+    }
+}

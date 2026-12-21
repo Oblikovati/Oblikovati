@@ -161,6 +161,7 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         role: role.into(),
         bounds: Some(bounds),
         enabled: true,
+        checked: false,
     };
     let nodes = vec![
         node("frame", "Oblikovati", [10, 20, 1280, 748]),
@@ -168,6 +169,19 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         node("status bar", "Ready", [10, 744, 1280, 24]),
     ];
     assert_eq!(client_bounds_from_nodes(&nodes, None), [10, 48, 1280, 720]);
+}
+
+#[test]
+fn macos_a11y_probes_report_checked_state_for_toggles() {
+    let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
+    assert!(
+        objc.contains("copy_ax_checked")
+            && objc.contains("@\"checked\"")
+            && objc.contains("AXCheckBox")
+            && objc.contains("AXRadioButton")
+    );
+    let jxa = crate::a11y::MACOS_A11Y_PROBE_SCRIPT;
+    assert!(jxa.contains("checked: checked"));
 }
 
 #[test]

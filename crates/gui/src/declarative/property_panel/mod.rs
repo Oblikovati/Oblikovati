@@ -3,6 +3,7 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
+mod values;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
@@ -101,6 +102,21 @@ impl GenericPropertyPanel {
         self.selected_preset = None;
         self.spec = Some(spec);
         self.open.set_open(true);
+    }
+
+    /// Return the currently loaded [`PropertyPanelSpec`], if any.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(panel.spec().is_none());
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.spec().map(|s| s.title.as_str()), Some("Extrude"));
+    /// ```
+    pub fn spec(&self) -> Option<&PropertyPanelSpec> {
+        self.spec.as_ref()
     }
 
     /// Synchronize the live [`PropertyPanelSpec`] from the owning tool without dropping dock placement.
@@ -206,7 +222,26 @@ impl GenericPropertyPanel {
     /// ```
     pub fn push_diagnostic(&mut self, diagnostic: oblikovati_foundation::Diagnostic) {
         if let Some(spec) = self.spec.as_mut() {
-            spec.diagnostics.push(diagnostic);
+            controls::push_unique_diagnostic(spec, diagnostic);
+        }
+    }
+
+    /// Clear transient diagnostics on the active spec so fixed edits re-enable `OK`/`Apply`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// panel.push_diagnostic(Diagnostic::new(Severity::Error, "validation", "Zero depth"));
+    /// panel.clear_diagnostics();
+    /// assert!(panel.active_spec().unwrap().diagnostics.is_empty());
+    /// ```
+    pub fn clear_diagnostics(&mut self) {
+        if let Some(spec) = self.spec.as_mut() {
+            spec.diagnostics.clear();
         }
     }
 
@@ -242,7 +277,7 @@ impl GenericPropertyPanel {
     /// ```
     pub fn edit_field(&mut self, field_id: &str, value: PanelValue) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_mut()?;
-        if !apply_value_to_spec(spec, field_id, &value) {
+        if !values::apply_value_to_spec(spec, field_id, &value) {
             return None;
         }
         Some(PropertyPanelEvent::FieldChanged {
@@ -360,7 +395,7 @@ fn apply_preset_values(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let changed = values.into_iter().filter_map(|(field_id, value)| {
-        apply_value_to_spec(spec, &field_id, &value)
+        values::apply_value_to_spec(spec, &field_id, &value)
             .then_some(PropertyPanelEvent::FieldChanged { field_id, value })
     });
     events.extend(changed);
@@ -381,99 +416,4 @@ fn spec_has_selector(spec: &PropertyPanelSpec, target: &str) -> bool {
         .iter()
         .flat_map(|s| &s.controls)
         .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
-}
-
-fn apply_value_to_spec(spec: &mut PropertyPanelSpec, field_id: &str, value: &PanelValue) -> bool {
-    spec.sections
-        .iter_mut()
-        .flat_map(|s| &mut s.controls)
-        .any(|control| apply_value_to_control(control, field_id, value))
-}
-
-fn apply_value_to_control(
-    control: &mut PanelControlSpec,
-    field_id: &str,
-    value: &PanelValue,
-) -> bool {
-    apply_quantity(control, field_id, value)
-        || apply_choice(control, field_id, value)
-        || apply_text_value(control, field_id, value)
-        || apply_selection(control, field_id, value)
-        || apply_toggle(control, field_id, value)
-}
-
-fn apply_quantity(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::QuantityInput { id, expression, .. } = control else {
-        return false;
-    };
-    let PanelValue::Expression(expr) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *expression = expr.clone();
-    true
-}
-
-fn apply_choice(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::EnumChoice { id, selected, .. } = control else {
-        return false;
-    };
-    let PanelValue::Choice(choice) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *selected = choice.clone();
-    true
-}
-
-fn apply_text_value(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::TextInput {
-        id, value: text, ..
-    } = control
-    else {
-        return false;
-    };
-    let PanelValue::Text(next) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *text = next.clone();
-    true
-}
-
-fn apply_selection(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::Selector {
-        id, selected_count, ..
-    } = control
-    else {
-        return false;
-    };
-    let PanelValue::Selection(items) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *selected_count = items.len();
-    true
-}
-
-fn apply_toggle(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::Toggle { id, checked, .. } = control else {
-        return false;
-    };
-    let PanelValue::Toggle(on) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *checked = *on;
-    true
 }

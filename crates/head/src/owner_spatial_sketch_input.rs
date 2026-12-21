@@ -282,6 +282,7 @@ impl_desktop_owner! {
         }
         if st.equation_curve.active {
             if st.equation_curve.field_focused {
+                st.equation_curve.field_focused = false;
                 return true;
             }
             st.equation_curve.close();

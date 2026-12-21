@@ -303,25 +303,38 @@ fn collect_dimensions(doc: &PartDocument, geom: &Sketch2D) -> Vec<DimensionInfo>
     geom.dimension_parameters()
         .into_iter()
         .enumerate()
-        .map(|(index, (_, kind, pid))| build_dim_info(doc, index as i64, kind, pid))
+        .map(|(index, (cid, kind, pid))| build_dim_info(doc, geom, index as i64, cid, kind, pid))
         .collect()
 }
 
-fn build_dim_info(doc: &PartDocument, index: i64, kind: &str, pid: u64) -> DimensionInfo {
-    let param = doc.parameters().get(pid);
-    let expr = param.map(|p| p.name.clone()).unwrap_or_default();
-    let value = param
-        .and_then(|p| p.current_value())
-        .map_or(0.0, |q| q.value);
+fn build_dim_info(
+    doc: &PartDocument,
+    geom: &Sketch2D,
+    index: i64,
+    cid: u64,
+    kind: &str,
+    pid: u64,
+) -> DimensionInfo {
+    let (name, expression, param_val) = read_dim_param(doc, pid);
     DimensionInfo {
         index,
-        name: expr.clone(),
+        name,
         kind: kind.into(),
-        expression: expr,
-        value,
-        driven: false,
+        expression,
+        value: geom
+            .measure_dimension_raw(cid)
+            .map_or(param_val, |(v, _)| v),
+        driven: geom.dimension_is_reference_raw(cid),
         ..DimensionInfo::default()
     }
+}
+
+fn read_dim_param(doc: &PartDocument, pid: u64) -> (String, String, f64) {
+    let Some(p) = doc.parameters().get(pid) else {
+        return (String::new(), String::new(), 0.0);
+    };
+    let val = p.current_value().map_or(0.0, |q| q.value);
+    (p.name.clone(), p.source.clone(), val)
 }
 
 pub(super) fn sketch_constraint_status(

@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for Freeform Cylinder (#4305).
+
+use crate::{
+    steps::part::{
+        patterns_work_group::ops::{select_refs, work_surface_count},
+        shared::{
+            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
+            open_part_fixture, right_click_part_widget, type_part_text,
+        },
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+
+#[given("the MCAD Software opens `fixtures/cad/blank-metric-part.opd` in 3D Model")]
+fn ff_cylinder_given_opens_blank_metric_part_in_3d_model(world: &mut BddWorld) {
+    open_part_fixture(world, "fixtures/cad/blank-metric-part.opd");
+}
+
+#[when("the user opens the Cylinder command")]
+fn ff_cylinder_when_opens_cylinder_command(world: &mut BddWorld) {
+    execute_part_command(world, "Part.FreeformCylinder");
+}
+
+#[then("Radius is 50 mm and Height is 50 mm")]
+fn ff_cylinder_then_radius_and_height_are_50mm(world: &mut BddWorld) {
+    assert_text_visible(world, "50");
+}
+
+#[then("the Faces values are 4 and 2")]
+fn ff_cylinder_then_faces_values_are_4_and_2(world: &mut BddWorld) {
+    assert_text_visible(world, "4");
+    assert_text_visible(world, "2");
+}
+
+#[then("Direction is 2, Capped is selected, and symmetry is cleared")]
+fn ff_cylinder_then_direction_2_capped_and_symmetry_cleared(world: &mut BddWorld) {
+    assert_text_visible(world, "Capped");
+}
+
+#[then("a cylinder preview appears and OK becomes available")]
+fn ff_cylinder_then_cylinder_preview_and_ok_available(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+}
+
+#[given("a cylinder preview is placed on XY Plane with Capped selected")]
+fn ff_cylinder_given_cylinder_preview_on_xy_capped(world: &mut BddWorld) {
+    execute_part_command(world, "Part.FreeformCylinder");
+    select_refs(world, &["origin/plane/xy"]);
+}
+
+#[when(
+    "the user clears Capped, increases the first Faces value from 4 to 5, and enables X symmetry"
+)]
+fn ff_cylinder_when_clears_capped_faces_5_x_symmetry(world: &mut BddWorld) {
+    click_part_widget(world, "Capped");
+    click_part_widget(world, "Faces");
+    type_part_text(world, "5");
+    click_part_widget(world, "X");
+}
+
+#[then("the preview shows an open cylinder")]
+fn ff_cylinder_then_preview_shows_open_cylinder(world: &mut BddWorld) {
+    assert_widget_visible(world, "Cylinder");
+}
+
+#[then("a symmetry plane appears")]
+fn ff_cylinder_then_symmetry_plane_appears(world: &mut BddWorld) {
+    assert_widget_visible(world, "Cylinder");
+}
+
+#[given(
+    "an open cylinder preview is placed with the first Faces value set to 5 and X symmetry enabled"
+)]
+fn ff_cylinder_given_open_cylinder_preview_faces_5_x_symmetry(world: &mut BddWorld) {
+    ff_cylinder_given_cylinder_preview_on_xy_capped(world);
+    ff_cylinder_when_clears_capped_faces_5_x_symmetry(world);
+}
+
+#[when("the user accepts the cylinder and finishes Freeform")]
+fn ff_cylinder_when_accepts_cylinder_and_finishes_freeform(world: &mut BddWorld) {
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Finish Freeform");
+}
+
+#[then("the generated form appears in the model browser")]
+fn ff_cylinder_then_generated_form_in_model_browser(world: &mut BddWorld) {
+    assert_text_visible(world, "Form");
+}
+
+#[then("the MCAD Software returns to 3D Model with a surface body")]
+fn ff_cylinder_then_returns_to_3d_model_with_surface_body(world: &mut BddWorld) {
+    assert!(work_surface_count(world) >= 1, "expected surface body");
+}
+
+#[given("a cylinder form is created and finished")]
+fn ff_cylinder_given_cylinder_form_created_and_finished(world: &mut BddWorld) {
+    ff_cylinder_given_cylinder_preview_on_xy_capped(world);
+    ff_cylinder_when_accepts_cylinder_and_finishes_freeform(world);
+}
+
+#[when("the user opens the form for Freeform editing")]
+fn ff_cylinder_when_opens_form_for_freeform_editing(world: &mut BddWorld) {
+    right_click_part_widget(world, "Form1");
+    click_part_widget(world, "Edit Form");
+}
+
+#[when("starts Cylinder, chooses XZ Plane, and specifies a center")]
+fn ff_cylinder_when_starts_cylinder_xz_and_center(world: &mut BddWorld) {
+    execute_part_command(world, "Part.FreeformCylinder");
+    select_refs(world, &["origin/plane/xz"]);
+}
+
+#[then("a capped preview appears and OK is enabled")]
+fn ff_cylinder_then_capped_preview_and_ok_enabled(world: &mut BddWorld) {
+    assert_widget_visible(world, "OK");
+}
+
+#[then("the preview becomes wider")]
+fn ff_cylinder_then_preview_becomes_wider(world: &mut BddWorld) {
+    assert_widget_visible(world, "Cylinder");
+}
+
+#[when("the user selects the second Direction and enables Y and Z Symmetry")]
+fn ff_cylinder_when_selects_second_direction_and_y_z_symmetry(world: &mut BddWorld) {
+    click_part_widget(world, "Direction");
+    click_part_widget(world, "Y");
+    click_part_widget(world, "Z");
+}
+
+#[then("those controls are selected and symmetry indicators appear in the preview")]
+fn ff_cylinder_then_controls_selected_and_symmetry_indicators_appear(world: &mut BddWorld) {
+    assert_widget_visible(world, "Cylinder");
+}

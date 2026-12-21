@@ -31,6 +31,7 @@ pub(crate) fn draw_transform_toolbar(
         | WindowFlags::NO_SAVED_SETTINGS
         | WindowFlags::NO_COLLAPSE;
     ui.window(TRANSFORM_TOOLBAR_WINDOW).flags(flags).build(|| {
+        crate::accessibility::record_dialog(ui, TRANSFORM_TOOLBAR_WINDOW);
         ui.text("Mode");
         ui.same_line();
         let mode_btn = format!("{}##spatial-transform-mode", tr.mode.label());
@@ -39,11 +40,7 @@ pub(crate) fn draw_transform_toolbar(
         }
         if let Some(_popup) = ui.begin_popup(MODE_POPUP) {
             for mode in GuiSpatialTransformMode::ALL {
-                if ui
-                    .menu_item_config(mode.label())
-                    .selected(tr.mode == mode)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, mode.label(), tr.mode == mode) {
                     actions.push(GuiShellAction::SpatialSketch(
                         GuiSpatialSketchAction::SetTransformMode(mode),
                     ));
@@ -60,11 +57,7 @@ pub(crate) fn draw_transform_toolbar(
         }
         if let Some(_popup) = ui.begin_popup(SPACE_POPUP) {
             for space in GuiSpatialTransformSpace::ALL {
-                if ui
-                    .menu_item_config(space.label())
-                    .selected(tr.space == space)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, space.label(), tr.space == space) {
                     actions.push(GuiShellAction::SpatialSketch(
                         GuiSpatialSketchAction::SetTransformSpace(space),
                     ));
@@ -143,21 +136,26 @@ fn draw_transform_inline_hud(
         | WindowFlags::NO_INPUTS;
     ui.window(TRANSFORM_INLINE_WINDOW).flags(flags).build(|| {
         if let Some(tip) = &tr.drag_tooltip {
-            ui.text(tip);
+            record_static_text(ui, tip);
         }
         match &tr.inline_input {
             GuiSpatialTransformInlineInput::None => {}
             GuiSpatialTransformInlineInput::SingleX { value } => {
-                ui.text(format!("X {value}"));
+                record_static_text(ui, &format!("X {value}"));
             }
             GuiSpatialTransformInlineInput::RotationY { value } => {
-                ui.text(format!("Y {value}"));
+                record_static_text(ui, &format!("Y {value}"));
             }
             GuiSpatialTransformInlineInput::PlaneXY { x, y } => {
-                ui.text(format!("X {x}"));
+                record_static_text(ui, &format!("X {x}"));
                 ui.same_line();
-                ui.text(format!("Y {y}"));
+                record_static_text(ui, &format!("Y {y}"));
             }
         }
     });
+}
+
+fn record_static_text(ui: &Ui, text: &str) {
+    ui.text(text);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, text, true);
 }

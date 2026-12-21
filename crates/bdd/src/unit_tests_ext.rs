@@ -148,6 +148,63 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
     assert!(widget_center(&missing, "Hidden").is_err());
 }
 
+/// Regression for PR #4372 review: `when_start_tool` binds supported curve tools while leaving
+/// unimplemented commands unbound (never hidden behind panicking stubs).
+#[test]
+fn surfacing_start_tool_binds_supported_curve_commands_and_leaves_stubs_unbound() {
+    use crate::step_bindings::evaluate_step_bindings;
+    let tmp = tempfile::tempdir().unwrap();
+    let ok_tools = ["New CV Curve", "New Edit Point Curve"];
+    let un_tools = ["New Sketch Curve", "Check Model", "Horizon", "Markup"];
+    let ok = evaluate_step_bindings(&[write_start_feature(tmp.path(), "ok.feature", &ok_tools)])
+        .unwrap();
+    let un = evaluate_step_bindings(&[write_start_feature(tmp.path(), "un.feature", &un_tools)])
+        .unwrap();
+    assert_eq!(
+        (ok.step_count, ok.bound_steps, ok.ambiguous_steps),
+        (2, 2, 0)
+    );
+    assert_eq!((un.step_count, un.bound_steps), (4, 0));
+}
+
+fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std::path::PathBuf {
+    let path = dir.join(name);
+    let steps: String = tools
+        .iter()
+        .map(|t| format!("    When I start {t}\n"))
+        .collect();
+    std::fs::write(&path, format!("Feature: start\n  Scenario: start\n{steps}")).unwrap();
+    path
+}
+
+#[test]
+fn select_command_id_requires_exact_match_and_rejects_fuzzy_single_hits() {
+    use crate::steps::advanced_surfacing::shared::select_command_id;
+    let hits = vec![
+        cmd_info("Surface.CvCurve", "CV Curve", "CVCURVE"),
+        cmd_info("Surface.BoundaryPatch", "Boundary Patch", "BOUNDARYPATCH"),
+    ];
+    assert_eq!(
+        select_command_id("CV Curve", &hits).unwrap(),
+        "Surface.CvCurve"
+    );
+    assert_eq!(
+        select_command_id("BOUNDARYPATCH", &hits).unwrap(),
+        "Surface.BoundaryPatch"
+    );
+    assert!(select_command_id("Unknown Multi Word", &hits).is_err());
+    assert!(select_command_id("Curve", &hits[..1]).is_err());
+}
+
+fn cmd_info(id: &str, display_name: &str, alias: &str) -> oblikovati_api::wire::CommandInfo {
+    oblikovati_api::wire::CommandInfo {
+        id: id.into(),
+        display_name: display_name.into(),
+        alias: alias.into(),
+        ..oblikovati_api::wire::CommandInfo::default()
+    }
+}
+
 /// Shared dialog steps pick the drawing or assembly behavior from the live active
 /// document; without a running host they must fail closed, never guess (#4302).
 #[test]
@@ -163,4 +220,61 @@ fn active_document_type_fails_closed_without_a_live_host() {
 fn assembly_notice_acknowledgement_fails_closed_when_no_notice_is_open() {
     let mut world = crate::world::BddWorld::new();
     crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(&mut world);
+}
+
+#[test]
+fn named_key_keysym_maps_super_cmd_command_and_meta_to_super_l() {
+    use crate::input_actions::{KEYSYM_SUPER_L, named_key_keysym};
+    for name in ["Super", "super", "Cmd", "command", "META"] {
+        assert_eq!(
+            named_key_keysym(name).unwrap(),
+            KEYSYM_SUPER_L,
+            "expected {name:?} to map to KEYSYM_SUPER_L"
+        );
+    }
+}
+
+fn loopback_tcp_io() -> crate::driver_transport::TransportIo {
+    use std::io::BufReader;
+    use std::net::{TcpListener, TcpStream};
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let writer = TcpStream::connect(listener.local_addr().unwrap()).expect("connect loopback");
+    let (peer, _) = listener.accept().expect("accept loopback");
+    crate::driver_transport::TransportIo::Tcp {
+        writer,
+        reader: BufReader::new(peer),
+    }
+}
+
+fn spawn_stdin_blocking_process() -> (crate::driver::AppProcess, std::process::ChildStdin) {
+    use crate::driver::{AppProcess, LaunchMode};
+    use std::process::{Command, Stdio};
+    let prog = if cfg!(windows) { "more" } else { "cat" };
+    let mut child = Command::new(prog)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let stdin = child.stdin.take().unwrap();
+    let proc = AppProcess::from_io(
+        LaunchMode::LiveWindowTcp,
+        child,
+        loopback_tcp_io(),
+        None,
+        None,
+    );
+    (proc, stdin)
+}
+
+#[test]
+fn app_process_has_exited_and_wait_for_exit_track_child_lifecycle() {
+    use std::time::Duration;
+
+    let (mut proc, stdin) = spawn_stdin_blocking_process();
+    assert!(!proc.has_exited().unwrap());
+    assert!(proc.wait_for_exit(Duration::ZERO).unwrap().is_none());
+    drop(stdin);
+    let status = proc.wait_for_exit(Duration::from_secs(2)).unwrap();
+    assert!(status.is_some_and(|s| s.success()));
+    assert!(proc.has_exited().unwrap());
 }

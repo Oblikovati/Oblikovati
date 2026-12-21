@@ -1,0 +1,170 @@
+schemaVersion: 3
+documentType: 1
+displayName: Blank metric part
+partModelStates:
+  members:
+  - id: 1
+    name: Primary
+  active: 1
+  scope: SingleMember
+partDesignViews:
+  views:
+  - id: 1
+    name: Primary
+    built_in: true
+    active: true
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 0
+    camera: null
+    hidden_body_keys: []
+  - id: 2
+    name: Isometric
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10759
+    camera: null
+    hidden_body_keys: []
+  - id: 3
+    name: Front
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10764
+    camera: null
+    hidden_body_keys: []
+  - id: 4
+    name: Top
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10754
+    camera: null
+    hidden_body_keys: []
+  - id: 5
+    name: Right
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10755
+    camera: null
+    hidden_body_keys: []
+model:
+  properties: []
+  units:
+    angle: deg
+    angleFormat: decimal
+    anglePrecision: '2'
+    area: mm^2
+    length: mm
+    lengthFormat: decimal
+    lengthPrecision: '3'
+    mass: kg
+    time: s
+    volume: mm^3
+  parameters: []
+  parameterGroups: []
+  parameterSettings:
+    linearStandardTolerance: ''
+    angularStandardTolerance: ''
+    useStandardTolerances: false
+    exportStandardTolerances: false
+    linearDimensionPrecision: 3
+    angularDimensionPrecision: 2
+    dimensionDisplayType: value
+    displayParameterAsExpression: false
+  derivedParameterTables: []
+  planarSketches:
+    recipe:
+      version: 14
+      sketches: []
+      spatial_sketches:
+      - id: 1
+        name: 3D Sketch1
+        points:
+        - id: 1
+          position:
+          - -20.0
+          - 0.0
+          - 0.0
+        - id: 2
+          position:
+          - 0.0
+          - 0.0
+          - 0.0
+        - id: 3
+          position:
+          - 0.0
+          - 0.0
+          - 0.0
+        lines:
+        - id: 4
+          endpoints:
+          - 1
+          - 2
+      - id: 2
+        name: 3D Sketch2
+        points: []
+        lines: []
+      - id: 3
+        name: 3D Sketch3
+        points: []
+        lines: []
+      - id: 4
+        name: 3D Sketch4
+        points: []
+        lines: []
+      - id: 5
+        name: 3D Sketch5
+        points: []
+        lines: []
+      - id: 6
+        name: 3D Sketch6
+        points: []
+        lines: []
+      - id: 7
+        name: 3D Sketch7
+        points: []
+        lines: []
+    sketchHighWater: 7
+    entityHighWater: 4
+    constraintHighWater: {}
+    dimensionNameOrdinals: {}
+identity:
+  internalName: 06e449cc-d494-570d-ac6d-9ca14fd0a798
+  revisionId: b9449113-34f6-5692-bc97-d542f925d71e
+  databaseRevisionId: 17b587d9-bd8b-5e0c-b98b-3478a7cbeae3
+  saveCounter: 1
+  versionCreated: 0.1.0-dev
+  versionSaved: 0.1.0-dev
+  modelDigest: 2d44af69921160c14d789414b810ff35ad6d255f4ec40e5a2322d153e0c91e03

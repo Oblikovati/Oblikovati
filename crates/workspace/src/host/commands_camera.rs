@@ -2,7 +2,7 @@
 //! Command catalog, Command Bar REPL, UI search, and canonical `view.*` wire handlers.
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::{events::DomainEvent, workspace_state::WorkspaceState};
+use crate::{events::DomainEvent, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{
     Error,
     types::{
@@ -24,8 +24,9 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_command_core::{CATALOG_WIRE_METHODS, REPL_WIRE_METHOD};
+use oblikovati_command_core::CATALOG_WIRE_METHODS;
 use oblikovati_foundation::DocumentId;
+use oblikovati_storage::DocumentFiles;
 
 // tol:numerical — minimum squared norm for non-degenerate camera look and up vectors.
 const CAMERA_VECTOR_SQ_TOL: f64 = 1.0e-18;
@@ -66,14 +67,22 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_VIEW_SET_SHADOWS,
 ];
 
+pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    if method != oblikovati_command_core::REPL_WIRE_METHOD {
+        return None;
+    }
+    Some(command_line_submit(ws, request))
+}
+
 pub(super) fn try_dispatch(
     ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    if method == REPL_WIRE_METHOD {
-        return Some(command_line_submit(ws, request));
-    }
     if method == METHOD_UI_SEARCH {
         return Some(ui_search(ws, request));
     }
@@ -114,9 +123,14 @@ fn ui_search(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&ws.catalog().search(&args))
 }
 
-fn command_line_submit(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+pub(super) fn command_line_submit<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
     let args: SubmitCommandLineArgs = decode_wire_arguments(METHOD_COMMAND_LINE_SUBMIT, request)?;
-    encode_wire_reply(&ws.repl_mut().submit(&args))
+    let line = args.line;
+    let reply = ws.submit_command_line(&line);
+    encode_wire_reply(&reply)
 }
 
 fn try_view(
@@ -243,30 +257,26 @@ fn verify_view_document(ws: &WorkspaceState, raw: u64, method: &str) -> Result<(
     Ok(())
 }
 
-fn camera_view_from(ws: &WorkspaceState) -> CameraView {
+pub(super) fn camera_view_from(ws: &WorkspaceState) -> CameraView {
     let cam = ws.camera();
     CameraView {
-        eye: Point {
-            x: cam.eye[0],
-            y: cam.eye[1],
-            z: cam.eye[2],
-        },
-        target: Point {
-            x: cam.target[0],
-            y: cam.target[1],
-            z: cam.target[2],
-        },
-        up: Vector {
-            x: cam.up[0],
-            y: cam.up[1],
-            z: cam.up[2],
-        },
+        eye: point_from_xyz(cam.eye),
+        target: point_from_xyz(cam.target),
+        up: vector_from_xyz(cam.up),
         fov: cam.fov_degrees.to_radians(),
         projection: ws.camera_projection(),
     }
 }
 
-fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
+fn point_from_xyz([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vector_from_xyz([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
+}
+
+pub(super) fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
     let cam = ws.camera_mut();
     cam.eye = [view.eye.x, view.eye.y, view.eye.z];
     cam.target = [view.target.x, view.target.y, view.target.z];

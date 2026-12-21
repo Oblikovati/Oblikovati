@@ -5,19 +5,29 @@ use crate::{
     areas::{BddArea, discover_features, resolve_feature_path},
     driver::{LaunchMode, await_automation_addr, effective_child_env},
     input::{InputChannelProvenance, InputProvenanceLedger},
-    snapshot::{resolve_root_with, validate_gate_filters, verify_required},
+    snapshot::{
+        pinned_fixture_path_with, resolve_root_with, validate_gate_filters, verify_required,
+    },
     wait::pump_until,
 };
 use std::{io::Cursor, path::Path, time::Duration};
 
 #[test]
-fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
-    assert_eq!(BddArea::ALL.len(), 6);
+fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing() {
+    assert_eq!(BddArea::ALL.len(), 7);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
-        if matches!(area, BddArea::Drawing | BddArea::Assembly) {
+        if matches!(
+            area,
+            BddArea::Application
+                | BddArea::Drawing
+                | BddArea::Assembly
+                | BddArea::Sketch
+                | BddArea::Sketch3d
+                | BddArea::SolidModel
+        ) {
             assert!(
-                area.ported_scenarios().is_empty(),
+                area.runs_full_area() && area.ported_scenarios().is_empty(),
                 "{} runs all pinned scenarios without a partial allowlist",
                 area.as_str()
             );
@@ -29,6 +39,10 @@ fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
             );
         }
     }
+    assert!(
+        BddArea::SolidModel.ported_scenarios().is_empty(),
+        "solid-model runs full-area without a ported_scenarios gate"
+    );
     assert!(BddArea::parse("nonexistent").is_err());
 }
 
@@ -46,7 +60,7 @@ fn strict_pinned_gate_refuses_filters_and_unverified_roots() {
 }
 
 #[test]
-fn pinned_snapshot_restores_and_covers_all_six_areas() {
+fn pinned_snapshot_restores_and_covers_all_seven_bundled_areas() {
     let checkout = resolve_root_with(None, true).expect("restore pinned snapshot");
     for area in BddArea::ALL {
         let dir = resolve_feature_path(&checkout, area, None);
@@ -57,6 +71,8 @@ fn pinned_snapshot_restores_and_covers_all_six_areas() {
             area.as_str()
         );
     }
+    let missing = resolve_feature_path(Path::new("/tmp/obk-missing-root"), BddArea::Sketch, None);
+    assert_eq!(missing, Path::new("/tmp/obk-missing-root/features/sketch"));
 }
 
 #[test]
@@ -355,4 +371,32 @@ fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
             dirty: None,
         }
     );
+}
+
+#[test]
+fn strict_pinned_runs_refuse_the_bundled_fixture_fallback() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    let relative = "features/sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd";
+    let bundled = pinned_fixture_path_with(root.path(), relative, false)
+        .expect("diagnostic runs may use the bundled fixture");
+    assert!(bundled.ends_with("sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd"));
+    let err = pinned_fixture_path_with(root.path(), relative, true)
+        .expect_err("strict pinned runs must not use the bundled fixture");
+    assert!(err.contains(relative), "{err}");
+}
+
+#[test]
+#[cfg(unix)]
+fn poll_child_exit_distinguishes_exited_from_still_running_children() {
+    use crate::driver::poll_child_exit;
+    use std::{process::Command, time::Duration};
+    let mut quick = Command::new("true").spawn().expect("spawn true");
+    let exited = poll_child_exit(&mut quick, Duration::from_secs(2)).expect("poll exited child");
+    assert!(exited.is_some_and(|s| s.success()));
+    let mut lingering = Command::new("sleep").arg("5").spawn().expect("spawn sleep");
+    let timed_out =
+        poll_child_exit(&mut lingering, Duration::from_millis(60)).expect("poll lingering child");
+    let _ = lingering.kill();
+    let _ = lingering.wait();
+    assert!(timed_out.is_none());
 }

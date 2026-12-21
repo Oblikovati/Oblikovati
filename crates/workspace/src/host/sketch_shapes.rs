@@ -21,6 +21,8 @@ pub(super) fn try_add_advanced_shape(
         "bridgeCurve" => add_bridge_curve(doc, geom, args),
         "rectangle" => add_rectangle(doc, geom, args),
         "polyline" => add_polyline(doc, geom, args),
+        "spline" | "controlSpline" => add_spline(doc, geom, args),
+        "ellipse" => add_ellipse(doc, geom, args),
         _ => return None,
     })
 }
@@ -163,6 +165,64 @@ fn add_polyline(
         })
         .map_err(sketch_err)?;
     Ok(composite_reply("polyline", pt_ids, entity_ids))
+}
+
+fn add_spline(
+    doc: &mut PartDocument,
+    geom: &mut Sketch2D,
+    args: &AddSketchEntityArgs,
+) -> Result<AddSketchEntityResult, DomainError> {
+    let pt_ids = allocate_point_list(doc, geom, &extract_points(doc, args)?)?;
+    let sid = alloc_sketch_id(doc).map_err(sketch_err)?;
+    let is_cv = args.kind == "controlSpline" || args.variant == "control";
+    let res = if is_cv {
+        geom.add_control_spline(sid.0, pt_ids.clone(), args.closed)
+    } else {
+        geom.add_interpolation_spline(sid.0, pt_ids.clone(), args.closed)
+    };
+    res.map_err(sketch_err)?;
+    Ok(single_curve_reply(&args.kind, sid, pt_ids))
+}
+
+fn allocate_point_list(
+    doc: &mut PartDocument,
+    geom: &mut Sketch2D,
+    pts: &[[f64; 2]],
+) -> Result<Vec<SketchEntityId>, DomainError> {
+    let mut ids = Vec::with_capacity(pts.len());
+    for &pos in pts {
+        let pid = alloc_sketch_id(doc).map_err(sketch_err)?;
+        geom.add_point(pid, pos).map_err(sketch_err)?;
+        ids.push(pid);
+    }
+    Ok(ids)
+}
+
+fn add_ellipse(
+    doc: &mut PartDocument,
+    geom: &mut Sketch2D,
+    args: &AddSketchEntityArgs,
+) -> Result<AddSketchEntityResult, DomainError> {
+    let center = *extract_points(doc, args)?
+        .first()
+        .ok_or_else(|| sketch_err("ellipse requires center point"))?;
+    let radii = [
+        eval_length_cm(doc, &args.major_radius, 2.0)?,
+        eval_length_cm(doc, &args.minor_radius, 1.0)?,
+    ];
+    let cid = alloc_sketch_id(doc).map_err(sketch_err)?;
+    let eid = alloc_sketch_id(doc).map_err(sketch_err)?;
+    geom.add_point(cid, center).map_err(sketch_err)?;
+    geom.add_ellipse_raw(eid.0, cid, ellipse_axis(args.axis.as_deref()), radii)
+        .map_err(sketch_err)?;
+    Ok(single_curve_reply("ellipse", eid, vec![cid]))
+}
+
+fn ellipse_axis(raw: Option<&[f64]>) -> [f64; 2] {
+    match raw {
+        Some([dx, dy, ..]) if dx.hypot(*dy) > 0.0 => [*dx, *dy],
+        _ => [1.0, 0.0],
+    }
 }
 
 fn single_curve_reply(

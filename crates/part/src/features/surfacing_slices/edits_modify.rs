@@ -4,13 +4,17 @@
 //! `FairSurface`).
 
 use super::edits::{parse_bounded_int, rebuild_surfacing};
+pub(super) use super::edits_stitch::{stitch_edit, stitch_scalars};
 use crate::{
     feature::{
         extend_surface::{ExtendSurfaceDefinition, ExtendSurfaceExtent},
         surface_trim::{SurfaceTrimDefinition, SurfaceTrimSide},
         surfacing_feature::SurfacingOperation,
     },
-    features::spec::prelude::*,
+    features::{
+        spec::prelude::*,
+        wire_helpers::dto::{json_selector_str, resolve_body_selector},
+    },
     surfacing::{align_rebuild::AlignSurfaceOptions, trim_extend::TrimKeepRegion},
 };
 
@@ -74,35 +78,57 @@ const fn trim_keep_to_scalar(keep: TrimKeepRegion) -> f64 {
 }
 
 pub(super) fn trim_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let args = validate_trim_args(req.args.0.as_ref())?;
     match current {
-        PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, parse_trim_keep_edit(req)?),
-        PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(t, parse_trim_side_edit(req)?),
-        _ => Err(wire_err("trim.edit", "Trim definition")),
+        PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, args, req),
+        PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(doc, eval, t, args, req),
+        other => {
+            let msg = format!("Trim definition, got {:?}", other.kind());
+            Err(wire_err("trim.edit", msg))
+        }
     }
 }
 
-fn parse_trim_keep_edit(req: &EditFeatureArgs) -> Result<TrimKeepRegion, DomainError> {
-    if let Some(raw) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("trimMode"))
-        .and_then(Value::as_str)
+fn validate_trim_args(raw: Option<&Value>) -> Result<Option<&Value>, DomainError> {
+    let Some(val) = raw.filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let expected = "JSON object (trimMode, target)";
+    let obj = val
+        .as_object()
+        .ok_or_else(|| wire_err("trim.edit", format!("{expected}, got {val}")))?;
+    if let Some(bad) = obj
+        .keys()
+        .find(|k| !matches!(k.as_str(), "trimMode" | "target"))
     {
-        return parse_trim_keep_token(raw);
+        return Err(wire_err(
+            "trim.edit",
+            format!("{expected}, got unknown key {bad:?}"),
+        ));
     }
-    let raw = req
-        .scalars
-        .as_deref()
-        .and_then(|s| s.first())
-        .map(|s| s.value.trim())
-        .ok_or_else(|| wire_err("trim.trimMode", "trimMode string or scalar in 0..=2"))?;
-    parse_trim_keep_token(raw)
+    Ok(Some(val))
+}
+
+fn extract_opt_trim_mode<'a>(
+    args: Option<&'a Value>,
+    req: &'a EditFeatureArgs,
+    field: &str,
+    expected: &str,
+) -> Result<Option<&'a str>, DomainError> {
+    if let Some(val) = args
+        .and_then(|v| v.get("trimMode"))
+        .filter(|v| !v.is_null())
+    {
+        let err = || wire_err(field, format!("string trimMode ({expected}), got {val}"));
+        return val.as_str().map(Some).ok_or_else(err);
+    }
+    let first = req.scalars.as_deref().and_then(|s| s.first());
+    Ok(first.map(|s| s.value.trim()))
 }
 
 fn parse_trim_keep_token(raw: &str) -> Result<TrimKeepRegion, DomainError> {
@@ -129,16 +155,10 @@ fn parse_trim_keep_index(token: &str) -> Result<TrimKeepRegion, DomainError> {
     }
 }
 
-fn parse_trim_side_edit(req: &EditFeatureArgs) -> Result<SurfaceTrimSide, DomainError> {
-    let raw = req
-        .scalars
-        .as_deref()
-        .and_then(|s| s.first())
-        .map(|s| s.value.trim())
-        .ok_or_else(|| wire_err("trim.removeSide", "positive|negative or 0|1"))?;
-    match raw.to_ascii_lowercase().as_str() {
-        "positive" => Ok(SurfaceTrimSide::Positive),
-        "negative" => Ok(SurfaceTrimSide::Negative),
+fn parse_trim_side_token(raw: &str) -> Result<SurfaceTrimSide, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "positive" | "keepinside" | "inside" => Ok(SurfaceTrimSide::Positive),
+        "negative" | "keepoutside" | "outside" => Ok(SurfaceTrimSide::Negative),
         token => parse_trim_side_index(token),
     }
 }
@@ -157,25 +177,64 @@ fn parse_trim_side_index(token: &str) -> Result<SurfaceTrimSide, DomainError> {
     }
 }
 
+fn opt_trim_target(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
+    args.and_then(|v| json_selector_str(v, "target").transpose())
+        .transpose()
+}
+
 fn edit_trim_surfacing(
     s: &crate::feature::surfacing_feature::SurfacingFeatureDefinition,
-    new_keep: TrimKeepRegion,
+    args: Option<&Value>,
+    req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if let Some(sel) = opt_trim_target(args)? {
+        let msg = format!("target edit requires native SurfaceTrim, got {sel:?}");
+        return Err(wire_err("trim.target", msg));
+    }
+    let exp = "keepInside|keepOutside|divide or 0..=2";
+    let raw = extract_opt_trim_mode(args, req, "trim.trimMode", exp)?
+        .ok_or_else(|| wire_err("trim.trimMode", exp))?;
     let mut op = s.operation().clone();
     if let SurfacingOperation::TrimSurface { keep, .. } = &mut op {
-        *keep = new_keep;
+        *keep = parse_trim_keep_token(raw)?;
     }
     rebuild_surfacing(s, op, "trim.edit")
 }
 
+fn apply_native_trim_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut crate::feature::surface_trim::SurfaceTrimRecipe,
+    target: Option<&str>,
+    mode: Option<&str>,
+) -> Result<(), DomainError> {
+    if let Some(sel) = target {
+        recipe.target_body = resolve_body_selector(&eval.evaluate(doc)?, sel, "target")?;
+    }
+    if let Some(raw) = mode {
+        recipe.remove_side = parse_trim_side_token(raw)?;
+    }
+    Ok(())
+}
+
 fn edit_native_trim(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     t: &SurfaceTrimDefinition,
-    side: SurfaceTrimSide,
+    args: Option<&Value>,
+    req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let target = opt_trim_target(args)?;
+    let mode = extract_opt_trim_mode(args, req, "trim.removeSide", "positive|negative or 0|1")?;
+    if target.is_none() && mode.is_none() {
+        let msg = "trimMode, target, or removeSide scalar";
+        return Err(wire_err("trim.edit", msg));
+    }
     let mut recipe = t.recipe();
-    recipe.remove_side = side;
-    let def = SurfaceTrimDefinition::from_recipe(recipe).map_err(|e| wire_err("trim.edit", e))?;
-    Ok(PartFeatureDefinition::SurfaceTrim(Box::new(def)))
+    apply_native_trim_patch(doc, eval, &mut recipe, target, mode)?;
+    SurfaceTrimDefinition::from_recipe(recipe)
+        .map(|d| PartFeatureDefinition::SurfaceTrim(Box::new(d)))
+        .map_err(|e| wire_err("trim.edit", e))
 }
 
 pub(super) fn extend_scalars(

@@ -30,17 +30,23 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(inventory.changes(before, inventory.collect_features(root))['removed'],
                              ['features/sketch/first.feature'])
 
-    def test_ignores_wip_advanced_surfacing_area(self):
+    def test_includes_advanced_surfacing_area(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            kept = root / 'features' / 'sketch' / 'line' / 'line.feature'
-            ignored = root / 'features' / 'advanced-surfacing' / 'loft' / 'loft.feature'
-            kept.parent.mkdir(parents=True)
-            ignored.parent.mkdir(parents=True)
-            kept.write_text('Feature: line\n  Scenario: draw\n', encoding='utf-8')
-            ignored.write_text('Feature: wip\n  Scenario: draft\n', encoding='utf-8')
+            sketch = root / 'features' / 'sketch' / 'line' / 'line.feature'
+            surfacing = root / 'features' / 'advanced-surfacing' / 'loft' / 'loft.feature'
+            sketch.parent.mkdir(parents=True)
+            surfacing.parent.mkdir(parents=True)
+            sketch.write_text('Feature: line\n  Scenario: draw\n', encoding='utf-8')
+            surfacing.write_text('Feature: loft\n  Scenario: create\n', encoding='utf-8')
             collected = inventory.collect_features(root)
-            self.assertEqual(list(collected), ['features/sketch/line/line.feature'])
+            self.assertEqual(
+                list(collected),
+                [
+                    'features/advanced-surfacing/loft/loft.feature',
+                    'features/sketch/line/line.feature',
+                ],
+            )
 
     def test_rejects_missing_source_and_wrong_baseline_root(self):
         with tempfile.TemporaryDirectory() as directory:

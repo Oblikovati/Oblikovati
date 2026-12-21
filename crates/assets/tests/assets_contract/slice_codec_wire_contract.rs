@@ -38,6 +38,7 @@ fn asset_command_slices_register_and_execute_wire_and_tool_contracts() {
         has_active_document: true,
         active_environment: BASE_ENVIRONMENT,
         has_selection: false,
+        ..CatalogState::default()
     });
     assert!(
         catalog
@@ -61,6 +62,7 @@ fn asset_command_slices_register_and_execute_wire_and_tool_contracts() {
         has_active_document: true,
         active_environment: BASE_ENVIRONMENT,
         has_selection: true,
+        ..CatalogState::default()
     });
     for id in [
         "Tools.AssignAppearance",

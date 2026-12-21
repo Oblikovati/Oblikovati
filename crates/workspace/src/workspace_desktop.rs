@@ -14,12 +14,12 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use helpers::{
-    assembly_browser_items, collect_part_browser_items, collect_part_face_meshes,
-    display_mesh_options, drawing_browser_items, parse_project_bytes, wrap_assembly_triangles,
+    collect_part_browser_items, collect_part_face_meshes, collect_part_sketch3d_polylines,
+    display_mesh_options, non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
-    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs},
+    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
 };
 use oblikovati_command_core::{
     BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
@@ -51,6 +51,12 @@ pub struct WorkspaceBrowserItem {
     pub health_summary: String,
 }
 
+type DisplaySnapshotPayload = (
+    Vec<WorkspaceFaceMesh>,
+    Vec<Vec<[f64; 3]>>,
+    Vec<WorkspaceBrowserItem>,
+);
+
 /// Plain display and Model Browser snapshot for the active document (zero Martensite handles).
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkspaceDisplaySnapshot {
@@ -59,6 +65,7 @@ pub struct WorkspaceDisplaySnapshot {
     pub title: String,
     pub generation: u64,
     pub faces: Vec<WorkspaceFaceMesh>,
+    pub sketch3d_polylines: Vec<Vec<[f64; 3]>>,
     pub browser_features: Vec<WorkspaceBrowserItem>,
     pub camera: CameraState,
     pub display_mode: DisplayModeEnum,
@@ -235,6 +242,47 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.project = project;
         Ok(())
     }
+
+    /// Create or activate `state_name` on the active Part document and optionally suppress its latest feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.apply_model_state_table("Primary", false);
+    /// ```
+    pub fn apply_model_state_table(
+        &mut self,
+        state_name: &str,
+        suppress_selected: bool,
+    ) -> Result<u64, WorkspaceError> {
+        let doc_id = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!(
+                "model state {state_name:?} (no active document): expected an open Part document"
+            ))
+        })?;
+        let (member_id, _) = self.edit_part(doc_id, "Model State Table", |doc| {
+            mutate_part_model_state(doc, state_name, suppress_selected)
+        })?;
+        Ok(member_id)
+    }
+}
+
+fn mutate_part_model_state(
+    doc: &mut oblikovati_part::PartDocument,
+    state_name: &str,
+    suppress_selected: bool,
+) -> Result<u64, oblikovati_foundation::DomainError> {
+    let target = state_name.trim();
+    let name = if target.is_empty() { "Primary" } else { target };
+    let member_id = match doc.model_states().list().iter().find(|m| m.name == name) {
+        Some(existing) => existing.id,
+        None => doc.add_model_state(name)?,
+    };
+    doc.set_active_model_state(member_id)?;
+    if let Some(last_id) = doc.features().features().last().map(|f| f.id()) {
+        doc.set_suppressed(last_id, suppress_selected)?;
+    }
+    Ok(member_id)
 }
 
 impl WorkspaceState {
@@ -259,43 +307,77 @@ impl WorkspaceState {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
-        if let ToolLaunchMode::Edit { target_id } = mode
-            && let Some(active_id) = self.active_document
-            && self
-                .documents
-                .get(&active_id)
-                .is_some_and(|doc| doc.kind() == DocumentKind::Part)
-            && let Ok(tool) = self.edit_feature_tool(active_id, target_id)
-        {
+        if let Some(tool) = self.try_edit_active_part(mode) {
             return Ok(tool);
         }
-        let resolved_id = self
-            .catalog()
-            .resolve_id_or_alias(command_id)
-            .map(|desc| desc.id.clone())
-            .unwrap_or_else(|| command_id.to_owned());
-        start_slice_tool(&resolved_id, mode).ok_or_else(|| {
+        let resolved_id =
+            crate::workspace_sketch3d_commit::resolve_enabled_command_id(self, command_id)?;
+        start_slice_tool(&resolved_id, mode, self.active_part_parameters()).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })
+    }
+
+    fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {
+        let ToolLaunchMode::Edit { target_id } = mode else {
+            return None;
+        };
+        let active_id = self.session_scalars.active_document?;
+        if !self
+            .documents
+            .get(&active_id)
+            .is_some_and(|doc| doc.kind() == DocumentKind::Part)
+        {
+            return None;
+        }
+        self.edit_feature_tool(active_id, target_id).ok()
+    }
+
+    pub(crate) fn refresh_part_tool_factories(&mut self) {
+        if self.repl.active_tool().is_none() {
+            let params = self.active_part_parameters().unwrap_or_else(|| {
+                oblikovati_parameters::ParameterSheet::new(
+                    oblikovati_foundation::UnitsOfMeasure::default(),
+                )
+            });
+            PartFeatureSlice::register_tool_factories_with_parameters(&mut self.repl, move || {
+                params.clone()
+            });
+        }
+    }
+
+    pub(crate) fn submit_repl(&mut self, args: &SubmitCommandLineArgs) -> CommandLineResult {
+        if self.repl.active_tool().is_none() {
+            self.refresh_part_tool_factories();
+        }
+        self.repl.submit(args)
+    }
+
+    fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {
+        self.session_scalars
+            .active_document
+            .and_then(|id| self.documents.get(&id))
+            .and_then(OpenDocument::as_part)
+            .map(|part| part.document().parameters().clone())
     }
 
     pub(crate) fn active_display_snapshot(
         &mut self,
     ) -> Result<Option<WorkspaceDisplaySnapshot>, WorkspaceError> {
-        let Some(id) = self.active_document else {
+        let Some(id) = self.session_scalars.active_document else {
             return Ok(None);
         };
         let (kind, title, generation) = {
             let doc = self.require_document(id)?;
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
-        let (faces, browser_features) = self.display_data_for_kind(id, kind)?;
+        let (faces, sketch3d_polylines, browser_features) = self.display_data_for_kind(id, kind)?;
         Ok(Some(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
             generation,
             faces,
+            sketch3d_polylines,
             browser_features,
             camera: self.camera().clone(),
             display_mode: self.display_mode(),
@@ -306,12 +388,13 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
         kind: DocumentKind,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         match kind {
             DocumentKind::Part => self.part_display_data(id),
             DocumentKind::Assembly => self.assembly_display_data(id),
             DocumentKind::Drawing | DocumentKind::Presentation => {
-                Ok((Vec::new(), self.non_part_browser_items(id)))
+                let items = non_part_browser_items(self.documents.get(&id));
+                Ok((Vec::new(), Vec::new(), items))
             }
         }
     }
@@ -319,7 +402,7 @@ impl WorkspaceState {
     fn part_display_data(
         &mut self,
         id: DocumentId,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
         let part = self
             .require_document(id)?
@@ -329,20 +412,21 @@ impl WorkspaceState {
             })?
             .document();
         let faces = collect_part_face_meshes(&evaluated)?;
+        let polylines = collect_part_sketch3d_polylines(part);
         let browser = collect_part_browser_items(part, &evaluated);
-        Ok((faces, browser))
+        Ok((faces, polylines, browser))
     }
 
     fn assembly_display_data(
         &mut self,
         id: DocumentId,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         self.ensure_linked_parts_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
         let triangles = evaluated.world_display_triangles(display_mesh_options())?;
         let faces = wrap_assembly_triangles(triangles);
-        let browser = self.non_part_browser_items(id);
-        Ok((faces, browser))
+        let browser = non_part_browser_items(self.documents.get(&id));
+        Ok((faces, Vec::new(), browser))
     }
 
     fn ensure_linked_parts_evaluated(
@@ -407,13 +491,5 @@ impl WorkspaceState {
             .filter(|e| e.consumer == consumer)
             .map(|e| e.source)
             .collect()
-    }
-
-    fn non_part_browser_items(&self, id: DocumentId) -> Vec<WorkspaceBrowserItem> {
-        match self.documents.get(&id) {
-            Some(OpenDocument::Assembly(session)) => assembly_browser_items(session.document()),
-            Some(OpenDocument::Drawing(session)) => drawing_browser_items(session.document()),
-            _ => Vec::new(),
-        }
     }
 }

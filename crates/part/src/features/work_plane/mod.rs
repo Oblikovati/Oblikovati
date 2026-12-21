@@ -2,12 +2,16 @@
 //! Vertical `FeatureSlice` specifications for `WorkPlane.Offset` and all 6 datum plane constructors.
 
 pub(crate) mod wire;
+pub(crate) mod wire_edit;
 
 use crate::{
     feature::part::PartFeatureDefinition,
-    features::spec::{
-        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-        expr_val, panel_map, sel_val,
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::dto::{format_axis_ref, format_plane_ref, format_point_ref},
     },
 };
 use oblikovati_api::{
@@ -17,7 +21,7 @@ use oblikovati_api::{
         METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -401,8 +405,9 @@ fn hydrate_offset(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initi
     };
     let d = distance.resolve(params).unwrap_or(1.0);
     panel_map([
-        ("base_plane", sel_val(vec![format!("{base:?}")])),
+        ("base_plane", sel_val(vec![format_plane_ref(base)])),
         ("distance", expr_val(d, "cm")),
+        ("direction", PanelValue::Choice("Positive".into())),
     ])
 }
 
@@ -411,8 +416,9 @@ fn hydrate_parallel(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
         return InitialPanelValues::new();
     };
     panel_map([
-        ("base_plane", sel_val(vec![format!("{:?}", d.base)])),
-        ("point", sel_val(vec![format!("{:?}", d.point)])),
+        ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
+        ("point", sel_val(vec![format_point_ref(d.point)])),
+        ("orientation", PanelValue::Choice("Parallel".into())),
     ])
 }
 
@@ -423,10 +429,11 @@ fn hydrate_three_points(
     let PartFeatureDefinition::ThroughThreePoints(pts) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([(
-        "points",
-        sel_val(pts.iter().map(|p| format!("{p:?}")).collect()),
-    )])
+    let tokens = pts.iter().copied().map(format_point_ref).collect();
+    panel_map([
+        ("points", sel_val(tokens)),
+        ("normal", PanelValue::Choice("RightHanded".into())),
+    ])
 }
 
 fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -435,8 +442,9 @@ fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> 
         return InitialPanelValues::new();
     };
     panel_map([
-        ("axis", sel_val(vec![format!("{:?}", d.line)])),
-        ("point", sel_val(vec![format!("{:?}", d.point)])),
+        ("axis", sel_val(vec![format_axis_ref(d.line)])),
+        ("point", sel_val(vec![format_point_ref(d.point)])),
+        ("normal", PanelValue::Choice("Default".into())),
     ])
 }
 
@@ -446,9 +454,10 @@ fn hydrate_angle_axis(def: &PartFeatureDefinition, params: &ParameterSheet) -> I
     };
     let deg = d.angle.resolve(params).unwrap_or(0.0).to_degrees();
     panel_map([
-        ("axis", sel_val(vec![format!("{:?}", d.line)])),
-        ("base_plane", sel_val(vec![format!("{:?}", d.base)])),
+        ("axis", sel_val(vec![format_axis_ref(d.line)])),
+        ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
         ("angle", expr_val(deg, "deg")),
+        ("direction", PanelValue::Choice("CounterClockwise".into())),
     ])
 }
 
@@ -456,8 +465,9 @@ fn hydrate_two_axes(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
     let PartFeatureDefinition::ThroughTwoAxes(axes) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([(
-        "axes",
-        sel_val(axes.iter().map(|a| format!("{a:?}")).collect()),
-    )])
+    let tokens = axes.iter().copied().map(format_axis_ref).collect();
+    panel_map([
+        ("axes", sel_val(tokens)),
+        ("normal", PanelValue::Choice("RightHanded".into())),
+    ])
 }

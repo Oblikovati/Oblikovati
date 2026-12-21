@@ -7,7 +7,8 @@ use super::{
     edits_ext::hydrate_single_scalar,
     edits_modify::{
         align_edit, align_scalars, extend_edit, extend_scalars, fair_edit, fair_scalars,
-        fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, trim_edit, trim_scalars,
+        fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, stitch_edit, stitch_scalars,
+        trim_edit, trim_scalars,
     },
     surfacing_slice_spec,
 };
@@ -177,7 +178,17 @@ fn hydrate_fillet(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPan
 }
 
 fn hydrate_trim(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("target", "modeIndex", "", trim_scalars(def, p))
+    let val = trim_scalars(def, p).first().map_or(0.0, |s| s.value);
+    let mode = match val.round() as i64 {
+        1 => "KeepOutside",
+        2 => "Divide",
+        _ => "KeepInside",
+    };
+    panel_map([
+        ("target", sel_val(vec!["target:0".into()])),
+        ("modeIndex", expr_val(val, "")),
+        ("trimMode", PanelValue::Choice(mode.into())),
+    ])
 }
 
 fn hydrate_extend(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
@@ -320,4 +331,73 @@ pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fair,
     scalars: fair_scalars,
     apply_edit: fair_edit,
+});
+
+const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "stitch_settings",
+    title: "Stitch",
+    collapsed: false,
+    fields: &[
+        FieldBlueprint::Selector {
+            id: "surfaces",
+            label: "Surfaces",
+            kind: SelectorKind::Body,
+            min_count: 2,
+            max_count: None,
+        },
+        FieldBlueprint::Quantity {
+            id: "tolerance",
+            label: "Tolerance",
+            dimension: Dimension::Length,
+            default_expr: "0.01 cm",
+        },
+        FieldBlueprint::Toggle {
+            id: "maintainAsSurface",
+            label: "Maintain as Surface",
+            default_checked: true,
+        },
+    ],
+}];
+
+fn stitch_surface_tokens(s: &crate::feature::stitch::StitchDefinition) -> Vec<String> {
+    let sources = s.surface_sources();
+    s.surfaces()
+        .iter()
+        .enumerate()
+        .map(|(i, raw)| crate::features::wire_helpers::dto::body_selector_token(sources, i, raw))
+        .collect()
+}
+
+fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+    let val = stitch_scalars(def, p).first().map_or(0.01, |s| s.value);
+    let (keys, maintain) = match def {
+        PartFeatureDefinition::Stitch(s) => (stitch_surface_tokens(s), s.maintain_as_surface()),
+        _ => (Vec::new(), true),
+    };
+    panel_map([
+        ("surfaces", sel_val(keys)),
+        ("tolerance", expr_val(val, "cm")),
+        ("maintainAsSurface", PanelValue::Toggle(maintain)),
+    ])
+}
+
+pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
+    command_id: "Surface.Stitch",
+    label: "Stitch Surface",
+    tab: "Surface",
+    category: "Surface",
+    alias: "SURFSTITCH",
+    primary_word: "SURFSTITCH",
+    aliases: &["STITCH"],
+    syntax: "SURFSTITCH (surfaces)",
+    prompt: "Select adjacent surface bodies to stitch",
+    options: &["MaintainAsSurface"],
+    button_style: LARGE_ICON_BUTTON,
+    min_picks: 2,
+    sections: STITCH_SECTIONS,
+    primary_quantity_id: Some("tolerance"),
+    require_positive_primary: true,
+    hydrate_edit: hydrate_stitch,
+    scalars: stitch_scalars,
+    apply_edit: stitch_edit,
 });

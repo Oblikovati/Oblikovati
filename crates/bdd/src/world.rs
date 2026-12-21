@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Decomposed Cucumber `BddWorld` replacing the monolithic 50+ field `ApplicationWorld`.
 
+pub use crate::world_state::{
+    AssemblyBddState, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
+};
 use crate::{
     driver::{AppProcess, LaunchMode, WireCaller},
-    input::{InputChannelProvenance, InputProvenanceLedger, OsWindowInfo},
+    input::{InputChannelProvenance, InputProvenanceLedger},
 };
 use oblikovati_api::client::Client;
 use std::{
@@ -11,72 +14,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Shell & OS window state tracked across black-box application lifecycle steps.
-#[derive(Clone, Debug, Default)]
-pub struct ShellBddState {
-    pub active_document_id: Option<u64>,
-    pub active_document_name: Option<String>,
-    pub open_documents: Vec<(String, u64)>,
-    pub last_search_hits: Vec<String>,
-    pub last_capture_path: Option<PathBuf>,
-    pub os_window: Option<OsWindowInfo>,
-    pub accessibility_bus_available: bool,
-    pub body_properties_requested: bool,
-    pub body_properties_open: bool,
-    pub isolated_profile: bool,
-}
-
-/// 2D and 3D sketch authoring state tracked across sketch BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct SketchBddState {
-    pub active_sketch_index: Option<i64>,
-    pub entity_count: usize,
-    pub last_dof: Option<i64>,
-    pub active_sketch3d_id: Option<i64>,
-    pub dof_indicators_visible: bool,
-}
-
-/// Solid-modeling / part feature state tracked across solid-model BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct PartBddState {
-    pub last_feature_id: Option<i64>,
-    pub last_volume_cm3: Option<f64>,
-    pub last_area_cm2: Option<f64>,
-    pub last_face_count: Option<i64>,
-    pub verified_planar_faces: usize,
-    pub reference_key_count: usize,
-}
-
-/// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct AssemblyBddState {
-    pub occurrence_names: Vec<String>,
-    pub grounded_occurrences: Vec<String>,
-    pub relationship_names: Vec<String>,
-    pub selected_occurrence: Option<String>,
-    pub active_dialog: Option<String>,
-    pub last_error: Option<String>,
-    /// Occurrence id and placement matrix captured before an action that must not move them.
-    pub recorded_placements: Vec<(u64, [f64; 16])>,
-}
-
-/// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct DrawingBddState {
-    pub sheet_names: Vec<String>,
-    pub active_sheet: Option<String>,
-    pub view_names: Vec<String>,
-    pub dimension_names: Vec<String>,
-    pub annotation_names: Vec<String>,
-    pub selected_view: Option<String>,
-    pub selected_entity: Option<String>,
-    pub model_reference: Option<String>,
-}
-
 /// Strictly black-box Cucumber world decomposed by bounded context.
 #[derive(cucumber::World)]
 #[world(init = Self::new)]
 pub struct BddWorld {
+    pub area: Option<crate::BddArea>,
     pub process: Option<AppProcess>,
     pub checkout_root: PathBuf,
     pub scratch_dir: Option<tempfile::TempDir>,
@@ -114,6 +56,7 @@ impl BddWorld {
         let checkout_root = crate::snapshot::resolve_verified_root()
             .unwrap_or_else(|e| panic!("pinned MCAD-Scenarios snapshot: {e}"));
         Self {
+            area: crate::cucumber_runner::current_active_bdd_area(),
             process: None,
             checkout_root,
             scratch_dir: None,
@@ -126,14 +69,20 @@ impl BddWorld {
         }
     }
 
-    /// Require the next `launch_app` call to spawn a fresh process with a new `OBK_CONFIG_DIR`
-    /// rather than reusing a pooled window. The process is shut down on teardown instead of being
-    /// returned to the pool.
-    ///
+    /// Return whether the active scenario belongs to 3D Sketch (`BddArea::Sketch3d`).
+    /// # Example
+    /// ```no_run
+    /// let _ = oblikovati_bdd::BddWorld::new().is_sketch3d();
+    /// ```
+    pub fn is_sketch3d(&self) -> bool {
+        self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
+    }
+
+    /// Require the next `launch_app` call to spawn an isolated `OBK_CONFIG_DIR` process and shut it
+    /// down on teardown instead of returning it to the pool.
     /// # Example
     /// ```
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
+    /// let mut world = oblikovati_bdd::BddWorld::new();
     /// world.require_fresh_profile();
     /// assert!(world.shell.isolated_profile);
     /// ```
@@ -143,12 +92,9 @@ impl BddWorld {
     }
 
     /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
-    ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
-    /// world.launch_app(&[]).unwrap();
+    /// oblikovati_bdd::BddWorld::new().launch_app(&[]).unwrap();
     /// ```
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
@@ -167,7 +113,11 @@ impl BddWorld {
         Ok(())
     }
 
-    fn attach_os_window(&mut self, mode: LaunchMode, proc: &AppProcess) -> Result<(), String> {
+    pub(crate) fn attach_os_window(
+        &mut self,
+        mode: LaunchMode,
+        proc: &AppProcess,
+    ) -> Result<(), String> {
         #[cfg(target_os = "linux")]
         if mode == LaunchMode::LiveWindowTcp {
             self.shell.os_window = Some(proc.wait_for_os_window(150)?);
@@ -272,7 +222,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::Click,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
@@ -304,7 +256,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::RightClick,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
@@ -334,7 +288,9 @@ impl BddWorld {
     /// ```
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
-        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)
+        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.
@@ -383,7 +339,7 @@ impl BddWorld {
         }
     }
 
-    fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
+    pub(crate) fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
         if self.scratch_dir.is_none() {
             let created =
                 tempfile::tempdir().map_err(|e| format!("create scenario scratch dir: {e}"))?;
@@ -437,17 +393,20 @@ fn stage_cad_fixture_tree(
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }
-    let Some(first_dir) = (rel.components().count() >= 2)
-        .then(|| rel.components().next())
-        .flatten()
-    else {
+    let Some(first_dir) = first_subdir_component(rel) else {
         return Ok(None);
     };
     ensure_copied_dir(&fixtures_cad.join(first_dir), &cad_dst.join(first_dir))?;
     Ok(Some(cad_dst.join(rel)))
 }
 
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+fn first_subdir_component(rel: &Path) -> Option<std::path::Component<'_>> {
+    (rel.components().count() >= 2)
+        .then(|| rel.components().next())
+        .flatten()
+}
+
+pub(crate) fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| format!("create dir {}: {e}", dst.display()))?;
     let entries = std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))?;
     for entry in entries {

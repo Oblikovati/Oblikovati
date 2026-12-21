@@ -18,6 +18,7 @@ use oblikovati_api::{
         SetCommandStateArgs,
     },
 };
+use oblikovati_foundation::DocumentKind;
 use std::{collections::BTreeMap, error::Error, fmt};
 
 /// Maximum accepted size in bytes for add-in inline SVG markup (Oblikovati#671).
@@ -38,16 +39,27 @@ pub enum CommandAvailability {
     #[default]
     Always,
     RequiresActiveDocument,
+    RequiresPartDocument,
     RequiresEnvironment(Environment),
     RequiresSelection,
 }
 
 impl CommandAvailability {
     /// Evaluate whether this availability rule is satisfied by `state`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CatalogState, CommandAvailability};
+    /// assert!(CommandAvailability::RequiresPartDocument.is_satisfied(&CatalogState::default()));
+    /// ```
     pub const fn is_satisfied(self, state: &CatalogState) -> bool {
         match self {
             Self::Always => true,
             Self::RequiresActiveDocument => state.has_active_document,
+            Self::RequiresPartDocument => {
+                state.has_active_document
+                    && matches!(state.active_document_kind, Some(DocumentKind::Part))
+            }
             Self::RequiresEnvironment(env) => {
                 state.has_active_document && state.active_environment.0 == env.0
             }
@@ -60,6 +72,7 @@ impl CommandAvailability {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CatalogState {
     pub has_active_document: bool,
+    pub active_document_kind: Option<DocumentKind>,
     pub active_environment: Environment,
     pub has_selection: bool,
 }
@@ -68,6 +81,7 @@ impl Default for CatalogState {
     fn default() -> Self {
         Self {
             has_active_document: true,
+            active_document_kind: Some(DocumentKind::Part),
             active_environment: BASE_ENVIRONMENT,
             has_selection: false,
         }

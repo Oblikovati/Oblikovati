@@ -2,6 +2,7 @@
 //! Verify viewport diagnostic shading, mesh debug toggles, spatial point picking,
 //! datum overlays, and offscreen native-title refusals (#4308).
 use super::*;
+use crate::DiagnosticShaderMode;
 use crate::{
     ViewportDatumAxis, ViewportDiagnosticShader, ViewportNavigation, ViewportSpatialPreview,
     ViewportTriangle, ViewportWindowAction,
@@ -9,7 +10,6 @@ use crate::{
 use oblikovati_api::types::Rgba;
 use oblikovati_model::sketch::SketchEntityId;
 use oblikovati_model::spatial_sketch::SpatialSketchPoint;
-use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode;
 
 fn sample_scene(face_index: Option<usize>) -> ViewportScene {
     ViewportScene {

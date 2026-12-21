@@ -2843,34 +2843,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-bdd-legacy"
-version = "0.1.0"
-dependencies = [
- "cucumber",
- "futures",
- "imgui",
- "oblikovati-api",
- "oblikovati-automation",
- "oblikovati-drawing",
- "oblikovati-gui",
- "oblikovati-head",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-session",
- "oblikovati-solve",
- "oblikovati-viewport",
- "png 0.17.16",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "x11-dl",
- "x11rb",
- "xml",
-]
-
-[[package]]
 name = "oblikovati-build"
 version = "0.1.0"
 dependencies = [
@@ -3014,6 +2986,7 @@ dependencies = [
  "png 0.17.16",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "sha2 0.10.9",
  "tempfile",
 ]
@@ -3267,6 +3240,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "oblikovati-api",
+ "oblikovati-foundation",
  "oblikovati-martensite",
  "oblikovati-model",
  "oblikovati-solve",

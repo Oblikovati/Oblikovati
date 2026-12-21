@@ -29,6 +29,7 @@ pub(crate) fn draw_project_to_surface_dialog(
         .opened(&mut open)
         .flags(flags)
         .build(|| {
+            crate::accessibility::record_dialog(ui, PROJECT_TO_SURFACE_WINDOW);
             draw_selector_button(
                 ui,
                 "Faces##pts-faces",

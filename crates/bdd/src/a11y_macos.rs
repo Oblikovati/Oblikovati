@@ -68,6 +68,16 @@ static NSString *copy_ax_name(AXUIElementRef el, NSString *role) {
     return name;
 }
 
+static BOOL copy_ax_checked(AXUIElementRef el, NSString *role) {
+    if ([role isEqualToString:@"AXCheckBox"] || [role isEqualToString:@"AXRadioButton"]) {
+        id val = copy_ax_attr(el, kAXValueAttribute);
+        if ([val isKindOfClass:[NSNumber class]] && [val integerValue] == 1) return YES;
+        if ([val isKindOfClass:[NSString class]] && [(NSString *)val isEqualToString:@"1"]) return YES;
+    }
+    id sel = copy_ax_attr(el, kAXSelectedAttribute);
+    return [sel respondsToSelector:@selector(boolValue)] ? [sel boolValue] : NO;
+}
+
 static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
     if (el == NULL || depth > 12) return;
     NSString *role = copy_ax_role(el);
@@ -78,13 +88,13 @@ static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
         @"name": name ?: @"",
         @"role": role ?: @"",
         @"bounds": copy_ax_bounds(el),
-        @"enabled": @(enabled)
+        @"enabled": @(enabled),
+        @"checked": @(copy_ax_checked(el, role))
     }];
     id kids = copy_ax_attr(el, kAXChildrenAttribute);
-    if ([kids isKindOfClass:[NSArray class]]) {
-        for (id child in (NSArray *)kids) {
-            walk_ax((__bridge AXUIElementRef)child, depth + 1, out);
-        }
+    if (![kids isKindOfClass:[NSArray class]]) return;
+    for (id child in (NSArray *)kids) {
+        walk_ax((__bridge AXUIElementRef)child, depth + 1, out);
     }
 }
 

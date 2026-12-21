@@ -46,29 +46,29 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
+        id: "spacing1",
+        label: "Direction 1 Spacing",
+        dimension: Dimension::Length,
+        default_expr: "10 mm",
+    },
+    FieldBlueprint::PositiveQuantity {
         id: "count1",
         label: "Direction 1 Count",
         dimension: Dimension::Unitless,
         default_expr: "2",
     },
     FieldBlueprint::Quantity {
-        id: "spacing1",
-        label: "Direction 1 Spacing",
-        dimension: Dimension::Length,
-        default_expr: "10 mm",
-    },
-    FieldBlueprint::Quantity {
-        id: "count2",
-        label: "Direction 2 Count",
-        dimension: Dimension::Unitless,
-        default_expr: "1",
-    },
-    FieldBlueprint::Quantity {
         id: "spacing2",
         label: "Direction 2 Spacing",
         dimension: Dimension::Length,
         default_expr: "10 mm",
+    },
+    FieldBlueprint::PositiveQuantity {
+        id: "count2",
+        label: "Direction 2 Count",
+        dimension: Dimension::Unitless,
+        default_expr: "1",
     },
     FieldBlueprint::Choice {
         id: "spacing_mode",
@@ -150,6 +150,8 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
     vec![
         scalar(0, "Spacing", "cm", crate::vec3::norm(r.steps[0])),
         scalar_int(1, "Count", r.counts[0] as f64),
+        scalar(2, "Spacing 2", "cm", crate::vec3::norm(r.steps[1])),
+        scalar_int(3, "Count 2", r.counts[1] as f64),
     ]
 }
 
@@ -173,27 +175,49 @@ fn apply_rect_scalars(
     recipe: &mut RectangularPatternRecipe,
     req: &EditFeatureArgs,
 ) -> Result<(), DomainError> {
-    let (step, count) = (scalar_f64_at(req, 0), scalar_f64_at(req, 1));
-    if step.is_none() && count.is_none() {
-        return Err(wire_err("edit rectPattern", "scalar 0 or 1"));
+    let s = [0, 1, 2, 3].map(|i| scalar_f64_at(req, i));
+    if s.iter().all(Option::is_none) {
+        return Err(wire_err(
+            format!("edit rectPattern scalars {:?}", req.scalars),
+            "at least one finite scalar at index 0, 1, 2, or 3",
+        ));
     }
-    if let Some(new_step) = step {
-        recipe.steps[0] = scale_along_direction(recipe.steps[0], new_step);
-    }
-    if let Some(cnt) = count {
-        recipe.counts[0] = cnt.round().max(1.0) as u32;
+    let fallbacks = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    for axis in 0..2 {
+        apply_rect_axis(recipe, axis, s[axis * 2], s[axis * 2 + 1], fallbacks[axis])?;
     }
     Ok(())
 }
 
-fn scale_along_direction(current: [f64; 3], magnitude: f64) -> [f64; 3] {
-    let len = crate::vec3::norm(current);
-    if len > crate::tolerances::DIRECTION_TOL {
-        return [
-            current[0] / len * magnitude,
-            current[1] / len * magnitude,
-            current[2] / len * magnitude,
-        ];
+fn apply_rect_axis(
+    recipe: &mut RectangularPatternRecipe,
+    axis: usize,
+    spacing: Option<f64>,
+    count: Option<f64>,
+    fallback: [f64; 3],
+) -> Result<(), DomainError> {
+    if let Some(v) = count {
+        recipe.counts[axis] = v.round().max(1.0) as u32;
     }
-    [magnitude, 0.0, 0.0]
+    let Some(v) = spacing else {
+        return Ok(());
+    };
+    if recipe.counts[axis] > 1 && (!v.is_finite() || v <= 0.0) {
+        return Err(wire_err(
+            format!("edit rectPattern spacing{}={v}", axis + 1),
+            "finite positive spacing when count > 1",
+        ));
+    }
+    recipe.steps[axis] = scale_along_direction(recipe.steps[axis], v, fallback);
+    Ok(())
+}
+
+fn scale_along_direction(current: [f64; 3], magnitude: f64, fallback: [f64; 3]) -> [f64; 3] {
+    let len = crate::vec3::norm(current);
+    let dir = if len > crate::tolerances::DIRECTION_TOL {
+        [current[0] / len, current[1] / len, current[2] / len]
+    } else {
+        fallback
+    };
+    [dir[0] * magnitude, dir[1] * magnitude, dir[2] * magnitude]
 }

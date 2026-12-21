@@ -221,11 +221,10 @@ fn prepare_cov_report(root: &Path, tier: &str, index: usize) -> BuildResult<std:
 
 fn headless_excludes(workspace: &Metadata, display_crates: &[String]) -> Vec<String> {
     let mut excludes = display_crates.to_vec();
-    for bdd in ["oblikovati-bdd", "oblikovati-bdd-legacy"] {
-        let present = workspace.packages.iter().any(|p| p.name == bdd);
-        if present && !excludes.iter().any(|c| c == bdd) {
-            excludes.push(bdd.into());
-        }
+    let bdd = "oblikovati-bdd";
+    let present = workspace.packages.iter().any(|p| p.name == bdd);
+    if present && !excludes.iter().any(|c| c == bdd) {
+        excludes.push(bdd.into());
     }
     excludes
 }

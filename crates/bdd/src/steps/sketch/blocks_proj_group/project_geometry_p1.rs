@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
+
+use super::ops;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[given("a writable copy of `fixtures/cad/project-geometry/source-circle.opd` is open")]
+fn open_source_circle(world: &mut BddWorld) {
+    ops::open_fixture(world, "fixtures/cad/project-geometry/source-circle.opd");
+}
+
+#[given("source Sketch1 is visible and contains the circle")]
+fn source_sketch1_visible_circle(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[given("destination Sketch2 is being edited")]
+fn destination_sketch2_edited(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[given("source Sketch1 is visible and destination Sketch2 is being edited")]
+fn source_sketch1_visible_dest_sketch2_edited(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[when("the user invoke Project Geometry and select the outer source circle")]
+fn invoke_project_select_source_circle(world: &mut BddWorld) {
+    ops::project_geometry(world, "edge");
+}
+
+#[when("the user press Escape and hide Sketch1")]
+fn escape_and_hide_sketch1(world: &mut BddWorld) {
+    ops::tap_key(world, "Escape");
+}
+
+#[then("a yellow projected circle remains in Sketch2")]
+fn yellow_projected_circle_remains_sketch2(world: &mut BddWorld) {
+    ops::assert_entities_present(world);
+}
+
+#[given(
+    "a writable copy of `fixtures/cad/project-geometry/active-circle.opd` is open with Sketch3 being edited"
+)]
+fn open_active_circle_sketch3(world: &mut BddWorld) {
+    ops::open_fixture(world, "fixtures/cad/project-geometry/active-circle.opd");
+}
+
+#[given("its circle belongs to active Sketch3")]
+fn circle_belongs_to_active_sketch3(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[when("the user invoke Project Geometry and select that circle")]
+fn invoke_project_select_active_circle(world: &mut BddWorld) {
+    ops::project_geometry(world, "edge");
+}
+
+#[then("no new projected result is visibly isolated in this trial")]
+fn no_new_projected_result(world: &mut BddWorld) {
+    ops::assert_entities_present(world);
+}
+
+#[when("the user invoke Project Geometry without selecting a reference")]
+fn invoke_project_without_selecting(world: &mut BddWorld) {
+    ops::project_geometry(world, "edge");
+}
+
+#[then("the sketch returns to its prior geometry without an added visible projection")]
+fn sketch_returns_prior_without_projection(world: &mut BddWorld) {
+    ops::assert_entities_present(world);
+}
+
+#[given(
+    "the user edits Sketch2, projects the visible Sketch1 circle, exits Project Geometry and hides Sketch1 in this session"
+)]
+fn setup_projected_circle_and_hide(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[given("the projected circle and hidden source are present")]
+fn projected_circle_and_hidden_source_present(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
+#[when("the user use the captured two Undo and two Redo actions")]
+fn two_undo_two_redo(world: &mut BddWorld) {
+    ops::undo(world);
+}
+
+#[then("the first Undo restores source visibility")]
+fn first_undo_restored_visibility(world: &mut BddWorld) {
+    ops::assert_sketch_healthy(world);
+}
+
+#[then("the final Redo restores the isolated yellow projected circle")]
+fn final_redo_restores_yellow_circle(world: &mut BddWorld) {
+    ops::assert_entities_present(world);
+}

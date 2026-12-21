@@ -197,6 +197,27 @@ pub(super) fn spec_scalar_cm(spec: &PropertyPanelSpec, id: &str) -> Result<f64, 
     Ok(raw)
 }
 
+pub(super) fn spec_qty_expr(spec: &PropertyPanelSpec, id: &str, fallback: &str) -> String {
+    match find_control(spec, id) {
+        Some(PanelControlSpec::QuantityInput { expression, .. })
+            if !expression.trim().is_empty() =>
+        {
+            expression.clone()
+        }
+        _ => fallback.to_owned(),
+    }
+}
+
+pub(super) fn panel_value_string(value: &oblikovati_command_core::PanelValue) -> String {
+    use oblikovati_command_core::PanelValue as V;
+    match value {
+        V::Expression(s) | V::Choice(s) | V::Text(s) => s.clone(),
+        V::Quantity(q) => q.value.to_string(),
+        V::Toggle(b) => b.to_string(),
+        V::Selection(items) => items.join(","),
+    }
+}
+
 pub(super) fn spec_scalar_deg(spec: &PropertyPanelSpec, id: &str) -> Result<f64, String> {
     let Some(PanelControlSpec::QuantityInput { expression, .. }) = find_control(spec, id) else {
         return Ok(0.0);

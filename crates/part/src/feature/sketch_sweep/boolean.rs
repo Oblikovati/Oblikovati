@@ -16,6 +16,23 @@ pub struct SweepBooleanRecipe {
     key: Vec<u8>,
 }
 
+impl SketchSweepRecipe {
+    /// Compute the canonical schema version (`1..=8`) for this Sweep recipe.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepRecipe;
+    /// # fn version(recipe: &SketchSweepRecipe) -> u32 { recipe.canonical_version() }
+    /// ```
+    pub fn canonical_version(&self) -> u32 {
+        let base = match self.orientation {
+            SketchSweepOrientation::Fixed => FIXED_VERSION,
+            SketchSweepOrientation::FollowPath => follow_path_version(self.taper, self.twist),
+        };
+        target_version(self, base)
+    }
+}
+
 impl SketchSweepDefinition {
     /// Join this Sweep to a named body. Example: `sweep.with_join_target(body_key)?`.
     pub fn with_join_target(self, key: Vec<u8>) -> Result<Self, SketchSweepError> {
@@ -74,17 +91,12 @@ impl SketchSweepDefinition {
 
     /// Clear the named target. Example: `sweep.without_boolean_target()`.
     pub fn without_boolean_target(self) -> Self {
-        let base = match self.0.orientation {
-            SketchSweepOrientation::Fixed => FIXED_VERSION,
-            SketchSweepOrientation::FollowPath => follow_path_version(self.0.taper, self.0.twist),
-        };
         let mut recipe = SketchSweepRecipe {
-            version: base,
             join_target: None,
             boolean_target: None,
             ..self.0
         };
-        recipe.version = target_version(&recipe, base);
+        recipe.version = recipe.canonical_version();
         Self(recipe, None)
     }
 }

@@ -129,7 +129,12 @@ impl EvaluatedPart {
     }
 
     /// Read the evaluated datum `WorkAxisLine` for a `WorkAxis` feature.
-    pub(crate) fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn axis(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_axis(id); }
+    /// ```
+    pub fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
         self.evaluation
             .datum_evaluation()
             .axis(feature)
@@ -137,7 +142,12 @@ impl EvaluatedPart {
     }
 
     /// Read the evaluated 3D coordinates for a `WorkPoint` feature.
-    pub(crate) fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn pt(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_point(id); }
+    /// ```
+    pub fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
         self.evaluation
             .datum_evaluation()
             .point(feature)
@@ -193,6 +203,27 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("body_reference_key", e))?;
         body.physical_properties(&self.scope, self.document, key)
             .map_err(|e| eval_err("physical_properties", e))
+    }
+
+    /// Compose every solid body (excluding surface bodies) into one unit-density system:
+    /// summed volume and area, volume-weighted centroid, and parallel-axis inertia about the
+    /// combined centroid. Returns `None` when the part has no solid body.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    /// assert!(evaluated.combined_solid_properties().unwrap().is_none());
+    /// ```
+    pub fn combined_solid_properties(&self) -> Result<Option<AnalyticBodyProperties>, DomainError> {
+        let solids = self
+            .evaluation
+            .ordered_bodies()
+            .filter(|body| !body.is_surface());
+        crate::kernel::named_solid_part_properties(&self.scope, self.document, solids)
+            .map_err(|e| eval_err("combined_solid_properties", e))
     }
 
     /// Compute real OCCT analytic physical properties for solid body `index` (excluding surface bodies).

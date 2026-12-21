@@ -11,6 +11,7 @@ use crate::{
         thicken_offset, work_axis, work_plane, work_point,
     },
 };
+use oblikovati_api::wire::featureargs;
 
 pub(super) const fn solid_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
     if let Some(k) = sketch_solid_kind(def) {
@@ -209,6 +210,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &surfacing_slices::CONVERT_TO_BASE_SPEC,
     ),
     (PartFeatureKind::Mesh, &surfacing_slices::MESH_SPEC),
+    (PartFeatureKind::Stitch, &surfacing_slices::STITCH_SPEC),
 ];
 
 const _: () = {
@@ -222,4 +224,177 @@ const _: () = {
 /// Exhaustive compile-time dispatch covering 100% of `PartFeatureKind` variants (zero wildcards).
 pub(crate) const fn spec_for(kind: PartFeatureKind) -> &'static PartSliceSpec {
     ALL_SPECS[kind as usize].1
+}
+
+const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
+    (PartFeatureKind::Extrude, featureargs::KIND_EXTRUDE),
+    (PartFeatureKind::Revolve, featureargs::KIND_REVOLVE),
+    (PartFeatureKind::Sweep, featureargs::KIND_SWEEP),
+    (PartFeatureKind::Loft, featureargs::KIND_LOFT),
+    (PartFeatureKind::Fillet, featureargs::KIND_FILLET),
+    (PartFeatureKind::Chamfer, featureargs::KIND_CHAMFER),
+    (PartFeatureKind::Draft, featureargs::KIND_DRAFT),
+    (PartFeatureKind::Hole, featureargs::KIND_HOLE),
+    (PartFeatureKind::Shell, featureargs::KIND_SHELL),
+    (PartFeatureKind::ThickenOffset, featureargs::KIND_THICKEN),
+    (PartFeatureKind::Combine, featureargs::KIND_COMBINE),
+    (PartFeatureKind::Split, featureargs::KIND_SPLIT),
+    (PartFeatureKind::DirectEdit, featureargs::KIND_DIRECT_EDIT),
+    (PartFeatureKind::DeleteFace, featureargs::KIND_DELETE_FACE),
+    (PartFeatureKind::ReplaceFace, featureargs::KIND_REPLACE_FACE),
+    (PartFeatureKind::Sculpt, featureargs::KIND_SCULPT),
+    (PartFeatureKind::MoveBody, featureargs::KIND_MOVE_BODY),
+    (PartFeatureKind::DeleteBody, "deleteBody"),
+    (
+        PartFeatureKind::RectangularPattern,
+        featureargs::KIND_PATTERN_RECTANGULAR,
+    ),
+    (
+        PartFeatureKind::CircularPattern,
+        featureargs::KIND_PATTERN_CIRCULAR,
+    ),
+    (PartFeatureKind::Mirror, featureargs::KIND_MIRROR),
+    (PartFeatureKind::WorkPlaneOffset, "workPlaneOffset"),
+    (
+        PartFeatureKind::WorkPlaneParallelThroughPoint,
+        "workPlaneParallelThroughPoint",
+    ),
+    (
+        PartFeatureKind::WorkPlaneThroughThreePoints,
+        "workPlaneThroughThreePoints",
+    ),
+    (
+        PartFeatureKind::WorkPlaneLineThroughPoint,
+        "workPlaneLineThroughPoint",
+    ),
+    (
+        PartFeatureKind::WorkPlaneNormalToAxis,
+        "workPlaneNormalToAxis",
+    ),
+    (
+        PartFeatureKind::WorkPlaneAtAngleAboutAxis,
+        "workPlaneAtAngleAboutAxis",
+    ),
+    (
+        PartFeatureKind::WorkPlaneThroughTwoAxes,
+        "workPlaneThroughTwoAxes",
+    ),
+    (PartFeatureKind::WorkAxisLine, "workAxisLine"),
+    (
+        PartFeatureKind::WorkAxisThroughPoints,
+        "workAxisThroughPoints",
+    ),
+    (
+        PartFeatureKind::WorkPointCoordinates,
+        "workPointCoordinates",
+    ),
+    (
+        PartFeatureKind::WorkPointAtReference,
+        "workPointAtReference",
+    ),
+    (
+        PartFeatureKind::BoundaryPatch,
+        featureargs::KIND_BOUNDARY_PATCH,
+    ),
+    (
+        PartFeatureKind::RuledSurface,
+        featureargs::KIND_RULED_SURFACE,
+    ),
+    (
+        PartFeatureKind::NetworkSurface,
+        featureargs::KIND_NETWORK_SURFACE,
+    ),
+    (PartFeatureKind::FillSurface, featureargs::KIND_FILL_SURFACE),
+    (PartFeatureKind::FitSurface, featureargs::KIND_FIT_SURFACE),
+    (
+        PartFeatureKind::BridgeSurface,
+        featureargs::KIND_BRIDGE_SURFACE,
+    ),
+    (
+        PartFeatureKind::SurfaceOffset,
+        featureargs::KIND_SURFACE_OFFSET,
+    ),
+    (
+        PartFeatureKind::SurfaceFillet,
+        featureargs::KIND_SURFACE_FILLET,
+    ),
+    (PartFeatureKind::Trim, featureargs::KIND_TRIM),
+    (PartFeatureKind::Extend, featureargs::KIND_EXTEND),
+    (
+        PartFeatureKind::AlignSurface,
+        featureargs::KIND_ALIGN_SURFACE,
+    ),
+    (
+        PartFeatureKind::RebuildSurface,
+        featureargs::KIND_REBUILD_SURFACE,
+    ),
+    (PartFeatureKind::FairSurface, featureargs::KIND_FAIR_SURFACE),
+    (PartFeatureKind::CvCurve, featureargs::KIND_CV_CURVE),
+    (
+        PartFeatureKind::EditPointCurve,
+        featureargs::KIND_EDIT_POINT_CURVE,
+    ),
+    (PartFeatureKind::BlendCurve, featureargs::KIND_BLEND_CURVE),
+    (PartFeatureKind::CvSculpt, featureargs::KIND_CV_SCULPT),
+    (PartFeatureKind::Deform, featureargs::KIND_DEFORM),
+    (PartFeatureKind::FreeformBox, featureargs::KIND_FREEFORM_BOX),
+    (
+        PartFeatureKind::FreeformPlane,
+        featureargs::KIND_FREEFORM_PLANE,
+    ),
+    (
+        PartFeatureKind::FreeformQuadBall,
+        featureargs::KIND_FREEFORM_QUAD_BALL,
+    ),
+    (
+        PartFeatureKind::ConvertToBaseFeature,
+        featureargs::KIND_CONVERT_TO_BASE_FEATURE,
+    ),
+    (PartFeatureKind::Mesh, featureargs::KIND_MESH),
+    (PartFeatureKind::Stitch, featureargs::KIND_STITCH),
+];
+
+const _: () = {
+    let mut i = 0;
+    while i < ALL_WIRE_KINDS.len() {
+        assert!(ALL_WIRE_KINDS[i].0 as usize == i);
+        i += 1;
+    }
+};
+
+/// Return the canonical `features.add` / `features.list` wire kind string for `kind`.
+pub(crate) const fn wire_kind_for(kind: PartFeatureKind) -> &'static str {
+    ALL_WIRE_KINDS[kind as usize].1
+}
+
+pub(crate) fn evaluate_part_slice(
+    expected_kind: PartFeatureKind,
+    feature_id: oblikovati_foundation::FeatureId,
+    recipe: &PartFeatureDefinition,
+    ctx: &mut (&mut crate::PartDocument, &mut crate::PartEvaluationService),
+) -> Result<crate::EvaluatedPart, oblikovati_foundation::DomainError> {
+    let actual_kind = PartFeatureKind::from_definition(recipe);
+    if actual_kind != Some(expected_kind) {
+        let detail = format!("got {actual_kind:?}; expected {expected_kind:?}");
+        return Err(super::wire_helpers::wire_err("partFeature.kind", detail));
+    }
+    let (doc, eval) = ctx;
+    let id = crate::feature::FeatureId(feature_id.raw());
+    upsert_feature(doc, expected_kind, id, recipe)?;
+    eval.evaluate(doc)
+}
+
+fn upsert_feature(
+    doc: &mut crate::PartDocument,
+    kind: PartFeatureKind,
+    id: crate::feature::FeatureId,
+    recipe: &PartFeatureDefinition,
+) -> Result<(), oblikovati_foundation::DomainError> {
+    if doc.features().get(id).is_ok() {
+        doc.replace_feature(id, recipe.clone())?;
+        return Ok(());
+    }
+    let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
+    doc.append_feature(&name, recipe.clone())?;
+    Ok(())
 }

@@ -10,7 +10,10 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
         },
-        wire_helpers::{json_u64, resolve_body_key, scalar_int, wire_err},
+        wire_helpers::{
+            dto::{json_selector_str, reject_unsupported_choice, resolve_body_selector},
+            json_u64, resolve_body_key, scalar_int, wire_err,
+        },
     },
 };
 use oblikovati_api::{
@@ -20,7 +23,7 @@ use oblikovati_api::{
         METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 
@@ -102,7 +105,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
     let PartFeatureDefinition::DeleteBody(d) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([("bodies", sel_val(vec![format!("body:{}", d.source().0)]))])
+    panel_map([
+        ("bodies", sel_val(vec![format!("body:{}", d.source().0)])),
+        ("scope", PanelValue::Choice("SingleBody".into())),
+    ])
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -112,22 +118,59 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
     vec![scalar_int(0, "Target Feature", d.source().0 as f64)]
 }
 
-fn apply_edit(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
+fn delete_body_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
     let args = req
         .args
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex or bodyKey"))?;
+        .ok_or_else(|| {
+            let msg = format!(
+                "args object (bodyIndex, bodies, or bodyKey), got {:?}",
+                req.args.0
+            );
+            wire_err("edit deleteBody", msg)
+        })?;
+    reject_unsupported_choice(
+        args,
+        "edit deleteBody",
+        "scope",
+        "SingleBody",
+        "bodyIndex, bodies, or bodyKey",
+    )?;
+    Ok(args)
+}
+
+fn apply_edit(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let args = delete_body_args(req)?;
     if let Some(idx) = json_u64(args, "bodyIndex") {
         return wire_delete(doc, eval, idx as i64);
     }
-    let key = resolve_body_key(doc, eval, args)?;
-    let updated = DeleteBodyDefinition::new(key).map_err(|e| wire_err("edit deleteBody", e))?;
-    Ok(PartFeatureDefinition::DeleteBody(updated))
+    let key = resolve_delete_body_key(doc, eval, def, args)?;
+    DeleteBodyDefinition::new(key)
+        .map(PartFeatureDefinition::DeleteBody)
+        .map_err(|e| wire_err("edit deleteBody", e))
+}
+
+fn resolve_delete_body_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    args: &serde_json::Value,
+) -> Result<Vec<u8>, DomainError> {
+    let Some(sel) = json_selector_str(args, "bodies")? else {
+        return resolve_body_key(doc, eval, args);
+    };
+    if let PartFeatureDefinition::DeleteBody(d) = def
+        && sel.trim() == format!("body:{}", d.source().0)
+    {
+        return Ok(d.key().to_vec());
+    }
+    let evaluated = eval.evaluate(doc)?;
+    resolve_body_selector(&evaluated, sel, "bodies")
 }

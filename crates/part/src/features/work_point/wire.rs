@@ -6,7 +6,8 @@ use crate::{
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId, part::PartFeatureDefinition, work_geometry::DatumLength},
     features::wire_helpers::{
-        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
+        dto::{json_selector_str, reject_unsupported_choice},
+        point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
 };
 use oblikovati_api::{
@@ -81,8 +82,18 @@ pub(crate) fn edit_coordinates(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Point(coords) = def else {
-        return Err(wire_err("edit workPoint", "Point definition"));
+        let msg = format!("Point definition, got {:?}", def.kind());
+        return Err(wire_err("edit workPoint", msg));
     };
+    if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
+        reject_unsupported_choice(
+            args,
+            "edit workPoint",
+            "frame",
+            "ModelOrigin",
+            "coordinate scalars 0..=2",
+        )?;
+    }
     apply_point_scalars(*coords, req).map(PartFeatureDefinition::Point)
 }
 
@@ -102,22 +113,31 @@ fn apply_point_scalars(
         .ok_or_else(|| wire_err("edit workPoint", "coordinate scalar 0..=2"))
 }
 
+fn point_edit_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
+    req.args
+        .0
+        .as_ref()
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err("edit workPoint", "args with refs or reference"))
+}
+
 pub(crate) fn edit_at_reference(
     _doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
     _def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let args = req
-        .args
-        .0
-        .as_ref()
-        .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit workPoint", "args with refs [pointRef]"))?;
-    let refs = json_str_list(args, "refs")?;
-    let [r] = refs.as_slice() else {
-        return Err(wire_err("edit workPoint", "1 point ref"));
-    };
+    let args = point_edit_args(req)?;
+    reject_unsupported_choice(
+        args,
+        "edit workPoint",
+        "mode",
+        "Associative",
+        "refs or reference",
+    )?;
+    let raw = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?);
+    let r =
+        raw.ok_or_else(|| wire_err("edit workPoint", format!("refs or reference, got {args}")))?;
     Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
 }
 

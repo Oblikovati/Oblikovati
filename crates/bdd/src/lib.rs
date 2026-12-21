@@ -29,6 +29,7 @@ pub mod step_bindings;
 pub mod steps;
 pub mod wait;
 pub mod world;
+mod world_state;
 mod world_widgets;
 
 #[cfg(test)]
@@ -224,14 +225,26 @@ fn selected_ported_targets(
     let needle = scenario_filter
         .filter(|s| !s.trim().is_empty())
         .map(str::to_ascii_lowercase);
-    if area.ported_scenarios().is_empty() {
+    if area.runs_full_area()
+        || area.ported_scenarios().is_empty()
+        || (area == BddArea::AdvancedSurfacing && area_dir.is_file())
+    {
         return Ok(needle
             .map(|n| vec![(PathBuf::new(), n)])
             .unwrap_or_default());
     }
+    collect_matching_ported_targets(area_dir, area, scenario_filter, needle.as_deref())
+}
+
+fn collect_matching_ported_targets(
+    area_dir: &Path,
+    area: BddArea,
+    scenario_filter: Option<&str>,
+    needle: Option<&str>,
+) -> Result<Vec<(PathBuf, String)>, String> {
     let mut out = Vec::new();
     for entry in area.ported_scenarios() {
-        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle.as_deref())? {
+        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle)? {
             out.push(target);
         }
     }

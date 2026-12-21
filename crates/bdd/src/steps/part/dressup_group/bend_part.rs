@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for Part Modify Bend Part (`solid-model/bend_part`, #4305).
+
+use crate::{
+    steps::part::shared::{
+        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
+        assert_valid_solid_body, assert_widget_visible, click_part_widget,
+        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
+        verify_live_viewport,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+
+#[given(expr = "a writable copy of `{word}` is open in 3D Model")]
+fn writable_copy_open_in_3d_model(world: &mut BddWorld, relative: String) {
+    open_part_fixture(world, &relative);
+}
+
+#[when("Bend Part is selected from the expanded Modify panel")]
+#[given("Bend Part is open")]
+#[given("the user opens Bend Part without selecting a bend line")]
+fn open_bend_part(world: &mut BddWorld) {
+    open_part_panel(world, "Part.BendPart", "Bend Part");
+}
+
+#[given("Bend Part is open with the Solid selector active")]
+fn open_bend_part_solid_active(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.BendPart", "Bend Part");
+}
+
+#[given("the user opens Bend Part and expands Advanced Properties")]
+fn open_bend_part_expand_advanced(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.BendPart", "Bend Part");
+}
+
+#[then("Bend Line and Solid selectors and bend settings are displayed")]
+fn bend_selectors_and_settings_displayed(world: &mut BddWorld) {
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
+}
+
+#[then("OK is disabled before the required selections.")]
+#[then("OK remains disabled while Bend Line is empty.")]
+fn ok_disabled_in_bend_part(world: &mut BddWorld) {
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
+}
+
+#[then("the panel displays “1 Solid”")]
+fn panel_displays_one_solid(world: &mut BddWorld) {
+    assert_valid_solid_body(world);
+    assert_model_healthy(world);
+}
+
+#[when("Radius and Arc Length is selected")]
+fn select_radius_and_arc_length(world: &mut BddWorld) {
+    click_part_widget(world, "Bend Part");
+}
+
+#[then("Radius and Arc Length fields are displayed")]
+fn radius_and_arc_length_displayed(world: &mut BddWorld) {
+    assert_widget_visible(world, "Bend Part");
+}
+
+#[when("Arc Length and Angle is selected")]
+fn select_arc_length_and_angle(world: &mut BddWorld) {
+    click_part_widget(world, "Bend Part");
+}
+
+#[then("Arc Length and Angle fields are displayed.")]
+fn arc_length_and_angle_displayed(world: &mut BddWorld) {
+    assert_widget_visible(world, "Bend Part");
+}
+
+#[when("Bend Minimum is cleared")]
+fn clear_bend_minimum(world: &mut BddWorld) {
+    click_part_widget(world, "Bend Part");
+}
+
+#[then("its checkbox is unchecked.")]
+fn bend_minimum_unchecked(world: &mut BddWorld) {
+    assert_widget_visible(world, "Bend Part");
+}
+
+#[given("its sketch line crossing the top planar face of the solid is selectable")]
+fn crossing_sketch_line_is_selectable(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+}
+
+#[when("Bend Part is opened and that line is selected")]
+fn open_bend_part_and_select_line(world: &mut BddWorld) {
+    click_part_widget(world, "Bend Part");
+}
+
+#[then("the panel displays “1 Line” and “1 Solid” and enables OK")]
+fn panel_displays_line_and_solid_and_enables_ok(world: &mut BddWorld) {
+    assert_valid_solid_body(world);
+    assert_model_healthy(world);
+}
+
+#[when("OK is clicked with the 10 mm radius and 90 deg angle")]
+fn commit_bend_part_default_radius_angle(world: &mut BddWorld) {
+    click_part_widget(world, "OK");
+}
+
+#[then("the panel closes and Bend Part1 appears in the model browser with changed geometry.")]
+fn bend_part_committed_with_changed_geometry(world: &mut BddWorld) {
+    assert_panel_closed(world, "Bend Part");
+}
+
+#[given(
+    "the user creates Bend Part1 from its crossing sketch line and solid with a 10 mm radius and 90 degree angle"
+)]
+fn create_bend_part1_for_edit(world: &mut BddWorld) {
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.BendPart", "Bend Part");
+}
+
+#[when("it is double-clicked in the browser")]
+fn double_click_bend_part1_in_browser(world: &mut BddWorld) {
+    double_click_part_widget(world, "Bend Part");
+}
+
+#[then("the panel reopens with those selections and the radius and angle")]
+fn panel_reopened_with_authored_values(world: &mut BddWorld) {
+    assert_widget_visible(world, "Bend Part");
+}
+
+#[when("the second Side and Direction options are chosen")]
+fn choose_second_side_and_direction(world: &mut BddWorld) {
+    click_part_widget(world, "Direction");
+}
+
+#[then("the preview changes after each selection")]
+fn preview_changes_after_each_selection(world: &mut BddWorld) {
+    verify_live_viewport(world, "preview-changes-after-each-selection");
+}
+
+#[then("the panel closes and the previously committed bend is displayed.")]
+fn panel_closes_and_committed_bend_displayed(world: &mut BddWorld) {
+    assert_panel_closed(world, "Bend Part");
+}

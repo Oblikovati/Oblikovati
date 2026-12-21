@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Unit tests for live prompt triggers, `OncePerOperation` boundaries, section-view toolbar,
+//! sketch-move geometry-first flow, and `active_sketch_doc` transitions (#4307).
+
+use super::super::prompt_preferences::load_from_path;
+use super::super::{DesktopRuntime, tests::call_wire, tests::lock_gui_runtime};
+use oblikovati_api::wire::{
+    METHOD_DOCUMENTS_CREATE, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION,
+    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CONSTRAINT_STATUS, METHOD_SKETCH_CREATE,
+};
+use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_foundation::{ApplicationPrompt as DK, PromptFrequency as DF};
+use oblikovati_gui::{
+    GuiAuthoringContext, GuiClosePromptChoice, GuiConstraintDialogKind, GuiDimensionAction,
+    GuiSectionManipulationMode, GuiSectionViewAction as Sva, GuiSectionViewMode as Svm,
+    GuiShellAction, GuiSketchConstraint, GuiSketchMoveAction as Sma, GuiSketchMoveStage,
+    PartPanelKind,
+};
+use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
+
+fn make_runtime() -> DesktopRuntime<MemoryDocumentFiles> {
+    DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0")
+        .unwrap()
+        .with_prompt_prefs_path(None)
+        .unwrap()
+}
+
+fn set_freq(rt: &mut DesktopRuntime<MemoryDocumentFiles>, prompt: DK, frequency: DF) {
+    let action = GuiShellAction::SetPromptFrequency { prompt, frequency };
+    rt.handle_shell_action(&action);
+    let actual = rt.frame.prompt_preferences.frequency(prompt);
+    assert_eq!(actual, frequency);
+}
+
+fn seed_constrained_line_sketch(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> u64 {
+    let _ = call_wire(rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let _ = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [1.0, 0.0]]});
+    let line_id = call_wire(rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"]
+        .as_u64()
+        .unwrap();
+    let horiz = json!({"sketchIndex": 0, "kind": "horizontal", "entities": [line_id]});
+    let _ = call_wire(rt, METHOD_SKETCH_ADD_CONSTRAINT, horiz);
+    line_id
+}
+
+#[test]
+fn load_from_path_rejects_stored_suppress_for_session_with_expected_shape() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("options.yaml");
+    std::fs::write(&path, "prompts:\n  save_changes: suppress_for_session\n").unwrap();
+    let err = load_from_path(&path).unwrap_err();
+    assert!(err.contains("SaveChanges"), "{err}");
+    assert!(err.contains("SuppressForSession"), "{err}");
+    assert!(err.contains("expected a durable frequency"), "{err}");
+}
+
+#[test]
+fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    set_freq(
+        &mut rt,
+        DK::RemoveSketchConstraintsOnMove,
+        DF::OncePerOperation,
+    );
+    let stage = |r: &DesktopRuntime<_>| r.build_frame_commands().sketch_move.map(|m| m.stage);
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+    let _ = rt.record_sketch_viewport_pick([0.5, 0.0]);
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Base));
+    let _ = rt.record_sketch_viewport_pick([0.5, 0.0]);
+    assert_eq!(
+        stage(&rt),
+        Some(GuiSketchMoveStage::ConfirmConstraintRemoval)
+    );
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::RespondConstraintRemoval(
+        false,
+    )));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
+    let _ = rt.record_sketch_viewport_pick([0.5, 0.0]);
+    assert_eq!(
+        stage(&rt),
+        Some(GuiSketchMoveStage::ConfirmConstraintRemoval)
+    );
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::RespondConstraintRemoval(
+        true,
+    )));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+}
+
+#[test]
+fn section_view_initializes_session_preserves_planes_and_accepts_into_design_view() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::RequestMode(Svm::Quarter)));
+    assert!(rt.build_frame_commands().section_view.session.is_some());
+    for sv in [
+        Sva::SetOffsetMm(12.0),
+        Sva::NextPlane,
+        Sva::SetOffsetMm(-5.0),
+        Sva::SetManipulationMode(GuiSectionManipulationMode::Rotate),
+        Sva::SetAngleDeg(30.0),
+        Sva::SelectPlane(0),
+    ] {
+        rt.handle_shell_action(&GuiShellAction::SectionView(sv));
+    }
+    let s0 = rt.build_frame_commands().section_view.session.unwrap();
+    assert!((s0.offset_mm - 12.0).abs() < 1e-6 && s0.angle_deg.abs() < 1e-6);
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::Accept));
+    let (mode, planes) = rt.workspace().active_part_section_view().unwrap();
+    assert_eq!(mode, "quarter");
+    assert_eq!(planes.len(), 2);
+}
+
+#[test]
+fn constraint_modals_roll_back_and_trigger_from_gui_and_wire() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let id = seed_constrained_line_sketch(&mut rt);
+    let before = call_wire(
+        &mut rt,
+        METHOD_SKETCH_CONSTRAINT_STATUS,
+        json!({"sketchIndex": 0}),
+    );
+    let dup = json!({"sketchIndex": 0, "kind": "horizontal", "entities": [id]});
+    let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, dup);
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::AlreadyExists)
+    );
+    let after = call_wire(
+        &mut rt,
+        METHOD_SKETCH_CONSTRAINT_STATUS,
+        json!({"sketchIndex": 0}),
+    );
+    assert_eq!(before["equations"], after["equations"]);
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    for expr in ["10 mm", "20 mm"] {
+        let dim =
+            json!({"sketchIndex": 0, "kind": "distance", "entities": [id], "expression": expr});
+        let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, dim);
+    }
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::OverConstrained)
+    );
+}
+
+#[test]
+fn gui_constrain_sketch_and_dimension_reset_once_per_operation_and_open_modals() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    set_freq(&mut rt, DK::DuplicateSketchConstraint, DF::OncePerOperation);
+    rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
+        GuiSketchConstraint::Horizontal,
+    ));
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::AlreadyExists)
+    );
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
+        GuiSketchConstraint::Horizontal,
+    ));
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::AlreadyExists)
+    );
+    rt.handle_shell_action(&GuiShellAction::Dimension(GuiDimensionAction::Start));
+    assert!(rt.active_sketch_panel().is_some());
+}
+
+#[test]
+fn file_save_opens_save_as_on_unsaved_doc_and_part_panel_cancel_keeps_sketch() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    set_freq(&mut rt, DK::ExitEnvironment, DF::OncePerOperation);
+    assert!(rt.try_builtin_workspace_command("File.Save").unwrap());
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert_eq!(rt.close_prompt().map(|p| p.title), Some("Exit environment"));
+    rt.answer_close_prompt(GuiClosePromptChoice::Cancel);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
+    let _ = rt.cancel_part_panel();
+    assert_eq!(
+        rt.build_frame_commands().authoring,
+        GuiAuthoringContext::Sketch
+    );
+    set_freq(&mut rt, DK::ExitEnvironment, DF::SuppressForSession);
+    assert!(rt.try_builtin_workspace_command("File.Save").unwrap());
+    assert!(rt.status_message().contains("Save As"));
+}
+
+#[test]
+fn section_view_once_per_operation_resets_on_replace_existing_and_cancel() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    set_freq(&mut rt, DK::ExistingSectionView, DF::OncePerOperation);
+    let prompt_mode =
+        |r: &DesktopRuntime<_>| r.build_frame_commands().section_view.existing_prompt_mode;
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::RequestMode(Svm::Half)));
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::RequestMode(Svm::Quarter)));
+    assert_eq!(prompt_mode(&rt), Some(Svm::Quarter));
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::PromptReplaceExisting));
+    assert!(rt.build_frame_commands().section_view.session.is_some());
+    rt.handle_shell_action(&GuiShellAction::SectionView(Sva::RequestMode(
+        Svm::ThreeQuarter,
+    )));
+    assert_eq!(prompt_mode(&rt), Some(Svm::ThreeQuarter));
+}

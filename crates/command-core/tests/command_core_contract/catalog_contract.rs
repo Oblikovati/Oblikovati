@@ -10,10 +10,11 @@ use oblikovati_api::{
     wire::{CreateCommandArgs, ExecuteCommandArgs, SearchCommandsArgs, SetCommandStateArgs},
 };
 use oblikovati_command_core::{
-    CatalogState, CommandCatalog, CommandError, CommandSlice, FeatureSlice, KeyboardRouter,
-    MarkingMenus, Surface, ToolLaunchMode, validate_command_id,
+    CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor, CommandError,
+    CommandSlice, FeatureSlice, KeyboardRouter, MarkingMenus, Surface, ToolLaunchMode,
+    validate_command_id,
 };
-use oblikovati_foundation::FeatureId;
+use oblikovati_foundation::{DocumentKind, FeatureId};
 
 #[test]
 fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
@@ -102,6 +103,7 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         has_active_document: true,
         active_environment: SKETCH_ENVIRONMENT,
         has_selection: true,
+        ..CatalogState::default()
     });
     assert!(
         catalog
@@ -119,6 +121,7 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
     );
     catalog.set_catalog_state(CatalogState {
         has_active_document: false,
+        active_document_kind: None,
         active_environment: BASE_ENVIRONMENT,
         has_selection: false,
     });
@@ -246,4 +249,22 @@ fn smooth_g2_commands_are_searchable_in_canonical_catalog() {
         .collect();
     assert!(ids.iter().any(|id| id == "Sketch.Smooth"), "got {ids:?}");
     assert!(ids.iter().any(|id| id == "Sketch3D.Smooth"), "got {ids:?}");
+}
+
+fn catalog_state(has_active_document: bool, kind: Option<DocumentKind>) -> CatalogState {
+    CatalogState {
+        has_active_document,
+        active_document_kind: kind,
+        ..CatalogState::default()
+    }
+}
+
+#[test]
+fn requires_part_document_availability_allows_only_active_part() {
+    let mut desc = CommandDescriptor::builtin("Sketch3D.TestCmd", "Test 3D");
+    desc.availability = CommandAvailability::RequiresPartDocument;
+    assert!(!desc.is_enabled_for(&catalog_state(false, None)));
+    assert!(!desc.is_enabled_for(&catalog_state(true, Some(DocumentKind::Drawing))));
+    assert!(!desc.is_enabled_for(&catalog_state(false, Some(DocumentKind::Part))));
+    assert!(desc.is_enabled_for(&CatalogState::default()));
 }

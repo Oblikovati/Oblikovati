@@ -14,11 +14,22 @@ pub mod customize;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
+mod engine_host_shell;
+mod engine_host_sketch;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub mod part_panel_interaction;
+pub(crate) mod part_panel_specs;
+pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
+mod shell_panel_specs;
+pub mod shell_panels;
+pub mod sketch3d_interaction;
+pub mod sketch3d_panels;
+pub mod sketch_panels;
 pub mod software_update;
+pub mod surfacing_panels;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use catalog_chrome::{
@@ -35,10 +46,20 @@ pub use drawing_panels::{
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
+pub use sketch_panels::{
+    SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
+};
+pub use sketch3d_interaction::{
+    Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
+};
+pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;
@@ -80,6 +101,15 @@ pub enum DeclarativeGuiEvent {
     ApplyUpdateAndRestart,
 }
 
+/// Active domain property panel kinds owned by `EngineDeclarativeDocks`.
+#[derive(Default)]
+pub(crate) struct ActiveDomainPanels {
+    pub(crate) assembly: Option<AssemblyPanelKind>,
+    pub(crate) part: Option<PartPanelKind>,
+    pub(crate) sketch3d: Option<Sketch3DPanelKind>,
+    pub(crate) surfacing: Option<SurfacingPanelKind>,
+}
+
 /// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.
 pub(crate) struct EngineDeclarativeDocks {
     pub(crate) property_panel: GenericPropertyPanel,
@@ -90,9 +120,13 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
     pub(crate) customize: DeclarativeCustomize,
+    pub(crate) sketch_panels: SketchPanelInteraction,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
-    pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
+    pub(crate) shell_panels: ShellPanelInteraction,
+    pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
+    pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,
+    pub(crate) active_panels: ActiveDomainPanels,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

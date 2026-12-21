@@ -12,7 +12,9 @@ use oblikovati_foundation::{Diagnostic, Dimension, FeatureId, Severity};
 use oblikovati_gui::declarative::{
     BrowserFeatureRow, DeclarativeFrameContext, SoftwareUpdateSnapshot,
 };
-use oblikovati_gui::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent, GuiPointerButton};
+use oblikovati_gui::{
+    GuiAccessibleRole, GuiFrameEngine, GuiFrameOutput, GuiInputEvent, GuiPointerButton,
+};
 use std::sync::Mutex;
 
 static GUI_LOCK: Mutex<()> = Mutex::new(());
@@ -320,20 +322,29 @@ fn exercise_engine_accessors(engine: &mut GuiFrameEngine) {
     );
 }
 
+fn make_part_ctx<'a>(
+    catalog: &'a CommandCatalog,
+    repl: &'a CommandRepl,
+    router: &'a KeyboardRouter,
+    browser_rows: &'a [BrowserFeatureRow],
+) -> DeclarativeFrameContext<'a> {
+    DeclarativeFrameContext {
+        document_title: "Part1.opd",
+        ribbon_key: &PART_RIBBON,
+        catalog,
+        repl,
+        router,
+        browser_rows,
+    }
+}
+
 #[test]
 fn property_panel_and_engine_accessors_render_via_frame_with_declarative() {
     with_engine(|engine| {
         let (catalog, router) = sample_catalog_and_router();
         let repl = CommandRepl::new(catalog.clone());
         let rows = sample_browser_rows();
-        let ctx = DeclarativeFrameContext {
-            document_title: "Part1.opd",
-            ribbon_key: &PART_RIBBON,
-            catalog: &catalog,
-            repl: &repl,
-            router: &router,
-            browser_rows: &rows,
-        };
+        let ctx = make_part_ctx(&catalog, &repl, &router, &rows);
         engine.open_property_panel(rich_panel_spec());
         engine.update_property_panel(rich_panel_spec());
         let out = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
@@ -383,5 +394,36 @@ fn command_window_browser_and_software_update_render_via_frame_with_declarative(
                 .accessible_widgets
                 .is_empty()
         );
+    });
+}
+
+fn assert_radio_state(out: &GuiFrameOutput, label: &str, expected: bool) {
+    let widget = out
+        .accessible_widgets
+        .iter()
+        .find(|w| w.label == label)
+        .unwrap_or_else(|| panic!("missing accessible widget {label:?}"));
+    assert_eq!(widget.role, GuiAccessibleRole::RadioButton);
+    assert_eq!(widget.checked, Some(expected));
+}
+
+fn assert_radio_checked(out: &GuiFrameOutput, join: bool, cut: bool) {
+    assert_radio_state(out, "Join", join);
+    assert_radio_state(out, "Cut", cut);
+}
+
+#[test]
+fn radio_choice_controls_report_accesskit_checked_state() {
+    with_engine(|engine| {
+        let (catalog, router) = sample_catalog_and_router();
+        let repl = CommandRepl::new(catalog.clone());
+        let ctx = make_part_ctx(&catalog, &repl, &router, &[]);
+        engine.open_property_panel(rich_panel_spec());
+        let first = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
+        assert_radio_checked(&first, true, false);
+        let clicked = click_widget(engine, &ctx, &first, "Cut");
+        let after = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
+        assert_radio_state(&clicked, "Cut", true);
+        assert_radio_checked(&after, false, true);
     });
 }

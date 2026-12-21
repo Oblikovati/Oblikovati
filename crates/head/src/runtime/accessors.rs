@@ -87,7 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(rt.browser_rows().is_empty());
     /// ```
     pub fn browser_rows(&self) -> &[BrowserFeatureRow] {
-        &self.browser_rows
+        &self.frame.browser_rows
     }
 
     /// Return the current status-bar text shown at the bottom of the desktop shell.
@@ -107,7 +107,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.window_title();
     /// ```
     pub fn window_title(&self) -> &str {
-        &self.window_title
+        &self.frame.window_title
     }
 
     /// Return the cumulative count of desktop frames stepped by this runtime.
@@ -117,7 +117,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert_eq!(rt.frames_rendered(), 0);
     /// ```
     pub fn frames_rendered(&self) -> u64 {
-        self.frames_rendered
+        self.frame.frames_rendered
     }
 
     /// Return `true` when window close or exit has been requested.
@@ -127,17 +127,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.exit_requested());
     /// ```
     pub fn exit_requested(&self) -> bool {
-        self.exit_requested
-    }
-
-    /// Mark the runtime for clean shutdown on the next loop iteration.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.request_exit();
-    /// ```
-    pub fn request_exit(&mut self) {
-        self.exit_requested = true;
+        if self.frame.exit_requested {
+            return true;
+        }
+        false
     }
 
     /// Return whether automatic startup software-update checks are enabled.
@@ -147,7 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.auto_update_check();
     /// ```
     pub fn auto_update_check(&self) -> bool {
-        self.auto_update_check
+        self.frame.auto_update_check
     }
 
     /// Enable or disable automatic startup software-update checks.
@@ -157,7 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_auto_update_check(false);
     /// ```
     pub fn set_auto_update_check(&mut self, enabled: bool) {
-        self.auto_update_check = enabled;
+        self.frame.auto_update_check = enabled;
     }
 
     /// Return whether surface-normal diagnostic shading is enabled.
@@ -167,7 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.normal_debug());
     /// ```
     pub fn normal_debug(&self) -> bool {
-        self.normal_debug
+        self.frame.normal_debug
     }
 
     /// Return the `(face_colors, edge_colors)` mesh diagnostic flags.
@@ -177,7 +170,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.mesh_colors();
     /// ```
     pub fn mesh_colors(&self) -> (bool, bool) {
-        self.mesh_colors
+        self.frame.mesh_colors
     }
 
     /// Take and clear the scene-dirty flag indicating a GPU scene upload is required.
@@ -187,7 +180,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_scene_dirty();
     /// ```
     pub fn take_scene_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.scene_dirty)
+        let dirty = self.frame.scene_dirty;
+        if dirty {
+            self.frame.scene_dirty = false;
+        }
+        dirty
     }
 
     /// Return `true` when a pending workspace camera update has not yet been uploaded to the GPU.
@@ -198,7 +195,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(rt.camera_dirty());
     /// ```
     pub fn camera_dirty(&self) -> bool {
-        self.camera_dirty
+        self.frame.camera_dirty
     }
 
     /// Take and clear the camera-dirty flag indicating a GPU camera upload is required.
@@ -208,7 +205,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_camera_dirty();
     /// ```
     pub fn take_camera_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.camera_dirty)
+        std::mem::take(&mut self.frame.camera_dirty)
     }
 
     /// Stage a live [`ViewportCamera`] pose back into the active workspace document so saves persist it.
@@ -220,7 +217,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.sync_viewport_camera(oblikovati_viewport::ViewportCamera::default().isometric());
     /// ```
     pub fn sync_viewport_camera(&mut self, camera: ViewportCamera) {
-        if self.camera_dirty || camera == self.current_camera {
+        if self.frame.camera_dirty || camera == self.current_camera {
             return;
         }
         let state = super::scene_upload::camera_state_from_viewport(&camera);
@@ -233,6 +230,70 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.current_camera = camera;
     }
 
+    /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub(crate) fn frame_semantics(
+        &self,
+        extent: [u32; 2],
+    ) -> crate::accessibility::frame::FrameSemantics {
+        let width = f64::from(extent[0].max(1));
+        crate::accessibility::frame::FrameSemantics {
+            title: self.frame.window_title.clone(),
+            maximized: false,
+            enabled: true,
+            bounds: [
+                [width - 138.0, 0.0, width - 92.0, 32.0],
+                [width - 92.0, 0.0, width - 46.0, 32.0],
+                [width - 46.0, 0.0, width, 32.0],
+            ],
+            focused: None,
+            prompt: self.frame.close_prompt.clone(),
+            ui_nodes: self.collect_ui_nodes(extent),
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    fn collect_ui_nodes(
+        &self,
+        extent: [u32; 2],
+    ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
+        let mut nodes = if !self.frame.accessible_widgets.is_empty() {
+            super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.frame.accessible_widgets)
+        } else {
+            super::accessibility_legacy::collect_runtime_fallback_nodes(
+                &self.shell,
+                &self.frame.browser_rows,
+                &self.status_message,
+                extent,
+            )
+        };
+        if let Some(prompt) = &self.frame.close_prompt {
+            let kind = if prompt.title == "Exit environment" {
+                oblikovati_foundation::ApplicationPrompt::ExitEnvironment
+            } else {
+                oblikovati_foundation::ApplicationPrompt::SaveChanges
+            };
+            let freq = self.frame.prompt_preferences.frequency(kind).label();
+            append_close_prompt_text_nodes(&mut nodes, prompt, freq);
+        }
+        nodes
+    }
+
+    /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.accessibility_tree([1280, 800]);
+    /// ```
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
+        let mut tree = self.frame_semantics(extent).tree();
+        self.append_drawing_accessibility_nodes(&mut tree, extent);
+        self.append_part_accessibility_nodes(&mut tree, extent);
+        self.append_shell_accessibility_nodes(&mut tree, extent);
+        self.append_sketch_accessibility_nodes(&mut tree, extent);
+        tree
+    }
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
     ///
     /// # Example
@@ -258,6 +319,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .any(|doc| doc.is_dirty())
     }
 
+    /// Return the active modal save-changes close prompt snapshot, if one is open.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.close_prompt().is_none());
+    /// ```
+    pub fn close_prompt(&self) -> Option<&oblikovati_gui::GuiClosePrompt> {
+        self.frame.close_prompt.as_ref()
+    }
+
+    /// Answer the active modal save-changes close prompt from accessibility or tests.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.answer_close_prompt(oblikovati_gui::GuiClosePromptChoice::Cancel);
+    /// ```
+    pub fn answer_close_prompt(&mut self, choice: oblikovati_gui::GuiClosePromptChoice) {
+        let is_exit = self
+            .frame
+            .close_prompt
+            .as_ref()
+            .is_some_and(|p| p.title == "Exit environment");
+        if is_exit && choice == oblikovati_gui::GuiClosePromptChoice::ContinueSketch {
+            self.consume_once_prompt(oblikovati_foundation::ApplicationPrompt::ExitEnvironment);
+        }
+        self.shell.answer_close_prompt(choice);
+    }
+
     /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
     ///
     /// # Example
@@ -265,10 +356,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
     /// ```
     pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
-        if !self.auto_update_check || self.startup_update_checked {
+        if !self.frame.auto_update_check || self.frame.startup_update_checked {
             return false;
         }
-        self.startup_update_checked = true;
+        self.frame.startup_update_checked = true;
         self.updater.spawn_background_check();
         true
     }
@@ -307,7 +398,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_from_workspace()?;
         Ok(())
     }
-
     /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
     ///
     /// # Example
@@ -315,8 +405,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
     /// ```
     pub fn push_viewport_event(&mut self, event: ViewportEvent) {
-        self.pending_events.push(event);
+        self.frame.pending_events.push(event);
     }
+
+    pub(crate) fn sync_window_extent(&mut self, extent: [u32; 2]) {
+        self.workspace
+            .set_window_frame(i64::from(extent[0]), i64::from(extent[1]));
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn append_close_prompt_text_nodes(
+    nodes: &mut Vec<crate::accessibility::frame::UiAccessibleNode>,
+    prompt: &oblikovati_gui::GuiClosePrompt,
+    frequency_label: &str,
+) {
+    let [x0, y0, x1, _y1] = prompt.bounds.map(f64::from);
+    let right = x1.max(x0 + 280.0);
+    nodes.push(crate::accessibility::frame::UiAccessibleNode {
+        name: prompt.message.clone(),
+        role: accesskit::Role::Label,
+        bounds: [x0, y0, right, y0 + 24.0],
+        enabled: true,
+        checked: None,
+    });
+    nodes.push(crate::accessibility::frame::UiAccessibleNode {
+        name: frequency_label.to_owned(),
+        role: accesskit::Role::ComboBox,
+        bounds: [x0, y0 + 24.0, right, y0 + 48.0],
+        enabled: true,
+        checked: None,
+    });
 }
 
 fn is_project_path(path: &Path) -> bool {

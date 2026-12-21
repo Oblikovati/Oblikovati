@@ -12,6 +12,7 @@ use super::{
     SpatialSketchPlanarPointLink, SpatialSketchPoint, SpatialSketchProjectedCurve,
     SpatialSketchProjectedFrom2d, SpatialSketchRadiusAnnotation, SpatialSketchRecipe,
     SpatialSketchSilhouetteCurve, SpatialSketchSmoothConstraint, SpatialSketchTangentConstraint,
+    SpatialSplineHandle,
 };
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -37,6 +38,25 @@ impl SpatialSketchExtraConstraints {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct SpatialSketchDisplayState {
+    pub(super) editing: bool,
+    pub(super) dimensions_visible: bool,
+    pub(super) color: String,
+    pub(super) defer_updates: bool,
+}
+
+impl Default for SpatialSketchDisplayState {
+    fn default() -> Self {
+        Self {
+            editing: false,
+            dimensions_visible: true,
+            color: String::new(),
+            defer_updates: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct SpatialSketchExtended {
     pub(super) curves_on_face: Vec<SpatialSketchCurveOnFace>,
@@ -51,6 +71,8 @@ pub(super) struct SpatialSketchExtended {
     pub(super) on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
     pub(super) smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
     pub(super) dimensions: Vec<SpatialSketchDimension>,
+    pub(super) spline_handles: Vec<SpatialSplineHandle>,
+    pub(super) display: SpatialSketchDisplayState,
 }
 
 impl SpatialSketchExtended {
@@ -68,7 +90,18 @@ impl SpatialSketchExtended {
             on_face_constraints: recipe.on_face_constraints.clone(),
             smooth_constraints: recipe.smooth_constraints.clone(),
             dimensions: recipe.dimensions.clone(),
+            spline_handles: recipe.spline_handles.clone(),
+            display: display_state_from_recipe(recipe),
         }
+    }
+}
+
+fn display_state_from_recipe(recipe: &SpatialSketchRecipe) -> SpatialSketchDisplayState {
+    SpatialSketchDisplayState {
+        editing: recipe.editing,
+        dimensions_visible: recipe.dimensions_visible,
+        color: recipe.color.clone(),
+        defer_updates: recipe.defer_updates,
     }
 }
 
@@ -242,9 +275,12 @@ impl SpatialSketch {
         &mut self,
         mut ext: SpatialSketchExtended,
     ) -> Result<(), String> {
+        self.set_validated_circles(std::mem::take(&mut ext.circles))?;
         self.set_validated_on_face_constraints(std::mem::take(&mut ext.on_face_constraints))?;
         self.set_validated_smooth_constraints(std::mem::take(&mut ext.smooth_constraints))?;
         self.set_validated_dimensions(std::mem::take(&mut ext.dimensions))?;
+        self.set_validated_spline_handles(std::mem::take(&mut ext.spline_handles))?;
+        self.extended.display = std::mem::take(&mut ext.display);
         self.apply_validated_extended_curves(ext)
     }
 
@@ -256,7 +292,6 @@ impl SpatialSketch {
         self.set_validated_included_curves(ext.included_curves)?;
         self.set_validated_intersection_curves(ext.intersection_curves)?;
         self.set_validated_projected_curves(ext.projected_curves)?;
-        self.set_validated_circles(ext.circles)?;
         self.set_validated_projected_from_2d(ext.projected_from_2d)?;
         self.set_validated_planar_point_links(ext.planar_point_links)?;
         self.set_validated_silhouette_curves(ext.silhouette_curves)?;

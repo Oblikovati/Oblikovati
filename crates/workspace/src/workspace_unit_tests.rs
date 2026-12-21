@@ -404,3 +404,17 @@ fn new_documents_default_to_isometric_and_saved_documents_restore_latest_camera(
     let drawing_pkg = RawDocumentPackage::decode(&drawing_bytes).unwrap();
     assert_eq!(drawing_pkg.restore_saved_camera().unwrap(), None);
 }
+
+#[test]
+fn untouched_new_document_is_clean_until_edited() {
+    let mut guids = SeqGuids(500);
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let id = ws
+        .create_document(DocumentKind::Part, "FreshPart", "0.170.0", &mut guids)
+        .unwrap();
+    assert!(!ws.document(id).unwrap().is_dirty());
+    ws.document_mut(id)
+        .unwrap()
+        .set_display_name("EditedPart".to_owned());
+    assert!(ws.document(id).unwrap().is_dirty());
+}

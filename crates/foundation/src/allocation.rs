@@ -69,6 +69,19 @@ impl RecipeIdAllocator {
         Ok(next)
     }
 
+    /// Reserve every ID up to `id` that an owner seeded outside `allocate`, never lowering the mark.
+    ///
+    /// ```
+    /// use oblikovati_foundation::{RecipeIdAllocator, RecipeIdError};
+    /// let mut ids = RecipeIdAllocator::default();
+    /// ids.reserve_through(1);
+    /// assert_eq!(ids.allocate()?, 2);
+    /// # Ok::<(), RecipeIdError>(())
+    /// ```
+    pub fn reserve_through(&mut self, id: u64) {
+        self.high_water = self.high_water.max(id);
+    }
+
     /// Return the reservation mark that storage must persist with the recipe.
     ///
     /// ```

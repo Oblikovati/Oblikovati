@@ -12,21 +12,44 @@ mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
+mod builtin_commands;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
 mod express_producer;
+mod gui_documents;
 pub mod input_routing;
+mod key_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod native_shell_surfaces;
+mod panel_dispatch;
+mod part_panels;
 pub(crate) mod part_select_other;
+mod prompt_modals;
+mod prompt_preferences;
 pub mod scene_upload;
+mod section_view_modals;
+mod shell_panel_apply;
+mod shell_panel_apply_assets;
+mod shell_panels;
+mod sketch3d_panels;
+mod sketch3d_panels_commit;
+mod sketch3d_panels_helpers;
+mod sketch_move_modals;
+mod sketch_panel_commit;
+mod sketch_panel_commit_adv;
+mod sketch_panel_commit_ops;
+mod sketch_panel_commit_primitives;
+mod sketch_panels;
+mod surfacing_panel;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -43,8 +66,6 @@ pub use updater_bridge::RuntimeUpdater;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-use crate::accessibility::frame::FrameSemantics;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
 };
@@ -79,20 +100,14 @@ impl GuidSource for DesktopGuidSource {
     }
 }
 
-/// Live `Workspace`-backed desktop runtime powering the `oblikovati` binary.
-pub struct DesktopRuntime<F: DocumentFiles> {
-    workspace: Workspace<F>,
-    guids: DesktopGuidSource,
-    version: String,
-    shell: GuiFrameEngine,
+/// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
+#[derive(Default)]
+struct RuntimeFrameState {
     last_scene_stamp: Option<(DocumentId, u64)>,
-    current_scene: ViewportScene,
-    current_camera: ViewportCamera,
     scene_dirty: bool,
     camera_dirty: bool,
     browser_rows: Vec<BrowserFeatureRow>,
     pending_events: Vec<ViewportEvent>,
-    status_message: String,
     window_title: String,
     normal_debug: bool,
     mesh_colors: (bool, bool),
@@ -102,11 +117,56 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     exit_requested: bool,
     auto_update_check: bool,
     startup_update_checked: bool,
+    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
+    close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
+    sketch3d_selector_explicit: bool,
+    prompt_prefs_path: Option<std::path::PathBuf>,
+    prompt_preferences: oblikovati_foundation::PromptPreferences,
+    active_sketch_doc: Option<DocumentId>,
+    shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
+    last_constraint_command: Option<String>,
+    applied_sketch_constraints: std::collections::BTreeSet<(DocumentId, i64, String, Vec<u64>)>,
+    section_view: oblikovati_gui::GuiSectionViewState,
+    section_planes: [section_view_modals::SectionPlaneDraft; 2],
+    constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
+    sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
+    sketch_move_picked: Vec<u64>,
+    sketch_move_base: Option<[f64; 2]>,
+    sketch_move_approved_geom: bool,
+}
+
+impl RuntimeFrameState {
+    fn from_env() -> Self {
+        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+            .map(|v| v != "1")
+            .unwrap_or(true);
+        Self {
+            scene_dirty: true,
+            camera_dirty: true,
+            window_title: "Oblikovati".into(),
+            auto_update_check,
+            ..Self::default()
+        }
+    }
+}
+
+/// Live `Workspace`-backed desktop runtime powering the `oblikovati` binary.
+pub struct DesktopRuntime<F: DocumentFiles> {
+    workspace: Workspace<F>,
+    guids: DesktopGuidSource,
+    version: String,
+    shell: GuiFrameEngine,
+    current_scene: ViewportScene,
+    current_camera: ViewportCamera,
+    status_message: String,
     updater: RuntimeUpdater,
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
-    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
-    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
+    part_panel: oblikovati_gui::PartPanelInteraction,
+    sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
+    sketch_panels: oblikovati_gui::SketchPanelInteraction,
+    frame: RuntimeFrameState,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -141,37 +201,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         shell: GuiFrameEngine,
         producer_digest: express_producer::SharedProducerDigest,
     ) -> Self {
-        let camera = scene_upload::build_viewport_camera(workspace.camera());
-        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
-            .map(|v| v != "1")
-            .unwrap_or(true);
         Self {
+            current_camera: scene_upload::build_viewport_camera(workspace.camera()),
             workspace,
             guids: DesktopGuidSource::default(),
             version,
             shell,
-            last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
-            current_camera: camera,
-            scene_dirty: true,
-            camera_dirty: true,
-            browser_rows: Vec::new(),
-            pending_events: Vec::new(),
             status_message: "Ready".into(),
-            window_title: "Oblikovati".into(),
-            normal_debug: false,
-            mesh_colors: (false, false),
-            want_text_input: false,
-            popup_open: false,
-            frames_rendered: 0,
-            exit_requested: false,
-            auto_update_check,
-            startup_update_checked: false,
             updater,
-            assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
-            drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
-            last_drawing_click: None,
-            accessible_widgets: Vec::new(),
+            assembly_viewport: Default::default(),
+            drawing_canvas: Default::default(),
+            part_panel: Default::default(),
+            sketch3d_panels: Default::default(),
+            sketch_panels: Default::default(),
+            frame: RuntimeFrameState::from_env(),
             producer_digest,
         }
     }
@@ -188,10 +232,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .active_document()
             .map(|doc| (doc.id(), doc.generation()));
-        if stamp == self.last_scene_stamp {
+        if stamp == self.frame.last_scene_stamp {
             return Ok(false);
         }
-        self.last_scene_stamp = stamp;
+        self.frame.last_scene_stamp = stamp;
         let snapshot = self
             .workspace
             .active_display_snapshot()
@@ -218,14 +262,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
-        self.status_message = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| spec.title.clone());
-        self.shell.open_property_panel(spec);
+        self.activate_repl_panel(spec);
         Ok(())
+    }
+
+    pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
+        if self.drawing_canvas.active_panel().is_some() {
+            drop(self.drawing_canvas.cancel());
+        }
+        if self.assembly_viewport.active_panel().is_some() {
+            drop(self.assembly_viewport.cancel());
+        }
+        self.part_panel.cancel();
+        self.sketch3d_panels.cancel();
+        drop(self.sketch_panels.cancel());
+        drop(self.shell.sketch_panels_mut().cancel());
+        self.frame.sketch3d_selector_explicit = false;
+        if escape_repl {
+            drop(self.workspace.escape_command_line());
+        }
+    }
+
+    fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
+        self.dismiss_all_domain_panels(false);
+        self.status_message = self.active_tool_prompt_or(&spec.title);
+        self.shell.open_property_panel(spec);
     }
 
     /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
@@ -236,24 +297,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         if self.try_builtin_workspace_command(command_id)?
-            || self.try_open_domain_panel(command_id)
+            || self.try_open_declarative_panel(command_id)?
             || self.try_start_repl_tool(command_id)
         {
             return Ok(());
         }
         self.execute_command_line_fallback(command_id)
-    }
-
-    fn try_open_domain_panel(&mut self, command_id: &str) -> bool {
-        if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
-            self.open_drawing_panel(kind, ToolLaunchMode::Create);
-            return true;
-        }
-        if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
-            self.open_assembly_panel(kind, ToolLaunchMode::Create);
-            return true;
-        }
-        false
     }
 
     fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
@@ -263,13 +312,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return false;
         };
-        self.status_message = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| spec.title.clone());
-        self.shell.open_property_panel(spec);
+        self.activate_repl_panel(spec);
         true
     }
 
@@ -278,14 +321,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !res.error.is_empty() {
             return Err(res.error);
         }
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace();
+        self.dismiss_all_domain_panels(false);
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.shell.open_property_panel(spec);
+        } else {
+            self.shell.close_property_panel();
+        }
+        self.sync_display_from_workspace()?;
         self.status_message = if res.prompt.is_empty() {
             format!("Executed {command_id}")
         } else {
             res.prompt
         };
         Ok(())
+    }
+
+    fn active_tool_prompt_or(&self, fallback: &str) -> String {
+        self.workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.prompt().to_owned())
+            .unwrap_or_else(|| fallback.to_owned())
     }
 
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
@@ -300,6 +356,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
+        self.sync_window_extent(extent);
+        self.poll_background_update_check();
         let gui_events = self.prepare_frame_inputs()?;
         let output =
             self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
@@ -308,7 +366,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
-        let raw_events = std::mem::take(&mut self.pending_events);
+        let raw_events = std::mem::take(&mut self.frame.pending_events);
+        let gui_events = self.route_viewport_events(&raw_events);
+        self.sync_panel_visibility_from_repl();
+        let _ = self.sync_display_from_workspace()?;
+        Ok(gui_events)
+    }
+
+    fn poll_background_update_check(&mut self) {
         if let Some((snap, detail)) = self
             .updater
             .poll_background_check(self.has_unsaved_documents())
@@ -316,10 +381,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.set_update_snapshot(snap);
             self.status_message = detail;
         }
-        let gui_events = self.route_viewport_events(&raw_events);
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace()?;
-        Ok(gui_events)
     }
 
     fn render_shell_frame(
@@ -329,89 +390,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         delta_seconds: f32,
         gui_events: &[oblikovati_gui::GuiInputEvent],
     ) -> Result<GuiFrameOutput, String> {
-        let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
-        let doc_title = self
-            .workspace
-            .active_document()
-            .map(|d| d.display_name().to_owned())
-            .unwrap_or_else(|| "Home".into());
+        let (ribbon_key, doc_title) = self.active_ribbon_and_title();
+        let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
             ribbon_key: &ribbon_key,
             catalog: self.workspace.catalog(),
             repl: self.workspace.repl(),
             router: self.workspace.router(),
-            browser_rows: &self.browser_rows,
+            browser_rows: &self.frame.browser_rows,
         };
-        self.shell.frame_with_declarative(
-            extent,
-            framebuffer_scale,
-            delta_seconds,
+        self.shell.frame_with_declarative_commands(
+            (extent, framebuffer_scale, delta_seconds),
             gui_events,
             Some(&self.status_message),
             &ctx,
+            commands,
         )
     }
 
+    fn active_ribbon_and_title(&self) -> (RibbonKey, String) {
+        let active = self.workspace.active_document();
+        let ribbon_key = active_ribbon_key(active.map(|d| d.kind()));
+        let title = active
+            .map(|d| d.display_name().to_owned())
+            .unwrap_or_else(|| "Home".into());
+        (ribbon_key, title)
+    }
+
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
-        self.want_text_input = output.capture.text;
-        self.popup_open = output.capture.popup;
-        self.accessible_widgets = output.accessible_widgets.clone();
-        self.frames_rendered = self.frames_rendered.saturating_add(1);
+        self.frame.want_text_input = output.capture.text;
+        self.frame.popup_open = output.capture.popup;
+        self.frame
+            .accessible_widgets
+            .clone_from(&output.accessible_widgets);
+        self.frame.close_prompt.clone_from(&output.close_prompt);
+        self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
         }
         for action in &output.actions {
             self.handle_shell_action(action);
         }
-    }
-
-    /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-    pub(crate) fn frame_semantics(&self, extent: [u32; 2]) -> FrameSemantics {
-        let w = f64::from(extent[0].max(1));
-        FrameSemantics {
-            title: self.window_title.clone(),
-            maximized: false,
-            enabled: true,
-            bounds: [
-                [w - 138.0, 0.0, w - 92.0, 32.0],
-                [w - 92.0, 0.0, w - 46.0, 32.0],
-                [w - 46.0, 0.0, w, 32.0],
-            ],
-            focused: None,
-            prompt: None,
-            ui_nodes: self.collect_frame_ui_nodes(extent),
-        }
-    }
-
-    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-    fn collect_frame_ui_nodes(
-        &self,
-        extent: [u32; 2],
-    ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
-        if !self.accessible_widgets.is_empty() {
-            return accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets);
-        }
-        accessibility_legacy::collect_runtime_fallback_nodes(
-            &self.shell,
-            &self.browser_rows,
-            &self.status_message,
-            extent,
-        )
-    }
-
-    /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.accessibility_tree([1280, 800]);
-    /// ```
-    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-    pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
-        let mut tree = self.frame_semantics(extent).tree();
-        self.append_drawing_accessibility_nodes(&mut tree, extent);
-        tree
+        self.workspace.set_status_text(&self.status_message);
     }
 
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
@@ -426,9 +447,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let reply = self.call_display_host(method, request, capture)?;
+        self.workspace.set_status_text(&self.status_message);
+        if method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT {
+            return self.dispatch_wire_command_line_submit(request);
+        }
+        let reply = if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
+            self.dispatch_wire_command_execute(request, capture)?
+        } else {
+            self.call_display_host_checked(method, request, capture)?
+        };
+        self.sync_active_sketch_doc_after_wire(method);
         self.sync_camera_from_workspace();
+        self.status_message = self.workspace.status_text().to_owned();
         Ok(reply)
+    }
+
+    fn sync_active_sketch_doc_after_wire(&mut self, method: &str) {
+        if method == oblikovati_api::wire::METHOD_SKETCH_CREATE {
+            self.clear_sketch_operation_prompts();
+            self.frame.active_sketch_doc = self.workspace.active_document_id();
+            return;
+        }
+        if method == oblikovati_api::wire::METHOD_FEATURES_ADD {
+            self.clear_active_sketch_for_part_feature();
+            return;
+        }
+        if let Some(doc_id) = self.frame.active_sketch_doc
+            && !self.workspace.documents().contains_key(&doc_id)
+        {
+            self.frame.active_sketch_doc = None;
+        }
     }
 }
 

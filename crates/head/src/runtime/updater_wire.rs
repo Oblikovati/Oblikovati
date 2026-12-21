@@ -205,6 +205,10 @@ fn set_channel_wire(
     Ok((Some(snap), false))
 }
 
+fn encode_ok_wire_reply() -> Result<Vec<u8>, oblikovati_api::Error> {
+    oblikovati_workspace::encode_wire_reply(&oblikovati_api::wire::OKResult { ok: true })
+}
+
 type CaptureFn<'a> = dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String> + 'a;
 
 /// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
@@ -227,6 +231,54 @@ struct DisplayHostParts<'a, F: oblikovati_workspace::DocumentFiles>(
 );
 
 impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
+    pub(super) fn dispatch_wire_command_execute(
+        &mut self,
+        request: &[u8],
+        capture: &mut CaptureFn<'_>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        use oblikovati_api::wire::{ExecuteCommandArgs, METHOD_COMMANDS_EXECUTE};
+        let args: ExecuteCommandArgs =
+            oblikovati_workspace::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, request)?;
+        let in_catalog = self.has_exact_catalog_command(&args.id);
+        if self
+            .try_builtin_workspace_command(&args.id)
+            .map_err(oblikovati_api::Error)?
+        {
+            if in_catalog {
+                let _ = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture);
+            }
+            return encode_ok_wire_reply();
+        }
+        self.finish_wire_command_execute(&args.id, in_catalog, request, capture)
+    }
+
+    fn finish_wire_command_execute(
+        &mut self,
+        command_id: &str,
+        in_catalog: bool,
+        request: &[u8],
+        capture: &mut CaptureFn<'_>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
+        if in_catalog {
+            let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
+            let _ = self.start_command(command_id);
+            return Ok(reply);
+        }
+        if self.start_command(command_id).is_ok() {
+            return encode_ok_wire_reply();
+        }
+        self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)
+    }
+
+    fn has_exact_catalog_command(&self, command_id: &str) -> bool {
+        self.workspace
+            .catalog()
+            .descriptors()
+            .iter()
+            .any(|d| d.id == command_id)
+    }
+
     pub(super) fn call_display_host(
         &mut self,
         method: &str,
@@ -247,12 +299,12 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
     ) -> DisplayHostParts<'a, F> {
         let surface = RuntimeDisplayAdapter {
             capture,
-            pending_events: &mut self.pending_events,
-            normal_debug: &mut self.normal_debug,
-            mesh_colors: &mut self.mesh_colors,
+            pending_events: &mut self.frame.pending_events,
+            normal_debug: &mut self.frame.normal_debug,
+            mesh_colors: &mut self.frame.mesh_colors,
             updater: &mut self.updater,
             engine: &mut self.shell,
-            exit_requested: &mut self.exit_requested,
+            exit_requested: &mut self.frame.exit_requested,
             has_unsaved,
         };
         DisplayHostParts(&mut self.workspace, &mut self.guids, &self.version, surface)
@@ -265,7 +317,8 @@ impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
     }
 
     fn push_event(&mut self, event: oblikovati_viewport::ViewportEvent) {
-        self.pending_events.push(event);
+        let queue = &mut *self.pending_events;
+        queue.push(event);
     }
 
     fn set_normal_debug(&mut self, on: bool) {

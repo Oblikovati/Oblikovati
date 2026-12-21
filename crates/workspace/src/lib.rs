@@ -12,6 +12,8 @@ mod project;
 mod propagation;
 mod selection;
 mod session;
+mod shell_state;
+mod standalone_panel_tool;
 mod types;
 mod update_slice;
 mod workspace;
@@ -24,6 +26,9 @@ mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
+mod workspace_sketch3d_commit;
+mod workspace_sketch_commit;
+mod workspace_sketch_queries;
 mod workspace_state;
 mod workspace_tool_commit;
 
@@ -37,6 +42,12 @@ mod host_unit_tests;
 mod sketch_drag_unit_tests;
 #[cfg(test)]
 mod sketch_transform_unit_tests;
+#[cfg(test)]
+mod standalone_panel_tool_tests;
+#[cfg(test)]
+mod wave4_edit_commit_tests;
+#[cfg(test)]
+mod wave4_host_tests;
 #[cfg(test)]
 mod workspace_camera_tests;
 #[cfg(test)]

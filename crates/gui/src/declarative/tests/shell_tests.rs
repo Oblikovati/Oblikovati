@@ -309,3 +309,86 @@ fn command_window_seed_push_focus_and_history_edge_cases() {
     cmd_win.recall_history_down(&repl);
     assert!(cmd_win.input().is_empty());
 }
+
+#[test]
+fn gui_frame_engine_owns_the_single_shell_panel_lifecycle() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_shell_panel(ShellPanelKind::MaterialAppearanceBrowser);
+    engine.shell_panel_interaction_mut().set_filter("Steel");
+    assert_eq!(engine.shell_panel_interaction().filter_query(), "Steel");
+    assert!(engine.take_committed_shell_spec().is_none());
+    engine
+        .declarative
+        .sync_shell_panel_events(&[PropertyPanelEvent::Apply]);
+    assert!(engine.take_committed_shell_spec().is_some());
+    assert!(engine.take_committed_shell_spec().is_none());
+    engine.close_shell_panel();
+    assert_eq!(engine.active_shell_panel(), None);
+    assert!(!engine.property_panel().is_open());
+}
+
+#[test]
+fn opening_a_part_panel_closes_the_open_shell_panel() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    engine
+        .declarative
+        .sync_shell_panel_events(&[PropertyPanelEvent::Ok]);
+    let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
+    engine.open_part_property_panel(PartPanelKind::Coil, spec);
+    assert_eq!(engine.active_shell_panel(), None);
+    assert!(engine.take_committed_shell_spec().is_none());
+    assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Coil));
+}
+
+#[test]
+fn standalone_cancel_and_title_bar_close_clear_shell_panel_state() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    engine
+        .declarative
+        .sync_shell_panel_events(&[PropertyPanelEvent::Cancel]);
+    assert_eq!(engine.active_shell_panel(), None);
+    assert!(!engine.property_panel().is_open());
+    assert_eq!(
+        engine.take_cancelled_shell_panel(),
+        Some(ShellPanelKind::ApplicationOptions)
+    );
+    assert_eq!(engine.take_cancelled_shell_panel(), None);
+}
+
+#[test]
+fn title_bar_close_without_event_clears_shell_panel_state() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_shell_panel(ShellPanelKind::Projects);
+    engine.declarative.property_panel.close();
+    engine.declarative.sync_shell_panel_events(&[]);
+    assert_eq!(engine.active_shell_panel(), None);
+    assert_eq!(
+        engine.peek_cancelled_shell_panel(),
+        Some(ShellPanelKind::Projects)
+    );
+    assert_eq!(
+        engine.take_cancelled_shell_panel(),
+        Some(ShellPanelKind::Projects)
+    );
+    assert_eq!(engine.peek_cancelled_shell_panel(), None);
+}
+
+#[test]
+fn opening_a_shell_panel_cancels_active_sketch_panel() {
+    use crate::declarative::SketchPanelKind;
+    use oblikovati_command_core::ToolLaunchMode;
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
+    assert_eq!(
+        engine.sketch_panels().active_panel(),
+        Some(SketchPanelKind::Line)
+    );
+    engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    assert_eq!(engine.sketch_panels().active_panel(), None);
+    assert_eq!(
+        engine.active_shell_panel(),
+        Some(ShellPanelKind::ApplicationOptions)
+    );
+}

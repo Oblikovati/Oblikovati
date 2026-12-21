@@ -103,11 +103,7 @@ fn draw_construction_toggle(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let construction = line.include_geometry.selected_curve_construction;
-    if ui
-        .menu_item_config("Construction")
-        .selected(construction)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Construction", construction) {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleConstruction,
         ));
@@ -145,7 +141,7 @@ fn draw_repeat_include_entry(
 fn draw_curve_constraint_entries(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
     let delete = GuiSpatialSketchAction::DeleteSelectedConstraints;
     spatial_menu(ui, "Delete Constraints", delete, actions);
-    let _ = ui.menu_item("Insert Point");
+    let _ = crate::accessibility::menu_item(ui, "Insert Point");
     let show_all = GuiSpatialSketchAction::ToggleShowConstraints(true);
     spatial_menu(ui, "Show All Constraints", show_all, actions);
     let show = GuiSpatialSketchAction::StartShowConstraints;
@@ -166,7 +162,7 @@ fn draw_curve_context_link_entries(
     draw_break_link_item(ui, line, sketch, curve, actions);
     draw_placeholder_items(ui, &["Export Object", "Find in Browser", "Previous View"]);
     menu_action(ui, "Home View", GuiShellAction::Home, actions);
-    let _ = ui.menu_item("Help Topics");
+    let _ = crate::accessibility::menu_item(ui, "Help Topics");
 }
 
 fn draw_break_link_item(
@@ -177,7 +173,7 @@ fn draw_break_link_item(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let can_break = !line.include_geometry.selected_curve_link_broken;
-    if ui.menu_item_config("Break Link").enabled(can_break).build() {
+    if crate::accessibility::menu_item_enabled(ui, "Break Link", can_break) {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::BreakIncludedCurveLink { sketch, curve },
         ));
@@ -186,7 +182,7 @@ fn draw_break_link_item(
 
 fn draw_placeholder_items(ui: &Ui, labels: &[&str]) {
     for label in labels {
-        let _ = ui.menu_item(label);
+        let _ = crate::accessibility::menu_item(ui, label);
     }
 }
 
@@ -200,7 +196,7 @@ fn spatial_menu(
 }
 
 fn menu_action(ui: &Ui, label: &str, action: GuiShellAction, actions: &mut Vec<GuiShellAction>) {
-    if ui.menu_item(label) {
+    if crate::accessibility::menu_item(ui, label) {
         actions.push(action);
     }
 }

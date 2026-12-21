@@ -145,6 +145,46 @@ impl PartDocument {
         Ok(())
     }
 
+    /// Rename an existing feature's display label to a non-empty name unique within the part.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn rename(doc: &mut PartDocument, id: FeatureId) {
+    ///     doc.rename_feature(id, "HoodOuter").expect("unique feature name");
+    /// }
+    /// ```
+    pub fn rename_feature(&mut self, id: FeatureId, name: &str) -> Result<(), DomainError> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(validation_err(
+                format!("feature {} name {name:?}", id.0),
+                "a non-empty feature name",
+            ));
+        }
+        self.require_unique_feature_name(id, trimmed)?;
+        self.features
+            .rename(id, trimmed)
+            .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    fn require_unique_feature_name(&self, id: FeatureId, name: &str) -> Result<(), DomainError> {
+        let clash = self
+            .features
+            .features()
+            .iter()
+            .any(|f| f.id() != id && f.name() == name);
+        if clash {
+            return Err(validation_err(
+                format!("feature {} name {name:?}", id.0),
+                "a name unique within the part",
+            ));
+        }
+        Ok(())
+    }
+
     /// Move the End-of-Part rollback marker.
     ///
     /// # Example
@@ -232,6 +272,23 @@ impl PartDocument {
         self.bump_generation();
     }
 
+    /// Toggle visibility of a user-authored work plane, work axis, or work point.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn hide(doc: &mut PartDocument, id: FeatureId) {
+    ///     let _ = doc.set_datum_visible(id, false);
+    /// }
+    /// ```
+    pub fn set_datum_visible(&mut self, id: FeatureId, visible: bool) -> Result<(), DomainError> {
+        self.features
+            .set_datum_visible(id, visible)
+            .map_err(|e| validation_err("datum visibility", e))?;
+        self.bump_generation();
+        Ok(())
+    }
+
     /// Assign or update a display name for a body reference key.
     ///
     /// # Example
@@ -244,6 +301,53 @@ impl PartDocument {
     pub fn set_body_name(&mut self, key: impl Into<String>, name: impl Into<String>) {
         self.extras.body_names.insert(key.into(), name.into());
         self.bump_generation();
+    }
+
+    /// Clear a custom display name override for a body reference key so it reverts to its default.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn reset(doc: &mut PartDocument) {
+    ///     doc.clear_body_name("body:0");
+    /// }
+    /// ```
+    pub fn clear_body_name(&mut self, key: &str) {
+        self.extras.body_names.remove(key);
+        self.bump_generation();
+    }
+
+    /// Return whether a body identified by `key` is visible (defaults to `true`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.body_visible("body:0"));
+    /// ```
+    pub fn body_visible(&self, key: &str) -> bool {
+        self.extras
+            .body_visibility
+            .get(key)
+            .copied()
+            .unwrap_or_else(|| self.work_surface_visible(key))
+    }
+
+    /// Set visibility of a body identified by `key` and bump document generation.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// doc.set_body_visible("body:0", false);
+    /// assert!(!doc.body_visible("body:0"));
+    /// ```
+    pub fn set_body_visible(&mut self, key: impl Into<String>, visible: bool) {
+        let k = key.into();
+        self.extras.body_visibility.insert(k.clone(), visible);
+        self.set_work_surface_visible(k, visible);
     }
 
     /// Store or update a named camera view.
