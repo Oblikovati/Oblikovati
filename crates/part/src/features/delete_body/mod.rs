@@ -23,7 +23,7 @@ use oblikovati_api::{
         METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 
@@ -105,7 +105,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
     let PartFeatureDefinition::DeleteBody(d) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([("bodies", sel_val(vec![format!("body:{}", d.source().0)]))])
+    panel_map([
+        ("bodies", sel_val(vec![format!("body:{}", d.source().0)])),
+        ("scope", PanelValue::Choice("SingleBody".into())),
+    ])
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -116,11 +119,19 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
 }
 
 fn delete_body_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
-    req.args
+    let args = req
+        .args
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex, bodies, or bodyKey"))
+        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex, bodies, or bodyKey"))?;
+    reject_unsupported_choice(
+        args,
+        "edit deleteBody",
+        "scope",
+        "bodyIndex, bodies, or bodyKey",
+    )?;
+    Ok(args)
 }
 
 fn apply_edit(
@@ -130,12 +141,6 @@ fn apply_edit(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = delete_body_args(req)?;
-    reject_unsupported_choice(
-        args,
-        "edit deleteBody",
-        "scope",
-        "bodyIndex, bodies, or bodyKey",
-    )?;
     if let Some(idx) = json_u64(args, "bodyIndex") {
         return wire_delete(doc, eval, idx as i64);
     }
