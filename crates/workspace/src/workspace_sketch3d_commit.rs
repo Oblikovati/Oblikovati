@@ -213,4 +213,3 @@ fn parse_repl_point(command_id: &str, entry: &str) -> Result<[f64; 3], Workspace
     }
     Ok(coords)
 }
-
