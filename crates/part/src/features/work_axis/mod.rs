@@ -142,14 +142,14 @@ pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
 };
 
 fn axis_direction_label(dir: [f64; 3]) -> &'static str {
-    const EPS: f64 = 1e-9;
-    if (dir[0] - 1.0).abs() < EPS && dir[1].abs() < EPS && dir[2].abs() < EPS {
+    let tol = oblikovati_foundation::ANGULAR_TOLERANCE_RAD;
+    if (dir[0] - 1.0).abs() < tol && dir[1].abs() < tol && dir[2].abs() < tol {
         return "X";
     }
-    if dir[0].abs() < EPS && (dir[1] - 1.0).abs() < EPS && dir[2].abs() < EPS {
+    if dir[0].abs() < tol && (dir[1] - 1.0).abs() < tol && dir[2].abs() < tol {
         return "Y";
     }
-    if dir[0].abs() < EPS && dir[1].abs() < EPS && (dir[2] - 1.0).abs() < EPS {
+    if dir[0].abs() < tol && dir[1].abs() < tol && (dir[2] - 1.0).abs() < tol {
         return "Z";
     }
     "Custom"

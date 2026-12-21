@@ -107,13 +107,14 @@ pub(crate) fn wire_add_stitch(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let input: Stitch = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_STITCH, e))?;
     let surfaces = resolve_stitch_surfaces(doc, eval, extract_explicit_stitch_surfaces(p))?;
-    let recipe = build_stitch_recipe(surfaces, &input, p)?;
+    let recipe = build_stitch_recipe(doc, surfaces, &input, p)?;
     let def = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err(KIND_STITCH, e))?;
     let name = format!("Stitch Surface{}", doc.features().features().len() + 1);
     Ok((name, PartFeatureDefinition::Stitch(Box::new(def))))
 }
 
 fn build_stitch_recipe(
+    doc: &PartDocument,
     surfaces: Vec<Vec<u8>>,
     input: &Stitch,
     raw: &Value,
@@ -124,7 +125,7 @@ fn build_stitch_recipe(
         version: 1,
         surfaces,
         maintain_as_surface: maintain,
-        maximum_tolerance_mm: parse_tolerance_mm(tol_opt)?,
+        maximum_tolerance_mm: parse_tolerance_mm(doc, tol_opt)?,
         show_edge_conditions: false,
         show_near_tangent: false,
     })
@@ -399,13 +400,13 @@ fn resolve_stitch_surfaces(
     eval: &mut PartEvaluationService,
     explicit: Option<Vec<String>>,
 ) -> Result<Vec<Vec<u8>>, DomainError> {
-    if let Some(hex_keys) = explicit.filter(|list| !list.is_empty()) {
-        return hex_keys
+    let evaluated = eval.evaluate(doc)?;
+    if let Some(selectors) = explicit.filter(|list| !list.is_empty()) {
+        return selectors
             .iter()
-            .map(|k| super::wire_helpers::decode_hex_bytes("reference key", k))
+            .map(|k| super::wire_helpers::dto::resolve_body_selector(&evaluated, k, "surfaces"))
             .collect();
     }
-    let evaluated = eval.evaluate(doc)?;
     Ok(evaluated
         .evaluation()
         .ordered_body_slots()
@@ -415,38 +416,42 @@ fn resolve_stitch_surfaces(
         .collect())
 }
 
-pub(crate) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> {
+pub(crate) fn parse_tolerance_mm(
+    doc: &PartDocument,
+    raw: Option<&str>,
+) -> Result<f64, DomainError> {
     let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(0.1);
     };
-    let mut parts = text.split_whitespace();
-    let num_err = || wire_err("stitch tolerance", format!("positive number, got {text:?}"));
-    let num = parts
-        .next()
-        .and_then(|s| s.parse::<f64>().ok())
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .ok_or_else(num_err)?;
-    let unit = parts.next().unwrap_or("mm");
-    if parts.next().is_some() {
-        return Err(wire_err(
+    let qty = doc.parameters().evaluate_expression(text).map_err(|e| {
+        wire_err(
             "stitch tolerance",
-            format!("value + unit, got {text:?}"),
-        ));
-    }
-    scale_tolerance_unit(num, unit)
+            format!("positive length, got {text:?} ({e})"),
+        )
+    })?;
+    tolerance_mm_from_quantity(qty.dimension, qty.value, text)
 }
 
-fn scale_tolerance_unit(num: f64, unit: &str) -> Result<f64, DomainError> {
-    match unit.to_ascii_lowercase().as_str() {
-        "mm" => Ok(num),
-        "cm" => Ok(num * 10.0),
-        "m" => Ok(num * 1000.0),
-        "in" => Ok(num * 25.4),
-        _ => Err(wire_err(
+fn tolerance_mm_from_quantity(
+    dimension: oblikovati_foundation::Dimension,
+    value: f64,
+    text: &str,
+) -> Result<f64, DomainError> {
+    let mm = match dimension {
+        oblikovati_foundation::Dimension::Length => value * 10.0,
+        oblikovati_foundation::Dimension::Unitless => value,
+        other => {
+            let msg = format!("length quantity, got {other:?} for {text:?}");
+            return Err(wire_err("stitch tolerance", msg));
+        }
+    };
+    if !mm.is_finite() || mm <= 0.0 {
+        return Err(wire_err(
             "stitch tolerance",
-            format!("unit mm|cm|m|in, got {unit:?}"),
-        )),
+            format!("positive length, got {text:?}"),
+        ));
     }
+    Ok(mm)
 }
 
 pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(

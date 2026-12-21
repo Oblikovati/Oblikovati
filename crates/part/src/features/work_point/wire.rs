@@ -86,7 +86,13 @@ pub(crate) fn edit_coordinates(
         return Err(wire_err("edit workPoint", msg));
     };
     if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
-        reject_unsupported_choice(args, "edit workPoint", "frame", "coordinate scalars 0..=2")?;
+        reject_unsupported_choice(
+            args,
+            "edit workPoint",
+            "frame",
+            "ModelOrigin",
+            "coordinate scalars 0..=2",
+        )?;
     }
     apply_point_scalars(*coords, req).map(PartFeatureDefinition::Point)
 }
@@ -122,7 +128,13 @@ pub(crate) fn edit_at_reference(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = point_edit_args(req)?;
-    reject_unsupported_choice(args, "edit workPoint", "mode", "refs or reference")?;
+    reject_unsupported_choice(
+        args,
+        "edit workPoint",
+        "mode",
+        "Associative",
+        "refs or reference",
+    )?;
     let raw = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?);
     let r =
         raw.ok_or_else(|| wire_err("edit workPoint", format!("refs or reference, got {args}")))?;
