@@ -280,7 +280,12 @@ fn active_selector_kind(panel: &oblikovati_gui::GenericPropertyPanel) -> Selecto
 }
 
 const AXIS_REFS: [&str; 3] = ["origin/axis/z", "origin/axis/y", "origin/axis/x"];
-const PLANE_REFS: [&str; 3] = ["origin/plane/xy", "origin/plane/xz", "origin/plane/yz"];
+const PLANE_REFS: [&str; 4] = [
+    "origin/plane/xy",
+    "origin/plane/xz",
+    "origin/plane/yz",
+    "body/0/face/0",
+];
 
 pub(super) fn default_entity_ref_for_selector(
     kind: SelectorKind,
@@ -294,8 +299,8 @@ pub(super) fn default_entity_ref_for_selector(
         SelectorKind::Face => format!("body/0/face/{ordinal}"),
         SelectorKind::Edge => format!("body/0/edge/{ordinal}"),
         SelectorKind::Vertex => format!("body/0/vertex/{ordinal}"),
-        SelectorKind::Axis => AXIS_REFS[ordinal % 3].into(),
-        SelectorKind::WorkPlane => PLANE_REFS[ordinal % 3].into(),
+        SelectorKind::Axis => AXIS_REFS[ordinal % AXIS_REFS.len()].into(),
+        SelectorKind::WorkPlane => PLANE_REFS[ordinal % PLANE_REFS.len()].into(),
         SelectorKind::Body | SelectorKind::AnyEntity => format!("body/{ordinal}"),
     })
 }

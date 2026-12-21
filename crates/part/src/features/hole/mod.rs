@@ -20,10 +20,11 @@ use crate::{
         wire_helpers::{
             ResolvedPlaneRef,
             dto::{decode_wire_ref, json_selector_str, owner_body_for_face},
-            encode_hex_bytes, first_scalar_f64, json_datum_length, json_name, json_opt_length_cm,
+            first_scalar_f64, json_datum_length, json_name, json_opt_length_cm,
             resolve_body_and_face, resolve_origin_or_work_plane, scalar, scalar_f64_at, wire_err,
         },
     },
+    kernel::body_queries::hex_key,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
@@ -124,13 +125,30 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, face) = resolve_body_and_face(doc, eval, v)?;
+    let (body, face) = resolve_hole_placement(doc, eval, v)?;
     let recipe = hole_recipe(doc, eval, body, face, v)?;
     let def = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("hole", e))?;
     Ok((
         json_name(v, "Hole"),
         PartFeatureDefinition::Hole(Box::new(def)),
     ))
+}
+
+fn resolve_hole_placement(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(Vec<u8>, Vec<u8>), DomainError> {
+    if v.get("faceKey").is_some_and(|f| !f.is_null()) {
+        return resolve_body_and_face(doc, eval, v);
+    }
+    let raw = non_empty_selector(v, "placement")?.ok_or_else(|| {
+        wire_err(
+            format!("hole placement args={v}"),
+            "placement face selector or faceKey",
+        )
+    })?;
+    resolve_planar_face_selector(doc, eval, raw.trim(), "placement")
 }
 
 fn hole_recipe(
@@ -216,7 +234,7 @@ fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz) => "origin/plane/xz".into(),
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz) => "origin/plane/yz".into(),
         HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
-        HoleTerminationSurface::Face(key) => format!("face:{}", encode_hex_bytes(key)),
+        HoleTerminationSurface::Face(key) => format!("face:{}", hex_key(key)),
     };
     vec![tag]
 }
@@ -332,7 +350,7 @@ fn hole_to_surface(
         return Ok(current.clone());
     }
     Err(wire_err(
-        "hole termination_surface",
+        format!("hole termination_surface args={args:?}"),
         "origin plane, work plane, or planar B-Rep face when termination is ToSurface",
     ))
 }
@@ -349,32 +367,54 @@ fn resolve_hole_termination_surface(
             ResolvedPlaneRef::WorkPlane(id) => HoleTerminationSurface::WorkPlane(id),
         });
     }
-    if let Some(rest) = trimmed.strip_prefix("face:") {
-        let key = decode_wire_ref(rest, "termination_surface")?;
-        return Ok(HoleTerminationSurface::Face(key));
-    }
-    resolve_hole_face_selector(doc, eval, trimmed)
+    let (_, face) = resolve_planar_face_selector(doc, eval, trimmed, "termination_surface")?;
+    Ok(HoleTerminationSurface::Face(face))
 }
 
-fn resolve_hole_face_selector(
+fn resolve_planar_face_selector(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     trimmed: &str,
-) -> Result<HoleTerminationSurface, DomainError> {
+    field: &str,
+) -> Result<(Vec<u8>, Vec<u8>), DomainError> {
+    if let Some(rest) = trimmed.strip_prefix("face:") {
+        let key = decode_wire_ref(rest, field)?;
+        return resolve_validated_planar_face(doc, eval, key, field, trimmed);
+    }
     if let Some((body_idx, face_idx)) = parse_body_face_pick(trimmed) {
         let key = resolve_body_face_key(doc, eval, body_idx, face_idx)?;
-        return Ok(HoleTerminationSurface::Face(key));
+        return resolve_validated_planar_face(doc, eval, key, field, trimmed);
     }
-    if let Ok(bytes) = decode_wire_ref(trimmed, "termination_surface") {
-        let ev = eval.evaluate(doc)?;
-        if owner_body_for_face(&ev, &bytes, "termination_surface").is_ok() {
-            return Ok(HoleTerminationSurface::Face(bytes));
-        }
+    let key = decode_wire_ref(trimmed, field).map_err(|_| {
+        wire_err(
+            format!("hole {field} {trimmed:?}"),
+            "origin plane, work plane, face:<hex>, or body/<n>/face/<m>",
+        )
+    })?;
+    resolve_validated_planar_face(doc, eval, key, field, trimmed)
+}
+
+fn resolve_validated_planar_face(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    face_key: Vec<u8>,
+    field: &str,
+    raw: &str,
+) -> Result<(Vec<u8>, Vec<u8>), DomainError> {
+    let ev = eval.evaluate(doc)?;
+    let (scope, guid) = (ev.scope(), ev.document_guid());
+    let body_key = owner_body_for_face(&ev, &face_key, field)?;
+    let planar = ev
+        .evaluation()
+        .ordered_bodies()
+        .any(|b| b.face_plane(scope, guid, &face_key).is_ok());
+    if !planar {
+        return Err(wire_err(
+            format!("hole {field} {raw:?}"),
+            "planar B-Rep face belonging to an evaluated body",
+        ));
     }
-    Err(wire_err(
-        format!("hole termination_surface {trimmed:?}"),
-        "origin plane, work plane, face:<hex>, or body/<n>/face/<m>",
-    ))
+    Ok((body_key, face_key))
 }
 
 fn parse_body_face_pick(raw: &str) -> Option<(usize, usize)> {
