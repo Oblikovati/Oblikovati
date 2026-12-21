@@ -56,7 +56,7 @@ fn sample_stitch_def() -> PartFeatureDefinition {
 
 fn edit_req(args: serde_json::Value) -> EditFeatureArgs {
     EditFeatureArgs {
-        id: 1,
+        id: 10,
         scalars: None,
         args: JsonValue(Some(args)),
         ..EditFeatureArgs::default()
@@ -86,7 +86,7 @@ fn stitch_edit_rejects_non_boolean_maintain_as_surface_quoting_value() {
     let mut doc = PartDocument::new(DocumentId::new(2).unwrap(), "StitchBadBool");
     let mut eval = PartEvaluationService::new();
     let req = EditFeatureArgs {
-        id: 1,
+        id: 10,
         scalars: None,
         args: JsonValue(Some(json!({ "maintainAsSurface": "not-a-bool" }))),
         ..EditFeatureArgs::default()
@@ -329,12 +329,21 @@ fn hydrate_stitch_emits_body_id_tokens() {
     );
 }
 
-#[test]
-fn stitch_edit_resolves_retired_input_body_ids_on_live_stitch() {
-    let mut doc = PartDocument::new(DocumentId::new(12).unwrap(), "StitchRetired");
+fn live_stitch_fixture(
+    doc_id: u64,
+) -> (
+    PartDocument,
+    PartEvaluationService,
+    [crate::feature::FeatureId; 3],
+    [Vec<u8>; 2],
+    PartFeatureDefinition,
+) {
+    let mut doc = PartDocument::new(DocumentId::new(doc_id).unwrap(), "StitchLive");
     let mut eval = PartEvaluationService::new();
-    let p1 = add_plane(&mut doc, &mut eval, "4 cm");
-    let p2 = add_plane(&mut doc, &mut eval, "4 cm");
+    let (p1, p2) = (
+        add_plane(&mut doc, &mut eval, "4 cm"),
+        add_plane(&mut doc, &mut eval, "4 cm"),
+    );
     let ev = eval.evaluate(&mut doc).unwrap();
     let (k1, k2) = (
         ev.body_reference_key(p1).unwrap(),
@@ -348,20 +357,86 @@ fn stitch_edit_resolves_retired_input_body_ids_on_live_stitch() {
         show_edge_conditions: false,
         show_near_tangent: false,
     };
-    let stitch_def =
+    let def =
         PartFeatureDefinition::Stitch(Box::new(StitchDefinition::from_recipe(recipe).unwrap()));
-    let stitch_id = doc.append_feature("Stitch 1", stitch_def.clone()).unwrap();
-    let after = eval.evaluate(&mut doc).unwrap();
-    assert!(after.body_reference_key(p1).is_err());
-    let req = edit_req(json!({
-        "surfaces": [format!("body:{}", p1.0), format!("body:{}", p2.0)],
-        "tolerance": "0.5 mm"
-    }));
-    let updated = stitch_edit(&mut doc, &mut eval, &stitch_def, &req).unwrap();
-    doc.replace_feature(stitch_id, updated.clone()).unwrap();
+    let sid = doc.append_feature("Stitch 1", def.clone()).unwrap();
+    (doc, eval, [p1, p2, sid], [k1, k2], def)
+}
+
+fn edit_req_for(id: u64, args: serde_json::Value) -> EditFeatureArgs {
+    EditFeatureArgs {
+        id,
+        args: JsonValue(Some(args)),
+        ..EditFeatureArgs::default()
+    }
+}
+
+#[test]
+fn stitch_edit_resolves_retired_input_body_ids_on_live_stitch() {
+    let (mut doc, mut eval, [p1, p2, sid], [k1, k2], def) = live_stitch_fixture(12);
+    assert!(
+        eval.evaluate(&mut doc)
+            .unwrap()
+            .body_reference_key(p1)
+            .is_err()
+    );
+    let req = edit_req_for(
+        sid.0,
+        json!({"surfaces": [format!("body:{}", p1.0), format!("body:{}", p2.0)], "tolerance": "0.5 mm"}),
+    );
+    let updated = stitch_edit(&mut doc, &mut eval, &def, &req).unwrap();
+    doc.replace_feature(sid, updated.clone()).unwrap();
     let PartFeatureDefinition::Stitch(s) = updated else {
         panic!("expected Stitch");
     };
     assert_eq!(s.surfaces(), &[k1, k2]);
     assert!((s.maximum_tolerance_mm() - 0.5).abs() < 1e-9);
+}
+
+#[test]
+fn stitch_edit_rejects_self_pick_selector() {
+    let (mut doc, mut eval, [p1, _, sid], _, def) = live_stitch_fixture(13);
+    let _ = eval.evaluate(&mut doc).unwrap();
+    let req = edit_req_for(
+        sid.0,
+        json!({"surfaces": [format!("body:{}", p1.0), format!("body:{}", sid.0)]}),
+    );
+    let err = stitch_edit(&mut doc, &mut eval, &def, &req)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("non-self"), "{err}");
+}
+
+fn multi_output_key(feature: u64, slot: u64) -> Vec<u8> {
+    let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    SemanticReferenceName::new(doc, feature, 4, "thicken-offset", "body", &[slot])
+        .unwrap()
+        .encode()
+        .unwrap()
+}
+
+fn stitch_def_from_keys(surfaces: Vec<Vec<u8>>) -> PartFeatureDefinition {
+    let recipe = StitchRecipe {
+        version: 1,
+        surfaces,
+        maintain_as_surface: true,
+        maximum_tolerance_mm: 0.25,
+        show_edge_conditions: false,
+        show_near_tangent: false,
+    };
+    PartFeatureDefinition::Stitch(Box::new(StitchDefinition::from_recipe(recipe).unwrap()))
+}
+
+#[test]
+fn hydrate_and_edit_stitch_preserves_multi_output_producer_surfaces() {
+    use super::modify::STITCH_SPEC;
+    let mut doc = PartDocument::new(DocumentId::new(14).unwrap(), "StitchMulti");
+    let mut eval = PartEvaluationService::new();
+    let (ka, kb) = (multi_output_key(5, 1), multi_output_key(5, 2));
+    let def = stitch_def_from_keys(vec![ka.clone(), kb.clone()]);
+    let vals = (STITCH_SPEC.hydrate_edit)(&def, doc.parameters());
+    let expected = PanelValue::Selection(vec![hex_key(&ka), hex_key(&kb)]);
+    assert_eq!(vals.get("surfaces"), Some(&expected));
+    let ambig = edit_req_for(9, json!({"surfaces": ["body:5", "body:5"]}));
+    assert!(stitch_edit(&mut doc, &mut eval, &def, &ambig).is_err());
 }

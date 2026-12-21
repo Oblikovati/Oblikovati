@@ -2,6 +2,7 @@
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
 use super::{DesktopRuntime, input_routing};
+use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
@@ -78,7 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match event {
             DeclarativeGuiEvent::ExecuteCommand(id) => self.run_command_or_status(id),
-            DeclarativeGuiEvent::SubmitCommandLine(line) => self.submit_repl_line(line),
+            DeclarativeGuiEvent::SubmitCommandLine(line) => drop(self.submit_repl_line(line)),
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
             DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
             DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
@@ -207,13 +208,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
-    fn submit_repl_line(&mut self, line: &str) {
+    pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
         if self.prepare_sketch3d_repl_line(line) {
-            return;
+            return CommandLineResult::default();
         }
         let res = self.workspace.submit_command_line(line);
         if self.promote_active_sketch3d_tool(&res.error) {
-            return;
+            return res;
         }
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
@@ -225,6 +226,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
+        res
     }
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {
@@ -467,5 +469,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell
             .property_panel_mut()
             .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
+    }
+
+    pub(super) fn dispatch_wire_command_line_submit(
+        &mut self,
+        request: &[u8],
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
+        let args: oblikovati_api::wire::SubmitCommandLineArgs = serde_json::from_slice(request)
+            .map_err(|e| oblikovati_api::Error(format!("invalid arguments for {method}: {e}")))?;
+        let reply = self.submit_repl_line(&args.line);
+        self.sync_camera_from_workspace();
+        serde_json::to_vec(&reply).map_err(|e| oblikovati_api::Error(e.to_string()))
     }
 }

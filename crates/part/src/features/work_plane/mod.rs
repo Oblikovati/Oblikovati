@@ -21,7 +21,7 @@ use oblikovati_api::{
         METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -407,6 +407,7 @@ fn hydrate_offset(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initi
     panel_map([
         ("base_plane", sel_val(vec![format_plane_ref(base)])),
         ("distance", expr_val(d, "cm")),
+        ("direction", PanelValue::Choice("Positive".into())),
     ])
 }
 
@@ -417,6 +418,7 @@ fn hydrate_parallel(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
     panel_map([
         ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
         ("point", sel_val(vec![format_point_ref(d.point)])),
+        ("orientation", PanelValue::Choice("Parallel".into())),
     ])
 }
 
@@ -427,10 +429,11 @@ fn hydrate_three_points(
     let PartFeatureDefinition::ThroughThreePoints(pts) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([(
-        "points",
-        sel_val(pts.iter().copied().map(format_point_ref).collect()),
-    )])
+    let tokens = pts.iter().copied().map(format_point_ref).collect();
+    panel_map([
+        ("points", sel_val(tokens)),
+        ("normal", PanelValue::Choice("RightHanded".into())),
+    ])
 }
 
 fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -441,6 +444,7 @@ fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> 
     panel_map([
         ("axis", sel_val(vec![format_axis_ref(d.line)])),
         ("point", sel_val(vec![format_point_ref(d.point)])),
+        ("normal", PanelValue::Choice("Default".into())),
     ])
 }
 
@@ -453,6 +457,7 @@ fn hydrate_angle_axis(def: &PartFeatureDefinition, params: &ParameterSheet) -> I
         ("axis", sel_val(vec![format_axis_ref(d.line)])),
         ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
         ("angle", expr_val(deg, "deg")),
+        ("direction", PanelValue::Choice("CounterClockwise".into())),
     ])
 }
 
@@ -460,8 +465,9 @@ fn hydrate_two_axes(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
     let PartFeatureDefinition::ThroughTwoAxes(axes) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([(
-        "axes",
-        sel_val(axes.iter().copied().map(format_axis_ref).collect()),
-    )])
+    let tokens = axes.iter().copied().map(format_axis_ref).collect();
+    panel_map([
+        ("axes", sel_val(tokens)),
+        ("normal", PanelValue::Choice("RightHanded".into())),
+    ])
 }

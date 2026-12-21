@@ -19,7 +19,7 @@ use oblikovati_api::{
         METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_WORK_AXES_CREATE, METHOD_WORK_AXES_LIST,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -141,15 +141,31 @@ pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit: wire::edit_through_points,
 };
 
+fn axis_direction_label(dir: [f64; 3]) -> &'static str {
+    const EPS: f64 = 1e-9;
+    if (dir[0] - 1.0).abs() < EPS && dir[1].abs() < EPS && dir[2].abs() < EPS {
+        return "X";
+    }
+    if dir[0].abs() < EPS && (dir[1] - 1.0).abs() < EPS && dir[2].abs() < EPS {
+        return "Y";
+    }
+    if dir[0].abs() < EPS && dir[1].abs() < EPS && (dir[2] - 1.0).abs() < EPS {
+        return "Z";
+    }
+    "Custom"
+}
+
 fn hydrate_line(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
     let PartFeatureDefinition::Axis(d) = def else {
         return InitialPanelValues::new();
     };
     let o = d.origin();
+    let dir = axis_direction_label(d.direction());
     panel_map([
         ("origin_x", expr_val(o[0], "cm")),
         ("origin_y", expr_val(o[1], "cm")),
         ("origin_z", expr_val(o[2], "cm")),
+        ("axis_direction", PanelValue::Choice(dir.into())),
     ])
 }
 
@@ -160,8 +176,9 @@ fn hydrate_through_points(
     let PartFeatureDefinition::AxisThroughPoints(d) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([(
-        "points",
-        sel_val(vec![format_point_ref(d.first), format_point_ref(d.second)]),
-    )])
+    let pts = vec![format_point_ref(d.first), format_point_ref(d.second)];
+    panel_map([
+        ("points", sel_val(pts)),
+        ("direction", PanelValue::Choice("Forward".into())),
+    ])
 }

@@ -267,7 +267,7 @@ fn apply_mirror_patch(
     apply_mirror_operation(recipe, patch.op)?;
     apply_mirror_sources(doc, eval, recipe, patch.sources)?;
     apply_mirror_plane(doc, eval, recipe, patch.plane)?;
-    apply_mirror_offset(recipe, patch.offset);
+    apply_mirror_offset(recipe, patch.offset)?;
     recipe.version = if recipe.uses_v2_fields() { 2 } else { 1 };
     Ok(())
 }
@@ -279,21 +279,30 @@ fn mirror_plane_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
     json_selector_str(v, "mirror_plane")
 }
 
-fn apply_mirror_offset(recipe: &mut MirrorRecipe, offset: Option<f64>) {
+fn apply_mirror_offset(recipe: &mut MirrorRecipe, offset: Option<f64>) -> Result<(), DomainError> {
     let Some(off) = offset else {
-        return;
+        return Ok(());
     };
-    let base_normal = match recipe.plane_ref {
-        Some(MirrorPlaneRef::Origin(o)) => o.normal(),
-        Some(MirrorPlaneRef::Custom { normal, .. }) => normal,
-        _ => recipe.normal,
-    };
+    let base_normal = mirror_offset_normal(recipe, off)?;
     let n = unit_normal(base_normal);
     let origin = [n[0] * off, n[1] * off, n[2] * off];
     recipe.origin = origin;
     recipe.normal = n;
     if recipe.plane_ref.is_some() {
         recipe.plane_ref = Some(MirrorPlaneRef::Custom { origin, normal: n });
+    }
+    Ok(())
+}
+
+fn mirror_offset_normal(recipe: &MirrorRecipe, off: f64) -> Result<[f64; 3], DomainError> {
+    match recipe.plane_ref {
+        Some(MirrorPlaneRef::Origin(o)) => Ok(o.normal()),
+        Some(MirrorPlaneRef::Custom { normal, .. }) => Ok(normal),
+        Some(MirrorPlaneRef::WorkPlane(id)) => Err(wire_err(
+            format!("edit mirror offset {off} on WorkPlane({})", id.0),
+            "custom or origin mirror_plane (edit the WorkPlane feature to move it)",
+        )),
+        None => Ok(recipe.normal),
     }
 }
 

@@ -442,6 +442,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
         self.workspace.set_status_text(&self.status_message);
+        if method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT {
+            return self.dispatch_wire_command_line_submit(request);
+        }
         let reply = if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
             self.dispatch_wire_command_execute(request, capture)?
         } else {

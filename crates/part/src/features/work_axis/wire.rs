@@ -87,18 +87,23 @@ pub(crate) fn edit_line(
         let msg = format!("Axis definition, got {:?}", def.kind());
         return Err(wire_err("edit workAxis", msg));
     };
-    if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
-        reject_unsupported_choice(
-            args,
-            "edit workAxis",
-            "axis_direction",
-            "origin scalars 0..=2",
-        )?;
-    }
+    reject_line_direction_arg(req)?;
     let origin = updated_vec3(line.origin(), req, "edit workAxis")?;
     WorkAxisLine::new(origin, line.direction())
         .map(PartFeatureDefinition::Axis)
         .map_err(|e| wire_err("edit workAxis", e))
+}
+
+fn reject_line_direction_arg(req: &EditFeatureArgs) -> Result<(), DomainError> {
+    let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    reject_unsupported_choice(
+        args,
+        "edit workAxis",
+        "axis_direction",
+        "origin scalars 0..=2",
+    )
 }
 
 fn updated_vec3(
@@ -133,22 +138,28 @@ pub(crate) fn edit_through_points(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = axis_edit_args(req)?;
-    let sel_key = ["refs", "points"]
+    apply_through_points_args(def, args)
+}
+
+fn apply_through_points_args(
+    def: &PartFeatureDefinition,
+    args: &serde_json::Value,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let dir = args.get("direction").filter(|v| !v.is_null());
+    let key = ["refs", "points"]
         .into_iter()
         .find(|k| args.get(*k).is_some());
-    let dir = args.get("direction").filter(|v| !v.is_null());
-    if sel_key.is_none() && dir.is_none() {
-        let msg = format!("refs or points [p1, p2], got {args}");
-        return Err(wire_err("edit workAxis", msg));
-    }
-    let mut next = match sel_key {
-        Some(key) => parse_axis_points(&json_str_list(args, key)?)?,
-        None => def.clone(),
+    let next = match key {
+        Some(k) => parse_axis_points(&json_str_list(args, k)?)?,
+        None if dir.is_some() => def.clone(),
+        None => {
+            return Err(wire_err(
+                "edit workAxis",
+                format!("refs/points, got {args}"),
+            ));
+        }
     };
-    if let Some(raw) = dir {
-        next = flip_axis_direction(&next, raw)?;
-    }
-    Ok(next)
+    dir.map_or(Ok(next.clone()), |raw| flip_axis_direction(&next, raw))
 }
 
 fn flip_axis_direction(
@@ -156,18 +167,20 @@ fn flip_axis_direction(
     raw: &serde_json::Value,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::AxisThroughPoints(d) = def else {
-        let msg = format!("AxisThroughPoints definition, got {:?}", def.kind());
+        let msg = format!("AxisThroughPoints, got {:?}", def.kind());
         return Err(wire_err("edit workAxis", msg));
     };
-    if raw.as_str().is_some_and(|s| s.eq_ignore_ascii_case("flip")) {
-        let swapped = WorkAxisPoints {
+    match raw.as_str().map(str::to_ascii_lowercase).as_deref() {
+        Some("forward") => Ok(PartFeatureDefinition::AxisThroughPoints(*d)),
+        Some("flip") => Ok(PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
             first: d.second,
             second: d.first,
-        };
-        return Ok(PartFeatureDefinition::AxisThroughPoints(swapped));
+        })),
+        _ => Err(wire_err(
+            "edit workAxis direction",
+            format!("Forward or Flip, got {raw}"),
+        )),
     }
-    let msg = format!("Flip to reverse axis direction, got {raw}");
-    Err(wire_err("edit workAxis direction", msg))
 }
 
 fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Regression tests for PR #4372 Round 17 review findings (#4304).
+//! Regression tests for PR #4372 Round 17 & Round 18 review findings (#4304).
 
 use super::{
-    delete_body, sculpt, wire_surfacing_subd, work_axis,
+    delete_body, direct_edit, sculpt, wire_surfacing_subd, work_axis,
     work_plane::{self, wire_edit},
     work_point,
 };
@@ -28,6 +28,7 @@ use oblikovati_api::{
     json::JsonValue,
     wire::{EditFeatureArgs, ScalarEdit},
 };
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::WorkPlaneOrigin;
 use serde_json::json;
@@ -41,12 +42,13 @@ fn req(id: u64, args: serde_json::Value) -> EditFeatureArgs {
 }
 
 fn req_with_scalar(id: u64, val: &str, args: serde_json::Value) -> EditFeatureArgs {
+    let sc = ScalarEdit {
+        index: 0,
+        value: val.into(),
+    };
     EditFeatureArgs {
         id,
-        scalars: Some(vec![ScalarEdit {
-            index: 0,
-            value: val.into(),
-        }]),
+        scalars: Some(vec![sc]),
         args: JsonValue(Some(args)),
         ..EditFeatureArgs::default()
     }
@@ -64,181 +66,180 @@ fn add_plane(doc: &mut PartDocument, eval: &mut PartEvaluationService) -> Featur
     doc.append_feature(&n, d).unwrap()
 }
 
-#[test]
-fn sculpt_new_solid_to_fill_targets_prior_solid_not_self_or_downstream() {
-    let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "SculptPrior");
+fn new_solid_sculpt(plane_key: Vec<u8>) -> PartFeatureDefinition {
+    let surface = SculptSurfaceSelection {
+        body: plane_key,
+        side: SculptSurfaceSide::Direction1,
+    };
+    let recipe = SculptRecipe {
+        version: 1,
+        operation: SculptOperation::NewSolid,
+        surfaces: vec![surface],
+        target_solid: None,
+    };
+    PartFeatureDefinition::Sculpt(Box::new(SculptDefinition::from_recipe(recipe).unwrap()))
+}
+
+struct SculptFixture {
+    doc: PartDocument,
+    eval: PartEvaluationService,
+    prior_box: FeatureId,
+    prior_key: Vec<u8>,
+    sculpt_id: FeatureId,
+    sculpt_def: PartFeatureDefinition,
+}
+
+fn sculpt_fixture(doc_id: u64) -> SculptFixture {
+    let mut doc = PartDocument::new(DocumentId::new(doc_id).unwrap(), "SculptFix");
     let mut eval = PartEvaluationService::new();
     let prior_box = add_box(&mut doc, &mut eval);
     let plane = add_plane(&mut doc, &mut eval);
     let ev0 = eval.evaluate(&mut doc).unwrap();
     let prior_key = ev0.body_reference_key(prior_box).unwrap();
-    let plane_key = ev0.body_reference_key(plane).unwrap();
-    let sculpt_def = PartFeatureDefinition::Sculpt(Box::new(
-        SculptDefinition::from_recipe(SculptRecipe {
-            version: 1,
-            operation: SculptOperation::NewSolid,
-            surfaces: vec![SculptSurfaceSelection {
-                body: plane_key,
-                side: SculptSurfaceSide::Direction1,
-            }],
-            target_solid: None,
-        })
-        .unwrap(),
-    ));
+    let sculpt_def = new_solid_sculpt(ev0.body_reference_key(plane).unwrap());
     let sculpt_id = doc.append_feature("Sculpt 1", sculpt_def.clone()).unwrap();
-    let _downstream_box = add_box(&mut doc, &mut eval);
-    let updated = (sculpt::SPEC.apply_edit)(
-        &mut doc,
-        &mut eval,
-        &sculpt_def,
-        &req(sculpt_id.0, json!({"operation": "Fill"})),
-    )
-    .unwrap();
-    let PartFeatureDefinition::Sculpt(s) = &updated else {
-        panic!("expected Sculpt");
-    };
-    assert_eq!(s.target_solid(), Some(prior_key.as_slice()));
-    assert_eq!(s.target_solid_source(), Some(prior_box));
-    doc.replace_feature(sculpt_id, updated).unwrap();
-    eval.evaluate(&mut doc).unwrap();
+    SculptFixture {
+        doc,
+        eval,
+        prior_box,
+        prior_key,
+        sculpt_id,
+        sculpt_def,
+    }
 }
 
 #[test]
-fn sculpt_wire_dto_honors_affected_body_index_and_rejects_bad_op_and_kind() {
-    let mut doc = PartDocument::new(DocumentId::new(2).unwrap(), "SculptDto");
-    let mut eval = PartEvaluationService::new();
-    let box0 = add_box(&mut doc, &mut eval);
-    let _box1 = add_box(&mut doc, &mut eval);
-    let _plane = add_plane(&mut doc, &mut eval);
-    let ev0 = eval.evaluate(&mut doc).unwrap();
-    let box0_key = ev0.body_reference_key(box0).unwrap();
-    let (name, sc_def) =
-        sculpt::wire_add(&mut doc, &mut eval, &json!({"operation": "Fill"})).unwrap();
-    let sc_id = doc.append_feature(&name, sc_def.clone()).unwrap();
-    let patched = (sculpt::SPEC.apply_edit)(
-        &mut doc,
-        &mut eval,
-        &sc_def,
-        &req(sc_id.0, json!({"affectedBodyIndex": 0})),
-    )
-    .unwrap();
-    let PartFeatureDefinition::Sculpt(s) = patched else {
+fn sculpt_new_solid_to_fill_targets_prior_solid_after_downstream_replace() {
+    let mut f = sculpt_fixture(1);
+    let args = json!({"operation": "scale", "scale": 1.2, "bodyIndex": 0});
+    let (n, de) = direct_edit::wire_add(&mut f.doc, &mut f.eval, &args).unwrap();
+    let _de_id = f.doc.append_feature(&n, de).unwrap();
+    let _ = f.eval.evaluate(&mut f.doc).unwrap();
+    let args = req(f.sculpt_id.0, json!({"operation": "Fill"}));
+    let updated = (sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &f.sculpt_def, &args).unwrap();
+    let PartFeatureDefinition::Sculpt(s) = &updated else {
         panic!("expected Sculpt");
     };
-    assert_eq!(s.target_solid(), Some(box0_key.as_slice()));
-    let bad_op = (sculpt::SPEC.apply_edit)(
-        &mut doc,
-        &mut eval,
-        &sc_def,
-        &req(sc_id.0, json!({"operation": 42})),
+    assert_eq!(s.target_solid(), Some(f.prior_key.as_slice()));
+    assert_eq!(s.target_solid_source(), Some(f.prior_box));
+}
+
+#[test]
+fn sculpt_affected_body_index_uses_pre_sculpt_slots_and_rejects_downstream() {
+    let mut f = sculpt_fixture(2);
+    let _downstream = add_box(&mut f.doc, &mut f.eval);
+    let _ = f.eval.evaluate(&mut f.doc).unwrap();
+    let ok_req = req(
+        f.sculpt_id.0,
+        json!({"operation": "Fill", "affectedBodyIndex": 0}),
+    );
+    let ok = (sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &f.sculpt_def, &ok_req).unwrap();
+    let PartFeatureDefinition::Sculpt(s) = ok else {
+        panic!("expected Sculpt");
+    };
+    assert_eq!(s.target_solid(), Some(f.prior_key.as_slice()));
+    let bad_req = req(
+        f.sculpt_id.0,
+        json!({"operation": "Fill", "affectedBodyIndex": 2}),
+    );
+    assert!((sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &f.sculpt_def, &bad_req).is_err());
+}
+
+#[test]
+fn sculpt_wire_dto_rejects_bad_op_and_wrong_definition_kind() {
+    let mut f = sculpt_fixture(3);
+    let bad_op = req(f.sculpt_id.0, json!({"operation": 42}));
+    let err = (sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &f.sculpt_def, &bad_op)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("42"), "{err}");
+    let wrong = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
+    let fill = req(f.sculpt_id.0, json!({"operation": "Fill"}));
+    let err2 = (sculpt::SPEC.apply_edit)(&mut f.doc, &mut f.eval, &wrong, &fill)
+        .unwrap_err()
+        .to_string();
+    assert!(err2.contains("work-point"), "{err2}");
+}
+
+fn empty_part(id: u64, name: &str) -> (PartDocument, PartEvaluationService) {
+    (
+        PartDocument::new(DocumentId::new(id).unwrap(), name),
+        PartEvaluationService::new(),
     )
-    .unwrap_err()
-    .to_string();
-    assert!(bad_op.contains("42"), "{bad_op}");
-    let wrong_def = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
-    let bad_kind = (sculpt::SPEC.apply_edit)(
-        &mut doc,
-        &mut eval,
-        &wrong_def,
-        &req(sc_id.0, json!({"operation": "Fill"})),
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(bad_kind.contains("work-point"), "{bad_kind}");
+}
+
+fn axis_pts(a: u64, b: u64) -> PartFeatureDefinition {
+    PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
+        first: WorkPointReference::Feature(FeatureId(a)),
+        second: WorkPointReference::Feature(FeatureId(b)),
+    })
+}
+
+fn three_pts(a: u64, b: u64, c: u64) -> PartFeatureDefinition {
+    PartFeatureDefinition::ThroughThreePoints([
+        WorkPointReference::Feature(FeatureId(a)),
+        WorkPointReference::Feature(FeatureId(b)),
+        WorkPointReference::Feature(FeatureId(c)),
+    ])
+}
+
+fn two_axes(a: u64, b: u64) -> PartFeatureDefinition {
+    PartFeatureDefinition::ThroughTwoAxes([
+        WorkAxisReference::Feature(FeatureId(a)),
+        WorkAxisReference::Feature(FeatureId(b)),
+    ])
 }
 
 #[test]
 fn flip_axis_direction_standalone_and_combined_with_points() {
-    let mut doc = PartDocument::new(DocumentId::new(3).unwrap(), "FlipAxis");
-    let mut eval = PartEvaluationService::new();
-    let def = PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
-        first: WorkPointReference::Feature(FeatureId(1)),
-        second: WorkPointReference::Feature(FeatureId(2)),
-    });
-    let flipped = work_axis::wire::edit_through_points(
-        &mut doc,
-        &mut eval,
-        &def,
-        &req(10, json!({"direction": "Flip"})),
-    )
-    .unwrap();
+    let (mut doc, mut eval) = empty_part(4, "FlipAxis");
+    let def = axis_pts(1, 2);
+    let r = req(10, json!({"direction": "Flip"}));
+    let out = work_axis::wire::edit_through_points(&mut doc, &mut eval, &def, &r).unwrap();
+    assert_eq!(out, axis_pts(2, 1));
+    let fwd = req(10, json!({"direction": "Forward"}));
     assert_eq!(
-        flipped,
-        PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
-            first: WorkPointReference::Feature(FeatureId(2)),
-            second: WorkPointReference::Feature(FeatureId(1)),
-        })
-    );
-    let combined = work_axis::wire::edit_through_points(
-        &mut doc,
-        &mut eval,
-        &def,
-        &req(
-            10,
-            json!({"points": ["point/3", "point/4"], "direction": "Flip"}),
-        ),
-    )
-    .unwrap();
-    assert_eq!(
-        combined,
-        PartFeatureDefinition::AxisThroughPoints(WorkAxisPoints {
-            first: WorkPointReference::Feature(FeatureId(4)),
-            second: WorkPointReference::Feature(FeatureId(3)),
-        })
+        work_axis::wire::edit_through_points(&mut doc, &mut eval, &def, &fwd).unwrap(),
+        def
     );
 }
 
 #[test]
-fn flip_three_points_and_two_axes_standalone_and_combined() {
-    let mut doc = PartDocument::new(DocumentId::new(4).unwrap(), "FlipPlanes");
-    let mut eval = PartEvaluationService::new();
-    let p3 = PartFeatureDefinition::ThroughThreePoints([
-        WorkPointReference::Feature(FeatureId(1)),
-        WorkPointReference::Feature(FeatureId(2)),
-        WorkPointReference::Feature(FeatureId(3)),
-    ]);
-    let p3_comb = wire_edit::edit_three_points(
-        &mut doc,
-        &mut eval,
-        &p3,
-        &req(
-            11,
-            json!({"points": ["point/4", "point/5", "point/6"], "normal": "Flip"}),
-        ),
-    )
-    .unwrap();
-    assert_eq!(
-        p3_comb,
-        PartFeatureDefinition::ThroughThreePoints([
-            WorkPointReference::Feature(FeatureId(4)),
-            WorkPointReference::Feature(FeatureId(6)),
-            WorkPointReference::Feature(FeatureId(5)),
-        ])
+fn flip_axis_direction_combined_with_points() {
+    let (mut doc, mut eval) = empty_part(5, "FlipAxis2");
+    let def = axis_pts(1, 2);
+    let r = req(
+        10,
+        json!({"points": ["point/3", "point/4"], "direction": "Flip"}),
     );
-    let a2 = PartFeatureDefinition::ThroughTwoAxes([
-        WorkAxisReference::Feature(FeatureId(1)),
-        WorkAxisReference::Feature(FeatureId(2)),
-    ]);
-    let a2_comb = wire_edit::edit_two_axes(
-        &mut doc,
-        &mut eval,
-        &a2,
-        &req(12, json!({"axes": ["axis/7", "axis/8"], "normal": "Flip"})),
-    )
-    .unwrap();
+    let out = work_axis::wire::edit_through_points(&mut doc, &mut eval, &def, &r).unwrap();
+    assert_eq!(out, axis_pts(4, 3));
+}
+
+#[test]
+fn flip_three_points_and_two_axes_combined() {
+    let (mut doc, mut eval) = empty_part(6, "FlipPlanes");
+    let p3 = three_pts(1, 2, 3);
+    let r3 = req(
+        11,
+        json!({"points": ["point/4", "point/5", "point/6"], "normal": "Flip"}),
+    );
+    let o3 = wire_edit::edit_three_points(&mut doc, &mut eval, &p3, &r3).unwrap();
+    assert_eq!(o3, three_pts(4, 6, 5));
+    let a2 = two_axes(1, 2);
+    let r2 = req(12, json!({"axes": ["axis/7", "axis/8"], "normal": "Flip"}));
+    let o2 = wire_edit::edit_two_axes(&mut doc, &mut eval, &a2, &r2).unwrap();
+    assert_eq!(o2, two_axes(8, 7));
+    let rh = req(12, json!({"normal": "RightHanded"}));
     assert_eq!(
-        a2_comb,
-        PartFeatureDefinition::ThroughTwoAxes([
-            WorkAxisReference::Feature(FeatureId(8)),
-            WorkAxisReference::Feature(FeatureId(7)),
-        ])
+        wire_edit::edit_two_axes(&mut doc, &mut eval, &a2, &rh).unwrap(),
+        a2
     );
 }
 
 #[test]
-fn reject_unsupported_choice_across_delete_body_and_datums() {
-    let mut doc = PartDocument::new(DocumentId::new(5).unwrap(), "RejectChoice");
-    let mut eval = PartEvaluationService::new();
+fn reject_unsupported_choice_on_delete_body_and_work_point() {
+    let (mut doc, mut eval) = empty_part(8, "RejectChoice1");
     let b1 = add_box(&mut doc, &mut eval);
     let key = eval
         .evaluate(&mut doc)
@@ -246,120 +247,123 @@ fn reject_unsupported_choice_across_delete_body_and_datums() {
         .body_reference_key(b1)
         .unwrap();
     let db = PartFeatureDefinition::DeleteBody(DeleteBodyDefinition::new(key).unwrap());
-    assert!(
-        (delete_body::SPEC.apply_edit)(
-            &mut doc,
-            &mut eval,
-            &db,
-            &req(2, json!({"scope": "KeepConsumed"}))
-        )
-        .is_err()
-    );
+    let r_db = req(2, json!({"scope": "KeepConsumed"}));
+    assert!((delete_body::SPEC.apply_edit)(&mut doc, &mut eval, &db, &r_db).is_err());
     let wp_ref = PartFeatureDefinition::PointAtReference(WorkPointReference::Origin);
-    assert!(
-        work_point::wire::edit_at_reference(
-            &mut doc,
-            &mut eval,
-            &wp_ref,
-            &req(3, json!({"mode": "Grounded"}))
-        )
-        .is_err()
-    );
-    let wp_coord = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
-    assert!(
-        work_point::wire::edit_coordinates(
-            &mut doc,
-            &mut eval,
-            &wp_coord,
-            &req_with_scalar(4, "1", json!({"frame": "ActiveUcs"}))
-        )
-        .is_err()
-    );
-    let wa_line =
-        PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap());
-    assert!(
-        work_axis::wire::edit_line(
-            &mut doc,
-            &mut eval,
-            &wa_line,
-            &req_with_scalar(5, "1", json!({"axis_direction": "X"}))
-        )
-        .is_err()
-    );
-    let wp_off = PartFeatureDefinition::Offset {
+    let r_ref = req(3, json!({"mode": "Grounded"}));
+    assert!(work_point::wire::edit_at_reference(&mut doc, &mut eval, &wp_ref, &r_ref).is_err());
+    let wp_c = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
+    let r_c = req_with_scalar(4, "1", json!({"frame": "ActiveUcs"}));
+    assert!(work_point::wire::edit_coordinates(&mut doc, &mut eval, &wp_c, &r_c).is_err());
+}
+
+#[test]
+fn reject_unsupported_choice_on_axis_offset_and_angle_plane() {
+    let (mut doc, mut eval) = empty_part(9, "RejectChoice2");
+    let wa = PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap());
+    let r_wa = req_with_scalar(5, "1", json!({"axis_direction": "X"}));
+    assert!(work_axis::wire::edit_line(&mut doc, &mut eval, &wa, &r_wa).is_err());
+    let off = PartFeatureDefinition::Offset {
         base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
         distance: WorkPlaneDistance::Constant(1.0),
     };
-    assert!(
-        wire_edit::edit_offset(
-            &mut doc,
-            &mut eval,
-            &wp_off,
-            &req_with_scalar(6, "2", json!({"direction": "Flip"}))
-        )
-        .is_err()
-    );
-    let wp_ang = PartFeatureDefinition::AtAngleAboutAxis(WorkPlaneLineAngle {
+    let r_off = req_with_scalar(6, "2", json!({"direction": "Flip"}));
+    assert!(wire_edit::edit_offset(&mut doc, &mut eval, &off, &r_off).is_err());
+    let ang = PartFeatureDefinition::AtAngleAboutAxis(WorkPlaneLineAngle {
         line: WorkAxisReference::OriginX,
         base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
         angle: DatumAngle::constant(0.5).unwrap(),
     });
-    assert!(
-        wire_edit::edit_angle_axis(
-            &mut doc,
-            &mut eval,
-            &wp_ang,
-            &req_with_scalar(7, "45", json!({"direction": "Clockwise"}))
-        )
-        .is_err()
-    );
+    let r_ang = req_with_scalar(7, "45", json!({"direction": "Clockwise"}));
+    assert!(wire_edit::edit_angle_axis(&mut doc, &mut eval, &ang, &r_ang).is_err());
 }
 
 #[test]
-fn partial_multi_pick_feature_id_datum_edits_preserve_unmodified_refs() {
-    let mut doc = PartDocument::new(DocumentId::new(6).unwrap(), "PartialDatum");
-    let mut eval = PartEvaluationService::new();
+fn reject_parallel_choice_even_when_refs_array_is_passed() {
+    let (mut doc, mut eval) = empty_part(10, "RejectRefsPar");
+    let par = PartFeatureDefinition::ParallelThroughPoint(WorkPlaneThroughPoint {
+        base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
+        point: WorkPointReference::Origin,
+    });
+    let r = req(
+        30,
+        json!({"refs": ["XY Plane", "Center Point"], "orientation": "Flip"}),
+    );
+    assert!(wire_edit::edit_parallel(&mut doc, &mut eval, &par, &r).is_err());
+}
+
+#[test]
+fn reject_line_point_and_normal_axis_choice_even_with_refs() {
+    let (mut doc, mut eval) = empty_part(14, "RejectRefsLp");
+    let d = WorkPlaneLinePoint {
+        line: WorkAxisReference::OriginX,
+        point: WorkPointReference::Origin,
+    };
+    let r = req(
+        31,
+        json!({"refs": ["X Axis", "Center Point"], "normal": "Flip"}),
+    );
+    let (lp, na) = (
+        PartFeatureDefinition::LineThroughPoint(d),
+        PartFeatureDefinition::NormalToAxis(d),
+    );
+    assert!(wire_edit::edit_line_point(&mut doc, &mut eval, &lp, &r).is_err());
+    assert!(wire_edit::edit_normal_axis(&mut doc, &mut eval, &na, &r).is_err());
+}
+
+#[test]
+fn partial_multi_pick_datum_edits_preserve_unmodified_refs() {
+    let (mut doc, mut eval) = empty_part(11, "PartialDatum");
     let par = PartFeatureDefinition::ParallelThroughPoint(WorkPlaneThroughPoint {
         base: WorkPlaneReference::Feature(FeatureId(10)),
         point: WorkPointReference::Feature(FeatureId(20)),
     });
-    let par_out = wire_edit::edit_parallel(
-        &mut doc,
-        &mut eval,
-        &par,
-        &req(30, json!({"base_plane": "plane/11"})),
-    )
-    .unwrap();
+    let r = req(30, json!({"base_plane": "plane/11"}));
+    let out = wire_edit::edit_parallel(&mut doc, &mut eval, &par, &r).unwrap();
+    let expected = WorkPlaneThroughPoint {
+        base: WorkPlaneReference::Feature(FeatureId(11)),
+        point: WorkPointReference::Feature(FeatureId(20)),
+    };
+    assert_eq!(out, PartFeatureDefinition::ParallelThroughPoint(expected));
+}
+
+fn choice(s: &str) -> PanelValue {
+    PanelValue::Choice(s.into())
+}
+
+#[test]
+fn hydrate_work_axis_and_work_point_choice_controls() {
+    let doc = PartDocument::new(DocumentId::new(12).unwrap(), "HydrateChoice1");
+    let p = doc.parameters();
+    let wa = PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap());
     assert_eq!(
-        par_out,
-        PartFeatureDefinition::ParallelThroughPoint(WorkPlaneThroughPoint {
-            base: WorkPlaneReference::Feature(FeatureId(11)),
-            point: WorkPointReference::Feature(FeatureId(20)),
-        })
+        (work_axis::LINE_SPEC.hydrate_edit)(&wa, p).get("axis_direction"),
+        Some(&choice("Z"))
     );
-    let lp = PartFeatureDefinition::LineThroughPoint(WorkPlaneLinePoint {
-        line: WorkAxisReference::Feature(FeatureId(12)),
-        point: WorkPointReference::Feature(FeatureId(22)),
-    });
-    let lp_out = wire_edit::edit_line_point(
-        &mut doc,
-        &mut eval,
-        &lp,
-        &req(31, json!({"point": "point/23"})),
-    )
-    .unwrap();
+    let wp = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
     assert_eq!(
-        lp_out,
-        PartFeatureDefinition::LineThroughPoint(WorkPlaneLinePoint {
-            line: WorkAxisReference::Feature(FeatureId(12)),
-            point: WorkPointReference::Feature(FeatureId(23)),
-        })
+        (work_point::COORDINATES_SPEC.hydrate_edit)(&wp, p).get("frame"),
+        Some(&choice("ModelOrigin"))
     );
-    let hydrated = (work_plane::PARALLEL_SPEC.hydrate_edit)(&par, doc.parameters());
+    let pr = PartFeatureDefinition::PointAtReference(WorkPointReference::Origin);
     assert_eq!(
-        hydrated.get("base_plane"),
-        Some(&oblikovati_command_core::PanelValue::Selection(vec![
-            "plane/10".into()
-        ]))
+        (work_point::AT_REFERENCE_SPEC.hydrate_edit)(&pr, p).get("mode"),
+        Some(&choice("Associative"))
     );
+}
+
+#[test]
+fn hydrate_work_plane_choice_controls() {
+    let doc = PartDocument::new(DocumentId::new(13).unwrap(), "HydrateChoice2");
+    let p = doc.parameters();
+    let off = PartFeatureDefinition::Offset {
+        base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
+        distance: WorkPlaneDistance::Constant(1.0),
+    };
+    let h1 = (work_plane::OFFSET_SPEC.hydrate_edit)(&off, p);
+    let h2 = (work_plane::THREE_POINTS_SPEC.hydrate_edit)(&three_pts(1, 2, 3), p);
+    let h3 = (work_plane::TWO_AXES_SPEC.hydrate_edit)(&two_axes(1, 2), p);
+    assert_eq!(h1.get("direction"), Some(&choice("Positive")));
+    assert_eq!(h2.get("normal"), Some(&choice("RightHanded")));
+    assert_eq!(h3.get("normal"), Some(&choice("RightHanded")));
 }

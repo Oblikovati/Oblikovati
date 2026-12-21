@@ -251,27 +251,20 @@ fn smooth_g2_commands_are_searchable_in_canonical_catalog() {
     assert!(ids.iter().any(|id| id == "Sketch3D.Smooth"), "got {ids:?}");
 }
 
+fn catalog_state(has_active_document: bool, kind: Option<DocumentKind>) -> CatalogState {
+    CatalogState {
+        has_active_document,
+        active_document_kind: kind,
+        ..CatalogState::default()
+    }
+}
+
 #[test]
 fn requires_part_document_availability_allows_only_active_part() {
     let mut desc = CommandDescriptor::builtin("Sketch3D.TestCmd", "Test 3D");
     desc.availability = CommandAvailability::RequiresPartDocument;
-    let no_doc = CatalogState {
-        has_active_document: false,
-        active_document_kind: None,
-        ..CatalogState::default()
-    };
-    assert!(!desc.is_enabled_for(&no_doc));
-    let drawing = CatalogState {
-        has_active_document: true,
-        active_document_kind: Some(DocumentKind::Drawing),
-        ..CatalogState::default()
-    };
-    assert!(!desc.is_enabled_for(&drawing));
-    let inactive_part = CatalogState {
-        has_active_document: false,
-        active_document_kind: Some(DocumentKind::Part),
-        ..CatalogState::default()
-    };
-    assert!(!desc.is_enabled_for(&inactive_part));
+    assert!(!desc.is_enabled_for(&catalog_state(false, None)));
+    assert!(!desc.is_enabled_for(&catalog_state(true, Some(DocumentKind::Drawing))));
+    assert!(!desc.is_enabled_for(&catalog_state(false, Some(DocumentKind::Part))));
     assert!(desc.is_enabled_for(&CatalogState::default()));
 }
