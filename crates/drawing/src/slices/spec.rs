@@ -36,6 +36,8 @@ pub(crate) enum FieldKind {
     Selector(SelectorKind, usize, Option<usize>),
     Quantity(Dimension, &'static str),
     Choice(&'static [&'static str], &'static str),
+    /// Optional free text; blank means that the command selects the value.
+    Text,
 }
 
 /// Declarative panel field blueprint for Drawing tools.
@@ -84,6 +86,14 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Choice(options, def),
+        }
+    }
+
+    pub(crate) const fn text(id: &'static str, label: &'static str) -> Self {
+        Self {
+            id,
+            label,
+            kind: FieldKind::Text,
         }
     }
 }
@@ -210,6 +220,7 @@ fn build_control(f: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelCo
         FieldKind::Selector(k, lo, hi) => sel_ctrl(f.id, f.label, k, (lo, hi), v),
         FieldKind::Quantity(d, e) => qty_ctrl(f.id, f.label, d, e, v),
         FieldKind::Choice(o, d) => choice_ctrl(f.id, f.label, o, d, v),
+        FieldKind::Text => text_ctrl(f.id, f.label, v),
     }
 }
 
@@ -271,6 +282,19 @@ fn choice_ctrl(
         options: options.iter().map(|s| (*s).into()).collect(),
         selected,
         radio: false,
+    }
+}
+
+fn text_ctrl(id: &str, label: &str, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+    let value = match values.get(id) {
+        Some(PanelValue::Text(text)) => text.clone(),
+        _ => String::new(),
+    };
+    PanelControlSpec::TextInput {
+        id: id.into(),
+        label: label.into(),
+        value,
+        required: false,
     }
 }
 

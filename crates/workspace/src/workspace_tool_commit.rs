@@ -272,13 +272,18 @@ fn commit_drawing_tool(
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
     if command_id != "Drawing.AddSheet" {
-        return Ok(format!("Committed {command_id}"));
+        return Err(WorkspaceError::Invalid(format!(
+            "commit {command_id:?}: expected Drawing.AddSheet; place this item on the sheet instead"
+        )));
     }
     let name = text_value(values, "name").unwrap_or_default();
     let size = choice_value(values, "size")
         .unwrap_or("a3")
         .to_ascii_lowercase();
-    let payload = encode_json(&json!({ "name": name, "size": size }))?;
+    let orientation = choice_value(values, "orientation")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let payload = encode_json(&json!({ "name": name, "size": size, "orientation": orientation }))?;
     let method = oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET;
     let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
         DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)

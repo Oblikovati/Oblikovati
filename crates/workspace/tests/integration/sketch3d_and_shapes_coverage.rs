@@ -334,5 +334,19 @@ fn run_drawing_add_sheet_commit(ws: &mut Workspace<MemoryDocumentFiles>, guids: 
     ws.start_command_in_repl("Drawing.AddSheet", ToolLaunchMode::Create)
         .unwrap();
     ws.edit_active_tool_field("name", PanelValue::Text("DetailSheet".into()));
+    ws.edit_active_tool_field("orientation", PanelValue::Choice("Portrait".into()));
     assert_eq!(ws.commit_active_tool(false).unwrap(), "Added drawing sheet");
+    let session = ws.document(drw).unwrap().as_drawing().unwrap();
+    let sheets = &session.document().recipe().sheets;
+    let added = sheets.iter().find(|s| s.name == "DetailSheet").unwrap();
+    assert_eq!(added.paper_spelling().unwrap()[1], "portrait");
+    refuse_drawing_command_without_a_commit_route(ws);
+}
+
+/// "Committed" without an edit was a false result, so the commit must fail.
+fn refuse_drawing_command_without_a_commit_route(ws: &mut Workspace<MemoryDocumentFiles>) {
+    ws.start_command_in_repl("Drawing.SetModelReference", ToolLaunchMode::Create)
+        .unwrap();
+    let error = ws.commit_active_tool(false).unwrap_err().to_string();
+    assert!(error.contains("Drawing.SetModelReference"), "{error}");
 }

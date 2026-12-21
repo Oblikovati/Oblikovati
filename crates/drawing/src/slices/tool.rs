@@ -228,6 +228,7 @@ fn value_matches(field: FieldBlueprint, value: &PanelValue) -> bool {
         (FieldKind::Choice(options, _), PanelValue::Choice(choice)) => {
             options.iter().any(|o| o == choice)
         }
+        (FieldKind::Text, PanelValue::Text(_)) => true,
         _ => false,
     }
 }
