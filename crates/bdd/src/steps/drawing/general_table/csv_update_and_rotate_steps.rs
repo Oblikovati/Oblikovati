@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for CSV source updates, blank rows, split/unsplit, and table rotation.
 
 use super::{
-    TABLE_EDITOR_DIALOG, append_csv_line, assert_widget_enabled, click_dialog_button,
-    click_sheet_mm_for_table,
+    TABLE_EDITOR_DIALOG, accept_table_create_dialog, append_csv_line, assert_widget_enabled,
+    click_dialog_button, click_sheet_mm_for_table,
     csv_and_browser_steps::{
         accept_dialog_and_place, browse_and_select_csv, given_place_csv_default,
         sheet_shows_b_before_a, sort_item_descending_and_confirm,
@@ -170,7 +170,7 @@ fn given_place_two_csv_tables(world: &mut BddWorld) {
     given_place_csv_default(world);
     start_general_table_ribbon(world);
     browse_and_select_csv(world);
-    click_dialog_button(world, "OK");
+    accept_table_create_dialog(world);
     click_sheet_mm_for_table(world, [230.0, 220.0]);
 }
 
