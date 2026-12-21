@@ -46,7 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spec = kind.panel_spec(mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
-        self.flags.sketch3d_selector_explicit = false;
+        self.frame.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
     }
 
