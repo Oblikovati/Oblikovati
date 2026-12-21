@@ -261,20 +261,18 @@ fn apply_direct_edit_patch(
     op: &mut DirectEditOperation,
     req: &EditFeatureArgs,
 ) -> Result<(), DomainError> {
-    let mode_arg = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("mode"))
-        .and_then(Value::as_str);
+    let args = req.args.0.as_ref();
+    let mode_arg = args.and_then(|v| v.get("mode")).and_then(Value::as_str);
     let val = scalar_f64_at(req, 0);
     if mode_arg.is_none() && val.is_none() {
-        return Err(wire_err("edit directEdit", "scalar 0 or mode arg"));
+        let got = format!("edit directEdit scalars={:?} args={args:?}", req.scalars);
+        return Err(wire_err(got, "scalar 0 or mode arg"));
     }
+    let switched = mode_arg.is_some_and(|m| !op.kind.mode().label().eq_ignore_ascii_case(m));
     if let Some(mode) = mode_arg {
         switch_direct_edit_mode(op, mode, val)?;
     }
-    if let Some(v) = val {
+    if !switched && let Some(v) = val {
         apply_scalar_to_op(&mut op.kind, v);
     }
     Ok(())
@@ -321,7 +319,7 @@ fn build_switched_op(
             faces,
             offset: val.unwrap_or(0.2),
         }),
-        "scale" => parse_scale_op(val.unwrap_or(1.1)),
+        "scale" => parse_scale_op(val.filter(|&v| v > 0.0).unwrap_or(1.1)),
         "rotate" => Ok(default_rotate_op(filter, faces, val.unwrap_or(15.0))),
         "delete" => Ok(DirectEditOperationKind::Delete { faces }),
         other => Err(wire_err(

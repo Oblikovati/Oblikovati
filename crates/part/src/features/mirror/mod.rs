@@ -11,7 +11,12 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        mirror::{MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation},
+        FeatureId,
+        hole::HoleOriginPlane,
+        mirror::{
+            MirrorDefinition, MirrorMode, MirrorOriginPlane, MirrorPlaneRef, MirrorRecipe,
+            MirrorSolidOperation,
+        },
         part::PartFeatureDefinition,
     },
     features::{
@@ -19,7 +24,11 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
         },
-        wire_helpers::{dto::primary_solid_body_key, json_name, scalar, scalar_f64_at, wire_err},
+        wire_helpers::{
+            ResolvedPlaneRef,
+            dto::{json_selector_str, primary_solid_body_key, resolve_body_selector},
+            json_name, resolve_origin_or_work_plane, scalar, scalar_f64_at, wire_err,
+        },
     },
 };
 use oblikovati_api::{
@@ -126,10 +135,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let plane = r
-        .plane_ref
-        .as_ref()
-        .map_or_else(|| format!("plane:{:?}", r.origin), |p| format!("{p:?}"));
+    let plane = mirror_plane_tag(r);
     let (mode, op) = mirror_labels(r.mode, r.solid_operation);
     panel_map([
         ("sources", sel_val(mirror_source_tags(d))),
@@ -137,6 +143,16 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         ("mode", PanelValue::Choice(mode.into())),
         ("operation", PanelValue::Choice(op.into())),
     ])
+}
+
+fn mirror_plane_tag(r: &MirrorRecipe) -> String {
+    match r.plane_ref {
+        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xy)) => "origin/plane/xy".into(),
+        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xz)) => "origin/plane/xz".into(),
+        Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Yz)) => "origin/plane/yz".into(),
+        Some(MirrorPlaneRef::WorkPlane(id)) => format!("plane/{}", id.0),
+        _ => format!("plane:{:?}", r.origin),
+    }
 }
 
 fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &'static str) {
@@ -192,6 +208,45 @@ fn apply_edit(
     Ok(PartFeatureDefinition::Mirror(Box::new(updated)))
 }
 
+struct MirrorPatchArgs<'a> {
+    offset: Option<f64>,
+    mode: Option<&'a str>,
+    op: Option<&'a str>,
+    sources: Option<&'a Value>,
+    plane: Option<&'a str>,
+}
+
+impl MirrorPatchArgs<'_> {
+    fn is_empty(&self) -> bool {
+        self.offset.is_none()
+            && self.mode.is_none()
+            && self.op.is_none()
+            && self.sources.is_none()
+            && self.plane.is_none()
+    }
+}
+
+fn parse_mirror_patch_args(req: &EditFeatureArgs) -> Result<MirrorPatchArgs<'_>, DomainError> {
+    let args = req.args.0.as_ref();
+    let patch = MirrorPatchArgs {
+        offset: scalar_f64_at(req, 0),
+        mode: args.and_then(|v| v.get("mode")).and_then(Value::as_str),
+        op: args
+            .and_then(|v| v.get("operation"))
+            .and_then(Value::as_str),
+        sources: args.and_then(|v| v.get("sources")).filter(|v| !v.is_null()),
+        plane: mirror_plane_arg(args)?,
+    };
+    if patch.is_empty() {
+        let got = format!("edit mirror scalars={:?} args={args:?}", req.scalars);
+        return Err(wire_err(
+            got,
+            "offset, mode, operation, sources, or mirror_plane",
+        ));
+    }
+    Ok(patch)
+}
+
 fn apply_mirror_patch(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -199,25 +254,144 @@ fn apply_mirror_patch(
     recipe: &mut MirrorRecipe,
     req: &EditFeatureArgs,
 ) -> Result<(), DomainError> {
-    let args = req.args.0.as_ref();
-    let offset = scalar_f64_at(req, 0);
-    let mode_arg = args.and_then(|v| v.get("mode")).and_then(Value::as_str);
-    let op_arg = args
-        .and_then(|v| v.get("operation"))
-        .and_then(Value::as_str);
-    if offset.is_none() && mode_arg.is_none() && op_arg.is_none() {
-        return Err(wire_err(
-            "edit mirror",
-            "plane offset scalar, mode, or operation arg",
-        ));
-    }
-    apply_mirror_mode(doc, eval, def, recipe, mode_arg)?;
-    apply_mirror_operation(recipe, op_arg)?;
-    if let Some(off) = offset {
-        let n = unit_normal(recipe.normal);
-        recipe.origin = [n[0] * off, n[1] * off, n[2] * off];
-    }
+    let patch = parse_mirror_patch_args(req)?;
+    apply_mirror_mode(doc, eval, def, recipe, patch.mode)?;
+    apply_mirror_operation(recipe, patch.op)?;
+    apply_mirror_sources(doc, eval, recipe, patch.sources)?;
+    apply_mirror_plane(doc, eval, recipe, patch.plane)?;
+    apply_mirror_offset(recipe, patch.offset);
     recipe.version = if recipe.uses_v2_fields() { 2 } else { 1 };
+    Ok(())
+}
+
+fn mirror_plane_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
+    let Some(v) = args else {
+        return Ok(None);
+    };
+    json_selector_str(v, "mirror_plane")
+}
+
+fn apply_mirror_offset(recipe: &mut MirrorRecipe, offset: Option<f64>) {
+    let Some(off) = offset else {
+        return;
+    };
+    let n = unit_normal(recipe.normal);
+    recipe.origin = [n[0] * off, n[1] * off, n[2] * off];
+}
+
+fn apply_mirror_sources(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut MirrorRecipe,
+    raw: Option<&Value>,
+) -> Result<(), DomainError> {
+    let Some(val) = raw else {
+        return Ok(());
+    };
+    let tags = parse_selector_list(val, "sources")?;
+    if recipe.mode == MirrorMode::Solid {
+        return apply_mirror_solid_sources(doc, eval, recipe, &tags);
+    }
+    recipe.sources = tags
+        .iter()
+        .map(|t| resolve_feature_selector(doc, t))
+        .collect::<Result<_, _>>()?;
+    Ok(())
+}
+
+fn apply_mirror_solid_sources(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut MirrorRecipe,
+    tags: &[&str],
+) -> Result<(), DomainError> {
+    let ev = eval.evaluate(doc)?;
+    let mut keys: Vec<Vec<u8>> = tags
+        .iter()
+        .map(|t| resolve_body_selector(&ev, t, "sources"))
+        .collect::<Result<_, _>>()?;
+    recipe.target_body = Some(keys.remove(0));
+    recipe.additional_target_bodies = keys;
+    Ok(())
+}
+
+fn parse_selector_list<'a>(val: &'a Value, field: &str) -> Result<Vec<&'a str>, DomainError> {
+    if let Some(s) = val.as_str() {
+        return Ok(vec![s]);
+    }
+    let bad = |v: &Value| wire_err(field, format!("got {v}; expected selector string(s)"));
+    let arr = val.as_array().ok_or_else(|| bad(val))?;
+    let tags: Vec<&str> = arr
+        .iter()
+        .map(|i| i.as_str().ok_or_else(|| bad(i)))
+        .collect::<Result<_, _>>()?;
+    if tags.is_empty() {
+        return Err(wire_err(field, "got []; expected at least one selector"));
+    }
+    Ok(tags)
+}
+
+fn resolve_feature_selector(doc: &PartDocument, raw: &str) -> Result<FeatureId, DomainError> {
+    let trimmed = raw.trim();
+    let numeric = trimmed
+        .strip_prefix("feature:")
+        .or_else(|| trimmed.strip_prefix("body:"))
+        .unwrap_or(trimmed);
+    if let Ok(id) = numeric.parse::<u64>()
+        && doc.features().get(FeatureId(id)).is_ok()
+    {
+        return Ok(FeatureId(id));
+    }
+    let missing = || wire_err("sources", format!("got {raw:?}; expected feature selector"));
+    doc.features()
+        .features()
+        .iter()
+        .find(|f| f.name() == trimmed)
+        .map(|f| f.id())
+        .ok_or_else(missing)
+}
+
+fn apply_mirror_plane(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut MirrorRecipe,
+    plane: Option<&str>,
+) -> Result<(), DomainError> {
+    let Some(raw) = plane else {
+        return Ok(());
+    };
+    let resolved = resolve_origin_or_work_plane(doc, raw, "mirror_plane")?;
+    match resolved {
+        ResolvedPlaneRef::Origin(p) => set_mirror_origin_plane(recipe, p),
+        ResolvedPlaneRef::WorkPlane(id) => set_mirror_work_plane(doc, eval, recipe, id)?,
+    }
+    Ok(())
+}
+
+fn set_mirror_origin_plane(recipe: &mut MirrorRecipe, plane: HoleOriginPlane) {
+    let origin_plane = match plane {
+        HoleOriginPlane::Xy => MirrorOriginPlane::Xy,
+        HoleOriginPlane::Xz => MirrorOriginPlane::Xz,
+        HoleOriginPlane::Yz => MirrorOriginPlane::Yz,
+    };
+    recipe.origin = [0.0; 3];
+    recipe.normal = origin_plane.normal();
+    recipe.plane_ref = Some(MirrorPlaneRef::Origin(origin_plane));
+}
+
+fn set_mirror_work_plane(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut MirrorRecipe,
+    id: FeatureId,
+) -> Result<(), DomainError> {
+    let ev = eval.evaluate(doc)?;
+    let datum = ev
+        .datum_plane(id)
+        .map_err(|e| wire_err("mirror_plane", e))?;
+    recipe.origin = datum.recipe().origin;
+    recipe.normal = datum.normal();
+    recipe.plane_ref = Some(MirrorPlaneRef::WorkPlane(id));
     Ok(())
 }
 

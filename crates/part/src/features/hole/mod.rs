@@ -18,8 +18,9 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_datum_length, json_name, json_opt_length_cm,
-            resolve_body_and_face, scalar, scalar_f64_at, wire_err,
+            ResolvedPlaneRef, dto::json_selector_str, first_scalar_f64, json_datum_length,
+            json_name, json_opt_length_cm, resolve_body_and_face, resolve_origin_or_work_plane,
+            scalar, scalar_f64_at, wire_err,
         },
     },
 };
@@ -61,6 +62,13 @@ const FIELDS: &[FieldBlueprint] = &[
         options: &["ThroughAll", "Distance", "ToSurface"],
         default_selected: "ThroughAll",
         radio: false,
+    },
+    FieldBlueprint::Selector {
+        id: "termination_surface",
+        label: "Termination Surface",
+        kind: SelectorKind::WorkPlane,
+        min_count: 0,
+        max_count: Some(1),
     },
     FieldBlueprint::PositiveQuantity {
         id: "depth",
@@ -154,12 +162,28 @@ fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initial
     let diameter = r.diameter.resolve(params).unwrap_or(0.6);
     let (term, depth) = hole_termination(&r.extent, params);
     let placement = format!("face:body:{}", d.body_source().0);
+    let term_surface = hole_termination_surface_tags(&r.extent);
     panel_map([
         ("placement", sel_val(vec![placement])),
         ("diameter", expr_val(diameter, "cm")),
         ("termination", PanelValue::Choice(term.into())),
+        ("termination_surface", sel_val(term_surface)),
         ("depth", expr_val(depth, "cm")),
     ])
+}
+
+fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
+    let HoleExtent::ToSurface(surface) = extent else {
+        return Vec::new();
+    };
+    let tag = match surface {
+        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy) => "origin/plane/xy".into(),
+        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz) => "origin/plane/xz".into(),
+        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz) => "origin/plane/yz".into(),
+        HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
+        HoleTerminationSurface::Face(_) => "face:termination".into(),
+    };
+    vec![tag]
 }
 
 fn hole_termination(extent: &HoleExtent, params: &ParameterSheet) -> (&'static str, f64) {
@@ -185,7 +209,7 @@ fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureS
 }
 
 fn apply_edit(
-    _doc: &mut PartDocument,
+    doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
@@ -195,41 +219,63 @@ fn apply_edit(
     };
     let mut recipe = d.recipe();
     recipe.diameter = DatumLength::Constant(first_scalar_f64(req)?);
-    apply_hole_extent(&mut recipe, req);
+    apply_hole_extent(doc, &mut recipe, req)?;
     recipe.version = recipe.canonical_version();
     let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
     Ok(PartFeatureDefinition::Hole(Box::new(updated)))
 }
 
-fn apply_hole_extent(recipe: &mut HoleRecipe, req: &EditFeatureArgs) {
+fn apply_hole_extent(
+    doc: &PartDocument,
+    recipe: &mut HoleRecipe,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
     let args = req.args.0.as_ref();
     let term = args
         .and_then(|v| v.get("termination"))
         .and_then(Value::as_str);
     let depth = scalar_f64_at(req, 1);
-    match term {
-        Some("ThroughAll") => recipe.extent = HoleExtent::ThroughAll,
-        Some("Distance") => {
-            recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth.unwrap_or(1.0)));
-        }
-        Some("ToSurface") => recipe.extent = hole_to_surface(args, &recipe.extent),
-        _ if matches!(recipe.extent, HoleExtent::Distance(_)) && depth.is_some() => {
-            recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth.unwrap_or(1.0)));
-        }
-        _ => {}
+    if term == Some("ThroughAll") {
+        recipe.extent = HoleExtent::ThroughAll;
+    } else if term == Some("Distance")
+        || (term.is_none() && matches!(recipe.extent, HoleExtent::Distance(_)) && depth.is_some())
+    {
+        recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth.unwrap_or(1.0)));
+    } else if term == Some("ToSurface")
+        || (term.is_none() && termination_surface_arg(args)?.is_some())
+    {
+        recipe.extent = hole_to_surface(doc, args, &recipe.extent)?;
     }
+    Ok(())
 }
 
-fn hole_to_surface(args: Option<&Value>, current: &HoleExtent) -> HoleExtent {
-    if let Some(plane) = args
-        .and_then(|v| v.get("terminationPlane"))
-        .and_then(Value::as_str)
-        .and_then(HoleOriginPlane::from_label)
-    {
-        return HoleExtent::ToSurface(HoleTerminationSurface::OriginPlane(plane));
+fn termination_surface_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
+    let Some(v) = args else {
+        return Ok(None);
+    };
+    if let Some(raw) = json_selector_str(v, "termination_surface")? {
+        return Ok(Some(raw));
+    }
+    json_selector_str(v, "terminationPlane")
+}
+
+fn hole_to_surface(
+    doc: &PartDocument,
+    args: Option<&Value>,
+    current: &HoleExtent,
+) -> Result<HoleExtent, DomainError> {
+    if let Some(raw) = termination_surface_arg(args)? {
+        let resolved = resolve_origin_or_work_plane(doc, raw, "hole terminationPlane")?;
+        let surface = match resolved {
+            ResolvedPlaneRef::Origin(plane) => HoleTerminationSurface::OriginPlane(plane),
+            ResolvedPlaneRef::WorkPlane(id) => HoleTerminationSurface::WorkPlane(id),
+        };
+        return Ok(HoleExtent::ToSurface(surface));
     }
     if matches!(current, HoleExtent::ToSurface(_)) {
-        return current.clone();
+        return Ok(current.clone());
     }
-    HoleExtent::ToSurface(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy))
+    Ok(HoleExtent::ToSurface(HoleTerminationSurface::OriginPlane(
+        HoleOriginPlane::Xy,
+    )))
 }

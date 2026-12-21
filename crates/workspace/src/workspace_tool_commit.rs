@@ -213,7 +213,7 @@ fn build_edit_payload(
     if scalars.is_empty() && raw_args.0.is_none() {
         return Ok(None);
     }
-    let args = loft_panel_edit_args(&spec.command_id, raw_args);
+    let args = loft_panel_edit_args(&spec.command_id, raw_args, values, &baseline);
     encode_json(&EditFeatureArgs {
         id: target_id.raw(),
         scalars: (!scalars.is_empty()).then_some(scalars),
@@ -223,7 +223,12 @@ fn build_edit_payload(
     .map(Some)
 }
 
-fn loft_panel_edit_args(command_id: &str, args: JsonValue) -> JsonValue {
+fn loft_panel_edit_args(
+    command_id: &str,
+    args: JsonValue,
+    values: &BTreeMap<String, PanelValue>,
+    baseline: &BTreeMap<String, PanelValue>,
+) -> JsonValue {
     if command_id != "Create.Loft" {
         return args;
     }
@@ -232,6 +237,12 @@ fn loft_panel_edit_args(command_id: &str, args: JsonValue) -> JsonValue {
         _ => Map::new(),
     };
     map.insert("panelEdit".into(), Value::Bool(true));
+    if values.get("takeoff_weight") != baseline.get("takeoff_weight") {
+        map.insert("takeoffDirty".into(), Value::Bool(true));
+    }
+    if values.get("placed_position") != baseline.get("placed_position") {
+        map.insert("placedDirty".into(), Value::Bool(true));
+    }
     JsonValue(Some(Value::Object(map)))
 }
 
