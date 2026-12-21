@@ -19,7 +19,9 @@ use oblikovati_api::{
         METHOD_SKETCH3_D_TRANSFORM, Transform3DArgs,
     },
 };
-use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{
+    PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick, ToolStepOutcome,
+};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::Sketch3DPanelKind;
 use oblikovati_workspace::{DocumentFiles, WorkspaceError};
@@ -102,16 +104,40 @@ fn build_basic_entity_batch(
     triad_delta: [f64; 3],
 ) -> Result<WireBatch, String> {
     let construction = spec_toggle(spec, "construction", false);
+    let closed = spec_toggle(spec, "closed", false);
     let (wire_kind, points, radius) = basic_entity_payload(kind, spec, picks, triad_delta)?;
+    let axis = circle_axis_arg(kind, spec, picks);
     let args = AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: wire_kind.into(),
         points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
         radius,
+        axis,
         construction,
+        closed,
         ..Default::default()
     };
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_ADD_ENTITY, &args)?])
+}
+
+fn circle_axis_arg(
+    kind: Sketch3DPanelKind,
+    spec: &PropertyPanelSpec,
+    picks: &Sketch3DPicks<'_>,
+) -> Option<Vec<f64>> {
+    if kind != Sketch3DPanelKind::Circle {
+        return None;
+    }
+    if let Some((normal, _)) = picks.for_selector("points").get(1) {
+        return Some(normal.to_vec());
+    }
+    let plane = spec_choice(spec, "plane", "XY");
+    let normal = match plane.trim().to_ascii_uppercase().as_str() {
+        "YZ" => [1.0, 0.0, 0.0],
+        "XZ" => [0.0, 1.0, 0.0],
+        _ => [0.0, 0.0, 1.0],
+    };
+    Some(normal.to_vec())
 }
 
 fn build_parametric_entity_batch(
@@ -274,14 +300,93 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch3d_panel() != Some(kind) {
             self.open_sketch3d_panel_preserving_repl(kind, ToolLaunchMode::Create);
         }
-        let existing = self.sketch3d_panels.selector_picks("points").len();
-        for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
-            drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
+        let has_points = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .is_some_and(|s| selector_slots(s).iter().any(|c| c.id == "points"));
+        if has_points {
+            let existing = self.sketch3d_panels.selector_picks("points").len();
+            for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
+                drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
+            }
         }
         if !err_msg.is_empty() {
             self.status_message = err_msg.to_owned();
         }
         true
+    }
+
+    pub(super) fn forward_sketch3d_field_to_repl(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field_id: &str,
+        value: PanelValue,
+    ) {
+        let matches = self
+            .workspace
+            .repl()
+            .active_tool()
+            .is_some_and(|t| t.command_id() == kind.command_id());
+        if !matches {
+            return;
+        }
+        let forwarded = match (field_id, &value) {
+            ("points", PanelValue::Selection(_)) => {
+                let encoded = encode_selector_points(self.sketch3d_panels.selector_picks("points"));
+                PanelValue::Text(encoded)
+            }
+            _ => value,
+        };
+        let _ = self.workspace.edit_active_tool_field(field_id, forwarded);
+    }
+
+    pub(super) fn forward_sketch3d_triad_to_repl(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        delta: [f64; 3],
+    ) {
+        let matches = self
+            .workspace
+            .repl()
+            .active_tool()
+            .is_some_and(|t| t.command_id() == kind.command_id());
+        if !matches {
+            return;
+        }
+        let raw = format!("{},{},{}", delta[0], delta[1], delta[2]);
+        let _ = self
+            .workspace
+            .edit_active_tool_field("triad_delta", PanelValue::Text(raw));
+    }
+
+    pub(super) fn forward_sketch3d_pick_to_repl(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        target_id: Option<&str>,
+        entity: &str,
+        point: [f64; 3],
+    ) {
+        let pick = if target_id == Some("points") && !is_non_point_entity_ref(entity) {
+            ToolPick::Point3D(point)
+        } else {
+            ToolPick::Entity {
+                id: entity.to_owned(),
+                role: target_id.unwrap_or("entity").to_owned(),
+            }
+        };
+        let committed = match self.workspace.repl_mut().active_tool_mut() {
+            Some(tool) if tool.command_id() == kind.command_id() => {
+                matches!(
+                    tool.on_viewport_pick(pick),
+                    ToolStepOutcome::Committed { .. }
+                )
+            }
+            _ => false,
+        };
+        if committed {
+            drop(self.commit_sketch3d_panel(false));
+        }
     }
 
     fn active_sketch3d_repl_tool_state(&self) -> Option<(Sketch3DPanelKind, Vec<[f64; 3]>)> {
@@ -353,4 +458,25 @@ fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot
         max_count: *max_count,
         selected_count: *selected_count,
     })
+}
+
+fn encode_selector_points(picks: &[([f64; 3], String)]) -> String {
+    picks
+        .iter()
+        .map(|(p, _)| format!("{},{},{}", p[0], p[1], p[2]))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn is_non_point_entity_ref(entity: &str) -> bool {
+    let lower = entity.trim().to_ascii_lowercase();
+    lower.starts_with("face:")
+        || lower.starts_with("edge:")
+        || lower.starts_with("axis:")
+        || lower.starts_with("plane:")
+        || lower.starts_with("spline:")
+        || lower.starts_with("curve:")
+        || lower.starts_with("line:")
+        || lower.starts_with("origin/")
+        || lower.starts_with("work ")
 }

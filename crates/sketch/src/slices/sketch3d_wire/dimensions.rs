@@ -329,11 +329,15 @@ fn apply_arc_radius(
     arc_id: SketchEntityId,
     radius_cm: f64,
 ) -> Result<[f64; 3], Error> {
+    if let Some(circle) = recipe.circles.iter_mut().find(|c| c.id == arc_id) {
+        circle.radius = radius_cm;
+        return Ok(circle.center);
+    }
     let idx = recipe
         .arcs
         .iter()
         .position(|a| a.id == arc_id)
-        .ok_or_else(|| Error(format!("sketch3d: no arc with id {}", arc_id.0)))?;
+        .ok_or_else(|| Error(format!("sketch3d: no arc or circle with id {}", arc_id.0)))?;
     let arc = recipe.arcs[idx];
     let (center, start) = (
         point_pos(recipe, arc.center)?,

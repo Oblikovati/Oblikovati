@@ -3,7 +3,12 @@
 
 use crate::{
     feature::stitch::{StitchDefinition, StitchRecipe},
-    features::{spec::prelude::*, wire_helpers::dto::resolve_body_selector},
+    features::{
+        spec::prelude::*,
+        wire_helpers::dto::{
+            evaluate_before_feature, resolve_body_selector, unique_body_source_index,
+        },
+    },
 };
 
 pub(super) fn stitch_scalars(
@@ -31,7 +36,10 @@ pub(super) fn stitch_edit(
     let changed = apply_stitch_scalar(&mut recipe, req)?
         | apply_stitch_args(doc, eval, s, edited_id, &mut recipe, req.args.0.as_ref())?;
     if !changed {
-        let msg = "scalar or args (tolerance, maintainAsSurface, surfaces)";
+        let msg = format!(
+            "scalar or args (tolerance, maintainAsSurface, surfaces), got scalars={:?}, args={:?}",
+            req.scalars, req.args.0
+        );
         return Err(wire_err("stitch.edit", msg));
     }
     build_stitch_definition(recipe, edited_id)
@@ -101,7 +109,7 @@ fn apply_stitch_args_obj(
     obj: &serde_json::Map<String, Value>,
 ) -> Result<(), DomainError> {
     if let Some(tol) = obj.get("tolerance") {
-        recipe.maximum_tolerance_mm = parse_stitch_tolerance_arg(tol)?;
+        recipe.maximum_tolerance_mm = parse_stitch_tolerance_arg(doc, tol)?;
     }
     if let Some(f) = obj.get("maintainAsSurface") {
         recipe.maintain_as_surface = parse_stitch_bool(f)?;
@@ -115,21 +123,6 @@ fn apply_stitch_args_obj(
 fn parse_stitch_bool(val: &Value) -> Result<bool, DomainError> {
     val.as_bool()
         .ok_or_else(|| wire_err("stitch.maintainAsSurface", format!("boolean, got {val}")))
-}
-
-fn existing_stitch_surface(current: &StitchDefinition, raw: &str) -> Option<Vec<u8>> {
-    let id = raw
-        .trim()
-        .strip_prefix("body:")
-        .and_then(|s| s.parse::<u64>().ok())?;
-    let mut matches = current
-        .surface_sources()
-        .iter()
-        .zip(current.surfaces())
-        .filter(|(src, _)| src.0 == id)
-        .map(|(_, key)| key);
-    let first = matches.next()?;
-    matches.next().is_none().then(|| first.clone())
 }
 
 fn has_multiple_outputs(
@@ -150,19 +143,17 @@ fn has_multiple_outputs(
     live > 1 || prior > 1
 }
 
-fn parse_body_id_token(raw: &str) -> Option<u64> {
-    raw.trim()
-        .strip_prefix("body:")
-        .and_then(|s| s.parse::<u64>().ok())
-}
-
 fn validate_stitch_body_selector(
     evaluated: &crate::eval::EvaluatedPart,
     current: &StitchDefinition,
     edited_id: crate::feature::FeatureId,
     raw: &str,
 ) -> Result<(), DomainError> {
-    let Some(id) = parse_body_id_token(raw) else {
+    let Some(id) = raw
+        .trim()
+        .strip_prefix("body:")
+        .and_then(|s| s.parse::<u64>().ok())
+    else {
         return Ok(());
     };
     if id == edited_id.0 {
@@ -187,12 +178,15 @@ fn parse_stitch_surface_item(
         .as_str()
         .ok_or_else(|| wire_err("stitch.surfaces", msg))?;
     validate_stitch_body_selector(evaluated, current, edited_id, s)?;
-    resolve_body_selector(evaluated, s, "surfaces")
-        .or_else(|err| existing_stitch_surface(current, s).ok_or(err))
+    resolve_body_selector(evaluated, s, "surfaces").or_else(|err| {
+        unique_body_source_index(current.surface_sources(), s)
+            .and_then(|i| current.surfaces().get(i).cloned())
+            .ok_or(err)
+    })
 }
 
 fn parse_stitch_surfaces(
-    doc: &mut PartDocument,
+    doc: &PartDocument,
     eval: &mut PartEvaluationService,
     current: &StitchDefinition,
     edited_id: crate::feature::FeatureId,
@@ -202,13 +196,13 @@ fn parse_stitch_surfaces(
     let arr = raw
         .as_array()
         .ok_or_else(|| wire_err("stitch.surfaces", msg))?;
-    let evaluated = eval.evaluate(doc)?;
+    let evaluated = evaluate_before_feature(doc, eval, edited_id, "stitch.edit")?;
     arr.iter()
         .map(|item| parse_stitch_surface_item(&evaluated, current, edited_id, item))
         .collect()
 }
 
-fn parse_stitch_tolerance_arg(val: &Value) -> Result<f64, DomainError> {
+fn parse_stitch_tolerance_arg(doc: &PartDocument, val: &Value) -> Result<f64, DomainError> {
     if let Some(raw) = val.as_str() {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -217,7 +211,7 @@ fn parse_stitch_tolerance_arg(val: &Value) -> Result<f64, DomainError> {
                 "non-empty tolerance, got \"\"",
             ));
         }
-        return crate::features::wire_ext::parse_tolerance_mm(Some(trimmed));
+        return crate::features::wire_ext::parse_tolerance_mm(doc, Some(trimmed));
     }
     if let Some(n) = val.as_f64().filter(|v| v.is_finite() && *v > 0.0) {
         return Ok(n);

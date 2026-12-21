@@ -23,37 +23,92 @@ use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
 pub(crate) fn edit_offset(
-    _doc: &mut PartDocument,
+    doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::Offset { base, .. } = def else {
+    let PartFeatureDefinition::Offset { base, distance } = def else {
         let msg = format!("offset work plane, got {:?}", def.kind());
         return Err(wire_err("edit workPlane", msg));
     };
-    let next_base = opt_plane_arg(req)?.unwrap_or_else(|| base.clone());
-    let val = first_scalar_f64(req)?;
+    let (base_arg, flip) = parse_offset_args(req)?;
+    let has_scalar = req.scalars.as_deref().is_some_and(|s| !s.is_empty());
+    if !has_scalar && base_arg.is_none() && flip.is_none() {
+        return Err(wire_err(
+            "edit workPlane",
+            "scalar distance or base_plane/direction args",
+        ));
+    }
+    let next_dist = resolve_offset_distance(doc, distance, req, has_scalar, flip)?;
     Ok(PartFeatureDefinition::Offset {
-        base: next_base,
-        distance: WorkPlaneDistance::Constant(val),
+        base: base_arg.unwrap_or_else(|| base.clone()),
+        distance: next_dist,
     })
 }
 
-fn opt_plane_arg(
+fn parse_offset_args(
     req: &EditFeatureArgs,
-) -> Result<Option<crate::feature::work_plane::WorkPlaneReference>, DomainError> {
+) -> Result<
+    (
+        Option<crate::feature::work_plane::WorkPlaneReference>,
+        Option<bool>,
+    ),
+    DomainError,
+> {
     let Some(v) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
+        return Ok((None, None));
+    };
+    let flip = parse_choice_flip(v, "direction", "Positive", "Flip")?;
+    let base = json_selector_str(v, "base_plane")?
+        .map(plane_ref)
+        .transpose()?;
+    Ok((base, flip))
+}
+
+fn parse_choice_flip(
+    v: &Value,
+    key: &str,
+    pos: &str,
+    neg: &str,
+) -> Result<Option<bool>, DomainError> {
+    let Some(raw) = v.get(key).filter(|x| !x.is_null()) else {
         return Ok(None);
     };
-    reject_unsupported_choice(v, "edit workPlane", "direction", "distance or base_plane")?;
-    json_selector_str(v, "base_plane")?
-        .map(plane_ref)
-        .transpose()
+    match raw.as_str() {
+        Some(s) if s.eq_ignore_ascii_case(pos) => Ok(Some(false)),
+        Some(s) if s.eq_ignore_ascii_case(neg) => Ok(Some(true)),
+        _ => Err(wire_err(
+            format!("edit workPlane {key}"),
+            format!("{pos} or {neg}, got {raw}"),
+        )),
+    }
+}
+
+fn resolve_offset_distance(
+    doc: &PartDocument,
+    current: &WorkPlaneDistance,
+    req: &EditFeatureArgs,
+    has_scalar: bool,
+    flip: Option<bool>,
+) -> Result<WorkPlaneDistance, DomainError> {
+    let flipped = flip.unwrap_or(false);
+    if has_scalar {
+        let val = first_scalar_f64(req)?;
+        let signed = if flipped { -val } else { val };
+        return Ok(WorkPlaneDistance::Constant(signed));
+    }
+    if !flipped {
+        return Ok(*current);
+    }
+    let cur = current
+        .resolve(doc.parameters())
+        .map_err(|e| wire_err("edit workPlane", e))?;
+    Ok(WorkPlaneDistance::Constant(-cur))
 }
 
 pub(crate) fn edit_angle_axis(
-    _doc: &mut PartDocument,
+    doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
@@ -63,29 +118,57 @@ pub(crate) fn edit_angle_axis(
         return Err(wire_err("edit workPlane", msg));
     };
     let mut next = a.clone();
-    if let Some(v) = req.args.0.as_ref() {
-        apply_angle_args(&mut next, v)?;
+    let (changed_arg, flip) = apply_angle_args(&mut next, req)?;
+    let has_scalar = req.scalars.as_deref().is_some_and(|s| !s.is_empty());
+    if !has_scalar && !changed_arg && flip.is_none() {
+        return Err(wire_err(
+            "edit workPlane",
+            "scalar angle or axis/base_plane/direction args",
+        ));
     }
-    update_angle_plane(&next, first_scalar_f64(req)?)
+    resolve_angle_plane(doc, &next, req, has_scalar, flip)
 }
 
 fn apply_angle_args(
     next: &mut crate::feature::work_geometry::WorkPlaneLineAngle,
-    v: &Value,
-) -> Result<(), DomainError> {
-    reject_unsupported_choice(
-        v,
-        "edit workPlane",
-        "direction",
-        "angle, axis, or base_plane",
-    )?;
+    req: &EditFeatureArgs,
+) -> Result<(bool, Option<bool>), DomainError> {
+    let Some(v) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
+        return Ok((false, None));
+    };
+    let flip = parse_choice_flip(v, "direction", "CounterClockwise", "Clockwise")?;
+    let mut changed = false;
     if let Some(r) = json_selector_str(v, "axis")? {
         next.line = axis_ref(r)?;
+        changed = true;
     }
     if let Some(r) = json_selector_str(v, "base_plane")? {
         next.base = plane_ref(r)?;
+        changed = true;
     }
-    Ok(())
+    Ok((changed, flip))
+}
+
+fn resolve_angle_plane(
+    doc: &PartDocument,
+    next: &crate::feature::work_geometry::WorkPlaneLineAngle,
+    req: &EditFeatureArgs,
+    has_scalar: bool,
+    flip: Option<bool>,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let cw = flip.unwrap_or(false);
+    if has_scalar {
+        let deg = first_scalar_f64(req)?;
+        return update_angle_plane(next, if cw { -deg } else { deg });
+    }
+    if !cw {
+        return Ok(PartFeatureDefinition::AtAngleAboutAxis(next.clone()));
+    }
+    let cur = next
+        .angle
+        .resolve(doc.parameters())
+        .map_err(|e| wire_err("edit workPlane", e))?;
+    update_angle_plane(next, -cur.to_degrees())
 }
 
 pub(crate) fn edit_parallel(
@@ -96,7 +179,7 @@ pub(crate) fn edit_parallel(
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
     let exp = "refs/base_plane/point";
-    reject_unsupported_choice(args, "edit workPlane", "orientation", exp)?;
+    reject_unsupported_choice(args, "edit workPlane", "orientation", "Parallel", exp)?;
     if args.get("refs").is_some() {
         return parse_parallel(&json_str_list(args, "refs")?);
     }
@@ -134,13 +217,6 @@ pub(crate) fn edit_three_points(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    apply_three_points_args(def, args)
-}
-
-fn apply_three_points_args(
-    def: &PartFeatureDefinition,
-    args: &Value,
-) -> Result<PartFeatureDefinition, DomainError> {
     let normal = args.get("normal").filter(|v| !v.is_null());
     let key = ["refs", "points"]
         .into_iter()
@@ -183,7 +259,13 @@ pub(crate) fn edit_line_point(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    reject_unsupported_choice(args, "edit workPlane", "normal", "refs/axis/point")?;
+    reject_unsupported_choice(
+        args,
+        "edit workPlane",
+        "normal",
+        "Default",
+        "refs/axis/point",
+    )?;
     if args.get("refs").is_some() {
         return parse_line_point(&json_str_list(args, "refs")?, false);
     }
@@ -201,7 +283,13 @@ pub(crate) fn edit_normal_axis(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    reject_unsupported_choice(args, "edit workPlane", "normal", "refs/axis/point")?;
+    reject_unsupported_choice(
+        args,
+        "edit workPlane",
+        "normal",
+        "Default",
+        "refs/axis/point",
+    )?;
     if args.get("refs").is_some() {
         return parse_line_point(&json_str_list(args, "refs")?, true);
     }
@@ -234,13 +322,6 @@ pub(crate) fn edit_two_axes(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    apply_two_axes_args(def, args)
-}
-
-fn apply_two_axes_args(
-    def: &PartFeatureDefinition,
-    args: &Value,
-) -> Result<PartFeatureDefinition, DomainError> {
     let normal = args.get("normal").filter(|v| !v.is_null());
     let key = ["refs", "axes"]
         .into_iter()

@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{
     steps::drawing::{
+        canvas_coords::try_dismiss_node_with_escape,
         drawing_view_shared::view_center_screen,
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
@@ -90,9 +91,7 @@ fn set_scale_1_100_place_both_and_confirm(world: &mut BddWorld) {
 )]
 fn start_select_1_100_place_both(world: &mut BddWorld) {
     open_base_view_dialog_with_source(world);
-    world
-        .tap_key("Escape")
-        .expect("dismiss dialog for wire setup");
+    try_dismiss_node_with_escape(world, "dialog", "Drawing View");
     set_scale_1_100_place_both_and_confirm(world);
 }
 

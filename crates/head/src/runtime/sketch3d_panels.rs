@@ -82,6 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.sketch3d_panels
             .set_field(field_id, panel_value_string(&value));
+        self.forward_sketch3d_field_to_repl(kind, field_id, value);
         self.status_message = format!("{}: updated {field_id}", kind.title());
         true
     }
@@ -152,9 +153,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
-        let action = self.record_sketch3d_panel_pick(entity, point)?;
+        let (action, target_id) = self.record_sketch3d_panel_pick_with_target(entity, point)?;
         if let Sketch3DViewportAction::Pick { kind, .. } = &action {
-            self.forward_sketch3d_pick_to_repl(*kind, point);
+            self.forward_sketch3d_pick_to_repl(*kind, target_id.as_deref(), entity, point);
         }
         Some(action)
     }
@@ -164,6 +165,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
+        self.record_sketch3d_panel_pick_with_target(entity, point)
+            .map(|(action, _)| action)
+    }
+
+    fn record_sketch3d_panel_pick_with_target(
+        &mut self,
+        entity: &str,
+        point: [f64; 3],
+    ) -> Option<(Sketch3DViewportAction, Option<String>)> {
         let explicit = std::mem::take(&mut self.flags.sketch3d_selector_explicit);
         let target = self.pick_sketch3d_selector_target(explicit);
         let action = match &target {
@@ -172,23 +182,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .handle_selector_pick(id, entity, point, *max)?,
             None => self.sketch3d_panels.handle_viewport_pick(entity, point)?,
         };
+        let target_id = target.map(|(id, _)| id);
         if let Sketch3DViewportAction::Pick {
             kind, pick_count, ..
         } = &action
         {
-            let target_id = target.as_ref().map(|(id, _)| id.as_str());
-            self.sync_sketch3d_pick_panel(*kind, target_id, entity, *pick_count);
+            self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), entity, *pick_count);
         }
-        Some(action)
-    }
-
-    fn forward_sketch3d_pick_to_repl(&mut self, kind: Sketch3DPanelKind, point: [f64; 3]) {
-        let Some(tool) = self.workspace.repl_mut().active_tool_mut() else {
-            return;
-        };
-        if tool.command_id() == kind.command_id() {
-            drop(tool.on_viewport_pick(oblikovati_command_core::ToolPick::Point3D(point)));
-        }
+        Some((action, target_id))
     }
 
     fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<(String, Option<usize>)> {
@@ -255,6 +256,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Option<Sketch3DViewportAction> {
         let action = self.sketch3d_panels.update_triad_drag(point)?;
         if let Sketch3DViewportAction::TriadDrag { kind, axis, delta } = &action {
+            self.forward_sketch3d_triad_to_repl(*kind, *delta);
             self.status_message = format!(
                 "{}: triad {axis:?} [{:.2}, {:.2}, {:.2}]",
                 kind.title(),
@@ -276,7 +278,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert_eq!(rt.end_sketch3d_triad_drag(), None);
     /// ```
     pub fn end_sketch3d_triad_drag(&mut self) -> Option<[f64; 3]> {
-        self.sketch3d_panels.end_triad_drag()
+        let delta = self.sketch3d_panels.end_triad_drag()?;
+        if let Some(kind) = self.sketch3d_panels.active_panel() {
+            self.forward_sketch3d_triad_to_repl(kind, delta);
+        }
+        Some(delta)
     }
 
     /// Commit the active declarative 3D Sketch panel (`keep_open == true` for `Apply`, `false` for `OK`).

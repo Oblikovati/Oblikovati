@@ -124,11 +124,18 @@ fn delete_body_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainE
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex, bodies, or bodyKey"))?;
+        .ok_or_else(|| {
+            let msg = format!(
+                "args object (bodyIndex, bodies, or bodyKey), got {:?}",
+                req.args.0
+            );
+            wire_err("edit deleteBody", msg)
+        })?;
     reject_unsupported_choice(
         args,
         "edit deleteBody",
         "scope",
+        "SingleBody",
         "bodyIndex, bodies, or bodyKey",
     )?;
     Ok(args)

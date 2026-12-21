@@ -286,7 +286,11 @@ fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
     rt
 }
 
-fn send_panel_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, field: &str, value: PanelValue) {
+pub(super) fn send_panel_field(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    field: &str,
+    value: PanelValue,
+) {
     let ev = PropertyPanelEvent::FieldChanged {
         field_id: field.into(),
         value,

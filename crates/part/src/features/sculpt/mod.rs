@@ -5,7 +5,13 @@ use crate::{
     feature::sculpt::{
         SculptDefinition, SculptOperation, SculptRecipe, SculptSurfaceSelection, SculptSurfaceSide,
     },
-    features::spec::prelude::*,
+    features::{
+        spec::prelude::*,
+        wire_helpers::dto::{
+            body_selector_token, evaluate_before_feature, resolve_body_selector,
+            solid_body_key_in_evaluated, unique_body_source_index,
+        },
+    },
 };
 
 const FIELDS: &[FieldBlueprint] = &[
@@ -55,14 +61,45 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args: featureargs::Sculpt = deserialize_dto(v, featureargs::KIND_SCULPT)?;
     let evaluated = eval.evaluate(doc)?;
-    let recipe = build_sculpt_recipe(&evaluated, &args)?;
+    let recipe = if let Some(arr) = surface_selector_array(v) {
+        build_sculpt_panel_recipe(&evaluated, v, arr)?
+    } else {
+        let args: featureargs::Sculpt = deserialize_dto(v, featureargs::KIND_SCULPT)?;
+        build_sculpt_recipe(&evaluated, &args)?
+    };
     let def = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("sculpt", e))?;
     Ok((
         json_name(v, "Sculpt"),
         PartFeatureDefinition::Sculpt(Box::new(def)),
     ))
+}
+
+fn build_sculpt_panel_recipe(
+    evaluated: &crate::eval::EvaluatedPart,
+    v: &Value,
+    arr: &[Value],
+) -> Result<SculptRecipe, DomainError> {
+    let operation = parse_opt_operation_value(v)?.unwrap_or(SculptOperation::Fill);
+    let surfaces = arr
+        .iter()
+        .map(|item| {
+            let body =
+                resolve_body_selector(evaluated, item.as_str().unwrap_or_default(), "surfaces")?;
+            Ok(SculptSurfaceSelection {
+                body,
+                side: SculptSurfaceSide::Direction1,
+            })
+        })
+        .collect::<Result<Vec<_>, DomainError>>()?;
+    let idx = v.get("affectedBodyIndex").and_then(Value::as_i64);
+    let target_solid = resolve_sculpt_target(evaluated, operation, idx)?;
+    Ok(SculptRecipe {
+        version: 1,
+        operation,
+        surfaces,
+        target_solid,
+    })
 }
 
 fn build_sculpt_recipe(
@@ -71,7 +108,11 @@ fn build_sculpt_recipe(
 ) -> Result<SculptRecipe, DomainError> {
     let operation = parse_operation(&args.operation)?;
     let surfaces = resolve_sculpt_surfaces(evaluated, args)?;
-    let target_solid = resolve_sculpt_target(evaluated, operation, args)?;
+    let target_solid = resolve_sculpt_target(
+        evaluated,
+        operation,
+        args.affected_body_index.as_deref().copied(),
+    )?;
     Ok(SculptRecipe {
         version: 1,
         operation,
@@ -83,13 +124,13 @@ fn build_sculpt_recipe(
 fn resolve_sculpt_target(
     evaluated: &crate::eval::EvaluatedPart,
     operation: SculptOperation,
-    args: &featureargs::Sculpt,
+    affected_body_index: Option<i64>,
 ) -> Result<Option<Vec<u8>>, DomainError> {
     if !operation.requires_solid() {
         return Ok(None);
     }
-    if let Some(idx) = args.affected_body_index.as_deref() {
-        return body_key_in_evaluated(evaluated, *idx, "affectedBodyIndex").map(Some);
+    if let Some(idx) = affected_body_index {
+        return solid_body_key_in_evaluated(evaluated, idx, "affectedBodyIndex").map(Some);
     }
     last_solid_body_key(evaluated, "sculpt target").map(Some)
 }
@@ -170,10 +211,12 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         SculptOperation::Remove => "Remove",
         SculptOperation::NewSolid => "NewSolid",
     };
+    let sources = d.surface_sources();
     let surfaces = d
-        .surface_sources()
+        .surfaces()
         .iter()
-        .map(|src| format!("body:{}", src.0))
+        .enumerate()
+        .map(|(i, sel)| body_selector_token(sources, i, &sel.body))
         .collect();
     panel_map([
         ("surfaces", sel_val(surfaces)),
@@ -218,7 +261,7 @@ fn apply_edit_dto_patch(
         return Ok(false);
     };
     let mutated = if let Some(arr) = surface_selector_array(val) {
-        apply_sculpt_panel_patch(doc, eval, current, recipe, val, arr)?
+        apply_sculpt_panel_patch(doc, eval, edited_id, current, recipe, val, arr)?
     } else {
         apply_sculpt_wire_dto(doc, eval, edited_id, recipe, val)?
     };
@@ -234,14 +277,15 @@ fn surface_selector_array(val: &Value) -> Option<&[Value]> {
 }
 
 fn apply_sculpt_panel_patch(
-    doc: &mut PartDocument,
+    doc: &PartDocument,
     eval: &mut PartEvaluationService,
+    edited_id: crate::feature::FeatureId,
     current: &SculptDefinition,
     recipe: &mut SculptRecipe,
     val: &Value,
     arr: &[Value],
 ) -> Result<bool, DomainError> {
-    apply_surface_selector_patch(doc, eval, current, recipe, arr)?;
+    apply_surface_selector_patch(doc, eval, edited_id, current, recipe, arr)?;
     if let Some(op) = parse_opt_operation_value(val)? {
         recipe.operation = op;
     }
@@ -277,34 +321,21 @@ fn sync_sculpt_target_solid(
     Ok(())
 }
 
-fn evaluate_before_feature(
-    doc: &PartDocument,
-    eval: &mut PartEvaluationService,
-    before: crate::feature::FeatureId,
-) -> Result<crate::eval::EvaluatedPart, DomainError> {
-    let pos = doc
-        .features()
-        .features()
-        .iter()
-        .position(|f| f.id() == before)
-        .ok_or_else(|| wire_err("sculpt edit", format!("existing feature id {}", before.0)))?;
-    let mut prefix = doc.clone();
-    prefix.set_end_of_part(Some(pos))?;
-    eval.preview_edit(&mut prefix)
-}
-
 fn prior_solid_body_key(
     doc: &PartDocument,
     eval: &mut PartEvaluationService,
     before: crate::feature::FeatureId,
 ) -> Result<Vec<u8>, DomainError> {
-    let evaluated = evaluate_before_feature(doc, eval, before)?;
+    let evaluated = evaluate_before_feature(doc, eval, before, "sculpt edit")?;
     let (_, body) = evaluated
         .evaluation()
         .ordered_body_slots()
         .filter(|(_, b)| !b.is_surface())
         .last()
-        .ok_or_else(|| wire_err("sculpt target", "solid body created before Sculpt"))?;
+        .ok_or_else(|| {
+            let msg = format!("solid body created before feature {}, got none", before.0);
+            wire_err("sculpt target", msg)
+        })?;
     body.body_reference_key(evaluated.scope(), evaluated.document_guid())
         .map(<[u8]>::to_vec)
         .map_err(|e| wire_err("sculpt target", e))
@@ -321,8 +352,12 @@ fn apply_sculpt_wire_dto(
     let patch: featureargs::Sculpt = deserialize_dto(val, featureargs::KIND_SCULPT)?;
     let mut mutated = apply_sculpt_dto_op_and_surfaces(recipe, &patch)?;
     if let Some(&idx) = patch.affected_body_index.as_deref() {
-        let evaluated = evaluate_before_feature(doc, eval, edited_id)?;
-        recipe.target_solid = Some(body_key_in_evaluated(&evaluated, idx, "affectedBodyIndex")?);
+        let evaluated = evaluate_before_feature(doc, eval, edited_id, "sculpt edit")?;
+        recipe.target_solid = Some(solid_body_key_in_evaluated(
+            &evaluated,
+            idx,
+            "affectedBodyIndex",
+        )?);
         mutated = true;
     }
     Ok(mutated)
@@ -345,13 +380,14 @@ fn apply_sculpt_dto_op_and_surfaces(
 }
 
 fn apply_surface_selector_patch(
-    doc: &mut PartDocument,
+    doc: &PartDocument,
     eval: &mut PartEvaluationService,
+    edited_id: crate::feature::FeatureId,
     current: &SculptDefinition,
     recipe: &mut SculptRecipe,
     arr: &[Value],
 ) -> Result<(), DomainError> {
-    let evaluated = eval.evaluate(doc)?;
+    let evaluated = evaluate_before_feature(doc, eval, edited_id, "sculpt edit")?;
     recipe.surfaces = arr
         .iter()
         .map(|item| resolve_sculpt_selector(&evaluated, current, item.as_str().unwrap_or_default()))
@@ -359,32 +395,17 @@ fn apply_surface_selector_patch(
     Ok(())
 }
 
-fn existing_sculpt_surface(
-    current: &SculptDefinition,
-    raw: &str,
-) -> Option<SculptSurfaceSelection> {
-    let id = raw
-        .trim()
-        .strip_prefix("body:")
-        .and_then(|s| s.parse::<u64>().ok())?;
-    current
-        .surface_sources()
-        .iter()
-        .zip(current.surfaces())
-        .find(|(src, _)| src.0 == id)
-        .map(|(_, prev)| prev.clone())
-}
-
 fn resolve_sculpt_selector(
     evaluated: &crate::eval::EvaluatedPart,
     current: &SculptDefinition,
     raw: &str,
 ) -> Result<SculptSurfaceSelection, DomainError> {
-    if let Some(prev) = existing_sculpt_surface(current, raw) {
-        return Ok(prev);
+    if let Some(idx) = unique_body_source_index(current.surface_sources(), raw)
+        && let Some(prev) = current.surfaces().get(idx)
+    {
+        return Ok(prev.clone());
     }
-    let body =
-        crate::features::wire_helpers::dto::resolve_body_selector(evaluated, raw, "surfaces")?;
+    let body = resolve_body_selector(evaluated, raw, "surfaces")?;
     let side = current
         .surfaces()
         .iter()

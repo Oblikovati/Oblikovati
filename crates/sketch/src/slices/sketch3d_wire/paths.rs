@@ -115,6 +115,10 @@ fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
                 .all(|n| adj.get(n).is_some_and(|nbrs| nbrs.len() == 2));
         chains.push((closed, comp.len()));
     }
+    for circle in sketch.circles().iter().filter(|c| !c.construction) {
+        let _ = circle.id;
+        chains.push((true, 1));
+    }
     chains
 }
 
@@ -148,6 +152,10 @@ fn extract_planar_loops(sketch: &SpatialSketch) -> Vec<(f64, [f64; 3], usize)> {
         if let Some(loop_info) = trace_planar_loop(sketch, start, &adj, &mut visited) {
             loops.push(loop_info);
         }
+    }
+    for circle in sketch.circles().iter().filter(|c| !c.construction) {
+        let area = std::f64::consts::PI * circle.radius * circle.radius;
+        loops.push((area, circle.normal, 1));
     }
     loops
 }

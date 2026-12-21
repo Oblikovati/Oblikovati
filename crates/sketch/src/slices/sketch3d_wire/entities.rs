@@ -127,11 +127,12 @@ fn append_arcs(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
 
 fn append_circles(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for circle in emit.sketch.circles() {
+        let frame = vec![circle.center, circle.normal, circle.x_axis];
         emit.push(
             circle.id,
             SKETCH3_D_ENTITY_CIRCLE,
             circle.construction,
-            vec![circle.center],
+            frame,
             circle.radius,
             String::new(),
         )?;
@@ -445,12 +446,17 @@ fn add_circle(
     require_point_count(request, "circle", 1)?;
     let center = point3_at(&request.points, 0)?;
     let normal = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
+    let x_axis = match request.major_axis.as_deref() {
+        Some(v) if !v.is_empty() => Some(parse_finite_vec3(v, "majorAxis")?),
+        _ => None,
+    };
     let radius = eval_length_cm(params, "radius", &request.radius)?;
     let cid = alloc_entity_id(ids)?;
-    let circle = SpatialSketchCircle::from_center_normal_radius(
+    let circle = SpatialSketchCircle::from_center_normal_x_axis_radius(
         cid,
         center,
         normal,
+        x_axis,
         radius,
         request.construction,
     )

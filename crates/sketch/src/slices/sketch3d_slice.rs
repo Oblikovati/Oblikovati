@@ -108,13 +108,7 @@ impl Sketch3DCommandSlice {
         kind: Sketch3DCommandKind,
         mode: ToolLaunchMode,
     ) -> Box<dyn InteractiveTool> {
-        let tool = Sketch3DInteractiveTool {
-            kind,
-            mode,
-            points: Vec::new(),
-            scalar: None,
-        };
-        Box::new(tool)
+        Box::new(Sketch3DInteractiveTool::new(kind, mode))
     }
 }
 
@@ -165,13 +159,7 @@ impl CommandSlice for Sketch3DCommandSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        let tool = Sketch3DInteractiveTool {
-            kind: self.kind,
-            mode,
-            points: Vec::new(),
-            scalar: None,
-        };
-        Surface::Provided(Box::new(tool))
+        Surface::Provided(Box::new(Sketch3DInteractiveTool::new(self.kind, mode)))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
@@ -203,7 +191,11 @@ struct Sketch3DInteractiveTool {
     kind: Sketch3DCommandKind,
     mode: ToolLaunchMode,
     points: Vec<[f64; 3]>,
-    scalar: Option<f64>,
+    radius_expr: Option<String>,
+    plane: Option<String>,
+    construction: bool,
+    closed: bool,
+    triad_delta: [f64; 3],
 }
 
 impl Sketch3DInteractiveTool {
@@ -212,8 +204,18 @@ impl Sketch3DInteractiveTool {
             kind,
             mode,
             points: Vec::new(),
-            scalar: None,
+            radius_expr: None,
+            plane: None,
+            construction: false,
+            closed: false,
+            triad_delta: [0.0; 3],
         }
+    }
+
+    fn has_radius(&self) -> bool {
+        self.radius_expr
+            .as_ref()
+            .is_some_and(|s| !s.trim().is_empty())
     }
 
     fn resolve_coord(&self, coord: &CommandCoord) -> [f64; 3] {
@@ -228,7 +230,9 @@ impl Sketch3DInteractiveTool {
         self.points.push(pt);
         let meta = SKETCH3D_META[self.kind as usize];
         let ready = meta.auto_commit_points == Some(self.points.len())
-            || (self.kind == Sketch3DCommandKind::Circle && self.scalar.is_some());
+            || (self.kind == Sketch3DCommandKind::Circle
+                && self.points.len() >= 2
+                && self.has_radius());
         if ready {
             return ToolStepOutcome::Committed {
                 message: format!("Committed {}", meta.label),
@@ -250,7 +254,7 @@ impl Sketch3DInteractiveTool {
                 ),
             };
         }
-        self.scalar = Some(value);
+        self.radius_expr = Some(format!("{value} cm"));
         if self.kind == Sketch3DCommandKind::Circle && !self.points.is_empty() {
             return ToolStepOutcome::Committed {
                 message: format!("Committed {}", meta.label),
@@ -272,11 +276,94 @@ impl Sketch3DInteractiveTool {
         if n < min {
             return Err(format!("{id}: expected >= {min} 3D point(s), got {n}"));
         }
-        if self.kind == Sketch3DCommandKind::Circle && self.scalar.is_none() {
+        if self.kind == Sketch3DCommandKind::Circle && !self.has_radius() {
             return Err(format!("{id}: missing radius (expected <x,y,z> <radius>)"));
         }
         Ok(())
     }
+
+    fn apply_keyword(&mut self, kw: &str) -> ToolStepOutcome {
+        let meta = SKETCH3D_META[self.kind as usize];
+        if kw.eq_ignore_ascii_case("Done") {
+            return self.on_enter();
+        }
+        if kw.eq_ignore_ascii_case("Construction") {
+            self.construction = !self.construction;
+            return self.continue_with(format!("Construction = {}", self.construction));
+        }
+        if kw.eq_ignore_ascii_case("Closed") {
+            self.closed = !self.closed;
+            return self.continue_with(format!("Closed = {}", self.closed));
+        }
+        if matches!(kw.to_ascii_uppercase().as_str(), "XY" | "YZ" | "XZ") {
+            self.plane = Some(kw.to_ascii_uppercase());
+            return self.continue_with(format!("Plane = {}", kw.to_ascii_uppercase()));
+        }
+        ToolStepOutcome::Rejected {
+            reason: format!(
+                "{}: unexpected token {kw:?} (expected 3D coordinate x,y,z or Done)",
+                meta.id
+            ),
+        }
+    }
+
+    fn continue_with(&self, msg: String) -> ToolStepOutcome {
+        let prompt = SKETCH3D_META[self.kind as usize].prompt;
+        ToolStepOutcome::Continue {
+            prompt: prompt.into(),
+            message: (!msg.is_empty()).then_some(msg),
+        }
+    }
+
+    fn apply_radius_edit(&mut self, raw: &str) -> ToolStepOutcome {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return ToolStepOutcome::Rejected {
+                reason: format!(
+                    "{}: empty radius (expected positive length)",
+                    self.command_id()
+                ),
+            };
+        }
+        self.radius_expr = Some(trimmed.to_owned());
+        self.continue_with(format!("Radius = {trimmed}"))
+    }
+
+    fn apply_points_edit(&mut self, value: &PanelValue) -> ToolStepOutcome {
+        match value {
+            PanelValue::Text(raw) => self.points = parse_semicolon_points(raw),
+            PanelValue::Selection(refs) if refs.is_empty() => self.points.clear(),
+            _ => {}
+        }
+        self.continue_with(format!("Points = {}", self.points.len()))
+    }
+
+    fn apply_triad_edit(&mut self, raw: &str) -> ToolStepOutcome {
+        self.triad_delta = parse_csv_vec3(raw).unwrap_or([0.0; 3]);
+        self.continue_with(format!("Triad = {raw}"))
+    }
+}
+
+fn parse_semicolon_points(raw: &str) -> Vec<[f64; 3]> {
+    let mut out = Vec::new();
+    for entry in raw.split(';').filter(|s| !s.trim().is_empty()) {
+        if let Some(pt) = parse_csv_vec3(entry) {
+            out.push(pt);
+        }
+    }
+    out
+}
+
+fn parse_csv_vec3(raw: &str) -> Option<[f64; 3]> {
+    let nums: Vec<f64> = raw
+        .split(',')
+        .filter_map(|p| p.trim().parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+        .collect();
+    let [x, y, z] = nums.as_slice() else {
+        return None;
+    };
+    Some([*x, *y, *z])
 }
 
 impl InteractiveTool for Sketch3DInteractiveTool {
@@ -293,10 +380,13 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn options(&self) -> &[&str] {
-        if self.kind.accepts_repl_commit() {
-            &["Done"]
-        } else {
-            &[]
+        match self.kind {
+            Sketch3DCommandKind::Circle => &["Done", "Radius", "Plane", "Construction"],
+            Sketch3DCommandKind::Spline | Sketch3DCommandKind::ControlPointSpline => {
+                &["Done", "Closed", "Construction"]
+            }
+            k if k.accepts_repl_commit() => &["Done", "Construction"],
+            _ => &[],
         }
     }
 
@@ -308,17 +398,10 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
-        let meta = SKETCH3D_META[self.kind as usize];
         match token {
             CommandToken::Coord(c) => self.push_point(self.resolve_coord(c)),
-            CommandToken::Keyword(k) if k.eq_ignore_ascii_case("Done") => self.on_enter(),
             CommandToken::Value(v) => self.push_scalar(*v),
-            CommandToken::Keyword(other) => ToolStepOutcome::Rejected {
-                reason: format!(
-                    "{}: unexpected token {other:?} (expected 3D coordinate x,y,z or Done)",
-                    meta.id
-                ),
-            },
+            CommandToken::Keyword(kw) => self.apply_keyword(kw),
         }
     }
 
@@ -334,11 +417,26 @@ impl InteractiveTool for Sketch3DInteractiveTool {
         }
     }
 
-    fn on_panel_edit(&mut self, _field_id: &str, _value: PanelValue) -> ToolStepOutcome {
-        let prompt = SKETCH3D_META[self.kind as usize].prompt;
-        ToolStepOutcome::Continue {
-            prompt: prompt.into(),
-            message: None,
+    fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
+        match (field_id, &value) {
+            ("construction", PanelValue::Toggle(b)) => {
+                self.construction = *b;
+                self.continue_with(format!("Construction = {b}"))
+            }
+            ("closed", PanelValue::Toggle(b)) => {
+                self.closed = *b;
+                self.continue_with(format!("Closed = {b}"))
+            }
+            ("radius", PanelValue::Expression(s) | PanelValue::Text(s)) => {
+                self.apply_radius_edit(s)
+            }
+            ("plane", PanelValue::Choice(s) | PanelValue::Text(s)) => {
+                self.plane = Some(s.clone());
+                self.continue_with(format!("Plane = {s}"))
+            }
+            ("triad_delta", PanelValue::Text(s)) => self.apply_triad_edit(s),
+            ("points", _) => self.apply_points_edit(&value),
+            _ => self.continue_with(String::new()),
         }
     }
 
@@ -361,16 +459,31 @@ impl InteractiveTool for Sketch3DInteractiveTool {
 
     fn commit_values(&self) -> BTreeMap<String, PanelValue> {
         let mut out = BTreeMap::new();
-        let encoded = self
-            .points
-            .iter()
-            .map(|p| format!("{},{},{}", p[0], p[1], p[2]))
-            .collect::<Vec<_>>()
-            .join(";");
+        let encoded = encode_semicolon_points(&self.points);
         out.insert("points".into(), PanelValue::Text(encoded));
-        if let Some(radius) = self.scalar {
-            out.insert("radius".into(), PanelValue::Expression(radius.to_string()));
+        out.insert("construction".into(), PanelValue::Toggle(self.construction));
+        out.insert("closed".into(), PanelValue::Toggle(self.closed));
+        if let Some(expr) = self.radius_expr.as_ref() {
+            out.insert("radius".into(), PanelValue::Expression(expr.clone()));
+        }
+        if let Some(plane) = self.plane.as_ref() {
+            out.insert("plane".into(), PanelValue::Choice(plane.clone()));
+        }
+        if self.triad_delta != [0.0; 3] {
+            let d = self.triad_delta;
+            out.insert(
+                "triad_delta".into(),
+                PanelValue::Text(format!("{},{},{}", d[0], d[1], d[2])),
+            );
         }
         out
     }
+}
+
+fn encode_semicolon_points(points: &[[f64; 3]]) -> String {
+    points
+        .iter()
+        .map(|p| format!("{},{},{}", p[0], p[1], p[2]))
+        .collect::<Vec<_>>()
+        .join(";")
 }

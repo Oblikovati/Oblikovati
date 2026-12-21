@@ -6,7 +6,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
-        work_axis::WorkAxisReference, work_geometry::WorkPointReference,
+        FeatureId, work_axis::WorkAxisReference, work_geometry::WorkPointReference,
         work_plane::WorkPlaneReference,
     },
 };
@@ -70,6 +70,68 @@ pub(crate) fn body_key_in_evaluated(
         .map_err(|e| wire_err(field, e))
 }
 
+/// Resolve the ADR-0021 solid body reference key at 0-based `index` in `evaluated`, rejecting surface bodies.
+pub(crate) fn solid_body_key_in_evaluated(
+    evaluated: &EvaluatedPart,
+    index: i64,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let idx = usize::try_from(index)
+        .map_err(|_| wire_err(format!("{field} {index}"), "non-negative solid body index"))?;
+    let (_, body) = evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .nth(idx)
+        .ok_or_else(|| wire_err(format!("{field} {index}"), "existing solid body index"))?;
+    if body.is_surface() {
+        let msg = format!("solid body index, got surface body at {index}");
+        return Err(wire_err(field, msg));
+    }
+    body.body_reference_key(evaluated.scope(), evaluated.document_guid())
+        .map(<[u8]>::to_vec)
+        .map_err(|e| wire_err(field, e))
+}
+
+/// Evaluate the document prefix strictly before `before`, rejecting unknown feature IDs.
+pub(crate) fn evaluate_before_feature(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    before: FeatureId,
+    subject: &str,
+) -> Result<EvaluatedPart, DomainError> {
+    let pos = doc
+        .features()
+        .features()
+        .iter()
+        .position(|f| f.id() == before)
+        .ok_or_else(|| wire_err(subject, format!("existing feature id, got {}", before.0)))?;
+    let mut prefix = doc.clone();
+    prefix.set_end_of_part(Some(pos))?;
+    eval.preview_edit(&mut prefix)
+}
+
+/// Format a panel selector token for a surface body, using hex when a producer has multiple outputs.
+pub(crate) fn body_selector_token(sources: &[FeatureId], idx: usize, raw: &[u8]) -> String {
+    match sources.get(idx) {
+        Some(&src) if sources.iter().filter(|&&f| f == src).count() == 1 => {
+            format!("body:{}", src.0)
+        }
+        _ => crate::kernel::body_queries::hex_key(raw),
+    }
+}
+
+/// Find the unique index in `sources` matching a `"body:<id>"` selector token.
+pub(crate) fn unique_body_source_index(sources: &[FeatureId], raw: &str) -> Option<usize> {
+    let id = raw.trim().strip_prefix("body:")?.parse::<u64>().ok()?;
+    let mut matches = sources
+        .iter()
+        .enumerate()
+        .filter(|(_, src)| src.0 == id)
+        .map(|(idx, _)| idx);
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
 /// Resolve a panel body selector (`"body:<id>"`, `"feature:<id>"`, `"body/<idx>"`, 0-based index, or hex/base64 key).
 pub(crate) fn resolve_body_selector(
     evaluated: &EvaluatedPart,
@@ -122,17 +184,24 @@ pub(crate) fn format_plane_ref(r: &WorkPlaneReference) -> String {
     }
 }
 
-/// Reject a non-null unsupported choice control in `args` with an explicit diagnostic.
+/// Reject a non-null unsupported choice control in `args`, permitting the unchanged `allowed_default`.
 pub(crate) fn reject_unsupported_choice(
     args: &Value,
     subject: &str,
     key: &str,
+    allowed_default: &str,
     expected: &str,
 ) -> Result<(), DomainError> {
     let Some(val) = args.get(key).filter(|v| !v.is_null()) else {
         return Ok(());
     };
-    let msg = format!("{expected}; {key} {val} is not editable");
+    if val
+        .as_str()
+        .is_some_and(|s| s.eq_ignore_ascii_case(allowed_default))
+    {
+        return Ok(());
+    }
+    let msg = format!("{expected}; {key} {val} is not editable (only {allowed_default:?})");
     Err(wire_err(subject, msg))
 }
 
@@ -189,7 +258,7 @@ pub(crate) fn primary_solid_body_key(
         .map_err(|e| wire_err(field, e))
 }
 
-/// Resolve the last solid body key (or last body key) in `evaluated`.
+/// Resolve the last solid body key in `evaluated`, excluding surface bodies.
 pub(crate) fn last_solid_body_key(
     evaluated: &EvaluatedPart,
     field: &str,
@@ -199,7 +268,6 @@ pub(crate) fn last_solid_body_key(
         .ordered_bodies()
         .filter(|b| !b.is_surface())
         .last()
-        .or_else(|| evaluated.evaluation().ordered_bodies().last())
         .ok_or_else(|| wire_err(field, "at least one evaluated solid body"))?;
     body.body_reference_key(evaluated.scope(), evaluated.document_guid())
         .map(<[u8]>::to_vec)
