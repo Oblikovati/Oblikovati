@@ -44,7 +44,11 @@ fn place_ordinate_set_live(world: &mut BddWorld, edge_mm: [f64; 2], target_mm: [
         place_pos,
         "Select additional model or sketch geometry",
     );
-    dismiss_widget_with_escape(world, "Select additional model or sketch geometry");
+    dismiss_widget_with_escape(
+        world,
+        "status bar",
+        "Select additional model or sketch geometry",
+    );
     let _ = wait_for_widget(world, "Ready");
     refresh_drawing_state(world);
 }
@@ -278,7 +282,7 @@ fn then_reverse_direction_checked(world: &mut BddWorld) {
     let pos = sheet_mm_to_screen(world, [225.0, 120.0]);
     right_click_until_widget(world, pos, "Reverse Direction");
     let _ = wait_for_widget(world, "Reverse Direction");
-    dismiss_widget_with_escape(world, "Reverse Direction");
+    dismiss_widget_with_escape(world, "list item", "Reverse Direction");
 }
 
 #[then("the visible nonzero values remain positive")]

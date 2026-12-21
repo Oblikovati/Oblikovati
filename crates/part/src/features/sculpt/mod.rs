@@ -220,7 +220,7 @@ fn apply_edit_dto_patch(
     let mutated = if let Some(arr) = surface_selector_array(val) {
         apply_sculpt_panel_patch(doc, eval, current, recipe, val, arr)?
     } else {
-        apply_sculpt_wire_dto(doc, eval, recipe, val)?
+        apply_sculpt_wire_dto(doc, eval, edited_id, recipe, val)?
     };
     sync_sculpt_target_solid(doc, eval, edited_id, recipe)?;
     Ok(mutated)
@@ -262,7 +262,7 @@ fn parse_opt_operation_value(val: &Value) -> Result<Option<SculptOperation>, Dom
 }
 
 fn sync_sculpt_target_solid(
-    doc: &mut PartDocument,
+    doc: &PartDocument,
     eval: &mut PartEvaluationService,
     edited_id: crate::feature::FeatureId,
     recipe: &mut SculptRecipe,
@@ -272,28 +272,37 @@ fn sync_sculpt_target_solid(
         return Ok(());
     }
     if recipe.target_solid.is_none() {
-        let evaluated = eval.evaluate(doc)?;
-        recipe.target_solid = Some(prior_solid_body_key(doc, &evaluated, edited_id)?);
+        recipe.target_solid = Some(prior_solid_body_key(doc, eval, edited_id)?);
     }
     Ok(())
 }
 
-fn prior_solid_body_key(
+fn evaluate_before_feature(
     doc: &PartDocument,
-    evaluated: &crate::eval::EvaluatedPart,
+    eval: &mut PartEvaluationService,
     before: crate::feature::FeatureId,
-) -> Result<Vec<u8>, DomainError> {
-    let prior: std::collections::BTreeSet<_> = doc
+) -> Result<crate::eval::EvaluatedPart, DomainError> {
+    let pos = doc
         .features()
         .features()
         .iter()
-        .map(|f| f.id())
-        .take_while(|&id| id != before)
-        .collect();
+        .position(|f| f.id() == before)
+        .ok_or_else(|| wire_err("sculpt edit", format!("existing feature id {}", before.0)))?;
+    let mut prefix = doc.clone();
+    prefix.set_end_of_part(Some(pos))?;
+    eval.preview_edit(&mut prefix)
+}
+
+fn prior_solid_body_key(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    before: crate::feature::FeatureId,
+) -> Result<Vec<u8>, DomainError> {
+    let evaluated = evaluate_before_feature(doc, eval, before)?;
     let (_, body) = evaluated
         .evaluation()
         .ordered_body_slots()
-        .filter(|((fid, _), b)| prior.contains(fid) && !b.is_surface())
+        .filter(|(_, b)| !b.is_surface())
         .last()
         .ok_or_else(|| wire_err("sculpt target", "solid body created before Sculpt"))?;
     body.body_reference_key(evaluated.scope(), evaluated.document_guid())
@@ -302,21 +311,30 @@ fn prior_solid_body_key(
 }
 
 fn apply_sculpt_wire_dto(
-    doc: &mut PartDocument,
+    doc: &PartDocument,
     eval: &mut PartEvaluationService,
+    edited_id: crate::feature::FeatureId,
     recipe: &mut SculptRecipe,
     val: &Value,
 ) -> Result<bool, DomainError> {
     let _ = parse_opt_operation_value(val)?;
     let patch: featureargs::Sculpt = deserialize_dto(val, featureargs::KIND_SCULPT)?;
+    let mut mutated = apply_sculpt_dto_op_and_surfaces(recipe, &patch)?;
+    if let Some(&idx) = patch.affected_body_index.as_deref() {
+        let evaluated = evaluate_before_feature(doc, eval, edited_id)?;
+        recipe.target_solid = Some(body_key_in_evaluated(&evaluated, idx, "affectedBodyIndex")?);
+        mutated = true;
+    }
+    Ok(mutated)
+}
+
+fn apply_sculpt_dto_op_and_surfaces(
+    recipe: &mut SculptRecipe,
+    patch: &featureargs::Sculpt,
+) -> Result<bool, DomainError> {
     let mut mutated = false;
     if !patch.operation.trim().is_empty() {
         recipe.operation = parse_operation(&patch.operation)?;
-        mutated = true;
-    }
-    if let Some(&idx) = patch.affected_body_index.as_deref() {
-        let evaluated = eval.evaluate(doc)?;
-        recipe.target_solid = Some(body_key_in_evaluated(&evaluated, idx, "affectedBodyIndex")?);
         mutated = true;
     }
     if let Some(entries) = patch.surfaces.as_deref().filter(|s| !s.is_empty()) {

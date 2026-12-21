@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::spatial_sketch::{
-    SpatialEquationCoordinateSystem, SpatialSketchArc, SpatialSketchLine, SpatialSketchPoint,
-    SpatialSketchRecipe,
+    SpatialEquationCoordinateSystem, SpatialSketchArc, SpatialSketchCircle, SpatialSketchLine,
+    SpatialSketchPoint, SpatialSketchRecipe,
 };
 use oblikovati_api::types::*;
 
@@ -69,7 +69,8 @@ impl EntityEmitter<'_> {
 fn append_primitives(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     append_points(emit)?;
     append_lines(emit)?;
-    append_arcs(emit)
+    append_arcs(emit)?;
+    append_circles(emit)
 }
 
 fn append_points(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
@@ -118,6 +119,20 @@ fn append_arcs(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             arc.construction,
             pts,
             arc.radius,
+            String::new(),
+        )?;
+    }
+    Ok(())
+}
+
+fn append_circles(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
+    for circle in emit.sketch.circles() {
+        emit.push(
+            circle.id,
+            SKETCH3_D_ENTITY_CIRCLE,
+            circle.construction,
+            vec![circle.center],
+            circle.radius,
             String::new(),
         )?;
     }
@@ -302,6 +317,9 @@ fn add_entity_to_recipe(
     if kind == SKETCH3_D_ENTITY_ARC.0.as_ref() {
         return add_arc(recipe, ids, request);
     }
+    if kind == SKETCH3_D_ENTITY_CIRCLE.0.as_ref() {
+        return add_circle(params, recipe, ids, request);
+    }
     add_curve_entity_to_recipe(params, recipe, ids, request)
 }
 
@@ -324,7 +342,7 @@ fn add_curve_entity_to_recipe(
         entities_curves::add_equation_curve(recipe, ids, request)
     } else {
         Err(Error(format!(
-            "sketch3d.addEntity: unsupported kind {kind:?} (expected point|line|arc|bend|spline|controlPointSpline|helical|equationCurve)"
+            "sketch3d.addEntity: unsupported kind {kind:?} (expected point|line|arc|circle|bend|spline|controlPointSpline|helical|equationCurve)"
         )))
     }
 }
@@ -415,6 +433,33 @@ fn add_arc(
         entity_id: aid.0,
         kind: request.kind.clone(),
         point_i_ds: Some(vec![cid.0, sid.0, eid.0]),
+    })
+}
+
+fn add_circle(
+    params: &ParameterSheet,
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    request: &AddSketch3DEntityArgs,
+) -> Result<AddSketch3DEntityResult, Error> {
+    require_point_count(request, "circle", 1)?;
+    let center = point3_at(&request.points, 0)?;
+    let normal = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
+    let radius = eval_length_cm(params, "radius", &request.radius)?;
+    let cid = alloc_entity_id(ids)?;
+    let circle = SpatialSketchCircle::from_center_normal_radius(
+        cid,
+        center,
+        normal,
+        radius,
+        request.construction,
+    )
+    .map_err(Error)?;
+    recipe.circles.push(circle);
+    Ok(AddSketch3DEntityResult {
+        entity_id: cid.0,
+        kind: request.kind.clone(),
+        point_i_ds: None,
     })
 }
 

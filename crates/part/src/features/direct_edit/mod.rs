@@ -10,7 +10,7 @@ use crate::{
         spec::prelude::*,
         wire_helpers::{
             dto::{json_selector_str, resolve_body_selector},
-            json_opt_angle_rad, json_opt_length_cm,
+            json_opt_angle_rad, json_opt_length_cm, parse_leading_f64,
         },
     },
 };
@@ -112,7 +112,7 @@ fn parse_operation(
         v.get("mode").and_then(Value::as_str).unwrap_or("")
     };
     match op_name.trim().to_ascii_lowercase().as_str() {
-        "" | "scale" => parse_scale_from_wire(v, args.scale),
+        "" | "scale" => parse_scale_from_wire(doc, v, args.scale),
         "move" => parse_move_op(doc, v, args, faces),
         "size" => parse_size_op(doc, v, args, faces),
         "rotate" => parse_rotate_op(doc, v, args, faces),
@@ -125,25 +125,44 @@ fn parse_operation(
 }
 
 fn parse_scale_from_wire(
+    doc: &PartDocument,
     v: &Value,
     raw_scale: f64,
 ) -> Result<DirectEditOperationKind, DomainError> {
     let Some(raw_val) = v.get("value").filter(|x| !x.is_null()) else {
         return parse_scale_op(raw_scale);
     };
-    let parsed = raw_val.as_f64().or_else(|| {
-        raw_val
-            .as_str()
-            .and_then(|s| s.split_whitespace().next())
-            .and_then(|tok| tok.parse::<f64>().ok())
-    });
-    match parsed {
-        Some(val) if val.is_finite() && val > 0.0 => parse_scale_op(val),
-        _ => Err(wire_err(
+    let val = eval_scale_value(doc, raw_val)?;
+    if !val.is_finite() || val <= 0.0 {
+        return Err(wire_err(
             format!("directEdit value {raw_val}"),
             "positive finite scale factor",
-        )),
+        ));
     }
+    parse_scale_op(val)
+}
+
+fn eval_scale_value(doc: &PartDocument, raw_val: &Value) -> Result<f64, DomainError> {
+    if let Some(n) = raw_val.as_f64() {
+        return Ok(n);
+    }
+    let text = raw_val.as_str().map(str::trim).ok_or_else(|| {
+        wire_err(
+            format!("directEdit value {raw_val}"),
+            "positive finite number or unitless expression",
+        )
+    })?;
+    let qty = doc
+        .parameters()
+        .evaluate_expression(text)
+        .map_err(|e| wire_err(format!("directEdit value {raw_val}"), e))?;
+    if qty.dimension != Dimension::Unitless {
+        return Err(wire_err(
+            format!("directEdit value {raw_val}"),
+            format!("unitless scale factor, got {:?}", qty.dimension),
+        ));
+    }
+    Ok(qty.value)
 }
 
 fn parse_size_op(
@@ -282,8 +301,9 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         return InitialPanelValues::new();
     };
     let (_, unit, value) = primary_scalar(&first.kind);
+    let body_tag = format!("body:{}", d.body_source().0);
     panel_map([
-        ("body", sel_val(vec!["body:direct".into()])),
+        ("body", sel_val(vec![body_tag])),
         ("mode", PanelValue::Choice(first.kind.mode().label().into())),
         ("value", expr_val(value, unit)),
     ])
@@ -301,8 +321,8 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
 }
 
 fn apply_edit(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
@@ -310,27 +330,44 @@ fn apply_edit(
         return Err(wire_err("edit directEdit", "DirectEdit definition"));
     };
     let mut recipe = d.recipe();
-    let first = recipe
-        .operations
-        .first_mut()
-        .ok_or_else(|| wire_err("edit directEdit", "at least one sub-operation"))?;
-    apply_direct_edit_patch(first, req)?;
+    apply_direct_edit_patch(doc, eval, &mut recipe, req)?;
     let updated =
         DirectEditDefinition::from_recipe(recipe).map_err(|e| wire_err("edit directEdit", e))?;
     Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
 }
 
 fn apply_direct_edit_patch(
-    op: &mut DirectEditOperation,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut crate::feature::direct_edit::DirectEditRecipe,
     req: &EditFeatureArgs,
 ) -> Result<(), DomainError> {
     let args = req.args.0.as_ref();
+    let body_arg = args
+        .and_then(|v| json_selector_str(v, "body").transpose())
+        .transpose()?;
     let mode_arg = args.and_then(|v| v.get("mode")).and_then(Value::as_str);
     let val = parse_optional_scalar_0(req)?;
-    if mode_arg.is_none() && val.is_none() {
+    if body_arg.is_none() && mode_arg.is_none() && val.is_none() {
         let got = format!("edit directEdit scalars={:?} args={args:?}", req.scalars);
-        return Err(wire_err(got, "scalar 0 or mode arg"));
+        return Err(wire_err(got, "scalar 0, mode, or body arg"));
     }
+    if let Some(raw_body) = body_arg {
+        let ev = eval.evaluate(doc)?;
+        recipe.body = resolve_body_selector(&ev, raw_body, "body")?;
+    }
+    let first = recipe
+        .operations
+        .first_mut()
+        .ok_or_else(|| wire_err("edit directEdit", "at least one sub-operation"))?;
+    apply_direct_edit_op_patch(first, mode_arg, val)
+}
+
+fn apply_direct_edit_op_patch(
+    op: &mut DirectEditOperation,
+    mode_arg: Option<&str>,
+    val: Option<f64>,
+) -> Result<(), DomainError> {
     let switched = mode_arg.is_some_and(|m| !op.kind.mode().label().eq_ignore_ascii_case(m));
     if let Some(mode) = mode_arg {
         switch_direct_edit_mode(op, mode, val)?;
@@ -349,13 +386,7 @@ fn parse_optional_scalar_0(req: &EditFeatureArgs) -> Result<Option<f64>, DomainE
     else {
         return Ok(None);
     };
-    let parsed = entry
-        .value
-        .split_whitespace()
-        .next()
-        .and_then(|tok| tok.parse::<f64>().ok())
-        .filter(|v| v.is_finite());
-    let val = parsed.ok_or_else(|| {
+    let val = parse_leading_f64(&entry.value).ok_or_else(|| {
         wire_err(
             format!("edit directEdit scalar {:?}", entry.value),
             "finite numeric scalar",
@@ -416,16 +447,13 @@ fn build_switched_op(
 }
 
 fn parse_switched_scale(val: Option<f64>) -> Result<DirectEditOperationKind, DomainError> {
-    let uniform = match val {
-        None => 1.1,
-        Some(v) if v.is_finite() && v > 0.0 => v,
-        Some(v) => {
-            return Err(wire_err(
-                format!("edit directEdit scale {v}"),
-                "positive finite scale factor",
-            ));
-        }
-    };
+    let uniform = val.unwrap_or(1.1);
+    if !uniform.is_finite() || uniform <= 0.0 {
+        return Err(wire_err(
+            format!("edit directEdit scale {uniform}"),
+            "positive finite scale factor",
+        ));
+    }
     Ok(DirectEditOperationKind::Scale {
         mode: DirectEditScaleMode::Uniform,
         uniform,

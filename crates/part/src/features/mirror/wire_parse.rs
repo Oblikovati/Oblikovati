@@ -82,7 +82,7 @@ fn reject_body_only_operation(v: &Value) -> Result<(), DomainError> {
     };
     if raw
         .as_str()
-        .is_some_and(|s| matches!(s.trim(), "" | "newBody"))
+        .is_some_and(|s| matches!(s.trim(), "" | "newBody" | "NewSolid"))
     {
         return Ok(());
     }
@@ -410,18 +410,18 @@ pub(super) fn parse_custom_mirror_plane(raw: &str) -> Result<Option<PlaneFrame>,
     Ok(Some((origin, normal)))
 }
 
+fn parse_csv_f64(tok: &str, raw: &str) -> Result<f64, DomainError> {
+    tok.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+        .ok_or_else(|| wire_err(format!("mirror_plane {raw:?}"), "custom:ox,oy,oz:nx,ny,nz"))
+}
+
 fn parse_csv_vec3(part: &str, raw: &str) -> Result<[f64; 3], DomainError> {
     let vals: Vec<f64> = part
         .split(',')
-        .map(|tok| {
-            tok.trim()
-                .parse::<f64>()
-                .ok()
-                .filter(|n| n.is_finite())
-                .ok_or_else(|| {
-                    wire_err(format!("mirror_plane {raw:?}"), "custom:ox,oy,oz:nx,ny,nz")
-                })
-        })
+        .map(|tok| parse_csv_f64(tok, raw))
         .collect::<Result<_, _>>()?;
     <[f64; 3]>::try_from(vals)
         .map_err(|_| wire_err(format!("mirror_plane {raw:?}"), "custom:ox,oy,oz:nx,ny,nz"))
@@ -477,22 +477,20 @@ fn resolve_body_slot_feature(
     eval: &mut PartEvaluationService,
     raw: &str,
 ) -> Result<FeatureId, DomainError> {
+    let expected = "body/<index>";
     let rest = raw
         .trim()
         .strip_prefix("body/")
-        .ok_or_else(|| wire_err("sources", format!("got {raw:?}; expected body/<index>")))?;
+        .ok_or_else(|| wire_err("sources", format!("got {raw:?}; expected {expected}")))?;
     let idx = rest
         .parse::<usize>()
-        .map_err(|_| wire_err("sources", format!("got {raw:?}; expected body/<index>")))?;
+        .map_err(|_| wire_err("sources", format!("got {raw:?}; expected {expected}")))?;
     let ev = eval.evaluate(doc)?;
-    ev.evaluation()
-        .ordered_body_slots()
-        .nth(idx)
-        .map(|((id, _), _)| id)
-        .ok_or_else(|| {
-            wire_err(
-                "sources",
-                format!("got {raw:?}; expected existing body slot"),
-            )
-        })
+    let slot = ev.evaluation().ordered_body_slots().nth(idx);
+    slot.map(|((id, _), _)| id).ok_or_else(|| {
+        wire_err(
+            "sources",
+            format!("got {raw:?}; expected existing body slot"),
+        )
+    })
 }

@@ -6,9 +6,10 @@ use super::assembly_panels_helpers::{
 };
 use oblikovati_api::{
     types::{
-        SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_BEND, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
-        SKETCH3_D_ENTITY_EQUATION_CURVE, SKETCH3_D_ENTITY_HELICAL, SKETCH3_D_ENTITY_LINE,
-        SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
+        SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_BEND, SKETCH3_D_ENTITY_CIRCLE,
+        SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_EQUATION_CURVE,
+        SKETCH3_D_ENTITY_HELICAL, SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT,
+        SKETCH3_D_ENTITY_SPLINE,
     },
     wire::{AddSketch3DEntityArgs, AddSketch3DSurfaceCurveArgs},
 };
@@ -51,32 +52,42 @@ pub(super) fn basic_entity_payload(
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
     delta: [f64; 3],
-) -> Result<(&'static str, Vec<[f64; 3]>), String> {
+) -> Result<(&'static str, Vec<[f64; 3]>, String), String> {
+    use Sketch3DPanelKind as K;
     let pts = picks.for_selector("points");
     let p0 = pts.first().map_or([0.0; 3], |(p, _)| *p);
+    let radius = match kind {
+        K::Circle => circle_radius_expr(spec)?,
+        _ => String::new(),
+    };
+    let out_pts = match kind {
+        K::Point | K::Circle => vec![add3(p0, delta)],
+        K::Line => line_pts(pts, p0, delta),
+        K::Arc => arc_pts(spec, pts, p0)?,
+        _ => spline_pts(pts, p0, delta),
+    };
+    Ok((basic_entity_wire_kind(kind), out_pts, radius))
+}
+
+fn basic_entity_wire_kind(kind: Sketch3DPanelKind) -> &'static str {
     match kind {
-        Sketch3DPanelKind::Point => Ok((SKETCH3_D_ENTITY_POINT.0.as_ref(), vec![add3(p0, delta)])),
-        Sketch3DPanelKind::Line => Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), line_pts(pts, p0, delta))),
-        Sketch3DPanelKind::Arc => Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), arc_pts(spec, pts, p0)?)),
-        Sketch3DPanelKind::Circle => Err(no_full_circle_entity(kind)),
-        Sketch3DPanelKind::ControlPointSpline => Ok((
-            SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
-            spline_pts(pts, p0, delta),
-        )),
-        _ => Ok((
-            SKETCH3_D_ENTITY_SPLINE.0.as_ref(),
-            spline_pts(pts, p0, delta),
-        )),
+        Sketch3DPanelKind::Point => SKETCH3_D_ENTITY_POINT.0.as_ref(),
+        Sketch3DPanelKind::Line => SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        Sketch3DPanelKind::Arc => SKETCH3_D_ENTITY_ARC.0.as_ref(),
+        Sketch3DPanelKind::Circle => SKETCH3_D_ENTITY_CIRCLE.0.as_ref(),
+        Sketch3DPanelKind::ControlPointSpline => SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
+        _ => SKETCH3_D_ENTITY_SPLINE.0.as_ref(),
     }
 }
 
-/// A 3D sketch arc sweeps strictly less than a full turn, so there is no full-circle entity to
-/// commit; the Circle panel declines instead of committing a quarter arc in its place.
-fn no_full_circle_entity(kind: Sketch3DPanelKind) -> String {
-    format!(
-        "3D Sketch Circle commit: kind {kind:?} has no full-circle 3D sketch entity \
-         (expected Arc, whose sweep is below 2*pi)"
-    )
+fn circle_radius_expr(spec: &PropertyPanelSpec) -> Result<String, String> {
+    let r = spec_scalar_cm(spec, "radius")?;
+    if !r.is_finite() || r <= VEC3_NORM_TOL {
+        return Err(format!(
+            "3D Sketch Circle radius: invalid value {r} cm (expected finite > 0)"
+        ));
+    }
+    Ok(spec_qty_expr(spec, "radius", "10 mm"))
 }
 
 fn line_pts(picks: &[([f64; 3], String)], p0: [f64; 3], delta: [f64; 3]) -> Vec<[f64; 3]> {

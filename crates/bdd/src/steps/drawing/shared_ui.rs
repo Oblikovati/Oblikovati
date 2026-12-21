@@ -4,7 +4,7 @@
 use crate::{
     a11y::A11yNode,
     steps::drawing::{
-        canvas_coords::dismiss_widget_with_escape,
+        canvas_coords::{EscapeDismissTarget, try_dismiss_node_with_escape},
         helpers::{click_widget_live, wait_for_widget},
     },
     world::BddWorld,
@@ -24,22 +24,32 @@ pub(crate) fn active_status_prompt_from_nodes(nodes: &[A11yNode]) -> Option<Stri
         .map(|n| n.name.clone())
 }
 
-/// Return the topmost open dialog/window name or active status prompt to dismiss with `Escape`.
-pub(crate) fn escape_dismiss_target_from_nodes(nodes: &[A11yNode]) -> Option<String> {
+/// Return the topmost open dialog/window or active status prompt to dismiss with `Escape`,
+/// or `None` while a popup menu (`list item`) is open so `Escape` only closes the popup (#4301).
+pub(crate) fn escape_dismiss_target_from_nodes(nodes: &[A11yNode]) -> Option<EscapeDismissTarget> {
+    if nodes.iter().any(|n| n.role == "list item") {
+        return None;
+    }
     if let Some(dialog) = nodes
         .iter()
         .rfind(|n| matches!(n.role.as_str(), "dialog" | "window") && !n.name.is_empty())
     {
-        return Some(dialog.name.clone());
+        return Some(EscapeDismissTarget {
+            role: dialog.role.clone(),
+            name: dialog.name.clone(),
+        });
     }
-    active_status_prompt_from_nodes(nodes)
+    active_status_prompt_from_nodes(nodes).map(|name| EscapeDismissTarget {
+        role: "status bar".to_owned(),
+        name,
+    })
 }
 
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
     let nodes = world.query_widgets().unwrap_or_default();
     if let Some(target) = escape_dismiss_target_from_nodes(&nodes) {
-        dismiss_widget_with_escape(world, &target);
+        try_dismiss_node_with_escape(world, &target.role, &target.name);
         return;
     }
     world.tap_key("Escape").expect("press Escape via OS input");

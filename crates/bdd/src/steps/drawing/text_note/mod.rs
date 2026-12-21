@@ -6,6 +6,7 @@ mod steps;
 
 use crate::{
     steps::drawing::{
+        canvas_coords::dismiss_widget_with_escape,
         helpers::{
             assert_widget_absent, click_widget_live, ensure_drawing_document, list_annotations,
             open_ribbon_tab, refresh_drawing_state, wait_for_widget,
@@ -48,7 +49,7 @@ pub(super) fn place_text_note_live(world: &mut BddWorld, text: &str) {
     world.type_text(text).expect("type text note body");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    world.tap_key("Escape").expect("end Text command");
+    dismiss_widget_with_escape(world, "status bar", "Specify a location or two corners");
     assert_widget_absent(world, "Specify a location or two corners");
     refresh_drawing_state(world);
 }

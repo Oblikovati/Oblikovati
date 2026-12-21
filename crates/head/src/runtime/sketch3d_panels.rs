@@ -152,6 +152,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
+        let action = self.record_sketch3d_panel_pick(entity, point)?;
+        if let Sketch3DViewportAction::Pick { kind, .. } = &action {
+            self.forward_sketch3d_pick_to_repl(*kind, point);
+        }
+        Some(action)
+    }
+
+    pub(super) fn record_sketch3d_panel_pick(
+        &mut self,
+        entity: &str,
+        point: [f64; 3],
+    ) -> Option<Sketch3DViewportAction> {
         let explicit = std::mem::take(&mut self.flags.sketch3d_selector_explicit);
         let target = self.pick_sketch3d_selector_target(explicit);
         let action = match &target {
@@ -168,6 +180,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.sync_sketch3d_pick_panel(*kind, target_id, entity, *pick_count);
         }
         Some(action)
+    }
+
+    fn forward_sketch3d_pick_to_repl(&mut self, kind: Sketch3DPanelKind, point: [f64; 3]) {
+        let Some(tool) = self.workspace.repl_mut().active_tool_mut() else {
+            return;
+        };
+        if tool.command_id() == kind.command_id() {
+            drop(tool.on_viewport_pick(oblikovati_command_core::ToolPick::Point3D(point)));
+        }
     }
 
     fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<(String, Option<usize>)> {

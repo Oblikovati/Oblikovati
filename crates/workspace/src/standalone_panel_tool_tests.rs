@@ -128,3 +128,20 @@ fn workspace_repl_mut_refreshes_live_part_tool_factories() {
     let edit = ws.edit_active_tool_field("distance", PanelValue::Expression("my_depth".into()));
     assert!(edit.error.is_empty(), "{edit:?}");
 }
+
+#[test]
+fn build_edit_args_emits_empty_array_when_selector_cleared() {
+    use crate::workspace_tool_commit::build_edit_args;
+    let spec = sample_diagnostic_spec();
+    let baseline = std::collections::BTreeMap::from([(
+        "surfaces".to_owned(),
+        PanelValue::Selection(vec!["body/0".into()]),
+    )]);
+    let values = std::collections::BTreeMap::from([(
+        "surfaces".to_owned(),
+        PanelValue::Selection(Vec::new()),
+    )]);
+    let args = build_edit_args(&spec, &values, &baseline);
+    let obj = args.0.expect("cleared selector must emit edit args");
+    assert_eq!(obj.get("surfaces"), Some(&serde_json::json!([])));
+}

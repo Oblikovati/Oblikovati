@@ -182,9 +182,11 @@ fn verify_format_text_property_selectors(world: &mut BddWorld) {
 
 #[when("I press Escape in Format Text")]
 fn press_escape_in_format_text(world: &mut BddWorld) {
-    world
-        .tap_key("Escape")
-        .expect("press Escape in Format Text dialog");
+    crate::steps::drawing::canvas_coords::dismiss_widget_with_escape(
+        world,
+        "dialog",
+        "Format Text",
+    );
 }
 
 #[then("the Format Text dialog closes")]
