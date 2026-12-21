@@ -84,7 +84,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
-        options: &["NewBody", "Join", "Cut", "Intersect"],
+        options: &["NewBody", "Join", "Cut"],
         default_selected: "NewBody",
         radio: true,
     },
@@ -223,8 +223,8 @@ fn sweep_recipe(
     twist: Option<DatumAngle>,
     surface: bool,
 ) -> SketchSweepRecipe {
-    SketchSweepRecipe {
-        version: sweep_version(surface, twist.is_some()),
+    let mut recipe = SketchSweepRecipe {
+        version: 1,
         profile_sketch: profile.0,
         profile: profile.1,
         path_sketch,
@@ -236,23 +236,15 @@ fn sweep_recipe(
         boolean_target: None,
         surface,
         thin_feature: None,
-    }
+    };
+    recipe.version = recipe.canonical_version();
+    recipe
 }
 
 fn directed_curve(curve: SketchEntityId) -> SketchDirectedCurve {
     SketchDirectedCurve {
         curve,
         reversed: false,
-    }
-}
-
-fn sweep_version(surface: bool, has_twist: bool) -> u32 {
-    if surface {
-        7
-    } else if has_twist {
-        4
-    } else {
-        1
     }
 }
 
@@ -335,8 +327,9 @@ fn apply_edit(
     let bool_arg = args.and_then(|v| v.get("boolean")).and_then(Value::as_str);
     let (twist, taper) = (scalar_f64_at(req, 0), scalar_f64_at(req, 1));
     if orient_arg.is_none() && bool_arg.is_none() && twist.is_none() && taper.is_none() {
+        let got = format!("edit sweep scalars={:?} args={args:?}", req.scalars);
         return Err(wire_err(
-            "edit sweep",
+            got,
             "twist/taper scalar, orientation, or boolean arg",
         ));
     }
@@ -369,7 +362,7 @@ fn switch_sweep_to_follow_path(
     }
     let mut recipe = def.recipe().clone();
     recipe.orientation = SketchSweepOrientation::FollowPath;
-    recipe.version = canonical_sweep_version(&recipe);
+    recipe.version = recipe.canonical_version();
     SketchSweepDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sweep", e))
 }
 
@@ -406,7 +399,7 @@ fn apply_sweep_taper(
     if deg == 0.0 {
         let mut recipe = def.recipe().clone();
         recipe.taper = None;
-        recipe.version = canonical_sweep_version(&recipe);
+        recipe.version = recipe.canonical_version();
         return SketchSweepDefinition::from_recipe(recipe)
             .map_err(|e| wire_err("edit sweep taper", e));
     }
@@ -460,24 +453,4 @@ fn sweep_target_body(
         args.unwrap_or(&Value::Null),
         "edit sweep boolean",
     )
-}
-
-fn canonical_sweep_version(recipe: &SketchSweepRecipe) -> u32 {
-    if recipe.thin_feature.is_some() {
-        8
-    } else if recipe.surface {
-        7
-    } else if recipe.boolean_target.is_some() {
-        6
-    } else if recipe.join_target.is_some() {
-        5
-    } else if recipe.orientation == SketchSweepOrientation::Fixed {
-        3
-    } else if recipe.twist.is_some() {
-        4
-    } else if recipe.taper.is_some() {
-        2
-    } else {
-        1
-    }
 }

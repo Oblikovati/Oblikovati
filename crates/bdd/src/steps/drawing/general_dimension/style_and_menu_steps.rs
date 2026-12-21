@@ -2,11 +2,12 @@
 //! Black-box Cucumber step definitions for placed dimension menus, arrowheads, Move Dimension, Linear Sum, and Rotated.
 
 use super::wire_helpers::{
-    LINEAR_DIM_TEXT_MM, choose_model_in_open_dialog, click_checkbox_live, click_edge_twice,
-    confirm_drawing_view_and_wait, double_click_until_dialog, pick_edge_screen,
-    place_linear_dim_wire, select_combo_option, view_center_screen,
+    LINEAR_DIM_TEXT_MM, click_checkbox_live, click_edge_twice, confirm_drawing_view_and_wait,
+    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, select_combo_option,
+    view_center_screen,
 };
 use crate::steps::drawing::{
+    canvas_coords::select_file_in_open_dialog,
     helpers::{
         click_menu_item_live, click_until_widget, click_widget_until_any_widget,
         right_click_until_widget, sheet_mm_to_screen,
@@ -158,7 +159,7 @@ fn given_place_second_unrelated_view(world: &mut BddWorld) {
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_until_any_widget(world, "Base", &["Drawing View"]);
     let _ = click_widget_until_any_widget(world, "Browse...", &["Open Model"]);
-    choose_model_in_open_dialog(world, &path);
+    select_file_in_open_dialog(world, "Open Model", &path);
     confirm_drawing_view_and_wait(world, min_views);
 }
 

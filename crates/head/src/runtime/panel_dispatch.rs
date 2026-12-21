@@ -36,7 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(true);
         }
         if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
-            self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+            self.launch_sketch3d_panel(kind, ToolLaunchMode::Create);
             return Ok(true);
         }
         if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
@@ -44,6 +44,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(true);
         }
         Ok(false)
+    }
+
+    fn launch_sketch3d_panel(
+        &mut self,
+        kind: oblikovati_gui::Sketch3DPanelKind,
+        mode: ToolLaunchMode,
+    ) {
+        if self
+            .workspace
+            .start_command_in_repl(kind.command_id(), mode)
+            .is_ok()
+        {
+            self.open_sketch3d_panel_preserving_repl(kind, mode);
+            return;
+        }
+        self.open_sketch3d_panel(kind, mode);
     }
 
     /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).

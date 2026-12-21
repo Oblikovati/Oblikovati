@@ -2,18 +2,18 @@
 //! Shared black-box wire and live-canvas helpers for the `general_dimension` drawing BDD suite.
 
 use crate::steps::drawing::{
+    canvas_coords::{dismiss_dialog_with_button, visible_widget_summary},
     helpers::{
         assert_widget_absent, click_menu_item_live, click_widget_live, ensure_base_view,
         list_views, record_wire, refresh_drawing_state, sheet_mm_to_screen,
         wait_for_dialog_button_enabled, wait_for_widget,
     },
-    state_polling::{poll_state, poll_state_until},
+    state_polling::poll_state,
 };
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
     AddLinearDimensionArgs, AddRadialDimensionArgs, DeleteDimensionArgs, ViewCurvesArgs,
 };
-use std::time::Duration;
 
 pub(super) const LINEAR_DIM_TEXT_MM: [f64; 2] = [120.0, 55.0];
 pub(super) const RADIAL_DIM_TEXT_MM: [f64; 2] = [248.0, 128.0];
@@ -95,37 +95,14 @@ pub(super) fn click_dialog_button(world: &mut BddWorld, name: &str) {
     crate::steps::drawing::helpers::click_dialog_button_live(world, name);
 }
 
-/// Click `button` up to 4 times until `dialog` disappears from the accessibility tree (#4301).
-fn dismiss_dialog_with_button(world: &mut BddWorld, dialog: &str, button: &str) -> bool {
-    let wait = Duration::from_millis(1500);
-    for _ in 0..4 {
-        if world.find_widget(dialog).is_ok() {
-            click_dialog_button(world, button);
-        }
-        if poll_state_until(world, wait, |w| w.find_widget(dialog).is_err(), |ok| *ok) {
-            return true;
-        }
-    }
-    false
-}
-
-/// Focus `"Open Model"`'s file input, type `path`, and confirm until `"Open Model"` closes (#4301).
-pub(super) fn choose_model_in_open_dialog(world: &mut BddWorld, path: &str) {
-    let _ = click_widget_live(world, "File name");
-    world.type_text(path).expect("type model fixture path");
-    let _ = wait_for_dialog_button_enabled(world, "Open", true);
-    assert!(
-        dismiss_dialog_with_button(world, "Open Model", "Open"),
-        "confirming \"Open\" in \"Open Model\" for {path:?} never closed the dialog"
-    );
-}
-
 /// Confirm `"Drawing View"` with retries until it closes and at least `min_views` exist (#4301).
 pub(super) fn confirm_drawing_view_and_wait(world: &mut BddWorld, min_views: usize) {
-    let _ = wait_for_dialog_button_enabled(world, "OK", true);
+    wait_for_dialog_button_enabled(world, "OK", true);
+    let closed = dismiss_dialog_with_button(world, "Drawing View", "OK");
     assert!(
-        dismiss_dialog_with_button(world, "Drawing View", "OK"),
-        "confirming \"OK\" in \"Drawing View\" never closed the dialog"
+        closed,
+        "confirming \"OK\" in \"Drawing View\" never closed the dialog; visible widgets: {:?}",
+        visible_widget_summary(world)
     );
     assert_widget_absent(world, "Drawing View");
     let views = poll_state(world, list_views, |v| v.len() >= min_views);

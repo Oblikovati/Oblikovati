@@ -102,6 +102,7 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         has_active_document: true,
         active_environment: SKETCH_ENVIRONMENT,
         has_selection: true,
+        ..CatalogState::default()
     });
     assert!(
         catalog
@@ -119,6 +120,7 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
     );
     catalog.set_catalog_state(CatalogState {
         has_active_document: false,
+        active_document_kind: None,
         active_environment: BASE_ENVIRONMENT,
         has_selection: false,
     });

@@ -4,14 +4,17 @@
 //! `FairSurface`).
 
 use super::edits::{parse_bounded_int, rebuild_surfacing};
+pub(super) use super::edits_stitch::{stitch_edit, stitch_scalars};
 use crate::{
     feature::{
         extend_surface::{ExtendSurfaceDefinition, ExtendSurfaceExtent},
-        stitch::StitchDefinition,
         surface_trim::{SurfaceTrimDefinition, SurfaceTrimSide},
         surfacing_feature::SurfacingOperation,
     },
-    features::spec::prelude::*,
+    features::{
+        spec::prelude::*,
+        wire_helpers::dto::{json_selector_str, resolve_body_selector},
+    },
     surfacing::{align_rebuild::AlignSurfaceOptions, trim_extend::TrimKeepRegion},
 };
 
@@ -75,43 +78,57 @@ const fn trim_keep_to_scalar(keep: TrimKeepRegion) -> f64 {
 }
 
 pub(super) fn trim_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let args = validate_trim_args(req.args.0.as_ref())?;
     match current {
-        PartFeatureDefinition::Surfacing(s) => {
-            let raw = extract_trim_mode_raw(
-                req,
-                "trim.trimMode",
-                "keepInside|keepOutside|divide or 0..=2",
-            )?;
-            edit_trim_surfacing(s, parse_trim_keep_token(raw)?)
+        PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, args, req),
+        PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(doc, eval, t, args, req),
+        other => {
+            let msg = format!("Trim definition, got {:?}", other.kind());
+            Err(wire_err("trim.edit", msg))
         }
-        PartFeatureDefinition::SurfaceTrim(t) => {
-            let raw = extract_trim_mode_raw(req, "trim.removeSide", "positive|negative or 0|1")?;
-            edit_native_trim(t, parse_trim_side_token(raw)?)
-        }
-        _ => Err(wire_err("trim.edit", "Trim definition")),
     }
 }
 
-fn extract_trim_mode_raw<'a>(
+fn validate_trim_args(raw: Option<&Value>) -> Result<Option<&Value>, DomainError> {
+    let Some(val) = raw.filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let expected = "JSON object (trimMode, target)";
+    let obj = val
+        .as_object()
+        .ok_or_else(|| wire_err("trim.edit", format!("{expected}, got {val}")))?;
+    if let Some(bad) = obj
+        .keys()
+        .find(|k| !matches!(k.as_str(), "trimMode" | "target"))
+    {
+        return Err(wire_err(
+            "trim.edit",
+            format!("{expected}, got unknown key {bad:?}"),
+        ));
+    }
+    Ok(Some(val))
+}
+
+fn extract_opt_trim_mode<'a>(
+    args: Option<&'a Value>,
     req: &'a EditFeatureArgs,
     field: &str,
     expected: &str,
-) -> Result<&'a str, DomainError> {
-    if let Some(val) = req.args.0.as_ref().and_then(|v| v.get("trimMode")) {
-        return val
-            .as_str()
-            .ok_or_else(|| wire_err(field, format!("string trimMode ({expected}), got {val}")));
+) -> Result<Option<&'a str>, DomainError> {
+    if let Some(val) = args
+        .and_then(|v| v.get("trimMode"))
+        .filter(|v| !v.is_null())
+    {
+        let err = || wire_err(field, format!("string trimMode ({expected}), got {val}"));
+        return val.as_str().map(Some).ok_or_else(err);
     }
-    req.scalars
-        .as_deref()
-        .and_then(|s| s.first())
-        .map(|s| s.value.trim())
-        .ok_or_else(|| wire_err(field, expected))
+    let first = req.scalars.as_deref().and_then(|s| s.first());
+    Ok(first.map(|s| s.value.trim()))
 }
 
 fn parse_trim_keep_token(raw: &str) -> Result<TrimKeepRegion, DomainError> {
@@ -160,25 +177,64 @@ fn parse_trim_side_index(token: &str) -> Result<SurfaceTrimSide, DomainError> {
     }
 }
 
+fn opt_trim_target(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
+    args.and_then(|v| json_selector_str(v, "target").transpose())
+        .transpose()
+}
+
 fn edit_trim_surfacing(
     s: &crate::feature::surfacing_feature::SurfacingFeatureDefinition,
-    new_keep: TrimKeepRegion,
+    args: Option<&Value>,
+    req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if let Some(sel) = opt_trim_target(args)? {
+        let msg = format!("target edit requires native SurfaceTrim, got {sel:?}");
+        return Err(wire_err("trim.target", msg));
+    }
+    let exp = "keepInside|keepOutside|divide or 0..=2";
+    let raw = extract_opt_trim_mode(args, req, "trim.trimMode", exp)?
+        .ok_or_else(|| wire_err("trim.trimMode", exp))?;
     let mut op = s.operation().clone();
     if let SurfacingOperation::TrimSurface { keep, .. } = &mut op {
-        *keep = new_keep;
+        *keep = parse_trim_keep_token(raw)?;
     }
     rebuild_surfacing(s, op, "trim.edit")
 }
 
+fn apply_native_trim_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut crate::feature::surface_trim::SurfaceTrimRecipe,
+    target: Option<&str>,
+    mode: Option<&str>,
+) -> Result<(), DomainError> {
+    if let Some(sel) = target {
+        recipe.target_body = resolve_body_selector(&eval.evaluate(doc)?, sel, "target")?;
+    }
+    if let Some(raw) = mode {
+        recipe.remove_side = parse_trim_side_token(raw)?;
+    }
+    Ok(())
+}
+
 fn edit_native_trim(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     t: &SurfaceTrimDefinition,
-    side: SurfaceTrimSide,
+    args: Option<&Value>,
+    req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let target = opt_trim_target(args)?;
+    let mode = extract_opt_trim_mode(args, req, "trim.removeSide", "positive|negative or 0|1")?;
+    if target.is_none() && mode.is_none() {
+        let msg = "trimMode, target, or removeSide scalar";
+        return Err(wire_err("trim.edit", msg));
+    }
     let mut recipe = t.recipe();
-    recipe.remove_side = side;
-    let def = SurfaceTrimDefinition::from_recipe(recipe).map_err(|e| wire_err("trim.edit", e))?;
-    Ok(PartFeatureDefinition::SurfaceTrim(Box::new(def)))
+    apply_native_trim_patch(doc, eval, &mut recipe, target, mode)?;
+    SurfaceTrimDefinition::from_recipe(recipe)
+        .map(|d| PartFeatureDefinition::SurfaceTrim(Box::new(d)))
+        .map_err(|e| wire_err("trim.edit", e))
 }
 
 pub(super) fn extend_scalars(
@@ -340,108 +396,4 @@ pub(super) fn fair_edit(
         *smoothing_factor = val;
     }
     rebuild_surfacing(s, op, "fairSurface.edit")
-}
-
-pub(super) fn stitch_scalars(
-    def: &PartFeatureDefinition,
-    _: &ParameterSheet,
-) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::Stitch(s) = def else {
-        return Vec::new();
-    };
-    vec![scalar(0, "Tolerance", "cm", s.maximum_tolerance_mm() * 0.1)]
-}
-
-pub(super) fn stitch_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
-    current: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::Stitch(s) = current else {
-        let msg = format!("Stitch, got {:?}", current.kind());
-        return Err(wire_err("stitch.edit", msg));
-    };
-    let mut recipe = s.recipe();
-    let changed = apply_stitch_scalar(&mut recipe, req)?
-        | apply_stitch_args(&mut recipe, req.args.0.as_ref())?;
-    if !changed {
-        let msg = "scalar or args (tolerance, maintainAsSurface, surfaces)";
-        return Err(wire_err("stitch.edit", msg));
-    }
-    let updated = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err("stitch.edit", e))?;
-    Ok(PartFeatureDefinition::Stitch(Box::new(updated)))
-}
-
-fn apply_stitch_scalar(
-    recipe: &mut crate::feature::stitch::StitchRecipe,
-    req: &EditFeatureArgs,
-) -> Result<bool, DomainError> {
-    if !req.scalars.as_deref().is_some_and(|list| !list.is_empty()) {
-        return Ok(false);
-    }
-    recipe.maximum_tolerance_mm = first_scalar_f64(req)? * 10.0;
-    Ok(true)
-}
-
-fn validate_stitch_args_obj(val: &Value) -> Result<&serde_json::Map<String, Value>, DomainError> {
-    let expected = "non-empty JSON object (tolerance, maintainAsSurface, surfaces)";
-    let obj = val
-        .as_object()
-        .filter(|m| !m.is_empty())
-        .ok_or_else(|| wire_err("stitch.edit", format!("{expected}, got {val}")))?;
-    if let Some(bad) = obj
-        .keys()
-        .find(|k| !matches!(k.as_str(), "tolerance" | "maintainAsSurface" | "surfaces"))
-    {
-        return Err(wire_err(
-            "stitch.edit",
-            format!("{expected}, got unknown key {bad:?}"),
-        ));
-    }
-    Ok(obj)
-}
-
-fn apply_stitch_args(
-    recipe: &mut crate::feature::stitch::StitchRecipe,
-    args: Option<&Value>,
-) -> Result<bool, DomainError> {
-    let Some(val) = args.filter(|v| !v.is_null()) else {
-        return Ok(false);
-    };
-    let obj = validate_stitch_args_obj(val)?;
-    if let Some(tol) = obj.get("tolerance") {
-        recipe.maximum_tolerance_mm = parse_stitch_tolerance_arg(tol)?;
-    }
-    if let Some(flag) = obj.get("maintainAsSurface") {
-        let err = || wire_err("stitch.maintainAsSurface", format!("boolean, got {flag}"));
-        recipe.maintain_as_surface = flag.as_bool().ok_or_else(err)?;
-    }
-    if let Some(raw) = obj.get("surfaces") {
-        if raw.is_null() {
-            return Err(wire_err("stitch.surfaces", "array of hex keys, got null"));
-        }
-        recipe.surfaces = crate::features::wire_helpers::decode_hex_key_list(val, "surfaces")?;
-    }
-    Ok(true)
-}
-
-fn parse_stitch_tolerance_arg(val: &Value) -> Result<f64, DomainError> {
-    if let Some(raw) = val.as_str() {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            return Err(wire_err(
-                "stitch.tolerance",
-                "non-empty tolerance string, got \"\"",
-            ));
-        }
-        return crate::features::wire_ext::parse_tolerance_mm(Some(trimmed));
-    }
-    if let Some(n) = val.as_f64().filter(|v| v.is_finite() && *v > 0.0) {
-        return Ok(n);
-    }
-    Err(wire_err(
-        "stitch.tolerance",
-        format!("positive tolerance string or number, got {val}"),
-    ))
 }

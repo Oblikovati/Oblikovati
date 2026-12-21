@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing sheet screen-rectangle resolution and polled canvas-click helpers (#4301).
 
-use super::helpers::{find_bounds, list_sheets};
+use super::{
+    helpers::{
+        click_dialog_button_live, click_widget_live, find_bounds, list_sheets,
+        wait_for_dialog_button_enabled,
+    },
+    state_polling::poll_state_until,
+};
 use crate::world::BddWorld;
 use std::time::{Duration, Instant};
 
@@ -183,4 +189,44 @@ fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) 
         std::thread::sleep(POLL_INTERVAL);
     }
     None
+}
+
+/// Return up to 25 `role:name` summaries of currently visible accessible widgets for diagnostics.
+pub(crate) fn visible_widget_summary(world: &BddWorld) -> Vec<String> {
+    world
+        .query_widgets()
+        .unwrap_or_default()
+        .into_iter()
+        .take(25)
+        .map(|n| format!("{}:{}", n.role, n.name))
+        .collect()
+}
+
+/// Click `button` up to 4 times until `dialog` disappears from the accessibility tree (#4301).
+pub(crate) fn dismiss_dialog_with_button(world: &mut BddWorld, dialog: &str, button: &str) -> bool {
+    let is_absent = |w: &BddWorld| w.find_widget(dialog).is_err();
+    if poll_state_until(world, POLL_INTERVAL, is_absent, |ok| *ok) {
+        return true;
+    }
+    retry_with_state(
+        world,
+        4,
+        |w| click_dialog_button_live(w, button),
+        |w| poll_state_until(w, CLICK_SETTLE_WINDOW, is_absent, |ok| *ok),
+    )
+}
+
+/// Focus `"File name"`, type `path`, wait for `"Open"` to enable, and confirm until `dialog` closes (#4301).
+pub(crate) fn select_file_in_open_dialog(world: &mut BddWorld, dialog: &str, path: &str) {
+    click_widget_live(world, "File name");
+    world
+        .type_text(path)
+        .expect("type file path in Open dialog");
+    wait_for_dialog_button_enabled(world, "Open", true);
+    let closed = dismiss_dialog_with_button(world, dialog, "Open");
+    assert!(
+        closed,
+        "confirming \"Open\" in {dialog:?} for {path:?} never closed it; visible widgets: {:?}",
+        visible_widget_summary(world)
+    );
 }

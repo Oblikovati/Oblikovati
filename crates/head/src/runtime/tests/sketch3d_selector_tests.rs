@@ -185,12 +185,13 @@ fn unbounded_surface_selectors_preserve_all_picks_and_sync_selection_edits() {
     let _ = rt.handle_sketch3d_viewport_pick("line:10", [1.0, 0.0, 0.0]);
     let _ = rt.handle_sketch3d_viewport_pick("line:11", [2.0, 0.0, 0.0]);
     send_selection_edit(&mut rt, "faces", &["face:1", "face:2"]);
+    let missing_dir = panel_surface_reqs(&rt, Sketch3DPanelKind::ProjectToSurface);
+    assert!(missing_dir.is_err());
+    activate_selector(&mut rt, "direction", SelectorKind::Axis);
+    let _ = rt.handle_sketch3d_viewport_pick("origin/axis/z", [0.0; 3]);
     let reqs = panel_surface_reqs(&rt, Sketch3DPanelKind::ProjectToSurface).expect("reqs");
     assert_eq!(reqs.len(), 4);
-    assert_eq!(reqs[0].face_refs, Some(vec!["face:1".into()]));
-    assert_eq!(reqs[1].face_refs, Some(vec!["face:2".into()]));
-    assert_eq!(reqs[0].wrap_plane_ref, "");
-    assert_eq!(reqs[0].project_direction, None);
+    assert_eq!(reqs[0].project_direction, Some(vec![0.0, 0.0, 1.0]));
     assert_eq!(
         (reqs[0].source_entity_id, reqs[2].source_entity_id),
         (10, 11)
@@ -254,29 +255,27 @@ fn start_command_line3d_opens_panel_and_inline_repl_args_do_not_bypass_repl() {
     let mut rt = part_runtime("StartLine3dPart");
     rt.start_command("LINE3D").expect("start LINE3D");
     assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
-    assert!(rt.shell().property_panel().is_open());
+    assert_eq!(
+        rt.workspace().repl().scrollback().last_command(),
+        Some("Sketch3D.Line")
+    );
     rt.cancel_sketch3d_panel();
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
         "LINE3D 0,0,0 10,0,5".into(),
     ));
     assert_eq!(rt.active_sketch3d_panel(), None);
-    assert!(!rt.status_message().contains("unknown command"));
+    assert_eq!(sketch3d_entity_count(&mut rt), 3);
 }
 
 #[test]
 fn sketch3d_catalog_line3d_inline_and_enter_to_repeat_work_via_repl() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("RepeatLine3dPart");
-    assert!(
-        rt.workspace()
-            .catalog()
-            .resolve_id_or_alias("LINE3D")
-            .is_some()
-    );
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
         "LINE3D 0,0,0 10,0,5".into(),
     ));
     assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(sketch3d_entity_count(&mut rt), 3);
     assert_eq!(
         rt.workspace().repl().scrollback().last_command(),
         Some("Sketch3D.Line")
@@ -284,6 +283,26 @@ fn sketch3d_catalog_line3d_inline_and_enter_to_repeat_work_via_repl() {
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
     assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
     assert!(rt.shell().property_panel().is_open());
+}
+
+#[test]
+fn partial_inline_repl_args_open_seeded_sketch3d_panel_without_escaping_repl() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("PartialInlinePart");
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "LINE3D 0,0,0".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
+    assert_eq!(rt.sketch3d_panels.selector_picks("points").len(), 1);
+    assert!(rt.workspace().repl().active_tool().is_some());
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("10,0,5".into()));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(sketch3d_entity_count(&mut rt), 3);
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "SPLINE3D 0,0,0 1,1,1".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Spline));
+    assert_eq!(rt.sketch3d_panels.selector_picks("points").len(), 2);
 }
 
 #[test]
@@ -304,12 +323,21 @@ fn empty_enter_after_prior_repl_command_preserves_open_sketch3d_panel() {
 }
 
 #[test]
-fn sketch3d_repl_enforces_catalog_state_availability_without_document() {
+fn sketch3d_repl_and_start_command_enforce_requires_part_document() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    assert!(rt.start_command("LINE3D").is_err());
+    assert_eq!(rt.active_sketch3d_panel(), None);
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("LINE3D".into()));
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert!(rt.status_message().contains("disabled"));
+    let _ = super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "drawing", "name": "D1"}),
+    );
+    assert!(rt.start_command("LINE3D").is_err());
+    assert_eq!(rt.active_sketch3d_panel(), None);
 }
 
 #[test]
@@ -329,24 +357,35 @@ fn silhouette_direction_accepts_custom_axis_at_origin_and_rejects_vertex() {
     assert!(err.contains("vertex:1"));
 }
 
+fn open_project_along_vector(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    line_id: u64,
+    faces: &[&str],
+) {
+    rt.open_sketch3d_panel(Sketch3DPanelKind::ProjectToSurface, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("xy", [0.0; 3]);
+    let _ = rt.handle_sketch3d_viewport_pick(&format!("line:{line_id}"), [1.0, 0.0, 2.0]);
+    activate_selector(rt, "direction", SelectorKind::Axis);
+    let _ = rt.handle_sketch3d_viewport_pick("0,1,1", [0.0; 3]);
+    send_selection_edit(rt, "faces", faces);
+}
+
 #[test]
-fn multi_face_project_along_vector_commits_xy_xz_and_rolls_back_on_error() {
+fn multi_face_project_along_vector_is_single_undo_and_atomic_on_error() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("AlongVectorMultiFacePart");
     let line_id = create_test_line3d(&mut rt);
-    rt.open_sketch3d_panel(Sketch3DPanelKind::ProjectToSurface, ToolLaunchMode::Create);
-    let _ = rt.handle_sketch3d_viewport_pick("xy", [0.0; 3]);
-    let _ = rt.handle_sketch3d_viewport_pick(&format!("line:{line_id}"), [1.0, 0.0, 2.0]);
-    send_selection_edit(&mut rt, "faces", &["xy", "xz"]);
+    let initial = sketch3d_entity_count(&mut rt);
+    open_project_along_vector(&mut rt, line_id, &["xy", "xz"]);
     assert!(rt.commit_sketch3d_panel(false).is_some());
-    assert!(rt.active_sketch3d_panel().is_none());
-    let before = sketch3d_entity_count(&mut rt);
-    rt.open_sketch3d_panel(Sketch3DPanelKind::ProjectToSurface, ToolLaunchMode::Create);
-    let _ = rt.handle_sketch3d_viewport_pick("xy", [0.0; 3]);
-    let _ = rt.handle_sketch3d_viewport_pick(&format!("line:{line_id}"), [1.0, 0.0, 2.0]);
-    send_selection_edit(&mut rt, "faces", &["xy", "missing_face"]);
+    assert_eq!(sketch3d_entity_count(&mut rt), initial + 2);
+    let doc_id = rt.workspace().active_document().expect("doc").id();
+    open_project_along_vector(&mut rt, line_id, &["xy", "missing_face"]);
     assert!(rt.commit_sketch3d_panel(false).is_none());
-    assert_eq!(sketch3d_entity_count(&mut rt), before);
+    assert_eq!(sketch3d_entity_count(&mut rt), initial + 2);
+    assert!(rt.workspace_mut().redo(doc_id).is_err());
+    let _ = rt.workspace_mut().undo(doc_id).expect("single undo");
+    assert_eq!(sketch3d_entity_count(&mut rt), initial);
 }
 
 fn sketch3d_entity_count(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> usize {

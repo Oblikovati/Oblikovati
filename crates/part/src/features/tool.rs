@@ -135,9 +135,31 @@ impl PartInteractiveTool {
             .all_fields()
             .find_map(|field| match_choice_option(field, option));
         if let Some((id, choice)) = hit {
+            let prev_mode = self.direct_edit_mode().map(str::to_owned);
             self.values
                 .insert(id.into(), PanelValue::Choice(choice.into()));
+            self.normalize_direct_edit_value(id, prev_mode.as_deref());
         }
+    }
+
+    fn direct_edit_mode(&self) -> Option<&str> {
+        match self.values.get("mode") {
+            Some(PanelValue::Choice(choice)) => Some(choice.as_str()),
+            _ => None,
+        }
+    }
+
+    fn normalize_direct_edit_value(&mut self, field_id: &str, prev_mode: Option<&str>) {
+        if self.spec.meta.command_id != "Modify.DirectEdit" || field_id != "mode" {
+            return;
+        }
+        let next = self.direct_edit_mode().unwrap_or("Scale");
+        if prev_mode.unwrap_or("Scale") == next {
+            return;
+        }
+        let expr = direct_edit_default_expr(next).into();
+        self.values
+            .insert("value".into(), PanelValue::Expression(expr));
     }
 
     fn continue_with(&self, message: &str) -> ToolStepOutcome {
@@ -153,6 +175,12 @@ impl PartInteractiveTool {
             FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension, true),
             _ => return None,
         };
+        if self.spec.meta.command_id == "Modify.DirectEdit"
+            && id == "value"
+            && self.direct_edit_mode() == Some("Delete")
+        {
+            return None;
+        }
         let val = self.values.get(id)?;
         let (dim, require_positive) =
             self.effective_quantity_rule(id, declared_dim, positive_field);
@@ -273,7 +301,9 @@ impl InteractiveTool for PartInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
+        let prev_mode = self.direct_edit_mode().map(str::to_owned);
         self.values.insert(field_id.into(), value);
+        self.normalize_direct_edit_value(field_id, prev_mode.as_deref());
         self.picks = collect_selected_tags(&self.values);
         if let Some(reason) = self.field_quantity_error(field) {
             return ToolStepOutcome::Rejected { reason };
@@ -372,6 +402,15 @@ fn direct_edit_value_rule(values: &BTreeMap<String, PanelValue>) -> (Dimension, 
         "Rotate" => (Dimension::Angle, false),
         "Delete" => (Dimension::Unitless, false),
         _ => (Dimension::Unitless, true),
+    }
+}
+
+fn direct_edit_default_expr(mode: &str) -> &'static str {
+    match mode {
+        "Delete" => "0",
+        "Move" | "Size" => "1 cm",
+        "Rotate" => "15 deg",
+        _ => "1.1",
     }
 }
 

@@ -242,3 +242,74 @@ fn trim_edit_rejects_non_string_trim_mode_quoting_value() {
         .to_string();
     assert!(s_err.contains("99"), "{s_err}");
 }
+
+fn add_plane(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    sz: &str,
+) -> crate::feature::FeatureId {
+    use crate::features::wire_surfacing_subd::wire_add_freeform_plane;
+    let args = json!({"sizeX": sz, "sizeY": sz});
+    let (n, d) = wire_add_freeform_plane(doc, eval, &args).unwrap();
+    doc.append_feature(&n, d).unwrap()
+}
+
+#[test]
+fn stitch_edit_accepts_body_id_selector_picks() {
+    let mut doc = PartDocument::new(DocumentId::new(8).unwrap(), "StitchBodySel");
+    let mut eval = PartEvaluationService::new();
+    let p1 = add_plane(&mut doc, &mut eval, "4 cm");
+    let p2 = add_plane(&mut doc, &mut eval, "6 cm");
+    let req = edit_req(json!({"surfaces": [format!("body:{}", p1.0), format!("body:{}", p2.0)]}));
+    let updated = stitch_edit(&mut doc, &mut eval, &sample_stitch_def(), &req).unwrap();
+    let PartFeatureDefinition::Stitch(s) = updated else {
+        panic!("expected Stitch");
+    };
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    assert_eq!(s.surfaces()[0], evaluated.body_reference_key(p1).unwrap());
+    assert_eq!(s.surfaces()[1], evaluated.body_reference_key(p2).unwrap());
+}
+
+fn edit_req_with_scalar(args: serde_json::Value, val: &str) -> EditFeatureArgs {
+    let mut req = edit_req(args);
+    req.scalars = Some(vec![oblikovati_api::wire::ScalarEdit {
+        index: 0,
+        value: val.into(),
+    }]);
+    req
+}
+
+#[test]
+fn trim_edit_processes_target_with_scalars() {
+    let id = DocumentId::new(9).unwrap();
+    let mut doc = PartDocument::new(id, "TrimTarget");
+    let mut eval = PartEvaluationService::new();
+    let p1 = add_plane(&mut doc, &mut eval, "4 cm");
+    let req = edit_req_with_scalar(json!({"target": [format!("body:{}", p1.0)]}), "1");
+    let updated = trim_edit(&mut doc, &mut eval, &sample_native_trim(), &req).unwrap();
+    let PartFeatureDefinition::SurfaceTrim(t) = updated else {
+        panic!("expected SurfaceTrim");
+    };
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    assert_eq!(t.recipe().remove_side, SurfaceTrimSide::Negative);
+    assert_eq!(
+        t.recipe().target_body,
+        evaluated.body_reference_key(p1).unwrap()
+    );
+}
+
+#[test]
+fn trim_edit_rejects_unknown_args_even_with_scalars() {
+    use oblikovati_api::wire::ScalarEdit;
+    let mut doc = PartDocument::new(DocumentId::new(10).unwrap(), "TrimBadArgs");
+    let mut eval = PartEvaluationService::new();
+    let mut bad = edit_req(json!({"unknownKey": 1}));
+    bad.scalars = Some(vec![ScalarEdit {
+        index: 0,
+        value: "1".into(),
+    }]);
+    let err = trim_edit(&mut doc, &mut eval, &sample_native_trim(), &bad)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("unknownKey"), "{err}");
+}

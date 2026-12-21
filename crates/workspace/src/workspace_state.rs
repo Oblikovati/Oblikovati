@@ -138,8 +138,13 @@ impl WorkspaceState {
     }
 
     pub(crate) fn sync_catalog_state(&mut self) {
+        let active_document_kind = self
+            .active_document
+            .and_then(|id| self.documents.get(&id))
+            .map(OpenDocument::kind);
         self.repl.catalog_mut().set_catalog_state(CatalogState {
-            has_active_document: self.active_document.is_some(),
+            has_active_document: active_document_kind.is_some(),
+            active_document_kind,
             active_environment: self.aux.active_environment,
             has_selection: !self.selection.items().is_empty(),
         });

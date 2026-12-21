@@ -5,9 +5,12 @@ pub(crate) mod wire;
 
 use crate::{
     feature::part::PartFeatureDefinition,
-    features::spec::{
-        FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-        expr_val, panel_map, sel_val,
+    features::{
+        spec::{
+            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
+            expr_val, panel_map, sel_val,
+        },
+        wire_helpers::dto::format_point_ref,
     },
 };
 use oblikovati_api::{
@@ -158,5 +161,5 @@ fn hydrate_at_reference(
     let PartFeatureDefinition::PointAtReference(r) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([("reference", sel_val(vec![format!("{r:?}")]))])
+    panel_map([("reference", sel_val(vec![format_point_ref(*r)]))])
 }

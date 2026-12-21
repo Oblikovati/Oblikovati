@@ -22,6 +22,7 @@ fn sketch_state() -> CatalogState {
         has_active_document: true,
         active_environment: SKETCH_ENVIRONMENT,
         has_selection: false,
+        ..CatalogState::default()
     }
 }
 
