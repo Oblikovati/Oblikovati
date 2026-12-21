@@ -2,19 +2,43 @@
 //! Shared cross-area UI and dialog Cucumber steps used by Drawing BDD scenarios (#4301).
 
 use crate::{
-    steps::drawing::helpers::{click_widget_live, wait_for_widget},
+    steps::drawing::{
+        canvas_coords::retry_with_state,
+        helpers::{click_widget_live, wait_for_widget},
+        state_polling::poll_state_until,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
 #[given("the MCAD Software uses an isolated application settings profile")]
 fn given_isolated_settings_profile(world: &mut BddWorld) {
     world.require_fresh_profile();
 }
 
+fn active_status_prompt(world: &BddWorld) -> Option<String> {
+    world
+        .query_widgets()
+        .ok()?
+        .into_iter()
+        .find(|n| n.role == "status bar" && !n.name.is_empty() && n.name != "Ready")
+        .map(|n| n.name)
+}
+
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
-    world.tap_key("Escape").expect("press Escape via OS input");
+    let Some(prompt) = active_status_prompt(world) else {
+        world.tap_key("Escape").expect("press Escape via OS input");
+        return;
+    };
+    let wait = Duration::from_millis(1500);
+    retry_with_state(
+        world,
+        4,
+        |w| w.tap_key("Escape").expect("press Escape via OS input"),
+        |w| poll_state_until(w, wait, |w| w.find_widget(&prompt).is_err(), |ok| *ok),
+    );
 }
 
 #[when("I click OK")]

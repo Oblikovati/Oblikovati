@@ -3,7 +3,7 @@
 
 use crate::{
     steps::drawing::{
-        canvas_coords::retry_with_state,
+        canvas_coords::{retry_with_state, visible_widget_summary},
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_until_widget, click_widget_live,
             ensure_drawing_document, list_annotations, list_views, open_ribbon_tab,
@@ -44,7 +44,8 @@ fn dismiss_widget_with_escape(world: &mut BddWorld, widget: &str) {
     );
     assert!(
         dismissed,
-        "expected accessible widget {widget:?} to disappear after Escape"
+        "expected accessible widget {widget:?} to disappear after Escape; visible widgets: {:?}",
+        visible_widget_summary(world)
     );
 }
 
@@ -162,11 +163,22 @@ fn then_prompt_additional_geometry(world: &mut BddWorld) {
 
 #[then("the command ends and the set remains")]
 fn then_command_ends_and_set_remains(world: &mut BddWorld) {
-    dismiss_widget_with_escape(world, "Select additional model or sketch geometry");
+    let prompt = "Select additional model or sketch geometry";
+    let ended = poll_state_until(
+        world,
+        Duration::from_millis(1500),
+        |w| w.find_widget(prompt).is_err(),
+        |ok| *ok,
+    );
+    assert!(
+        ended,
+        "expected active prompt {prompt:?} to clear after Escape; visible widgets: {:?}",
+        visible_widget_summary(world)
+    );
     let count = poll_state(world, ordinate_dim_count, |n| *n >= 2);
     assert!(
         count >= 2,
-        "expected placed ordinate set to remain, got {count}"
+        "expected placed ordinate set to remain (>= 2), got {count}"
     );
 }
 
