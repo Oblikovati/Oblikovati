@@ -79,6 +79,8 @@ mod wire_surfacing_dto_tests;
 #[cfg(test)]
 mod wire_surfacing_rim_r11_tests;
 #[cfg(test)]
+mod wire_wave4_r17_tests;
+#[cfg(test)]
 mod wire_wave4_tests;
 #[cfg(test)]
 mod wire_wave4_tests_ext;
@@ -407,11 +409,8 @@ impl PartFeatureSlice {
     /// use oblikovati_foundation::UnitsOfMeasure;
     /// use oblikovati_parameters::ParameterSheet;
     /// use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
-    /// let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
-    /// let tool = slice.start_tool_with_parameters(
-    ///     ToolLaunchMode::Create,
-    ///     ParameterSheet::new(UnitsOfMeasure::default()),
-    /// );
+    /// let tool = PartFeatureSlice::new(PartFeatureKind::Extrude)
+    ///     .start_tool_with_parameters(ToolLaunchMode::Create, ParameterSheet::new(UnitsOfMeasure::default()));
     /// assert_eq!(tool.command_id(), "Create.Extrude");
     /// ```
     pub fn start_tool_with_parameters(
@@ -460,10 +459,11 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
+        let init = InitialPanelValues::new();
         Surface::Provided(build_panel(
             spec_for(self.kind),
             ToolLaunchMode::Create,
-            &InitialPanelValues::new(),
+            &init,
         ))
     }
 

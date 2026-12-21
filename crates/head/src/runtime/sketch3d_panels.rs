@@ -37,6 +37,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = kind.prompt().to_owned();
     }
 
+    pub(super) fn open_sketch3d_panel_from_command(&mut self, kind: Sketch3DPanelKind) {
+        let mode = ToolLaunchMode::Create;
+        let started = self
+            .workspace
+            .start_command_in_repl(kind.command_id(), mode)
+            .is_ok();
+        if started {
+            self.open_sketch3d_panel_preserving_repl(kind, mode);
+        } else {
+            self.open_sketch3d_panel(kind, mode);
+        }
+    }
+
     pub(super) fn open_sketch3d_panel_preserving_repl(
         &mut self,
         kind: Sketch3DPanelKind,
@@ -387,13 +400,14 @@ fn pick_target_selector(
     if explicit && active_idx.is_some() {
         return active_idx;
     }
-    if let Some(idx) = active_idx.filter(|&i| slots[i].has_room()) {
+    let has_room = |s: &SelectorSlot| s.max_count.is_none_or(|m| s.selected_count < m);
+    if let Some(idx) = active_idx.filter(|&i| has_room(&slots[i])) {
         return Some(idx);
     }
     slots
         .iter()
-        .position(SelectorSlot::is_unsatisfied)
-        .or_else(|| slots.iter().position(SelectorSlot::has_room))
+        .position(|s| s.selected_count < s.min_count)
+        .or_else(|| slots.iter().position(has_room))
         .or(active_idx)
 }
 
@@ -408,7 +422,7 @@ fn next_active_selector_after_pick(
     if let Some((_, s)) = slots
         .iter()
         .enumerate()
-        .find(|(i, s)| *i != idx && s.is_unsatisfied())
+        .find(|(i, s)| *i != idx && s.selected_count < s.min_count)
     {
         return s.id.clone();
     }
@@ -418,7 +432,7 @@ fn next_active_selector_after_pick(
     slots
         .iter()
         .enumerate()
-        .find(|(i, s)| *i != idx && s.has_room())
+        .find(|(i, s)| *i != idx && s.max_count.is_none_or(|m| s.selected_count < m))
         .map_or_else(|| slots[idx].id.clone(), |(_, s)| s.id.clone())
 }
 

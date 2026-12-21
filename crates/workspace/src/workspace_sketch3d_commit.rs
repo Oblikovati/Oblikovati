@@ -17,6 +17,9 @@ use oblikovati_foundation::DocumentId;
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
 
+// tol:numerical — minimum positive radius accepted for REPL 3D Circle creation.
+const CIRCLE_RADIUS_MIN_TOL: f64 = 1e-9;
+
 impl<F: DocumentFiles> Workspace<F> {
     /// Atomically ensure an active 3D sketch and execute one or more `sketch3d.*` wire commands
     /// in a single `edit_part` transaction (one Undo entry on success, zero mutations on failure).
@@ -49,6 +52,24 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
+pub(crate) fn resolve_enabled_command_id(
+    state: &WorkspaceState,
+    command_id: &str,
+) -> Result<String, WorkspaceError> {
+    let Some(desc) = state.catalog().resolve_id_or_alias(command_id) else {
+        return Ok(command_id.to_owned());
+    };
+    let blocked =
+        desc.id.starts_with("Sketch3D.") && !desc.is_enabled_for(&state.catalog().catalog_state());
+    if blocked {
+        return Err(WorkspaceError::Invalid(format!(
+            "command {} is disabled in the current document/environment",
+            desc.id
+        )));
+    }
+    Ok(desc.id.clone())
+}
+
 pub(crate) fn commit_sketch3d_repl_tool(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
@@ -56,21 +77,82 @@ pub(crate) fn commit_sketch3d_repl_tool(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let entity_kind = entity_kind_for_sketch3d_command(command_id)?;
     let points = parse_repl_points(command_id, values)?;
     let label = format!("Create {}", spec.title);
+    if command_id == "Sketch3D.Circle" {
+        let radius = parse_repl_radius(command_id, values)?;
+        commit_circle3d_repl(state, doc_id, &label, points[0], radius)?;
+        return Ok(format!("Committed {}", spec.title));
+    }
+    let entity_kind = entity_kind_for_sketch3d_command(command_id)?;
     let _ = commit_sketch3d_batch(state, doc_id, &label, false, |sid| {
-        let args = AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: entity_kind.into(),
-            points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
-            ..Default::default()
-        };
-        let payload =
-            serde_json::to_vec(&args).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
-        Ok(vec![(METHOD_SKETCH3_D_ADD_ENTITY.to_owned(), payload)])
+        encode_entity_cmd(sid, entity_kind, points, None)
     })?;
     Ok(format!("Committed {}", spec.title))
+}
+
+fn commit_circle3d_repl(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: &str,
+    center: [f64; 3],
+    radius: f64,
+) -> Result<(), WorkspaceError> {
+    let [cx, cy, cz] = center;
+    let (p_pos, p_neg) = ([cx + radius, cy, cz], [cx - radius, cy, cz]);
+    let axis = Some(vec![0.0, 0.0, 1.0]);
+    let kind = SKETCH3_D_ENTITY_ARC.0.as_ref();
+    let _ = commit_sketch3d_batch(state, doc_id, label, false, |sid| {
+        let mut cmds = encode_entity_cmd(sid, kind, vec![center, p_pos, p_neg], axis.clone())?;
+        cmds.extend(encode_entity_cmd(
+            sid,
+            kind,
+            vec![center, p_neg, p_pos],
+            axis,
+        )?);
+        Ok(cmds)
+    })?;
+    Ok(())
+}
+
+fn encode_entity_cmd(
+    sid: i64,
+    entity_kind: &str,
+    points: Vec<[f64; 3]>,
+    axis: Option<Vec<f64>>,
+) -> Result<Vec<(String, Vec<u8>)>, WorkspaceError> {
+    let args = AddSketch3DEntityArgs {
+        sketch_index: sid,
+        kind: entity_kind.into(),
+        points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
+        axis,
+        ..Default::default()
+    };
+    let payload = serde_json::to_vec(&args).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    Ok(vec![(METHOD_SKETCH3_D_ADD_ENTITY.to_owned(), payload)])
+}
+
+fn parse_repl_radius(
+    command_id: &str,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<f64, WorkspaceError> {
+    let raw = match values.get("radius") {
+        Some(PanelValue::Expression(s) | PanelValue::Text(s)) => s.trim(),
+        other => {
+            let msg = format!("{command_id}: missing radius {other:?} (expected positive number)");
+            return Err(WorkspaceError::Invalid(msg));
+        }
+    };
+    let err = || {
+        WorkspaceError::Invalid(format!(
+            "{command_id}: invalid radius {raw:?} (expected finite > 0)"
+        ))
+    };
+    let val = raw.parse::<f64>().map_err(|_| err())?;
+    if !val.is_finite() || val <= CIRCLE_RADIUS_MIN_TOL {
+        return Err(err());
+    }
+    Ok(val)
 }
 
 fn entity_kind_for_sketch3d_command(command_id: &str) -> Result<&'static str, WorkspaceError> {
@@ -118,15 +200,14 @@ fn parse_repl_point(command_id: &str, entry: &str) -> Result<[f64; 3], Workspace
     }
     let mut coords = [0.0_f64; 3];
     for (idx, part) in parts.iter().enumerate() {
-        let val = part.parse::<f64>().map_err(|_| {
+        let err = || {
             WorkspaceError::Invalid(format!(
                 "{command_id}: invalid coordinate {part:?} in {entry:?} (expected finite number)"
             ))
-        })?;
+        };
+        let val = part.parse::<f64>().map_err(|_| err())?;
         if !val.is_finite() {
-            return Err(WorkspaceError::Invalid(format!(
-                "{command_id}: non-finite coordinate {part:?} in {entry:?} (expected finite number)"
-            )));
+            return Err(err());
         }
         coords[idx] = val;
     }

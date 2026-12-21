@@ -88,3 +88,27 @@ fn resolve_body_selector_rejects_missing_feature_id_without_slot_fallback() {
         assert!(err.contains(&bad), "expected {bad} in {err}");
     }
 }
+
+#[test]
+fn format_plane_ref_and_plane_ref_roundtrip_face_and_go_prism_face() {
+    use crate::feature::work_plane::WorkPlaneFaceReference;
+    use crate::features::wire_helpers::plane_ref;
+    use crate::identity::{DocumentGuid, SemanticReferenceName};
+    let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let key = SemanticReferenceName::new(doc, 7, 1, "extrude", "face", &[2])
+        .unwrap()
+        .encode()
+        .unwrap();
+    let face = WorkPlaneFaceReference::new(key).unwrap();
+    for expected in [
+        WorkPlaneReference::Face(face.clone()),
+        WorkPlaneReference::GoPrismFace(face),
+    ] {
+        let token = format_plane_ref(&expected);
+        assert!(
+            token.starts_with("face:") || token.starts_with("go-prism-face:"),
+            "unexpected token {token}"
+        );
+        assert_eq!(plane_ref(&token).unwrap(), expected);
+    }
+}

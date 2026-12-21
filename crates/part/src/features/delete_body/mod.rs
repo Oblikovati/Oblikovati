@@ -11,7 +11,7 @@ use crate::{
             panel_map, sel_val,
         },
         wire_helpers::{
-            dto::{json_selector_str, resolve_body_selector},
+            dto::{json_selector_str, reject_unsupported_choice, resolve_body_selector},
             json_u64, resolve_body_key, scalar_int, wire_err,
         },
     },
@@ -130,10 +130,12 @@ fn apply_edit(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = delete_body_args(req)?;
-    if let Some(scope) = args.get("scope").filter(|v| !v.is_null()) {
-        let msg = format!("bodyIndex, bodies, or bodyKey; scope {scope} is not editable");
-        return Err(wire_err("edit deleteBody", msg));
-    }
+    reject_unsupported_choice(
+        args,
+        "edit deleteBody",
+        "scope",
+        "bodyIndex, bodies, or bodyKey",
+    )?;
     if let Some(idx) = json_u64(args, "bodyIndex") {
         return wire_delete(doc, eval, idx as i64);
     }

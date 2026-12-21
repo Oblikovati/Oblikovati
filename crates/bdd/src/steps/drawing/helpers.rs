@@ -246,8 +246,8 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
         };
         assert!(
             Instant::now() < deadline,
-            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
-            observed_widgets_preview(world)
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {})",
+            super::canvas_coords::visible_widget_summary(world)
         );
         std::thread::sleep(WIDGET_POLL_INTERVAL);
     }
@@ -260,15 +260,6 @@ fn find_matching_dialog(world: &BddWorld, titles: &[&str]) -> Option<A11yNode> {
         .find(|n| n.role == "dialog" && titles.iter().any(|t| n.name.eq_ignore_ascii_case(t)))
 }
 
-fn observed_widgets_preview(world: &BddWorld) -> Result<Vec<String>, String> {
-    let nodes = world.query_widgets()?;
-    Ok(nodes
-        .into_iter()
-        .take(25)
-        .map(|n| format!("{}:{}", n.role, n.name))
-        .collect())
-}
-
 /// Wait until a dialog (`role == "dialog"`) whose name matches one of `titles` is exposed;
 /// panics naming every title when none appears, so a shared step accepts only a real dialog.
 pub(crate) fn wait_for_any_dialog(world: &BddWorld, titles: &[&str]) -> A11yNode {
@@ -279,8 +270,8 @@ pub(crate) fn wait_for_any_dialog(world: &BddWorld, titles: &[&str]) -> A11yNode
         }
         assert!(
             Instant::now() < deadline,
-            "none of the accessible dialogs {titles:?} appeared within {WIDGET_WAIT_TIMEOUT:?} (nodes: {:?})",
-            observed_widgets_preview(world)
+            "none of the accessible dialogs {titles:?} appeared within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
+            super::canvas_coords::visible_widget_summary(world)
         );
         std::thread::sleep(WIDGET_POLL_INTERVAL);
     }
