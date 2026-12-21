@@ -9,7 +9,8 @@ use crate::{
         work_geometry::WorkAxisPoints,
     },
     features::wire_helpers::{
-        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
+        dto::reject_unsupported_choice, json_str_list, point_ref, scalar, scalar_f64_at, vec3_from,
+        wire_err,
     },
 };
 use oblikovati_api::{
@@ -83,8 +84,17 @@ pub(crate) fn edit_line(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Axis(line) = def else {
-        return Err(wire_err("edit workAxis", "Axis definition"));
+        let msg = format!("Axis definition, got {:?}", def.kind());
+        return Err(wire_err("edit workAxis", msg));
     };
+    if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
+        reject_unsupported_choice(
+            args,
+            "edit workAxis",
+            "axis_direction",
+            "origin scalars 0..=2",
+        )?;
+    }
     let origin = updated_vec3(line.origin(), req, "edit workAxis")?;
     WorkAxisLine::new(origin, line.direction())
         .map(PartFeatureDefinition::Axis)
@@ -123,17 +133,22 @@ pub(crate) fn edit_through_points(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = axis_edit_args(req)?;
-    if let Some(key) = ["refs", "points"]
+    let sel_key = ["refs", "points"]
         .into_iter()
-        .find(|k| args.get(*k).is_some())
-    {
-        return parse_axis_points(&json_str_list(args, key)?);
+        .find(|k| args.get(*k).is_some());
+    let dir = args.get("direction").filter(|v| !v.is_null());
+    if sel_key.is_none() && dir.is_none() {
+        let msg = format!("refs or points [p1, p2], got {args}");
+        return Err(wire_err("edit workAxis", msg));
     }
-    if let Some(dir) = args.get("direction").filter(|v| !v.is_null()) {
-        return flip_axis_direction(def, dir);
+    let mut next = match sel_key {
+        Some(key) => parse_axis_points(&json_str_list(args, key)?)?,
+        None => def.clone(),
+    };
+    if let Some(raw) = dir {
+        next = flip_axis_direction(&next, raw)?;
     }
-    let msg = format!("refs or points [p1, p2], got {args}");
-    Err(wire_err("edit workAxis", msg))
+    Ok(next)
 }
 
 fn flip_axis_direction(

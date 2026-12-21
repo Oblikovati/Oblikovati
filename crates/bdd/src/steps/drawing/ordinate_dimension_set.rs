@@ -3,7 +3,7 @@
 
 use crate::{
     steps::drawing::{
-        canvas_coords::{retry_with_state, visible_widget_summary},
+        canvas_coords::{dismiss_widget_with_escape, visible_widget_summary},
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_until_widget, click_widget_live,
             ensure_drawing_document, list_annotations, list_views, open_ribbon_tab,
@@ -28,25 +28,6 @@ fn click_sheet_mm(world: &mut BddWorld, mm: [f64; 2]) {
     world.click_at(pos).expect("click sheet coordinate");
     std::thread::sleep(std::time::Duration::from_millis(80));
     world.click_at(pos).expect("confirm sheet coordinate");
-}
-
-/// Poll until `widget` disappears, retrying `Escape` when macOS drops a keystroke (#4301).
-fn dismiss_widget_with_escape(world: &mut BddWorld, widget: &str) {
-    let wait = Duration::from_millis(1500);
-    if poll_state_until(world, wait, |w| w.find_widget(widget).is_err(), |ok| *ok) {
-        return;
-    }
-    let dismissed = retry_with_state(
-        world,
-        4,
-        |w| w.tap_key("Escape").expect("press Escape via OS input"),
-        |w| poll_state_until(w, wait, |w| w.find_widget(widget).is_err(), |ok| *ok),
-    );
-    assert!(
-        dismissed,
-        "expected accessible widget {widget:?} to disappear after Escape; visible widgets: {:?}",
-        visible_widget_summary(world)
-    );
 }
 
 fn place_ordinate_set_live(world: &mut BddWorld, edge_mm: [f64; 2], target_mm: [f64; 2]) {
@@ -172,7 +153,7 @@ fn then_command_ends_and_set_remains(world: &mut BddWorld) {
     );
     assert!(
         ended,
-        "expected active prompt {prompt:?} to clear after Escape; visible widgets: {:?}",
+        "expected active prompt {prompt:?} to clear after Escape; visible widgets: {}",
         visible_widget_summary(world)
     );
     let count = poll_state(world, ordinate_dim_count, |n| *n >= 2);

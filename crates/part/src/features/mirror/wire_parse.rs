@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire argument parsing and validation for `Pattern.Mirror` (`features.add`).
 
+use super::unit_normal;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -8,7 +9,10 @@ use crate::{
         FeatureId,
         mirror::{MirrorMode, MirrorRecipe, MirrorSolidOperation, select_solid_or_surface_bodies},
     },
-    features::wire_helpers::{decode_base64_body_key, json_length_cm, resolve_body_key, wire_err},
+    features::wire_helpers::{
+        decode_base64_body_key, dto::resolve_body_selector, json_length_cm, resolve_body_key,
+        wire_err,
+    },
 };
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
@@ -38,13 +42,15 @@ pub(super) fn parse_mirror_mode(v: &Value) -> Result<MirrorMode, DomainError> {
 }
 
 pub(super) fn build_feature_mirror_recipe(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     v: &Value,
     (origin, normal): ([f64; 3], [f64; 3]),
 ) -> Result<MirrorRecipe, DomainError> {
     reject_feature_mode_body_options(v)?;
-    let sources = resolve_mirror_source_features(doc, v)?;
-    Ok(MirrorRecipe::v1_features(sources, origin, normal))
+    let sources = resolve_mirror_source_features(doc, eval, v)?;
+    let recipe = MirrorRecipe::v1_features(sources, origin, normal);
+    Ok(recipe)
 }
 
 fn reject_feature_mode_body_options(v: &Value) -> Result<(), DomainError> {
@@ -97,7 +103,8 @@ fn reject_body_only_surface_keys(v: &Value) -> Result<(), DomainError> {
 }
 
 fn resolve_mirror_source_features(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<Vec<FeatureId>, DomainError> {
     let mut sources = parse_source_feature_list(doc, v, "sourceFeatures", true)?;
@@ -107,6 +114,11 @@ fn resolve_mirror_source_features(
         "sourceFeatureIds",
         false,
     )?);
+    if let Some(raw) = v.get("sources").filter(|val| !val.is_null()) {
+        for tag in parse_selector_list(raw, "sources")? {
+            sources.push(resolve_feature_selector(doc, eval, tag)?);
+        }
+    }
     if sources.is_empty() {
         return Err(wire_err(
             "sourceFeatures",
@@ -232,6 +244,15 @@ fn resolve_mirror_body_keys(
     if let Some(raw) = v.get("bodyKeys").filter(|x| !x.is_null()) {
         return decode_body_key_array(raw);
     }
+    if let Some(raw) = v.get("sources").filter(|x| !x.is_null()) {
+        let tags = parse_selector_list(raw, "sources")?;
+        let ev = eval.evaluate(doc)?;
+        let keys: Vec<Vec<u8>> = tags
+            .iter()
+            .map(|t| resolve_body_selector(&ev, t, "sources"))
+            .collect::<Result<_, _>>()?;
+        return split_primary_key(keys, "sources", "at least one body selector");
+    }
     let has_single = v.get("bodyKey").is_some_and(|x| !x.is_null())
         || v.get("bodyFeature").is_some_and(|x| !x.is_null());
     if has_single {
@@ -347,4 +368,131 @@ fn parse_remove_original(v: &Value) -> Result<bool, DomainError> {
     };
     raw.as_bool()
         .ok_or_else(|| wire_err("removeOriginal", format!("got {raw}; expected boolean")))
+}
+
+pub(super) fn format_custom_mirror_plane(origin: [f64; 3], normal: [f64; 3]) -> String {
+    let n = unit_normal(normal);
+    if crate::vec3::norm(origin) <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
+        let align = 1.0 - crate::tolerances::DIRECTION_TOL;
+        if n[2].abs() >= align {
+            return "origin/plane/xy".into();
+        }
+        if n[1].abs() >= align {
+            return "origin/plane/xz".into();
+        }
+        if n[0].abs() >= align {
+            return "origin/plane/yz".into();
+        }
+    }
+    format!(
+        "custom:{},{},{}:{},{},{}",
+        origin[0], origin[1], origin[2], n[0], n[1], n[2]
+    )
+}
+
+pub(super) type PlaneFrame = ([f64; 3], [f64; 3]);
+
+pub(super) fn parse_custom_mirror_plane(raw: &str) -> Result<Option<PlaneFrame>, DomainError> {
+    let Some(rest) = raw.trim().strip_prefix("custom:") else {
+        return Ok(None);
+    };
+    let (o_raw, n_raw) = rest
+        .split_once(':')
+        .ok_or_else(|| wire_err(format!("mirror_plane {raw:?}"), "custom:ox,oy,oz:nx,ny,nz"))?;
+    let origin = parse_csv_vec3(o_raw, raw)?;
+    let normal = parse_csv_vec3(n_raw, raw)?;
+    if crate::vec3::norm(normal) <= crate::tolerances::DIRECTION_TOL {
+        return Err(wire_err(
+            format!("mirror_plane {raw:?}"),
+            "non-zero plane normal",
+        ));
+    }
+    Ok(Some((origin, normal)))
+}
+
+fn parse_csv_vec3(part: &str, raw: &str) -> Result<[f64; 3], DomainError> {
+    let vals: Vec<f64> = part
+        .split(',')
+        .map(|tok| {
+            tok.trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.is_finite())
+                .ok_or_else(|| {
+                    wire_err(format!("mirror_plane {raw:?}"), "custom:ox,oy,oz:nx,ny,nz")
+                })
+        })
+        .collect::<Result<_, _>>()?;
+    <[f64; 3]>::try_from(vals)
+        .map_err(|_| wire_err(format!("mirror_plane {raw:?}"), "custom:ox,oy,oz:nx,ny,nz"))
+}
+
+pub(super) fn parse_selector_list<'a>(
+    val: &'a Value,
+    field: &str,
+) -> Result<Vec<&'a str>, DomainError> {
+    if let Some(s) = val.as_str() {
+        return Ok(vec![s]);
+    }
+    let bad = |v: &Value| wire_err(field, format!("got {v}; expected selector string(s)"));
+    let arr = val.as_array().ok_or_else(|| bad(val))?;
+    let tags: Vec<&str> = arr
+        .iter()
+        .map(|i| i.as_str().ok_or_else(|| bad(i)))
+        .collect::<Result<_, _>>()?;
+    if tags.is_empty() {
+        return Err(wire_err(field, "got []; expected at least one selector"));
+    }
+    Ok(tags)
+}
+
+pub(super) fn resolve_feature_selector(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    raw: &str,
+) -> Result<FeatureId, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.starts_with("body/") {
+        return resolve_body_slot_feature(doc, eval, trimmed);
+    }
+    let numeric = trimmed
+        .strip_prefix("feature:")
+        .or_else(|| trimmed.strip_prefix("body:"))
+        .unwrap_or(trimmed);
+    if let Ok(id) = numeric.parse::<u64>()
+        && doc.features().get(FeatureId(id)).is_ok()
+    {
+        return Ok(FeatureId(id));
+    }
+    doc.features()
+        .features()
+        .iter()
+        .find(|f| f.name() == trimmed)
+        .map(|f| f.id())
+        .ok_or_else(|| wire_err("sources", format!("got {raw:?}; expected feature selector")))
+}
+
+fn resolve_body_slot_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    raw: &str,
+) -> Result<FeatureId, DomainError> {
+    let rest = raw
+        .trim()
+        .strip_prefix("body/")
+        .ok_or_else(|| wire_err("sources", format!("got {raw:?}; expected body/<index>")))?;
+    let idx = rest
+        .parse::<usize>()
+        .map_err(|_| wire_err("sources", format!("got {raw:?}; expected body/<index>")))?;
+    let ev = eval.evaluate(doc)?;
+    ev.evaluation()
+        .ordered_body_slots()
+        .nth(idx)
+        .map(|((id, _), _)| id)
+        .ok_or_else(|| {
+            wire_err(
+                "sources",
+                format!("got {raw:?}; expected existing body slot"),
+            )
+        })
 }

@@ -79,7 +79,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
         &["SPLINE3D", "SPLINEFIT3D", "Sketch3D.SplineFit"],
         "Pick fit points for 3D interpolation spline",
         "SPLINE3D <x,y,z> <x,y,z> ...",
-        (2, None),
+        (3, None),
         METHOD_SKETCH3_D_ADD_ENTITY,
     ),
     entry(
@@ -87,7 +87,7 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
         &["CVSPLINE3D"],
         "Pick control vertices for 3D CV spline",
         "CVSPLINE3D <x,y,z> <x,y,z> ...",
-        (2, None),
+        (3, None),
         METHOD_SKETCH3_D_ADD_ENTITY,
     ),
     entry(

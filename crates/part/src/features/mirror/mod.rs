@@ -4,8 +4,9 @@
 mod wire_parse;
 
 use self::wire_parse::{
-    build_feature_mirror_recipe, build_solid_mirror_from_wire, parse_mirror_mode,
-    parse_mirror_plane,
+    build_feature_mirror_recipe, build_solid_mirror_from_wire, format_custom_mirror_plane,
+    parse_custom_mirror_plane, parse_mirror_mode, parse_mirror_plane, parse_selector_list,
+    resolve_feature_selector,
 };
 use crate::{
     document::PartDocument,
@@ -119,10 +120,14 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let plane = parse_mirror_plane(doc, v)?;
-    let recipe = match parse_mirror_mode(v)? {
-        MirrorMode::Features => build_feature_mirror_recipe(doc, v, plane)?,
+    let mut recipe = match parse_mirror_mode(v)? {
+        MirrorMode::Features => build_feature_mirror_recipe(doc, eval, v, plane)?,
         MirrorMode::Solid => build_solid_mirror_from_wire(doc, eval, v, plane)?,
     };
+    if let Some(raw_plane) = mirror_plane_arg(Some(v))? {
+        apply_mirror_plane(doc, eval, &mut recipe, Some(raw_plane))?;
+        recipe.version = if recipe.uses_v2_fields() { 2 } else { 1 };
+    }
     let def = MirrorDefinition::new(recipe).map_err(|e| wire_err("mirror", e))?;
     Ok((
         json_name(v, "Mirror"),
@@ -151,7 +156,10 @@ fn mirror_plane_tag(r: &MirrorRecipe) -> String {
         Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Xz)) => "origin/plane/xz".into(),
         Some(MirrorPlaneRef::Origin(MirrorOriginPlane::Yz)) => "origin/plane/yz".into(),
         Some(MirrorPlaneRef::WorkPlane(id)) => format!("plane/{}", id.0),
-        _ => format!("plane:{:?}", r.origin),
+        Some(MirrorPlaneRef::Custom { origin, normal }) => {
+            format_custom_mirror_plane(origin, normal)
+        }
+        None => format_custom_mirror_plane(r.origin, r.normal),
     }
 }
 
@@ -174,7 +182,7 @@ fn mirror_source_tags(d: &MirrorDefinition) -> Vec<String> {
     if r.sources.is_empty() {
         let sources = d.solid_body_sources();
         if sources.is_empty() {
-            return vec!["body:0".into()];
+            return vec!["body/0".into()];
         }
         return sources.iter().map(|id| format!("body:{}", id.0)).collect();
     }
@@ -275,8 +283,18 @@ fn apply_mirror_offset(recipe: &mut MirrorRecipe, offset: Option<f64>) {
     let Some(off) = offset else {
         return;
     };
-    let n = unit_normal(recipe.normal);
-    recipe.origin = [n[0] * off, n[1] * off, n[2] * off];
+    let base_normal = match recipe.plane_ref {
+        Some(MirrorPlaneRef::Origin(o)) => o.normal(),
+        Some(MirrorPlaneRef::Custom { normal, .. }) => normal,
+        _ => recipe.normal,
+    };
+    let n = unit_normal(base_normal);
+    let origin = [n[0] * off, n[1] * off, n[2] * off];
+    recipe.origin = origin;
+    recipe.normal = n;
+    if recipe.plane_ref.is_some() {
+        recipe.plane_ref = Some(MirrorPlaneRef::Custom { origin, normal: n });
+    }
 }
 
 fn apply_mirror_sources(
@@ -294,7 +312,7 @@ fn apply_mirror_sources(
     }
     recipe.sources = tags
         .iter()
-        .map(|t| resolve_feature_selector(doc, t))
+        .map(|t| resolve_feature_selector(doc, eval, t))
         .collect::<Result<_, _>>()?;
     Ok(())
 }
@@ -315,42 +333,6 @@ fn apply_mirror_solid_sources(
     Ok(())
 }
 
-fn parse_selector_list<'a>(val: &'a Value, field: &str) -> Result<Vec<&'a str>, DomainError> {
-    if let Some(s) = val.as_str() {
-        return Ok(vec![s]);
-    }
-    let bad = |v: &Value| wire_err(field, format!("got {v}; expected selector string(s)"));
-    let arr = val.as_array().ok_or_else(|| bad(val))?;
-    let tags: Vec<&str> = arr
-        .iter()
-        .map(|i| i.as_str().ok_or_else(|| bad(i)))
-        .collect::<Result<_, _>>()?;
-    if tags.is_empty() {
-        return Err(wire_err(field, "got []; expected at least one selector"));
-    }
-    Ok(tags)
-}
-
-fn resolve_feature_selector(doc: &PartDocument, raw: &str) -> Result<FeatureId, DomainError> {
-    let trimmed = raw.trim();
-    let numeric = trimmed
-        .strip_prefix("feature:")
-        .or_else(|| trimmed.strip_prefix("body:"))
-        .unwrap_or(trimmed);
-    if let Ok(id) = numeric.parse::<u64>()
-        && doc.features().get(FeatureId(id)).is_ok()
-    {
-        return Ok(FeatureId(id));
-    }
-    let missing = || wire_err("sources", format!("got {raw:?}; expected feature selector"));
-    doc.features()
-        .features()
-        .iter()
-        .find(|f| f.name() == trimmed)
-        .map(|f| f.id())
-        .ok_or_else(missing)
-}
-
 fn apply_mirror_plane(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -360,6 +342,12 @@ fn apply_mirror_plane(
     let Some(raw) = plane else {
         return Ok(());
     };
+    if let Some((origin, normal)) = parse_custom_mirror_plane(raw)? {
+        recipe.origin = origin;
+        recipe.normal = normal;
+        recipe.plane_ref = Some(MirrorPlaneRef::Custom { origin, normal });
+        return Ok(());
+    }
     let resolved = resolve_origin_or_work_plane(doc, raw, "mirror_plane")?;
     match resolved {
         ResolvedPlaneRef::Origin(p) => set_mirror_origin_plane(recipe, p),
@@ -462,7 +450,7 @@ fn apply_mirror_operation(
     Ok(())
 }
 
-fn unit_normal(normal: [f64; 3]) -> [f64; 3] {
+pub(super) fn unit_normal(normal: [f64; 3]) -> [f64; 3] {
     let len = crate::vec3::norm(normal);
     if len > crate::tolerances::DIRECTION_TOL {
         return [normal[0] / len, normal[1] / len, normal[2] / len];

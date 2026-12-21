@@ -18,9 +18,10 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            ResolvedPlaneRef, dto::json_selector_str, first_scalar_f64, json_datum_length,
-            json_name, json_opt_length_cm, resolve_body_and_face, resolve_origin_or_work_plane,
-            scalar, scalar_f64_at, wire_err,
+            ResolvedPlaneRef,
+            dto::{decode_wire_ref, json_selector_str, owner_body_for_face},
+            encode_hex_bytes, first_scalar_f64, json_datum_length, json_name, json_opt_length_cm,
+            resolve_body_and_face, resolve_origin_or_work_plane, scalar, scalar_f64_at, wire_err,
         },
     },
 };
@@ -124,7 +125,7 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (body, face) = resolve_body_and_face(doc, eval, v)?;
-    let recipe = hole_recipe(doc, body, face, v)?;
+    let recipe = hole_recipe(doc, eval, body, face, v)?;
     let def = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("hole", e))?;
     Ok((
         json_name(v, "Hole"),
@@ -133,17 +134,15 @@ pub(crate) fn wire_add(
 }
 
 fn hole_recipe(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     body: Vec<u8>,
     face: Vec<u8>,
     v: &Value,
 ) -> Result<HoleRecipe, DomainError> {
     let diameter = json_datum_length(doc, v, "diameter", 0.6)?;
-    let extent = match json_opt_length_cm(doc, v, "depth")? {
-        Some(d) => HoleExtent::Distance(DatumLength::Constant(d)),
-        None => HoleExtent::ThroughAll,
-    };
-    Ok(HoleRecipe {
+    let extent = hole_add_extent(doc, eval, v)?;
+    let mut recipe = HoleRecipe {
         version: 1,
         body,
         face,
@@ -151,7 +150,43 @@ fn hole_recipe(
         diameter,
         extent,
         options: HoleOptions::default(),
-    })
+    };
+    recipe.version = recipe.canonical_version();
+    Ok(recipe)
+}
+
+fn hole_add_extent(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<HoleExtent, DomainError> {
+    let term = v.get("termination").and_then(Value::as_str);
+    match term.map(str::to_ascii_lowercase).as_deref() {
+        Some("throughall") => Ok(HoleExtent::ThroughAll),
+        Some("distance") => Ok(HoleExtent::Distance(DatumLength::Constant(
+            json_opt_length_cm(doc, v, "depth")?.unwrap_or(1.0),
+        ))),
+        Some("tosurface") => hole_to_surface(doc, eval, Some(v), &HoleExtent::ThroughAll),
+        Some(other) => Err(wire_err(
+            format!("hole termination {other:?}"),
+            "ThroughAll, Distance, or ToSurface",
+        )),
+        None => hole_default_add_extent(doc, eval, v),
+    }
+}
+
+fn hole_default_add_extent(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<HoleExtent, DomainError> {
+    if termination_surface_arg(Some(v))?.is_some() {
+        return hole_to_surface(doc, eval, Some(v), &HoleExtent::ThroughAll);
+    }
+    match json_opt_length_cm(doc, v, "depth")? {
+        Some(d) => Ok(HoleExtent::Distance(DatumLength::Constant(d))),
+        None => Ok(HoleExtent::ThroughAll),
+    }
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
@@ -181,7 +216,7 @@ fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz) => "origin/plane/xz".into(),
         HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz) => "origin/plane/yz".into(),
         HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
-        HoleTerminationSurface::Face(_) => "face:termination".into(),
+        HoleTerminationSurface::Face(key) => format!("face:{}", encode_hex_bytes(key)),
     };
     vec![tag]
 }
@@ -210,7 +245,7 @@ fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureS
 
 fn apply_edit(
     doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
+    eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
@@ -219,14 +254,15 @@ fn apply_edit(
     };
     let mut recipe = d.recipe();
     recipe.diameter = DatumLength::Constant(first_scalar_f64(req)?);
-    apply_hole_extent(doc, &mut recipe, req)?;
+    apply_hole_extent(doc, eval, &mut recipe, req)?;
     recipe.version = recipe.canonical_version();
     let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
     Ok(PartFeatureDefinition::Hole(Box::new(updated)))
 }
 
 fn apply_hole_extent(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     recipe: &mut HoleRecipe,
     req: &EditFeatureArgs,
 ) -> Result<(), DomainError> {
@@ -244,7 +280,7 @@ fn apply_hole_extent(
     } else if term == Some("ToSurface")
         || (term.is_none() && termination_surface_arg(args)?.is_some())
     {
-        recipe.extent = hole_to_surface(doc, args, &recipe.extent)?;
+        recipe.extent = hole_to_surface(doc, eval, args, &recipe.extent)?;
     }
     Ok(())
 }
@@ -253,29 +289,121 @@ fn termination_surface_arg(args: Option<&Value>) -> Result<Option<&str>, DomainE
     let Some(v) = args else {
         return Ok(None);
     };
-    if let Some(raw) = json_selector_str(v, "termination_surface")? {
+    if let Some(raw) = non_empty_selector(v, "termination_surface")? {
         return Ok(Some(raw));
     }
-    json_selector_str(v, "terminationPlane")
+    non_empty_selector(v, "terminationPlane")
+}
+
+fn non_empty_selector<'a>(v: &'a Value, field: &str) -> Result<Option<&'a str>, DomainError> {
+    if v.get(field)
+        .and_then(Value::as_array)
+        .is_some_and(Vec::is_empty)
+    {
+        return Ok(None);
+    }
+    Ok(json_selector_str(v, field)?.filter(|s| !s.trim().is_empty()))
+}
+
+fn has_explicit_empty_surface(args: Option<&Value>) -> bool {
+    let Some(v) = args else {
+        return false;
+    };
+    ["termination_surface", "terminationPlane"].iter().any(|k| {
+        let Some(val) = v.get(*k) else {
+            return false;
+        };
+        val.as_array().is_some_and(Vec::is_empty)
+            || val.as_str().is_some_and(|s| s.trim().is_empty())
+    })
 }
 
 fn hole_to_surface(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     args: Option<&Value>,
     current: &HoleExtent,
 ) -> Result<HoleExtent, DomainError> {
     if let Some(raw) = termination_surface_arg(args)? {
-        let resolved = resolve_origin_or_work_plane(doc, raw, "hole terminationPlane")?;
-        let surface = match resolved {
-            ResolvedPlaneRef::Origin(plane) => HoleTerminationSurface::OriginPlane(plane),
-            ResolvedPlaneRef::WorkPlane(id) => HoleTerminationSurface::WorkPlane(id),
-        };
+        let surface = resolve_hole_termination_surface(doc, eval, raw)?;
         return Ok(HoleExtent::ToSurface(surface));
     }
-    if matches!(current, HoleExtent::ToSurface(_)) {
+    if !has_explicit_empty_surface(args) && matches!(current, HoleExtent::ToSurface(_)) {
         return Ok(current.clone());
     }
-    Ok(HoleExtent::ToSurface(HoleTerminationSurface::OriginPlane(
-        HoleOriginPlane::Xy,
-    )))
+    Err(wire_err(
+        "hole termination_surface",
+        "origin plane, work plane, or planar B-Rep face when termination is ToSurface",
+    ))
+}
+
+fn resolve_hole_termination_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    raw: &str,
+) -> Result<HoleTerminationSurface, DomainError> {
+    let trimmed = raw.trim();
+    if let Ok(resolved) = resolve_origin_or_work_plane(doc, trimmed, "hole termination_surface") {
+        return Ok(match resolved {
+            ResolvedPlaneRef::Origin(plane) => HoleTerminationSurface::OriginPlane(plane),
+            ResolvedPlaneRef::WorkPlane(id) => HoleTerminationSurface::WorkPlane(id),
+        });
+    }
+    if let Some(rest) = trimmed.strip_prefix("face:") {
+        let key = decode_wire_ref(rest, "termination_surface")?;
+        return Ok(HoleTerminationSurface::Face(key));
+    }
+    resolve_hole_face_selector(doc, eval, trimmed)
+}
+
+fn resolve_hole_face_selector(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    trimmed: &str,
+) -> Result<HoleTerminationSurface, DomainError> {
+    if let Some((body_idx, face_idx)) = parse_body_face_pick(trimmed) {
+        let key = resolve_body_face_key(doc, eval, body_idx, face_idx)?;
+        return Ok(HoleTerminationSurface::Face(key));
+    }
+    if let Ok(bytes) = decode_wire_ref(trimmed, "termination_surface") {
+        let ev = eval.evaluate(doc)?;
+        if owner_body_for_face(&ev, &bytes, "termination_surface").is_ok() {
+            return Ok(HoleTerminationSurface::Face(bytes));
+        }
+    }
+    Err(wire_err(
+        format!("hole termination_surface {trimmed:?}"),
+        "origin plane, work plane, face:<hex>, or body/<n>/face/<m>",
+    ))
+}
+
+fn parse_body_face_pick(raw: &str) -> Option<(usize, usize)> {
+    let rest = raw.strip_prefix("body/")?;
+    let (body_s, face_s) = rest.split_once("/face/")?;
+    let body_idx = body_s.parse::<usize>().ok()?;
+    let face_idx = face_s.parse::<usize>().ok()?;
+    Some((body_idx, face_idx))
+}
+
+fn resolve_body_face_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    body_idx: usize,
+    face_idx: usize,
+) -> Result<Vec<u8>, DomainError> {
+    let ev = eval.evaluate(doc)?;
+    let (_, body) = ev
+        .evaluation()
+        .ordered_body_slots()
+        .nth(body_idx)
+        .ok_or_else(|| wire_err(format!("body/{body_idx}"), "existing body index"))?;
+    let keys = body
+        .face_reference_keys(ev.scope(), ev.document_guid())
+        .map_err(|e| wire_err("termination_surface", e))?;
+    keys.into_iter().nth(face_idx).ok_or_else(|| {
+        wire_err(
+            format!("body/{body_idx}/face/{face_idx}"),
+            "existing face index",
+        )
+    })
 }

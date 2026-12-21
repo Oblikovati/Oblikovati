@@ -303,10 +303,8 @@ impl WorkspaceState {
         if let Some(tool) = self.try_edit_active_part(mode) {
             return Ok(tool);
         }
-        let resolved_id = crate::workspace_sketch3d_commit::resolve_enabled_command_id(
-            self.catalog(),
-            command_id,
-        )?;
+        let resolved_id =
+            crate::workspace_sketch3d_commit::resolve_enabled_command_id(self, command_id)?;
         start_slice_tool(&resolved_id, mode, self.active_part_parameters()).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })

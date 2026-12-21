@@ -10,7 +10,7 @@ use crate::{
         sketch_prism::SketchPrismSelection,
         work_axis::WorkAxisReference,
         work_geometry::{DatumLength, WorkPointReference},
-        work_plane::WorkPlaneReference,
+        work_plane::{WorkPlaneFaceReference, WorkPlaneReference},
     },
     kernel::PrismResolutionPolicy,
 };
@@ -366,6 +366,16 @@ pub(crate) fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>
         .collect()
 }
 
+pub(crate) fn encode_hex_bytes(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
 pub(crate) fn decode_hex_bytes(field: &str, raw: &str) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || !trimmed.is_ascii() || !trimmed.len().is_multiple_of(2) {
@@ -430,12 +440,26 @@ fn last_feature_id(doc: &PartDocument) -> u64 {
 }
 
 pub(crate) fn plane_ref(raw: &str) -> Result<WorkPlaneReference, DomainError> {
+    if let Some(hex) = raw.strip_prefix("face:") {
+        return parse_plane_face_ref(hex).map(WorkPlaneReference::Face);
+    }
+    if let Some(hex) = raw.strip_prefix("go-prism-face:") {
+        return parse_plane_face_ref(hex).map(WorkPlaneReference::GoPrismFace);
+    }
     match raw {
         WORK_REF_XY_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XY)),
         WORK_REF_XZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XZ)),
         WORK_REF_YZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::YZ)),
         other => parse_datum_id(other, "plane/").map(WorkPlaneReference::Feature),
     }
+}
+
+fn parse_plane_face_ref(hex: &str) -> Result<WorkPlaneFaceReference, DomainError> {
+    let bytes = decode_hex_bytes("face", hex)?;
+    WorkPlaneFaceReference::new(bytes).map_err(|e| {
+        let msg = format!("valid face reference key, got {hex:?} ({e})");
+        wire_err("plane face ref", msg)
+    })
 }
 
 pub(crate) fn axis_ref(raw: &str) -> Result<WorkAxisReference, DomainError> {
@@ -462,16 +486,7 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
         .map_err(|_| wire_err(prefix, format!("valid datum ref {raw:?}")))
 }
 
-pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {
-    let Some(slice) = raw else {
-        return Ok(default);
-    };
-    let arr = <[f64; 3]>::try_from(slice).map_err(|_| wire_err("vec3", "3 finite f64 values"))?;
-    if arr.iter().any(|v| !v.is_finite()) {
-        return Err(wire_err("vec3", "finite coordinates"));
-    }
-    Ok(arr)
-}
+pub(crate) use crate::features::wire_dto_helpers::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,
