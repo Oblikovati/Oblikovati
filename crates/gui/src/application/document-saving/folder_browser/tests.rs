@@ -240,3 +240,27 @@ fn showing_the_dialog_again_forgets_what_it_chose_and_read() {
     assert!(browser.file_pictures.is_empty() && browser.several.is_empty());
     assert_eq!(browser.highlighted_folder(), None);
 }
+
+#[test]
+fn file_name_field_records_accessible_text_input_widget() {
+    use crate::accessibility::{GuiAccessibleRole, begin_frame_capture, finish_frame_capture};
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [640.0, 480.0];
+    ctx.fonts().build_rgba32_texture();
+    let guard = begin_frame_capture();
+    let ui = ctx.frame();
+    let mut name = String::from("part.opd");
+    ui.window("Open")
+        .build(|| file_name_field_focused(ui, &mut name, true));
+    let widgets = finish_frame_capture(guard, [1.0, 1.0]);
+    let field = widgets
+        .iter()
+        .find(|w| w.role == GuiAccessibleRole::TextInput && w.label == "File name")
+        .unwrap_or_else(|| panic!("expected TextInput \"File name\", got {widgets:?}"));
+    assert!(field.enabled, "expected enabled File name input: {field:?}");
+    assert!(
+        field.bounds[2] > field.bounds[0] && field.bounds[3] > field.bounds[1],
+        "expected positive bounds for File name input: {field:?}"
+    );
+}

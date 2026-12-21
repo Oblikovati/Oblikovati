@@ -136,8 +136,13 @@ impl WorkspaceState {
     }
 
     pub(crate) fn sync_catalog_state(&mut self) {
+        let active_document_kind = self
+            .active_document
+            .and_then(|id| self.documents.get(&id))
+            .map(OpenDocument::kind);
         self.repl.catalog_mut().set_catalog_state(CatalogState {
-            has_active_document: self.active_document.is_some(),
+            has_active_document: active_document_kind.is_some(),
+            active_document_kind,
             active_environment: self.aux.active_environment,
             has_selection: !self.selection.items().is_empty(),
         });
@@ -454,19 +459,12 @@ impl WorkspaceState {
 
 pub(crate) fn save_as_display_name(doc: &OpenDocument, destination: &Path) -> Option<String> {
     let current = doc.display_name();
-    let old_stem = doc
-        .path()
-        .and_then(Path::file_stem)
-        .and_then(|s| s.to_str());
-    let should_rename = current.is_empty() || old_stem.is_some_and(|stem| stem == current);
-    if !should_rename {
+    let old_stem = doc.path().and_then(|p| p.file_stem()?.to_str());
+    if !current.is_empty() && !old_stem.is_some_and(|stem| stem == current) {
         return None;
     }
-    destination
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let stem = destination.file_stem()?.to_str()?;
+    (!stem.is_empty()).then(|| stem.to_owned())
 }
 
 fn wrap_new<D: Document>(mut doc: D, id: FileIdentity, undo: usize) -> Box<DocumentSession<D>> {

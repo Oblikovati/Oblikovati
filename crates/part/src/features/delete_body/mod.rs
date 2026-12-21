@@ -115,31 +115,32 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
     vec![scalar_int(0, "Target Feature", d.source().0 as f64)]
 }
 
+fn delete_body_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
+    req.args
+        .0
+        .as_ref()
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex, bodies, or bodyKey"))
+}
+
 fn apply_edit(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let args = req
-        .args
-        .0
-        .as_ref()
-        .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex, bodies, or bodyKey"))?;
+    let args = delete_body_args(req)?;
+    if let Some(scope) = args.get("scope").filter(|v| !v.is_null()) {
+        let msg = format!("bodyIndex, bodies, or bodyKey; scope {scope} is not editable");
+        return Err(wire_err("edit deleteBody", msg));
+    }
     if let Some(idx) = json_u64(args, "bodyIndex") {
         return wire_delete(doc, eval, idx as i64);
     }
-    if args.get("bodies").is_none()
-        && args.get("bodyKey").is_none()
-        && args.get("bodyFeature").is_none()
-        && args.get("scope").is_some()
-    {
-        return Ok(def.clone());
-    }
     let key = resolve_delete_body_key(doc, eval, def, args)?;
-    let updated = DeleteBodyDefinition::new(key).map_err(|e| wire_err("edit deleteBody", e))?;
-    Ok(PartFeatureDefinition::DeleteBody(updated))
+    DeleteBodyDefinition::new(key)
+        .map(PartFeatureDefinition::DeleteBody)
+        .map_err(|e| wire_err("edit deleteBody", e))
 }
 
 fn resolve_delete_body_key(
@@ -148,14 +149,14 @@ fn resolve_delete_body_key(
     def: &PartFeatureDefinition,
     args: &serde_json::Value,
 ) -> Result<Vec<u8>, DomainError> {
-    if let Some(sel) = json_selector_str(args, "bodies")? {
-        if let PartFeatureDefinition::DeleteBody(d) = def
-            && sel.trim() == format!("body:{}", d.source().0)
-        {
-            return Ok(d.key().to_vec());
-        }
-        let evaluated = eval.evaluate(doc)?;
-        return resolve_body_selector(&evaluated, sel, "bodies");
+    let Some(sel) = json_selector_str(args, "bodies")? else {
+        return resolve_body_key(doc, eval, args);
+    };
+    if let PartFeatureDefinition::DeleteBody(d) = def
+        && sel.trim() == format!("body:{}", d.source().0)
+    {
+        return Ok(d.key().to_vec());
     }
-    resolve_body_key(doc, eval, args)
+    let evaluated = eval.evaluate(doc)?;
+    resolve_body_selector(&evaluated, sel, "bodies")
 }

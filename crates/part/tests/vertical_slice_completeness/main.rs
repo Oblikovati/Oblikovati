@@ -31,6 +31,7 @@ fn part_catalog_state() -> CatalogState {
         has_active_document: true,
         active_environment: BASE_ENVIRONMENT,
         has_selection: false,
+        ..CatalogState::default()
     }
 }
 

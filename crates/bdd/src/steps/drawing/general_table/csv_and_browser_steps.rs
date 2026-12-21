@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     steps::drawing::{
+        canvas_coords::{select_file_in_open_dialog, visible_widget_summary},
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
             ensure_drawing_document, list_views, set_model_reference, wait_for_widget,
@@ -135,12 +136,8 @@ pub(super) fn browse_and_select_csv(world: &mut BddWorld) {
     if world.find_widget("File name").is_err() {
         click_browse_source(world);
     }
-    let _ = click_widget_live(world, "File name");
-    std::thread::sleep(std::time::Duration::from_millis(120));
-    world.type_text(&path).expect("type staged CSV path");
-    click_dialog_button(world, "Open");
-    assert_widget_absent(world, "File name");
-    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
+    select_file_in_open_dialog(world, "File name", &path);
+    wait_for_widget(world, TABLE_CREATE_DIALOG);
 }
 
 #[then("the source path appears in the dialog")]
@@ -161,10 +158,15 @@ fn empty_counts_replaced(world: &mut BddWorld) {
 
 #[when("I accept the dialog and click a location on the sheet")]
 pub(super) fn accept_dialog_and_place(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
+    wait_for_widget(world, TABLE_CREATE_DIALOG);
     accept_table_create_dialog(world);
     click_sheet_mm_for_table(world, TABLE_ANCHOR_MM);
-    assert!(table_count(world) >= 1, "expected table placed on sheet");
+    let count = table_count(world);
+    assert!(
+        count >= 1,
+        "expected >= 1 table placed on sheet, got {count}; visible widgets: {:?}",
+        visible_widget_summary(world)
+    );
 }
 
 #[then("a table appears with headings Item and Length and rows A, 10 and B, 20")]

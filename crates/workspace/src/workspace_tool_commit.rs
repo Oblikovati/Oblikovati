@@ -179,6 +179,15 @@ fn commit_part_tool(
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
         return commit_part_feature_edit(state, doc_id, target_id, spec, values);
     }
+    if tool.command_id().starts_with("Sketch3D.") {
+        return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
+            state,
+            doc_id,
+            tool.command_id(),
+            spec,
+            values,
+        );
+    }
     commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
 }
 
@@ -213,37 +222,16 @@ fn build_edit_payload(
     if scalars.is_empty() && raw_args.0.is_none() {
         return Ok(None);
     }
-    let args = loft_panel_edit_args(&spec.command_id, raw_args, values, &baseline);
-    encode_json(&EditFeatureArgs {
-        id: target_id.raw(),
-        scalars: (!scalars.is_empty()).then_some(scalars),
-        args,
-        ..EditFeatureArgs::default()
-    })
-    .map(Some)
-}
-
-fn loft_panel_edit_args(
-    command_id: &str,
-    args: JsonValue,
-    values: &BTreeMap<String, PanelValue>,
-    baseline: &BTreeMap<String, PanelValue>,
-) -> JsonValue {
-    if command_id != "Create.Loft" {
-        return args;
-    }
-    let mut map = match args.0 {
-        Some(Value::Object(obj)) => obj,
-        _ => Map::new(),
-    };
-    map.insert("panelEdit".into(), Value::Bool(true));
-    if values.get("takeoff_weight") != baseline.get("takeoff_weight") {
-        map.insert("takeoffDirty".into(), Value::Bool(true));
-    }
-    if values.get("placed_position") != baseline.get("placed_position") {
-        map.insert("placedDirty".into(), Value::Bool(true));
-    }
-    JsonValue(Some(Value::Object(map)))
+    let args = crate::standalone_panel_tool::loft_panel_edit_args(
+        &spec.command_id,
+        raw_args,
+        values,
+        &baseline,
+    );
+    let mut req = EditFeatureArgs::default();
+    (req.id, req.args) = (target_id.raw(), args);
+    req.scalars = (!scalars.is_empty()).then_some(scalars);
+    encode_json(&req).map(Some)
 }
 
 fn commit_part_feature_create(

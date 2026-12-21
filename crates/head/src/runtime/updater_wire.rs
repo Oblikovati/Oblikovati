@@ -317,7 +317,8 @@ impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
     }
 
     fn push_event(&mut self, event: oblikovati_viewport::ViewportEvent) {
-        self.pending_events.push(event);
+        let queue = &mut *self.pending_events;
+        queue.push(event);
     }
 
     fn set_normal_debug(&mut self, on: bool) {

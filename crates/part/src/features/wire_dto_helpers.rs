@@ -5,9 +5,18 @@ use super::{decode_hex_bytes, parse_angle_str_rad, parse_length_str_cm, wire_err
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
+    feature::{
+        work_axis::WorkAxisReference, work_geometry::WorkPointReference,
+        work_plane::WorkPlaneReference,
+    },
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
+use oblikovati_api::types::{
+    WORK_REF_CENTER, WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS,
+    WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
+};
 use oblikovati_foundation::DomainError;
+use oblikovati_sketch::WorkPlaneOrigin;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -68,18 +77,47 @@ pub(crate) fn resolve_body_selector(
     field: &str,
 ) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
-    if let Some(id) = trimmed
-        .strip_prefix("body:")
-        .and_then(|s| s.parse::<u64>().ok())
-    {
+    if let Some(rest) = trimmed.strip_prefix("body:") {
+        let id = rest
+            .parse::<u64>()
+            .map_err(|_| wire_err(field, format!("body:<feature_id>, got {trimmed:?}")))?;
         return evaluated
             .body_reference_key(crate::feature::FeatureId(id))
-            .or_else(|_| body_key_in_evaluated(evaluated, id as i64, field));
+            .map_err(|e| wire_err(field, format!("existing body for {trimmed:?} ({e})")));
     }
     if let Ok(idx) = trimmed.parse::<i64>() {
         return body_key_in_evaluated(evaluated, idx, field);
     }
     decode_wire_ref(trimmed, field)
+}
+
+/// Format a `WorkPlaneReference` as a canonical selector token accepted by `plane_ref`.
+pub(crate) fn format_plane_ref(r: &WorkPlaneReference) -> String {
+    match r {
+        WorkPlaneReference::Origin(WorkPlaneOrigin::XY) => WORK_REF_XY_PLANE.into(),
+        WorkPlaneReference::Origin(WorkPlaneOrigin::XZ) => WORK_REF_XZ_PLANE.into(),
+        WorkPlaneReference::Origin(WorkPlaneOrigin::YZ) => WORK_REF_YZ_PLANE.into(),
+        WorkPlaneReference::Feature(id) => format!("plane/{}", id.0),
+        WorkPlaneReference::Face(f) | WorkPlaneReference::GoPrismFace(f) => format!("{f:?}"),
+    }
+}
+
+/// Format a `WorkAxisReference` as a canonical selector token accepted by `axis_ref`.
+pub(crate) fn format_axis_ref(r: WorkAxisReference) -> String {
+    match r {
+        WorkAxisReference::OriginX => WORK_REF_X_AXIS.into(),
+        WorkAxisReference::OriginY => WORK_REF_Y_AXIS.into(),
+        WorkAxisReference::OriginZ => WORK_REF_Z_AXIS.into(),
+        WorkAxisReference::Feature(id) => format!("axis/{}", id.0),
+    }
+}
+
+/// Format a `WorkPointReference` as a canonical selector token accepted by `point_ref`.
+pub(crate) fn format_point_ref(r: WorkPointReference) -> String {
+    match r {
+        WorkPointReference::Origin => WORK_REF_CENTER.into(),
+        WorkPointReference::Feature(id) => format!("point/{}", id.0),
+    }
 }
 
 /// Extract a single selector string from a JSON string or 1-element string array.

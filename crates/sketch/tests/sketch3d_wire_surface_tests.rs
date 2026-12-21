@@ -190,22 +190,15 @@ fn sketch3d_silhouette_checks_all_face_refs_for_named_body() {
     let mut fx = fixture_with_sketch();
     let mut bodies = box_body();
     bodies.push(("SecondBody".into(), bodies[0].1.clone()));
-    let req = serde_json::to_vec(&json!({
-        "sketchIndex": 0, "kind": "silhouette", "faceRefs": ["face:0", "SecondBody"], "viewDir": [0.0, 0.0, 1.0]
-    }))
-    .expect("encode");
-    let reply = host_cmd(
-        &mut fx,
-        (&bodies, &[]),
-        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
-        &req,
-    )
-    .expect("silhouette with multi-ref body");
+    let body = json!({
+        "sketchIndex": 0, "kind": "silhouette",
+        "faceRefs": ["face:0", "SecondBody"], "viewDir": [0.0, 0.0, 1.0]
+    });
+    let req = serde_json::to_vec(&body).expect("encode");
+    let m = METHOD_SKETCH3_D_ADD_SURFACE_CURVE;
+    let reply = host_cmd(&mut fx, (&bodies, &[]), m, &req).expect("multi-ref");
     assert_eq!(reply["healthy"], true);
-    let names: Vec<&str> = fx.sketches.spatial_sketches()[0]
-        .silhouette_curves()
-        .iter()
-        .map(|c| c.body_name.as_str())
-        .collect();
+    let curves = fx.sketches.spatial_sketches()[0].silhouette_curves();
+    let names: Vec<&str> = curves.iter().map(|c| c.body_name.as_str()).collect();
     assert_eq!(names, vec!["BoxBody", "SecondBody"]);
 }

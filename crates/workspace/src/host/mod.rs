@@ -10,7 +10,7 @@ mod documents;
 mod params_assets;
 mod part_body;
 mod sketch;
-mod sketch3d;
+pub(crate) mod sketch3d;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
