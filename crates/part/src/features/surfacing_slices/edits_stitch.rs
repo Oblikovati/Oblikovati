@@ -28,7 +28,7 @@ pub(super) fn stitch_edit(
     };
     let mut recipe = s.recipe();
     let changed = apply_stitch_scalar(&mut recipe, req)?
-        | apply_stitch_args(doc, eval, &mut recipe, req.args.0.as_ref())?;
+        | apply_stitch_args(doc, eval, s, &mut recipe, req.args.0.as_ref())?;
     if !changed {
         let msg = "scalar or args (tolerance, maintainAsSurface, surfaces)";
         return Err(wire_err("stitch.edit", msg));
@@ -67,19 +67,21 @@ fn validate_stitch_args_obj(val: &Value) -> Result<&serde_json::Map<String, Valu
 fn apply_stitch_args(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    current: &StitchDefinition,
     recipe: &mut StitchRecipe,
     args: Option<&Value>,
 ) -> Result<bool, DomainError> {
     let Some(val) = args.filter(|v| !v.is_null()) else {
         return Ok(false);
     };
-    apply_stitch_args_obj(doc, eval, recipe, validate_stitch_args_obj(val)?)?;
+    apply_stitch_args_obj(doc, eval, current, recipe, validate_stitch_args_obj(val)?)?;
     Ok(true)
 }
 
 fn apply_stitch_args_obj(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    current: &StitchDefinition,
     recipe: &mut StitchRecipe,
     obj: &serde_json::Map<String, Value>,
 ) -> Result<(), DomainError> {
@@ -90,7 +92,7 @@ fn apply_stitch_args_obj(
         recipe.maintain_as_surface = parse_stitch_bool(f)?;
     }
     if let Some(raw) = obj.get("surfaces") {
-        recipe.surfaces = parse_stitch_surfaces(doc, eval, raw)?;
+        recipe.surfaces = parse_stitch_surfaces(doc, eval, current, raw)?;
     }
     Ok(())
 }
@@ -100,8 +102,22 @@ fn parse_stitch_bool(val: &Value) -> Result<bool, DomainError> {
         .ok_or_else(|| wire_err("stitch.maintainAsSurface", format!("boolean, got {val}")))
 }
 
+fn existing_stitch_surface(current: &StitchDefinition, raw: &str) -> Option<Vec<u8>> {
+    let id = raw
+        .trim()
+        .strip_prefix("body:")
+        .and_then(|s| s.parse::<u64>().ok())?;
+    current
+        .surface_sources()
+        .iter()
+        .zip(current.surfaces())
+        .find(|(src, _)| src.0 == id)
+        .map(|(_, key)| key.clone())
+}
+
 fn parse_stitch_surface_item(
     evaluated: &crate::eval::EvaluatedPart,
+    current: &StitchDefinition,
     item: &Value,
 ) -> Result<Vec<u8>, DomainError> {
     let msg = format!("string selector/key, got {item}");
@@ -109,11 +125,13 @@ fn parse_stitch_surface_item(
         .as_str()
         .ok_or_else(|| wire_err("stitch.surfaces", msg))?;
     resolve_body_selector(evaluated, s, "surfaces")
+        .or_else(|err| existing_stitch_surface(current, s).ok_or(err))
 }
 
 fn parse_stitch_surfaces(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    current: &StitchDefinition,
     raw: &Value,
 ) -> Result<Vec<Vec<u8>>, DomainError> {
     let msg = format!("array of selectors/keys, got {raw}");
@@ -122,7 +140,7 @@ fn parse_stitch_surfaces(
         .ok_or_else(|| wire_err("stitch.surfaces", msg))?;
     let evaluated = eval.evaluate(doc)?;
     arr.iter()
-        .map(|item| parse_stitch_surface_item(&evaluated, item))
+        .map(|item| parse_stitch_surface_item(&evaluated, current, item))
         .collect()
 }
 

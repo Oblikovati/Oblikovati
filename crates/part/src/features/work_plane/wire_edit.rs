@@ -13,8 +13,9 @@ use crate::{
         work_plane::WorkPlaneDistance,
     },
     features::wire_helpers::{
-        axis_ref, dto::json_selector_str, first_scalar_f64, json_str_list, plane_ref, point_ref,
-        wire_err,
+        axis_ref,
+        dto::{json_selector_str, reject_unsupported_choice},
+        first_scalar_f64, json_str_list, plane_ref, point_ref, wire_err,
     },
 };
 use oblikovati_api::wire::EditFeatureArgs;
@@ -31,6 +32,14 @@ pub(crate) fn edit_offset(
         let msg = format!("offset work plane, got {:?}", def.kind());
         return Err(wire_err("edit workPlane", msg));
     };
+    if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
+        reject_unsupported_choice(
+            args,
+            "edit workPlane",
+            "direction",
+            "distance or base_plane",
+        )?;
+    }
     let val = first_scalar_f64(req)?;
     let next_base = opt_plane_arg(req)?.unwrap_or_else(|| base.clone());
     Ok(PartFeatureDefinition::Offset {
@@ -71,6 +80,12 @@ fn apply_angle_args(
     next: &mut crate::feature::work_geometry::WorkPlaneLineAngle,
     v: &Value,
 ) -> Result<(), DomainError> {
+    reject_unsupported_choice(
+        v,
+        "edit workPlane",
+        "direction",
+        "angle, axis, or base_plane",
+    )?;
     if let Some(r) = json_selector_str(v, "axis")? {
         next.line = axis_ref(r)?;
     }
@@ -101,7 +116,12 @@ fn patch_parallel(
     d: &crate::feature::work_geometry::WorkPlaneThroughPoint,
     args: &Value,
 ) -> Result<crate::feature::work_geometry::WorkPlaneThroughPoint, DomainError> {
-    reject_unsupported_choice(args, "orientation", "refs/base_plane/point")?;
+    reject_unsupported_choice(
+        args,
+        "edit workPlane",
+        "orientation",
+        "refs/base_plane/point",
+    )?;
     let base_arg = json_selector_str(args, "base_plane")?;
     let pt_arg = json_selector_str(args, "point")?;
     if base_arg.is_none() && pt_arg.is_none() {
@@ -125,17 +145,22 @@ pub(crate) fn edit_three_points(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    if let Some(key) = ["refs", "points"]
+    let sel_key = ["refs", "points"]
         .into_iter()
-        .find(|k| args.get(*k).is_some())
-    {
-        return parse_three_points(&json_str_list(args, key)?);
+        .find(|k| args.get(*k).is_some());
+    let normal = args.get("normal").filter(|v| !v.is_null());
+    if sel_key.is_none() && normal.is_none() {
+        let msg = format!("refs or points array, got {args}");
+        return Err(wire_err("edit workPlane", msg));
     }
-    if let Some(normal) = args.get("normal").filter(|v| !v.is_null()) {
-        return flip_three_points(def, normal);
+    let mut next = match sel_key {
+        Some(key) => parse_three_points(&json_str_list(args, key)?)?,
+        None => def.clone(),
+    };
+    if let Some(raw) = normal {
+        next = flip_three_points(&next, raw)?;
     }
-    let msg = format!("refs or points array, got {args}");
-    Err(wire_err("edit workPlane", msg))
+    Ok(next)
 }
 
 fn flip_three_points(
@@ -191,7 +216,7 @@ fn patch_line_point(
     d: &WorkPlaneLinePoint,
     args: &Value,
 ) -> Result<WorkPlaneLinePoint, DomainError> {
-    reject_unsupported_choice(args, "normal", "refs/axis/point")?;
+    reject_unsupported_choice(args, "edit workPlane", "normal", "refs/axis/point")?;
     let axis_arg = json_selector_str(args, "axis")?;
     let pt_arg = json_selector_str(args, "point")?;
     if axis_arg.is_none() && pt_arg.is_none() {
@@ -215,17 +240,22 @@ pub(crate) fn edit_two_axes(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = edit_args_obj(req)?;
-    if let Some(key) = ["refs", "axes"]
+    let sel_key = ["refs", "axes"]
         .into_iter()
-        .find(|k| args.get(*k).is_some())
-    {
-        return parse_two_axes(&json_str_list(args, key)?);
+        .find(|k| args.get(*k).is_some());
+    let normal = args.get("normal").filter(|v| !v.is_null());
+    if sel_key.is_none() && normal.is_none() {
+        let msg = format!("refs or axes array, got {args}");
+        return Err(wire_err("edit workPlane", msg));
     }
-    if let Some(normal) = args.get("normal").filter(|v| !v.is_null()) {
-        return flip_two_axes(def, normal);
+    let mut next = match sel_key {
+        Some(key) => parse_two_axes(&json_str_list(args, key)?)?,
+        None => def.clone(),
+    };
+    if let Some(raw) = normal {
+        next = flip_two_axes(&next, raw)?;
     }
-    let msg = format!("refs or axes array, got {args}");
-    Err(wire_err("edit workPlane", msg))
+    Ok(next)
 }
 
 fn flip_two_axes(
@@ -241,14 +271,6 @@ fn flip_two_axes(
     }
     let msg = format!("Flip to invert plane normal, got {raw}");
     Err(wire_err("edit workPlane normal", msg))
-}
-
-fn reject_unsupported_choice(args: &Value, key: &str, expected: &str) -> Result<(), DomainError> {
-    let Some(val) = args.get(key).filter(|v| !v.is_null()) else {
-        return Ok(());
-    };
-    let msg = format!("{expected}; {key} {val} is not editable");
-    Err(wire_err("edit workPlane", msg))
 }
 
 fn edit_args_obj(req: &EditFeatureArgs) -> Result<&Value, DomainError> {

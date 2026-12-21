@@ -10,7 +10,7 @@ use crate::{
         sketch_prism::SketchPrismSelection,
         work_axis::WorkAxisReference,
         work_geometry::{DatumLength, WorkPointReference},
-        work_plane::WorkPlaneReference,
+        work_plane::{WorkPlaneFaceReference, WorkPlaneReference},
     },
     kernel::PrismResolutionPolicy,
 };
@@ -430,12 +430,26 @@ fn last_feature_id(doc: &PartDocument) -> u64 {
 }
 
 pub(crate) fn plane_ref(raw: &str) -> Result<WorkPlaneReference, DomainError> {
+    if let Some(hex) = raw.strip_prefix("face:") {
+        return parse_plane_face_ref(hex).map(WorkPlaneReference::Face);
+    }
+    if let Some(hex) = raw.strip_prefix("go-prism-face:") {
+        return parse_plane_face_ref(hex).map(WorkPlaneReference::GoPrismFace);
+    }
     match raw {
         WORK_REF_XY_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XY)),
         WORK_REF_XZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XZ)),
         WORK_REF_YZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::YZ)),
         other => parse_datum_id(other, "plane/").map(WorkPlaneReference::Feature),
     }
+}
+
+fn parse_plane_face_ref(hex: &str) -> Result<WorkPlaneFaceReference, DomainError> {
+    let bytes = decode_hex_bytes("face", hex)?;
+    WorkPlaneFaceReference::new(bytes).map_err(|e| {
+        let msg = format!("valid face reference key, got {hex:?} ({e})");
+        wire_err("plane face ref", msg)
+    })
 }
 
 pub(crate) fn axis_ref(raw: &str) -> Result<WorkAxisReference, DomainError> {

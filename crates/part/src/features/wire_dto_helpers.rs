@@ -93,13 +93,29 @@ pub(crate) fn resolve_body_selector(
 
 /// Format a `WorkPlaneReference` as a canonical selector token accepted by `plane_ref`.
 pub(crate) fn format_plane_ref(r: &WorkPlaneReference) -> String {
+    use crate::kernel::body_queries::hex_key;
     match r {
         WorkPlaneReference::Origin(WorkPlaneOrigin::XY) => WORK_REF_XY_PLANE.into(),
         WorkPlaneReference::Origin(WorkPlaneOrigin::XZ) => WORK_REF_XZ_PLANE.into(),
         WorkPlaneReference::Origin(WorkPlaneOrigin::YZ) => WORK_REF_YZ_PLANE.into(),
         WorkPlaneReference::Feature(id) => format!("plane/{}", id.0),
-        WorkPlaneReference::Face(f) | WorkPlaneReference::GoPrismFace(f) => format!("{f:?}"),
+        WorkPlaneReference::Face(f) => format!("face:{}", hex_key(f.key())),
+        WorkPlaneReference::GoPrismFace(f) => format!("go-prism-face:{}", hex_key(f.key())),
     }
+}
+
+/// Reject a non-null unsupported choice control in `args` with an explicit diagnostic.
+pub(crate) fn reject_unsupported_choice(
+    args: &Value,
+    subject: &str,
+    key: &str,
+    expected: &str,
+) -> Result<(), DomainError> {
+    let Some(val) = args.get(key).filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    let msg = format!("{expected}; {key} {val} is not editable");
+    Err(wire_err(subject, msg))
 }
 
 /// Format a `WorkAxisReference` as a canonical selector token accepted by `axis_ref`.

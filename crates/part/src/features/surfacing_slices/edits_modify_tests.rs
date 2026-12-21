@@ -313,3 +313,55 @@ fn trim_edit_rejects_unknown_args_even_with_scalars() {
         .to_string();
     assert!(err.contains("unknownKey"), "{err}");
 }
+
+#[test]
+fn hydrate_stitch_emits_body_id_tokens() {
+    use super::modify::STITCH_SPEC;
+    let doc = PartDocument::new(DocumentId::new(11).unwrap(), "StitchHydrate");
+    let def = sample_stitch_def();
+    let values = (STITCH_SPEC.hydrate_edit)(&def, doc.parameters());
+    assert_eq!(
+        values.get("surfaces"),
+        Some(&PanelValue::Selection(vec![
+            "body:1".into(),
+            "body:2".into()
+        ]))
+    );
+}
+
+#[test]
+fn stitch_edit_resolves_retired_input_body_ids_on_live_stitch() {
+    let mut doc = PartDocument::new(DocumentId::new(12).unwrap(), "StitchRetired");
+    let mut eval = PartEvaluationService::new();
+    let p1 = add_plane(&mut doc, &mut eval, "4 cm");
+    let p2 = add_plane(&mut doc, &mut eval, "4 cm");
+    let ev = eval.evaluate(&mut doc).unwrap();
+    let (k1, k2) = (
+        ev.body_reference_key(p1).unwrap(),
+        ev.body_reference_key(p2).unwrap(),
+    );
+    let recipe = StitchRecipe {
+        version: 1,
+        surfaces: vec![k1.clone(), k2.clone()],
+        maintain_as_surface: true,
+        maximum_tolerance_mm: 0.25,
+        show_edge_conditions: false,
+        show_near_tangent: false,
+    };
+    let stitch_def =
+        PartFeatureDefinition::Stitch(Box::new(StitchDefinition::from_recipe(recipe).unwrap()));
+    let stitch_id = doc.append_feature("Stitch 1", stitch_def.clone()).unwrap();
+    let after = eval.evaluate(&mut doc).unwrap();
+    assert!(after.body_reference_key(p1).is_err());
+    let req = edit_req(json!({
+        "surfaces": [format!("body:{}", p1.0), format!("body:{}", p2.0)],
+        "tolerance": "0.5 mm"
+    }));
+    let updated = stitch_edit(&mut doc, &mut eval, &stitch_def, &req).unwrap();
+    doc.replace_feature(stitch_id, updated.clone()).unwrap();
+    let PartFeatureDefinition::Stitch(s) = updated else {
+        panic!("expected Stitch");
+    };
+    assert_eq!(s.surfaces(), &[k1, k2]);
+    assert!((s.maximum_tolerance_mm() - 0.5).abs() < 1e-9);
+}
