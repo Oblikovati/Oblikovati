@@ -40,23 +40,10 @@ pub(super) fn load_from_path(path: &Path) -> Result<PromptPreferences, String> {
             path.display()
         )
     })?;
-    validate_stored_prompts(path, loaded)
-}
-
-fn validate_stored_prompts(
-    path: &Path,
-    prefs: PromptPreferences,
-) -> Result<PromptPreferences, String> {
-    for kind in ApplicationPrompt::ALL {
-        let freq = prefs.frequency(kind);
-        if !freq.durable() {
-            return Err(format!(
-                "options file '{}' prompt {kind:?} has value {freq:?}: expected a durable frequency (always_show, once_per_operation, or suppress_permanently)",
-                path.display()
-            ));
-        }
-    }
-    Ok(prefs)
+    loaded
+        .validate_stored()
+        .map_err(|err| format!("options file '{}': {err}", path.display()))?;
+    Ok(loaded)
 }
 
 /// Save durable prompt frequencies into `<config_dir>/options.yaml` while preserving other groups.

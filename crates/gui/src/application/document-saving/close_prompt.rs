@@ -11,6 +11,15 @@ mod accessibility;
 const SAVE_CHANGES: &str = "Save changes";
 const EXIT_ENVIRONMENT: &str = "Exit environment";
 const FREQUENCY_LIST_WIDTH: f32 = 280.;
+
+fn frequency_label(frequency: PromptFrequency) -> &'static str {
+    match frequency {
+        PromptFrequency::AlwaysShow => "Always show this message",
+        PromptFrequency::OncePerOperation => "Show once per operation",
+        PromptFrequency::SuppressForSession => "Suppress for this session",
+        PromptFrequency::SuppressPermanently => "Suppress permanently",
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CloseAnswer {
     Save,
@@ -58,7 +67,6 @@ pub(crate) struct ClosePrompt {
     accessible_focus: Option<crate::GuiClosePromptChoice>,
     leaving: Vec<u64>,
     leaving_for_save: bool,
-    shown_exit_once: bool,
     /// Closes held until the sketch has finished; the next frame routes them again.
     continuing: Vec<u64>,
     opening_save: bool,
@@ -191,8 +199,6 @@ impl ClosePrompt {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) -> CloseOutcome {
-        self.shown_exit_once &= state.authoring == GuiAuthoringContext::Sketch
-            && state.prompts.exit_environment == PromptFrequency::OncePerOperation;
         let mut outcome = CloseOutcome::default();
         let resumed = self.take_continuing(state);
         let mut kept = Vec::with_capacity(actions.len());
@@ -230,19 +236,11 @@ impl ClosePrompt {
                 answer(state, id, CloseAnswer::Save, outcome);
             }
             CloseRoute::AskSaveChanges => self.ask(id),
-            CloseRoute::LeaveSketch => self.route_leave_sketch(state, id, outcome),
+            CloseRoute::LeaveSketch if state.prompts.exit_environment.suppressed() => {
+                self.leave_sketch([id], outcome);
+            }
+            CloseRoute::LeaveSketch => self.ask_to_leave(id),
         }
-    }
-    fn route_leave_sketch(&mut self, state: &GuiCommandState, id: u64, outcome: &mut CloseOutcome) {
-        let freq = state.prompts.exit_environment;
-        let skip = freq.suppressed()
-            || (freq == PromptFrequency::OncePerOperation && self.shown_exit_once);
-        if skip {
-            self.leave_sketch([id], outcome);
-            return;
-        }
-        self.shown_exit_once |= freq == PromptFrequency::OncePerOperation;
-        self.ask_to_leave(id);
     }
     fn ask(&mut self, id: u64) {
         if !self.asking.contains(&id) {
@@ -418,11 +416,11 @@ fn frequency_list(
     let current = state.prompts.frequency(prompt);
     // Wide enough for the longest choice: a clipped choice cannot be read or matched.
     ui.set_next_item_width(FREQUENCY_LIST_WIDTH);
-    let Some(_list) = ui.begin_combo("##prompt-frequency", current.label()) else {
+    let Some(_list) = ui.begin_combo("##prompt-frequency", frequency_label(current)) else {
         return;
     };
     for frequency in PromptFrequency::ALL {
-        if ui.selectable(frequency.label()) && frequency != current {
+        if ui.selectable(frequency_label(frequency)) && frequency != current {
             outcome
                 .actions
                 .push(GuiShellAction::SetPromptFrequency { prompt, frequency });

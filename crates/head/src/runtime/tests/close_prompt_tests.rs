@@ -189,14 +189,14 @@ fn verify_hermetic_child_runtime() {
     );
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     assert!(rt.frame.prompt_prefs_path.is_none());
-    assert_eq!(rt.shell().prompt_preferences().save_changes, DF::AlwaysShow);
+    assert_eq!(rt.frame.prompt_preferences.save_changes, DF::AlwaysShow);
     let action = GuiShellAction::SetPromptFrequency {
         prompt: DK::OverConstrainedSketch,
         frequency: DF::SuppressPermanently,
     };
     rt.handle_shell_action(&action);
     assert_eq!(
-        rt.shell().prompt_preferences().over_constrained_sketch,
+        rt.frame.prompt_preferences.over_constrained_sketch,
         DF::SuppressPermanently
     );
 }
@@ -212,7 +212,7 @@ fn failed_prompt_persistence_keeps_in_memory_frequency_unchanged() {
         frequency: DF::SuppressPermanently,
     };
     rt.handle_shell_action(&action);
-    assert_eq!(rt.shell().prompt_preferences().save_changes, DF::AlwaysShow);
+    assert_eq!(rt.frame.prompt_preferences.save_changes, DF::AlwaysShow);
     assert!(
         rt.status_message()
             .contains(&dir.path().display().to_string()),
@@ -246,8 +246,8 @@ fn explicit_prompt_prefs_path_loads_and_preserves_durable_choices_across_session
     drop(rt);
     let reloaded = runtime_with_prefs(Some(path)).unwrap();
     let freq = reloaded
-        .shell()
-        .prompt_preferences()
+        .frame
+        .prompt_preferences
         .duplicate_sketch_constraint;
     assert_eq!(freq, DF::SuppressPermanently);
 }

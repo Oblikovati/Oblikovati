@@ -209,8 +209,15 @@ pub(super) fn call_host_raw<F: DocumentFiles, Req: serde::Serialize>(
     req: &Req,
 ) -> Result<Vec<u8>, String> {
     let bytes = serde_json::to_vec(req).map_err(|e| e.to_string())?;
+    let probe = rt.begin_constraint_wire_probe(method, &bytes);
     let host = WorkspaceHost::new(&mut rt.workspace, &mut rt.guids, &rt.version);
-    host.call(method, &bytes).map_err(|e| e.0)
+    let res = host.call(method, &bytes).map_err(|e| e.0);
+    match &res {
+        Ok(_) => rt.finish_constraint_wire_probe(probe),
+        Err(err) if probe.is_some() => rt.maybe_open_constraint_dialog_for_error(err),
+        Err(_) => {}
+    }
+    res
 }
 
 /// Panel length field in cm; bare numbers use `units`' preferred length unit (mm by default).

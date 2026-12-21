@@ -39,9 +39,7 @@ mod ids_tests;
 mod ui_scale_tests;
 
 pub use allocation::{RecipeIdAllocator, RecipeIdError};
-pub use application_prompts::{
-    ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
-};
+pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 pub use attachment::{
     AttachmentContents, AttachmentError, AttachmentStatus, DocumentAttachments,
     ExternalAttachmentFiles, FileAttachment, ResolvedAttachmentSource,
@@ -97,7 +95,7 @@ pub use property::{
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
-pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};
+pub use ui_scale::UiScaleOptions;
 pub use units::{
     AngleFormat, DisplayOptions, UnitError, UnitsOfMeasure, angle_ticks, category_name,
     convert_value, format_fixed_decimal, format_fraction, format_with_unit, numeric_prefix_len,

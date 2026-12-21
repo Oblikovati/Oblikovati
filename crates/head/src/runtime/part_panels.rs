@@ -28,7 +28,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_part_panel(&mut self, kind: PartPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
-        self.clear_active_sketch_for_part_feature();
         let spec = self.resolve_part_panel_spec(kind, mode);
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);
@@ -70,10 +69,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn commit_part_panel(&mut self, keep_open: bool) -> Result<String, String> {
         if self.workspace.repl().active_tool().is_some() {
-            return self
+            let msg = self
                 .workspace
                 .commit_active_tool(keep_open)
-                .map_err(|e| e.to_string());
+                .map_err(|e| e.to_string())?;
+            self.clear_active_sketch_for_part_feature();
+            return Ok(msg);
         }
         let Some(kind) = self.part_panel.active_panel() else {
             return Err(

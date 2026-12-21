@@ -127,7 +127,6 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,
     pub(crate) active_panels: ActiveDomainPanels,
-    pub(crate) prompts: oblikovati_foundation::PromptPreferences,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

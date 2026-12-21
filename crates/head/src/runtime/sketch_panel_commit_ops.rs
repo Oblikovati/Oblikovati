@@ -24,9 +24,8 @@ pub(super) fn try_commit_modify<F: DocumentFiles>(
         }
         SketchPanelKind::Offset => commit_offset(rt, sk, r).map(|()| true),
         SketchPanelKind::Mirror => commit_mirror(rt, sk).map(|()| true),
-        SketchPanelKind::Move | SketchPanelKind::Stretch => {
-            commit_delta_transform(rt, sk, "move", r).map(|()| true)
-        }
+        SketchPanelKind::Move => commit_sketch_move_panel(rt, sk, r).map(|()| true),
+        SketchPanelKind::Stretch => commit_delta_transform(rt, sk, "move", r).map(|()| true),
         SketchPanelKind::Copy => commit_delta_transform(rt, sk, "copy", r).map(|()| true),
         SketchPanelKind::Rotate => commit_rotate(rt, sk, picks, r).map(|()| true),
         SketchPanelKind::Scale => commit_scale(rt, sk, picks, r).map(|()| true),
@@ -164,6 +163,24 @@ fn seed_mirror_axis<F: DocumentFiles>(rt: &mut DesktopRuntime<F>, sk: i64) -> Re
     serde_json::from_slice::<AddSketchEntityResult>(&raw)
         .map(|r| r.entity_id)
         .map_err(|e| e.to_string())
+}
+
+fn commit_sketch_move_panel<F: DocumentFiles>(
+    rt: &mut DesktopRuntime<F>,
+    sk: i64,
+    r: &PanelReader<'_>,
+) -> Result<(), String> {
+    let delta_pref = [
+        r.preferred_length_val("dx", 1.0)?,
+        r.preferred_length_val("dy", 0.0)?,
+    ];
+    if rt
+        .execute_sketch_move_plan_and_commit(sk, delta_pref, true)
+        .is_ok()
+    {
+        return Ok(());
+    }
+    commit_delta_transform(rt, sk, "move", r)
 }
 
 fn commit_delta_transform<F: DocumentFiles>(

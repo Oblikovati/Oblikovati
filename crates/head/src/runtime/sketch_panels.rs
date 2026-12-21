@@ -42,6 +42,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch_panels.activate(kind);
         if kind == SketchPanelKind::Move {
             self.begin_sketch_move_geometry_selection();
+        } else if kind == SketchPanelKind::DimensionProperties {
+            self.reset_constraint_once_prompts();
         }
         self.status_message = kind.viewport_prompt().to_owned();
         self.frame.scene_dirty = true;
@@ -119,7 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let action = self.sketch_panels.record_pick(point_cm)?;
         let _ = self.shell.sketch_panels_mut().record_pick(point_cm);
         if self.sketch_panels.active_panel() == Some(SketchPanelKind::Move) {
-            self.note_sketch_move_pick();
+            self.note_sketch_move_pick(point_cm);
         }
         self.status_message = format!("Picked ({:.2}, {:.2}) cm", point_cm[0], point_cm[1]);
         self.frame.scene_dirty = true;

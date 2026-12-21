@@ -13,7 +13,7 @@ mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
 mod shell_views;
-mod sketch;
+pub(crate) mod sketch;
 pub(crate) mod sketch3d;
 mod sketch_brep_projection;
 mod sketch_dimensions;

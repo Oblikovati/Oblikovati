@@ -69,7 +69,10 @@ impl UiScaleOptions {
     /// assert_eq!(UiScaleOptions::default().font(), 1.0);
     /// ```
     pub fn font(self) -> f32 {
-        self.font.unwrap_or(1.)
+        match self.font {
+            Some(scale) if scale.is_finite() => scale.clamp(0.5, 2.),
+            _ => 1.,
+        }
     }
 
     /// Read an explicit text multiplier, or `None` when automatic text sizing is active.
@@ -80,7 +83,10 @@ impl UiScaleOptions {
     /// assert_eq!(UiScaleOptions::default().saved_font(), None);
     /// ```
     pub fn saved_font(self) -> Option<f32> {
-        self.font
+        match self.font {
+            Some(scale) if scale.is_finite() => Some(scale.clamp(0.5, 2.)),
+            _ => None,
+        }
     }
 
     /// Restore automatic text sizing and retain the icon preference.
@@ -93,7 +99,10 @@ impl UiScaleOptions {
     /// assert_eq!(scale.icon(), 2.0);
     /// ```
     pub fn with_automatic_font(self) -> Self {
-        Self { font: None, ..self }
+        Self {
+            font: None,
+            icon: self.icon,
+        }
     }
 
     /// Read vector-icon size independently of text size.
@@ -104,14 +113,10 @@ impl UiScaleOptions {
     /// assert_eq!(UiScaleOptions::default().icon(), 1.0);
     /// ```
     pub fn icon(self) -> f32 {
-        self.icon
+        if self.icon.is_finite() {
+            self.icon.clamp(0.5, 2.5)
+        } else {
+            1.
+        }
     }
-}
-
-/// An injected application preference owner publishes values only after successful storage.
-pub trait UiScalePreferenceAccess {
-    /// Read validated scale factors; example: `preferences.ui_scale().font()`.
-    fn ui_scale(&self) -> UiScaleOptions;
-    /// Persist an edit independently of document history; example: `preferences.set_ui_scale(options)?`.
-    fn set_ui_scale(&mut self, options: UiScaleOptions) -> Result<(), String>;
 }

@@ -460,25 +460,7 @@ fn a_suppressed_exit_prompt_finishes_the_sketch_at_once() {
 fn every_frequency_has_its_own_label() {
     let labels: std::collections::BTreeSet<&str> = PromptFrequency::ALL
         .into_iter()
-        .map(PromptFrequency::label)
+        .map(frequency_label)
         .collect();
     assert_eq!(labels.len(), PromptFrequency::ALL.len());
-}
-#[test]
-fn leave_sketch_honors_once_per_operation_and_resets_after_sketch() {
-    let mut s = state(&[EDITED_NEW(1)]);
-    s.authoring = GuiAuthoringContext::Sketch;
-    s.prompts.exit_environment = PromptFrequency::OncePerOperation;
-    let mut p = ClosePrompt::default();
-    let first = p.intercept(&s, &mut vec![close(1, false)]);
-    assert!(first.actions.is_empty() && p.leaving == [1]);
-    p.leaving.clear();
-    let second = p.intercept(&s, &mut vec![close(1, false)]);
-    assert_eq!(second.actions, [GuiShellAction::FinishSketch]);
-    s.authoring = GuiAuthoringContext::Part;
-    p.continuing.clear();
-    let _ = p.intercept(&s, &mut Vec::new());
-    s.authoring = GuiAuthoringContext::Sketch;
-    let third = p.intercept(&s, &mut vec![close(1, false)]);
-    assert!(third.actions.is_empty() && p.leaving == [1]);
 }

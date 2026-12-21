@@ -417,7 +417,7 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     ));
     assert!(rt.start_command("Edit.Undo").is_ok());
     assert!(rt.start_command("Edit.Redo").is_ok());
-    assert!(rt.start_command("File.Save").is_err());
+    assert!(rt.start_command("File.Save").is_ok());
     assert!(rt.start_command("Cancel").is_ok());
     assert!(rt.start_command("Unknown.Nonexistent").is_err());
 

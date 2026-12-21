@@ -212,16 +212,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.prepare_sketch3d_repl_line(line) {
             return CommandLineResult::default();
         }
+        let prev_cmd = self
+            .workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.command_id().to_owned());
         let res = self.workspace.submit_command_line(line);
         if self.promote_active_sketch3d_tool(&res.error) {
             return res;
         }
-        if !res.error.is_empty() {
-            self.status_message = res.error.clone();
-            self.maybe_open_constraint_dialog_for_error(&res.error);
-        } else if !res.prompt.is_empty() {
-            self.status_message = res.prompt.clone();
-        }
+        self.handle_repl_submit_outcome(line, prev_cmd.as_deref(), &res);
         self.sync_panel_after_repl(&res.error);
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
@@ -386,6 +386,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.commit_owned_declarative_panel(keep_open) {
             return;
         }
+        let is_sketch_tool = self
+            .workspace
+            .repl()
+            .active_tool()
+            .is_some_and(|t| super::prompt_modals::is_sketch_command_id(t.command_id()));
         let result = if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none()
         {
             self.commit_part_panel(keep_open)
@@ -395,7 +400,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .map_err(|err| err.to_string())
         };
         match result {
-            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
+            Ok(msg) => {
+                if !is_sketch_tool {
+                    self.clear_active_sketch_for_part_feature();
+                }
+                self.on_panel_commit_ok(msg, keep_open);
+            }
             Err(err) => self.on_panel_commit_err(err),
         }
     }
@@ -446,7 +456,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {
         self.status_message = msg;
-        self.clear_active_sketch_for_part_feature();
+        if self.part_panel.is_active() {
+            self.clear_active_sketch_for_part_feature();
+        }
         if keep_open {
             if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
                 self.shell.update_property_panel(spec);

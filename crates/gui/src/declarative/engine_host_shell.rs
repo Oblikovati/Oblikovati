@@ -14,9 +14,7 @@ use oblikovati_api::{
     wire::DocumentInfo,
 };
 use oblikovati_command_core::PropertyPanelSpec;
-use oblikovati_foundation::{
-    ApplicationPrompt, PromptFrequency, PromptPreferences, UiScaleOptions,
-};
+use oblikovati_foundation::{PromptPreferences, UiScaleOptions};
 
 impl EngineDeclarativeDocks {
     pub(super) fn sync_shell_panel_events(&mut self, panel_events: &[PropertyPanelEvent]) {
@@ -168,72 +166,6 @@ impl GuiFrameEngine {
         &mut self.declarative.shell_panels
     }
 
-    /// Persist a prompt-frequency choice so subsequent frames keep it instead of resetting.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
-    /// # use oblikovati_gui::GuiFrameEngine;
-    /// let mut engine = GuiFrameEngine::new().unwrap();
-    /// engine.set_prompt_frequency(
-    ///     ApplicationPrompt::SaveChanges,
-    ///     PromptFrequency::OncePerOperation,
-    /// );
-    /// assert_eq!(
-    ///     engine.prompt_preferences().save_changes,
-    ///     PromptFrequency::OncePerOperation,
-    /// );
-    /// ```
-    pub fn set_prompt_frequency(&mut self, prompt: ApplicationPrompt, frequency: PromptFrequency) {
-        self.declarative.prompts = self.declarative.prompts.with(prompt, frequency);
-    }
-
-    /// Replace the persisted prompt-frequency preferences applied to each GUI frame.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_foundation::PromptPreferences;
-    /// # use oblikovati_gui::GuiFrameEngine;
-    /// let mut engine = GuiFrameEngine::new().unwrap();
-    /// engine.set_prompt_preferences(PromptPreferences::default());
-    /// ```
-    pub fn set_prompt_preferences(&mut self, prompts: PromptPreferences) {
-        self.declarative.prompts = prompts;
-    }
-
-    /// Return the persisted prompt-frequency preferences applied to each GUI frame.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_foundation::PromptFrequency;
-    /// # use oblikovati_gui::GuiFrameEngine;
-    /// let engine = GuiFrameEngine::new().unwrap();
-    /// assert_eq!(
-    ///     engine.prompt_preferences().save_changes,
-    ///     PromptFrequency::AlwaysShow,
-    /// );
-    /// ```
-    pub fn prompt_preferences(&self) -> PromptPreferences {
-        self.declarative.prompts
-    }
-
-    /// Return the human-readable frequency label for a guarded-close prompt title.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_gui::GuiFrameEngine;
-    /// let engine = GuiFrameEngine::new().unwrap();
-    /// assert_eq!(engine.close_prompt_frequency_label("Save changes"), "Always show this message");
-    /// ```
-    pub fn close_prompt_frequency_label(&self, prompt_title: &str) -> &'static str {
-        let prompt = if prompt_title == "Exit environment" {
-            ApplicationPrompt::ExitEnvironment
-        } else {
-            ApplicationPrompt::SaveChanges
-        };
-        self.declarative.prompts.frequency(prompt).label()
-    }
-
     /// Compile one canonical `GuiFrameEngine` frame with a caller-built [`GuiCommandState`].
     ///
     /// # Example
@@ -299,13 +231,12 @@ impl GuiFrameEngine {
         document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
         sketch_active: bool,
     ) -> GuiCommandState {
-        let prompts = self.declarative.prompts;
         build_workspace_commands_with_prompts(
             active_document,
             open_documents,
             document_storage,
             sketch_active,
-            prompts,
+            PromptPreferences::default(),
         )
     }
 }

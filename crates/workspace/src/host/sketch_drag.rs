@@ -420,6 +420,10 @@ fn collect_entity_points(
         out.push(circle.center);
         return Ok(());
     }
+    if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
+        out.extend([arc.center, arc.start, arc.end]);
+        return Ok(());
+    }
     Err(sketch_err(format!("owned sketch entity {id:?}")))
 }
 

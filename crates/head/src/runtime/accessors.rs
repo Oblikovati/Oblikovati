@@ -268,7 +268,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             )
         };
         if let Some(prompt) = &self.frame.close_prompt {
-            let freq = self.shell.close_prompt_frequency_label(prompt.title);
+            let kind = if prompt.title == "Exit environment" {
+                oblikovati_foundation::ApplicationPrompt::ExitEnvironment
+            } else {
+                oblikovati_foundation::ApplicationPrompt::SaveChanges
+            };
+            let freq = self.frame.prompt_preferences.frequency(kind).label();
             append_close_prompt_text_nodes(&mut nodes, prompt, freq);
         }
         nodes
@@ -333,6 +338,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.answer_close_prompt(oblikovati_gui::GuiClosePromptChoice::Cancel);
     /// ```
     pub fn answer_close_prompt(&mut self, choice: oblikovati_gui::GuiClosePromptChoice) {
+        let is_exit = self
+            .frame
+            .close_prompt
+            .as_ref()
+            .is_some_and(|p| p.title == "Exit environment");
+        if is_exit && choice == oblikovati_gui::GuiClosePromptChoice::ContinueSketch {
+            self.consume_once_prompt(oblikovati_foundation::ApplicationPrompt::ExitEnvironment);
+        }
         self.shell.answer_close_prompt(choice);
     }
 

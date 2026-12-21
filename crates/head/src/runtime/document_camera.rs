@@ -7,7 +7,7 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::{ApplicationPrompt, DocumentId};
 use oblikovati_gui::GuiShellAction;
-use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
+use oblikovati_workspace::{DocumentFiles, OpenDocument, WorkspaceDisplaySnapshot};
 use std::path::{Path, PathBuf};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -22,12 +22,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///     .unwrap()
     ///     .with_prompt_prefs_path(None)
     ///     .unwrap();
-    /// assert!(rt.shell().prompt_preferences().save_changes.durable());
+    /// assert!(rt.close_prompt().is_none());
     /// ```
     pub fn with_prompt_prefs_path(mut self, path: Option<PathBuf>) -> Result<Self, String> {
         if let Some(ref persist_path) = path {
             let loaded = super::prompt_preferences::load_from_path(persist_path)?;
-            self.shell.set_prompt_preferences(loaded);
+            self.frame.prompt_preferences = loaded;
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)
@@ -48,7 +48,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
-        self.current_scene = scene_upload::build_viewport_scene(snapshot);
+        let base_scene = scene_upload::build_viewport_scene(snapshot);
+        self.current_scene = self.clip_scene_for_active_section(base_scene);
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.frame.scene_dirty = true;
@@ -85,23 +86,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = "Save: no active document".into();
             return;
         };
-        if self.guard_sketch_before_save(doc_id) {
-            return;
+        if let Err(err) = self.save_or_prompt_save_as(doc_id) {
+            self.status_message = err;
         }
-        match self
+    }
+
+    pub(super) fn save_or_prompt_save_as(&mut self, doc_id: DocumentId) -> Result<(), String> {
+        if self.guard_sketch_before_save(doc_id) {
+            return Ok(());
+        }
+        let has_path = self
+            .workspace
+            .documents()
+            .get(&doc_id)
+            .and_then(OpenDocument::path)
+            .is_some();
+        if !has_path {
+            self.shell.request_save_path(doc_id.raw())?;
+            self.status_message = "Save As required for unsaved document".into();
+            return Ok(());
+        }
+        let _ = self
             .workspace
             .save_document(doc_id, &self.version, &mut self.guids)
-        {
-            Ok(_) => self.status_message = "Saved document".into(),
-            Err(err) => self.status_message = err.to_string(),
-        }
+            .map_err(|err| err.to_string())?;
+        self.status_message = "Saved document".into();
+        Ok(())
     }
 
     pub(super) fn guard_sketch_before_save(&mut self, doc_id: DocumentId) -> bool {
         if !self.is_sketch_authoring_active(Some(doc_id)) {
             return false;
         }
-        if self.should_suppress_prompt(ApplicationPrompt::ExitEnvironment) {
+        if self.is_prompt_suppressed(ApplicationPrompt::ExitEnvironment) {
             self.finish_active_sketch_shell_action();
             return false;
         }

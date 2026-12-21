@@ -49,7 +49,6 @@ impl EngineDeclarativeDocks {
             last_committed_shell_spec: None,
             last_cancelled_shell_panel: None,
             active_panels: ActiveDomainPanels::default(),
-            prompts: oblikovati_foundation::PromptPreferences::default(),
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }

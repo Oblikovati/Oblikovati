@@ -189,6 +189,13 @@ fn commit_part_tool(
             values,
         );
     }
+    if let Some(wire_kind) =
+        crate::workspace_sketch_commit::sketch_constraint_wire_kind(tool.command_id())
+    {
+        return crate::workspace_sketch_commit::commit_sketch_constraint_repl_tool(
+            state, doc_id, wire_kind, values,
+        );
+    }
     commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
 }
 

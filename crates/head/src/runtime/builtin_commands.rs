@@ -56,7 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command_id {
             "Edit.Undo" => self.builtin_undo(active),
             "Edit.Redo" => self.builtin_redo(active),
-            "File.Save" => self.builtin_save(active),
+            "File.Save" => self.save_or_prompt_save_as(active).map(|()| true),
             _ => Ok(false),
         }
     }
@@ -75,17 +75,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.workspace.redo(active).map_err(|e| e.to_string())?;
         let _ = self.sync_display_from_workspace()?;
         self.status_message = "Redid edit".into();
-        Ok(true)
-    }
-
-    fn builtin_save(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        if self.guard_sketch_before_save(active) {
-            return Ok(true);
-        }
-        self.workspace
-            .save_document(active, &self.version, &mut self.guids)
-            .map_err(|e| e.to_string())?;
-        self.status_message = "Saved document".into();
         Ok(true)
     }
 }

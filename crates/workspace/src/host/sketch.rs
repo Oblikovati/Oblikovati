@@ -34,7 +34,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_COMMIT_MOVE,
 ];
 
-pub(super) fn try_dispatch(
+pub(crate) fn try_dispatch(
     ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],

@@ -26,12 +26,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut commands =
             self.shell
                 .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
+        commands.prompts = self.effective_frame_prompts();
         let scale = self.workspace.preferences().ui_scale.factor() as f32;
         commands.set_ui_scale_factor(scale);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.sketch_move = self.frame.sketch_move;
         commands
+    }
+
+    fn effective_frame_prompts(&self) -> oblikovati_foundation::PromptPreferences {
+        use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
+        let mut prompts = self.frame.prompt_preferences;
+        if prompts.exit_environment == PromptFrequency::OncePerOperation
+            && self
+                .frame
+                .shown_once_prompts
+                .contains(&ApplicationPrompt::ExitEnvironment)
+        {
+            prompts.exit_environment = PromptFrequency::SuppressForSession;
+        }
+        prompts
     }
 
     pub(super) fn is_sketch_authoring_active(&self, active_id: Option<DocumentId>) -> bool {

@@ -174,7 +174,7 @@ impl PromptPreferences {
             let frequency = self.frequency(prompt);
             if !frequency.durable() {
                 return Err(format!(
-                    "stored prompt frequency {frequency:?}: expected a choice that outlives the session"
+                    "stored prompt {prompt:?} has value {frequency:?}: expected a durable frequency (always_show, once_per_operation, or suppress_permanently)"
                 ));
             }
         }
@@ -212,12 +212,4 @@ const fn strip_session_only(frequency: PromptFrequency) -> PromptFrequency {
         PromptFrequency::SuppressForSession => PromptFrequency::AlwaysShow,
         other => other,
     }
-}
-
-/// An injected preference owner publishes values only after successful storage.
-pub trait PromptPreferenceAccess {
-    /// Read stored frequencies; example: `store.prompt_preferences().save_changes`.
-    fn prompt_preferences(&self) -> PromptPreferences;
-    /// Persist stored frequencies; example: `store.set_prompt_preferences(prompts)?`.
-    fn set_prompt_preferences(&mut self, prompts: PromptPreferences) -> Result<(), String>;
 }

@@ -43,6 +43,7 @@ mod shell_panels;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
+mod sketch_move_modals;
 mod sketch_panel_commit;
 mod sketch_panel_commit_adv;
 mod sketch_panel_commit_ops;
@@ -121,13 +122,18 @@ struct RuntimeFrameState {
     close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     sketch3d_selector_explicit: bool,
     prompt_prefs_path: Option<std::path::PathBuf>,
+    prompt_preferences: oblikovati_foundation::PromptPreferences,
     active_sketch_doc: Option<DocumentId>,
     shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     last_constraint_command: Option<String>,
     applied_sketch_constraints: std::collections::BTreeSet<(DocumentId, i64, String, Vec<u64>)>,
     section_view: oblikovati_gui::GuiSectionViewState,
+    section_planes: [section_view_modals::SectionPlaneDraft; 2],
     constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
+    sketch_move_picked: Vec<u64>,
+    sketch_move_base: Option<[f64; 2]>,
+    sketch_move_approved_geom: bool,
 }
 
 impl RuntimeFrameState {
