@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for declarative prompt preferences and workspace authoring-context projection (#4307).
 
-use super::engine_host_shell::build_workspace_commands;
+use super::engine_host_shell::build_workspace_commands_with_prompts;
 use super::{
     DeclarativePromptFrequency as F, DeclarativePromptKind as K, DeclarativePromptPreferences,
 };
-use crate::GuiAuthoringContext;
+use crate::{GuiAuthoringContext, GuiShellAction};
 use oblikovati_api::types::{DOCUMENT_DRAWING, DOCUMENT_PART};
 use std::collections::BTreeMap;
 
@@ -59,22 +59,51 @@ fn for_persistence_strips_session_suppression_across_all_six_variants() {
     assert_eq!(persisted.remove_sketch_constraints_on_move, F::AlwaysShow);
 }
 
+fn commands_for(
+    id: u64,
+    kind: oblikovati_api::types::DocumentType,
+    sketch: bool,
+) -> crate::GuiCommandState {
+    let prefs = DeclarativePromptPreferences::default();
+    let docs = Vec::new();
+    let storage = BTreeMap::new();
+    build_workspace_commands_with_prompts(Some((id, kind)), docs, storage, sketch, prefs)
+}
+
 #[test]
 fn build_workspace_commands_sets_sketch_part_and_other_authoring_contexts() {
-    let sketch =
-        build_workspace_commands(Some((1, DOCUMENT_PART)), Vec::new(), BTreeMap::new(), true);
-    assert_eq!(sketch.document, Some(1));
-    assert_eq!(sketch.authoring, GuiAuthoringContext::Sketch);
-    let part =
-        build_workspace_commands(Some((2, DOCUMENT_PART)), Vec::new(), BTreeMap::new(), false);
-    assert_eq!(part.document, Some(2));
-    assert_eq!(part.authoring, GuiAuthoringContext::Part);
-    let drawing = build_workspace_commands(
-        Some((3, DOCUMENT_DRAWING)),
-        Vec::new(),
-        BTreeMap::new(),
-        false,
-    );
-    assert_eq!(drawing.document, Some(3));
-    assert_eq!(drawing.authoring, GuiAuthoringContext::OtherDocument);
+    let sk = commands_for(1, DOCUMENT_PART, true);
+    let pt = commands_for(2, DOCUMENT_PART, false);
+    let dr = commands_for(3, DOCUMENT_DRAWING, false);
+    assert_eq!(sk.authoring, GuiAuthoringContext::Sketch);
+    assert_eq!(pt.authoring, GuiAuthoringContext::Part);
+    assert_eq!(dr.authoring, GuiAuthoringContext::OtherDocument);
+    assert!(dr.drawing_documents.contains_key(&3));
+}
+
+#[test]
+fn build_workspace_commands_projects_declarative_prompts_onto_command_state() {
+    let prefs = DeclarativePromptPreferences::default()
+        .with(K::SaveChanges, F::OncePerOperation)
+        .with(K::ExitEnvironment, F::SuppressPermanently);
+    let cmd =
+        build_workspace_commands_with_prompts(None, Vec::new(), BTreeMap::new(), false, prefs);
+    assert!(!cmd.prompts.save_changes.suppressed());
+    assert!(cmd.prompts.exit_environment.suppressed());
+}
+
+#[test]
+fn shell_action_declarative_prompt_roundtrip_covers_all_six_variants() {
+    let cases = [
+        (K::SaveChanges, F::AlwaysShow),
+        (K::ExitEnvironment, F::OncePerOperation),
+        (K::ExistingSectionView, F::SuppressForSession),
+        (K::DuplicateSketchConstraint, F::SuppressPermanently),
+        (K::OverConstrainedSketch, F::OncePerOperation),
+        (K::RemoveSketchConstraintsOnMove, F::SuppressPermanently),
+    ];
+    for (kind, freq) in cases {
+        let action = GuiShellAction::set_declarative_prompt_frequency(kind, freq);
+        assert_eq!(action.declarative_prompt_frequency(), Some((kind, freq)));
+    }
 }

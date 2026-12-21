@@ -127,17 +127,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.exit_requested());
     /// ```
     pub fn exit_requested(&self) -> bool {
-        self.frame.exit_requested
-    }
-
-    /// Mark the runtime for clean shutdown on the next loop iteration.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.request_exit();
-    /// ```
-    pub fn request_exit(&mut self) {
-        self.frame.exit_requested = true;
+        if self.frame.exit_requested {
+            return true;
+        }
+        false
     }
 
     /// Return whether automatic startup software-update checks are enabled.
@@ -187,7 +180,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_scene_dirty();
     /// ```
     pub fn take_scene_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.frame.scene_dirty)
+        let dirty = self.frame.scene_dirty;
+        if dirty {
+            self.frame.scene_dirty = false;
+        }
+        dirty
     }
 
     /// Return `true` when a pending workspace camera update has not yet been uploaded to the GPU.

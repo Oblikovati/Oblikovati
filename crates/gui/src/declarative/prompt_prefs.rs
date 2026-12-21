@@ -18,6 +18,7 @@ pub enum DeclarativePromptKind {
 
 /// Frequency policy controlling how often a guarded application prompt appears.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DeclarativePromptFrequency {
     #[default]
     AlwaysShow,

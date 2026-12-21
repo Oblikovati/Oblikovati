@@ -8,8 +8,7 @@ use super::{
     DeclarativePromptPreferences, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
     PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SoftwareUpdateSnapshot,
-    SurfacingPanelKind, assembly_panels::AssemblyPanelKind,
-    engine_host_shell::build_workspace_commands, sketch3d_panels::Sketch3DPanelKind,
+    SurfacingPanelKind, assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -466,7 +465,7 @@ impl GuiFrameEngine {
     ) -> Result<GuiFrameOutput, String> {
         let sketch_active = self.declarative.sketch_panels.active_panel().is_some()
             || self.declarative.active_panels.sketch3d.is_some();
-        let commands = build_workspace_commands(
+        let commands = self.build_workspace_commands(
             active_document,
             open_documents,
             document_storage,

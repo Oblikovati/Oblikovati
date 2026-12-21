@@ -1,56 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for guarded application close, save-changes modal UI, and AccessKit prompt nodes.
+//! Unit tests for guarded application close, prompt modals, persistence, and sketch context.
 
 use super::{DesktopRuntime, author_extruded_part, call_wire, lock_gui_runtime};
-use oblikovati_api::wire::{METHOD_DOCUMENTS_CREATE, SaveDocumentAsArgs};
+use oblikovati_api::wire::{
+    CloseDocumentArgs, METHOD_DOCUMENTS_CREATE, METHOD_SKETCH_CREATE, SaveDocumentAsArgs,
+};
 use oblikovati_gui::{
     DeclarativePromptFrequency as DF, DeclarativePromptKind as DK, DeclarativePromptPreferences,
-    GuiAuthoringContext, GuiClosePromptChoice, GuiCommandState, GuiShellAction,
+    GuiAuthoringContext, GuiClosePromptChoice, GuiConstraintDialogKind, GuiSectionViewAction,
+    GuiSectionViewMode, GuiShellAction, GuiSketchMoveAction, GuiSketchMoveStage,
 };
-use oblikovati_model::application_prompts::{ApplicationPrompt as AP, PromptFrequency as PF};
 use oblikovati_viewport::ViewportEvent;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 use std::path::PathBuf;
-
-const PROMPT_PROJECTION_CASES: [(DK, AP, DF, PF); 6] = [
-    (
-        DK::SaveChanges,
-        AP::SaveChanges,
-        DF::OncePerOperation,
-        PF::OncePerOperation,
-    ),
-    (
-        DK::ExitEnvironment,
-        AP::ExitEnvironment,
-        DF::SuppressPermanently,
-        PF::SuppressPermanently,
-    ),
-    (
-        DK::ExistingSectionView,
-        AP::ExistingSectionView,
-        DF::SuppressForSession,
-        PF::SuppressForSession,
-    ),
-    (
-        DK::DuplicateSketchConstraint,
-        AP::DuplicateSketchConstraint,
-        DF::OncePerOperation,
-        PF::OncePerOperation,
-    ),
-    (
-        DK::OverConstrainedSketch,
-        AP::OverConstrainedSketch,
-        DF::SuppressPermanently,
-        PF::SuppressPermanently,
-    ),
-    (
-        DK::RemoveSketchConstraintsOnMove,
-        AP::RemoveSketchConstraintsOnMove,
-        DF::SuppressForSession,
-        PF::SuppressForSession,
-    ),
-];
 
 fn runtime_with_prefs(
     path: Option<PathBuf>,
@@ -59,10 +22,6 @@ fn runtime_with_prefs(
     let rt = DesktopRuntime::new(files, "0.170.0")?;
     let rt = rt.with_prompt_prefs_path(path)?;
     Ok(rt)
-}
-
-fn step(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
 #[test]
@@ -76,7 +35,7 @@ fn untouched_new_document_is_not_dirty_and_exits_without_modal_prompt() {
     );
     assert!(!rt.has_unsaved_documents());
     rt.push_viewport_event(ViewportEvent::CloseRequested);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.exit_requested());
     assert!(rt.close_prompt().is_none());
 }
@@ -87,7 +46,7 @@ fn dirty_close_opens_save_changes_modal_in_accesskit_and_cancel_keeps_doc_open()
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     author_extruded_part(&mut rt, "UnsavedPart", "10 mm");
     rt.push_viewport_event(ViewportEvent::CloseRequested);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     let prompt = rt.close_prompt().expect("save-changes modal prompt open");
     assert_eq!(prompt.title, "Save changes");
     assert!(prompt.message.contains("UnsavedPart"));
@@ -98,7 +57,7 @@ fn dirty_close_opens_save_changes_modal_in_accesskit_and_cancel_keeps_doc_open()
         .any(|(_, n)| n.role() == accesskit::Role::Dialog && n.label() == Some("Save changes"));
     assert!(has_dialog);
     rt.answer_close_prompt(GuiClosePromptChoice::Cancel);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(!rt.exit_requested() && rt.close_prompt().is_none());
     assert_eq!(rt.workspace().documents().len(), 1);
 }
@@ -109,11 +68,11 @@ fn close_prompt_discard_closes_dirty_document_and_exits() {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     author_extruded_part(&mut rt, "DiscardPart", "10 mm");
     rt.push_viewport_event(ViewportEvent::CloseRequested);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.close_prompt().is_some());
     rt.answer_close_prompt(GuiClosePromptChoice::Discard);
-    step(&mut rt);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.workspace().documents().is_empty());
     assert!(rt.exit_requested());
 }
@@ -131,11 +90,11 @@ fn close_prompt_save_persists_path_backed_dirty_document_and_exits() {
     rt.handle_shell_action(&GuiShellAction::FinishSketch);
     assert!(rt.has_unsaved_documents());
     rt.push_viewport_event(ViewportEvent::CloseRequested);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.close_prompt().is_some());
     rt.answer_close_prompt(GuiClosePromptChoice::Save);
-    step(&mut rt);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.workspace().documents().is_empty());
     assert!(rt.exit_requested());
 }
@@ -147,7 +106,7 @@ fn gui_shell_exit_action_on_dirty_doc_opens_prompt_with_accesskit_text_and_frequ
     author_extruded_part(&mut rt, "ShellExitPart", "10 mm");
     rt.handle_shell_action(&GuiShellAction::Exit);
     assert!(!rt.exit_requested());
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.close_prompt().is_some());
     let tree = rt.accessibility_tree([1280, 720]);
     let labels: Vec<&str> = tree.nodes.iter().filter_map(|(_, n)| n.label()).collect();
@@ -157,17 +116,15 @@ fn gui_shell_exit_action_on_dirty_doc_opens_prompt_with_accesskit_text_and_frequ
 
 #[test]
 fn set_prompt_frequency_persists_across_frames_and_updates_accesskit_label() {
-    use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     author_extruded_part(&mut rt, "FreqPart", "10 mm");
-    rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
-        prompt: ApplicationPrompt::SaveChanges,
-        frequency: PromptFrequency::OncePerOperation,
-    });
+    let action =
+        GuiShellAction::set_declarative_prompt_frequency(DK::SaveChanges, DF::OncePerOperation);
+    rt.handle_shell_action(&action);
     rt.handle_shell_action(&GuiShellAction::Exit);
-    step(&mut rt);
-    step(&mut rt);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     let tree = rt.accessibility_tree([1280, 720]);
     let labels: Vec<&str> = tree.nodes.iter().filter_map(|(_, n)| n.label()).collect();
     assert!(labels.contains(&"Show once per operation"));
@@ -176,75 +133,87 @@ fn set_prompt_frequency_persists_across_frames_and_updates_accesskit_label() {
 #[test]
 fn prompt_preferences_persist_permanent_suppression_but_not_session_suppression() {
     use super::super::prompt_preferences::{load_from_path, save_to_path};
-    use oblikovati_gui::{
-        DeclarativePromptFrequency as F, DeclarativePromptKind as K, DeclarativePromptPreferences,
-    };
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("options.yaml");
     let prefs = DeclarativePromptPreferences::default()
-        .with(K::SaveChanges, F::SuppressPermanently)
-        .with(K::ExitEnvironment, F::SuppressForSession);
+        .with(DK::SaveChanges, DF::SuppressPermanently)
+        .with(DK::ExitEnvironment, DF::SuppressForSession);
     save_to_path(&path, prefs).expect("save prompt preferences");
     let reloaded = load_from_path(&path).expect("reload prompt preferences");
-    assert_eq!(reloaded.save_changes, F::SuppressPermanently);
-    assert_eq!(reloaded.exit_environment, F::AlwaysShow);
-}
-
-#[test]
-fn map_prompt_kind_covers_all_six_application_prompt_variants() {
-    use super::super::prompt_preferences::map_prompt_kind;
-    use oblikovati_gui::DeclarativePromptKind as K;
-    use oblikovati_model::application_prompts::ApplicationPrompt as P;
-    let pairs = [
-        (P::SaveChanges, K::SaveChanges),
-        (P::ExitEnvironment, K::ExitEnvironment),
-        (P::ExistingSectionView, K::ExistingSectionView),
-        (P::DuplicateSketchConstraint, K::DuplicateSketchConstraint),
-        (P::OverConstrainedSketch, K::OverConstrainedSketch),
-        (
-            P::RemoveSketchConstraintsOnMove,
-            K::RemoveSketchConstraintsOnMove,
-        ),
-    ];
-    for (legacy, expected) in pairs {
-        assert_eq!(map_prompt_kind(legacy), expected);
-    }
+    assert_eq!(reloaded.save_changes, DF::SuppressPermanently);
+    assert_eq!(reloaded.exit_environment, DF::AlwaysShow);
 }
 
 #[test]
 fn suppress_for_session_does_not_clobber_persisted_permanent_preference() {
     use super::super::prompt_preferences::{load_from_path, persist_prompt_update};
-    use oblikovati_gui::{DeclarativePromptFrequency as F, DeclarativePromptKind as K};
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("options.yaml");
-    persist_prompt_update(&path, K::SaveChanges, F::SuppressPermanently).unwrap();
-    persist_prompt_update(&path, K::SaveChanges, F::SuppressForSession).unwrap();
-    persist_prompt_update(&path, K::ExistingSectionView, F::OncePerOperation).unwrap();
+    persist_prompt_update(&path, DK::SaveChanges, DF::SuppressPermanently).unwrap();
+    persist_prompt_update(&path, DK::SaveChanges, DF::SuppressForSession).unwrap();
+    persist_prompt_update(&path, DK::ExistingSectionView, DF::OncePerOperation).unwrap();
     let reloaded = load_from_path(&path).expect("reload prompt preferences");
-    assert_eq!(reloaded.save_changes, F::SuppressPermanently);
-    assert_eq!(reloaded.existing_section_view, F::OncePerOperation);
+    assert_eq!(reloaded.save_changes, DF::SuppressPermanently);
+    assert_eq!(reloaded.existing_section_view, DF::OncePerOperation);
 }
 
 #[test]
 fn memory_runtime_is_hermetic_and_does_not_perform_ambient_disk_io() {
-    let _guard = lock_gui_runtime();
+    if std::env::var_os("OBK_TEST_HERMETIC_CHILD").is_some() {
+        verify_hermetic_child_runtime();
+        return;
+    }
     let dir = tempfile::tempdir().expect("tempdir");
     let canary = dir.path().join("options.yaml");
-    std::fs::write(&canary, "prompts:\n  save_changes: suppress_permanently\n").unwrap();
+    let corrupt = "prompts: [not: valid: yaml\n";
+    std::fs::write(&canary, corrupt).unwrap();
+    let test_name = "runtime::tests::close_prompt_tests::memory_runtime_is_hermetic_and_does_not_perform_ambient_disk_io";
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test_name, "--nocapture"])
+        .env("OBK_CONFIG_DIR", dir.path())
+        .env("OBK_TEST_HERMETIC_CHILD", "1")
+        .status()
+        .expect("spawn hermetic child");
+    assert!(status.success(), "hermetic child failed: {status}");
+    assert_eq!(std::fs::read_to_string(&canary).unwrap(), corrupt);
+}
+
+fn verify_hermetic_child_runtime() {
+    let resolved = super::super::prompt_preferences::resolve_native_persist_path().unwrap();
+    assert!(
+        resolved.ends_with("options.yaml"),
+        "got {}",
+        resolved.display()
+    );
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     assert!(rt.frame.prompt_prefs_path.is_none());
     assert_eq!(rt.shell().prompt_preferences().save_changes, DF::AlwaysShow);
-    rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
-        prompt: AP::OverConstrainedSketch,
-        frequency: PF::SuppressPermanently,
-    });
-    let prefs = rt.shell().prompt_preferences();
-    assert_eq!(prefs.over_constrained_sketch, DF::SuppressPermanently);
-    drop(rt);
-    let loaded = runtime_with_prefs(Some(canary)).unwrap();
+    let action = GuiShellAction::set_declarative_prompt_frequency(
+        DK::OverConstrainedSketch,
+        DF::SuppressPermanently,
+    );
+    rt.handle_shell_action(&action);
     assert_eq!(
-        loaded.shell().prompt_preferences().save_changes,
+        rt.shell().prompt_preferences().over_constrained_sketch,
         DF::SuppressPermanently
+    );
+}
+
+#[test]
+fn failed_prompt_persistence_keeps_in_memory_frequency_unchanged() {
+    let _guard = lock_gui_runtime();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut rt = runtime_with_prefs(None).unwrap();
+    rt.frame.prompt_prefs_path = Some(dir.path().to_path_buf());
+    let action =
+        GuiShellAction::set_declarative_prompt_frequency(DK::SaveChanges, DF::SuppressPermanently);
+    rt.handle_shell_action(&action);
+    assert_eq!(rt.shell().prompt_preferences().save_changes, DF::AlwaysShow);
+    assert!(
+        rt.status_message()
+            .contains(&dir.path().display().to_string()),
+        "{}",
+        rt.status_message()
     );
 }
 
@@ -267,11 +236,12 @@ fn explicit_prompt_prefs_path_loads_and_preserves_durable_choices_across_session
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("options.yaml");
     let mut rt = runtime_with_prefs(Some(path.clone())).unwrap();
-    for frequency in [PF::SuppressPermanently, PF::SuppressForSession] {
-        rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
-            prompt: AP::DuplicateSketchConstraint,
+    for frequency in [DF::SuppressPermanently, DF::SuppressForSession] {
+        let action = GuiShellAction::set_declarative_prompt_frequency(
+            DK::DuplicateSketchConstraint,
             frequency,
-        });
+        );
+        rt.handle_shell_action(&action);
     }
     drop(rt);
     let reloaded = runtime_with_prefs(Some(path)).unwrap();
@@ -314,35 +284,87 @@ fn options_yaml_preserves_other_application_option_groups() {
 }
 
 #[test]
-fn apply_declarative_prompts_projects_all_six_variants_onto_gui_command_state() {
-    use super::super::prompt_preferences::apply_declarative_prompts;
-    let mut prefs = DeclarativePromptPreferences::default();
-    for (dk, _, df, _) in PROMPT_PROJECTION_CASES {
-        prefs = prefs.with(dk, df);
-    }
-    let mut commands = GuiCommandState::default();
-    apply_declarative_prompts(&mut commands, prefs);
-    for (_, ap, _, pf) in PROMPT_PROJECTION_CASES {
-        assert_eq!(commands.prompts.frequency(ap), pf);
-    }
+fn section_view_and_ui_scale_are_projected_into_desktop_frame_commands() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_prefs(None).unwrap();
+    let _ = call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "M"}),
+    );
+    assert!(rt.build_frame_commands().ui_scale.is_some());
+    let req = |m| GuiShellAction::SectionView(GuiSectionViewAction::RequestMode(m));
+    rt.handle_shell_action(&req(GuiSectionViewMode::Half));
+    rt.handle_shell_action(&req(GuiSectionViewMode::Quarter));
+    let mode = rt.build_frame_commands().section_view.existing_prompt_mode;
+    assert_eq!(mode, Some(GuiSectionViewMode::Quarter));
+    rt.handle_shell_action(&GuiShellAction::SectionView(
+        GuiSectionViewAction::PromptCancel,
+    ));
+    assert_eq!(
+        rt.build_frame_commands().section_view.existing_prompt_mode,
+        None
+    );
 }
 
 #[test]
-fn active_sketch_sets_sketch_authoring_context_and_finishes_back_to_part() {
-    use oblikovati_command_core::ToolLaunchMode;
-    use oblikovati_gui::SketchPanelKind;
+fn constraint_and_sketch_move_prompt_modals_are_reachable_in_desktop_runtime() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_prefs(None).unwrap();
-    let create = json!({"type": "part", "name": "SkPart"});
+    rt.open_constraint_dialog(GuiConstraintDialogKind::AlreadyExists);
+    assert!(rt.build_frame_commands().constraint_dialog.is_some());
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    rt.open_constraint_dialog(GuiConstraintDialogKind::OverConstrained);
+    assert!(rt.build_frame_commands().constraint_dialog.is_some());
+    rt.request_sketch_move_constraint_removal();
+    let mv = rt.build_frame_commands().sketch_move.expect("move prompt");
+    assert_eq!(mv.stage, GuiSketchMoveStage::ConfirmConstraintRemoval);
+    let ok = GuiShellAction::SketchMove(GuiSketchMoveAction::RespondConstraintRemoval(true));
+    rt.handle_shell_action(&ok);
+    assert_eq!(
+        rt.build_frame_commands().sketch_move.unwrap().stage,
+        GuiSketchMoveStage::Target
+    );
+}
+
+#[test]
+fn save_during_active_wire_sketch_opens_exit_environment_prompt() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_prefs(None).unwrap();
+    let create = json!({"type": "part", "name": "Sk"});
     let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, create);
-    let ctx = |rt: &DesktopRuntime<MemoryDocumentFiles>| rt.build_frame_commands().authoring;
-    assert_eq!(ctx(&rt), GuiAuthoringContext::Part);
-    let _ = rt.start_sketch_on_plane("XY").unwrap();
-    assert_eq!(ctx(&rt), GuiAuthoringContext::Sketch);
-    rt.handle_shell_action(&GuiShellAction::FinishSketch);
-    assert_eq!(ctx(&rt), GuiAuthoringContext::Part);
-    rt.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
-    assert_eq!(ctx(&rt), GuiAuthoringContext::Sketch);
-    let _ = rt.cancel_sketch_panel();
-    assert_eq!(ctx(&rt), GuiAuthoringContext::Part);
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    assert_eq!(
+        rt.build_frame_commands().authoring,
+        GuiAuthoringContext::Sketch
+    );
+    rt.handle_shell_action(&GuiShellAction::Save);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert_eq!(rt.close_prompt().map(|p| p.title), Some("Exit environment"));
+    rt.answer_close_prompt(GuiClosePromptChoice::Cancel);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert!(rt.close_prompt().is_none());
+}
+
+#[test]
+fn active_sketch_clears_on_panel_cancel_and_document_close() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_prefs(None).unwrap();
+    let create = json!({"type": "part", "name": "Sk2"});
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, create);
+    let doc_id = rt.workspace().active_document_id().unwrap().raw();
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    rt.escape_active_interaction();
+    assert_eq!(
+        rt.build_frame_commands().authoring,
+        GuiAuthoringContext::Part
+    );
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let close = CloseDocumentArgs {
+        id: doc_id,
+        force: true,
+    };
+    rt.handle_shell_action(&GuiShellAction::CloseDocument(close));
+    assert!(rt.frame.active_sketch_doc.is_none());
 }

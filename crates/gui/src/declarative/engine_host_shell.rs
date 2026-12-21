@@ -11,7 +11,7 @@ use crate::{
     GuiInputEvent,
 };
 use oblikovati_api::{
-    types::{DOCUMENT_PART, DocumentType},
+    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
     wire::DocumentInfo,
 };
 use oblikovati_command_core::PropertyPanelSpec;
@@ -282,19 +282,48 @@ impl GuiFrameEngine {
         };
         self.frame_with_context(&request, Some(ctx))
     }
+    /// Build the canonical [`GuiCommandState`] for workspace documents and declarative prompt state.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use std::collections::BTreeMap;
+    /// # use oblikovati_api::types::DOCUMENT_PART;
+    /// # use oblikovati_gui::{GuiAuthoringContext, GuiFrameEngine};
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// let cmd = engine.build_workspace_commands(Some((1, DOCUMENT_PART)), Vec::new(), BTreeMap::new(), false);
+    /// assert_eq!(cmd.authoring, GuiAuthoringContext::Part);
+    /// ```
+    pub fn build_workspace_commands(
+        &self,
+        active_document: Option<(u64, DocumentType)>,
+        open_documents: Vec<DocumentInfo>,
+        document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
+        sketch_active: bool,
+    ) -> GuiCommandState {
+        let prompts = self.declarative.prompts;
+        build_workspace_commands_with_prompts(
+            active_document,
+            open_documents,
+            document_storage,
+            sketch_active,
+            prompts,
+        )
+    }
 }
 
-pub(super) fn build_workspace_commands(
+pub(super) fn build_workspace_commands_with_prompts(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
     document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
     sketch_active: bool,
+    prompts: DeclarativePromptPreferences,
 ) -> GuiCommandState {
     let mut commands = GuiCommandState {
         documents: open_documents,
         document_storage,
         ..GuiCommandState::default()
     };
+    commands.apply_declarative_prompts(prompts);
     if let Some((doc_id, doc_type)) = active_document {
         populate_active_document_commands(&mut commands, doc_id, doc_type, sketch_active);
     }
@@ -316,6 +345,9 @@ fn populate_active_document_commands(
     } else {
         GuiAuthoringContext::OtherDocument
     };
+    if doc_type == DOCUMENT_DRAWING {
+        commands.ensure_drawing_document(doc_id);
+    }
 }
 
 pub(super) fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

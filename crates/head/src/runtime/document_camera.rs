@@ -6,8 +6,12 @@ use oblikovati_api::wire::{
     ActivateDocumentArgs, CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs,
 };
 use oblikovati_foundation::DocumentId;
-use oblikovati_gui::GuiShellAction;
-use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
+use oblikovati_gui::{
+    DeclarativePromptFrequency, DeclarativePromptKind, GuiConstraintDialogKind,
+    GuiConstraintDialogState, GuiSectionViewAction, GuiShellAction, GuiSketchMoveAction,
+    GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
+};
+use oblikovati_workspace::{DocumentFiles, UiScale, WorkspaceDisplaySnapshot};
 use std::path::{Path, PathBuf};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -62,17 +66,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_document_shell_action(&mut self, action: &GuiShellAction) -> bool {
+        if self.try_prompt_modal_shell_action(action) {
+            return true;
+        }
         match action {
             GuiShellAction::OpenDocument(req) => self.open_document_shell_action(req),
             GuiShellAction::Save => self.save_active_document_shell_action(),
             GuiShellAction::SaveDocumentAs(req) => self.save_document_as_shell_action(req),
             GuiShellAction::ActivateDocument(req) => self.activate_document_shell_action(req),
             GuiShellAction::CloseDocument(req) => self.close_document_shell_action(req),
-            GuiShellAction::SetPromptFrequency { prompt, frequency } => {
-                self.apply_prompt_frequency_action(*prompt, *frequency);
-            }
+            GuiShellAction::EditSketch { document, .. } => self.edit_sketch_shell_action(*document),
             GuiShellAction::FinishSketch => self.finish_active_sketch_shell_action(),
             GuiShellAction::Exit => self.handle_close_requested(),
+            _ => return false,
+        }
+        true
+    }
+
+    fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
+        if let Some((kind, frequency)) = action.declarative_prompt_frequency() {
+            self.apply_prompt_frequency_action(kind, frequency);
+            return true;
+        }
+        if let Some(factor) = action.ui_scale_factor() {
+            self.apply_ui_scale_shell_action(factor);
+            return true;
+        }
+        match action {
+            GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
+            GuiShellAction::DismissConstraintDialog => self.frame.constraint_dialog = None,
+            GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
             _ => return false,
         }
         true
@@ -83,6 +106,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = "Save: no active document".into();
             return;
         };
+        if self.guard_sketch_before_save(doc_id) {
+            return;
+        }
         match self
             .workspace
             .save_document(doc_id, &self.version, &mut self.guids)
@@ -90,6 +116,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Ok(_) => self.status_message = "Saved document".into(),
             Err(err) => self.status_message = err.to_string(),
         }
+    }
+
+    fn guard_sketch_before_save(&mut self, doc_id: DocumentId) -> bool {
+        if !self.is_sketch_authoring_active(Some(doc_id)) {
+            return false;
+        }
+        if is_prompt_suppressed(self.shell.prompt_preferences().exit_environment) {
+            self.finish_active_sketch_shell_action();
+            return false;
+        }
+        self.shell.request_save_exit_environment(doc_id.raw());
+        true
     }
 
     fn activate_document_shell_action(&mut self, req: &ActivateDocumentArgs) {
@@ -112,6 +150,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(err) = self.workspace.close_document(doc_id, req.force) {
             self.status_message = err.to_string();
             return;
+        }
+        if self.frame.active_sketch_doc == Some(doc_id) {
+            self.frame.active_sketch_doc = None;
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
@@ -152,8 +193,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    fn edit_sketch_shell_action(&mut self, document: u64) {
+        let Ok(doc_id) = DocumentId::new(document) else {
+            return;
+        };
+        if !self.workspace.documents().contains_key(&doc_id) {
+            return;
+        }
+        self.frame.active_sketch_doc = Some(doc_id);
+        self.status_message = "Editing sketch".into();
+    }
+
     fn finish_active_sketch_shell_action(&mut self) {
         self.frame.active_sketch_doc = None;
+        self.frame.sketch_move = None;
         drop(self.sketch_panels.cancel());
         self.shell.close_sketch_panel();
         self.status_message = "Finished sketch".into();
@@ -161,18 +214,151 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_prompt_frequency_action(
         &mut self,
-        prompt: oblikovati_model::application_prompts::ApplicationPrompt,
-        frequency: oblikovati_model::application_prompts::PromptFrequency,
+        kind: DeclarativePromptKind,
+        frequency: DeclarativePromptFrequency,
     ) {
-        let kind = super::prompt_preferences::map_prompt_kind(prompt);
-        let mapped = super::prompt_preferences::map_prompt_frequency(frequency);
-        self.shell.set_prompt_frequency(kind, mapped);
-        let Some(path) = self.frame.prompt_prefs_path.as_deref() else {
+        if let Some(path) = self.frame.prompt_prefs_path.as_deref()
+            && let Err(err) =
+                super::prompt_preferences::persist_prompt_update(path, kind, frequency)
+        {
+            self.status_message = err;
+            return;
+        }
+        self.shell.set_prompt_frequency(kind, frequency);
+    }
+
+    fn apply_ui_scale_shell_action(&mut self, factor: f32) {
+        match UiScale::new(f64::from(factor)) {
+            Ok(scale) => self.workspace.preferences_mut().ui_scale = scale,
+            Err(err) => self.status_message = err,
+        }
+    }
+
+    fn apply_section_view_shell_action(&mut self, action: &GuiSectionViewAction) {
+        match action {
+            GuiSectionViewAction::RequestMode(mode) => self.request_section_view_mode(*mode),
+            GuiSectionViewAction::Delete => {
+                self.frame.section_view.active_section = None;
+                self.frame.section_view.existing_prompt_mode = None;
+            }
+            GuiSectionViewAction::PromptEditExisting
+            | GuiSectionViewAction::PromptCancel
+            | GuiSectionViewAction::Cancel => {
+                self.frame.section_view.existing_prompt_mode = None;
+            }
+            GuiSectionViewAction::PromptReplaceExisting => self.replace_existing_section_view(),
+            _ => {}
+        }
+    }
+
+    fn replace_existing_section_view(&mut self) {
+        let Some(mode) = self.frame.section_view.existing_prompt_mode.take() else {
             return;
         };
-        if let Err(err) = super::prompt_preferences::persist_prompt_update(path, kind, mapped) {
-            self.status_message = err;
+        self.frame.section_view.active_section = Some(mode);
+    }
+
+    fn request_section_view_mode(&mut self, mode: oblikovati_gui::GuiSectionViewMode) {
+        let suppressed =
+            is_prompt_suppressed(self.shell.prompt_preferences().existing_section_view);
+        if self.frame.section_view.active_section.is_some() && !suppressed {
+            self.frame.section_view.existing_prompt_mode = Some(mode);
+            return;
         }
+        self.frame.section_view.active_section = Some(mode);
+        self.frame.section_view.existing_prompt_mode = None;
+    }
+
+    /// Open a sketch constraint notice modal unless its corresponding prompt is suppressed.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_gui::GuiConstraintDialogKind;
+    /// use oblikovati_head::runtime::DesktopRuntime;
+    /// use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.open_constraint_dialog(GuiConstraintDialogKind::AlreadyExists);
+    /// ```
+    pub fn open_constraint_dialog(&mut self, kind: GuiConstraintDialogKind) {
+        let prefs = self.shell.prompt_preferences();
+        let suppressed = match kind {
+            GuiConstraintDialogKind::AlreadyExists => {
+                is_prompt_suppressed(prefs.duplicate_sketch_constraint)
+            }
+            GuiConstraintDialogKind::OverConstrained => {
+                is_prompt_suppressed(prefs.over_constrained_sketch)
+            }
+            GuiConstraintDialogKind::FixedOrReference | GuiConstraintDialogKind::FailedToCreate => {
+                false
+            }
+        };
+        if !suppressed {
+            self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });
+        }
+    }
+
+    /// Request the sketch Move constraint-removal confirmation modal unless suppressed.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_head::runtime::DesktopRuntime;
+    /// use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.request_sketch_move_constraint_removal();
+    /// ```
+    pub fn request_sketch_move_constraint_removal(&mut self) {
+        let suppressed = is_prompt_suppressed(
+            self.shell
+                .prompt_preferences()
+                .remove_sketch_constraints_on_move,
+        );
+        let stage = if suppressed {
+            GuiSketchMoveStage::Target
+        } else {
+            GuiSketchMoveStage::ConfirmConstraintRemoval
+        };
+        self.frame.sketch_move = Some(GuiSketchMoveStatus {
+            stage,
+            selection_count: 1,
+            optimize_single: true,
+            copy: false,
+            dim_policy: GuiSketchMoveDimPolicy::Prompt,
+            geom_policy: GuiSketchMoveGeomPolicy::Prompt,
+        });
+    }
+
+    fn apply_sketch_move_shell_action(&mut self, action: GuiSketchMoveAction) {
+        match action {
+            GuiSketchMoveAction::Done | GuiSketchMoveAction::CancelRejection => {
+                self.frame.sketch_move = None;
+            }
+            GuiSketchMoveAction::RespondConstraintRemoval(confirm)
+            | GuiSketchMoveAction::RespondDimRelax(confirm) => {
+                self.advance_sketch_move_stage(confirm);
+            }
+            _ => {}
+        }
+    }
+
+    fn advance_sketch_move_stage(&mut self, confirm: bool) {
+        let Some(status) = self.frame.sketch_move.as_mut() else {
+            return;
+        };
+        status.stage = if confirm {
+            GuiSketchMoveStage::Target
+        } else {
+            GuiSketchMoveStage::Geometry
+        };
+    }
+}
+
+fn is_prompt_suppressed(frequency: DeclarativePromptFrequency) -> bool {
+    match frequency {
+        DeclarativePromptFrequency::AlwaysShow | DeclarativePromptFrequency::OncePerOperation => {
+            false
+        }
+        DeclarativePromptFrequency::SuppressForSession
+        | DeclarativePromptFrequency::SuppressPermanently => true,
     }
 }
 

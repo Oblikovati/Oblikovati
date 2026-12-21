@@ -9,7 +9,7 @@ use oblikovati_api::{
     wire::DocumentInfo,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
-use oblikovati_gui::{GuiAuthoringContext, GuiCommandState, GuiDocumentStorage};
+use oblikovati_gui::{GuiCommandState, GuiDocumentStorage};
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeMap;
 
@@ -22,20 +22,15 @@ type GuiDocumentsSnapshot = (
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn build_frame_commands(&self) -> GuiCommandState {
         let (active_doc, open_docs, doc_storage) = self.active_gui_documents();
-        let mut commands = GuiCommandState {
-            documents: open_docs,
-            document_storage: doc_storage,
-            ..GuiCommandState::default()
-        };
-        super::prompt_preferences::apply_declarative_prompts(
-            &mut commands,
-            self.shell.prompt_preferences(),
-        );
-        if let Some((doc_id, doc_type)) = active_doc {
-            let sketch_active =
-                self.is_sketch_authoring_active(self.workspace.active_document_id());
-            populate_active_document(&mut commands, doc_id, doc_type, sketch_active);
-        }
+        let sketch_active = self.is_sketch_authoring_active(self.workspace.active_document_id());
+        let mut commands =
+            self.shell
+                .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
+        let scale = self.workspace.preferences().ui_scale.factor() as f32;
+        commands.set_ui_scale_factor(scale);
+        commands.section_view = self.frame.section_view.clone();
+        commands.constraint_dialog = self.frame.constraint_dialog;
+        commands.sketch_move = self.frame.sketch_move;
         commands
     }
 
@@ -65,29 +60,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             open_docs,
             collect_gui_doc_storage(&self.workspace),
         )
-    }
-}
-
-fn populate_active_document(
-    commands: &mut GuiCommandState,
-    doc_id: u64,
-    doc_type: DocumentType,
-    sketch_active: bool,
-) {
-    commands.document = Some(doc_id);
-    commands.document_type = Some(doc_type);
-    commands.authoring = if sketch_active {
-        GuiAuthoringContext::Sketch
-    } else if doc_type == DOCUMENT_PART {
-        GuiAuthoringContext::Part
-    } else {
-        GuiAuthoringContext::OtherDocument
-    };
-    if doc_type == DOCUMENT_DRAWING {
-        commands.drawing_documents.insert(
-            doc_id,
-            oblikovati_model::drawing::DrawingDocument::default(),
-        );
     }
 }
 

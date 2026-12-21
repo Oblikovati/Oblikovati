@@ -249,6 +249,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
+        self.frame.active_sketch_doc = None;
         if self.dismiss_active_domain_panel() {
             return;
         }
@@ -299,17 +300,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.apply_panel_field_change(field_id, value.clone());
             }
             PropertyPanelEvent::SelectorActivated { field_id, .. } => {
-                self.shell
-                    .property_panel_mut()
-                    .set_active_selector(Some(field_id.clone()));
-                self.frame.sketch3d_selector_explicit =
-                    self.sketch3d_panels.active_panel().is_some();
+                self.activate_panel_selector(field_id);
             }
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
             PropertyPanelEvent::PresetSelected(_) => {}
         }
+    }
+
+    fn activate_panel_selector(&mut self, field_id: &str) {
+        let selector = Some(field_id.to_owned());
+        self.shell
+            .property_panel_mut()
+            .set_active_selector(selector);
+        let sketch3d_open = self.sketch3d_panels.active_panel().is_some();
+        self.frame.sketch3d_selector_explicit = sketch3d_open;
     }
 
     fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
@@ -443,6 +449,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell.update_property_panel(spec);
             }
         } else {
+            self.frame.active_sketch_doc = None;
             let _ = self.part_panel.cancel();
             self.close_surfacing_panel();
         }
