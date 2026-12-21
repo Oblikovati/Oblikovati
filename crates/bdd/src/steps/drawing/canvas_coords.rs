@@ -209,6 +209,38 @@ pub(crate) fn visible_widget_summary(world: &BddWorld) -> String {
     }
 }
 
+/// Exact `(role, name)` accessibility target to verify absence after `Escape` (#4301).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct EscapeDismissTarget {
+    pub(crate) role: String,
+    pub(crate) name: String,
+}
+
+/// Return whether `nodes` contains an accessible node matching both `role` and `name` exactly.
+pub(crate) fn has_node_with_role_and_name(nodes: &[A11yNode], role: &str, name: &str) -> bool {
+    let want_role = role.trim();
+    let want_name = name.trim();
+    !want_role.is_empty()
+        && !want_name.is_empty()
+        && nodes
+            .iter()
+            .any(|n| n.role == want_role && n.name.trim() == want_name)
+}
+
+fn node_absent_by_role_and_name(world: &BddWorld, role: &str, name: &str) -> bool {
+    match world.query_widgets() {
+        Ok(nodes) => !has_node_with_role_and_name(&nodes, role, name),
+        Err(_) => false,
+    }
+}
+
+fn click_if_dialog_open(world: &mut BddWorld, dialog: &str, button: &str) {
+    if world.find_widget(dialog).is_err() {
+        return;
+    }
+    click_dialog_button_live(world, button);
+}
+
 /// Click `button` up to 4 times until `dialog` disappears from the accessibility tree (#4301).
 pub(crate) fn dismiss_dialog_with_button(world: &mut BddWorld, dialog: &str, button: &str) -> bool {
     let is_absent = |w: &BddWorld| w.find_widget(dialog).is_err();
@@ -218,30 +250,31 @@ pub(crate) fn dismiss_dialog_with_button(world: &mut BddWorld, dialog: &str, but
     retry_with_state(
         world,
         4,
-        |w| {
-            if w.find_widget(dialog).is_ok() {
-                click_dialog_button_live(w, button);
-            }
-        },
+        |w| click_if_dialog_open(w, dialog, button),
         |w| poll_state_until(w, CLICK_SETTLE_WINDOW, is_absent, |ok| *ok),
     )
 }
 
-/// Poll until `widget` disappears, retrying `Escape` when macOS drops a keystroke (#4301).
-pub(crate) fn dismiss_widget_with_escape(world: &mut BddWorld, widget: &str) {
-    let is_absent = |w: &BddWorld| w.find_widget(widget).is_err();
+/// Retry `Escape` up to 4 times until `(role, name)` disappears; returns whether it closed (#4301).
+pub(crate) fn try_dismiss_node_with_escape(world: &mut BddWorld, role: &str, name: &str) -> bool {
+    let is_absent = |w: &BddWorld| node_absent_by_role_and_name(w, role, name);
     if poll_state_until(world, POLL_INTERVAL, is_absent, |ok| *ok) {
-        return;
+        return true;
     }
-    let dismissed = retry_with_state(
+    retry_with_state(
         world,
         4,
         |w| w.tap_key("Escape").expect("press Escape via OS input"),
         |w| poll_state_until(w, CLICK_SETTLE_WINDOW, is_absent, |ok| *ok),
-    );
+    )
+}
+
+/// Poll until `(role, name)` disappears, retrying `Escape` when macOS drops a keystroke (#4301).
+pub(crate) fn dismiss_widget_with_escape(world: &mut BddWorld, role: &str, name: &str) {
+    let dismissed = try_dismiss_node_with_escape(world, role, name);
     assert!(
         dismissed,
-        "expected accessible widget {widget:?} to disappear after Escape; visible widgets: {}",
+        "expected accessible widget {role}:{name:?} to disappear after Escape; visible widgets: {}",
         visible_widget_summary(world)
     );
 }

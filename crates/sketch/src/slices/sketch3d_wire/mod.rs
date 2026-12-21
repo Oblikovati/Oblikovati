@@ -397,6 +397,7 @@ pub(super) fn entity_count(sketch: &SpatialSketch) -> usize {
     sketch.points().len()
         + sketch.lines().len()
         + sketch.arcs().len()
+        + sketch.circles().len()
         + sketch.splines().len()
         + sketch.helices().len()
         + sketch.equation_curves().len()

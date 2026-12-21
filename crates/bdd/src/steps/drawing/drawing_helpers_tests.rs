@@ -2,7 +2,7 @@
 //! Unit tests for pure drawing BDD widget-summary and Escape-target helpers (#4301).
 
 use super::{
-    canvas_coords::format_widget_summary,
+    canvas_coords::{EscapeDismissTarget, format_widget_summary, has_node_with_role_and_name},
     shared_ui::{active_status_prompt_from_nodes, escape_dismiss_target_from_nodes},
 };
 use crate::a11y::A11yNode;
@@ -67,13 +67,17 @@ fn active_status_prompt_returns_active_prompt_text() {
 fn escape_dismiss_target_prefers_topmost_modal_dialog_over_status_prompt() {
     let nodes = [
         node("frame", "Oblikovati"),
+        node("button", "Open"),
         node("status bar", "Select a view"),
         node("dialog", "Overlay View"),
         node("window", "Open"),
     ];
     assert_eq!(
         escape_dismiss_target_from_nodes(&nodes),
-        Some("Open".to_owned())
+        Some(EscapeDismissTarget {
+            role: "window".to_owned(),
+            name: "Open".to_owned(),
+        })
     );
 }
 
@@ -85,8 +89,44 @@ fn escape_dismiss_target_falls_back_to_status_prompt_and_ignores_main_frame() {
     ];
     assert_eq!(
         escape_dismiss_target_from_nodes(&prompt_only),
-        Some("Select origin point".to_owned())
+        Some(EscapeDismissTarget {
+            role: "status bar".to_owned(),
+            name: "Select origin point".to_owned(),
+        })
     );
     let idle = [node("frame", "Oblikovati"), node("status bar", "Ready")];
     assert_eq!(escape_dismiss_target_from_nodes(&idle), None);
+}
+
+#[test]
+fn escape_dismiss_target_returns_none_while_popup_menu_is_open() {
+    let nodes = [
+        node("frame", "Oblikovati"),
+        node("dialog", "Overlay View"),
+        node("status bar", "Select a view"),
+        node("list item", "Reverse Direction"),
+    ];
+    assert_eq!(escape_dismiss_target_from_nodes(&nodes), None);
+}
+
+#[test]
+fn role_and_name_match_distinguishes_dialog_from_ribbon_button_and_substrings() {
+    let after_close = [
+        node("button", "Open"),
+        node("button", "Break Out"),
+        node("dialog", "Break Out"),
+    ];
+    assert!(!has_node_with_role_and_name(&after_close, "window", "Open"));
+    assert!(has_node_with_role_and_name(&after_close, "button", "Open"));
+    assert!(!has_node_with_role_and_name(
+        &after_close,
+        "dialog",
+        "Break"
+    ));
+    assert!(has_node_with_role_and_name(
+        &after_close,
+        "dialog",
+        "Break Out"
+    ));
+    assert!(!has_node_with_role_and_name(&after_close, "", "Open"));
 }

@@ -399,31 +399,92 @@ fn sketch3d_entity_count(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> usize 
         .expect("entityCount") as usize
 }
 
+fn submit_repl_lines(rt: &mut DesktopRuntime<MemoryDocumentFiles>, lines: &[&str]) {
+    for line in lines {
+        let ev = DeclarativeGuiEvent::SubmitCommandLine((*line).into());
+        rt.handle_gui_event(&ev);
+    }
+}
+
+fn wire_submit_repl(rt: &mut DesktopRuntime<MemoryDocumentFiles>, line: &str) -> serde_json::Value {
+    super::call_wire(
+        rt,
+        oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT,
+        serde_json::json!({"line": line}),
+    )
+}
+
+fn edit_panel_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, id: &str, value: PanelValue) {
+    let ev = PropertyPanelEvent::FieldChanged {
+        field_id: id.into(),
+        value,
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(ev));
+}
+
 #[test]
 fn promoted_spline3d_and_cvspline3d_commit_on_enter_and_circle3d_commits_inline() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("PromotedSplineEnterPart");
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
-        "SPLINE3D 0,0,0 1,1,1".into(),
-    ));
+    submit_repl_lines(&mut rt, &["SPLINE3D 0,0,0 1,1,1"]);
     assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Spline));
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
-    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Spline));
+    submit_repl_lines(&mut rt, &[""]);
     assert!(rt.status_message().contains("expected >= 3"));
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("2,0,2".into()));
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
+    submit_repl_lines(&mut rt, &["2,0,2", ""]);
     assert_eq!(rt.active_sketch3d_panel(), None);
     let after_spline = sketch3d_entity_count(&mut rt);
     assert_eq!(after_spline, 4);
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
-        "CVSPLINE3D 0,0,0 1,2,0 2,0,1".into(),
-    ));
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
-    assert_eq!(rt.active_sketch3d_panel(), None);
+    submit_repl_lines(&mut rt, &["CVSPLINE3D 0,0,0 1,2,0 2,0,1", ""]);
     assert_eq!(sketch3d_entity_count(&mut rt), after_spline + 4);
-    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
-        "CIRCLE3D 0,0,0 5".into(),
-    ));
+    submit_repl_lines(&mut rt, &["CIRCLE3D 0,0,0 5"]);
+    assert_eq!(sketch3d_entity_count(&mut rt), after_spline + 5);
+}
+
+#[test]
+fn dispatch_wire_command_line_submit_promotes_and_commits_spline3d() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("WireDispatchReplPart");
+    let open = wire_submit_repl(&mut rt, "SPLINE3D 0,0,0 1,1,1");
+    assert!(open["error"].as_str().unwrap_or("").is_empty());
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Spline));
+    let _ = wire_submit_repl(&mut rt, "2,0,2");
+    let done = wire_submit_repl(&mut rt, "");
+    assert!(done["error"].as_str().unwrap_or("").is_empty());
     assert_eq!(rt.active_sketch3d_panel(), None);
-    assert!(sketch3d_entity_count(&mut rt) > after_spline + 4);
+    assert_eq!(sketch3d_entity_count(&mut rt), 4);
+}
+
+#[test]
+fn promoted_spline3d_viewport_pick_commits_on_enter_and_preserves_panel_state() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("PromotedPickEnterPart");
+    submit_repl_lines(&mut rt, &["SPLINE3D 0,0,0 1,1,1"]);
+    let _ = rt.handle_sketch3d_viewport_pick("vertex:3", [2.0, 0.0, 2.0]);
+    edit_panel_field(&mut rt, "construction", PanelValue::Toggle(true));
+    submit_repl_lines(&mut rt, &["3,1,0"]);
+    assert_eq!(rt.sketch3d_panels.picks().len(), 4);
+    assert_eq!(rt.sketch3d_panels.field("construction"), Some("true"));
+    submit_repl_lines(&mut rt, &[""]);
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(sketch3d_entity_count(&mut rt), 5);
+}
+
+#[test]
+fn circle_panel_ok_commits_real_spatial_sketch_circle() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("CirclePanelOkPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Circle, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("vertex:1", [1.0, 2.0, 3.0]);
+    edit_panel_field(&mut rt, "radius", PanelValue::Expression("25 mm".into()));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    let ents = super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_SKETCH3_D_ENTITIES,
+        serde_json::json!({"sketchIndex": 0}),
+    );
+    let list = ents["entities"].as_array().expect("entities");
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["kind"], "circle");
+    assert_eq!(list[0]["radius"].as_f64(), Some(2.5));
 }
