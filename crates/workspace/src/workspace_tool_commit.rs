@@ -201,13 +201,10 @@ fn build_edit_payload(
     if scalars.is_empty() && args.0.is_none() {
         return Ok(None);
     }
-    encode_json(&EditFeatureArgs {
-        id: target_id.raw(),
-        scalars: (!scalars.is_empty()).then_some(scalars),
-        args,
-        ..EditFeatureArgs::default()
-    })
-    .map(Some)
+    let mut req = EditFeatureArgs::default();
+    (req.id, req.args) = (target_id.raw(), args);
+    req.scalars = (!scalars.is_empty()).then_some(scalars);
+    encode_json(&req).map(Some)
 }
 
 fn commit_part_feature_create(

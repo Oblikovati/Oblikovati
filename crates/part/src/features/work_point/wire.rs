@@ -102,28 +102,29 @@ fn apply_point_scalars(
         .ok_or_else(|| wire_err("edit workPoint", "coordinate scalar 0..=2"))
 }
 
-pub(crate) fn edit_at_reference(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let args = req
-        .args
+fn point_edit_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
+    req.args
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit workPoint", "args with refs or reference"))?;
-    if let Some(r) = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?) {
-        return Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?));
+        .ok_or_else(|| wire_err("edit workPoint", "args with refs or reference"))
+}
+
+pub(crate) fn edit_at_reference(
+    _doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let args = point_edit_args(req)?;
+    if let Some(mode) = args.get("mode").filter(|v| !v.is_null()) {
+        let msg = format!("refs or reference; mode {mode} is not editable");
+        return Err(wire_err("edit workPoint", msg));
     }
-    if args.get("mode").is_some() {
-        return Ok(def.clone());
-    }
-    Err(wire_err(
-        "edit workPoint",
-        format!("refs or reference, got {args}"),
-    ))
+    let raw = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?);
+    let r =
+        raw.ok_or_else(|| wire_err("edit workPoint", format!("refs or reference, got {args}")))?;
+    Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
 }
 
 fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, DomainError> {

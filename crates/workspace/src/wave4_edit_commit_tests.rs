@@ -242,7 +242,9 @@ fn assert_selector_roundtrip(
     let doc_id = ws.active_document_id().unwrap();
     ws.edit_feature_in_repl(doc_id, id).unwrap();
     ws.commit_active_tool(false).unwrap();
-    let _ = commit_field_edit(ws, id, field, PanelValue::Selection(vals));
+    let _ = commit_field_edit(ws, id, field, PanelValue::Selection(vals.clone()));
+    let after = ws.edit_feature_tool(doc_id, id).unwrap().commit_values();
+    assert_eq!(after.get(field), Some(&PanelValue::Selection(vals)));
 }
 
 #[test]
@@ -366,4 +368,66 @@ fn work_axis_and_point_datum_slices_support_selector_edits() {
     let pt = ("workPoints.create", kp, json!([r1]), "reference", vec![r3]);
     check_datum(&mut ws, &mut guids, ax);
     check_datum(&mut ws, &mut guids, pt);
+}
+
+#[test]
+fn work_plane_offset_selector_edit() {
+    use oblikovati_api::types::WORK_PLANE_OFFSET;
+    let (mut ws, mut guids) = new_part_ws("WorkPlaneOffsetSel");
+    let kind = WORK_PLANE_OFFSET.0.as_ref();
+    let args = json!({ "kind": kind, "refs": [WORK_REF_XY_PLANE], "offset": "2 cm" });
+    let res = call_part(&mut ws, &mut guids, "workPlanes.create", args);
+    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    assert_selector_roundtrip(&mut ws, id, "base_plane", vec![WORK_REF_XZ_PLANE.into()]);
+}
+
+#[test]
+fn work_plane_angle_axis_selector_edit() {
+    use oblikovati_api::types::WORK_PLANE_LINE_PLANE_ANGLE;
+    let (mut ws, mut guids) = new_part_ws("WorkPlaneAngleSel");
+    let kind = WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref();
+    let refs = [WORK_REF_X_AXIS, WORK_REF_XY_PLANE];
+    let args = json!({ "kind": kind, "refs": refs, "angle": "30 deg" });
+    let res = call_part(&mut ws, &mut guids, "workPlanes.create", args);
+    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    assert_selector_roundtrip(&mut ws, id, "axis", vec![WORK_REF_Y_AXIS.into()]);
+    assert_selector_roundtrip(&mut ws, id, "base_plane", vec![WORK_REF_XZ_PLANE.into()]);
+}
+
+fn setup_sculpt_two_planes() -> (Workspace<MemoryDocumentFiles>, [FeatureId; 3]) {
+    let (mut ws, mut guids) = new_part_ws("SculptNewSolid");
+    let bx = json!({ "sizeX": "6 cm", "sizeY": "6 cm", "sizeZ": "6 cm" });
+    let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_BOX, bx);
+    let pl = json!({ "sizeX": "12 cm", "sizeY": "12 cm" });
+    let kp = featureargs::KIND_FREEFORM_PLANE;
+    let p1 = add_feature(&mut ws, &mut guids, kp, pl.clone());
+    let p2 = add_feature(&mut ws, &mut guids, kp, pl);
+    let args =
+        json!({ "operation": "Fill", "surfaces": [{ "bodyIndex": 1, "direction": "positive" }] });
+    let sc = add_feature(&mut ws, &mut guids, featureargs::KIND_SCULPT, args);
+    (ws, [sc, p1, p2])
+}
+
+#[test]
+fn sculpt_new_solid_transition_succeeds() {
+    let (mut ws, [sc, _, _]) = setup_sculpt_two_planes();
+    let ns = PanelValue::Choice("NewSolid".into());
+    let s1 = commit_field_edit(&mut ws, sc, "operation", ns);
+    assert_eq!(find_choice(&s1, "operation").as_deref(), Some("NewSolid"));
+    let rm = PanelValue::Choice("Remove".into());
+    let s2 = commit_field_edit(&mut ws, sc, "operation", rm);
+    assert_eq!(find_choice(&s2, "operation").as_deref(), Some("Remove"));
+}
+
+#[test]
+fn sculpt_hydrated_selector_append_succeeds() {
+    let (mut ws, [sc, p1, p2]) = setup_sculpt_two_planes();
+    let doc_id = ws.active_document_id().unwrap();
+    let base = ws.edit_feature_tool(doc_id, sc).unwrap().commit_values();
+    let Some(PanelValue::Selection(mut picks)) = base.get("surfaces").cloned() else {
+        panic!("expected hydrated surfaces selection");
+    };
+    assert_eq!(picks, vec![format!("body:{}", p1.raw())]);
+    picks.push(format!("body:{}", p2.raw()));
+    assert_selector_roundtrip(&mut ws, sc, "surfaces", picks);
 }
