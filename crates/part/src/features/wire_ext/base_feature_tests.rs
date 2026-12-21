@@ -161,3 +161,16 @@ fn stitch_reads_target_body_keys_and_refuses_both_spellings() {
     let error = part.call(METHOD_FEATURES_ADD, &unknown).unwrap_err();
     assert!(error.contains("body:77"), "{error}");
 }
+
+#[test]
+fn surface_output_of_a_solid_definition_makes_an_open_surface_body() {
+    let mut part = WirePart::new();
+    for (output, is_surface) in [("surface", true), ("solid", false)] {
+        let args = json!({"bodyHandle": part.block(2.0), "outputType": output});
+        let request = json!({"kind": "nonParametricBaseFeature", "args": args});
+        part.call(METHOD_FEATURES_ADD, &request).unwrap();
+        let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+        let body = evaluated.evaluation().ordered_bodies().last().unwrap();
+        assert_eq!(body.is_surface(), is_surface, "outputType {output}");
+    }
+}

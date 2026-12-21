@@ -319,6 +319,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- `nonParametricBaseFeature` with `outputType` "surface" makes a surface body from a closed solid definition. Before, it made a solid body.
 - The desktop runtime serves `interaction.state` and accepts `Tool.Cancel` through `commands.execute` (#4307).
 - New Sheet applies the entered name and orientation, and a drawing command that has no panel commit reports an error instead of "Committed" (#4301).
 - Assembly wire constraints keep the picked origin plane, axis, point, or face, an unknown saved joint kind shows as inconsistent, and drive preview refuses collision detection instead of comparing component origins (#4302).
