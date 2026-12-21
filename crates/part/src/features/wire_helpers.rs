@@ -486,7 +486,7 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
         .map_err(|_| wire_err(prefix, format!("valid datum ref {raw:?}")))
 }
 
-pub(crate) use crate::features::wire_dto_helpers::vec3_from;
+pub(crate) use self::dto::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,
