@@ -20,6 +20,7 @@ mod shell_panels_failure_tests;
 mod shell_panels_tests;
 mod sketch3d_panels_tests;
 mod sketch3d_selector_tests;
+mod sketch3d_sync_tests;
 mod sketch_panel_units_tests;
 mod sketch_panels_tests;
 mod surfacing_panel_tests;

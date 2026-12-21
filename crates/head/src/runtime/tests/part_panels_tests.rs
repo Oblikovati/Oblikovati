@@ -137,13 +137,62 @@ fn viewport_click_without_part_document_is_refused_not_fabricated() {
 
 #[test]
 fn sketch_selector_without_sketch_yields_no_reference() {
+    let ctx = super::super::part_panels::PickContext {
+        first_sketch_id: None,
+        work_plane_ids: &[],
+        has_bodies: false,
+    };
     assert_eq!(
         super::super::part_panels::default_entity_ref_for_selector(
             oblikovati_command_core::SelectorKind::Profile,
-            None,
+            &ctx,
             0
         ),
         None
+    );
+}
+
+#[test]
+fn work_plane_selector_cycles_origin_and_custom_planes_without_body_faces() {
+    use super::super::part_panels::{PickContext, default_entity_ref_for_selector};
+    let ctx = PickContext {
+        first_sketch_id: None,
+        work_plane_ids: &[42],
+        has_bodies: false,
+    };
+    let kind = oblikovati_command_core::SelectorKind::WorkPlane;
+    let picks: Vec<_> = (0..5)
+        .map(|i| default_entity_ref_for_selector(kind, &ctx, i).unwrap())
+        .collect();
+    assert_eq!(
+        picks,
+        [
+            "origin/plane/xy",
+            "origin/plane/xz",
+            "origin/plane/yz",
+            "plane/42",
+            "origin/plane/xy"
+        ]
+    );
+}
+
+#[test]
+fn face_selector_requires_existing_bodies() {
+    use super::super::part_panels::{PickContext, default_entity_ref_for_selector};
+    let empty = PickContext {
+        first_sketch_id: None,
+        work_plane_ids: &[],
+        has_bodies: false,
+    };
+    let with_body = PickContext {
+        has_bodies: true,
+        ..empty
+    };
+    let kind = oblikovati_command_core::SelectorKind::Face;
+    assert_eq!(default_entity_ref_for_selector(kind, &empty, 0), None);
+    assert_eq!(
+        default_entity_ref_for_selector(kind, &with_body, 0),
+        Some("body/0/face/0".into())
     );
 }
 

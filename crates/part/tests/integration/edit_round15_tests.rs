@@ -360,7 +360,7 @@ fn direct_edit_handles_delete_mode_and_mode_switching() {
     let s0 = Some(vec![sc(0, "0.0")]);
     let del = Some(json!({ "mode": "Delete" }));
     assert!(dispatch_edit(&mut doc, &mut eval, fid, s0.clone(), del).is_ok());
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0, None).is_ok());
+    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0, None).is_err());
     let PartFeatureDefinition::DirectEdit(d) = doc.features().get(fid).unwrap().definition() else {
         panic!("expected DirectEdit");
     };

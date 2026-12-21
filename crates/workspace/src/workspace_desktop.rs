@@ -14,8 +14,8 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use helpers::{
-    assembly_browser_items, collect_part_browser_items, collect_part_face_meshes,
-    display_mesh_options, drawing_browser_items, parse_project_bytes, wrap_assembly_triangles,
+    collect_part_browser_items, collect_part_face_meshes, collect_part_sketch3d_polylines,
+    display_mesh_options, non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
@@ -51,6 +51,12 @@ pub struct WorkspaceBrowserItem {
     pub health_summary: String,
 }
 
+type DisplaySnapshotPayload = (
+    Vec<WorkspaceFaceMesh>,
+    Vec<Vec<[f64; 3]>>,
+    Vec<WorkspaceBrowserItem>,
+);
+
 /// Plain display and Model Browser snapshot for the active document (zero Martensite handles).
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkspaceDisplaySnapshot {
@@ -59,6 +65,7 @@ pub struct WorkspaceDisplaySnapshot {
     pub title: String,
     pub generation: u64,
     pub faces: Vec<WorkspaceFaceMesh>,
+    pub sketch3d_polylines: Vec<Vec<[f64; 3]>>,
     pub browser_features: Vec<WorkspaceBrowserItem>,
     pub camera: CameraState,
     pub display_mode: DisplayModeEnum,
@@ -363,13 +370,14 @@ impl WorkspaceState {
             let doc = self.require_document(id)?;
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
-        let (faces, browser_features) = self.display_data_for_kind(id, kind)?;
+        let (faces, sketch3d_polylines, browser_features) = self.display_data_for_kind(id, kind)?;
         Ok(Some(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
             generation,
             faces,
+            sketch3d_polylines,
             browser_features,
             camera: self.camera().clone(),
             display_mode: self.display_mode(),
@@ -380,12 +388,13 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
         kind: DocumentKind,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         match kind {
             DocumentKind::Part => self.part_display_data(id),
             DocumentKind::Assembly => self.assembly_display_data(id),
             DocumentKind::Drawing | DocumentKind::Presentation => {
-                Ok((Vec::new(), self.non_part_browser_items(id)))
+                let items = non_part_browser_items(self.documents.get(&id));
+                Ok((Vec::new(), Vec::new(), items))
             }
         }
     }
@@ -393,7 +402,7 @@ impl WorkspaceState {
     fn part_display_data(
         &mut self,
         id: DocumentId,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
         let part = self
             .require_document(id)?
@@ -403,20 +412,21 @@ impl WorkspaceState {
             })?
             .document();
         let faces = collect_part_face_meshes(&evaluated)?;
+        let polylines = collect_part_sketch3d_polylines(part);
         let browser = collect_part_browser_items(part, &evaluated);
-        Ok((faces, browser))
+        Ok((faces, polylines, browser))
     }
 
     fn assembly_display_data(
         &mut self,
         id: DocumentId,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<WorkspaceBrowserItem>), WorkspaceError> {
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         self.ensure_linked_parts_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
         let triangles = evaluated.world_display_triangles(display_mesh_options())?;
         let faces = wrap_assembly_triangles(triangles);
-        let browser = self.non_part_browser_items(id);
-        Ok((faces, browser))
+        let browser = non_part_browser_items(self.documents.get(&id));
+        Ok((faces, Vec::new(), browser))
     }
 
     fn ensure_linked_parts_evaluated(
@@ -481,13 +491,5 @@ impl WorkspaceState {
             .filter(|e| e.consumer == consumer)
             .map(|e| e.source)
             .collect()
-    }
-
-    fn non_part_browser_items(&self, id: DocumentId) -> Vec<WorkspaceBrowserItem> {
-        match self.documents.get(&id) {
-            Some(OpenDocument::Assembly(session)) => assembly_browser_items(session.document()),
-            Some(OpenDocument::Drawing(session)) => drawing_browser_items(session.document()),
-            _ => Vec::new(),
-        }
     }
 }

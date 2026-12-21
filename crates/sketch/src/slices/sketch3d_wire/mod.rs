@@ -417,7 +417,11 @@ pub(super) struct DofSummary {
 }
 
 pub(super) fn analyze_dof(sketch: &SpatialSketch) -> Result<DofSummary, Error> {
-    let vars = sketch.points().len().saturating_mul(3);
+    let vars = sketch
+        .points()
+        .len()
+        .saturating_mul(3)
+        .saturating_add(sketch.circles().len().saturating_mul(4));
     let eqs = count_equations(sketch);
     let (dof, redundant, status) = match eqs.cmp(&vars) {
         std::cmp::Ordering::Greater => (0, eqs - vars, "over"),

@@ -466,13 +466,7 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
 }
 
 /// Encode raw reference key bytes as a lowercase hexadecimal string.
-///
-/// # Example
-/// ```
-/// use oblikovati_part::legacy::kernel::body_queries::hex_key;
-/// assert_eq!(hex_key(&[0x0a, 0xff]), "0aff");
-/// ```
-pub fn hex_key(bytes: &[u8]) -> String {
+pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
     for &b in bytes {

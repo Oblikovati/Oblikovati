@@ -307,7 +307,38 @@ fn include_one_2d_entity(
         recipe.points.push(SpatialSketchPoint { id, position });
         return Ok(Some(id.0));
     }
+    if let Some(id) = include_one_2d_circle(source, &plane, recipe, ids, sid)? {
+        return Ok(Some(id));
+    }
     include_one_2d_line(source, &plane, recipe, ids, sid)
+}
+
+fn include_one_2d_circle(
+    source: &crate::document_sketch::PlacedSketch,
+    plane: &crate::sketch::SketchPlane,
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    sid: SketchEntityId,
+) -> Result<Option<u64>, Error> {
+    let geom = source.geometry();
+    let Some(c) = geom.circles().iter().find(|c| c.id == sid) else {
+        return Ok(None);
+    };
+    let center = plane
+        .to_model(geom.point(c.center).map_err(api_err)?.position)
+        .map_err(api_err)?;
+    let cid = alloc_entity_id(ids)?;
+    let circle = crate::spatial_sketch::SpatialSketchCircle::from_center_normal_x_axis_radius(
+        cid,
+        center,
+        plane.normal(),
+        Some(plane.recipe().x_axis),
+        c.radius,
+        false,
+    )
+    .map_err(Error)?;
+    recipe.circles.push(circle);
+    Ok(Some(cid.0))
 }
 
 fn include_one_2d_line(

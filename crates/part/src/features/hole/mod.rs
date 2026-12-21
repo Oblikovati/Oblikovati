@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Hole` (alias `"H"`, shortcut `"Shift+H"`).
 
+mod edit;
+
+use self::edit::{apply_edit, apply_hole_seat, hole_seat_label};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -20,18 +23,15 @@ use crate::{
         wire_helpers::{
             ResolvedPlaneRef,
             dto::{decode_wire_ref, json_selector_str, owner_body_for_face},
-            first_scalar_f64, json_datum_length, json_name, json_opt_length_cm,
-            resolve_body_and_face, resolve_origin_or_work_plane, scalar, scalar_f64_at, wire_err,
+            json_datum_length, json_name, json_opt_length_cm, resolve_body_and_face,
+            resolve_origin_or_work_plane, scalar, wire_err,
         },
     },
     kernel::body_queries::hex_key,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
-    wire::{
-        EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-        METHOD_FEATURES_GET,
-    },
+    wire::{FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
@@ -169,6 +169,7 @@ fn hole_recipe(
         extent,
         options: HoleOptions::default(),
     };
+    let _ = apply_hole_seat(doc, &mut recipe, Some(v))?;
     recipe.version = recipe.canonical_version();
     Ok(recipe)
 }
@@ -214,7 +215,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initial
     let r = d.recipe();
     let diameter = r.diameter.resolve(params).unwrap_or(0.6);
     let (term, depth) = hole_termination(&r.extent, params);
-    let placement = format!("face:body:{}", d.body_source().0);
+    let placement = format!("face:{}", hex_key(&r.face));
     let term_surface = hole_termination_surface_tags(&r.extent);
     panel_map([
         ("placement", sel_val(vec![placement])),
@@ -222,6 +223,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initial
         ("termination", PanelValue::Choice(term.into())),
         ("termination_surface", sel_val(term_surface)),
         ("depth", expr_val(depth, "cm")),
+        (
+            "seat",
+            PanelValue::Choice(hole_seat_label(&r.options.seat).into()),
+        ),
     ])
 }
 
@@ -261,49 +266,7 @@ fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureS
     out
 }
 
-fn apply_edit(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let PartFeatureDefinition::Hole(d) = def else {
-        return Err(wire_err("edit hole", "Hole definition"));
-    };
-    let mut recipe = d.recipe();
-    recipe.diameter = DatumLength::Constant(first_scalar_f64(req)?);
-    apply_hole_extent(doc, eval, &mut recipe, req)?;
-    recipe.version = recipe.canonical_version();
-    let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
-    Ok(PartFeatureDefinition::Hole(Box::new(updated)))
-}
-
-fn apply_hole_extent(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    recipe: &mut HoleRecipe,
-    req: &EditFeatureArgs,
-) -> Result<(), DomainError> {
-    let args = req.args.0.as_ref();
-    let term = args
-        .and_then(|v| v.get("termination"))
-        .and_then(Value::as_str);
-    let depth = scalar_f64_at(req, 1);
-    if term == Some("ThroughAll") {
-        recipe.extent = HoleExtent::ThroughAll;
-    } else if term == Some("Distance")
-        || (term.is_none() && matches!(recipe.extent, HoleExtent::Distance(_)) && depth.is_some())
-    {
-        recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth.unwrap_or(1.0)));
-    } else if term == Some("ToSurface")
-        || (term.is_none() && termination_surface_arg(args)?.is_some())
-    {
-        recipe.extent = hole_to_surface(doc, eval, args, &recipe.extent)?;
-    }
-    Ok(())
-}
-
-fn termination_surface_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
+pub(super) fn termination_surface_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
     let Some(v) = args else {
         return Ok(None);
     };
@@ -313,7 +276,10 @@ fn termination_surface_arg(args: Option<&Value>) -> Result<Option<&str>, DomainE
     non_empty_selector(v, "terminationPlane")
 }
 
-fn non_empty_selector<'a>(v: &'a Value, field: &str) -> Result<Option<&'a str>, DomainError> {
+pub(super) fn non_empty_selector<'a>(
+    v: &'a Value,
+    field: &str,
+) -> Result<Option<&'a str>, DomainError> {
     if v.get(field)
         .and_then(Value::as_array)
         .is_some_and(Vec::is_empty)
@@ -336,7 +302,7 @@ fn has_explicit_empty_surface(args: Option<&Value>) -> bool {
     })
 }
 
-fn hole_to_surface(
+pub(super) fn hole_to_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     args: Option<&Value>,
@@ -371,27 +337,35 @@ fn resolve_hole_termination_surface(
     Ok(HoleTerminationSurface::Face(face))
 }
 
-fn resolve_planar_face_selector(
+pub(super) fn resolve_planar_face_selector(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     trimmed: &str,
     field: &str,
 ) -> Result<(Vec<u8>, Vec<u8>), DomainError> {
+    let key = decode_planar_face_token(doc, eval, trimmed, field)?;
+    resolve_validated_planar_face(doc, eval, key, field, trimmed)
+}
+
+fn decode_planar_face_token(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    trimmed: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
     if let Some(rest) = trimmed.strip_prefix("face:") {
-        let key = decode_wire_ref(rest, field)?;
-        return resolve_validated_planar_face(doc, eval, key, field, trimmed);
+        return decode_wire_ref(rest, field);
     }
     if let Some((body_idx, face_idx)) = parse_body_face_pick(trimmed) {
-        let key = resolve_body_face_key(doc, eval, body_idx, face_idx)?;
-        return resolve_validated_planar_face(doc, eval, key, field, trimmed);
+        return resolve_body_face_key(doc, eval, body_idx, face_idx);
     }
-    let key = decode_wire_ref(trimmed, field).map_err(|_| {
-        wire_err(
-            format!("hole {field} {trimmed:?}"),
-            "origin plane, work plane, face:<hex>, or body/<n>/face/<m>",
-        )
-    })?;
-    resolve_validated_planar_face(doc, eval, key, field, trimmed)
+    let expected = if field == "placement" {
+        "planar B-Rep face (face:<hex>, body/<n>/face/<m>, or hex/base64 face key)"
+    } else {
+        "origin plane, work plane, face:<hex>, or body/<n>/face/<m>"
+    };
+    decode_wire_ref(trimmed, field)
+        .map_err(|_| wire_err(format!("hole {field} {trimmed:?}"), expected))
 }
 
 fn resolve_validated_planar_face(

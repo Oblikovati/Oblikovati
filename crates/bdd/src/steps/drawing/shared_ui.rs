@@ -24,20 +24,57 @@ pub(crate) fn active_status_prompt_from_nodes(nodes: &[A11yNode]) -> Option<Stri
         .map(|n| n.name.clone())
 }
 
-/// Return the topmost open dialog/window or active status prompt to dismiss with `Escape`,
-/// or `None` while a popup menu (`list item`) is open so `Escape` only closes the popup (#4301).
-pub(crate) fn escape_dismiss_target_from_nodes(nodes: &[A11yNode]) -> Option<EscapeDismissTarget> {
-    if nodes.iter().any(|n| n.role == "list item") {
-        return None;
+fn is_modal_window(node: &A11yNode) -> bool {
+    let name = node.name.trim();
+    if name.is_empty() {
+        return false;
     }
-    if let Some(dialog) = nodes
+    node.role == "dialog" || (node.role == "frame" && !name.contains("Oblikovati"))
+}
+
+fn is_dockable_property_panel(dialog_slice: &[A11yNode]) -> bool {
+    dialog_slice
         .iter()
-        .rfind(|n| matches!(n.role.as_str(), "dialog" | "window") && !n.name.is_empty())
-    {
+        .any(|n| n.role == "button" && n.name.trim() == "Apply")
+}
+
+fn has_trailing_popup_menu(slice: &[A11yNode]) -> bool {
+    let Some(last_item) = slice.iter().rposition(|n| n.role == "list item") else {
+        return false;
+    };
+    !slice[last_item + 1..].iter().any(|n| n.role == "button")
+}
+
+fn topmost_dismissible_modal(nodes: &[A11yNode]) -> Option<(usize, &A11yNode)> {
+    let mut next_modal = nodes.len();
+    for (idx, node) in nodes.iter().enumerate().rev() {
+        if !is_modal_window(node) {
+            continue;
+        }
+        let own_slice = &nodes[idx + 1..next_modal];
+        next_modal = idx;
+        if !is_dockable_property_panel(own_slice) {
+            return Some((idx, node));
+        }
+    }
+    None
+}
+
+/// Return the topmost dismissible modal (`dialog`/secondary `frame`) or active status prompt
+/// to dismiss with `Escape`, ignoring non-closing dockable property panels and returning `None`
+/// while a trailing popup menu (`list item`) is open above controls (#4301).
+pub(crate) fn escape_dismiss_target_from_nodes(nodes: &[A11yNode]) -> Option<EscapeDismissTarget> {
+    if let Some((idx, dialog)) = topmost_dismissible_modal(nodes) {
+        if has_trailing_popup_menu(&nodes[idx + 1..]) {
+            return None;
+        }
         return Some(EscapeDismissTarget {
             role: dialog.role.clone(),
             name: dialog.name.clone(),
         });
+    }
+    if has_trailing_popup_menu(nodes) {
+        return None;
     }
     active_status_prompt_from_nodes(nodes).map(|name| EscapeDismissTarget {
         role: "status bar".to_owned(),

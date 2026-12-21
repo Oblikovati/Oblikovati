@@ -204,6 +204,11 @@ fn create_test_line3d(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> u64 {
         oblikovati_api::wire::METHOD_SKETCH3_D_CREATE,
         serde_json::json!({}),
     );
+    let _ = super::call_wire(
+        rt,
+        oblikovati_api::wire::METHOD_SKETCH3_D_EDIT,
+        serde_json::json!({"sketchIndex": 0}),
+    );
     let line = super::call_wire(
         rt,
         oblikovati_api::wire::METHOD_SKETCH3_D_ADD_ENTITY,
@@ -414,13 +419,7 @@ fn wire_submit_repl(rt: &mut DesktopRuntime<MemoryDocumentFiles>, line: &str) ->
     )
 }
 
-fn edit_panel_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, id: &str, value: PanelValue) {
-    let ev = PropertyPanelEvent::FieldChanged {
-        field_id: id.into(),
-        value,
-    };
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(ev));
-}
+use super::sketch3d_panels_tests::send_panel_field;
 
 #[test]
 fn promoted_spline3d_and_cvspline3d_commit_on_enter_and_circle3d_commits_inline() {
@@ -460,7 +459,7 @@ fn promoted_spline3d_viewport_pick_commits_on_enter_and_preserves_panel_state() 
     let mut rt = part_runtime("PromotedPickEnterPart");
     submit_repl_lines(&mut rt, &["SPLINE3D 0,0,0 1,1,1"]);
     let _ = rt.handle_sketch3d_viewport_pick("vertex:3", [2.0, 0.0, 2.0]);
-    edit_panel_field(&mut rt, "construction", PanelValue::Toggle(true));
+    send_panel_field(&mut rt, "construction", PanelValue::Toggle(true));
     submit_repl_lines(&mut rt, &["3,1,0"]);
     assert_eq!(rt.sketch3d_panels.picks().len(), 4);
     assert_eq!(rt.sketch3d_panels.field("construction"), Some("true"));
@@ -475,7 +474,7 @@ fn circle_panel_ok_commits_real_spatial_sketch_circle() {
     let mut rt = part_runtime("CirclePanelOkPart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Circle, ToolLaunchMode::Create);
     let _ = rt.handle_sketch3d_viewport_pick("vertex:1", [1.0, 2.0, 3.0]);
-    edit_panel_field(&mut rt, "radius", PanelValue::Expression("25 mm".into()));
+    send_panel_field(&mut rt, "radius", PanelValue::Expression("25 mm".into()));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch3d_panel(), None);
     let ents = super::call_wire(

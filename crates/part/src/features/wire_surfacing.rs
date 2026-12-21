@@ -228,7 +228,7 @@ fn append_symmetry_stitch(
     body_key: Vec<u8>,
     mirrored_hex: &str,
 ) -> Result<(FeatureDetail, FeatureOutputs), DomainError> {
-    let stitch_def = build_symmetry_stitch_def(args, body_key, mirrored_hex)?;
+    let stitch_def = build_symmetry_stitch_def(doc, args, body_key, mirrored_hex)?;
     let name = format!("SymmetryStitch{}", doc.features().features().len() + 1);
     let id = doc.append_feature(&name, PartFeatureDefinition::Stitch(Box::new(stitch_def)))?;
     let evaluated = eval.evaluate(doc)?;
@@ -239,6 +239,7 @@ fn append_symmetry_stitch(
 }
 
 fn build_symmetry_stitch_def(
+    doc: &PartDocument,
     args: &SymmetryRealizeArgs,
     body_key: Vec<u8>,
     mirrored_hex: &str,
@@ -250,7 +251,7 @@ fn build_symmetry_stitch_def(
         version: 1,
         surfaces: vec![body_key, mirrored_key],
         maintain_as_surface: true,
-        maximum_tolerance_mm: parse_tolerance_mm(tol_opt)?,
+        maximum_tolerance_mm: parse_tolerance_mm(doc, tol_opt)?,
         show_edge_conditions: false,
         show_near_tangent: false,
     };

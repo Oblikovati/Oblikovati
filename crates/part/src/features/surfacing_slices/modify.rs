@@ -364,17 +364,8 @@ fn stitch_surface_tokens(s: &crate::feature::stitch::StitchDefinition) -> Vec<St
     s.surfaces()
         .iter()
         .enumerate()
-        .map(|(i, raw)| stitch_surface_token(sources, i, raw))
+        .map(|(i, raw)| crate::features::wire_helpers::dto::body_selector_token(sources, i, raw))
         .collect()
-}
-
-fn stitch_surface_token(sources: &[crate::feature::FeatureId], idx: usize, raw: &[u8]) -> String {
-    match sources.get(idx) {
-        Some(&src) if sources.iter().filter(|&&f| f == src).count() == 1 => {
-            format!("body:{}", src.0)
-        }
-        _ => crate::kernel::body_queries::hex_key(raw),
-    }
 }
 
 fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {

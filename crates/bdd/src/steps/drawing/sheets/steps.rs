@@ -7,10 +7,14 @@ use super::{
 };
 use crate::{
     KEYSYM_CONTROL_L,
-    steps::drawing::helpers::{
-        activate_sheet_wire, add_sheet_wire, capture_drawing_frame, click_widget_live,
-        double_click_widget_live, ensure_drawing_document, list_sheets, open_drawing_fixture,
-        refresh_drawing_state, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        canvas_coords::try_dismiss_node_with_escape,
+        helpers::{
+            activate_sheet_wire, add_sheet_wire, capture_drawing_frame, click_widget_live,
+            double_click_widget_live, ensure_drawing_document, list_sheets, open_drawing_fixture,
+            refresh_drawing_state, right_click_widget_live, wait_for_widget,
+        },
+        shared_ui::escape_dismiss_target_from_nodes,
     },
     world::BddWorld,
 };
@@ -194,13 +198,10 @@ fn when_ctrl_page_down(world: &mut BddWorld) {
 
 // A modal left open by an earlier step (e.g. Edit Sheet) would swallow Ctrl+Page Down.
 fn dismiss_leftover_modal(world: &mut BddWorld) {
-    if world.find_widget("Cancel").is_err() {
-        return;
+    let nodes = world.query_widgets().unwrap_or_default();
+    if let Some(target) = escape_dismiss_target_from_nodes(&nodes) {
+        try_dismiss_node_with_escape(world, &target.role, &target.name);
     }
-    world
-        .tap_key("Escape")
-        .expect("press Escape to dismiss leftover modal via OS input");
-    std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 fn focus_main_window(world: &mut BddWorld) {

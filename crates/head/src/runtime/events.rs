@@ -488,10 +488,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
         let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
-        let args: oblikovati_api::wire::SubmitCommandLineArgs = serde_json::from_slice(request)
-            .map_err(|e| oblikovati_api::Error(format!("invalid arguments for {method}: {e}")))?;
+        let args: oblikovati_api::wire::SubmitCommandLineArgs =
+            oblikovati_workspace::decode_wire_arguments(method, request)?;
         let reply = self.submit_repl_line(&args.line);
         self.sync_camera_from_workspace();
-        serde_json::to_vec(&reply).map_err(|e| oblikovati_api::Error(e.to_string()))
+        oblikovati_workspace::encode_wire_reply(&reply)
     }
 }

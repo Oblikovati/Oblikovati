@@ -229,6 +229,9 @@ fn resolve_coincident_target(
     if let Some(pt) = get_pt(recipe, curve) {
         return Some(pt);
     }
+    if let Some(circle) = recipe.circles.iter().find(|c| c.id == curve) {
+        return Some(circle.project_point(p));
+    }
     let line = recipe.lines.iter().find(|l| l.id == curve)?;
     let (a, b) = (
         get_pt(recipe, line.endpoints[0])?,
@@ -396,6 +399,11 @@ fn solve_radius_dim(
     arc_id: SketchEntityId,
     target_cm: f64,
 ) -> f64 {
+    if let Some(circle) = recipe.circles.iter_mut().find(|c| c.id == arc_id) {
+        let err = (circle.radius - target_cm).abs();
+        circle.radius = target_cm;
+        return err;
+    }
     let Some(idx) = recipe.arcs.iter().position(|a| a.id == arc_id) else {
         return 0.0;
     };
