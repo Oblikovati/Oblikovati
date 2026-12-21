@@ -120,6 +120,7 @@ struct RuntimeFrameState {
     sketch3d_selector_explicit: bool,
     prompt_prefs_path: Option<std::path::PathBuf>,
     active_sketch_doc: Option<DocumentId>,
+    shown_once_prompts: std::collections::BTreeSet<oblikovati_gui::DeclarativePromptKind>,
     section_view: oblikovati_gui::GuiSectionViewState,
     constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
@@ -266,7 +267,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         drop(self.sketch_panels.cancel());
         drop(self.shell.sketch_panels_mut().cancel());
-        self.frame.active_sketch_doc = None;
         self.frame.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());
@@ -441,12 +441,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let reply = if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
             self.dispatch_wire_command_execute(request, capture)?
         } else {
-            self.call_display_host(method, request, capture)?
+            self.call_display_host_checked(method, request, capture)?
         };
         self.sync_active_sketch_doc_after_wire(method);
         self.sync_camera_from_workspace();
         self.status_message = self.workspace.status_text().to_owned();
         Ok(reply)
+    }
+
+    fn call_display_host_checked(
+        &mut self,
+        method: &str,
+        request: &[u8],
+        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let result = self.call_display_host(method, request, capture);
+        if let Err(ref err) = result
+            && matches!(
+                method,
+                oblikovati_api::wire::METHOD_SKETCH_ADD_CONSTRAINT
+                    | oblikovati_api::wire::METHOD_SKETCH_ADD_DIMENSION
+            )
+        {
+            self.maybe_open_constraint_dialog_for_error(&err.0);
+        }
+        result
     }
 
     fn sync_active_sketch_doc_after_wire(&mut self, method: &str) {

@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Guarded application prompt categories configurable by the user.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum DeclarativePromptKind {
     #[default]
     SaveChanges,
@@ -14,6 +14,18 @@ pub enum DeclarativePromptKind {
     DuplicateSketchConstraint,
     OverConstrainedSketch,
     RemoveSketchConstraintsOnMove,
+}
+
+impl DeclarativePromptKind {
+    /// All six guarded application prompts in canonical order.
+    pub const ALL: [Self; 6] = [
+        Self::SaveChanges,
+        Self::ExitEnvironment,
+        Self::ExistingSectionView,
+        Self::DuplicateSketchConstraint,
+        Self::OverConstrainedSketch,
+        Self::RemoveSketchConstraintsOnMove,
+    ];
 }
 
 /// Frequency policy controlling how often a guarded application prompt appears.

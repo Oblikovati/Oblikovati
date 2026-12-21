@@ -218,16 +218,12 @@ fn failed_prompt_persistence_keeps_in_memory_frequency_unchanged() {
 }
 
 #[test]
-fn resolve_persist_path_matches_user_config_convention_and_save_errors_quote_path() {
-    use super::super::prompt_preferences::{resolve_persist_path_from_roots, save_to_path};
-    use std::path::Path;
-    let unix = resolve_persist_path_from_roots(None, Some(Path::new("/h")), None, false).unwrap();
-    assert_eq!(unix, Path::new("/h/.oblikovati/options.yaml"));
-    let win = resolve_persist_path_from_roots(None, None, Some(Path::new("C:/r")), true).unwrap();
-    assert_eq!(win, Path::new("C:/r/oblikovati/options.yaml"));
+fn save_to_path_rejects_directory_path_and_quotes_offending_path() {
+    use super::super::prompt_preferences::save_to_path;
     let dir = tempfile::tempdir().expect("tempdir");
     let err = save_to_path(dir.path(), DeclarativePromptPreferences::default()).unwrap_err();
     assert!(err.contains(&dir.path().display().to_string()), "{err}");
+    assert!(err.contains("expected"), "{err}");
 }
 
 #[test]
@@ -348,14 +344,27 @@ fn save_during_active_wire_sketch_opens_exit_environment_prompt() {
 }
 
 #[test]
-fn active_sketch_clears_on_panel_cancel_and_document_close() {
+fn active_sketch_survives_tool_panel_and_escape_until_finish_or_document_close() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_prefs(None).unwrap();
     let create = json!({"type": "part", "name": "Sk2"});
     let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, create);
     let doc_id = rt.workspace().active_document_id().unwrap().raw();
     let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    rt.open_sketch_panel(
+        oblikovati_gui::SketchPanelKind::Line,
+        oblikovati_command_core::ToolLaunchMode::Create,
+    );
+    assert_eq!(
+        rt.build_frame_commands().authoring,
+        GuiAuthoringContext::Sketch
+    );
     rt.escape_active_interaction();
+    assert_eq!(
+        rt.build_frame_commands().authoring,
+        GuiAuthoringContext::Sketch
+    );
+    rt.handle_shell_action(&GuiShellAction::FinishSketch);
     assert_eq!(
         rt.build_frame_commands().authoring,
         GuiAuthoringContext::Part

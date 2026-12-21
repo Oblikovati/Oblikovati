@@ -9,6 +9,7 @@ mod assembly_panel_specs;
 pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
+mod command_bridge;
 pub mod command_window;
 pub mod customize;
 pub mod drawing_canvas;

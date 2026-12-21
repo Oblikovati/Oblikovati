@@ -15,6 +15,7 @@ mod hud_keys_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
 mod part_panels_tests;
+mod prompt_modals_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
 mod sketch3d_panels_tests;

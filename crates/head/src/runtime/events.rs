@@ -217,6 +217,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
+            self.maybe_open_constraint_dialog_for_error(&res.error);
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt.clone();
         }
@@ -249,7 +250,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        self.frame.active_sketch_doc = None;
         if self.dismiss_active_domain_panel() {
             return;
         }
@@ -449,7 +449,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell.update_property_panel(spec);
             }
         } else {
-            self.frame.active_sketch_doc = None;
             let _ = self.part_panel.cancel();
             self.close_surfacing_panel();
         }
@@ -460,6 +459,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
+        self.maybe_open_constraint_dialog_for_error(&msg);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }

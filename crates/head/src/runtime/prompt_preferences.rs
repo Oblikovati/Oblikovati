@@ -4,6 +4,7 @@
 use oblikovati_gui::{
     DeclarativePromptFrequency, DeclarativePromptKind, DeclarativePromptPreferences,
 };
+use oblikovati_workspace::NativeDocumentFiles;
 use serde_yaml_ng::{Mapping, Value};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ pub(super) fn persist_prompt_update(
 }
 
 /// Load prompt frequencies from `<config_dir>/options.yaml`, treating a missing or empty file as
-/// defaults and surfacing parse or I/O errors with the file path and cause.
+/// defaults and rejecting session-only or malformed entries with path, value, and expected shape.
 pub(super) fn load_from_path(path: &Path) -> Result<DeclarativePromptPreferences, String> {
     let mapping = read_options_mapping(path)?;
     let key = Value::String(PROMPTS_KEY.to_owned());
@@ -38,30 +39,47 @@ pub(super) fn load_from_path(path: &Path) -> Result<DeclarativePromptPreferences
     let loaded: DeclarativePromptPreferences =
         serde_yaml_ng::from_value(section.clone()).map_err(|err| {
             format!(
-                "options file '{}': invalid prompts section: {err}",
+                "options file '{}' prompts section {section:?}: expected a mapping of prompt names to durable frequencies ({err})",
                 path.display()
             )
         })?;
-    Ok(loaded.for_persistence())
+    validate_stored_prompts(path, loaded)
+}
+
+fn validate_stored_prompts(
+    path: &Path,
+    prefs: DeclarativePromptPreferences,
+) -> Result<DeclarativePromptPreferences, String> {
+    for kind in DeclarativePromptKind::ALL {
+        let freq = prefs.frequency(kind);
+        if !freq.is_durable() {
+            return Err(format!(
+                "options file '{}' prompt {kind:?} has value {freq:?}: expected a durable frequency (always_show, once_per_operation, or suppress_permanently)",
+                path.display()
+            ));
+        }
+    }
+    Ok(prefs)
 }
 
 /// Save durable prompt frequencies into `<config_dir>/options.yaml` while preserving other groups.
 pub(super) fn save_to_path(path: &Path, prefs: DeclarativePromptPreferences) -> Result<(), String> {
     let mut mapping = read_options_mapping(path)?;
-    let section = serde_yaml_ng::to_value(prefs.for_persistence()).map_err(|err| {
+    let durable = prefs.for_persistence();
+    let section = serde_yaml_ng::to_value(durable).map_err(|err| {
         format!(
-            "options file '{}': encode prompts failed: {err}",
+            "options file '{}' prompts {durable:?}: expected YAML-serializable prompt preferences ({err})",
             path.display()
         )
     })?;
     mapping.insert(Value::String(PROMPTS_KEY.to_owned()), section);
     let encoded = serde_yaml_ng::to_string(&Value::Mapping(mapping)).map_err(|err| {
         format!(
-            "options file '{}': encode YAML failed: {err}",
+            "options file '{}': expected YAML-serializable options mapping ({err})",
             path.display()
         )
     })?;
-    write_options_file(path, encoded.as_bytes())
+    NativeDocumentFiles::write_atomic_creating_parents(path, encoded.as_bytes())
 }
 
 /// Resolve the native `options.yaml` path (`OBK_CONFIG_DIR` or platform user config dir).
@@ -69,30 +87,14 @@ pub(super) fn resolve_native_persist_path() -> Option<PathBuf> {
     let explicit = std::env::var_os("OBK_CONFIG_DIR");
     let home = std::env::var_os("HOME");
     let roaming = std::env::var_os("APPDATA");
-    resolve_persist_path_from_roots(
+    NativeDocumentFiles::user_config_file(
         explicit.as_deref().map(Path::new),
         home.as_deref().map(Path::new),
         roaming.as_deref().map(Path::new),
         cfg!(windows),
+        OPTIONS_FILE_NAME,
     )
-}
-
-pub(super) fn resolve_persist_path_from_roots(
-    explicit: Option<&Path>,
-    home: Option<&Path>,
-    roaming: Option<&Path>,
-    windows: bool,
-) -> Option<PathBuf> {
-    if let Some(root) = explicit.filter(|p| !p.as_os_str().is_empty()) {
-        return Some(root.join(OPTIONS_FILE_NAME));
-    }
-    let (base, subdir) = if windows {
-        (roaming, "oblikovati")
-    } else {
-        (home, ".oblikovati")
-    };
-    let root = base.filter(|p| !p.as_os_str().is_empty())?;
-    Some(root.join(subdir).join(OPTIONS_FILE_NAME))
+    .ok()
 }
 
 fn read_options_mapping(path: &Path) -> Result<Mapping, String> {
@@ -101,7 +103,7 @@ fn read_options_mapping(path: &Path) -> Result<Mapping, String> {
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Mapping::new()),
         Err(err) => {
             return Err(format!(
-                "options file '{}': read failed: {err}",
+                "options file '{}': expected a readable UTF-8 YAML file ({err})",
                 path.display()
             ));
         }
@@ -115,7 +117,7 @@ fn read_options_mapping(path: &Path) -> Result<Mapping, String> {
 fn parse_options_mapping(path: &Path, raw: &str) -> Result<Mapping, String> {
     let parsed: Value = serde_yaml_ng::from_str(raw).map_err(|err| {
         format!(
-            "options file '{}': parse YAML failed: {err}",
+            "options file '{}' content {raw:?}: expected a valid YAML mapping ({err})",
             path.display()
         )
     })?;
@@ -127,20 +129,4 @@ fn parse_options_mapping(path: &Path, raw: &str) -> Result<Mapping, String> {
             path.display()
         )),
     }
-}
-
-fn write_options_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|err| {
-            format!(
-                "options file '{}': create parent dir failed: {err}",
-                path.display()
-            )
-        })?;
-    }
-    let tmp = path.with_extension("yaml.tmp");
-    std::fs::write(&tmp, bytes)
-        .map_err(|err| format!("options file '{}': write failed: {err}", path.display()))?;
-    std::fs::rename(&tmp, path)
-        .map_err(|err| format!("options file '{}': replace failed: {err}", path.display()))
 }

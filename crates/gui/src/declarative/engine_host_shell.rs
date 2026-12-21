@@ -346,7 +346,7 @@ fn populate_active_document_commands(
         GuiAuthoringContext::OtherDocument
     };
     if doc_type == DOCUMENT_DRAWING {
-        commands.ensure_drawing_document(doc_id);
+        commands.drawing_documents.entry(doc_id).or_default();
     }
 }
 

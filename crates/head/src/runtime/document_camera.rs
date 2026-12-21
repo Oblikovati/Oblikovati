@@ -8,7 +8,8 @@ use oblikovati_api::wire::{
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
     DeclarativePromptFrequency, DeclarativePromptKind, GuiConstraintDialogKind,
-    GuiConstraintDialogState, GuiSectionViewAction, GuiShellAction, GuiSketchMoveAction,
+    GuiConstraintDialogState, GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction,
+    GuiSectionViewMode, GuiSectionViewSession, GuiShellAction, GuiSketchMoveAction,
     GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_workspace::{DocumentFiles, UiScale, WorkspaceDisplaySnapshot};
@@ -122,7 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_sketch_authoring_active(Some(doc_id)) {
             return false;
         }
-        if is_prompt_suppressed(self.shell.prompt_preferences().exit_environment) {
+        if self.should_suppress_prompt(DeclarativePromptKind::ExitEnvironment) {
             self.finish_active_sketch_shell_action();
             return false;
         }
@@ -200,6 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.workspace.documents().contains_key(&doc_id) {
             return;
         }
+        self.clear_sketch_operation_prompts();
         self.frame.active_sketch_doc = Some(doc_id);
         self.status_message = "Editing sketch".into();
     }
@@ -207,9 +209,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn finish_active_sketch_shell_action(&mut self) {
         self.frame.active_sketch_doc = None;
         self.frame.sketch_move = None;
+        self.clear_sketch_operation_prompts();
         drop(self.sketch_panels.cancel());
         self.shell.close_sketch_panel();
         self.status_message = "Finished sketch".into();
+    }
+
+    fn clear_sketch_operation_prompts(&mut self) {
+        for kind in [
+            DeclarativePromptKind::ExitEnvironment,
+            DeclarativePromptKind::DuplicateSketchConstraint,
+            DeclarativePromptKind::OverConstrainedSketch,
+            DeclarativePromptKind::RemoveSketchConstraintsOnMove,
+        ] {
+            self.frame.shown_once_prompts.remove(&kind);
+        }
     }
 
     fn apply_prompt_frequency_action(
@@ -224,6 +238,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err;
             return;
         }
+        self.frame.shown_once_prompts.remove(&kind);
         self.shell.set_prompt_frequency(kind, frequency);
     }
 
@@ -237,18 +252,52 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_section_view_shell_action(&mut self, action: &GuiSectionViewAction) {
         match action {
             GuiSectionViewAction::RequestMode(mode) => self.request_section_view_mode(*mode),
-            GuiSectionViewAction::Delete => {
-                self.frame.section_view.active_section = None;
+            GuiSectionViewAction::Delete => self.delete_section_view(),
+            GuiSectionViewAction::PromptEditExisting => self.edit_existing_section_view(),
+            GuiSectionViewAction::PromptCancel => {
                 self.frame.section_view.existing_prompt_mode = None;
             }
-            GuiSectionViewAction::PromptEditExisting
-            | GuiSectionViewAction::PromptCancel
-            | GuiSectionViewAction::Cancel => {
-                self.frame.section_view.existing_prompt_mode = None;
+            GuiSectionViewAction::Accept | GuiSectionViewAction::Cancel => {
+                self.end_section_view_session();
             }
             GuiSectionViewAction::PromptReplaceExisting => self.replace_existing_section_view(),
             _ => {}
         }
+    }
+
+    fn delete_section_view(&mut self) {
+        self.frame.section_view.active_section = None;
+        self.frame.section_view.existing_prompt_mode = None;
+        self.frame.section_view.session = None;
+        self.frame
+            .shown_once_prompts
+            .remove(&DeclarativePromptKind::ExistingSectionView);
+    }
+
+    fn end_section_view_session(&mut self) {
+        self.frame.section_view.existing_prompt_mode = None;
+        self.frame.section_view.session = None;
+        self.frame
+            .shown_once_prompts
+            .remove(&DeclarativePromptKind::ExistingSectionView);
+    }
+
+    fn edit_existing_section_view(&mut self) {
+        self.frame.section_view.existing_prompt_mode = None;
+        let Some(mode) = self.frame.section_view.active_section else {
+            return;
+        };
+        let stage = if mode == GuiSectionViewMode::Half {
+            GuiSectionStage::EditPlane1
+        } else {
+            GuiSectionStage::EditTwoPlanes
+        };
+        let document = self
+            .workspace
+            .active_document_id()
+            .map_or(0, DocumentId::raw);
+        self.frame.section_view.session = Some(new_section_view_session(document, mode, stage));
+        self.status_message = format!("Editing {}", mode.label());
     }
 
     fn replace_existing_section_view(&mut self) {
@@ -256,17 +305,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         self.frame.section_view.active_section = Some(mode);
+        self.frame.section_view.session = None;
     }
 
-    fn request_section_view_mode(&mut self, mode: oblikovati_gui::GuiSectionViewMode) {
-        let suppressed =
-            is_prompt_suppressed(self.shell.prompt_preferences().existing_section_view);
-        if self.frame.section_view.active_section.is_some() && !suppressed {
+    fn request_section_view_mode(&mut self, mode: GuiSectionViewMode) {
+        if self.frame.section_view.active_section.is_some()
+            && !self.should_suppress_prompt(DeclarativePromptKind::ExistingSectionView)
+        {
             self.frame.section_view.existing_prompt_mode = Some(mode);
             return;
         }
         self.frame.section_view.active_section = Some(mode);
         self.frame.section_view.existing_prompt_mode = None;
+    }
+
+    pub(super) fn maybe_open_constraint_dialog_for_error(&mut self, message: &str) {
+        let Some(kind) = constraint_dialog_kind_for_error(message) else {
+            return;
+        };
+        self.open_constraint_dialog(kind);
     }
 
     /// Open a sketch constraint notice modal unless its corresponding prompt is suppressed.
@@ -280,13 +337,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_constraint_dialog(GuiConstraintDialogKind::AlreadyExists);
     /// ```
     pub fn open_constraint_dialog(&mut self, kind: GuiConstraintDialogKind) {
-        let prefs = self.shell.prompt_preferences();
         let suppressed = match kind {
             GuiConstraintDialogKind::AlreadyExists => {
-                is_prompt_suppressed(prefs.duplicate_sketch_constraint)
+                self.should_suppress_prompt(DeclarativePromptKind::DuplicateSketchConstraint)
             }
             GuiConstraintDialogKind::OverConstrained => {
-                is_prompt_suppressed(prefs.over_constrained_sketch)
+                self.should_suppress_prompt(DeclarativePromptKind::OverConstrainedSketch)
             }
             GuiConstraintDialogKind::FixedOrReference | GuiConstraintDialogKind::FailedToCreate => {
                 false
@@ -307,11 +363,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.request_sketch_move_constraint_removal();
     /// ```
     pub fn request_sketch_move_constraint_removal(&mut self) {
-        let suppressed = is_prompt_suppressed(
-            self.shell
-                .prompt_preferences()
-                .remove_sketch_constraints_on_move,
-        );
+        let suppressed =
+            self.should_suppress_prompt(DeclarativePromptKind::RemoveSketchConstraintsOnMove);
         let stage = if suppressed {
             GuiSketchMoveStage::Target
         } else {
@@ -329,8 +382,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_sketch_move_shell_action(&mut self, action: GuiSketchMoveAction) {
         match action {
+            GuiSketchMoveAction::Start => self.request_sketch_move_constraint_removal(),
             GuiSketchMoveAction::Done | GuiSketchMoveAction::CancelRejection => {
                 self.frame.sketch_move = None;
+                self.frame
+                    .shown_once_prompts
+                    .remove(&DeclarativePromptKind::RemoveSketchConstraintsOnMove);
             }
             GuiSketchMoveAction::RespondConstraintRemoval(confirm)
             | GuiSketchMoveAction::RespondDimRelax(confirm) => {
@@ -350,16 +407,52 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiSketchMoveStage::Geometry
         };
     }
+
+    fn should_suppress_prompt(&mut self, kind: DeclarativePromptKind) -> bool {
+        match self.shell.prompt_preferences().frequency(kind) {
+            DeclarativePromptFrequency::AlwaysShow => false,
+            DeclarativePromptFrequency::OncePerOperation => {
+                !self.frame.shown_once_prompts.insert(kind)
+            }
+            DeclarativePromptFrequency::SuppressForSession
+            | DeclarativePromptFrequency::SuppressPermanently => true,
+        }
+    }
 }
 
-fn is_prompt_suppressed(frequency: DeclarativePromptFrequency) -> bool {
-    match frequency {
-        DeclarativePromptFrequency::AlwaysShow | DeclarativePromptFrequency::OncePerOperation => {
-            false
-        }
-        DeclarativePromptFrequency::SuppressForSession
-        | DeclarativePromptFrequency::SuppressPermanently => true,
+fn new_section_view_session(
+    document: u64,
+    mode: GuiSectionViewMode,
+    stage: GuiSectionStage,
+) -> GuiSectionViewSession {
+    GuiSectionViewSession {
+        document,
+        mode,
+        stage,
+        active_plane: 0,
+        manipulation: GuiSectionManipulationMode::Move,
+        offset_mm: 0.0,
+        angle_deg: 0.0,
+        flipped: false,
+        toolbar_anchor: None,
+        rotate_ring: Vec::new(),
     }
+}
+
+fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("already exists")
+        || (lower.contains("duplicate") && lower.contains("constraint"))
+    {
+        return Some(GuiConstraintDialogKind::AlreadyExists);
+    }
+    if lower.contains("over-constrain")
+        || lower.contains("overconstrain")
+        || (lower.contains("conflict") && lower.contains("constraint"))
+    {
+        return Some(GuiConstraintDialogKind::OverConstrained);
+    }
+    None
 }
 
 fn resolve_action_document_id(requested: u64, active: Option<DocumentId>) -> Option<DocumentId> {
