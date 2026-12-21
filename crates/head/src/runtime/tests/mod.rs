@@ -14,6 +14,7 @@ mod express_producer_tests;
 mod native_loop_tests;
 mod sketch3d_panels_tests;
 mod sketch3d_selector_tests;
+mod sketch3d_sync_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;

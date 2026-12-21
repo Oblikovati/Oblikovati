@@ -94,12 +94,6 @@ fn ensure_active_spatial_sketch_in_doc(
     if let Some((idx, _)) = existing.iter().enumerate().find(|(_, s)| s.editing()) {
         return sketch_index_i64(idx);
     }
-    if let Some(last_idx) = existing.len().checked_sub(1) {
-        let sid = sketch_index_i64(last_idx)?;
-        let req = encode_sketch3d_req(METHOD_SKETCH3_D_EDIT, &Sketch3DArgs { sketch_index: sid })?;
-        let _ = apply_sketch3d_command(doc, ctx, METHOD_SKETCH3_D_EDIT, &req)?;
-        return Ok(sid);
-    }
     create_and_edit_spatial_sketch_in_doc(doc, ctx)
 }
 

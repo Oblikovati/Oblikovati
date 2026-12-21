@@ -49,8 +49,11 @@ fn add_offset(
         )));
     }
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let (p0, p1, construction) =
-        line_endpoints_pos(&recipe, SketchEntityId(request.source_entity_id))?;
+    let src_id = SketchEntityId(request.source_entity_id);
+    if let Some(cid) = super::silhouette::try_offset_circle(&mut recipe, ids, src_id, dist)? {
+        return commit_surface_curve(sketches, &recipe, cid.0, request.kind);
+    }
+    let (p0, p1, construction) = line_endpoints_pos(&recipe, src_id)?;
     let shift = compute_offset_shift(p0, p1, normal, dist)?;
     let l_id = push_offset_line(&mut recipe, ids, p0, p1, shift, construction)?;
     commit_surface_curve(sketches, &recipe, l_id.0, request.kind)
@@ -163,7 +166,13 @@ fn add_project_to_surface(
     let frame = resolve_plane_frame(face_ref, host)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let (mode, proj_dir, dir_enum) = parse_projection_mode(&request, frame.normal, host, &recipe)?;
-    let (a, b, _) = line_endpoints_pos(&recipe, SketchEntityId(request.source_entity_id))?;
+    let src_id = SketchEntityId(request.source_entity_id);
+    if let Some(cid) =
+        super::silhouette::try_project_circle(&mut recipe, ids, src_id, frame, proj_dir)?
+    {
+        return commit_surface_curve(sketches, &recipe, cid.0, request.kind);
+    }
+    let (a, b, _) = line_endpoints_pos(&recipe, src_id)?;
     let projected = project_segment_endpoints(a, b, frame, proj_dir)?;
     let cid = push_projected_curve(
         &mut recipe,
