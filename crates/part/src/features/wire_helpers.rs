@@ -366,6 +366,16 @@ pub(crate) fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>
         .collect()
 }
 
+pub(crate) fn encode_hex_bytes(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
 pub(crate) fn decode_hex_bytes(field: &str, raw: &str) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || !trimmed.is_ascii() || !trimmed.len().is_multiple_of(2) {

@@ -70,7 +70,7 @@ pub(crate) fn body_key_in_evaluated(
         .map_err(|e| wire_err(field, e))
 }
 
-/// Resolve a panel body selector (`"body:<id>"`, 0-based index, or hex/base64 reference key).
+/// Resolve a panel body selector (`"body:<id>"`, `"body/<idx>"`, 0-based index, or hex/base64 key).
 pub(crate) fn resolve_body_selector(
     evaluated: &EvaluatedPart,
     raw: &str,
@@ -84,6 +84,12 @@ pub(crate) fn resolve_body_selector(
         return evaluated
             .body_reference_key(crate::feature::FeatureId(id))
             .map_err(|e| wire_err(field, format!("existing body for {trimmed:?} ({e})")));
+    }
+    if let Some(rest) = trimmed.strip_prefix("body/") {
+        let idx = rest
+            .parse::<i64>()
+            .map_err(|_| wire_err(field, format!("body/<index>, got {trimmed:?}")))?;
+        return body_key_in_evaluated(evaluated, idx, field);
     }
     if let Ok(idx) = trimmed.parse::<i64>() {
         return body_key_in_evaluated(evaluated, idx, field);
