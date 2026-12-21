@@ -15,6 +15,9 @@ use crate::{
     tolerances::DIRECTION_TOL,
 };
 
+use oblikovati_foundation::FaceKey;
+use std::collections::BTreeSet;
+
 pub(super) fn add_silhouette_curve(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
@@ -38,16 +41,7 @@ fn resolve_silhouette_view_dir(
     recipe: &SpatialSketchRecipe,
 ) -> Result<[f64; 3], Error> {
     if let Some(raw) = request.view_dir.as_deref() {
-        let [x, y, z] = match raw {
-            [x, y, z] => [*x, *y, *z],
-            _ => {
-                return Err(Error(format!(
-                    "sketch3d.addSurfaceCurve: expected 3-element viewDir, got len {}",
-                    raw.len()
-                )));
-            }
-        };
-        return normalize_dir_vec([x, y, z], "viewDir");
+        return parse_view_dir(raw);
     }
     if let Some(dir_ref) = request.work_refs.as_deref().and_then(|refs| {
         refs.iter()
@@ -59,7 +53,36 @@ fn resolve_silhouette_view_dir(
     Ok([0.0, 0.0, 1.0])
 }
 
-fn resolve_direction_ref(
+fn parse_view_dir(raw: &[f64]) -> Result<[f64; 3], Error> {
+    let [x, y, z] = raw else {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: expected 3-element viewDir, got len {}",
+            raw.len()
+        )));
+    };
+    normalize_dir_vec([*x, *y, *z], "viewDir")
+}
+
+pub(super) fn resolve_project_along_vector(
+    request: &AddSketch3DSurfaceCurveArgs,
+    fallback_normal: [f64; 3],
+    host: &SpatialHostContext,
+    recipe: &SpatialSketchRecipe,
+) -> Result<[f64; 3], Error> {
+    if let Some(raw) = request.project_direction.as_deref() {
+        return parse_view_dir(raw);
+    }
+    if let Some(dir_ref) = request.work_refs.as_deref().and_then(|refs| {
+        refs.iter()
+            .map(String::as_str)
+            .find(|s| !s.trim().is_empty())
+    }) {
+        return resolve_direction_ref(dir_ref, host, recipe);
+    }
+    normalize_dir_vec(fallback_normal, "projectDirection")
+}
+
+pub(super) fn resolve_direction_ref(
     reference: &str,
     host: &SpatialHostContext,
     recipe: &SpatialSketchRecipe,
@@ -212,36 +235,16 @@ fn body_has_any_alias(body: &SpatialBodyInput, aliases: &[String]) -> bool {
 }
 
 fn face_key_matches(face_key: &[u8], target: &str) -> bool {
-    let base = strip_triangle_suffix(face_key);
-    if std::str::from_utf8(base).is_ok_and(|s| s.eq_ignore_ascii_case(target)) {
+    if std::str::from_utf8(face_key).is_ok_and(|s| s.eq_ignore_ascii_case(target)) {
         return true;
     }
-    encode_hex_key(base).eq_ignore_ascii_case(target)
-}
-
-fn strip_triangle_suffix(key: &[u8]) -> &[u8] {
-    let Some(pos) = key.windows(2).rposition(|w| w == b":t") else {
-        return key;
-    };
-    let tail = &key[pos + 2..];
-    if !tail.is_empty() && tail.iter().all(u8::is_ascii_digit) {
-        return &key[..pos];
-    }
-    key
-}
-
-fn encode_hex_key(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0x0f) as usize] as char);
-    }
-    out
+    FaceKey::new(face_key.to_vec())
+        .ok()
+        .is_some_and(|key| key.encode_hex().eq_ignore_ascii_case(target))
 }
 
 fn find_body_by_face_ordinal(host: &SpatialHostContext, target_ord: usize) -> Option<usize> {
-    let mut seen: Vec<&[u8]> = Vec::new();
+    let mut seen: BTreeSet<&[u8]> = BTreeSet::new();
     for (body_idx, body) in host.bodies.iter().enumerate() {
         if scan_body_face_ordinal(body, target_ord, &mut seen) {
             return Some(body_idx);
@@ -253,17 +256,16 @@ fn find_body_by_face_ordinal(host: &SpatialHostContext, target_ord: usize) -> Op
 fn scan_body_face_ordinal<'a>(
     body: &'a SpatialBodyInput,
     target_ord: usize,
-    seen: &mut Vec<&'a [u8]>,
+    seen: &mut BTreeSet<&'a [u8]>,
 ) -> bool {
     for face in &body.faces {
-        let base = strip_triangle_suffix(&face.key);
-        if seen.last().copied() == Some(base) {
+        if seen.contains(face.key.as_slice()) {
             continue;
         }
         if seen.len() == target_ord {
             return true;
         }
-        seen.push(base);
+        let _ = seen.insert(face.key.as_slice());
     }
     false
 }

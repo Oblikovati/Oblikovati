@@ -13,7 +13,7 @@ use oblikovati_workspace::MemoryDocumentFiles;
 #[test]
 fn desktop_runtime_starts_and_cancels_all_declarative_sketch3d_panels() {
     let _guard = super::lock_gui_runtime();
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    let mut rt = part_runtime("AllPanelsPart");
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert_eq!(rt.active_sketch3d_prompt(), None);
 
@@ -429,7 +429,7 @@ fn multi_selector_sketch3d_panels_route_picks_and_enable_ok_apply() {
     assert_multi_selector_panel_picks(Sketch3DPanelKind::CurveOnFace, 3, &[1, 2]);
     assert_multi_selector_panel_picks(Sketch3DPanelKind::SilhouetteCurve, 2, &[1, 1]);
     assert_multi_selector_panel_picks(Sketch3DPanelKind::IntersectionCurve, 2, &[1, 1]);
-    assert_multi_selector_panel_picks(Sketch3DPanelKind::ProjectToSurface, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::ProjectToSurface, 2, &[1, 1, 0]);
 }
 
 #[test]
