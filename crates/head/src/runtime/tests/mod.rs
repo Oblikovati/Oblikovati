@@ -420,6 +420,8 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     assert!(rt.start_command("Edit.Redo").is_ok());
     assert!(rt.start_command("File.Save").is_ok());
     assert!(rt.start_command("Cancel").is_ok());
+    assert!(rt.start_command("Tool.Cancel").is_ok());
+    assert_eq!(rt.status_message(), "Ready");
     assert!(rt.start_command("Unknown.Nonexistent").is_err());
 
     rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {

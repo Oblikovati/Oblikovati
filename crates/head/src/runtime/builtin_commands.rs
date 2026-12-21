@@ -32,7 +32,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.reset_camera_to_home();
                 return Ok(true);
             }
-            "Cancel" | "Command.Cancel" => {
+            // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
+            "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
                 self.escape_active_interaction();
                 return Ok(true);
             }

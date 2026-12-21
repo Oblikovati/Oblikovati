@@ -50,6 +50,7 @@ const SHELL_WIRE_METHODS: &[&str] = &[
     METHOD_RIBBON_LIST,
     METHOD_STATUS_GET_TEXT,
     METHOD_STATUS_SET_TEXT,
+    METHOD_INTERACTION_STATE,
     METHOD_UI_LIST_ENVIRONMENTS,
     METHOD_UI_ACTIVATE_ENVIRONMENT,
     METHOD_UI_REGISTER_ENVIRONMENT,
@@ -121,6 +122,23 @@ fn supported_methods_advertise_shell_wire_endpoints() {
             "missing method {expected}"
         );
     }
+}
+
+#[test]
+fn interaction_state_reports_the_active_tool_and_the_open_transaction() {
+    with_shell_client(|client| {
+        let idle = client.interaction().state().unwrap();
+        assert!(!idle.busy && idle.active_tool.is_empty() && !idle.in_transaction);
+        let _ = create_part(client, "Busy");
+        client
+            .transactions()
+            .begin(&TransactionBeginArgs {
+                label: "Remote gate".into(),
+            })
+            .unwrap();
+        let open = client.interaction().state().unwrap();
+        assert!(open.busy && open.in_transaction);
+    });
 }
 
 #[test]

@@ -19,6 +19,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_RIBBON_LIST,
     METHOD_STATUS_GET_TEXT,
     METHOD_STATUS_SET_TEXT,
+    METHOD_INTERACTION_STATE,
     METHOD_UI_LIST_ENVIRONMENTS,
     METHOD_UI_ACTIVATE_ENVIRONMENT,
     METHOD_UI_REGISTER_ENVIRONMENT,
@@ -45,6 +46,7 @@ pub(super) fn try_dispatch(
             text: ws.shell.status_text.clone(),
         })),
         METHOD_STATUS_SET_TEXT => Some(status_set_text(ws, request)),
+        METHOD_INTERACTION_STATE => Some(encode_wire_reply(&interaction_state(ws))),
         _ if method.starts_with("ui.") => try_ui(ws, method, request),
         _ => None,
     }
@@ -67,6 +69,22 @@ fn try_ui(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Option<Resul
         METHOD_UI_SET_CONTEXT_MENU => set_context_menu(ws, request),
         _ => return None,
     })
+}
+
+/// Report if the user is mid-action, so an add-in can hold back remote edits.
+fn interaction_state(ws: &WorkspaceState) -> InteractionState {
+    let active_tool = ws
+        .repl
+        .active_tool()
+        .map(|tool| tool.command_id().to_owned())
+        .unwrap_or_default();
+    let in_transaction = ws.active_document().is_some_and(|doc| doc.in_transaction());
+    InteractionState {
+        busy: !active_tool.is_empty() || in_transaction,
+        active_command: active_tool.clone(),
+        active_tool,
+        in_transaction,
+    }
 }
 
 fn ribbon_list(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
