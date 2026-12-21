@@ -13,9 +13,9 @@ use oblikovati_api::{
         OpenDocumentArgs, ParameterRenameArgs, ParameterSetArgs, SaveDocumentAsArgs, SketchArgs,
     },
 };
-use oblikovati_bdd::{
-    AppProcess, InputProvenanceLedger, KEYSYM_ESCAPE, LaunchMode, NativeOsInput, WireCaller,
-};
+use oblikovati_bdd::{AppProcess, InputProvenanceLedger, LaunchMode, WireCaller};
+#[cfg(target_os = "linux")]
+use oblikovati_bdd::{KEYSYM_ESCAPE, NativeOsInput};
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
