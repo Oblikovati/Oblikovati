@@ -2,7 +2,7 @@
 //! Unit tests for exact `sketch.transform` operations (`move`, `rotate`, `copy`, `mirror`) and
 //! `dragPreview` preview preservation (#4171).
 
-use crate::{CertifiedMoveScope, MemoryDocumentFiles, Workspace, WorkspaceHost};
+use crate::{MemoryDocumentFiles, Workspace, WorkspaceHost, workspace_state::CertifiedMoveScope};
 use oblikovati_api::{
     client::Caller,
     wire::{

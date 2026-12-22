@@ -2,12 +2,18 @@
 //! Draw chooser sheet thumbnails from authored page settings and layout positions.
 use super::workspaces::{LINE_COLOR as INK, SHEET_COLOR as PAPER};
 use super::{DrawingLayout, TemplateChoice};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
+    GuiDrawingSheetRecipe as DrawingSheetRecipe,
+};
 use imgui::{DrawListMut, SelectableFlags, StyleColor, Ui};
 use oblikovati_api::types::{
     BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK, TitleBlockLocation,
 };
-use oblikovati_model::drawing::{DrawingAnnotationDefinition, DrawingSheetRecipe};
 use std::sync::LazyLock;
+#[cfg(test)]
+#[path = "template_previews_tests.rs"]
+mod template_previews_tests;
 
 /// Settings and authored positions needed for a drawing template thumbnail.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,27 +47,10 @@ impl GuiTemplateSheet {
                 .annotations
                 .iter()
                 .filter_map(|annotation| match annotation {
-                    DrawingAnnotationDefinition::PartsList { x_mm, y_mm, .. }
-                    | DrawingAnnotationDefinition::CustomTable { x_mm, y_mm, .. }
-                    | DrawingAnnotationDefinition::RevisionTable { x_mm, y_mm, .. } => {
-                        Some(anchor(*x_mm, *y_mm))
-                    }
                     DrawingAnnotationDefinition::GeneralTable(table) => {
                         Some(anchor(table.origin_mm[0], table.origin_mm[1]))
                     }
-                    DrawingAnnotationDefinition::Note { .. }
-                    | DrawingAnnotationDefinition::RevisionTag { .. }
-                    | DrawingAnnotationDefinition::DatumFeature { .. }
-                    | DrawingAnnotationDefinition::SurfaceTexture { .. }
-                    | DrawingAnnotationDefinition::FeatureControlFrame { .. }
-                    | DrawingAnnotationDefinition::Centerlines { .. }
-                    | DrawingAnnotationDefinition::RevisionCloud { .. }
-                    | DrawingAnnotationDefinition::Dimension(_)
-                    | DrawingAnnotationDefinition::OrdinateOrigin(_)
-                    | DrawingAnnotationDefinition::OrdinateDimension(_)
-                    | DrawingAnnotationDefinition::LeaderText(_)
-                    | DrawingAnnotationDefinition::TextNote(_)
-                    | DrawingAnnotationDefinition::Markup(_) => None,
+                    DrawingAnnotationDefinition::Other(_) => None,
                 })
                 .collect(),
         })

@@ -62,7 +62,8 @@ pub(crate) fn root_row(
             .and_then(|id| state.document_model_states.get(&id)),
     );
     if browser.model_states.as_ref().is_some_and(|members| {
-        members.edit_scope() == oblikovati_model::model_state::ModelStateEditScope::AllMembers
+        members.edit_scope()
+            == crate::declarative::view_models::part_views::GuiModelStateEditScope::AllMembers
     }) {
         caption.push_str(" (All)");
     }

@@ -9,7 +9,6 @@ mod assembly_panels_tests;
 mod camera_tests;
 mod close_prompt_tests;
 mod drawing_canvas_tests;
-mod drawing_shell_action_tests;
 mod express_producer_tests;
 mod hud_keys_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

@@ -34,7 +34,6 @@ pub enum GuiSketchSelectionPriority {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDimensionAction {
     Start,
-    AutoDimension(crate::GuiAutoDimensionAction),
     SetOrientation(String),
     SetType(String),
     ToggleSelectedDriven,
@@ -42,8 +41,6 @@ pub enum GuiDimensionAction {
     SetSelectionPriority(GuiSketchSelectionPriority),
     OpenProperties,
     CloseProperties,
-    ApplyProperties(crate::GuiDimensionPropertiesEdit),
-    ApplyDocumentSettings(crate::GuiDocumentDimensionSettings),
     SetDisplayType(oblikovati_api::types::DimensionDisplayType),
     Apply {
         id: u64,

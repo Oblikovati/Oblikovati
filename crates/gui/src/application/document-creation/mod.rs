@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod chooser_modal;
-#[path = "component_dialog.rs"]
-pub(crate) mod component_dialog;
 mod kind_selection;
 mod template_catalog;
 mod template_material;
@@ -37,7 +35,6 @@ pub(crate) struct TemplateChooser {
     project_template_revision: u64,
     /// A drawing template offers previews, and one must be accepted before it can be created.
     drawing_layout: Option<DrawingLayout>,
-    component: component_dialog::ComponentDialog,
     view: TemplateView,
     ungrouped: bool,
     sort: TemplateSort,
@@ -47,8 +44,6 @@ pub(crate) struct TemplateChooser {
     gallery_scroll_y: Option<f32>,
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
-    projects: crate::application::project_dialog::ProjectsDialog,
-    projects_return_geometry: Option<([f32; 2], [f32; 2])>,
 }
 /// What a drawing template's previews offer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,10 +87,9 @@ impl TemplateView {
 impl TemplateChooser {
     pub(crate) fn register_dockables(
         &mut self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
+        _registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
-        self.projects
-            .register_dockable(registry, "template-projects")
+        Ok(())
     }
     fn details_layout(&self, ui: &Ui, state: &GuiCommandState) -> DetailsLayout {
         let mut widths = [
@@ -403,18 +397,7 @@ impl TemplateChooser {
             && (pressed || entered || doubled)
             && let Some(template) = self.selected.as_ref()
         {
-            if self.drawing_layout == Some(DrawingLayout::Assembly)
-                && template.kind() == GuiTemplateKind::Drawing
-            {
-                let project = match template {
-                    TemplateChoice::Project(template) => Some(template.clone()),
-                    TemplateChoice::BuiltIn(_) => None,
-                };
-                self.component
-                    .request_layout(active_document_name(state), state.document, project);
-            } else {
-                actions.push(template.create_action());
-            }
+            actions.push(template.create_action());
             ui.close_current_popup();
         }
         ui.same_line();
@@ -428,12 +411,6 @@ impl TemplateChooser {
                 ));
             }
             ui.close_current_popup();
-        }
-        ui.same_line();
-        let proj_clicked = crate::widget_abi::button(ui, "Projects", [0.; 2]);
-        crate::accessibility::record_button(ui, "Project File", true);
-        if proj_clicked {
-            self.projects.request();
         }
         if let Some(active) = state.projects.iter().find(|project| project.active) {
             ui.same_line();
@@ -455,13 +432,6 @@ fn has_layout_sources(state: &GuiCommandState) -> bool {
         .any(|document| document.type_ == "part")
 }
 
-fn active_document_name(state: &GuiCommandState) -> &str {
-    state
-        .documents
-        .iter()
-        .find(|row| Some(row.id) == state.document)
-        .map_or("", |row| row.name.as_str())
-}
 const GALLERY_HEIGHT: f32 = 280.;
 const FOLDER_COLUMN_WIDTH: f32 = 130.;
 const GALLERY_COLUMN_WIDTH: f32 = 400.;

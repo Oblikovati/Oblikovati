@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Measures the host projection boundary used by analytic sketch picking (#4035).
 use super::*;
-use oblikovati_model::sketch::SketchPlane;
+use oblikovati_viewport::ViewportPlaneFrame as SketchPlane;
 
 #[test]
 #[ignore = "compare individual and cached glyph projections"]

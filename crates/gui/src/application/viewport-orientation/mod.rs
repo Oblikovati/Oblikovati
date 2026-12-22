@@ -410,21 +410,17 @@ impl OrientationControl {
         }
     }
     /// A frame must follow so the dialog opens without waiting for an event.
-    pub(crate) fn navigation_owns_viewport(&self) -> bool {
-        self.navigation.owns_viewport_input()
-    }
-    pub(crate) fn can_repeat_wheel(&self) -> bool {
-        self.navigation.can_repeat_wheel()
-    }
-    pub(crate) fn repeat_wheel(&mut self) {
-        self.navigation.repeat_wheel();
-    }
     pub(crate) fn needs_frame(&self) -> bool {
         self.fading || self.options.needs_frame() || self.navigation.needs_frame()
     }
     /// A navigation command is running, so a click on the view belongs to it.
     pub(crate) fn owns_view_clicks(&self) -> bool {
         self.navigation.is_running()
+    }
+    #[cfg(test)]
+    pub(crate) fn open_test_dialogs(&mut self) {
+        self.options.request();
+        self.navigation.open_test_wheel();
     }
 }
 /// Listed as observed; no view definition can be stored in this build.

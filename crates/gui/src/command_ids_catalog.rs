@@ -1,31 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Canonical command-ID to `GuiShellAction` dispatch table covering the Go Command Manual
-//! and Unified Surfacing commands.
+//! Canonical command-ID to `GuiShellAction` dispatch table.
+use crate::declarative::view_models::sketch::GuiSketchCurveFormat as SketchCurveFormat;
 use crate::{
-    GuiAdvancedSurfacingAction as Surf, GuiAssemblyConstraintAction, GuiAssemblyFreeMoveAction,
-    GuiAssemblyJointAction, GuiAssemblyMirrorAction, GuiAssemblyPatternAction,
-    GuiAssemblyPlacementAction, GuiBoundaryPatchAction, GuiCircularPatternAction, GuiCoilAction,
-    GuiCombineAction, GuiCommandBarAction, GuiConstructionPlaneMode, GuiCopyComponentsAction,
-    GuiCubeFace, GuiDecalAction, GuiDeleteFaceAction, GuiDeriveAction, GuiDimensionAction,
-    GuiDirectEditAction, GuiDocumentTemplate, GuiDraftAction, GuiEmbossAction,
-    GuiExtendSurfaceAction, GuiFreeformBoxAction, GuiFreeformPlaneAction,
-    GuiFreeformQuadballAction, GuiHoleAction, GuiLoftAction, GuiMirrorAction, GuiOrientCommand,
-    GuiRectangularPatternAction, GuiReplaceFaceAction, GuiRevolveAction, GuiRibAction,
-    GuiRuledSurfaceAction, GuiSculptAction, GuiShellAction, GuiSketchCircularPatternAction,
-    GuiSketchConstraint, GuiSketchCopyAction, GuiSketchDrivenPatternAction, GuiSketchExtendAction,
-    GuiSketchMirrorAction, GuiSketchMoveAction, GuiSketchOffsetAction,
-    GuiSketchProjectGeometryAction, GuiSketchRotateAction, GuiSketchScaleAction,
-    GuiSketchSplitAction, GuiSketchStretchAction, GuiSketchTool, GuiSketchTrimAction,
-    GuiSpatialSketchAction, GuiSplitAction, GuiStitchAction, GuiSurfacePrimitiveKind as Prim,
-    GuiSurfaceTrimAction, GuiSweepAction, GuiTemplateKind, GuiTemplateUnits,
-    GuiThickenOffsetAction, GuiThreadAction, GuiViewCommand, GuiWorkPlaneAction, GuiWorkPlaneMode,
+    GuiCubeFace, GuiDimensionAction, GuiDocumentTemplate, GuiOrientCommand, GuiShellAction,
+    GuiSketchConstraint, GuiSketchTool, GuiTemplateKind, GuiTemplateUnits,
 };
-use oblikovati_model::sketch::SketchCurveFormat;
 
 pub(crate) fn resolve_command_id(id: &str) -> Option<GuiShellAction> {
     resolve_sketch(id)
         .or_else(|| resolve_part(id))
-        .or_else(|| resolve_surface(id))
         .or_else(|| resolve_env_and_view(id))
 }
 
@@ -119,6 +102,30 @@ const SKETCH_CONSTRAINT_IDS: &[(&str, GuiSketchConstraint)] = &[
     ("Sketch.Symmetric", GuiSketchConstraint::Symmetric),
     ("constraint-symmetric", GuiSketchConstraint::Symmetric),
     ("Sketch.Smooth", GuiSketchConstraint::Smooth),
+    (
+        "Sketch.Constrain.Coincident",
+        GuiSketchConstraint::Coincident,
+    ),
+    ("Sketch.Constrain.Collinear", GuiSketchConstraint::Collinear),
+    (
+        "Sketch.Constrain.Concentric",
+        GuiSketchConstraint::Concentric,
+    ),
+    ("Sketch.Constrain.Fix", GuiSketchConstraint::Fix),
+    ("Sketch.Constrain.Parallel", GuiSketchConstraint::Parallel),
+    (
+        "Sketch.Constrain.Perpendicular",
+        GuiSketchConstraint::Perpendicular,
+    ),
+    (
+        "Sketch.Constrain.Horizontal",
+        GuiSketchConstraint::Horizontal,
+    ),
+    ("Sketch.Constrain.Vertical", GuiSketchConstraint::Vertical),
+    ("Sketch.Constrain.Tangent", GuiSketchConstraint::Tangent),
+    ("Sketch.Constrain.Smooth", GuiSketchConstraint::Smooth),
+    ("Sketch.Constrain.Symmetric", GuiSketchConstraint::Symmetric),
+    ("Sketch.Constrain.Equal", GuiSketchConstraint::Equal),
 ];
 
 fn lookup_id<T: Copy>(table: &[(&str, T)], id: &str) -> Option<T> {
@@ -137,19 +144,17 @@ fn resolve_sketch_session(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
         "Sketch.Dimension" | "dimension" => A::Dimension(GuiDimensionAction::Start),
-        "Sketch.AutoDimension" => A::Dimension(GuiDimensionAction::AutoDimension(
-            crate::GuiAutoDimensionAction::Start,
-        )),
+        "Sketch.AutoDimension" => A::Command("Sketch.AutoDimension"),
         "Sketch.Centerline" => A::ToggleSketchFormat(SketchCurveFormat::Centerline),
         "Sketch.Construction" => A::ToggleSketchFormat(SketchCurveFormat::Construction),
         "Sketch.Project" | "Sketch.ProjectGeometry" | "sketch-project-geometry" => {
-            A::SketchProjectGeometry(GuiSketchProjectGeometryAction::Start)
+            A::Command("Sketch.ProjectGeometry")
         }
         "Sketch.Create2D" => A::ChooseSketchPlane,
-        "Sketch.Create3D" => A::SpatialSketch(GuiSpatialSketchAction::Start),
+        "Sketch.Create3D" => A::Command("Sketch3D.Start"),
         "Sketch.Finish" => A::FinishSketch,
-        "Sketch3D.Line" => A::SpatialSketch(GuiSpatialSketchAction::StartLine),
-        "Sketch3D.Finish" => A::SpatialSketch(GuiSpatialSketchAction::Finish),
+        "Sketch3D.Line" => A::Command("Sketch3D.Line"),
+        "Sketch3D.Finish" => A::Command("Sketch3D.Finish"),
         _ => return None,
     })
 }
@@ -157,17 +162,17 @@ fn resolve_sketch_session(id: &str) -> Option<GuiShellAction> {
 fn resolve_sketch_modify(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
-        "Sketch.Trim" => A::SketchTrim(GuiSketchTrimAction::Start),
-        "Sketch.Extend" => A::SketchExtend(GuiSketchExtendAction::Start),
-        "Sketch.Offset" | "sketch-offset" => A::SketchOffset(GuiSketchOffsetAction::Start),
-        "Sketch.Mirror" => A::SketchMirror(GuiSketchMirrorAction::Start),
-        "Sketch.Move" => A::SketchMove(GuiSketchMoveAction::Start),
-        "Sketch.Copy" => A::SketchCopy(GuiSketchCopyAction::Start),
-        "Sketch.Rotate" => A::SketchRotate(GuiSketchRotateAction::Start),
-        "Sketch.Scale" => A::SketchScale(GuiSketchScaleAction::Start),
-        "Sketch.Stretch" => A::SketchStretch(GuiSketchStretchAction::Start),
-        "Sketch.Split" | "sketch-split" => A::SketchSplit(GuiSketchSplitAction::Start),
-        "Sketch.CircularPattern" => A::SketchCircularPattern(GuiSketchCircularPatternAction::Start),
+        "Sketch.Trim" | "sketch-trim" => A::Command("Sketch.Trim"),
+        "Sketch.Extend" | "sketch-extend" => A::Command("Sketch.Extend"),
+        "Sketch.Split" | "sketch-split" => A::Command("Sketch.Split"),
+        "Sketch.Offset" | "sketch-offset" => A::Command("Sketch.Offset"),
+        "Sketch.Move" | "sketch-move" => A::Command("Sketch.Move"),
+        "Sketch.Copy" | "sketch-copy" => A::Command("Sketch.Copy"),
+        "Sketch.Rotate" | "sketch-rotate" => A::Command("Sketch.Rotate"),
+        "Sketch.Scale" | "sketch-scale" => A::Command("Sketch.Scale"),
+        "Sketch.Stretch" | "sketch-stretch" => A::Command("Sketch.Stretch"),
+        "Sketch.Mirror" | "sketch-mirror" => A::Command("Sketch.Mirror"),
+        "Sketch.CircularPattern" => A::Command("Sketch.CircularPattern"),
         _ => return None,
     })
 }
@@ -175,123 +180,56 @@ fn resolve_sketch_modify(id: &str) -> Option<GuiShellAction> {
 fn resolve_part(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
-        "Create.Extrude" => A::OpenExtrude,
-        "Create.Revolve" => A::Revolve(GuiRevolveAction::Open),
-        "Create.Sweep" => A::Sweep(GuiSweepAction::Open),
-        "Create.Loft" => A::Loft(GuiLoftAction::Open),
-        "Create.Coil" => A::Coil(GuiCoilAction::Open),
-        "Create.Rib" => A::Rib(GuiRibAction::Open),
-        "Create.Emboss" => A::Emboss(GuiEmbossAction::Open),
-        "Create.Decal" => A::Decal(GuiDecalAction::Open),
-        "Modify.Hole" => A::Hole(GuiHoleAction::Open),
-        "Modify.Fillet" => A::OpenFillet,
-        "Modify.Chamfer" => A::OpenChamfer,
-        "Modify.Shell" => A::OpenShellFeature,
-        "Modify.Thread" => A::Thread(GuiThreadAction::Open),
-        "Modify.Thicken" => A::ThickenOffset(GuiThickenOffsetAction::Open),
-        "Modify.Draft" => A::Draft(GuiDraftAction::Open),
-        "Modify.FaceOffset" => A::ThickenOffset(GuiThickenOffsetAction::Open),
-        "Modify.DeleteFace" => A::DeleteFace(GuiDeleteFaceAction::Open),
-        "Modify.ReplaceFace" => A::ReplaceFace(GuiReplaceFaceAction::Open),
-        "Modify.MoveFace" => A::DirectEdit(GuiDirectEditAction::Open),
-        "Modify.Combine" => A::Combine(GuiCombineAction::Open),
-        "Modify.Split" => A::Split(GuiSplitAction::Open),
-        "Modify.DirectEdit" => A::DirectEdit(GuiDirectEditAction::Open),
+        "Create.Extrude" | "Part.Extrude" | "extrude" => A::OpenExtrude,
+        "Create.Revolve" | "Part.Revolve" => A::Command("Create.Revolve"),
+        "Create.Sweep" | "Part.Sweep" => A::Command("Create.Sweep"),
+        "Create.Loft" | "Part.Loft" => A::Command("Create.Loft"),
+        "Create.Coil" => A::Command("Create.Coil"),
+        "Create.Emboss" => A::Command("Create.Emboss"),
+        "Create.Rib" => A::Command("Create.Rib"),
+        "Create.Decal" => A::Command("Create.Decal"),
+        "Create.Derive" => A::Command("Create.Derive"),
+        "Modify.Fillet" | "Part.Fillet" | "fillet" => A::OpenFillet,
+        "Modify.Chamfer" | "Part.Chamfer" | "chamfer" => A::OpenChamfer,
+        "Modify.Shell" | "Part.Shell" => A::OpenShellFeature,
+        "Modify.Hole" | "Part.Hole" => A::Command("Modify.Hole"),
+        "Modify.Slot" => A::Command("Modify.Slot"),
+        "Modify.Combine" => A::Command("Modify.Combine"),
+        "Modify.Draft" => A::Command("Modify.Draft"),
+        "Modify.Thread" => A::Command("Modify.Thread"),
+        "Modify.DeleteFace" => A::Command("Modify.DeleteFace"),
+        "Modify.Thicken" => A::Command("Modify.Thicken"),
+        "Modify.Split" => A::Command("Modify.Split"),
+        "Modify.DirectEdit" => A::Command("Modify.DirectEdit"),
         "Modify.MoveBodies" => A::OpenMoveBody,
-        "Modify.Mirror" => A::Mirror(GuiMirrorAction::Open),
-        "Modify.RectangularPattern" => A::RectangularPattern(GuiRectangularPatternAction::Open),
-        "Modify.CircularPattern" => A::CircularPattern(GuiCircularPatternAction::Open),
-        "Modify.SketchDrivenPattern" => A::SketchDrivenPattern(GuiSketchDrivenPatternAction::Open),
-        "WorkPlane.Offset" => A::OpenOffsetPlane,
-        "WorkPlane.Midplane" => A::WorkPlane(GuiWorkPlaneAction::Start(
-            GuiWorkPlaneMode::MidplaneTwoPlanes,
-        )),
-        "WorkPlane.ThreePoints" => {
-            A::WorkPlane(GuiWorkPlaneAction::Start(GuiWorkPlaneMode::ThreePoints))
-        }
-        "WorkPlane.Tangent" => A::WorkPlane(GuiWorkPlaneAction::Start(
-            GuiWorkPlaneMode::TangentParallelToPlane,
-        )),
-        "WorkPlane.NormalToAxis" => A::WorkPlane(GuiWorkPlaneAction::Start(
-            GuiWorkPlaneMode::NormalToAxisThroughPoint,
-        )),
-        "Freeform.Box" => A::FreeformBox(GuiFreeformBoxAction::Open),
-        "Freeform.Plane" => A::FreeformPlane(GuiFreeformPlaneAction::Open),
-        "Freeform.QuadBall" => A::FreeformQuadball(GuiFreeformQuadballAction::Open),
-        "Manage.Derive" => A::Derive(GuiDeriveAction::Open),
-        _ => return None,
-    })
-}
-
-fn resolve_surface(id: &str) -> Option<GuiShellAction> {
-    use GuiShellAction as A;
-    Some(match id {
-        "Surface.Patch" => A::BoundaryPatch(GuiBoundaryPatchAction::Open),
-        "Surface.Trim" => A::SurfaceTrim(GuiSurfaceTrimAction::Open),
-        "Surface.Extend" => A::ExtendSurface(GuiExtendSurfaceAction::Open),
-        "Surface.Offset" => A::ThickenOffset(GuiThickenOffsetAction::Open),
-        "Surface.Ruled" => A::RuledSurface(GuiRuledSurfaceAction::Open),
-        "Surface.Stitch" => A::Stitch(GuiStitchAction::Open),
-        "Surface.Sculpt" => A::Sculpt(GuiSculptAction::Open),
-        "Surface.Skin" => A::AdvancedSurfacing(Surf::CreateSkin),
-        "Surface.Rail" => A::AdvancedSurfacing(Surf::CreateRail),
-        "Surface.Square" => A::AdvancedSurfacing(Surf::CreateSquare),
-        "Surface.Revolve" => A::AdvancedSurfacing(Surf::CreateSurfaceRevolve),
-        "Surface.Primitive.Plane" => {
-            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Plane))
-        }
-        "Surface.Primitive.Cylinder" => {
-            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cylinder))
-        }
-        "Surface.Primitive.Sphere" => {
-            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Sphere))
-        }
-        "Surface.Primitive.Cone" => {
-            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cone))
-        }
-        "Surface.Primitive.Torus" => {
-            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Torus))
-        }
-        "Surface.Primitive.Cube" => {
-            A::AdvancedSurfacing(Surf::CreateSurfacePrimitiveKind(Prim::Cube))
-        }
-        "Surface.SubD" => A::AdvancedSurfacing(Surf::CreateSubdSurface),
-        "Surface.Fillet" => A::AdvancedSurfacing(Surf::CreateSurfaceFillet),
-        "Surface.Untrim" => A::AdvancedSurfacing(Surf::CreateUntrimSurface),
-        "Surface.Align" => A::AdvancedSurfacing(Surf::CreateAlignSurface),
-        "Surface.Rebuild" => A::AdvancedSurfacing(Surf::CreateRebuildSurface),
-        "Surface.Fair" => A::AdvancedSurfacing(Surf::CreateFairSurface),
-        "Surface.CvCurve" => A::AdvancedSurfacing(Surf::CreateCvCurve),
-        "Surface.EditPointCurve" => A::AdvancedSurfacing(Surf::CreateEditPointCurve),
-        "Surface.BlendCurve" => A::AdvancedSurfacing(Surf::CreateBlendCurve),
-        "Surface.KeypointCurve" => A::AdvancedSurfacing(Surf::CreateKeypointCurve),
-        "Surface.CurveFillet" => A::AdvancedSurfacing(Surf::CreateCurveFillet),
-        "Surface.ReverseCurve" => A::AdvancedSurfacing(Surf::ReverseCurve),
-        "Surface.RebuildCurve" => A::AdvancedSurfacing(Surf::RebuildCurve),
-        "Surface.FairCurve" => A::AdvancedSurfacing(Surf::FairCurve),
-        "Surface.PlanarizeCurve" => A::AdvancedSurfacing(Surf::PlanarizeCurve),
-        "Surface.ProjectCos" => A::AdvancedSurfacing(Surf::ProjectCos),
-        "Surface.OffsetCurve" => A::AdvancedSurfacing(Surf::OffsetCurve),
-        "Surface.EditCvs" => A::AdvancedSurfacing(Surf::StartEditCvs),
-        "Surface.LatticeFfd" => A::AdvancedSurfacing(Surf::DeformLatticeFfd),
-        "Surface.BendDeform" => A::AdvancedSurfacing(Surf::DeformBend),
-        "Surface.TwistDeform" => A::AdvancedSurfacing(Surf::DeformTwist),
-        "Surface.TaperDeform" => A::AdvancedSurfacing(Surf::DeformTaper),
-        "Surface.StretchDeform" => A::AdvancedSurfacing(Surf::DeformStretch),
-        "Surface.NurbsToMesh" => A::AdvancedSurfacing(Surf::NurbsToMesh),
-        "Surface.MeshSmooth" => A::AdvancedSurfacing(Surf::MeshSmooth),
-        "Surface.MeshReduce" => A::AdvancedSurfacing(Surf::MeshReduce),
-        "Surface.MeshHoleFill" => A::AdvancedSurfacing(Surf::MeshHoleFill),
-        "Surface.MeshOffset" => A::AdvancedSurfacing(Surf::MeshOffset),
-        "Surface.FitNurbsFromMesh" => A::AdvancedSurfacing(Surf::FitNurbsFromMesh),
-        "Surface.CenterPivot" => A::AdvancedSurfacing(Surf::CenterPivot),
-        "Surface.LocalAxes" => A::AdvancedSurfacing(Surf::ToggleLocalAxes),
-        "Surface.ConstructionPlane" => A::AdvancedSurfacing(Surf::CreateConstructionPlane(
-            GuiConstructionPlaneMode::World,
-        )),
-        "Surface.ToggleConstructionPlane" => A::AdvancedSurfacing(Surf::ToggleConstructionPlane),
-        "Surface.Symmetry" => A::AdvancedSurfacing(Surf::ToggleSymmetry),
-        "Surface.RealizeMirror" => A::AdvancedSurfacing(Surf::CreateSymmetricGeometry),
+        "Pattern.Rectangular" => A::Command("Pattern.Rectangular"),
+        "Pattern.Circular" => A::Command("Pattern.Circular"),
+        "Pattern.Mirror" => A::Command("Pattern.Mirror"),
+        "Work.Plane" | "WorkPlane.Offset" => A::Command("WorkPlane.Offset"),
+        "WorkPlane.Midplane" => A::Command("WorkPlane.Midplane"),
+        "Work.Axis" => A::Command("Work.Axis"),
+        "Work.Point" => A::Command("Work.Point"),
+        "Work.UCS" => A::Command("Work.UCS"),
+        "Surface.Stitch" => A::Command("Surface.Stitch"),
+        "Surface.BoundaryPatch" | "Surface.Patch" => A::Command("Surface.BoundaryPatch"),
+        "Surface.RuledSurface" | "Surface.Ruled" => A::Command("Surface.RuledSurface"),
+        "Surface.Trim" => A::Command("Surface.Trim"),
+        "Surface.Extend" => A::Command("Surface.Extend"),
+        "Surface.Sculpt" => A::Command("Surface.Sculpt"),
+        "Surface.ReplaceFace" => A::Command("Surface.ReplaceFace"),
+        "Surface.Skin" => A::Command("Surface.Skin"),
+        "Surface.Rail" => A::Command("Surface.Rail"),
+        "Surface.Square" => A::Command("Surface.Square"),
+        "Surface.CvCurve" => A::Command("Surface.CvCurve"),
+        "Surface.EditCvs" => A::Command("Surface.EditCvs"),
+        "Surface.FitNurbsFromMesh" => A::Command("Surface.FitNurbsFromMesh"),
+        "Surface.Symmetry" => A::Command("Surface.Symmetry"),
+        "Assembly.Constraint" | "Assembly.Mate" => A::Command("Assembly.Constraint"),
+        "Assembly.Joint" | "Assembly.JointRigid" => A::Command("Assembly.Joint"),
+        "Assembly.Mirror" => A::Command("Assembly.Mirror"),
+        "Assembly.Pattern" => A::Command("Assembly.Pattern"),
+        "Assembly.BOM" => A::OpenAssemblyBom,
+        "Assembly.FreeMove" => A::Command("Assembly.FreeMove"),
         _ => return None,
     })
 }
@@ -299,64 +237,41 @@ fn resolve_surface(id: &str) -> Option<GuiShellAction> {
 fn resolve_env_and_view(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
-        "Assembly.Mate"
-        | "Assembly.Flush"
-        | "Assembly.Angle"
-        | "Assembly.Tangent"
-        | "Assembly.Insert"
-        | "Assembly.Symmetry"
-        | "Assembly.Transitional"
-        | "Assembly.Custom" => A::AssemblyConstraint(GuiAssemblyConstraintAction::OpenPlace),
-        "Assembly.JointRigid"
-        | "Assembly.JointRotational"
-        | "Assembly.JointSlider"
-        | "Assembly.JointCylindrical"
-        | "Assembly.JointPlanar"
-        | "Assembly.JointBall" => A::AssemblyJoint(Box::new(GuiAssemblyJointAction::OpenPlace)),
-        "Assembly.Copy" => A::CopyComponents(GuiCopyComponentsAction::Open),
-        "Assembly.Mirror" => A::AssemblyMirror(GuiAssemblyMirrorAction::Open),
-        "Assembly.RectangularPattern" | "Assembly.CircularPattern" => {
-            A::AssemblyPattern(GuiAssemblyPatternAction::Open)
-        }
-        "Assembly.BOM" => A::OpenAssemblyBom,
-        "Assemble.FreeMove" => A::AssemblyPlacement(GuiAssemblyPlacementAction::FreeMove(
-            GuiAssemblyFreeMoveAction::Start,
-        )),
-        "View.Home" | "view.home" | "View.Orient.Iso" => A::Home,
-        "View.ZoomAll" => A::ViewCommand(GuiViewCommand::FitAll),
-        "View.Previous" | "view.previous" => A::ViewCommand(GuiViewCommand::Previous),
-        "View.LookAt" => A::LookAtSelection,
-        "View.CommandWindow" => A::CommandBar(GuiCommandBarAction::Toggle),
-        "View.Orient.Front" => orient_face(GuiCubeFace::Front),
-        "View.Orient.Back" => orient_face(GuiCubeFace::Back),
-        "View.Orient.Top" => orient_face(GuiCubeFace::Top),
-        "View.Orient.Bottom" => orient_face(GuiCubeFace::Bottom),
-        "View.Orient.Left" => orient_face(GuiCubeFace::Left),
-        "View.Orient.Right" => orient_face(GuiCubeFace::Right),
-        "file.save" | "File.Save" => A::Save,
-        "edit.undo" | "Edit.Undo" => A::Undo,
-        "edit.redo" | "Edit.Redo" => A::Redo,
-        "GetStarted.NewPart" => A::NewPart,
-        "GetStarted.NewAssembly" => A::CreateDocument(GuiDocumentTemplate {
+        "File.NewPart" | "GetStarted.NewPart" => A::NewPart,
+        "File.NewAssembly" => A::CreateDocument(GuiDocumentTemplate {
             kind: GuiTemplateKind::Assembly,
             units: GuiTemplateUnits::Metric,
         }),
-        "GetStarted.NewDrawing" => A::CreateDocument(GuiDocumentTemplate {
+        "File.NewDrawing" => A::CreateDocument(GuiDocumentTemplate {
             kind: GuiTemplateKind::Drawing,
             units: GuiTemplateUnits::Metric,
         }),
-        "GetStarted.NewSheetMetalPart" => A::CreateDocument(GuiDocumentTemplate {
-            kind: GuiTemplateKind::SheetMetal,
-            units: GuiTemplateUnits::Metric,
-        }),
+        "File.Save" | "file.save" => A::Save,
+        "Edit.Undo" | "edit.undo" | "undo" => A::Undo,
+        "Edit.Redo" | "edit.redo" | "redo" => A::Redo,
+        "View.Home" | "view-home" => A::Home,
+        "View.Front" | "View.Orient.Front" => A::OrientView {
+            command: GuiOrientCommand::Face(GuiCubeFace::Front),
+            fit: true,
+            animate: true,
+        },
+        "View.Top" => A::OrientView {
+            command: GuiOrientCommand::Face(GuiCubeFace::Top),
+            fit: true,
+            animate: true,
+        },
+        "View.Right" => A::OrientView {
+            command: GuiOrientCommand::Face(GuiCubeFace::Right),
+            fit: true,
+            animate: true,
+        },
+        "View.LookAt" => A::LookAtSelection,
+        "View.ZoomAll" => A::Command("View.ZoomAll"),
+        "Manage.Update" => A::UpdatePart,
+        "Tools.CommandBar" | "View.CommandWindow" => A::Command("Tools.CommandBar"),
+        "Tools.IProperties" => A::OpenIProperties,
+        "Tools.HistoryBrowser" => A::OpenHistoryBrowser,
+        "Tools.SelectionFilter" => A::OpenSelectionFilter,
         _ => return None,
     })
-}
-
-fn orient_face(face: GuiCubeFace) -> GuiShellAction {
-    GuiShellAction::OrientView {
-        command: GuiOrientCommand::Face(face),
-        fit: true,
-        animate: true,
-    }
 }

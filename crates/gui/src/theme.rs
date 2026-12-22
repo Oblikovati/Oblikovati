@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use imgui::StyleColor;
 use oblikovati_api::types::*;
-use oblikovati_model::theme::ThemePalette;
+use oblikovati_command_core::ThemePalette;
 
 // Keep chrome surfaces neutral and use the accent for focus and input feedback.
 const CHROME_STYLE_BINDINGS: &[(ThemeToken, &[StyleColor])] = &[
@@ -90,7 +90,7 @@ const CHROME_STYLE_BINDINGS: &[(ThemeToken, &[StyleColor])] = &[
 ];
 
 pub(crate) fn configure_chrome(style: &mut imgui::Style) -> Result<(), String> {
-    let theme = oblikovati_model::theme::ThemeDefinition::dark()?;
+    let theme = oblikovati_command_core::ThemeDefinition::dark()?;
     apply_chrome_theme(&mut style.colors, theme.palette());
     style.window_padding = [10., 10.];
     style.frame_padding = [8., 5.];
@@ -183,28 +183,6 @@ pub(crate) fn brand_subtle(ui: &imgui::Ui) -> [f32; 4] {
     color
 }
 
-pub(crate) fn selection_accent(ui: &imgui::Ui) -> [f32; 4] {
-    hex_rgb(if is_high_contrast(ui) {
-        0x2DD4BF
-    } else if is_light_theme(ui) {
-        0x0D9488
-    } else {
-        0x14B8A6
-    })
-}
-
-pub(crate) fn selection_subtle(ui: &imgui::Ui) -> [f32; 4] {
-    let mut color = selection_accent(ui);
-    color[3] = if is_high_contrast(ui) {
-        0.28
-    } else if is_light_theme(ui) {
-        0.14
-    } else {
-        0.20
-    };
-    color
-}
-
 pub(crate) fn success_accent(ui: &imgui::Ui) -> [f32; 4] {
     hex_rgb(if is_high_contrast(ui) {
         0x4ADE80
@@ -212,14 +190,6 @@ pub(crate) fn success_accent(ui: &imgui::Ui) -> [f32; 4] {
         0x16A34A
     } else {
         0x22C55E
-    })
-}
-
-pub(crate) fn success_fill(ui: &imgui::Ui) -> [f32; 4] {
-    hex_rgb(if is_high_contrast(ui) {
-        0x4ADE80
-    } else {
-        0x15803D
     })
 }
 
@@ -241,39 +211,6 @@ pub(crate) fn secondary_button(ui: &imgui::Ui, label: &str, size: [f32; 2]) -> b
 
 pub(crate) fn property_cancel(ui: &imgui::Ui) -> bool {
     secondary_button(ui, "Cancel", [68., 28.])
-}
-
-pub(crate) fn property_apply_new(ui: &imgui::Ui, enabled: bool) -> bool {
-    let _disabled = ui.begin_disabled(!enabled);
-    let accent = success_accent(ui);
-    let hover = success_fill(ui);
-    let _fill = ui.push_style_color(StyleColor::Button, surface_subtle(ui));
-    let _hover = ui.push_style_color(StyleColor::ButtonHovered, hover);
-    let _active = ui.push_style_color(StyleColor::ButtonActive, hover);
-    let _border = ui.push_style_color(StyleColor::Border, accent);
-    let _text = ui.push_style_color(StyleColor::Text, accent);
-    let _bw = ui.push_style_var(imgui::StyleVar::FrameBorderSize(1.));
-    let clicked = crate::widget_abi::button(ui, "+##apply-and-create-new", [28., 28.]);
-    if ui.is_item_hovered() {
-        let [lo, hi] = [ui.item_rect_min(), ui.item_rect_max()];
-        let label = "+";
-        let [tw, th] = ui.calc_text_size(label);
-        let on_accent = if is_high_contrast(ui) {
-            [0., 0., 0., 1.]
-        } else {
-            [1., 1., 1., 1.]
-        };
-        ui.get_window_draw_list().add_text(
-            [
-                ((lo[0] + hi[0] - tw) * 0.5).floor(),
-                ((lo[1] + hi[1] - th) * 0.5).floor(),
-            ],
-            on_accent,
-            label,
-        );
-        ui.tooltip_text("Apply and Create New");
-    }
-    clicked
 }
 
 pub(crate) fn active_tab_underline(ui: &imgui::Ui) {
@@ -402,7 +339,7 @@ pub(crate) fn apply_chrome_theme(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::theme::ThemeDefinition;
+    use oblikovati_command_core::ThemeDefinition;
     use std::collections::BTreeSet;
 
     #[test]

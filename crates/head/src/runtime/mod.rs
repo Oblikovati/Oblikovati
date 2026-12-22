@@ -26,14 +26,9 @@ mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod native_automation;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-mod native_shell_surfaces;
 mod panel_dispatch;
 mod part_panels;
-pub(crate) mod part_select_other;
 mod prompt_modals;
 mod prompt_preferences;
 pub mod scene_upload;

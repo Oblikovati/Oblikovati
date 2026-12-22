@@ -12,7 +12,7 @@ use crate::{
         },
         dag::NotApplicableEntry,
         facade::check_facade_file,
-        rules::{CrateRule, allows_consuming_legacy_bridge},
+        rules::CrateRule,
     },
     process::BuildResult,
     tree::read_text,
@@ -69,12 +69,7 @@ fn check_bc_facade(
 ) -> BuildResult<()> {
     let lib_rs = src_dir.join("lib.rs");
     if rule.enforces_bc_strict() && lib_rs.is_file() {
-        let issues = check_facade_file(
-            crate_name,
-            &lib_rs,
-            rule.max_facade_items,
-            rule.allows_legacy_bridge,
-        )?;
+        let issues = check_facade_file(crate_name, &lib_rs, rule.max_facade_items)?;
         summary.violations.extend(issues);
     }
     Ok(())
@@ -161,9 +156,7 @@ impl<'a> SourceVisitor<'a> {
         }
     }
     fn check_legacy_bridge(&mut self, target: Option<String>, verb: &str) {
-        if !allows_consuming_legacy_bridge(self.crate_name)
-            && let Some(target) = target
-        {
+        if let Some(target) = target {
             self.summary.violations.push(format!(
                 "LegacyBridge {}: {} must not {verb} `{target}::legacy`",
                 self.file_path.display(),

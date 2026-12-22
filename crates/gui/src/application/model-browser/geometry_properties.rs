@@ -2,12 +2,15 @@
 //! Geometry Properties: line style for sketches, block instances, and block definitions.
 #[path = "geometry_properties_controls.rs"]
 mod controls;
+#[cfg(test)]
+#[path = "geometry_properties_tests.rs"]
+mod geometry_properties_tests;
 use super::color_dialog::{ColorAnswer, ColorDialog, TITLE as COLOR_TITLE};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
 use controls::{AnswerOutcome, color_row, scale_row, type_row, weight_row};
 use imgui::Ui;
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::DocumentSketchId;
 
 const TITLE: &str = "Geometry Properties";
 const WARNING_TITLE: &str = "Warning";
@@ -17,11 +20,6 @@ const SIZE: [f32; 2] = [420., 260.];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum PropertiesTarget {
     Sketch(DocumentSketchId),
-    BlockInstance {
-        sketch: DocumentSketchId,
-        instance: SketchEntityId,
-    },
-    BlockDefinition(String),
 }
 
 #[derive(Debug)]
@@ -86,40 +84,6 @@ impl GeometryProperties {
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
         self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);
-    }
-    /// Open on a placed block instance's present style.
-    pub(crate) fn request_block_instance(
-        &mut self,
-        sketch: DocumentSketchId,
-        instance: SketchEntityId,
-        style: GuiSketchLineStyle,
-    ) {
-        self.open_target(
-            PropertiesTarget::BlockInstance { sketch, instance },
-            style,
-            false,
-            false,
-        );
-    }
-    /// Open on a block definition's present properties, including mixed instance states.
-    pub(crate) fn request_block_definition(
-        &mut self,
-        props: crate::GuiBlockDefinitionProperties,
-        mut style: GuiSketchLineStyle,
-    ) {
-        if props.color.is_some() {
-            style.color = props.color;
-        }
-        if props.scale.is_some() {
-            style.scale = props.scale;
-        }
-        let mixed_scale = props.mixed_color && style.scale.is_none();
-        self.open_target(
-            PropertiesTarget::BlockDefinition(props.name),
-            style,
-            props.mixed_color,
-            mixed_scale,
-        );
     }
     fn open_target(
         &mut self,

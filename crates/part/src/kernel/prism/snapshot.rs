@@ -19,7 +19,7 @@ pub(super) fn sight_line([x, y, z]: [f64; 3], [dx, dy, dz]: [f64; 3]) -> Result<
 /// ```compile_fail
 /// fn require_send<T: Send>() {}
 /// require_send::<crate::kernel::PrismProbeSnapshot>();
-/// ```
+/// ```ignore
 #[derive(Clone)]
 pub struct PrismProbeSnapshot {
     pub(super) shape: Shape,

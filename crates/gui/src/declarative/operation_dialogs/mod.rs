@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, and the
+//! Create Constraint notice (#4308).
+pub mod constraint_dialog;
+pub mod section_view;
+pub mod sketch_move;
+
+use crate::dockable_lifecycle::DockRegistry;
+use crate::{GuiCommandState, GuiShellAction};
+use oblikovati_command_core::PromptFrequency;
+
+/// Frame-local widget state of the operation dialogs.
+#[derive(Default)]
+pub(crate) struct OperationDialogs {
+    section_view: section_view::SectionViewUi,
+    constraint: constraint_dialog::ConstraintDialogUi,
+    sketch_move: sketch_move::SketchMoveUi,
+}
+
+impl OperationDialogs {
+    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
+        self.sketch_move.register_dockable(registry)
+    }
+
+    pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
+        self.sketch_move.sync_before_docking(state);
+    }
+
+    pub(crate) fn draw(
+        &mut self,
+        ui: &imgui::Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        self.section_view.draw(ui, state, actions);
+        self.constraint.draw(ui, state, actions);
+        self.sketch_move.draw(ui, state, actions);
+    }
+}
+
+pub(crate) fn frequency_label(frequency: PromptFrequency) -> &'static str {
+    match frequency {
+        PromptFrequency::AlwaysShow => "Always show this message",
+        PromptFrequency::OncePerOperation => "Show once per operation",
+        PromptFrequency::SuppressForSession => "Suppress for this session",
+        PromptFrequency::SuppressPermanently => "Suppress permanently",
+    }
+}

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Scalar ImGui table, multiline input, and sized selectable bridges (#3803).
-use imgui::{ImString, SelectableFlags, TableFlags, Ui, sys};
+#[cfg(test)]
+use imgui::SelectableFlags;
+use imgui::{ImString, TableFlags, Ui, sys};
 use std::ffi::{c_char, c_int, c_void};
-use std::ops::Range;
 
 unsafe extern "C" {
     fn oblikovati_gui_begin_table(
@@ -23,6 +24,7 @@ unsafe extern "C" {
         callback: sys::ImGuiInputTextCallback,
         user_data: *mut c_void,
     ) -> bool;
+    #[cfg(test)]
     fn oblikovati_gui_selectable_sized(
         label: *const c_char,
         selected: bool,
@@ -37,10 +39,6 @@ pub(crate) struct TableToken<'ui> {
     _ui: &'ui Ui,
 }
 
-impl TableToken<'_> {
-    pub(crate) fn end(self) {}
-}
-
 impl Drop for TableToken<'_> {
     fn drop(&mut self) {
         // SAFETY: this token is created only when BeginTable returned true for this live Ui frame.
@@ -49,6 +47,7 @@ impl Drop for TableToken<'_> {
 }
 
 /// Begin an ImGui table through scalar dimensions; example: `begin_table(ui, "##rows", 4)`.
+#[cfg(test)]
 pub(crate) fn begin_table<'ui>(ui: &'ui Ui, id: &str, columns: usize) -> Option<TableToken<'ui>> {
     begin_table_with_sizing(ui, id, columns, TableFlags::empty(), [0., 0.], 0.)
 }
@@ -79,6 +78,7 @@ pub(crate) fn begin_table_with_sizing<'ui>(
 }
 
 /// Draw a selectable with an explicit scalar size; example: `selectable_sized(ui, "##tile", true, flags, [96., 112.])`.
+#[cfg(test)]
 pub(crate) fn selectable_sized(
     _: &Ui,
     label: &str,
@@ -100,8 +100,10 @@ pub(crate) fn selectable_sized(
 }
 
 /// Safe view of ImGui's active multiline text-edit callback payload.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct MultilineCallbackData(*mut sys::ImGuiInputTextCallbackData);
 
+#[cfg(test)]
 impl MultilineCallbackData {
     pub(crate) fn str(&self) -> &str {
         // SAFETY: ImGui provides a valid UTF-8 buffer of length `BufTextLen` during the callback.
@@ -111,64 +113,6 @@ impl MultilineCallbackData {
                 (*self.0).BufTextLen as usize,
             ))
             .expect("ImGui multiline buffer must remain valid UTF-8")
-        }
-    }
-
-    pub(crate) fn selection(&self) -> Range<usize> {
-        // SAFETY: ImGui keeps the callback data live for the callback invocation.
-        let (start, end) = unsafe {
-            (
-                (*self.0).SelectionStart as usize,
-                (*self.0).SelectionEnd as usize,
-            )
-        };
-        if start < end { start..end } else { end..start }
-    }
-
-    pub(crate) fn cursor_pos(&self) -> usize {
-        // SAFETY: ImGui keeps the callback data live for the callback invocation.
-        unsafe { (*self.0).CursorPos as usize }
-    }
-
-    pub(crate) fn set_cursor_pos(&mut self, cursor_pos: usize) {
-        // SAFETY: ImGui keeps the callback data live for the callback invocation.
-        unsafe { (*self.0).CursorPos = cursor_pos as i32 };
-    }
-
-    pub(crate) fn selection_start_mut(&mut self) -> &mut i32 {
-        // SAFETY: ImGui keeps the callback data live for the callback invocation.
-        unsafe { &mut (*self.0).SelectionStart }
-    }
-
-    pub(crate) fn selection_end_mut(&mut self) -> &mut i32 {
-        // SAFETY: ImGui keeps the callback data live for the callback invocation.
-        unsafe { &mut (*self.0).SelectionEnd }
-    }
-
-    pub(crate) fn insert_chars(&mut self, pos: usize, text: &str) {
-        assert!(self.str().is_char_boundary(pos));
-        let start = text.as_ptr();
-        // SAFETY: `start..end` is valid UTF-8 and `pos` is a char boundary in the callback buffer.
-        unsafe {
-            let end = start.add(text.len());
-            sys::ImGuiInputTextCallbackData_InsertChars(
-                self.0,
-                pos as i32,
-                start.cast::<c_char>(),
-                end.cast::<c_char>(),
-            );
-        }
-    }
-
-    pub(crate) fn remove_chars(&mut self, pos: usize, char_count: usize) {
-        let inner = &self.str()[pos..];
-        let byte_count = inner
-            .char_indices()
-            .nth(char_count)
-            .map_or(inner.len(), |(offset, _)| offset);
-        // SAFETY: `pos` and `pos + byte_count` are valid char boundaries in the callback buffer.
-        unsafe {
-            sys::ImGuiInputTextCallbackData_DeleteChars(self.0, pos as i32, byte_count as i32);
         }
     }
 }
@@ -186,6 +130,7 @@ pub(crate) fn input_text_multiline(ui: &Ui, label: &str, buf: &mut String, size:
 }
 
 /// Edit a multiline string with an `ALWAYS` callback through the scalar C++ bridge (#3803).
+#[cfg(test)]
 pub(crate) fn input_text_multiline_always<F: FnMut(&mut MultilineCallbackData)>(
     ui: &Ui,
     label: &str,

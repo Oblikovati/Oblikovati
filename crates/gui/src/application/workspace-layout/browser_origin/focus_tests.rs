@@ -18,7 +18,7 @@ fn choosing_an_origin_row_moves_its_retained_focus() {
 #[test]
 fn datum_hover_tracks_work_planes_axes_points_and_deduplicates_actions() {
     use crate::{GuiBrowserChoice, GuiBrowserFeature};
-    use oblikovati_model::feature::FeatureId;
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     let state = GuiCommandState {
         document: Some(3),

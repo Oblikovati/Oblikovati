@@ -8,6 +8,9 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use std::{collections::BTreeMap, path::Path, rc::Rc};
+#[cfg(test)]
+#[path = "file_properties_tests.rs"]
+mod file_properties_tests;
 
 const TITLE: &str = "File Properties";
 const SIZE: [f32; 2] = [560., 420.];

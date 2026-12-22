@@ -15,6 +15,12 @@ impl ModelStateMembers {
     pub fn edit_scope(&self) -> ModelStateEditScope {
         self.scope
     }
+    /// Borrow per-member feature suppression overrides for UI snapshot projection.
+    pub fn suppression_table(
+        &self,
+    ) -> &std::collections::BTreeMap<u64, std::collections::BTreeMap<u64, bool>> {
+        &self.suppression
+    }
     /// Change the scope of subsequent edits. Example: `members.set_edit_scope(ModelStateEditScope::AllMembers)`.
     pub fn set_edit_scope(&mut self, scope: ModelStateEditScope) {
         self.scope = scope;

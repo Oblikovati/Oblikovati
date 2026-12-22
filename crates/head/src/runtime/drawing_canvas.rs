@@ -12,8 +12,7 @@ use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::FeatureId;
 use oblikovati_gui::{
-    DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingDimensionAction,
-    GuiDrawingSheetAction, GuiShellAction,
+    DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingSheetAction, GuiShellAction,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use std::time::{Duration, Instant};
@@ -342,7 +341,6 @@ fn build_drawing_accessibility_pair(
 pub(crate) fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
     match action {
         GuiShellAction::DrawingSheet(sheet) => sheet_create_panel_kind(sheet),
-        GuiShellAction::DrawingDimension(dim) => annotation_create_panel_kind(dim),
         _ => view_create_panel_kind(action),
     }
 }
@@ -353,23 +351,10 @@ fn view_create_panel_kind(action: &GuiShellAction) -> Option<DrawingPanelKind> {
         GuiShellAction::CreateDrawingProjectedViews(_) => Some(DrawingPanelKind::ProjectedView),
         GuiShellAction::CreateDrawingAuxiliaryView(_) => Some(DrawingPanelKind::AuxiliaryView),
         GuiShellAction::CreateDrawingDetailView(_) => Some(DrawingPanelKind::DetailView),
-        GuiShellAction::DrawingSection(_) => Some(DrawingPanelKind::SectionView),
-        GuiShellAction::DrawingBreak(_) => Some(DrawingPanelKind::BreakView),
-        GuiShellAction::DrawingBreakOut(_) => Some(DrawingPanelKind::BreakOutView),
-        GuiShellAction::DrawingSlice(_) => Some(DrawingPanelKind::SliceView),
-        GuiShellAction::DrawingOverlay(_) => Some(DrawingPanelKind::OverlayView),
         _ => None,
     }
 }
 
 fn sheet_create_panel_kind(action: &GuiDrawingSheetAction) -> Option<DrawingPanelKind> {
     matches!(action, GuiDrawingSheetAction::NewSheet { .. }).then_some(DrawingPanelKind::Sheet)
-}
-
-fn annotation_create_panel_kind(action: &GuiDrawingDimensionAction) -> Option<DrawingPanelKind> {
-    match action {
-        GuiDrawingDimensionAction::Create { .. } => Some(DrawingPanelKind::Dimension),
-        GuiDrawingDimensionAction::CreateGeneralTable { .. } => Some(DrawingPanelKind::Table),
-        _ => None,
-    }
 }

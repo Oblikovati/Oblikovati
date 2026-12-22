@@ -6,6 +6,7 @@ mod feature_mutations;
 mod invariants;
 mod model_states;
 mod mutations;
+mod sample;
 mod surfacing_state;
 
 use crate::{
@@ -40,12 +41,14 @@ pub(crate) struct FreeformCageEdits {
 }
 
 /// Secondary Part sections owned privately by [`PartDocument`] and restored by `PartCodec`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct PartExtras {
     pub(crate) assets: DocumentAssets,
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    pub(crate) datum_visibility: BTreeMap<u64, bool>,
+    pub(crate) sketch_settings: oblikovati_api::types::SketchSettings,
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
@@ -61,6 +64,35 @@ pub(crate) struct PartExtras {
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
+}
+
+impl Default for PartExtras {
+    fn default() -> Self {
+        Self {
+            assets: DocumentAssets::default(),
+            model_states: ModelStateMembers::default(),
+            design_views: PartDesignViews::default(),
+            origin_visibility: OriginVisibility::default(),
+            datum_visibility: BTreeMap::new(),
+            // Use canonical sketch defaults instead of zero-valued DTO fields (#3772).
+            sketch_settings: oblikovati_sketch::SketchSettingsService::default_settings(),
+            body_visibility: BTreeMap::new(),
+            freeform_cages: BTreeMap::new(),
+            ipart_factory: None,
+            shape_generator: None,
+            named_views: NamedViews::default(),
+            body_names: BTreeMap::new(),
+            surface_visibility: BTreeMap::new(),
+            symmetry_state: None,
+            diagnostic_shading: None,
+            collections: Vec::new(),
+            next_collection_id: 0,
+            preview_picture: None,
+            preview_picture_raw: None,
+            attributes_raw: None,
+            preserved_package: None,
+        }
+    }
 }
 
 /// Bundle of decoded fields used by the private `.opd` codec to restore a [`PartDocument`].
@@ -227,6 +259,38 @@ impl PartDocument {
             model_states: Some(self.extras.model_states.clone()),
             ipart_factory: self.extras.ipart_factory.clone(),
         }
+    }
+
+    pub(crate) fn model_states_mut(&mut self) -> &mut ModelStateMembers {
+        &mut self.extras.model_states
+    }
+
+    pub(crate) fn design_views_mut(&mut self) -> &mut PartDesignViews {
+        &mut self.extras.design_views
+    }
+
+    pub(crate) fn project_active_model_state(&mut self) -> Result<(), DomainError> {
+        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    pub fn sketch_settings(&self) -> &oblikovati_api::types::SketchSettings {
+        &self.extras.sketch_settings
+    }
+
+    pub fn set_sketch_settings(&mut self, settings: oblikovati_api::types::SketchSettings) {
+        self.extras.sketch_settings = settings;
+        self.bump_generation();
+    }
+
+    pub(crate) fn allocate_id_wire(&mut self) -> Result<u64, DomainError> {
+        self.allocate_id()
+    }
+
+    pub(crate) fn mark_mutated(&mut self) {
+        self.bump_generation();
     }
 
     pub(super) fn allocate_id(&mut self) -> Result<u64, DomainError> {

@@ -6,7 +6,9 @@ use crate::{
     feature::{
         FeatureId,
         work_axis::WorkAxisLine,
-        work_plane::{WorkPlaneError, WorkPlaneFaceReference, WorkPlaneResolver},
+        work_plane::{
+            WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReferenceExt, WorkPlaneResolver,
+        },
     },
     parameter::ParameterCollection,
     sketch::{SketchError, SketchPlane, SketchPlaneOptions, normalize_direction, point_difference},

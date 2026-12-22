@@ -37,13 +37,13 @@ fn choices(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) 
             .selected(selected)
             .build()
             && !selected
+            && let Some(document) = state.document
         {
-            crate::ribbon_part_assets::queue_asset(
-                state,
-                GuiPartAssetKind::Material,
-                &material.id,
-                actions,
-            );
+            actions.push(GuiShellAction::AssignPartAsset {
+                document,
+                kind: GuiPartAssetKind::Material,
+                id: material.id.clone(),
+            });
         }
     }
 }

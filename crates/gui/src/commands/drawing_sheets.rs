@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! GUI shell actions for creating, editing, navigating, copying, deleting, and formatting drawing sheets.
 use oblikovati_api::types::{SheetOrientation, SheetSize, TitleBlockLocation};
-use oblikovati_model::drawing::DrawingSheetRecipe;
 
 /// Editable properties submitted from the Edit Sheet modal dialog.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,9 +40,12 @@ pub enum GuiDrawingSheetAction {
         drawing: u64,
         sheet_index: usize,
     },
+    CopySheet {
+        drawing: u64,
+        sheet_index: usize,
+    },
     PasteSheet {
         drawing: u64,
-        source: Box<DrawingSheetRecipe>,
     },
     CreateSheetFormat {
         drawing: u64,
@@ -51,22 +53,4 @@ pub enum GuiDrawingSheetAction {
         name: String,
         fit_views_to_sheet: bool,
     },
-}
-
-impl GuiDrawingSheetAction {
-    pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
-        let drawing = match self {
-            Self::NewSheet { drawing }
-            | Self::Activate { drawing, .. }
-            | Self::PreviousSheet { drawing }
-            | Self::NextSheet { drawing }
-            | Self::DeleteSheet { drawing, .. }
-            | Self::PasteSheet { drawing, .. }
-            | Self::CreateSheetFormat { drawing, .. } => *drawing,
-            Self::EditSheet(request) => request.drawing,
-        };
-        state.document == Some(drawing)
-            && !state.transaction_open
-            && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
-    }
 }

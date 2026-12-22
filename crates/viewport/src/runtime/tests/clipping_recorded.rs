@@ -3,7 +3,7 @@
 use super::recorded_device::runtime;
 use super::*;
 use crate::{ViewportDatumPlane, ViewportNavigation, ViewportTriangle};
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 
 fn large_workplane() -> ViewportDatumPlane {
     ViewportDatumPlane {

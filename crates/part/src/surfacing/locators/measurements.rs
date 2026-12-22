@@ -90,7 +90,7 @@ pub struct SurfaceSectionSlice {
 /// Example:
 /// ```ignore
 /// let d = measure_point_to_point([0.0, 0.0, 0.0], [3.0, 4.0, 0.0])?;
-/// ```
+/// ```ignore
 pub fn measure_point_to_point(a: [f64; 3], b: [f64; 3]) -> Result<f64, LocatorError> {
     validate_finite_point(a, "point a")?;
     validate_finite_point(b, "point b")?;
@@ -103,7 +103,7 @@ pub fn measure_point_to_point(a: [f64; 3], b: [f64; 3]) -> Result<f64, LocatorEr
 /// Example:
 /// ```ignore
 /// let deg = measure_three_point_angle_deg([1.0, 0.0, 0.0], [0.0; 3], [0.0, 1.0, 0.0])?;
-/// ```
+/// ```ignore
 pub fn measure_three_point_angle_deg(
     a: [f64; 3],
     vertex: [f64; 3],
@@ -127,7 +127,7 @@ pub fn measure_three_point_angle_deg(
 /// Example:
 /// ```ignore
 /// let m = measure_curve_radius_at(&circle, 0.25)?;
-/// ```
+/// ```ignore
 pub fn measure_curve_radius_at(
     curve: &NurbsCurve3D,
     t: f64,
@@ -164,7 +164,7 @@ pub fn measure_curve_radius_at(
 /// Example:
 /// ```ignore
 /// let mm = measure_min_max_surface_distance(&patch_a, &patch_b, 9, 9)?;
-/// ```
+/// ```ignore
 pub fn measure_min_max_surface_distance(
     patch_a: &NurbsSurfacePatch,
     patch_b: &NurbsSurfacePatch,
@@ -200,7 +200,7 @@ pub fn measure_min_max_surface_distance(
 /// Example:
 /// ```ignore
 /// let slices = sample_surface_section_curves(&patch, &config)?;
-/// ```
+/// ```ignore
 pub fn sample_surface_section_curves(
     patch: &NurbsSurfacePatch,
     config: &SectionSliceConfig,
@@ -217,7 +217,7 @@ pub fn sample_surface_section_curves(
 /// Example:
 /// ```ignore
 /// let slices = sample_surface_section_curves_with_samples(&patch, &config, 50)?;
-/// ```
+/// ```ignore
 pub fn sample_surface_section_curves_with_samples(
     patch: &NurbsSurfacePatch,
     config: &SectionSliceConfig,

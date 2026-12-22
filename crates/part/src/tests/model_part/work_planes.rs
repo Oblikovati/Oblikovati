@@ -134,8 +134,18 @@ fn offsets_follow_origin_normals_and_preserve_axes() {
             .evaluate(&parameters, &UnavailablePlanes)
             .unwrap();
         assert_eq!(result.recipe().origin, expected);
-        assert_eq!(result.recipe().x_axis, origin.plane().recipe().x_axis);
-        assert_eq!(result.recipe().y_axis, origin.plane().recipe().y_axis);
+        assert_eq!(
+            result.recipe().x_axis,
+            crate::sketch::SketchPlane::from_origin(origin)
+                .recipe()
+                .x_axis
+        );
+        assert_eq!(
+            result.recipe().y_axis,
+            crate::sketch::SketchPlane::from_origin(origin)
+                .recipe()
+                .y_axis
+        );
     }
 }
 

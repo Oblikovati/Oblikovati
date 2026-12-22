@@ -23,11 +23,8 @@ impl crate::tests::harness::oblikovati_persistence::package::LegacyCapBindingVer
 
 struct FakeStageVerifier;
 impl LegacyPartStageVerifier for FakeStageVerifier {
-    fn solve(
-        &self,
-        snapshot: &mut crate::legacy::eval_source::PartEvalSnapshot,
-    ) -> Result<(), String> {
-        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
+    fn solve(&self, snapshot: &mut crate::eval_source::PartEvalSnapshot) -> Result<(), String> {
+        let limits = crate::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -44,7 +41,7 @@ impl LegacyPartStageVerifier for FakeStageVerifier {
     }
     fn qualify_sketch(
         &self,
-        snapshot: &crate::legacy::eval_source::PartEvalSnapshot,
+        snapshot: &crate::eval_source::PartEvalSnapshot,
         sketch: DocumentSketchId,
     ) -> Result<(), String> {
         snapshot
@@ -54,7 +51,7 @@ impl LegacyPartStageVerifier for FakeStageVerifier {
     }
     fn verify(
         &self,
-        _: &crate::legacy::eval_source::PartEvalSnapshot,
+        _: &crate::eval_source::PartEvalSnapshot,
         _: DocumentGuid,
         _: FeatureId,
         _: &[u8],

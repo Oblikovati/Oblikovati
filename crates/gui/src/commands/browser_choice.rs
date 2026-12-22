@@ -60,10 +60,10 @@ pub enum GuiBrowserChoice {
     /// No row stays chosen, as after a click on empty space.
     Nothing,
     /// Show this feature's dimensions in the view, or none.
-    ShowFeatureDimensions(Option<oblikovati_model::feature::FeatureId>),
+    ShowFeatureDimensions(Option<oblikovati_foundation::DatumFeatureId>),
     /// Whether a sketch shows its dimensions while it is visible.
     SketchDimensionsShown {
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
     Root,
@@ -106,7 +106,7 @@ pub enum GuiBrowserChoice {
     PartSelectOtherDismiss,
     Body {
         key: String,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
         toggle: bool,
     },
     BodyVisible {
@@ -115,21 +115,21 @@ pub enum GuiBrowserChoice {
     },
     /// Toggle visibility of an authored datum feature (Work Plane / Axis / Point).
     DatumVisible {
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
         visible: bool,
     },
     /// Track the hovered Work Plane / Work Axis / Work Point row for viewport highlighting (#4194).
-    HoverDatumFeature(Option<oblikovati_model::feature::FeatureId>),
+    HoverDatumFeature(Option<oblikovati_foundation::DatumFeatureId>),
     /// Change one built-in origin item's document-owned visibility.
     OriginVisible {
-        item: oblikovati_model::origin_visibility::OriginItem,
+        item: oblikovati_command_core::OriginItem,
         visible: bool,
     },
     /// Toggle a feature row in the browser's multi-selection without clearing sketches.
-    ToggleFeatureSelection(oblikovati_model::feature::FeatureId),
+    ToggleFeatureSelection(oblikovati_foundation::DatumFeatureId),
     /// Delete one or more browser-selected sketches and/or features in one undoable step.
     DeleteItems {
-        sketches: Vec<oblikovati_model::document_sketch::DocumentSketchId>,
-        features: Vec<oblikovati_model::feature::FeatureId>,
+        sketches: Vec<oblikovati_foundation::DocumentSketchId>,
+        features: Vec<oblikovati_foundation::DatumFeatureId>,
     },
 }

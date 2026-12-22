@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::legacy::eval_source::PartEvalSnapshot;
+use crate::eval_source::PartEvalSnapshot;
 
 fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> DocumentSnapshot {
     base.parameters = staged.parameters;
@@ -25,7 +25,7 @@ struct TestOnlyGoSideEvidence {
 }
 impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
+        let limits = crate::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -83,7 +83,7 @@ impl LegacyPartStageVerifier for TestOnlyGoSideEvidence {
         curve: SketchEntityId,
     ) -> Result<(), String> {
         let replay =
-            crate::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
+            crate::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
         let body =
             retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
         let role = body.face_report(replay.history(), document, key)?.role;
@@ -118,7 +118,7 @@ fn go_side_plane_stages_and_replays_with_test_only_witness_and_qualification() {
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            let limits = crate::legacy::eval_source::SketchSolveLimits::default();
+            let limits = crate::eval_source::SketchSolveLimits::default();
             snapshot.sketches = snapshot
                 .sketches
                 .solve_pending_with_limits(
@@ -183,7 +183,7 @@ fn go_side_stage_refuses_missing_ambiguous_or_wrong_source_lineage() {
 struct NoPrecisionSideVerifier;
 impl LegacyPartStageVerifier for NoPrecisionSideVerifier {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
+        let limits = crate::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(

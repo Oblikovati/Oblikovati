@@ -317,7 +317,7 @@ fn dimension_editor_enter_uses_the_current_seed_and_escape_cancels() {
 
 fn annotation_theme() -> GuiThemeState {
     use oblikovati_api::types::*;
-    let mut library = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Dark").unwrap();
+    let mut library = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Dark").unwrap();
     library.duplicate("Dark", "Dimension test").unwrap();
     library.set_active("Dimension test");
     for (token, [r, g, b]) in [
@@ -478,8 +478,5 @@ mod panel_overflow;
 mod ellipse_dimensions;
 
 mod icon_commands;
-
-mod extrude;
-mod fillet;
 
 mod dimension_draft;

@@ -6,50 +6,10 @@ use crate::{
     document::AssemblyDocument,
     slices::{
         wire_derive, wire_features, wire_occurrences, wire_patterns, wire_relations,
-        wire_relations_extra,
+        wire_relations_extra, wire_reps,
     },
 };
-use oblikovati_api::wire::{
-    GroundOccurrenceArgs, METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_EXPORT,
-    METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_CUSTOM, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT, METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_ROTATE,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE, METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT, METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE, METHOD_ASSEMBLY_CONSTRAINTS_DELETE,
-    METHOD_ASSEMBLY_CONSTRAINTS_HEALTH, METHOD_ASSEMBLY_CONSTRAINTS_LIST,
-    METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
-    METHOD_ASSEMBLY_CONSTRAINTS_SOLVE, METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_DERIVE_BREAK_LINK,
-    METHOD_ASSEMBLY_DERIVE_CREATE, METHOD_ASSEMBLY_DERIVE_STATUS, METHOD_ASSEMBLY_DERIVE_UPDATE,
-    METHOD_ASSEMBLY_DRIVE_PREVIEW, METHOD_ASSEMBLY_FEATURES_ADD,
-    METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER, METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
-    METHOD_ASSEMBLY_FEATURES_ADD_FILLET, METHOD_ASSEMBLY_FEATURES_ADD_HOLE,
-    METHOD_ASSEMBLY_FEATURES_ADD_MOVE_FACE, METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT,
-    METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
-    METHOD_ASSEMBLY_FEATURES_EDIT, METHOD_ASSEMBLY_FEATURES_LIST,
-    METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANT_PATHS, METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANTS,
-    METHOD_ASSEMBLY_FEATURES_SET_SUPPRESSED, METHOD_ASSEMBLY_GET_END_OF_FEATURES,
-    METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_JOINTS_ADD_BALL,
-    METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL, METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
-    METHOD_ASSEMBLY_JOINTS_ADD_RIGID, METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
-    METHOD_ASSEMBLY_JOINTS_ADD_SLIDER, METHOD_ASSEMBLY_JOINTS_DELETE, METHOD_ASSEMBLY_JOINTS_LIST,
-    METHOD_ASSEMBLY_JOINTS_SET_FLIP, METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
-    METHOD_ASSEMBLY_JOINTS_SET_ORIGIN, METHOD_ASSEMBLY_JOINTS_SET_STATE, METHOD_ASSEMBLY_MIRROR,
-    METHOD_ASSEMBLY_MIRROR_INTO_PART, METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_OPTIONS_GET,
-    METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_PATTERN_DELETE,
-    METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
-    METHOD_ASSEMBLY_PATTERN_LIST, METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED, METHOD_ASSEMBLY_PLACE,
-    METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
-    METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
-    METHOD_ASSEMBLY_SET_END_OF_FEATURES, METHOD_ASSEMBLY_SET_FLEXIBLE,
-    METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD, METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
-    METHOD_ASSEMBLY_SET_VISIBLE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_SUBSTITUTE,
-    METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM, OccurrenceInfo, OccurrenceResult,
-    OccurrencesResult, PlaceByDefinitionArgs, PlaceByDefinitionBatchArgs,
-    PlaceByDefinitionBatchResult, PlaceOccurrenceArgs, RemoveOccurrenceArgs, ReplaceOccurrenceArgs,
-    SuppressOccurrenceArgs, TransformOccurrenceArgs,
-};
+use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -66,9 +26,10 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
     METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
 ];
 
-/// Extended Wave 2 Assembly wire methods (virtual, state, options, copy/mirror, BOM,
-/// constraints, joints, drive, patterns, derive/shrinkwrap/substitute, and assembly features; #4302).
-pub const ASSEMBLY_EXTRA_METHODS: [&str; 71] = [
+/// Extended Assembly wire methods (virtual, state, options, copy/mirror, derive/shrinkwrap,
+/// BOM, constraints, joints, patterns, assembly features, design/positional/LOD reps, contact
+/// sets, DS joints, and drive preview; #4302, #4308).
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
     METHOD_ASSEMBLY_ADD_VIRTUAL,
     METHOD_ASSEMBLY_SET_VISIBLE,
     METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
@@ -77,6 +38,8 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 71] = [
     METHOD_ASSEMBLY_SUBSTITUTE,
     METHOD_ASSEMBLY_OPTIONS_GET,
     METHOD_ASSEMBLY_OPTIONS_SET,
+    METHOD_ASSEMBLY_GET_END_OF_FEATURES,
+    METHOD_ASSEMBLY_SET_END_OF_FEATURES,
     METHOD_ASSEMBLY_COPY,
     METHOD_ASSEMBLY_MIRROR,
     METHOD_ASSEMBLY_MIRROR_INTO_PART,
@@ -115,8 +78,8 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 71] = [
     METHOD_ASSEMBLY_JOINTS_DELETE,
     METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
     METHOD_ASSEMBLY_JOINTS_SET_FLIP,
-    METHOD_ASSEMBLY_JOINTS_SET_STATE,
     METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+    METHOD_ASSEMBLY_JOINTS_SET_STATE,
     METHOD_ASSEMBLY_DRIVE_PREVIEW,
     METHOD_ASSEMBLY_PATTERN_CREATE,
     METHOD_ASSEMBLY_PATTERN_LIST,
@@ -124,22 +87,49 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 71] = [
     METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED,
     METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
     METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
-    METHOD_ASSEMBLY_FEATURES_LIST,
     METHOD_ASSEMBLY_FEATURES_ADD,
-    METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
-    METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
-    METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
-    METHOD_ASSEMBLY_FEATURES_ADD_HOLE,
-    METHOD_ASSEMBLY_FEATURES_ADD_FILLET,
     METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER,
+    METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+    METHOD_ASSEMBLY_FEATURES_ADD_FILLET,
+    METHOD_ASSEMBLY_FEATURES_ADD_HOLE,
     METHOD_ASSEMBLY_FEATURES_ADD_MOVE_FACE,
     METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT,
+    METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
+    METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
     METHOD_ASSEMBLY_FEATURES_EDIT,
-    METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANTS,
+    METHOD_ASSEMBLY_FEATURES_LIST,
     METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANT_PATHS,
+    METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANTS,
     METHOD_ASSEMBLY_FEATURES_SET_SUPPRESSED,
-    METHOD_ASSEMBLY_GET_END_OF_FEATURES,
-    METHOD_ASSEMBLY_SET_END_OF_FEATURES,
+    METHOD_DESIGN_REPS_ACTIVATE,
+    METHOD_DESIGN_REPS_ADD_SECTION,
+    METHOD_DESIGN_REPS_CAPTURE,
+    METHOD_DESIGN_REPS_DELETE,
+    METHOD_DESIGN_REPS_LIST,
+    METHOD_DESIGN_REPS_SET_APPEARANCE,
+    METHOD_DESIGN_REPS_SET_VISIBILITY,
+    METHOD_POSITIONAL_REPS_ACTIVATE,
+    METHOD_POSITIONAL_REPS_CAPTURE,
+    METHOD_POSITIONAL_REPS_DELETE,
+    METHOD_POSITIONAL_REPS_LIST,
+    METHOD_POSITIONAL_REPS_SET_FLEXIBLE,
+    METHOD_POSITIONAL_REPS_SET_OVERRIDE,
+    METHOD_LOD_REPS_ACTIVATE,
+    METHOD_LOD_REPS_CAPTURE,
+    METHOD_LOD_REPS_DELETE,
+    METHOD_LOD_REPS_LIST,
+    METHOD_LOD_REPS_SET_SUPPRESSED,
+    METHOD_CONTACT_SETS_ADD_MEMBER,
+    METHOD_CONTACT_SETS_CREATE,
+    METHOD_CONTACT_SETS_DELETE,
+    METHOD_CONTACT_SETS_LIST,
+    METHOD_CONTACT_SETS_REMOVE_MEMBER,
+    METHOD_CONTACT_SOLVER_SET_ENABLED,
+    METHOD_CONTACT_SOLVER_STATUS,
+    METHOD_DS_JOINTS_ADD,
+    METHOD_DS_JOINTS_DELETE,
+    METHOD_DS_JOINTS_LIST,
+    METHOD_DS_JOINTS_SET_IMPOSED_MOTION,
 ];
 
 /// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
@@ -175,6 +165,7 @@ fn try_dispatch_query_groups(
         .or_else(|| wire_relations::try_dispatch_query(doc, method))
         .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, json))
         .or_else(|| wire_patterns::try_dispatch_query(doc, method))
+        .or_else(|| wire_reps::try_dispatch_query(doc, method))
         .or_else(|| {
             wire_derive::try_dispatch_query_with_sources(doc, active_doc_id, sources, method, json)
         })
@@ -213,6 +204,7 @@ fn try_dispatch_sub_command(
         .or_else(|| wire_relations::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_relations_extra::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_patterns::try_dispatch_command(doc, method, request_json))
+        .or_else(|| wire_reps::try_dispatch_command(doc, method, request_json))
         .or_else(|| {
             wire_derive::try_dispatch_command_with_sources(
                 doc,
@@ -258,13 +250,15 @@ fn handle_place(doc: &mut AssemblyDocument, json: &str) -> Result<String, Domain
     let args: PlaceOccurrenceArgs = decode_json(METHOD_ASSEMBLY_PLACE, json)?;
     require_positive_doc_id(args.document)?;
     let component = format!("doc:{}", args.document);
-    let id = doc.place_occurrence(args.name, component, args.transform.cells.to_vec())?;
+    let cells = wire_occurrences::matrix_cells_or_identity(&args.transform);
+    let id = doc.place_occurrence(args.name, component, cells)?;
     encode_occurrence_result(doc, id)
 }
 
 fn handle_place_by_def(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: PlaceByDefinitionArgs = decode_json(METHOD_ASSEMBLY_PLACE_BY_DEFINITION, json)?;
-    let id = doc.place_by_definition(args.source, args.name, args.transform.cells.to_vec())?;
+    let cells = wire_occurrences::matrix_cells_or_identity(&args.transform);
+    let id = doc.place_by_definition(args.source, args.name, cells)?;
     encode_occurrence_result(doc, id)
 }
 
@@ -273,7 +267,8 @@ fn handle_place_batch(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
         decode_json(METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, json)?;
     let mut created = Vec::new();
     for item in args.placements.unwrap_or_default() {
-        let id = doc.place_by_definition(args.source, item.name, item.transform.cells.to_vec())?;
+        let cells = wire_occurrences::matrix_cells_or_identity(&item.transform);
+        let id = doc.place_by_definition(args.source, item.name, cells)?;
         created.push(to_occurrence_info(doc.find_occurrence(id)?)?);
     }
     encode_json(&PlaceByDefinitionBatchResult {

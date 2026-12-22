@@ -4,7 +4,7 @@ use crate::{
     feature::{
         FeatureReadKey,
         work_geometry::plane_key,
-        work_plane::{WorkPlaneReference, WorkPlaneResolver},
+        work_plane::{WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver},
     },
     sketch::SketchPlane,
 };

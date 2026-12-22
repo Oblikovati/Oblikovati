@@ -5,9 +5,14 @@
 mod assembly_drawing;
 #[cfg(test)]
 mod assembly_drawing_tests;
+mod clients_and_exchange;
+pub(crate) use documents_lifecycle::HostExtState;
 mod commands_camera;
 mod document_export;
 mod documents;
+mod documents_files;
+mod documents_lifecycle;
+mod documents_metadata;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
@@ -35,8 +40,9 @@ mod transactions;
 mod updater;
 mod views_args;
 pub(crate) mod views_selection;
+mod wire_shell;
 
-use crate::workspace::Workspace;
+use crate::{workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, client::Caller, wire::*};
 use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 use oblikovati_assets::AssetWireService;
@@ -138,28 +144,61 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, views_selection::METHODS);
         insert_all(&mut methods, studio_lighting::METHODS);
         insert_all(&mut methods, live_clipping::METHODS);
+        insert_all(&mut methods, documents_metadata::METHODS);
+        insert_all(&mut methods, documents_lifecycle::METHODS);
+        insert_all(&mut methods, clients_and_exchange::METHODS);
+        crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
         methods.into_iter().collect()
     }
 
     fn dispatch(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         let mut ws = self.workspace.borrow_mut();
         let mut guids = self.guids.borrow_mut();
-        if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
-            return res;
+        let reply = dispatch_documents(&mut ws, *guids, self.version, method, request)
+            .unwrap_or_else(|| dispatch_state(&mut ws.state, method, request));
+        match &reply {
+            Ok(_) => ws
+                .state
+                .wire_extensions
+                .record_log("info", method, true, String::new()),
+            Err(err) => ws
+                .state
+                .wire_extensions
+                .record_log("error", method, false, err.0.clone()),
         }
-        if let Some(res) =
-            shell_documents::try_dispatch(&mut ws, *guids, self.version, method, request)
-        {
-            return res;
-        }
-        if let Some(res) = assembly_drawing::try_dispatch_workspace(&mut ws, method, request) {
-            return res;
-        }
-        if let Some(res) = commands_camera::try_dispatch_workspace(&mut ws, method, request) {
-            return res;
-        }
-        dispatch_state(&mut ws.state, method, request)
+        reply
     }
+}
+
+/// Handlers that need the document files or the GUID source.
+fn dispatch_documents<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    documents::try_dispatch(ws, guids, version, method, request)
+        .or_else(|| documents_metadata::try_dispatch(&mut ws.state, guids, method, request))
+        .or_else(|| documents_lifecycle::try_dispatch(ws, guids, version, method, request))
+        .or_else(|| clients_and_exchange::try_dispatch(&mut ws.state, method, request))
+        .or_else(|| shell_documents::try_dispatch(ws, guids, version, method, request))
+        .or_else(|| assembly_drawing::try_dispatch_workspace(ws, method, request))
+        .or_else(|| commands_camera::try_dispatch_workspace(ws, method, request))
+}
+
+/// Extension state stays in the workspace, so add-in UI and graphics survive between calls.
+fn dispatch_wire_extensions(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    let docs = WorkspaceDocView {
+        documents: &ws.documents,
+        active_document: ws.active_document_id(),
+        sub_types: &ws.document_sub_types,
+    };
+    ws.wire_extensions.dispatch_all(&docs, method, request)
 }
 
 fn insert_domain_methods(methods: &mut BTreeSet<String>) {
@@ -240,11 +279,62 @@ fn dispatch_shell_state(
         .or_else(|| views_selection::try_dispatch(ws, method, request))
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
+        .or_else(|| wire_shell::try_dispatch(ws, method, request))
+        .or_else(|| dispatch_wire_extensions(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"
             )))
         })
+}
+
+struct WorkspaceDocView<'a> {
+    documents: &'a std::collections::BTreeMap<
+        oblikovati_foundation::DocumentId,
+        crate::session::OpenDocument,
+    >,
+    active_document: Option<oblikovati_foundation::DocumentId>,
+    sub_types: &'a std::collections::BTreeMap<oblikovati_foundation::DocumentId, String>,
+}
+
+impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
+    fn active_document(&self) -> Option<u64> {
+        self.active_document.map(|id| id.raw())
+    }
+
+    fn has_open_document(&self, id: u64) -> bool {
+        oblikovati_foundation::DocumentId::new(id)
+            .is_ok_and(|doc_id| self.documents.contains_key(&doc_id))
+    }
+
+    fn active_part_document(&self) -> Result<u64, Error> {
+        let id = self
+            .active_document
+            .ok_or_else(|| Error("no active document".into()))?;
+        match self.documents.get(&id) {
+            Some(crate::session::OpenDocument::Part(_)) => Ok(id.raw()),
+            _ => Err(Error("active document: expected a part document".into())),
+        }
+    }
+
+    fn active_sheet_metal_part(
+        &self,
+    ) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {
+        let id = self
+            .active_document
+            .ok_or_else(|| Error("no active document".into()))?;
+        let Some(crate::session::OpenDocument::Part(session)) = self.documents.get(&id) else {
+            return Err(Error("active document: expected a part document".into()));
+        };
+        let sub_type = self.sub_types.get(&id).map(String::as_str).unwrap_or("");
+        if sub_type != oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0 {
+            return Err(Error(format!(
+                "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",
+                oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0
+            )));
+        }
+        Ok((id.raw(), session.document().parameters()))
+    }
 }
 
 impl<F: DocumentFiles> Caller for WorkspaceHost<'_, F> {

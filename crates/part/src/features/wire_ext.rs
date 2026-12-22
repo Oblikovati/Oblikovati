@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended Part wire handlers: transient B-Rep, non-parametric base, stitch, body & surface queries.
 
+#[path = "wire_analysis_surface.rs"]
+mod wire_analysis_surface;
+#[path = "wire_brep_ext.rs"]
+mod wire_brep_ext;
+pub(super) use crate::features::wire_body_queries;
+
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -13,8 +19,8 @@ use crate::{
 };
 use oblikovati_api::wire::{
     BodyInfo, BodyListResult, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST,
-    METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
-    ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
+    METHOD_DOCUMENTS_IMPORT, METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES,
+    METHOD_WORK_SURFACES_LIST, ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
     featureargs::{KIND_STITCH, Stitch},
 };
 use oblikovati_foundation::DomainError;
@@ -36,8 +42,32 @@ pub(crate) fn dispatch_extended(
     if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json) {
         return reply;
     }
+    if let Some(reply) =
+        crate::features::wire_documents::model_states::try_dispatch(doc, eval, method, json)
+    {
+        return reply;
+    }
+    if let Some(reply) =
+        crate::features::wire_documents::design_views::try_dispatch(doc, eval, method, json)
+    {
+        return reply;
+    }
+    if let Some(reply) =
+        crate::features::wire_body_queries::facet_cache::try_dispatch(doc, eval, method, json)
+    {
+        return reply;
+    }
+    if let Some(reply) = wire_brep_ext::try_dispatch(doc, eval, method, json) {
+        return reply;
+    }
+    if let Some(reply) = wire_analysis_surface::try_dispatch(doc, eval, method, json) {
+        return reply;
+    }
     match method {
         METHOD_BODY_LIST => handle_body_list(doc, eval),
+        METHOD_DOCUMENTS_IMPORT => {
+            crate::features::wire_documents::import::handle_import(doc, eval, json)
+        }
         METHOD_WORK_SURFACES_LIST => handle_work_surfaces_list(doc, eval),
         METHOD_MODEL_REFERENCE_KEYS => handle_reference_keys(doc, eval),
         METHOD_SKETCH_PROJECT_CUT_EDGES => wire_cut_edges::project_cut_edges(doc, eval, json),
@@ -141,7 +171,7 @@ pub(super) fn body_key_and_topo<'a>(
     Ok((key, topo))
 }
 
-fn build_body_info(
+pub(super) fn build_body_info(
     doc: &PartDocument,
     index: usize,
     fid: crate::feature::FeatureId,

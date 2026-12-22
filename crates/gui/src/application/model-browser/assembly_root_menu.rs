@@ -2,7 +2,7 @@
 //! Context menu for the assembly document root browser row.
 use super::browser_root::file_location_item;
 use crate::application::workspace_layout::browser_view::{BrowserView, muted_menu_item};
-use crate::{GuiCommandState, GuiInspectAction, GuiModelBrowser, GuiShellAction};
+use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
 
 pub(super) fn draw(
@@ -39,7 +39,7 @@ pub(super) fn draw(
         state,
         "Measure",
         "M",
-        GuiShellAction::Inspect(GuiInspectAction::StartMeasure),
+        GuiShellAction::Command("Inspect.Measure"),
         actions,
     );
     muted_item(ui, "Create Note");

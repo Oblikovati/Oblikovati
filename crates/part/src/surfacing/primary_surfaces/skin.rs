@@ -100,7 +100,7 @@ impl Default for SkinOptions {
 /// Example:
 /// ```ignore
 /// let patch = skin_surface(&[section0, section1, section2])?;
-/// ```
+/// ```ignore
 pub fn skin_surface(sections: &[NurbsCurve3D]) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     skin_surface_with_options(sections, &SkinOptions::default())
 }
@@ -112,7 +112,7 @@ pub fn skin_surface(sections: &[NurbsCurve3D]) -> Result<NurbsSurfacePatch, Prim
 /// ```ignore
 /// let opts = SkinOptions { crown: SkinCrownMode::Proportional(0.15), ..Default::default() };
 /// let patch = skin_surface_with_options(&[s0, s1], &opts)?;
-/// ```
+/// ```ignore
 pub fn skin_surface_with_options(
     sections: &[NurbsCurve3D],
     options: &SkinOptions,

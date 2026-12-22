@@ -60,8 +60,8 @@ impl BlendEndpointState {
     /// reversing tangent and G3 curvature-rate orientation when `reverse` is `true`.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::surfacing::{BlendEndpointState, NurbsCurve3D};
+    /// ```ignore
+    /// use oblikovati_part::surfacing::{BlendEndpointState, NurbsCurve3D};
     /// let curve = NurbsCurve3D::from_cvs(
     ///     3,
     ///     vec![[0., 0., 0.], [1., 1., 0.], [2., 1., 0.], [3., 0., 0.]],

@@ -48,25 +48,8 @@ pub const PRECISION_NAMES: &[(&str, CustomPropertyPrecision)] = &[
     ),
 ];
 
-pub const TOLERANCE_NAMES: [(&str, ToleranceType); 14] = [
-    ("default", TOLERANCE_DEFAULT),
-    ("override", TOLERANCE_OVERRIDE),
-    ("symmetric", TOLERANCE_SYMMETRIC),
-    ("deviation", TOLERANCE_DEVIATION),
-    ("limitsStacked", TOLERANCE_LIMITS_STACKED),
-    ("limitLinear", TOLERANCE_LIMIT_LINEAR),
-    ("max", TOLERANCE_MAX),
-    ("min", TOLERANCE_MIN),
-    ("limitsFitsStacked", TOLERANCE_LIMITS_FITS_STACKED),
-    ("limitsFitsLinear", TOLERANCE_LIMITS_FITS_LINEAR),
-    ("limitsFitsShowSize", TOLERANCE_LIMITS_FITS_SHOW_SIZE),
-    (
-        "limitsFitsShowTolerance",
-        TOLERANCE_LIMITS_FITS_SHOW_TOLERANCE,
-    ),
-    ("basic", TOLERANCE_BASIC),
-    ("reference", TOLERANCE_REFERENCE),
-];
+pub const TOLERANCE_NAMES: [(&str, ToleranceType); 14] =
+    oblikovati_foundation::ToleranceFormat::TOLERANCE_NAMES;
 
 /// Read a validated display format name; example: `display_name(DISPLAY_FORMAT_DECIMAL)`.
 pub fn display_name(value: ParameterDisplayFormat) -> Option<&'static str> {

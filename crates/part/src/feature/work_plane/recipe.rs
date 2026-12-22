@@ -118,7 +118,7 @@ impl WorkPlaneDefinition {
             Self::Offset { base, distance } => offset_source_recipe(base.clone(), *distance),
             _ => {
                 debug_assert!(false, "unhandled WorkPlaneDefinition variant");
-                fixed_frame_recipe(super::WorkPlaneOrigin::XY.plane())
+                fixed_frame_recipe(oblikovati_sketch::SketchPlane::xy())
             }
         }
     }

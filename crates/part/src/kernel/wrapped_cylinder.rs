@@ -37,9 +37,9 @@ pub use support::WrappedCylinderSupportInfo;
 /// Inspect a named face using a `PrismResolutionPolicy`; returns `Ok(Some(_))` for a cylindrical face.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// # use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
-/// # use oblikovati_part::legacy::kernel::{
+/// # use oblikovati_part::kernel::{
 /// #     NamedSolid, PrismResolutionPolicy, WrappedCylinderSupportInfo,
 /// #     inspect_named_cylinder_face_with_policy,
 /// # };
@@ -62,10 +62,10 @@ pub fn inspect_named_cylinder_face_with_policy(
 /// Inspect a named face on `body`; returns `Ok(Some(_))` for a cylindrical face and `Ok(None)` for non-cylindrical faces.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// # use martensite_tkbo::profile_extrusion::Resolution;
 /// # use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
-/// # use oblikovati_part::legacy::kernel::{
+/// # use oblikovati_part::kernel::{
 /// #     NamedSolid, WrappedCylinderSupportInfo, inspect_named_cylinder_face,
 /// # };
 /// # fn demo(b: &NamedSolid, h: &(dyn HasEvaluationScope + 'static), d: DocumentGuid, k: &[u8], r: Resolution) -> Result<Option<WrappedCylinderSupportInfo>, String> {
@@ -96,10 +96,10 @@ pub fn inspect_named_cylinder_face(
 /// Capture a revision-bound `CylinderFaceAttachment` and its analytic `WrappedCylinderSupportInfo`.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// # use martensite_tkbo::profile_extrusion::Resolution;
 /// # use martensite_tkbrep::topods::Shape;
-/// # use oblikovati_part::legacy::kernel::capture_cylinder_attachment;
+/// # use oblikovati_part::kernel::capture_cylinder_attachment;
 /// # fn demo(body: &Shape, face: &Shape, res: Resolution) -> Result<(), String> {
 /// let (_attachment, _info) = capture_cylinder_attachment(body, face, 0.0, 1, res)?;
 /// # Ok(()) }
@@ -209,9 +209,9 @@ fn cylinder_outward_normal_forward(face: &Face, reflected: bool) -> Result<bool,
 /// Map native `(u, v)` on a captured `CylinderFaceAttachment` into developed `(s, z)` with revision checks.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// # use martensite_tksketch::surface_sketch::attachment::CylinderFaceAttachment;
-/// # use oblikovati_part::legacy::kernel::develop_cylinder_uv;
+/// # use oblikovati_part::kernel::develop_cylinder_uv;
 /// # fn demo(att: &CylinderFaceAttachment) -> Result<([f64; 2], bool), String> {
 /// let (_sz, _inside) = develop_cylinder_uv(att, 1, 0.0, [0.5, 1.0], false)?;
 /// # Ok((_sz, _inside)) }
@@ -238,9 +238,9 @@ pub fn develop_cylinder_uv(
 /// Build a preview mesh for a wrapped cylindrical Boss or Pocket without modifying the document.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// # use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
-/// # use oblikovati_part::legacy::{feature::sketch_prism::ResolvedWrappedCylinderPrism, kernel::*};
+/// # use oblikovati_part::{feature::sketch_prism::ResolvedWrappedCylinderPrism, kernel::*};
 /// # fn demo(b: &NamedSolid, h: &(dyn HasEvaluationScope + 'static), d: DocumentGuid, i: ResolvedWrappedCylinderPrism<'_>, p: PrismResolutionPolicy, m: PrismMeshOptions) -> Result<PrismPresentation, EvaluationFailure> {
 /// preview_wrapped_cylinder_extrusion(b, h, d, i, p, m, || false)
 /// # }
@@ -303,9 +303,9 @@ fn preview_general_cylinder(
 /// Commit a validated wrapped cylindrical Boss or Pocket on a cylindrical face attachment.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// # use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
-/// # use oblikovati_part::legacy::{feature::{FeatureId, sketch_prism::ResolvedWrappedCylinderPrism}, kernel::*};
+/// # use oblikovati_part::{feature::{FeatureId, sketch_prism::ResolvedWrappedCylinderPrism}, kernel::*};
 /// # fn demo(b: &NamedSolid, h: &(dyn HasEvaluationScope + 'static), d: DocumentGuid, f: FeatureId, i: ResolvedWrappedCylinderPrism<'_>, p: PrismResolutionPolicy) -> Result<NamedSolid, EvaluationFailure> {
 /// evaluate_wrapped_cylinder_extrusion(b, h, d, f, i, p, || false)
 /// # }

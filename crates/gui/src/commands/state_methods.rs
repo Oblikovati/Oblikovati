@@ -30,14 +30,12 @@ impl GuiCommandState {
     ///
     /// Example: `assert!(GuiCommandState::default().freeform_smooth_display());`
     pub fn freeform_smooth_display(&self) -> bool {
-        !self.freeform_faceted_display
+        true
     }
 
     /// Find an unambiguous sketch for starting a placement from the Part workspace.
     /// For example, `state.placement_sketch_entry()` returns None for an empty Part.
-    pub fn placement_sketch_entry(
-        &self,
-    ) -> Option<(u64, oblikovati_model::document_sketch::DocumentSketchId)> {
+    pub fn placement_sketch_entry(&self) -> Option<(u64, oblikovati_foundation::DocumentSketchId)> {
         if self.authoring != GuiAuthoringContext::Part
             || self.document_type != Some(oblikovati_api::types::DOCUMENT_PART)
             || self.transaction_open

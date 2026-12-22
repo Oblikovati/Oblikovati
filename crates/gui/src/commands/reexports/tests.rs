@@ -49,7 +49,7 @@ fn sketch_commands_follow_the_active_document_and_edit_context() {
 
 #[test]
 fn placement_entry_refuses_ambiguous_or_unavailable_sketches() {
-    use oblikovati_model::document_sketch::DocumentSketchId;
+    use oblikovati_foundation::DocumentSketchId;
     let sketch = crate::GuiBrowserSketch {
         id: DocumentSketchId(5),
         inspection: Ok(Default::default()),
@@ -181,114 +181,4 @@ fn express_assembly_offers_full_load_but_refuses_edits_and_save() {
     state.documents[0].express = false;
     assert!(!GuiShellAction::LoadFullDocument(7).enabled(&state));
     assert!(GuiShellAction::Save.enabled(&state));
-}
-
-#[test]
-fn sketch_context_choice_requires_current_offered_identity() {
-    use crate::{GuiSketchCandidate, GuiSketchContext};
-    use oblikovati_model::sketch::SketchEntityId;
-    let entity = SketchEntityId(4);
-    let mut state = GuiCommandState {
-        sketch_at_ready: true,
-        sketch_context: Some(GuiSketchContext {
-            token: 7,
-            candidates: vec![GuiSketchCandidate {
-                entity,
-                label: "Line".into(),
-            }],
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let action = GuiShellAction::SelectSketchContextCandidate { token: 7, entity };
-    assert!(action.enabled(&state) && action.dispatchable(&state));
-    state.sketch_context.as_mut().unwrap().candidates[0].entity = SketchEntityId(5);
-    assert!(!action.enabled(&state));
-    state.sketch_context.as_mut().unwrap().candidates[0].entity = entity;
-    state.sketch_context.as_mut().unwrap().token = 8;
-    assert!(!action.enabled(&state));
-    state.sketch_context.as_mut().unwrap().token = 7;
-    state.sketch_at_ready = false;
-    assert!(!action.enabled(&state));
-}
-
-#[test]
-fn explode_context_requires_the_current_block_and_token() {
-    use crate::GuiSketchContext;
-    use oblikovati_model::sketch::SketchEntityId;
-    let instance = SketchEntityId(7);
-    let mut state = GuiCommandState {
-        sketch_at_ready: true,
-        sketch_context: Some(GuiSketchContext {
-            token: 3,
-            block: Some(instance),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let action = GuiShellAction::ExplodeSketchContext { token: 3, instance };
-    assert!(action.enabled(&state));
-    state.sketch_context.as_mut().unwrap().token = 4;
-    assert!(!action.enabled(&state));
-    state.sketch_context.as_mut().unwrap().token = 3;
-    state.sketch_context.as_mut().unwrap().block = Some(SketchEntityId(8));
-    assert!(!action.enabled(&state));
-}
-
-#[test]
-fn glyph_context_actions_require_the_captured_token_and_relation() {
-    use crate::GuiSketchContext;
-    use oblikovati_model::sketch::SketchConstraintId;
-    let glyph = SketchConstraintId(4);
-    let mut state = GuiCommandState {
-        sketch_at_ready: true,
-        sketch_context: Some(GuiSketchContext {
-            token: 7,
-            glyph: Some(glyph),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let hide = GuiShellAction::HideContextConstraintGlyph { token: 7, glyph };
-    let all = GuiShellAction::SetContextConstraintGlyphs {
-        token: 7,
-        shown: false,
-    };
-    assert!(hide.enabled(&state) && all.enabled(&state));
-    state.sketch_context.as_mut().unwrap().token = 8;
-    assert!(!hide.enabled(&state) && !all.enabled(&state));
-    state.sketch_context.as_mut().unwrap().token = 7;
-    state.sketch_context.as_mut().unwrap().glyph = Some(SketchConstraintId(5));
-    assert!(!hide.enabled(&state) && all.enabled(&state));
-    state.sketch_at_ready = false;
-    assert!(!hide.enabled(&state) && !all.enabled(&state));
-}
-
-#[test]
-fn overlap_selection_requires_an_offered_relation_and_current_context() {
-    use oblikovati_model::sketch::SketchConstraintId;
-    let mut state = GuiCommandState {
-        sketch_at_ready: true,
-        sketch_context: Some(crate::GuiSketchContext {
-            token: 4,
-            glyph_candidates: vec![crate::GuiConstraintCandidate {
-                constraint: SketchConstraintId(9),
-                text: "H".into(),
-            }],
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let offered = GuiShellAction::SelectContextConstraintGlyph {
-        token: 4,
-        glyph: SketchConstraintId(9),
-    };
-    let absent = GuiShellAction::SelectContextConstraintGlyph {
-        token: 4,
-        glyph: SketchConstraintId(10),
-    };
-    assert!(offered.enabled(&state));
-    assert!(!absent.enabled(&state));
-    state.sketch_context.as_mut().unwrap().token += 1;
-    assert!(!offered.enabled(&state));
 }

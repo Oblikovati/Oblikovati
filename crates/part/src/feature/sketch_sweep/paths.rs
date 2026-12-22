@@ -18,8 +18,8 @@ struct OpenCurve {
 /// Extract deterministic connected curve chains from a 2D sketch for Sweep paths.
 ///
 /// # Example
-/// ```no_run
-/// # use oblikovati_part::legacy::feature::sketch_sweep::planar_sweep_paths;
+/// ```ignore
+/// # use oblikovati_part::feature::sketch_sweep::planar_sweep_paths;
 /// # use oblikovati_sketch::Sketch2D;
 /// # fn chains(sketch: &Sketch2D) { let _ = planar_sweep_paths(sketch); }
 /// ```
@@ -35,7 +35,7 @@ pub fn planar_sweep_paths(sketch: &Sketch2D) -> Vec<Vec<SketchDirectedCurve>> {
 /// # Example
 /// ```ignore
 /// let chains = spatial_sweep_paths(spatial);
-/// ```
+/// ```ignore
 pub fn spatial_sweep_paths(spatial: &SpatialSketch) -> Vec<Vec<SketchDirectedCurve>> {
     let mut standalone = Vec::new();
     let mut open = Vec::new();
@@ -48,7 +48,7 @@ pub fn spatial_sweep_paths(spatial: &SpatialSketch) -> Vec<Vec<SketchDirectedCur
 /// # Example
 /// ```ignore
 /// let (sketch_id, path) = resolve_sweep_path_by_index(snapshot, 1, 0)?;
-/// ```
+/// ```ignore
 pub fn resolve_sweep_path_by_index(
     snapshot: &DocumentSnapshot,
     path_sketch_index: i64,

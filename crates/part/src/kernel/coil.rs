@@ -104,7 +104,7 @@ const MIN_PIPE_SEGMENTS: i32 = 100;
 /// # Example
 /// ```ignore
 /// let candidate = build_coil(resolved, policy)?;
-/// ```
+/// ```ignore
 pub fn build_coil(
     input: ResolvedSketchCoil<'_>,
     policy: PrismResolutionPolicy,

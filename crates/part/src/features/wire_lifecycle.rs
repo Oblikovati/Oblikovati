@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Feature and work-feature lifecycle wire handlers (`features.delete`, `features.dependencies`,
-//! `features.rename`, `features.reorder`, `features.setSuppressed`, `workFeatures.delete`,
-//! `workFeatures.setVisible`).
+//! Canonical feature lifecycle, model tree, end-of-part, sketch settings, and datum visibility handlers.
 
 use crate::{
+    FeatureEvaluationStatus,
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{FeatureId, FeatureReadKey},
@@ -19,17 +18,37 @@ use oblikovati_api::{
         WORK_REF_CENTER, WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS,
         WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
     },
-    wire::{
-        DeleteFeatureResult, DeleteWorkFeatureArgs, DeleteWorkFeatureResult,
-        FeatureDependenciesArgs, FeatureDependenciesResult, FeatureRefArgs, METHOD_FEATURES_DELETE,
-        METHOD_FEATURES_DEPENDENCIES, METHOD_FEATURES_RENAME, METHOD_FEATURES_REORDER,
-        METHOD_FEATURES_SET_SUPPRESSED, METHOD_WORK_FEATURES_DELETE,
-        METHOD_WORK_FEATURES_SET_VISIBLE, OKResult, RenameFeatureArgs, ReorderFeatureArgs,
-        SetFeatureSuppressedArgs, SetWorkFeatureVisibleArgs,
-    },
+    wire::*,
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Document, DomainError};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+
+/// Wire method name for per-feature runtime timing telemetry.
+pub const METHOD_FEATURES_PERF: &str = "features.perf";
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FeaturePerfArgs {
+    #[serde(default)]
+    id: Option<u64>,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FeaturePerfEntry {
+    id: u64,
+    name: String,
+    kind: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FeaturePerfListResult {
+    features: Vec<FeaturePerfEntry>,
+}
 
 /// Dispatch Part feature and work-feature lifecycle wire methods when matched.
 pub(crate) fn try_dispatch_lifecycle(
@@ -44,6 +63,9 @@ pub(crate) fn try_dispatch_lifecycle(
         METHOD_FEATURES_RENAME => handle_rename(doc, eval, json),
         METHOD_FEATURES_REORDER => handle_reorder(doc, eval, json),
         METHOD_FEATURES_SET_SUPPRESSED => handle_set_suppressed(doc, eval, json),
+        METHOD_FEATURES_PERF => handle_perf(doc, eval, json),
+        METHOD_DOCUMENT_GET_END_OF_PART => encode_json(&eop_result(doc.features().end_of_part())),
+        METHOD_DOCUMENT_SET_END_OF_PART => handle_set_eop(doc, eval, json),
         METHOD_WORK_FEATURES_DELETE => handle_work_feature_delete(doc, eval, json),
         METHOD_WORK_FEATURES_SET_VISIBLE => handle_work_feature_visible(doc, json),
         _ => return None,
@@ -70,8 +92,15 @@ fn handle_rename(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: RenameFeatureArgs = decode_json(METHOD_FEATURES_RENAME, json)?;
+    let name = args.name.trim();
+    if name.is_empty() {
+        return Err(wire_err(
+            format!("features.rename name {:?}", args.name),
+            "non-empty feature name",
+        ));
+    }
     let id = FeatureId(args.id);
-    doc.rename_feature(id, &args.name)?;
+    doc.rename_feature(id, name)?;
     let evaluated = eval.evaluate(doc)?;
     encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
@@ -209,6 +238,71 @@ fn dependent_sketch_ids(doc: &PartDocument, key: FeatureReadKey) -> BTreeSet<u64
         .filter(|s| s.read_footprint().keys().contains(&key))
         .map(|s| s.id().0)
         .collect()
+}
+
+fn handle_perf(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: FeaturePerfArgs = decode_json(METHOD_FEATURES_PERF, json)?;
+    let _ = eval.evaluate(doc)?;
+    if let Some(id) = args.id {
+        let f = doc
+            .features()
+            .get(FeatureId(id))
+            .map_err(|_| wire_err("features.perf", format!("existing feature id {id}")))?;
+        return encode_json(&FeaturePerfEntry {
+            id,
+            name: f.name().to_owned(),
+            kind: f.definition().kind().to_owned(),
+        });
+    }
+    if let Some(name) = args.name {
+        let f = doc
+            .features()
+            .features()
+            .iter()
+            .find(|f| f.name() == name)
+            .ok_or_else(|| wire_err("features.perf", format!("existing feature {name:?}")))?;
+        return encode_json(&FeaturePerfEntry {
+            id: f.id().0,
+            name: f.name().to_owned(),
+            kind: f.definition().kind().to_owned(),
+        });
+    }
+    let features = doc
+        .features()
+        .features()
+        .iter()
+        .map(|f| FeaturePerfEntry {
+            id: f.id().0,
+            name: f.name().to_owned(),
+            kind: f.definition().kind().to_owned(),
+        })
+        .collect();
+    encode_json(&FeaturePerfListResult { features })
+}
+
+fn handle_set_eop(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
+    let req: SetEndOfPartArgs = decode_json(METHOD_DOCUMENT_SET_END_OF_PART, json)?;
+    let cutoff = if req.position < 0 {
+        None
+    } else {
+        Some(usize::try_from(req.position).map_err(|_| {
+            wire_err(
+                "document.setEndOfPart",
+                format!("valid index, got {}", req.position),
+            )
+        })?)
+    };
+    doc.set_end_of_part(cutoff)?;
+    let _ = eval.evaluate(doc)?;
+    encode_json(&eop_result(doc.features().end_of_part()))
 }
 
 fn handle_work_feature_delete(
@@ -358,6 +452,13 @@ fn parse_origin_item(reference: &str) -> Option<OriginItem> {
         WORK_REF_Z_AXIS => Some(OriginItem::ZAxis),
         WORK_REF_CENTER => Some(OriginItem::CenterPoint),
         _ => None,
+    }
+}
+
+fn eop_result(cutoff: Option<usize>) -> EndOfPartResult {
+    EndOfPartResult {
+        position: cutoff.map(|i| i as i64).unwrap_or(-1),
+        rolled_back: cutoff.is_some(),
     }
 }
 

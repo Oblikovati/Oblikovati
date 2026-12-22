@@ -40,8 +40,7 @@ pub fn eval_zebra_screen_coord(
     DiagnosticShader::eval_zebra_screen_coord(normal, view_dir, view_up, config)
 }
 
-/// Evaluate screen-space Zebra stripe brightness (`0.0` dark band, `1.0` light band)
-/// using `view_up` to orient horizontal/vertical screen stripes.
+/// Evaluate screen-space Zebra stripe RGBA using `view_up` to orient horizontal/vertical stripes.
 ///
 /// Example: `let rgba = eval_zebra_screen_rgba([0.0, 0.5, 0.866], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0], &ZebraShaderConfig::default());`
 pub fn eval_zebra_screen_rgba(
@@ -86,8 +85,7 @@ pub fn eval_light_tunnel_rgba(
     DiagnosticShader::eval_light_tunnel_rgba(normal, view_dir, config)
 }
 
-/// Evaluate Isophote band weight in `[0.0, 1.0]` (`1.0` = base colour, `0.0` = stripe centre)
-/// on evenly spaced levels of `n · l ∈ [-1, 1]` (`VISUAL-ANALYSIS-MATH.md` §2.1).
+/// Evaluate Isophote band weight in `[0.0, 1.0]` (`1.0` = base colour, `0.0` = stripe centre).
 ///
 /// Example: `let intensity = eval_isophote_intensity([0.0, 0.0, 1.0], [0.0, 0.0, 1.0], &IsophoteConfig::default());`
 pub fn eval_isophote_intensity(

@@ -172,7 +172,7 @@ fn find_work_plane_by_id(
         })
 }
 
-fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+pub(super) fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddSketchEntityArgs = decode_wire_arguments(METHOD_SKETCH_ADD_ENTITY, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws

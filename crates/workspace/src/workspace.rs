@@ -155,6 +155,21 @@ impl<F: DocumentFiles> Workspace<F> {
         encode_for_save(self.state.require_document(id)?, ctx)
     }
 
+    /// Save a copy of an open document to `destination` without changing its live path or identity.
+    pub(crate) fn save_document_copy(
+        &mut self,
+        id: DocumentId,
+        destination: &Path,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<Vec<SaveWarning>, WorkspaceError> {
+        let name = save_as_display_name(self.state.require_document(id)?, destination);
+        let target = (destination, name.as_deref(), version);
+        let (_identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let _ = commit_bytes(&mut self.files, destination, &bytes)?;
+        Ok(warnings)
+    }
+
     /// Switch active document focus and emit [`DomainEvent::ActiveDocumentChanged`].
     ///
     /// # Example
@@ -229,12 +244,15 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(ws.preview_pending_sketch_move("move-1").is_none());
     /// ```
-    pub fn preview_pending_sketch_move(&self, token: &str) -> Option<crate::CertifiedMovePreview> {
+    pub fn preview_pending_sketch_move(
+        &self,
+        token: &str,
+    ) -> Option<crate::host::CertifiedMovePreview> {
         self.state
             .session_scalars
             .pending_sketch_moves
             .get(token)
-            .map(crate::CertifiedMovePreview::from_plan)
+            .map(crate::host::CertifiedMovePreview::from_plan)
     }
 
     /// Update live window frame dimensions reported by `windows.listFrames`.

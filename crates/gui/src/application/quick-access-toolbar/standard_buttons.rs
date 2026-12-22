@@ -116,7 +116,7 @@ impl QuickAccessToolbar {
             | StandardCommand::AdjustAppearance
             | StandardCommand::DesignDoctor => muted_button(ui, label),
             StandardCommand::ClearAppearance => clear_appearance::button(ui, state, actions),
-            StandardCommand::Return => return_button::button(ui, label, state, actions),
+            StandardCommand::Return => muted_button(ui, label),
             StandardCommand::IProperties => crate::chrome::command_button(
                 ui,
                 label,
@@ -128,7 +128,7 @@ impl QuickAccessToolbar {
             StandardCommand::Measure => crate::chrome::command_button(
                 ui,
                 label,
-                GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
+                GuiShellAction::Command("Inspect.Measure"),
                 state,
                 [0.; 2],
                 actions,

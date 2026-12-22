@@ -37,7 +37,7 @@ pub(super) fn draw(
             origin,
             owners.icons,
             "Finish",
-            GuiShellAction::Finish(crate::GuiFinishAction::Open),
+            GuiShellAction::Command("Modify.Finish"),
             state,
             actions,
         ),
@@ -46,28 +46,38 @@ pub(super) fn draw(
             origin,
             owners.icons,
             "Simplify",
-            GuiShellAction::Simplify(crate::GuiSimplifyAction::Open),
+            GuiShellAction::Command("Assembly.Simplify"),
             state,
             actions,
         ),
-        RibbonPanel::DrawingViews => drawing_panels::drawing_views(ui, origin, state, owners),
+        RibbonPanel::DrawingViews => {
+            drawing_panels::drawing_views((ui, origin, state, owners, actions))
+        }
         RibbonPanel::DrawingModify => {
             drawing_panels::drawing_modify((ui, origin, state, owners, actions))
         }
-        RibbonPanel::DrawingSketch => drawing_panels::drawing_sketch(ui, state, owners),
-        RibbonPanel::DrawingSheets => drawing_panels::drawing_sheets(ui, state, owners, actions),
+        RibbonPanel::DrawingSketch => {
+            drawing_panels::drawing_sketch((ui, origin, state, owners, actions))
+        }
+        RibbonPanel::DrawingSheets => {
+            drawing_panels::drawing_sheets((ui, origin, state, owners, actions))
+        }
         RibbonPanel::AnnotateDimension => {
             drawing_panels::annotate_dimension((ui, origin, state, owners, actions))
         }
-        RibbonPanel::AnnotateText => drawing_panels::annotate_text(ui, origin, state, owners),
-        RibbonPanel::AnnotateTable => drawing_panels::annotate_table(ui, origin, state, owners),
+        RibbonPanel::AnnotateText => {
+            drawing_panels::annotate_text((ui, origin, state, owners, actions))
+        }
+        RibbonPanel::AnnotateTable => {
+            drawing_panels::annotate_table((ui, origin, state, owners, actions))
+        }
         RibbonPanel::PresentationModel => {
             let size = owners.icons.appearance.single_cell();
             if owners
                 .icons
                 .button(ui, "Insert Model", Glyph::InsertModel, size)
             {
-                owners.workspaces.request_insert();
+                actions.push(GuiShellAction::Command("Presentation.InsertModel"));
             }
         }
         RibbonPanel::ManageAuthor => manage_author(ui, origin, state, owners, actions),
@@ -101,12 +111,12 @@ fn component((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     icons.cursor(ui, origin, position);
     let disabled = ui.begin_disabled(owners.home_active || state.transaction_open);
     if icons.button(ui, "Place", Glyph::PlaceComponent, size) {
-        owners.workspaces.request_assembly_place();
+        actions.push(GuiShellAction::Command("Assembly.Place"));
     }
     drop(disabled);
     let (position, size) = icons.appearance.cell(1);
     icons.cursor(ui, origin, position);
-    let create_action = GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::Open);
+    let create_action = GuiShellAction::Command("Assembly.CreateInPlace");
     let disabled = ui.begin_disabled(owners.home_active || !create_action.enabled(state));
     if icons.button(ui, "Create", Glyph::CreateInPlaceComponent, size) {
         actions.push(create_action);
@@ -117,22 +127,10 @@ fn assemble_position((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
     let (position, size) = icons.appearance.cell(0);
     icons.cursor(ui, origin, position);
-    let action = GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
-        crate::GuiAssemblyFreeMoveAction::Start,
-    ));
-    let active = state.assembly_free_move.is_some();
-    let _highlight = active.then(|| {
-        ui.push_style_color(
-            imgui::StyleColor::Button,
-            ui.style_color(imgui::StyleColor::ButtonActive),
-        )
-    });
+    let action = GuiShellAction::Command("Assembly.FreeMove");
     let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
     if icons.button(ui, "Free Move", Glyph::FreeMove, size) {
         actions.push(action);
-    }
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tooltip_text(crate::assembly_free_move::FREE_MOVE_TOOLTIP);
     }
     drop(disabled);
 
@@ -173,36 +171,14 @@ fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>
         !owners.home_active && !state.transaction_open && state.document.is_some();
     let disabled = ui.begin_disabled(!constrain_enabled);
     if icons.button(ui, "Constrain", Glyph::Coincident, size) {
-        actions.push(GuiShellAction::AssemblyConstraint(
-            crate::GuiAssemblyConstraintAction::OpenPlace,
-        ));
+        actions.push(GuiShellAction::Command("Assembly.Constraint"));
     }
     drop(disabled);
     let (position, size) = icons.appearance.cell(2);
     icons.cursor(ui, origin, position);
     let disabled = ui.begin_disabled(!constrain_enabled);
     if icons.button(ui, "Joint", Glyph::ConstraintScope, size) {
-        actions.push(GuiShellAction::AssemblyJoint(Box::new(
-            crate::GuiAssemblyJointAction::OpenPlace,
-        )));
-    }
-    let joint_tooltip_forced = state
-        .assembly_joint
-        .as_ref()
-        .is_some_and(|j| j.tooltip_hovered);
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
-        || joint_tooltip_forced
-    {
-        ui.tooltip(|| {
-            ui.text(crate::JOINT_TOOLTIP_TITLE);
-            ui.separator();
-            ui.text(crate::JOINT_TOOLTIP_BODY_1);
-            ui.text(crate::JOINT_TOOLTIP_BODY_2);
-            ui.text(crate::JOINT_TOOLTIP_BODY_3);
-            ui.text(crate::JOINT_TOOLTIP_ILLUSTRATION);
-            ui.separator();
-            ui.text_disabled(crate::JOINT_TOOLTIP_FOOTER);
-        });
+        actions.push(GuiShellAction::Command("Assembly.Joint"));
     }
     drop(disabled);
 }
@@ -210,12 +186,7 @@ fn assemble_work_features((ui, origin, state, owners, actions): PanelEnv<'_, '_>
     let icons = owners.icons;
     let can_act = !owners.home_active && !state.transaction_open && state.document.is_some();
     if cell_icon_button(ui, origin, icons, 0, "Plane", Glyph::WorkPlane, !can_act) {
-        actions.push(GuiShellAction::AssemblyConstraint(
-            crate::GuiAssemblyConstraintAction::AddWorkPlane {
-                base_plane: "YZ Plane".into(),
-                offset_mm: 0.0,
-            },
-        ));
+        actions.push(GuiShellAction::Command("Work.Plane"));
     }
     for (index, (label, glyph)) in [
         (1, ("Axis", Glyph::WorkAxis)),
@@ -228,11 +199,7 @@ fn assemble_work_features((ui, origin, state, owners, actions): PanelEnv<'_, '_>
         unavailable_tooltip(ui);
         drop(disabled);
     }
-    let ucs_action = GuiShellAction::Ucs(crate::GuiUcsAction::CreateAt {
-        origin: [0.0; 3],
-        x_dir: [1.0, 0.0, 0.0],
-        y_dir: [0.0, 1.0, 0.0],
-    });
+    let ucs_action = GuiShellAction::Command("Work.UCS");
     if cell_icon_button(
         ui,
         origin,
@@ -309,7 +276,7 @@ fn assembly_pattern((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
         origin,
         icons,
         (0, "Pattern"),
-        GuiShellAction::AssemblyPattern(crate::GuiAssemblyPatternAction::Open),
+        GuiShellAction::Command("Assembly.Pattern"),
         state,
         actions,
     );
@@ -318,11 +285,11 @@ fn assembly_pattern((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
         origin,
         icons,
         (1, "Mirror"),
-        GuiShellAction::AssemblyMirror(crate::GuiAssemblyMirrorAction::Open),
+        GuiShellAction::Command("Assembly.Mirror"),
         state,
         actions,
     );
-    let action = GuiShellAction::CopyComponents(crate::GuiCopyComponentsAction::Open);
+    let action = GuiShellAction::Command("Assembly.CopyComponents");
     if cell_icon_button(
         ui,
         origin,
@@ -392,7 +359,7 @@ fn manage_author(
         origin,
         owners.icons,
         (0, "iMate"),
-        GuiShellAction::IMate(crate::GuiIMateAction::Open),
+        GuiShellAction::Command("Manage.IMate"),
         state,
         actions,
     );
@@ -401,13 +368,13 @@ fn manage_author(
         origin,
         owners.icons,
         (1, "Export Objects"),
-        GuiShellAction::ExportObjects(crate::GuiExportObjectsAction::Open),
+        GuiShellAction::Command("Manage.ExportObjects"),
         state,
         actions,
     );
     let (position, size) = owners.icons.appearance.cell(2);
     owners.icons.cursor(ui, origin, position);
-    let action = GuiShellAction::Ipart(crate::GuiIpartAction::Open);
+    let action = GuiShellAction::Command("Manage.CreateIPart");
     crate::chrome::command_control(ui, "Create iPart", action, state, actions, || {
         owners
             .icons
@@ -418,7 +385,7 @@ fn manage_author(
         origin,
         owners.icons,
         (3, "Extract iFeature"),
-        GuiShellAction::ExtractIFeature(crate::GuiExtractIFeatureAction::Open),
+        GuiShellAction::Command("Manage.ExtractIFeature"),
         state,
         actions,
     );

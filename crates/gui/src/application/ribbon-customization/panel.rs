@@ -7,6 +7,39 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
 impl RibbonCustomization {
+    #[cfg(test)]
+    pub(crate) fn seed_all_commands_for_test(&mut self, tab: crate::ribbon::RibbonTab) {
+        let entries = [
+            Command::Separator,
+            Command::Drawing2D,
+            Command::Pdf3D,
+            Command::ExportPdf3D,
+            Command::ZParallel,
+            Command::Sketches,
+            Command::Annotations,
+            Command::Tool(crate::GuiSketchTool::Line),
+            Command::Constraint(crate::GuiSketchConstraint::Coincident),
+            Command::Dimension,
+            Command::Measure,
+            Command::CancelSketch,
+            Command::FinishSketch,
+            Command::Zoom(ZoomAction::Zoom),
+            Command::Zoom(ZoomAction::All),
+            Command::Zoom(ZoomAction::Window),
+            Command::Zoom(ZoomAction::Selected),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, command)| Entry {
+            command,
+            large: i % 2 == 0,
+            text: i % 3 != 0,
+            expanded: i >= 12,
+        })
+        .collect();
+        self.draft.applied_mut(tab, entries);
+    }
+
     /// Report whether the ribbon still shows the applied panel, such as on Tools during Apply.
     pub(crate) fn has_panel(&self, tab: crate::ribbon::RibbonTab) -> bool {
         self.open.is_open() && self.draft.retained_panels.contains(&tab)
@@ -102,7 +135,7 @@ impl RibbonCustomization {
                 Command::Measure => icons.command_button(
                     ui,
                     label,
-                    GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
+                    GuiShellAction::Command("Inspect.Measure"),
                     state,
                     size,
                     actions,

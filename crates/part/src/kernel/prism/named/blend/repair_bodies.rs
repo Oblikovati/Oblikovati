@@ -64,7 +64,7 @@ impl NamedSolid {
     /// fn check(body: &NamedSolid) {
     ///     let _ = body.diagnose_repair_errors();
     /// }
-    /// ```
+    /// ```ignore
     pub fn diagnose_repair_errors(&self) -> Result<RepairBodyDiagnostic, String> {
         diagnose_shape_orientation(self.repair_native_shape())
     }
@@ -78,7 +78,7 @@ impl NamedSolid {
     /// fn resolve(body: &NamedSolid, history: &DocumentEditHistory, doc: DocumentGuid, key: &[u8]) {
     ///     let _ = body.repair_face_index_of_key(history, doc, key);
     /// }
-    /// ```
+    /// ```ignore
     pub fn repair_face_index_of_key(
         &self,
         history: &DocumentEditHistory,
@@ -100,7 +100,7 @@ impl NamedSolid {
     /// fn arrow(body: &NamedSolid, history: &DocumentEditHistory, doc: DocumentGuid, key: &[u8]) {
     ///     let _ = body.repair_face_normal_arrow(history, doc, key);
     /// }
-    /// ```
+    /// ```ignore
     pub fn repair_face_normal_arrow(
         &self,
         history: &DocumentEditHistory,
@@ -119,7 +119,7 @@ impl NamedSolid {
     /// fn arrow(body: &NamedSolid) {
     ///     let _ = body.repair_face_normal_arrow_by_index(0);
     /// }
-    /// ```
+    /// ```ignore
     pub fn repair_face_normal_arrow_by_index(
         &self,
         face_index: usize,
@@ -143,7 +143,7 @@ impl NamedSolid {
     /// fn patch(body: &NamedSolid, h: &DocumentEditHistory, doc: DocumentGuid, edges: &[Vec<u8>], opts: PrismMeshOptions) {
     ///     let _ = body.repair_boundary_patch_triangles(h, doc, edges, opts);
     /// }
-    /// ```
+    /// ```ignore
     pub fn repair_boundary_patch_triangles(
         &self,
         history: &DocumentEditHistory,

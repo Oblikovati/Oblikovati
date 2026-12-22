@@ -402,7 +402,7 @@ pub(super) fn alloc_entity(allocator: &mut RecipeIdAllocator) -> Result<SketchEn
 
 pub(super) fn base_plane_for_sketch(placed: &PlacedSketch) -> SketchPlane {
     match placed.placement() {
-        SketchPlacement::OriginPlane(origin) => origin.plane(),
+        SketchPlacement::OriginPlane(origin) => SketchPlane::from_origin(origin),
         SketchPlacement::Fixed(plane) => plane,
         _ => SketchPlane::xy(),
     }

@@ -182,8 +182,14 @@ fn is_assembly_read_only(method: &str) -> bool {
             | METHOD_ASSEMBLY_DRIVE_PREVIEW
             | METHOD_ASSEMBLY_PATTERN_LIST
             | METHOD_ASSEMBLY_DERIVE_STATUS
-            | METHOD_ASSEMBLY_FEATURES_LIST
             | METHOD_ASSEMBLY_GET_END_OF_FEATURES
+            | METHOD_ASSEMBLY_FEATURES_LIST
+            | METHOD_DESIGN_REPS_LIST
+            | METHOD_POSITIONAL_REPS_LIST
+            | METHOD_LOD_REPS_LIST
+            | METHOD_CONTACT_SETS_LIST
+            | METHOD_CONTACT_SOLVER_STATUS
+            | METHOD_DS_JOINTS_LIST
     )
 }
 

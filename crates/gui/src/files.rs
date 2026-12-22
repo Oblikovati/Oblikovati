@@ -36,7 +36,6 @@ const FILE_MENU_WIDTH: f32 = 560.;
 #[derive(Default)]
 pub(crate) struct GuiDocumentFiles {
     pub(crate) templates: crate::application::document_creation::TemplateChooser,
-    projects: crate::application::project_dialog::ProjectsDialog,
     recent_menu: RecentMenu,
     open: OpenDialog,
     save_as: SaveAsDialog,
@@ -54,7 +53,6 @@ impl GuiDocumentFiles {
         &mut self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
-        self.projects.register_dockable(registry, "file-projects")?;
         self.templates.register_dockables(registry)?;
         self.open.register_dockables(registry)
     }
@@ -198,10 +196,6 @@ impl GuiDocumentFiles {
     pub(crate) fn request_new(&mut self) {
         self.templates.request();
     }
-    /// Open project settings; example: `files.request_projects()` from quick access.
-    pub(crate) fn request_projects(&mut self) {
-        self.projects.request();
-    }
     /// Open the Open dialog; example: from the Quick Access Toolbar.
     pub(crate) fn request_open(&mut self) {
         self.open.request();
@@ -270,7 +264,6 @@ impl GuiDocumentFiles {
     ) {
         self.templates.panel(ui, state, actions, icons);
         self.open.panel(ui, state, actions);
-        self.projects.panel(ui, state, actions);
     }
     pub(crate) fn answer_close_prompt(&mut self, choice: crate::GuiClosePromptChoice) {
         self.close_prompt.answer_accessibly(choice);
@@ -334,7 +327,6 @@ impl GuiDocumentFiles {
             || self.save_as.is_opening()
             || self.open.is_opening()
             || self.templates.needs_frame()
-            || self.projects.needs_frame()
     }
 }
 fn document_name(state: &GuiCommandState, document: u64) -> &str {

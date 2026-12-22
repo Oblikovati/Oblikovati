@@ -18,6 +18,7 @@ mod engine_host_shell;
 mod engine_host_sketch;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub mod operation_dialogs;
 pub mod part_panel_interaction;
 pub(crate) mod part_panel_specs;
 pub mod part_panels;
@@ -30,6 +31,7 @@ pub mod sketch3d_panels;
 pub mod sketch_panels;
 pub mod software_update;
 pub mod surfacing_panels;
+pub mod view_models;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use catalog_chrome::{
@@ -46,6 +48,12 @@ pub use drawing_panels::{
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::section_view::types::*;
+pub use operation_dialogs::sketch_move::{
+    GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
+    GuiSketchMoveStatus,
+};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
@@ -129,6 +137,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) active_panels: ActiveDomainPanels,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
+    pub(crate) operation_dialogs: operation_dialogs::OperationDialogs,
 }
 
 impl EngineDeclarativeDocks {
@@ -137,6 +146,7 @@ impl EngineDeclarativeDocks {
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
         self.property_panel.register_dockable(registry)?;
+        self.operation_dialogs.register_dockable(registry)?;
         self.command_window.register_dockable(registry)?;
         self.model_browser.register_dockable(registry)?;
         self.software_update.register_dockable(registry)

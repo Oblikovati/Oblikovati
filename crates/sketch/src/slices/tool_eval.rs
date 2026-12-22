@@ -48,7 +48,7 @@ impl SketchToolRecipe {
     /// Deterministic default recipe for one tool kind.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// let recipe = oblikovati_sketch::legacy::slices::SketchToolRecipe::default_for(oblikovati_sketch::SketchToolKind::Line); assert_eq!(recipe.kind, oblikovati_sketch::SketchToolKind::Line);
     /// ```
     pub fn default_for(kind: SketchToolKind) -> Self {

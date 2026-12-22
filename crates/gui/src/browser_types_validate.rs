@@ -2,7 +2,7 @@
 //! Identity and label validation helpers for `GuiModelBrowser` snapshots.
 
 use super::{GuiBrowserFeature, GuiBrowserSketch, GuiModelBrowser};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 impl GuiModelBrowser {
     pub(crate) fn has_solid(&self, feature: FeatureId) -> bool {

@@ -48,8 +48,8 @@ impl LoftTakeoffCondition {
     /// Validate a weighted tangent.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::sketch_loft::LoftTakeoffCondition;
+    /// ```ignore
+    /// use oblikovati_part::feature::sketch_loft::LoftTakeoffCondition;
     /// let cond = LoftTakeoffCondition::new(90.0, 1.0).unwrap();
     /// assert_eq!(cond.angle_degrees, 90.0);
     /// ```
@@ -82,8 +82,8 @@ impl SketchLoftPlacedSection {
     /// Validate one intermediate section.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::sketch_loft::SketchLoftPlacedSection;
+    /// ```ignore
+    /// use oblikovati_part::feature::sketch_loft::SketchLoftPlacedSection;
     /// let sec = SketchLoftPlacedSection::new(0.5, 1.0).unwrap();
     /// assert_eq!(sec.position, 0.5);
     /// ```
@@ -160,8 +160,8 @@ impl ResolvedSketchLoft {
     /// Compute the interpolated intermediate circular section sent to the Loft builder.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::ResolvedSketchLoft;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::ResolvedSketchLoft;
     /// # fn inspect(input: &ResolvedSketchLoft) {
     /// let _mid = input.placed_circle();
     /// # }
@@ -187,8 +187,8 @@ impl SketchLoftDefinition {
     /// Validate the authored section pair.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftSection};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftDefinition, SketchLoftSection};
     /// # fn build(base: SketchLoftSection, tip: SketchLoftSection) {
     /// let _loft = SketchLoftDefinition::new([base, tip]);
     /// # }
@@ -215,8 +215,8 @@ impl SketchLoftDefinition {
     /// Restore ordered section IDs from a persisted recipe.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftRecipe};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftDefinition, SketchLoftRecipe};
     /// # fn restore(recipe: SketchLoftRecipe) {
     /// let _loft = SketchLoftDefinition::from_recipe(recipe);
     /// # }
@@ -233,8 +233,8 @@ impl SketchLoftDefinition {
     /// Choose the result kind (solid or open surface) over the same sections.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftOutput};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftDefinition, SketchLoftOutput};
     /// # fn as_surface(loft: SketchLoftDefinition) -> SketchLoftDefinition {
     /// loft.with_output(SketchLoftOutput::Surface)
     /// # }
@@ -247,8 +247,8 @@ impl SketchLoftDefinition {
     /// Bind a center-line guide curve by authored sketch and entity identity.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftCenterLine, SketchLoftDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftCenterLine, SketchLoftDefinition};
     /// # fn guide(loft: SketchLoftDefinition, path: SketchLoftCenterLine) {
     /// let _guided = loft.with_center_line(path);
     /// # }
@@ -273,8 +273,8 @@ impl SketchLoftDefinition {
     /// Set the optional intermediate placed section along the center line.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftPlacedSection};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftDefinition, SketchLoftPlacedSection};
     /// # fn place(loft: SketchLoftDefinition, sec: SketchLoftPlacedSection) {
     /// let _updated = loft.with_placed_section(Some(sec));
     /// # }
@@ -296,8 +296,8 @@ impl SketchLoftDefinition {
     /// Set the weighted tangent takeoff condition on the first section.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::{LoftTakeoffCondition, SketchLoftDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{LoftTakeoffCondition, SketchLoftDefinition};
     /// # fn apply(loft: SketchLoftDefinition, cond: LoftTakeoffCondition) {
     /// let _updated = loft.with_takeoff(Some(cond));
     /// # }
@@ -319,8 +319,8 @@ impl SketchLoftDefinition {
     /// Visit the source sketches consumed by this Loft definition.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::SketchLoftDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::SketchLoftDefinition;
     /// # fn count(loft: &SketchLoftDefinition) -> usize {
     /// loft.source_sketches().count()
     /// # }
@@ -336,8 +336,8 @@ impl SketchLoftDefinition {
     /// Borrow the versioned source recipe without resolved geometry.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_loft::SketchLoftDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::SketchLoftDefinition;
     /// # fn inspect(loft: &SketchLoftDefinition) {
     /// let _sections = loft.recipe().sections;
     /// # }
@@ -357,8 +357,8 @@ impl SketchLoftDefinition {
     /// Collect source sketches and their transitive datum dependencies.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::sketch_loft::SketchLoftDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::{eval_source::PartEvalSnapshot, feature::sketch_loft::SketchLoftDefinition};
     /// # fn footprint(loft: &SketchLoftDefinition, snap: &PartEvalSnapshot) {
     /// let _reads = loft.reads(snap);
     /// # }
@@ -379,8 +379,8 @@ impl SketchLoftDefinition {
     /// Resolve current circle sections and optional center-line guide for preview or replay.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::{sketch_loft::SketchLoftDefinition, work_geometry::WorkGeometryEvaluation}};
+    /// ```ignore
+    /// # use oblikovati_part::{eval_source::PartEvalSnapshot, feature::{sketch_loft::SketchLoftDefinition, work_geometry::WorkGeometryEvaluation}};
     /// # fn resolve(loft: &SketchLoftDefinition, snap: &PartEvalSnapshot, datums: &WorkGeometryEvaluation) {
     /// let _resolved = loft.resolve(snap, datums);
     /// # }

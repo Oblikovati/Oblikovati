@@ -110,10 +110,7 @@ pub(super) fn temporary_geometry(
     };
     let measured = layout.panel_width(tab, panel, factor).unwrap_or(108.);
     let compact_width = if display.side_anchor.is_some() && panel == RibbonPanel::PartModify {
-        crate::ribbon_panel_contents::compact_modify_width(
-            display.appearance,
-            crate::shell_ribbon::large_in_main(owners.customization),
-        ) * factor
+        crate::ribbon_panel_contents::compact_modify_width(display.appearance, false) * factor
     } else if floating_notes {
         crate::ribbon_panel_contents::FLOATING_NOTES_WIDTH * factor
     } else {

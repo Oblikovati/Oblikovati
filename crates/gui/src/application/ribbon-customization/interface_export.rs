@@ -74,7 +74,7 @@ mod tests {
     use super::*;
     use crate::ribbon::RibbonTab;
     use crate::ribbon_panels::RibbonPanel;
-    use oblikovati_model::{keymap::Keymap, marking_menu::MarkingMenus};
+    use oblikovati_command_core::{Keymap, MarkingMenus};
 
     #[test]
     fn interface_sections_capture_live_preference_values() {

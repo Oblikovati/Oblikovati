@@ -5,9 +5,9 @@ use crate::GuiFrameRequest;
 /// One relation's mark at its window pixel; example: `H` beside a horizontal line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiConstraintGlyph {
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
-    pub related: Vec<oblikovati_model::sketch::SketchEntityId>,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
+    pub constraint: oblikovati_foundation::SketchConstraintId,
+    pub related: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub pixel: [i32; 2],
     pub text: String,
     pub selected: bool,
@@ -15,15 +15,15 @@ pub struct GuiConstraintGlyph {
 /// Transient relation feedback; it does not change the document selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiConstraintHover {
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
-    pub related: Vec<oblikovati_model::sketch::SketchEntityId>,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
+    pub constraint: oblikovati_foundation::SketchConstraintId,
+    pub related: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub candidates: Vec<GuiConstraintCandidate>,
 }
 /// An exact relation hit offered in an overlapping-glyph chooser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiConstraintCandidate {
-    pub constraint: oblikovati_model::sketch::SketchConstraintId,
+    pub constraint: oblikovati_foundation::SketchConstraintId,
     pub text: String,
 }
 const PADDING: f32 = 2.;
@@ -35,19 +35,9 @@ pub(crate) fn draw_constraint_glyphs(
     request: &GuiFrameRequest,
 ) -> Option<GuiConstraintHover> {
     let scale = request.layout_scale();
-    let context_glyph = request
-        .commands
-        .sketch_context
-        .as_ref()
-        .and_then(|context| context.glyph);
     let mut hits = Vec::new();
     for glyph in &request.commands.constraint_glyphs {
-        if draw_glyph(
-            ui,
-            glyph,
-            scale,
-            glyph.selected || context_glyph == Some(glyph.constraint),
-        ) {
+        if draw_glyph(ui, glyph, scale, glyph.selected) {
             hits.push(glyph);
         }
     }
@@ -105,34 +95,6 @@ fn draw_glyph(
     .build();
     list.add_text(at, text_color, &glyph.text);
     !glyph.related.is_empty() && glyph_contains(glyph.pixel, size, scale, ui.io().mouse_pos)
-}
-
-/// Overlapping-glyph chooser shown in the right-click menu when multiple marks share a pixel.
-pub(super) fn draw_glyph_chooser(
-    ui: &imgui::Ui,
-    context: &super::inspect::GuiSketchContext,
-    actions: &mut Vec<crate::GuiShellAction>,
-) {
-    ui.text("Select constraint");
-    let rows = context.glyph_candidates.len().min(8) as f32;
-    let height =
-        (ui.text_line_height_with_spacing() * rows + 8.).min(ui.io().display_size[1] * 0.5);
-    ui.child_window("##overlapping-constraint-glyphs")
-        .size([240., height])
-        .border(true)
-        .build(|| {
-            let count = i32::try_from(context.glyph_candidates.len()).unwrap_or(i32::MAX);
-            for index in imgui::ListClipper::new(count).begin(ui).iter() {
-                let candidate = &context.glyph_candidates[index as usize];
-                let label = format!("{} (constraint {})", candidate.text, candidate.constraint.0);
-                if ui.menu_item(&label) {
-                    actions.push(crate::GuiShellAction::SelectContextConstraintGlyph {
-                        token: context.token,
-                        glyph: candidate.constraint,
-                    });
-                }
-            }
-        });
 }
 
 /// Find one unobstructed mark under the pointer; ambiguous marks do not select a relation.

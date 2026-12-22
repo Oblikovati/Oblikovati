@@ -105,18 +105,6 @@ impl ColorDialog {
         self.highlighted = (SwatchGroup::Basic, BLACK_BASIC_INDEX);
     }
 
-    pub(crate) fn begin_with_color(&mut self, color: Option<[u8; 3]>) {
-        self.defining = false;
-        let rgb = color.unwrap_or([0, 0, 0]);
-        self.set_rgb(rgb);
-        self.highlighted = BASIC_COLORS
-            .iter()
-            .position(|entry| *entry == rgb)
-            .map_or((SwatchGroup::Basic, BLACK_BASIC_INDEX), |index| {
-                (SwatchGroup::Basic, index)
-            });
-    }
-
     fn set_rgb(&mut self, rgb: [u8; 3]) {
         self.color = rgb;
         self.hsl = hsl_of_rgb(rgb);

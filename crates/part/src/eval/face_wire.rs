@@ -23,7 +23,7 @@ pub(crate) fn to_wire_edge_geometry(src: &BodyEdgeGeometryOutput) -> BodyEdgeGeo
     }
 }
 
-fn curve_to_wire(src: &BrepCurveModel) -> BrepCurveDef {
+pub(super) fn curve_to_wire(src: &BrepCurveModel) -> BrepCurveDef {
     BrepCurveDef {
         kind: src.kind.clone(),
         points: src.points.clone(),
@@ -73,7 +73,7 @@ pub(super) fn to_wire_face_geometry(src: &BodyFaceGeometryOutput) -> BodyFaceGeo
     }
 }
 
-fn surface_to_wire(src: &BrepSurfaceModel) -> BrepSurfaceDef {
+pub(super) fn surface_to_wire(src: &BrepSurfaceModel) -> BrepSurfaceDef {
     BrepSurfaceDef {
         kind: src.kind.clone(),
         origin: src.origin.clone(),
@@ -90,7 +90,7 @@ fn surface_to_wire(src: &BrepSurfaceModel) -> BrepSurfaceDef {
     }
 }
 
-fn loop_to_wire(src: &BrepLoopModel) -> BrepLoopDef {
+pub(super) fn loop_to_wire(src: &BrepLoopModel) -> BrepLoopDef {
     BrepLoopDef {
         uses: Some(src.uses.iter().map(edge_use_to_wire).collect()),
     }
@@ -119,7 +119,7 @@ fn bspline_surface_to_wire(src: &BsplineSurfaceModel) -> BSplineSurfaceDef {
     }
 }
 
-fn bspline_2d_to_wire(src: &BsplineCurve2dModel) -> BSplineCurve2dDef {
+pub(super) fn bspline_2d_to_wire(src: &BsplineCurve2dModel) -> BSplineCurve2dDef {
     BSplineCurve2dDef {
         degree: i64::from(src.degree),
         poles: Some(

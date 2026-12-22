@@ -8,15 +8,12 @@ use imgui::{Condition, Ui, WindowFlags};
 pub(crate) mod body_properties;
 pub(crate) mod browser_feature;
 pub(crate) mod browser_origin;
-mod browser_origin_plane;
 #[path = "browser_view.rs"]
 pub(crate) mod browser_view;
 pub(crate) mod document_dock_tabs;
 pub(crate) mod object_visibility;
 #[path = "panel_tabs.rs"]
 pub(crate) mod panel_tabs;
-#[path = "rule_panels.rs"]
-pub(crate) mod rule_panels;
 #[path = "status_bar.rs"]
 pub(crate) mod status_bar;
 /// The document tab row and the gap above it.
@@ -38,7 +35,6 @@ pub(crate) struct WorkspaceLayout {
     pub document_dock_tabs: document_dock_tabs::DocumentDockTabs,
     pub tool_visibility: ToolVisibility,
     pub object_visibility: object_visibility::ObjectVisibility,
-    pub view_visibility: crate::application::view_visibility::ViewVisibilityDialogs,
     pub tabs_visible: bool,
     pub view_cube_visible: bool,
     pub navigation_bar_visible: bool,
@@ -68,7 +64,6 @@ impl Default for WorkspaceLayout {
             document_dock_tabs: Default::default(),
             tool_visibility: Default::default(),
             object_visibility: Default::default(),
-            view_visibility: Default::default(),
             tabs_visible: true,
             view_cube_visible: true,
             navigation_bar_visible: true,
@@ -102,9 +97,6 @@ impl WorkspaceLayout {
     pub(crate) fn set_auto_expand_representations(&mut self, enabled: bool) {
         self.view.set_auto_expand_representations(enabled);
     }
-    pub(crate) fn select_drawing_view(&mut self, view: String) {
-        self.view.select_drawing_view(view);
-    }
     pub(crate) fn register_dockables(
         &self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,
@@ -114,7 +106,6 @@ impl WorkspaceLayout {
         self.view.feature_properties.register_dockable(registry)?;
         self.view.geometry.register_dockable(registry)?;
         self.view.relationships.register_dockable(registry)?;
-        self.view.part_view_scale.register_dockable(registry)?;
         self.view.find.register_dockable(registry)
     }
     /// Clear a browser origin selection when its document changes; example: `layout.sync_origin_document(Some(1))`.
@@ -132,14 +123,6 @@ impl WorkspaceLayout {
         let plane = browser_origin::origin_plane_at_row(row)?;
         self.view.selected_origin_row = None;
         Some(plane)
-    }
-    pub(crate) fn take_picked_plane_reference(&mut self) -> Option<String> {
-        self.view.picked_plane_reference.take()
-    }
-    pub(crate) fn take_picked_axis_reference(
-        &mut self,
-    ) -> Option<oblikovati_model::feature::work_axis::WorkAxisReference> {
-        self.view.picked_axis_reference.take()
     }
     /// Open the Model Browser's tree filter; example: `layout.request_browser_search()`.
     pub(crate) fn request_browser_search(&mut self) {
@@ -263,7 +246,6 @@ impl WorkspaceLayout {
                 .build(|| self.panels.log_area(ui));
             self.panels.set_open(panel_tabs::DockPanel::Log, open);
         }
-        rule_panels::draw_rule_panels(ui, &mut self.panels, state, focus, actions);
         if self.panels.favorites_visible() {
             let mut open = true;
             panel_tabs::FavoritesPanelWindow::tabbed_dockable_window(
@@ -308,7 +290,7 @@ impl WorkspaceLayout {
     pub(crate) fn draw_selected_origin(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
         let (vis, obj) = (&request.commands.origin_visibility, &self.object_visibility);
-        let shown = oblikovati_model::origin_visibility::OriginItem::ALL
+        let shown = oblikovati_command_core::OriginItem::ALL
             .into_iter()
             .enumerate()
             .filter(|(row, item)| vis.is_visible(*item) && obj.shows_origin_row(*row))
@@ -459,7 +441,6 @@ impl WorkspaceLayout {
                 self.panels
                     .set_open(panel_tabs::DockPanel::Model, model_open);
             }
-            rule_panels::draw_rule_panel_checkboxes(ui, &mut self.panels);
             let mut log_open = self.panels.log_open;
             if ui.checkbox("Log Panel", &mut log_open) {
                 self.panels.set_open(panel_tabs::DockPanel::Log, log_open);

@@ -35,8 +35,8 @@ pub(crate) use scroll_region::{child_region, scroll_region};
 #[path = "widget_scalars.rs"]
 mod scalars;
 pub(crate) use scalars::{
-    document_tab_underline, filled_circle, filled_rect, foreground_dimension, frame_padding, image,
-    invisible_button, line, push_style_color, window_min_size, window_padding,
+    document_tab_underline, filled_circle, filled_rect, frame_padding, image, invisible_button,
+    line, push_style_color, window_min_size, window_padding,
 };
 #[path = "widget_window_abi.rs"]
 mod window;
@@ -45,10 +45,9 @@ pub(crate) use window::{
 };
 #[path = "widget_control_abi.rs"]
 mod control;
-pub(crate) use control::{
-    MultilineCallbackData, begin_table, begin_table_with_sizing, input_text_multiline,
-    input_text_multiline_always, selectable_sized,
-};
+#[cfg(test)]
+pub(crate) use control::{begin_table, input_text_multiline_always, selectable_sized};
+pub(crate) use control::{begin_table_with_sizing, input_text_multiline};
 #[cfg(test)]
 #[path = "widget_abi/text_line_advance_tests.rs"]
 mod text_line_advance_tests;
@@ -59,15 +58,10 @@ unsafe extern "C" {
         width: f32,
         double_click: bool,
     ) -> bool;
+    #[cfg(test)]
     fn oblikovati_gui_push_text_line_advance(factor: f32) -> f32;
+    #[cfg(test)]
     fn oblikovati_gui_pop_text_line_advance(original: f32);
-    fn oblikovati_gui_shade_linked_field(
-        label: *const std::ffi::c_char,
-        line: *const u8,
-        prefix: usize,
-        end: usize,
-        row: usize,
-    );
     fn oblikovati_gui_window_is_moving() -> bool;
     fn oblikovati_gui_current_item_disabled() -> bool;
     fn oblikovati_gui_ensure_tabbed_window(title: *const u8, group: *const u8);
@@ -95,16 +89,6 @@ unsafe extern "C" {
     );
     fn oblikovati_gui_dummy(width: f32, height: f32);
     fn oblikovati_gui_window_is_docked() -> bool;
-    fn oblikovati_gui_window_has_dock(title: *const u8) -> bool;
-    fn oblikovati_gui_fit_viewport_properties(
-        title: *const u8,
-        left: f32,
-        top: f32,
-        right: f32,
-        bottom: f32,
-        width: f32,
-        height: f32,
-    );
     fn oblikovati_gui_cursor_position(x: f32, y: f32);
     fn oblikovati_gui_button(label: *const u8, width: f32, height: f32, selected: bool) -> bool;
     fn oblikovati_gui_selectable(label: *const u8, selected: bool, flags: i32) -> bool;
@@ -117,34 +101,8 @@ unsafe extern "C" {
         background: bool,
     );
 }
-/// Tint display spans in a native multiline widget just drawn in this frame.
-/// For example, shade a projected numeric field in the Format Text Content input.
-pub(crate) fn shade_linked_text(
-    _: &Ui,
-    label: &std::ffi::CStr,
-    projection: &oblikovati_model::sketch::SketchTextFieldProjection,
-) {
-    let (mut scanned, mut line_start, mut row) = (0, 0, 0);
-    for field in &projection.fields {
-        for newline in projection.content[scanned..field.display.start].match_indices('\n') {
-            line_start = scanned + newline.0 + 1;
-            row += 1;
-        }
-        scanned = field.display.end;
-        let line = &projection.content[line_start..scanned];
-        // The UI frame and the string slices outlive the synchronous draw-list update.
-        unsafe {
-            oblikovati_gui_shade_linked_field(
-                label.as_ptr(),
-                line.as_ptr(),
-                field.display.start - line_start,
-                line.len(),
-                row,
-            );
-        }
-    }
-}
 /// Set the row height for one native multiline input, for example `text_line_advance(ui, 2.)`.
+#[cfg(test)]
 pub(crate) fn text_line_advance(ui: &Ui, factor: f32) -> Option<TextLineAdvance<'_>> {
     if factor == 1. || !(factor * ui.current_font_size()).is_finite() || factor <= 0. {
         return None;
@@ -155,11 +113,13 @@ pub(crate) fn text_line_advance(ui: &Ui, factor: f32) -> Option<TextLineAdvance<
     Some(TextLineAdvance { original, _ui: ui })
 }
 
+#[cfg(test)]
 pub(crate) struct TextLineAdvance<'ui> {
     original: f32,
     _ui: &'ui Ui,
 }
 
+#[cfg(test)]
 impl Drop for TextLineAdvance<'_> {
     fn drop(&mut self) {
         // A borrowed Ui keeps the same frame and font stack live until this call returns.
@@ -367,51 +327,6 @@ pub(crate) fn dummy(_: &Ui, size: [f32; 2]) {
 pub(crate) fn window_is_docked(_: &Ui) -> bool {
     // The Ui borrow keeps the active Dear ImGui window available.
     unsafe { oblikovati_gui_window_is_docked() }
-}
-
-/// Whether a named window has a valid dock, even before its first frame.
-pub(crate) fn window_has_dock(_: &Ui, title: &str) -> bool {
-    let title = ImString::new(title);
-    // The UI and title outlive this read of the current context's window settings.
-    unsafe { oblikovati_gui_window_has_dock(title.as_ptr().cast()) }
-}
-
-/// Keep floating properties inside the live viewport. Docked properties follow their dock.
-/// Example: `fit_viewport_properties(ui, "Extrude", area, [280., 340.])`.
-pub(crate) fn fit_viewport_properties(
-    _: &Ui,
-    title: &str,
-    area: crate::application::document_creation::workspaces::WorkspaceArea,
-    size: [f32; 2],
-) {
-    let span_x = (area.right - area.left).max(1.);
-    let span_y = (area.bottom - area.top).max(1.);
-    let left_margin = ((span_x - 1.) * 0.5).clamp(0., 14.);
-    let top_margin = ((span_y - 1.) * 0.5).clamp(0., 14.);
-    // Reserve the upper-right ViewCube/Nav HUD (124px) and lower-left XYZ triad (76px) when space allows.
-    let right_margin = if span_x > size[0] + 152. {
-        124.
-    } else {
-        left_margin
-    };
-    let bottom_margin = if span_y > size[1] + 104. {
-        76.
-    } else {
-        top_margin
-    };
-    let title = ImString::new(title);
-    // SAFETY: ImGui consumes the scalar geometry for its next window in this frame.
-    unsafe {
-        oblikovati_gui_fit_viewport_properties(
-            title.as_ptr().cast(),
-            area.left + left_margin,
-            area.top + top_margin,
-            area.right - right_margin,
-            area.bottom - bottom_margin,
-            size[0],
-            size[1],
-        )
-    };
 }
 
 /// Example: `fit_dialog(ui, "Parameters", [320.,8.], [540.,360.])` before opening that window.

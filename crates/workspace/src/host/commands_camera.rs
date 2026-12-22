@@ -109,12 +109,30 @@ fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     ws.events_mut().publish(DomainEvent::CommandStarted {
         command_id: args.id.clone(),
     });
-    let outcome = ws.catalog().execute(&args);
+    let outcome = if ws.wire_extensions.has_custom_command(&args.id) {
+        let builtin = ws.catalog().list().commands.unwrap_or_default();
+        let list_builtin = || Ok(builtin.clone());
+        let no_tx = || false;
+        ws.wire_extensions
+            .dispatch_ui_commands(&list_builtin, &no_tx, METHOD_COMMANDS_EXECUTE, request)
+            .transpose()
+            .map(|_| ())
+    } else if ws.wire_extensions.is_builtin_disabled(&args.id) {
+        Err(Error(format!(
+            "commands.execute: command {:?} is disabled",
+            args.id
+        )))
+    } else {
+        ws.catalog()
+            .execute(&args)
+            .map(|_| ())
+            .map_err(|e| Error(e.to_string()))
+    };
     ws.events_mut().publish(DomainEvent::CommandEnded {
         command_id: args.id.clone(),
         committed: outcome.is_ok(),
     });
-    let _ = outcome.map_err(|e| Error(e.to_string()))?;
+    outcome?;
     ok_reply()
 }
 
@@ -283,6 +301,10 @@ pub(super) fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
     cam.up = [view.up.x, view.up.y, view.up.z];
     cam.fov_degrees = view.fov.to_degrees();
     ws.set_camera_projection(view.projection);
+    if let Some(id) = ws.active_document_id() {
+        ws.wire_extensions
+            .sync_active_camera(id.raw(), view.clone());
+    }
 }
 
 fn display_mode_name(mode: DisplayModeEnum) -> Option<&'static str> {

@@ -23,7 +23,7 @@ pub const CURVATURE_BAND_COUNT: usize = DiagnosticShader::CURVATURE_BAND_COUNT;
 /// ```ignore
 /// use oblikovati_part::surfacing::diagnostics::curvature_hue_deg;
 /// assert!((curvature_hue_deg(0.0, 1.0) - 150.0).abs() < 1e-9);
-/// ```
+/// ```ignore
 pub fn curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
     DiagnosticShader::curvature_hue_deg(k, color_scale)
 }
@@ -34,7 +34,7 @@ pub fn curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
 /// ```ignore
 /// use oblikovati_part::surfacing::diagnostics::gaussian_curvature_hue_deg;
 /// assert!((gaussian_curvature_hue_deg(0.0, 1.0) - 150.0).abs() < 1e-9);
-/// ```
+/// ```ignore
 pub fn gaussian_curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
     DiagnosticShader::gaussian_curvature_hue_deg(k, color_scale)
 }
@@ -46,7 +46,7 @@ pub fn gaussian_curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
 /// use oblikovati_part::surfacing::diagnostics::quantize_curvature_hue_deg;
 /// let banded = quantize_curvature_hue_deg(150.0);
 /// assert!((0.0..=328.0).contains(&banded));
-/// ```
+/// ```ignore
 pub fn quantize_curvature_hue_deg(hue_deg: f64) -> f64 {
     DiagnosticShader::quantize_curvature_hue_deg(hue_deg)
 }
@@ -60,7 +60,7 @@ pub fn quantize_curvature_hue_deg(hue_deg: f64) -> f64 {
 /// use oblikovati_part::surfacing::diagnostics::{CurvatureColorConfig, eval_curvature_color_rgba};
 /// let rgba = eval_curvature_color_rgba(0.0, true, &CurvatureColorConfig::default());
 /// assert_eq!(rgba[3], 1.0);
-/// ```
+/// ```ignore
 pub fn eval_curvature_color_rgba(
     k: f64,
     is_gaussian: bool,
@@ -76,7 +76,7 @@ pub fn eval_curvature_color_rgba(
 /// use oblikovati_part::surfacing::diagnostics::hsv_to_rgba;
 /// let green = hsv_to_rgba(150.0, 0.92, 0.99);
 /// assert_eq!(green[3], 1.0);
-/// ```
+/// ```ignore
 pub fn hsv_to_rgba(hue_deg: f64, sat: f64, val: f64) -> [f32; 4] {
     DiagnosticShader::hsv_to_rgba(hue_deg, sat, val)
 }
@@ -88,7 +88,7 @@ pub fn hsv_to_rgba(hue_deg: f64, sat: f64, val: f64) -> [f32; 4] {
 /// ```ignore
 /// use oblikovati_part::surfacing::diagnostics::curvature_false_color_rgba;
 /// assert_eq!(curvature_false_color_rgba(0.0, -1.0, 1.0), [0.0, 1.0, 0.0, 1.0]);
-/// ```
+/// ```ignore
 pub fn curvature_false_color_rgba(value: f64, min_val: f64, max_val: f64) -> [f32; 4] {
     DiagnosticShader::curvature_false_color_rgba(value, min_val, max_val)
 }

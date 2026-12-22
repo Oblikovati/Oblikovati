@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser sheet-branch rendering, context menus, double-click activation, and root paste menu.
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::drawing::GuiDrawingDocument as DrawingDocument;
 use crate::{GuiCommandState, GuiDrawingSheetAction, GuiShellAction};
 use imgui::{MouseButton, StyleColor, TreeNodeToken, Ui};
-use oblikovati_model::drawing::DrawingDocument;
 
 const DRAWING_ROOT_MENU: &str = "##drawing-root-menu";
 
@@ -106,10 +106,14 @@ fn sheet_context_menu(
     let sheet_count = doc.sheets().len();
     let active = doc.active_sheet();
 
-    if crate::accessibility::menu_item(ui, "Copy")
-        && let Some(sheet) = doc.sheets().get(sheet_index)
-    {
-        view.copied_drawing_sheet = Some(sheet.clone());
+    if crate::accessibility::menu_item(ui, "Copy") && doc.sheets().get(sheet_index).is_some() {
+        view.copied_drawing_sheet = true;
+        actions.push(GuiShellAction::DrawingSheet(
+            GuiDrawingSheetAction::CopySheet {
+                drawing: doc_id,
+                sheet_index,
+            },
+        ));
     }
     if crate::accessibility::menu_item_enabled(ui, "Delete", sheet_count > 1) {
         actions.push(GuiShellAction::DrawingSheet(
@@ -187,15 +191,10 @@ pub(crate) fn drawing_root_row(
     if let Some(_popup) = ui.begin_popup(DRAWING_ROOT_MENU)
         && let Some(doc_id) = state.document
     {
-        let has_copied = view.copied_drawing_sheet.is_some();
-        if crate::accessibility::menu_item_enabled(ui, "Paste", has_copied)
-            && let Some(copied) = view.copied_drawing_sheet.clone()
-        {
+        let has_copied = view.copied_drawing_sheet;
+        if crate::accessibility::menu_item_enabled(ui, "Paste", has_copied) && has_copied {
             actions.push(GuiShellAction::DrawingSheet(
-                GuiDrawingSheetAction::PasteSheet {
-                    drawing: doc_id,
-                    source: Box::new(copied),
-                },
+                GuiDrawingSheetAction::PasteSheet { drawing: doc_id },
             ));
         }
         if crate::accessibility::menu_item(ui, "New Sheet") {

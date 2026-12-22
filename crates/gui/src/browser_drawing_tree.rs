@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser branches derived from the authored sheets and views.
-use oblikovati_model::drawing::{DrawingDocument, DrawingSheetRecipe};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument, GuiDrawingSheetRecipe as DrawingSheetRecipe,
+};
 
 pub(crate) type DrawingBranch = (String, Vec<String>);
 
@@ -41,10 +43,10 @@ fn sheet_branch(sheet: &DrawingSheetRecipe, reference: &str) -> DrawingBranch {
             }),
     );
     rows.extend(sheet.annotations.iter().map(|annotation| match annotation {
-        oblikovati_model::drawing::DrawingAnnotationDefinition::GeneralTable(table) => {
-            table.browser_label()
-        }
-        _ => annotation.name().to_owned(),
+        crate::declarative::view_models::drawing::GuiDrawingAnnotationDefinition::GeneralTable(
+            table,
+        ) => table.browser_label(),
+        _ => annotation.display_label(),
     }));
     (sheet.name.clone(), rows)
 }
@@ -70,9 +72,8 @@ pub(crate) fn projected_children(
     {
         if view.kind == oblikovati_api::types::DRAWING_VIEW_SECTION {
             let sketch_label = view
-                .section
-                .as_ref()
-                .map(|s| s.sketch_name.clone())
+                .section_sketch_label
+                .clone()
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| format!("Sketch {}", view.display_identifier()));
             entries.push((format!("{}#sketch", view.name), sketch_label, 3));
@@ -179,17 +180,6 @@ pub(crate) fn nested_view_row(
                 actions,
             );
         }
-        super::browser_drawing_crop::draw_view_crop_and_sketches(
-            ui,
-            drawing,
-            drawing_id,
-            expansion,
-            branch,
-            parent_raw,
-            &format!("draw-p-{branch}-{row}"),
-            view,
-            actions,
-        );
         for (child_idx, (internal_name, display_label, kind)) in children.iter().enumerate() {
             let is_sketch = *kind == 3;
             let child_selected =
@@ -199,19 +189,13 @@ pub(crate) fn nested_view_row(
             } else {
                 view_breaks(drawing, branch, internal_name)
             };
-            let child_has_crop_or_sketches = !is_sketch
-                && super::browser_drawing_crop::view_has_crop_or_sketches(
-                    drawing,
-                    branch,
-                    internal_name,
-                );
             let glyph = match *kind {
                 1 => crate::icons::IconGlyph::DrawingDetail,
                 2 => crate::icons::IconGlyph::DrawingSection,
                 3 => crate::icons::IconGlyph::CreateSketch,
                 _ => crate::icons::IconGlyph::DrawingProjected,
             };
-            if child_breaks.is_empty() && !child_has_crop_or_sketches {
+            if child_breaks.is_empty() {
                 if ui
                     .selectable_config(format!(
                         "     {display_label}###draw-child-{branch}-{row}-{child_idx}"
@@ -272,17 +256,6 @@ pub(crate) fn nested_view_row(
                             actions,
                         );
                     }
-                    super::browser_drawing_crop::draw_view_crop_and_sketches(
-                        ui,
-                        drawing,
-                        drawing_id,
-                        expansion,
-                        branch,
-                        internal_name,
-                        &format!("draw-c-{branch}-{row}-{child_idx}"),
-                        view,
-                        actions,
-                    );
                 }
             }
         }
@@ -328,16 +301,8 @@ fn draw_break_entry(
         if crate::accessibility::menu_item(ui, "Edit Break") {
             view.edit_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         }
-        if crate::accessibility::menu_item(ui, "Delete")
-            && let Some(drawing) = drawing_id
-        {
-            actions.push(crate::GuiShellAction::DrawingBreak(
-                crate::GuiDrawingBreakAction::Delete(crate::GuiDrawingBreakDeleteRequest {
-                    drawing,
-                    view_name: view_name.to_owned(),
-                    break_name: break_name.to_owned(),
-                }),
-            ));
+        if crate::accessibility::menu_item(ui, "Delete") && drawing_id.is_some() {
+            actions.push(crate::GuiShellAction::Command("Drawing.DeleteBreak"));
             view.highlighted_drawing_break = None;
         }
     }
@@ -376,7 +341,7 @@ pub(crate) fn title_block_row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::drawing::DrawingBaseViewDefinition;
+    use crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition;
     #[test]
     fn tree_follows_the_authored_sheets_and_views() {
         let mut drawing = DrawingDocument::new();

@@ -166,6 +166,10 @@ impl Draft {
     pub fn applied(&self, tab: RibbonTab) -> &[Entry] {
         self.applied.get(&tab).map_or(&[], Vec::as_slice)
     }
+    #[cfg(test)]
+    pub(super) fn applied_mut(&mut self, tab: RibbonTab, entries: Vec<Entry>) {
+        self.applied.insert(tab, entries);
+    }
     pub fn snapshot(&self) -> &BTreeMap<RibbonTab, Vec<Entry>> {
         &self.staged
     }

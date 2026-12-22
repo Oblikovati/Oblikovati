@@ -51,6 +51,7 @@ impl EngineDeclarativeDocks {
             active_panels: ActiveDomainPanels::default(),
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
+            operation_dialogs: Default::default(),
         }
     }
 

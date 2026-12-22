@@ -8,7 +8,7 @@ fn browser(features: &[&str]) -> GuiModelBrowser {
             .iter()
             .enumerate()
             .map(|(index, name)| GuiBrowserFeature {
-                id: oblikovati_model::feature::FeatureId(index as u64 + 1),
+                id: oblikovati_foundation::DatumFeatureId(index as u64 + 1),
                 name: (*name).into(),
                 suppressed: false,
                 extended: None,
@@ -62,7 +62,6 @@ fn occurrence_search_keeps_nested_ancestors() {
         virtual_: false,
         bom_default: String::new(),
         bom_override: String::new(),
-        component_kind: oblikovati_model::assembly_in_place::InPlaceComponentKind::Part,
         deferred: false,
         error: None,
         relationships: Vec::new(),
@@ -125,7 +124,7 @@ fn an_expansion_applies_to_one_frame_only() {
 }
 #[test]
 fn a_drawing_search_keeps_each_match_under_its_branch() {
-    let drawing = oblikovati_model::drawing::DrawingDocument::new();
+    let drawing = crate::declarative::view_models::drawing::GuiDrawingDocument::new();
     let branches = matching_branches(Some(&drawing), "border");
     assert_eq!(
         branches,
@@ -137,7 +136,7 @@ fn a_drawing_search_keeps_each_match_under_its_branch() {
 }
 #[test]
 fn a_branch_with_no_match_is_left_out() {
-    let drawing = oblikovati_model::drawing::DrawingDocument::new();
+    let drawing = crate::declarative::view_models::drawing::GuiDrawingDocument::new();
     let branches = matching_branches(Some(&drawing), "formats");
     assert_eq!(
         branches,
@@ -147,8 +146,9 @@ fn a_branch_with_no_match_is_left_out() {
 }
 #[test]
 fn drawing_search_finds_a_view_in_its_authored_sheet() {
-    use oblikovati_model::drawing::{
-        DrawingBaseViewDefinition, DrawingDocument, DrawingSheetRecipe,
+    use crate::declarative::view_models::drawing::{
+        GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+        GuiDrawingDocument as DrawingDocument, GuiDrawingSheetRecipe as DrawingSheetRecipe,
     };
     let mut drawing = DrawingDocument::new();
     drawing.set_model_reference("source.opd").unwrap();
@@ -199,7 +199,7 @@ fn matching_a_body_folder_or_body_keeps_its_direct_children() {
     let mut tree = browser(&["Extrude1"]);
     tree.bodies.push(crate::browser::GuiBrowserBody {
         name: "Solid1".into(),
-        feature: oblikovati_model::feature::FeatureId(1),
+        feature: oblikovati_foundation::DatumFeatureId(1),
         key: "body".into(),
         index: 1,
         visible: true,

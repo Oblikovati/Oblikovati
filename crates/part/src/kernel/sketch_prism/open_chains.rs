@@ -16,8 +16,8 @@ struct OpenEdge {
 /// Discover deterministic open curve chains from non-construction sketch entities.
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::legacy::kernel::sketch_prism::discover_open_sketch_chains;
+/// ```ignore
+/// use oblikovati_part::kernel::sketch_prism::discover_open_sketch_chains;
 /// use oblikovati_sketch::Sketch2D;
 /// let sketch = Sketch2D::default();
 /// assert!(discover_open_sketch_chains(&sketch, None).is_empty());

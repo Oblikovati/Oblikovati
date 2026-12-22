@@ -22,14 +22,7 @@ impl GuiFrameEngine {
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace.sync_origin_document(doc);
         crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
-        crate::repair_bodies_dialog::overlay::draw_repair_normal_arrow(ui, request);
-        let view = &mut self.workspace.view;
-        self.create_dialogs
-            .draw_viewport_overlays(ui, request, view);
         self.workspace.draw_selected_origin(ui, request);
-        crate::application::view_visibility::draw_cog_triad(ui, request);
-        crate::ucs_tool::draw_ucs_triads(ui, request, &mut selected);
-        crate::sketch::edit_coordinate_system::draw_triad(ui, request, &mut selected);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
         // The selector can close before the same gesture releases over the viewport.
@@ -38,11 +31,6 @@ impl GuiFrameEngine {
         }
         let selector_context_gesture = self.selector_context_gesture;
         self.selector_context_gesture &= ui.is_mouse_down(imgui::MouseButton::Right);
-        feature_actions::sync_drawing_browser_requests(
-            &mut self.workspace.view,
-            &mut self.workspaces,
-            &request.commands,
-        );
         let band_height = crate::chrome::ribbon_band(
             ui,
             request,
@@ -54,11 +42,7 @@ impl GuiFrameEngine {
                 files: &mut self.document_files,
                 theme_editor: &mut self.theme_editor,
                 preferences: &mut self.preferences,
-                precise_input: &mut self.precise_input,
-                create_block: &mut self.create_block,
-                sketch_pattern: &mut self.sketch_pattern,
                 workspace: &mut self.workspace,
-                workspaces: &mut self.workspaces,
                 quick_access: &mut self.quick_access,
                 command_search: &mut self.command_search,
                 plane_selection_active: self.plane_selection.active,
@@ -66,8 +50,6 @@ impl GuiFrameEngine {
             &mut selected,
         );
         let visibility = self.workspace.tool_visibility;
-        self.material_browser.set_open(visibility.material);
-        self.appearance_browser.set_open(visibility.appearance);
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);
@@ -87,36 +69,21 @@ impl GuiFrameEngine {
             super::frame_inputs::frame_focus(focus),
         );
         if std::mem::take(&mut self.pending_extrusion_shortcut) {
-            selected.push(crate::extrude_dialog::start_action(&request.commands));
+            selected.push(GuiShellAction::OpenExtrude);
         }
         apply_quick_access(
             &mut self.quick_access,
             &mut self.document_files,
             (&mut self.plane_selection, &mut self.workspace),
-            &mut self.extrude_dialog,
-            (&mut self.material_browser, &mut self.appearance_browser),
             (&mut self.parameter_editor, &request.commands),
             &mut selected,
         );
-        if !self.ribbon.tips.active() && !self.ribbon.tips.consumed {
-            self.command_alias.panel(ui, &request.commands, &keys.typed);
-        }
-        let prompt = super::frame_inputs::status_prompt(
-            request,
-            (
-                &self.extrude_dialog,
-                &self.create_dialogs,
-                &self.offset_plane,
-                &self.direct_edit_dialog,
-                &self.blend_dialog,
-            ),
-            (&self.workspaces, &self.parameter_editor),
-        );
+        let prompt = super::frame_inputs::status_prompt((&self.workspaces, &self.parameter_editor));
         super::frame_inputs::draw_status_and_update_triggers(
             ui,
             request,
             home_was_active,
-            (self.command_alias.text(), prompt),
+            (None, prompt),
             &self.workspace,
             &mut self.declarative,
             &mut self.document_files,
@@ -140,8 +107,6 @@ impl GuiFrameEngine {
             .dimension_positions(ui, request, area);
         let constraint_hover =
             crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
-        let over_fields = crate::sketch::line::hud_panel(ui, request, &mut selected);
-        crate::sketch::line::placement_failure_modal(ui, &request.commands, &mut selected);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
             ui,
@@ -155,12 +120,10 @@ impl GuiFrameEngine {
             ui,
             &request.commands,
             (
-                &mut self.clear_appearance,
                 &mut self.metadata,
                 &mut self.history_browser,
                 &mut self.selection_filter,
                 &mut self.command_bar,
-                &mut self.inference_scope,
             ),
             &mut selected,
         );
@@ -174,47 +137,13 @@ impl GuiFrameEngine {
         self.workspace
             .panels
             .record_status(request.status.as_deref());
-        let over_extrude_measurement = self.extrude_dialog.measure_distance_at_pointer(
-            ui,
-            &request.commands,
-            &dimension_positions,
-            &mut self.parameter_editor,
-        );
-        self.workspace.view_clicks_taken =
-            self.orientation.owns_view_clicks() || over_extrude_measurement;
+        self.workspace.view_clicks_taken = self.orientation.owns_view_clicks();
         self.workspace.browser_panel(
             ui,
             &request.commands,
             (area, &self.icons.presentation),
             self.part_context_open,
             selector_context_gesture,
-            &mut selected,
-        );
-        let extrude_profile_target =
-            self.extrude_dialog
-                .finish_profile_picking(ui, request, &mut selected);
-        selected.retain(|action| match action {
-            GuiShellAction::OpenModelStateTable => {
-                self.model_state_table.open(&request.commands);
-                false
-            }
-            GuiShellAction::OpenSketchPattern { sketch, pattern } => {
-                self.sketch_pattern
-                    .open_edit(&request.commands, *sketch, *pattern);
-                false
-            }
-            _ => true,
-        });
-        self.model_state_table
-            .panel(ui, &request.commands, &mut selected);
-        self.workspace
-            .view_visibility
-            .draw(ui, &request.commands, &mut selected);
-        super::work_plane::sync_offset_plane(
-            &request.commands,
-            &mut self.workspace,
-            &mut self.offset_plane,
-            &mut self.create_dialogs,
             &mut selected,
         );
         if !self.home.active {
@@ -236,24 +165,8 @@ impl GuiFrameEngine {
             self.orientation.set_suspended(true);
         }
         let detached = self.document_tabs.is_detached(request.commands.document);
-        if let Some(view) = self.workspace.view.edit_drawing_view.take() {
-            self.workspaces
-                .open_edit_drawing_view(&request.commands, &view);
-        }
-        if let Some((view, brk)) = self.workspace.view.edit_drawing_break.take() {
-            self.workspaces
-                .open_edit_drawing_break(&request.commands, &view, &brk);
-        }
-        if std::mem::take(&mut self.workspace.view.request_base_view) {
-            self.workspaces.request_base_view();
-        }
-        self.workspaces
-            .set_highlighted_drawing_break(self.workspace.view.highlighted_drawing_break.clone());
         self.workspaces
             .panel(ui, &request.commands, area, detached, &mut selected);
-        if let Some(view) = self.workspaces.take_selected_drawing_view() {
-            self.workspace.select_drawing_view(view);
-        }
         self.plane_selection
             .take_browser_choice(&mut self.workspace, &mut selected);
         self.plane_selection.panel(
@@ -267,64 +180,12 @@ impl GuiFrameEngine {
         self.document_tabs.previews.showing_document =
             request.commands.document.filter(|_| !self.home.active);
         if !self.home.active {
-            let mut menu_actions = Vec::new();
-            let mut repeat_wheel = self.orientation.can_repeat_wheel().then_some(false);
-            self.part_context_open = !selector_context_gesture
-                && !self.orientation.navigation_owns_viewport()
-                && crate::part_context_menu::canvas_menu(
-                    ui,
-                    &request.commands,
-                    area,
-                    &mut menu_actions,
-                    &mut repeat_wheel,
-                    self.workspace.marking_menu_enabled,
-                    &self.icons.presentation,
-                );
+            self.part_context_open = false;
             crate::declarative::part_select_other::draw(ui, &request.commands, area, &mut selected);
-            if repeat_wheel == Some(true) {
-                self.orientation.repeat_wheel();
-            }
-            feature_actions::resolve_menu_extrude(&request.commands, &mut menu_actions);
-            if !menu_actions.is_empty() {
-                apply_quick_access(
-                    &mut self.quick_access,
-                    &mut self.document_files,
-                    (&mut self.plane_selection, &mut self.workspace),
-                    &mut self.extrude_dialog,
-                    (&mut self.material_browser, &mut self.appearance_browser),
-                    (&mut self.parameter_editor, &request.commands),
-                    &mut menu_actions,
-                );
-                selected.extend(menu_actions);
-            }
-            let suppress_toolbar = self.blend_dialog.active()
-                || self.direct_edit_dialog.active()
-                || self.part_context_open;
             self.workspace
-                .selection_toolbar(ui, request, &mut selected, suppress_toolbar);
+                .selection_toolbar(ui, request, &mut selected, self.part_context_open);
         } else {
             self.part_context_open = false;
-        }
-        feature_actions::open_drafts(
-            &request.commands,
-            &mut selected,
-            (
-                &mut self.shell_feature_dialog,
-                &mut self.hole_dialog,
-                &mut self.slot_dialog,
-                &mut self.combine_dialog,
-                &mut self.draft_dialog,
-                &mut self.delete_face_dialog,
-                &mut self.thicken_offset_dialog,
-                &mut self.direct_edit_dialog,
-                &mut self.split_dialog,
-            ),
-            (&mut self.move_body_dialog, &mut self.blend_dialog),
-            &mut self.create_dialogs,
-            &mut self.extrude_dialog,
-        );
-        if self.create_dialogs.take_sketch_plane_request() {
-            self.plane_selection.active = true;
         }
         let (icons, commands) = (&self.icons.presentation, &request.commands);
         self.home.panel(ui, commands, area, &mut selected, icons);
@@ -335,76 +196,11 @@ impl GuiFrameEngine {
             .panel(ui, commands, &mut selected, icons);
         self.preferences
             .panel(ui, commands, &mut selected, self.home.active, icons);
-        Self::draw_asset_docks(
-            (&mut self.material_browser, &mut self.appearance_browser),
-            ui,
-            commands,
-            self.home.active,
-            &mut selected,
-        );
-        let browser_plane = self.workspace.take_picked_plane_reference();
-        let browser_axis = self.workspace.take_picked_axis_reference();
-        feature_actions::draw_feature_dialogs(
-            (ui, commands, area, icons, &mut self.parameter_editor),
-            (
-                &mut self.extrude_dialog,
-                self.plane_selection.active,
-                self.popup_was_open,
-                browser_plane,
-            ),
-            (&mut self.create_dialogs, browser_axis),
-            (
-                &mut self.blend_dialog,
-                &mut self.hole_dialog,
-                &mut self.slot_dialog,
-                &mut self.combine_dialog,
-                &mut self.draft_dialog,
-                &mut self.delete_face_dialog,
-                &mut self.thicken_offset_dialog,
-                &mut self.direct_edit_dialog,
-                &mut self.split_dialog,
-                &mut self.shell_feature_dialog,
-                &mut self.move_body_dialog,
-                &mut self.offset_plane,
-            ),
-            &mut selected,
-        );
         let interface = (&self.quick_access, &self.workspace);
-        let keep_empty = self.shell_feature_dialog.active();
         self.ribbon
-            .customization_panel(ui, commands, &mut selected, interface, keep_empty);
-        self.create_block
-            .panel(ui, &request.commands, &mut selected);
-        self.sketch_pattern
-            .panel(ui, &request.commands, &mut selected);
-        let editors = (&mut self.sketch_text, &mut self.curvature_settings);
-        Self::draw_sketch_editors(editors, ui, commands, &mut selected);
-        crate::sketch::spline::draw_overlays(ui, commands, &mut selected);
-        crate::sketch::line::command_menu(ui, commands, &mut selected);
-        crate::sketch::draw_command_menus(ui, commands, &mut selected);
-        crate::sketch::offset_tool::command_menu(ui, commands, &mut selected);
-        crate::sketch::constraint_menu::command_menu(ui, commands, &mut selected);
-        self.precise_input
-            .panel(ui, &request.commands, &mut selected);
-        crate::sketch::inspect::canvas_menu(
-            ui,
-            &request.commands,
-            &mut selected,
-            &mut self.sketch_popup_token,
-            self.workspace.marking_menu_enabled,
-            icons,
-        );
+            .customization_panel(ui, commands, &mut selected, interface, false);
         self.dimension_value_editor
             .panel(ui, request, &dimension_positions, &mut selected);
-        self.dimension_properties.panel(ui, request, &mut selected);
-        external_panels::draw(
-            &self.external_docks,
-            ui,
-            &request.commands,
-            &mut self.precise_input,
-            &mut self.parameter_editor,
-            &mut selected,
-        );
         crate::sketch_delete::key(ui, commands, &self.home, &mut self.workspace, &mut selected);
         crate::application::document_tabs::document_keys(
             ui,
@@ -421,10 +217,8 @@ impl GuiFrameEngine {
             &mut self.preferences,
             &mut self.document_tabs,
         );
-        let (ws, mat, app, params, sel, hist) = (
+        let (ws, params, sel, hist) = (
             &mut self.workspace,
-            &mut self.material_browser,
-            &mut self.appearance_browser,
             &mut self.parameter_editor,
             &mut self.selection_filter,
             &mut self.history_browser,
@@ -435,7 +229,7 @@ impl GuiFrameEngine {
             area,
             self.home.active,
             (doc_files, prefs, doc_tabs),
-            (ws, mat, app, params, sel, hist),
+            (ws, params, sel, hist),
             &mut selected,
         )?;
         let close_prompt = super::close_prompt_scale::scale_optional(
@@ -451,12 +245,14 @@ impl GuiFrameEngine {
         if popup_open {
             self.document_tabs.previews.showing = None;
         }
+        self.declarative
+            .operation_dialogs
+            .draw(ui, &request.commands, &mut selected);
         self.document_tabs.previews.enqueue_picture(&mut selected);
         let declarative_events = self.declarative.draw_frame_surfaces(ui, declarative_ctx);
         crate::loading_modal::draw(ui, request);
         let constraint_hover =
             crate::sketch::constraint_glyphs::unobstructed_hover(ui, constraint_hover);
-        self.external_docks.observe_actions(&selected);
         let dock_lifecycle_changed = self.dock_lifecycle.reconcile_native_tabs(ui)?;
         let snapshot = self.capture_controls(request.extent)?;
         let extra_layout = cancelled_pick || self.workspace_needs_frame(home_was_active);
@@ -466,11 +262,7 @@ impl GuiFrameEngine {
             dock_lifecycle_changed,
             extra_layout,
         ];
-        let over = (
-            self.dimension_value_editor.over_label,
-            over_fields,
-            over_extrude_measurement,
-        );
+        let over = (self.dimension_value_editor.over_label, false, false);
         let accessible_widgets =
             crate::accessibility::finish_frame_capture(accessible_capture, request.layout_scale());
         let (capture, activity) = self.finalize_frame_activity(request, flags, over)?;
@@ -485,7 +277,7 @@ impl GuiFrameEngine {
             declarative_events,
             parameter_actions,
             constraint_hover,
-            extrude_profile_target,
+            extrude_profile_target: None,
             capture,
             sketch_double_click: doubled,
             activity,

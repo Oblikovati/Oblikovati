@@ -5,6 +5,9 @@ use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 mod navigation_buttons;
 use imgui::{Key, MouseButton, StyleColor, Ui};
 
+#[cfg(test)]
+#[path = "navigation_bar_coverage_tests.rs"]
+mod navigation_bar_coverage_tests;
 #[path = "rotate_dialog.rs"]
 mod rotate_dialog;
 use rotate_dialog::DEFAULT_INCREMENT;
@@ -156,6 +159,10 @@ impl NavigationBar {
     pub(super) fn is_running(&self) -> bool {
         self.mode.is_some() || self.wheel.is_open()
     }
+    #[cfg(test)]
+    pub(super) fn open_test_wheel(&mut self) {
+        self.wheel.request();
+    }
     /// The wheel over the view; example: each frame, after the bar.
     pub(super) fn wheel_panel(
         &mut self,
@@ -288,14 +295,9 @@ impl NavigationBar {
             _ => self.drag(ui, mode, over_panel, actions),
         }
     }
+    #[cfg(test)]
     pub(super) fn owns_viewport_input(&self) -> bool {
         self.mode.is_some()
-    }
-    pub(super) fn can_repeat_wheel(&self) -> bool {
-        self.wheel.can_repeat()
-    }
-    pub(super) fn repeat_wheel(&mut self) {
-        self.wheel.request();
     }
     /// With nothing running, a right-click on the view offers the wheel that was last up.
     fn repeat_menu(&mut self, ui: &Ui) {

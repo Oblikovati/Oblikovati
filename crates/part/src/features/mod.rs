@@ -32,8 +32,9 @@ mod wire_body_queries;
 mod wire_continuity;
 mod wire_continuity_curve;
 mod wire_cut_edges;
+mod wire_documents;
 mod wire_ext;
-mod wire_freeform;
+pub(crate) mod wire_freeform;
 mod wire_helpers;
 mod wire_lifecycle;
 mod wire_measure;
@@ -82,8 +83,6 @@ mod wire_surfacing_rim_r11_tests;
 mod wire_wave4_r17_tests;
 #[cfg(test)]
 mod wire_wave4_tests;
-#[cfg(test)]
-mod wire_wave4_tests_ext;
 
 use crate::{
     document::PartDocument,

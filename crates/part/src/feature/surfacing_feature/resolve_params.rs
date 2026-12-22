@@ -11,10 +11,10 @@ use std::collections::BTreeMap;
 /// Evaluate `parameter_expressions` against `parameters` and apply each scalar onto `op`.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use std::collections::BTreeMap;
 /// use oblikovati_parameters::ParameterCollection;
-/// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingOperation, apply_parameter_expressions};
+/// use oblikovati_part::feature::surfacing_feature::{SurfacingOperation, apply_parameter_expressions};
 /// fn resolve(op: &mut SurfacingOperation, params: &ParameterCollection<u64>) {
 ///     let exprs = BTreeMap::from([("radius".into(), "5 mm".into())]);
 ///     let _ = apply_parameter_expressions(op, &exprs, params);

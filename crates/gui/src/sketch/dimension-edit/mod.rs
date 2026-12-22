@@ -128,11 +128,6 @@ impl GuiDimensionValueEditor {
         dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if let Some(action) =
-            crate::loft_dialog::placed_point_press(ui, &request.commands, dimension_positions)
-        {
-            actions.push(action);
-        }
         linear_menus::orientation_menu(ui, &request.commands, actions);
         linear_menus::dimension_type_menu(ui, &request.commands, actions);
         linear_menus::selection_priority_menu(
@@ -426,8 +421,7 @@ impl GuiDimensionValueEditor {
     }
 }
 fn expression_syntax_valid(source: &str) -> bool {
-    let units = oblikovati_model::units::UnitsOfMeasure::default();
-    oblikovati_model::expression::Expression::parse(source, &units).is_ok()
+    crate::declarative::view_models::expression_syntax_valid(source)
 }
 
 #[cfg(test)]

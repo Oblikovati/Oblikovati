@@ -45,6 +45,7 @@ impl DrawingLinearUnit {
     }
 
     /// Convert a model value in millimetres to this style unit.
+    #[allow(clippy::wrong_self_convention)]
     pub fn from_mm(self, mm: f64) -> f64 {
         match self {
             Self::Millimeters => mm,

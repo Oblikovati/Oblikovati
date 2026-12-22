@@ -77,7 +77,7 @@ pub(crate) fn draw(
         .builtin_draw(ui, &id, expanded, || match command {
             Builtin::Copy => unavailable_copy(ui, icons),
             Builtin::Measure => {
-                let action = GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure);
+                let action = GuiShellAction::Command("Inspect.Measure");
                 let size = if expanded {
                     icons.appearance.cell(0).1
                 } else {

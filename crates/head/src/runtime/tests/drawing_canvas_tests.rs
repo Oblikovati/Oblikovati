@@ -235,9 +235,7 @@ fn start_sketch_on_plane_supports_origin_and_custom_work_planes() {
 #[test]
 fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_handlers() {
     use oblikovati_foundation::FeatureId;
-    use oblikovati_gui::{
-        DeclarativeGuiEvent, GuiDrawingSectionAction, GuiOriginPlaneKind, GuiShellAction,
-    };
+    use oblikovati_gui::{DeclarativeGuiEvent, GuiOriginPlaneKind, GuiShellAction};
     use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 
     let _guard = lock_gui_runtime();
@@ -272,7 +270,7 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
         .parse()
         .unwrap();
     rt.handle_shell_action(&GuiShellAction::StartSketchOnWorkPlane(
-        oblikovati_model::feature::FeatureId(wp_num),
+        oblikovati_foundation::DatumFeatureId(wp_num),
     ));
     assert!(rt.status_message().contains("Started sketch on plane/"));
 
@@ -346,10 +344,8 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
     assert_eq!(rt.active_drawing_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
 
-    // GuiShellAction::DrawingSection -> open_drawing_panel(SectionView).
-    rt.handle_shell_action(&GuiShellAction::DrawingSection(
-        GuiDrawingSectionAction::Preview(None),
-    ));
+    // The ribbon starts a drawing view tool by its catalog ID.
+    rt.start_command("Drawing.SectionView").unwrap();
     assert_eq!(
         rt.active_drawing_panel(),
         Some(DrawingPanelKind::SectionView)

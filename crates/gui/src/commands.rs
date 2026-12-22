@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::declarative::view_models::sketch::GuiSketchCurveFormat;
 #[path = "commands/action.rs"]
 mod action;
 #[path = "commands/asset_kind.rs"]
 mod asset_kind;
 #[path = "commands/browser_choice.rs"]
 mod browser_choice;
-#[path = "commands/drawing_section.rs"]
-mod drawing_section;
 #[path = "commands_enabled.rs"]
 mod enabled;
 #[path = "commands/feature_requests.rs"]

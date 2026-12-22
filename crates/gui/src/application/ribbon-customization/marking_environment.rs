@@ -91,9 +91,8 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
 
 pub(super) fn commands(environment: Environment) -> Vec<(&'static str, &'static str)> {
     match environment {
-        types::BASE_ENVIRONMENT => crate::part_context_menu::marking_commands().collect(),
         types::SKETCH3_D_ENVIRONMENT => SKETCH_3D_COMMANDS.to_vec(),
-        _ => crate::sketch::marking_menu::COMMANDS.to_vec(),
+        _ => Vec::new(),
     }
 }
 

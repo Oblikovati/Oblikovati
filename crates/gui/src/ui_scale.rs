@@ -2,7 +2,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAtlas, GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{Context, FontConfig, FontGlyphRanges, FontId, FontSource, TextureId, Ui};
-use oblikovati_model::ui_scale::UiScaleOptions;
+use oblikovati_command_core::UiScaleOptions;
 
 // ImGui's default font is 13 pixels. Refuse unbounded atlas allocations at the input boundary.
 const DEFAULT_FONT_PIXELS: f32 = 13.;
@@ -231,9 +231,7 @@ pub(crate) fn display_font(ui: &Ui) -> Option<imgui::FontStackToken<'_>> {
 #[derive(Default)]
 pub(crate) struct GuiScalePreferences {
     open: crate::dockable_lifecycle::DockableState,
-    document_units: crate::document_units::GuiDocumentUnits,
     part_draft: crate::part_options_ui::PartOptionsDraft,
-    sketch_draft: crate::sketch_options_ui::SketchOptionsDraft,
     prompts_draft: crate::prompts_options_ui::PromptsOptionsDraft,
     #[cfg(test)]
     pub(crate) scale_200_bounds: Option<[[f32; 2]; 2]>,
@@ -244,50 +242,43 @@ impl GuiScalePreferences {
         &self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
-        registry.register::<Self>("Application Options", &self.open)?;
-        self.sketch_draft.register_dockable(registry)?;
-        self.document_units.register_dockable(registry)
+        registry.register::<Self>("Application Options", &self.open)
     }
     /// Open the scale panel; example: the File menu's Options entry.
     pub(crate) fn request(&mut self) {
         self.open.set_open(true);
     }
-    pub(crate) fn request_document(&mut self, document: u64) {
-        self.document_units.request(document);
-    }
-    pub(crate) fn acknowledge_document_units(&mut self, document: u64, result: Result<(), String>) {
-        self.document_units.acknowledge(document, result);
+    pub(crate) fn request_document(&mut self, _document: u64) {}
+    pub(crate) fn acknowledge_document_units(
+        &mut self,
+        _document: u64,
+        _result: Result<(), String>,
+    ) {
     }
     pub(crate) fn validate_constraint_settings(
         &self,
-        action: &GuiShellAction,
+        _action: &GuiShellAction,
     ) -> Result<(), String> {
-        self.sketch_draft.validate_constraint_settings(action)
+        Ok(())
     }
     pub(crate) fn acknowledge_constraint_settings(
         &mut self,
-        action: &GuiShellAction,
-        active_document: Option<u64>,
-        result: Result<(), String>,
+        _action: &GuiShellAction,
+        _active_document: Option<u64>,
+        _result: Result<(), String>,
     ) {
-        self.sketch_draft
-            .acknowledge_constraint_settings(action, active_document, result);
     }
-    pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState, home_active: bool) {
-        self.document_units.sync_before_docking(state, home_active);
-    }
+    pub(crate) fn sync_before_docking(&mut self, _state: &GuiCommandState, _home_active: bool) {}
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
-        home_active: bool,
-        icons: &crate::icons::GuiRibbonIcons,
+        _home_active: bool,
+        _icons: &crate::icons::GuiRibbonIcons,
     ) {
-        self.document_units.panel(ui, state, actions, home_active);
         let Some(options) = state.ui_scale.filter(|_| self.open.is_open()) else {
             self.part_draft.clear();
-            self.sketch_draft.clear();
             self.prompts_draft.clear();
             return;
         };
@@ -320,23 +311,16 @@ impl GuiScalePreferences {
                         &mut self.scale_200_bounds,
                     );
                     self.part_draft.draw(ui, state.part_options);
-                    self.sketch_draft.draw(ui, state);
                     self.prompts_draft.draw(ui, &state.prompt_rows);
                 }
                 drop(body);
                 ui.separator();
                 ui.dummy([0., 2.]);
                 let dirty = self.part_draft.has_changes(state.part_options)
-                    || self.sketch_draft.has_changes(state.sketch_options.as_ref())
                     || self.prompts_draft.has_changes(&state.prompt_rows);
-                let conflict = self.part_draft.has_conflict(state.part_options)
-                    || self
-                        .sketch_draft
-                        .has_conflict(state.sketch_options.as_ref());
+                let conflict = self.part_draft.has_conflict(state.part_options);
                 if crate::theme::property_accept(ui, !conflict) {
                     self.part_draft.apply(state.part_options, actions);
-                    self.sketch_draft
-                        .apply(state.sketch_options.as_ref(), actions);
                     self.prompts_draft.apply(&state.prompt_rows, actions);
                     close_requested = true;
                 }
@@ -345,8 +329,6 @@ impl GuiScalePreferences {
                     let _disabled = ui.begin_disabled(!dirty || conflict);
                     if crate::theme::secondary_button(ui, "Apply", [68., 28.]) {
                         self.part_draft.apply(state.part_options, actions);
-                        self.sketch_draft
-                            .apply(state.sketch_options.as_ref(), actions);
                         self.prompts_draft.apply(&state.prompt_rows, actions);
                     }
                 }
@@ -358,7 +340,6 @@ impl GuiScalePreferences {
                 };
                 if dismiss {
                     self.part_draft.clear();
-                    self.sketch_draft.clear();
                     self.prompts_draft.clear();
                     close_requested = true;
                 }
@@ -366,8 +347,6 @@ impl GuiScalePreferences {
                     && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
             })
             .unwrap_or(false);
-        self.sketch_draft.draw_hud(ui);
-        self.sketch_draft.draw_constraint(ui, state, actions, icons);
         if escape || close_requested {
             self.open.set_open(false);
         }
@@ -376,7 +355,6 @@ impl GuiScalePreferences {
         }
         if !self.open.is_open() {
             self.part_draft.clear();
-            self.sketch_draft.clear();
             self.prompts_draft.clear();
         }
     }

@@ -7,7 +7,7 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use std::collections::BTreeMap;
 #[path = "ribbon_panel_additional.rs"]
-mod additional;
+pub(crate) mod additional;
 #[path = "ribbon_builtin.rs"]
 pub(crate) mod builtin;
 
@@ -32,7 +32,7 @@ pub(crate) struct RibbonPanelLayout {
     pending_additional: Option<(RibbonTab, RibbonPanel)>,
     pending_model_pick: bool,
     retained_model_face: bool,
-    additional: additional::PanelExpansions,
+    pub(crate) additional: additional::PanelExpansions,
 }
 #[path = "ribbon_panel_keyboard.rs"]
 mod keyboard;
@@ -47,11 +47,7 @@ pub(crate) struct RibbonPanelOwners<'a> {
     pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
     pub editor: &'a mut crate::theme_editor::GuiThemeEditor,
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
-    pub workspaces: &'a mut crate::application::document_creation::workspaces::DocumentWorkspaces,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
-    pub precise_input: &'a mut crate::sketch::precise_input::PreciseInputBar,
-    pub sketch_pattern: &'a mut crate::sketch::rectangular_pattern::RectangularPatternDialog,
-    pub create_block: &'a mut crate::sketch::create_block::CreateBlockDialog,
     pub customization: &'a mut crate::application::ribbon_customization::RibbonCustomization,
     pub team_web: &'a mut crate::ribbon::team_web::TeamWebWindow,
     pub active_tab: RibbonTab,
@@ -94,7 +90,7 @@ impl PanelDrawContext<'_> {
                 self.ui,
                 origin,
                 self.owners.icons,
-                crate::shell_ribbon::large_in_main(self.owners.customization),
+                false,
             );
         }
         acted

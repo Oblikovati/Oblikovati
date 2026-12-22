@@ -54,7 +54,7 @@ impl Default for RailOptions {
 /// ```ignore
 /// let mono = rail_surface(&profile, &rail1, None)?;
 /// let bi = rail_surface(&profile, &rail1, Some(&rail2))?;
-/// ```
+/// ```ignore
 pub fn rail_surface(
     profile: &NurbsCurve3D,
     rail1: &NurbsCurve3D,
@@ -76,7 +76,7 @@ pub fn rail_surface(
 /// ```ignore
 /// let opts = RailOptions { transform_control: RailTransformControl::NonProportional, ..Default::default() };
 /// let patch = rail_surface_multi(&[gen0, gen1], &rail1, Some(&rail2), &opts)?;
-/// ```
+/// ```ignore
 pub fn rail_surface_multi(
     generations: &[NurbsCurve3D],
     rail_1: &NurbsCurve3D,

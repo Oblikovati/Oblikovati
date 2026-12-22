@@ -6,7 +6,7 @@ use oblikovati_api::{
     types::ScreenQuadrant,
     wire::{MarkingMenuItem, MarkingMenuView, SetMarkingMenuArgs},
 };
-use oblikovati_model::marking_menu::{
+use oblikovati_command_core::{
     MarkingMenuDisplay, MarkingMenuOverflow, MarkingMenuStyle, MarkingMenus,
 };
 
@@ -22,6 +22,9 @@ const OVERFLOW: [(MarkingMenuOverflow, &str); 3] = [
 ];
 #[path = "marking_search.rs"]
 mod marking_search;
+#[cfg(test)]
+#[path = "tabs_coverage_tests.rs"]
+mod tabs_coverage_tests;
 const LOCATIONS: [&str; 8] = [
     "North",
     "North East",
@@ -231,7 +234,7 @@ mod tests {
     #[test]
     fn slot_edit_preserves_other_slots_and_stages_a_valid_menu() {
         let mut menu =
-            oblikovati_model::marking_menu::MarkingMenus::default().get(types::SKETCH_ENVIRONMENT);
+            oblikovati_command_core::MarkingMenus::default().get(types::SKETCH_ENVIRONMENT);
         let original = menu.quadrants.clone().unwrap();
         replace_slot(&mut menu, 0, "Sketch.Rectangle");
         assert_eq!(menu.quadrants.as_ref().unwrap().len(), original.len());
@@ -240,7 +243,7 @@ mod tests {
             "Sketch.Rectangle"
         );
         assert!(
-            oblikovati_model::marking_menu::MarkingMenus::default()
+            oblikovati_command_core::MarkingMenus::default()
                 .set(menu)
                 .is_ok()
         );

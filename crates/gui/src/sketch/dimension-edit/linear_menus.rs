@@ -5,6 +5,9 @@ use imgui::{Key, Ui};
 use oblikovati_api::types::{
     DIM_CONSTRAINT_ANGLE, DIM_CONSTRAINT_ARC_LENGTH, DIM_CONSTRAINT_DIAMETER, DIM_CONSTRAINT_RADIUS,
 };
+#[cfg(test)]
+#[path = "linear_menus_tests.rs"]
+mod linear_menus_tests;
 
 const DUPLICATE_LINEAR_TITLE: &str = "Create Linear Dimension";
 const DUPLICATE_RADIAL_TITLE: &str = "Create Radial Dimension";
