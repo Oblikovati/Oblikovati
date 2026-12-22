@@ -5,7 +5,7 @@
 use crate::{
     ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, DomainEventBus, OpenDocument,
     PollingDispatchWakeup, PresentationDocument, SelectionEngine, SelectionItem, SelectionKind,
-    ThemeDefinition, ThemeLibrary, UiScale, Workspace, WorkspacePreferences, owner_dispatch,
+    UiScale, Workspace, WorkspacePreferences, owner_dispatch,
 };
 use oblikovati_api::{Error, client::Caller};
 use oblikovati_command_core::SelectorKind;
@@ -64,17 +64,10 @@ fn design_project_resolves_relative_and_absolute_references_deterministically() 
 #[test]
 fn workspace_preferences_validate_themes_ui_scale_and_defaults() {
     let mut prefs = WorkspacePreferences::default();
-    assert_eq!(prefs.themes.active_id(), "dark");
-    assert!(prefs.themes.active().unwrap().dark);
-    assert_eq!(prefs.themes.list().len(), 2);
-    prefs.themes.register(ThemeDefinition {
-        id: "solar".into(),
-        label: "Solar".into(),
-        dark: false,
-    });
-    prefs.themes.set_active("solar").unwrap();
-    assert_eq!(prefs.themes.active_id(), "solar");
-    assert!(prefs.themes.set_active("missing").is_err());
+    assert_eq!(prefs.themes.active().name(), "Dark");
+    prefs.themes.duplicate("Light", "Solar").unwrap();
+    assert_eq!(prefs.themes.active().name(), "Solar");
+    assert!(!prefs.themes.set_active("missing"));
 
     assert_eq!(UiScale::default().factor(), 1.0);
     assert_eq!(UiScale::new(1.5).unwrap().factor(), 1.5);
@@ -83,7 +76,6 @@ fn workspace_preferences_validate_themes_ui_scale_and_defaults() {
     assert!(UiScale::new(f64::NAN).is_err());
     assert_eq!(ApplicationOptions::default().undo_depth, 128);
     assert!(prefs.builtin_assets.materials().ordered().next().is_some());
-    let _ = ThemeLibrary::default();
 }
 
 #[test]

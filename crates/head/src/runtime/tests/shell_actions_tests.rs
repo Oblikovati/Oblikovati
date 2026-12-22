@@ -288,3 +288,48 @@ fn an_action_without_an_implementation_is_named() {
     rt.handle_shell_action(&GuiShellAction::ShowHome);
     assert_eq!(rt.status_message(), before);
 }
+
+#[test]
+fn a_theme_choice_changes_the_window_the_api_and_the_sketch_colors() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    rt.refresh_theme();
+    let dark = rt.sketch_palette().unwrap().clone();
+    rt.handle_shell_action(&GuiShellAction::SetTheme("Light".into()));
+    rt.refresh_theme();
+    assert_ne!(rt.sketch_palette(), Some(&dark));
+    assert!(rt.build_frame_commands().theme.is_some());
+    let active = call_wire(&mut rt, METHOD_THEME_ACTIVE, json!({}));
+    assert_eq!(
+        (&active["name"], &active["kind"]),
+        (&json!("Light"), &json!("light"))
+    );
+    let colors = active["colors"].as_object().unwrap();
+    assert!(colors.len() > 20, "only {} theme colors", colors.len());
+}
+
+#[test]
+fn a_custom_theme_can_be_made_edited_and_deleted() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    let name = String::from("Workshop");
+    let base = String::from("Dark");
+    let copy = name.clone();
+    rt.handle_shell_action(&GuiShellAction::DuplicateTheme { base, name: copy });
+    let token = oblikovati_api::types::TOKEN_CHROME_TEXT;
+    let (r, g, b, a) = (1.0, 0.0, 0.0, 1.0);
+    let value = oblikovati_api::types::Rgba { r, g, b, a };
+    let edit = |name: &str| GuiShellAction::EditThemeColor {
+        name: name.into(),
+        token: token.clone(),
+        value: value.clone(),
+    };
+    rt.handle_shell_action(&edit("Workshop"));
+    let themes = &rt.workspace().preferences().themes;
+    assert_eq!(themes.active().color(&token), value);
+    rt.handle_shell_action(&edit("Dark"));
+    assert!(rt.status_message().contains("expected the active theme"));
+    rt.handle_shell_action(&GuiShellAction::DeleteTheme { name });
+    let themes = &rt.workspace().preferences().themes;
+    assert_eq!(themes.active().name(), "Dark");
+}

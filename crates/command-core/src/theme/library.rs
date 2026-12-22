@@ -56,6 +56,14 @@ impl ThemeLibrary {
         self.bump_revision();
         true
     }
+    /// Select a theme by name and refuse an unknown name; example: `library.select("Light")?`.
+    pub fn select(&mut self, name: &str) -> Result<bool, String> {
+        if self.themes.iter().all(|theme| theme.name() != name) {
+            let known: Vec<&str> = self.themes.iter().map(ThemeDefinition::name).collect();
+            return Err(format!("theme {name:?}: expected one of {known:?}"));
+        }
+        Ok(self.set_active(name))
+    }
     /// Add and select an independent custom copy; example: `library.duplicate("Dark", "Workshop")?;`.
     pub fn duplicate(&mut self, base: &str, name: &str) -> Result<(), String> {
         let source = self.duplicate_source(base, name)?;

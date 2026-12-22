@@ -402,6 +402,9 @@ fn upload_viewport_state(
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);
     }
+    if let Some(palette) = desktop.sketch_palette() {
+        view.set_sketch_palette(palette)?;
+    }
     let title = desktop.window_title();
     if title != last_title.as_str() {
         view.set_title(title)?;

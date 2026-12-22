@@ -310,3 +310,13 @@ fn loaded_customs_are_unique_owned_snapshots_and_unknown_tokens_are_visible() {
     assert!(ThemeDefinition::from_xml(dark, "Name", ThemeKind("unknown".into())).is_err());
     assert!(ThemeDefinition::from_xml(b"<bpy>", "Name", types::THEME_CUSTOM).is_err());
 }
+
+#[test]
+fn a_selection_of_an_unknown_theme_names_the_known_themes() {
+    let mut library = ThemeLibrary::new(Vec::new(), "Dark").unwrap();
+    assert!(library.select("Light").unwrap());
+    assert!(!library.select("Light").unwrap());
+    let refused = library.select("Solarized").unwrap_err();
+    assert!(refused.contains("\"Solarized\"") && refused.contains("\"High Contrast\""));
+    assert_eq!(library.active().name(), "Light");
+}

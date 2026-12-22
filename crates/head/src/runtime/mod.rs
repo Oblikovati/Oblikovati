@@ -117,6 +117,8 @@ struct RuntimeFrameState {
     navigation: navigation::ViewNavigation,
     sketches: sketch_overlay::SketchOverlayState,
     projection: document_projection::DocumentProjection,
+    theme: Option<oblikovati_gui::GuiThemeState>,
+    theme_revision: Option<u64>,
     /// Number of wire calls; each call can change the document.
     wire_calls: u64,
 }
@@ -381,6 +383,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
+        self.refresh_theme();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,

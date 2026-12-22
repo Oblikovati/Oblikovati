@@ -329,6 +329,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308)
 - `workPlanes.list`, `workAxes.list`, and `workPoints.list` include the origin planes, axes, and center point, with their true visibility (#4308)
 - The command line no longer answers "Executed" for a command that has no tool (#4308)
 - Sketch tools work on the sketch that the user opened, not on the last sketch of the part (#4308)

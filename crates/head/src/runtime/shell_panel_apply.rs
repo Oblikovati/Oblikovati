@@ -134,7 +134,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn set_active_theme(&mut self, label: &str) -> Result<(), String> {
         let themes = &mut self.workspace.preferences_mut().themes;
-        themes.set_active(&label.to_ascii_lowercase())
+        themes.select(label).map(|_| ())
     }
 
     fn sync_startup_option(&mut self, label: &str) -> Result<(), String> {

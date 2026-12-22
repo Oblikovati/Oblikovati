@@ -4,80 +4,8 @@
 use oblikovati_assets::{
     AssetCodec, BuiltinAssetCatalog, ColorSchemeRegistry, ProjectAssetLibrary,
 };
-use oblikovati_command_core::{Keymap, MarkingMenus};
+use oblikovati_command_core::{Keymap, MarkingMenus, ThemeLibrary};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-
-/// Named UI visual theme metadata stored in [`ThemeLibrary`].
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThemeDefinition {
-    pub id: String,
-    pub label: String,
-    pub dark: bool,
-}
-
-/// User theme registry holding built-in and custom UI themes.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThemeLibrary {
-    active_id: String,
-    themes: BTreeMap<String, ThemeDefinition>,
-}
-
-impl Default for ThemeLibrary {
-    fn default() -> Self {
-        let mut themes = BTreeMap::new();
-        insert_builtin_theme(&mut themes, "dark", "Dark", true);
-        insert_builtin_theme(&mut themes, "light", "Light", false);
-        Self {
-            active_id: "dark".into(),
-            themes,
-        }
-    }
-}
-
-impl ThemeLibrary {
-    pub fn active_id(&self) -> &str {
-        &self.active_id
-    }
-
-    pub fn active(&self) -> Option<&ThemeDefinition> {
-        self.themes.get(&self.active_id)
-    }
-
-    pub fn list(&self) -> Vec<&ThemeDefinition> {
-        self.themes.values().collect()
-    }
-
-    pub fn register(&mut self, theme: ThemeDefinition) {
-        self.themes.insert(theme.id.clone(), theme);
-    }
-
-    pub fn set_active(&mut self, id: &str) -> Result<(), String> {
-        if !self.themes.contains_key(id) {
-            return Err(format!("theme {id:?}: expected a registered theme id"));
-        }
-        self.active_id = id.to_owned();
-        Ok(())
-    }
-}
-
-fn insert_builtin_theme(
-    themes: &mut BTreeMap<String, ThemeDefinition>,
-    id: &str,
-    label: &str,
-    dark: bool,
-) {
-    themes.insert(
-        id.into(),
-        ThemeDefinition {
-            id: id.into(),
-            label: label.into(),
-            dark,
-        },
-    );
-}
 
 /// Validated UI scale factor constrained to ergonomic bounds (`0.5`..=`4.0`).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -150,7 +78,7 @@ impl Default for WorkspacePreferences {
         Self {
             keymap: Keymap::desktop_defaults(),
             marking_menus: MarkingMenus::default(),
-            themes: ThemeLibrary::default(),
+            themes: ThemeLibrary::new(Vec::new(), "Dark").expect("embedded themes are valid"),
             ui_scale: UiScale::default(),
             options: ApplicationOptions::default(),
             color_schemes: ColorSchemeRegistry::default(),

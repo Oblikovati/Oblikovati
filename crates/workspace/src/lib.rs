@@ -69,9 +69,7 @@ pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
-pub use preferences::{
-    ApplicationOptions, ThemeDefinition, ThemeLibrary, UiScale, WorkspacePreferences,
-};
+pub use preferences::{ApplicationOptions, UiScale, WorkspacePreferences};
 pub use project::{DesignProject, ResolvedReference};
 pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};

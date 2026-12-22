@@ -33,6 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.sketch_move = self.frame.sketch_move;
         commands.view_axes = self.view_axes();
+        commands.theme.clone_from(&self.frame.theme);
         self.apply_document_projection(&mut commands);
         commands
     }

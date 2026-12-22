@@ -76,7 +76,7 @@ fn assert_tab_selection_and_apply(rt: &mut DesktopRuntime<MemoryDocumentFiles>) 
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::Apply,
     ));
-    assert_eq!(rt.workspace().preferences().themes.active_id(), "light");
+    assert_eq!(rt.workspace().preferences().themes.active().name(), "Light");
     assert_eq!(
         rt.active_shell_panel(),
         Some(ShellPanelKind::ApplicationOptions)

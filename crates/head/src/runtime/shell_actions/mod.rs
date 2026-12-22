@@ -8,6 +8,7 @@ pub(in crate::runtime) mod command_names;
 mod documents;
 mod panels;
 mod requests;
+mod themes;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{
@@ -65,6 +66,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if let Some(request) = requests::wire_request(action) {
             return self.run_request(&request?);
+        }
+        if let Some(done) = self.theme_action(action) {
+            return done;
         }
         match action {
             GuiShellAction::SetSketchLineStyle {

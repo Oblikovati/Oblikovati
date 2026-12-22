@@ -45,11 +45,11 @@ fn unknown_theme_keeps_application_options_open_with_error() {
     let kind = ShellPanelKind::ApplicationOptions;
     assert_ok_keeps_panel_open(&mut rt, kind, "theme", choice("Solarized"));
     assert!(
-        rt.status_message().contains("\"solarized\""),
+        rt.status_message().contains("\"Solarized\""),
         "{}",
         rt.status_message()
     );
-    assert_eq!(rt.workspace().preferences().themes.active_id(), "dark");
+    assert_eq!(rt.workspace().preferences().themes.active().name(), "Dark");
 }
 
 #[test]
