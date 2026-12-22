@@ -18,6 +18,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
       - id: request
         env:
@@ -32,6 +35,8 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       platform: linux
       signed: true
+    secrets:
+      CORLISS_DEPLOY_KEY: ${{ secrets.CORLISS_DEPLOY_KEY }}
   publish:
     needs: [prepare, build]
     permissions:
@@ -44,6 +49,7 @@ jobs:
       channel: stable
       platform: linux
     secrets:
+      CORLISS_DEPLOY_KEY: ${{ secrets.CORLISS_DEPLOY_KEY }}
       OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
       OBLIKOVATI_GPG_PRIVATE_KEY: ${{ secrets.OBLIKOVATI_GPG_PRIVATE_KEY }}
       OBLIKOVATI_GPG_KEY_ID: ${{ secrets.OBLIKOVATI_GPG_KEY_ID }}

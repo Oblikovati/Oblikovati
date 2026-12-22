@@ -16,6 +16,8 @@ on:
         default: 'all'
         type: string
     secrets:
+      CORLISS_DEPLOY_KEY:
+        required: false
       OBLIKOVATI_UPDATE_SIGNING_KEY:
         required: false
       OBLIKOVATI_GPG_PRIVATE_KEY:
@@ -48,6 +50,9 @@ jobs:
           ref: ${{ inputs.revision }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:

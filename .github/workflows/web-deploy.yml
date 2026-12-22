@@ -27,11 +27,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
+
       - name: Install Rust toolchains (stable for xtask + pinned nightly for wasm32 +atomics)
         uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
         with:
           toolchain: 1.99.0
 
+      # Pull requests can restore this cache, so it must not contain the private Corliss source.
       - name: Cache Cargo, WASI SDK, and wasm-bindgen build artifacts
         uses: actions/cache@v4
         with:
@@ -40,7 +45,8 @@ jobs:
             ~/.cargo/bin/wasm-bindgen
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
+            ~/.cargo/git/db/*
+            !~/.cargo/git/db/corliss-*
             target/
           key: web-deploy-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'tools/build/wasm-toolchain.toml', 'tools/build/src/wasm/tools.rs') }}
           restore-keys: |

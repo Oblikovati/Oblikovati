@@ -28,6 +28,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
       - id: request
         env:
@@ -44,6 +47,7 @@ jobs:
       platform: macos
       signed: true
     secrets:
+      CORLISS_DEPLOY_KEY: ${{ secrets.CORLISS_DEPLOY_KEY }}
       MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
       MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
       MACOS_AC_APPLE_ID: ${{ secrets.MACOS_AC_APPLE_ID }}
@@ -63,6 +67,7 @@ jobs:
       channel: nightly
       platform: macos
     secrets:
+      CORLISS_DEPLOY_KEY: ${{ secrets.CORLISS_DEPLOY_KEY }}
       OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
       HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
       TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}

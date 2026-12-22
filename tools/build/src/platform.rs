@@ -282,5 +282,9 @@ fn native_installer_names(version: &str, pkg: &str) -> BuildResult<Vec<String>> 
 }
 
 #[cfg(test)]
+#[path = "platform_private_dependencies_tests.rs"]
+mod private_dependencies_tests;
+
+#[cfg(test)]
 #[path = "platform_tests.rs"]
 mod tests;
