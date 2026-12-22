@@ -212,12 +212,11 @@ fn build_circle_loft_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
 #[test]
 fn hole_wire_add_and_to_surface_face_roundtrip() {
     let (mut doc, mut eval, base_id, _) = box_with_plane();
-    let (body_key, top, bot) = box_top_bottom_faces(&mut doc, &mut eval, base_id);
+    let (_, top, bot) = box_top_bottom_faces(&mut doc, &mut eval, base_id);
     let bot_hex = hex_key(&bot);
     let add = json!({
-        "bodyKey": STANDARD.encode(&body_key), "faceKey": STANDARD.encode(&top),
-        "diameter": 0.6, "termination": "ToSurface",
-        "termination_surface": format!("face:{bot_hex}")
+        "faceRef": hex_key(&top), "diameter": "6 mm",
+        "termination": "to-face", "toFace": bot_hex
     });
     dispatch_add(&mut doc, &mut eval, "hole", add).unwrap();
     let hole_id = doc.features().features().last().unwrap().id();
@@ -238,10 +237,9 @@ fn add_through_all_hole(
     eval: &mut PartEvaluationService,
     base_id: FeatureId,
 ) -> FeatureId {
-    let (body_key, top, _) = box_top_bottom_faces(doc, eval, base_id);
+    let (_, top, _) = box_top_bottom_faces(doc, eval, base_id);
     let add = json!({
-        "bodyKey": STANDARD.encode(&body_key), "faceKey": STANDARD.encode(&top),
-        "diameter": 0.6, "termination": "ThroughAll"
+        "faceRef": hex_key(&top), "diameter": "6 mm"
     });
     dispatch_add(doc, eval, "hole", add).unwrap();
     doc.features().features().last().unwrap().id()
@@ -277,22 +275,6 @@ fn hole_to_surface_accepts_body_face_pick() {
         h.recipe().extent,
         HoleExtent::ToSurface(HoleTerminationSurface::Face(_))
     ));
-}
-
-#[test]
-fn hole_wire_add_accepts_panel_placement_selector() {
-    let (mut doc, mut eval, _, _) = box_with_plane();
-    let add = json!({
-        "placement": ["body/0/face/0"],
-        "diameter": "6 mm",
-        "termination": "ThroughAll"
-    });
-    dispatch_add(&mut doc, &mut eval, "hole", add).unwrap();
-    let hole_id = doc.features().features().last().unwrap().id();
-    let PartFeatureDefinition::Hole(_) = doc.features().get(hole_id).unwrap().definition() else {
-        panic!("expected Hole");
-    };
-    eval.evaluate(&mut doc).unwrap();
 }
 
 #[test]

@@ -178,12 +178,13 @@ fn hole_hydrate_placement_and_arg_only_edit_preserves_parameter() {
     let (mut doc, mut eval, b1, _) = two_box_doc();
     let (_, top, bot) = top_bottom_faces(&mut doc, &mut eval, b1);
     let pid = doc.add_user_parameter("hole_dia", "0.6 cm").unwrap();
-    let add = json!({"placement": format!("face:{}", hex_key(&top)), "diameter": "hole_dia"});
+    let add = json!({"faceRef": hex_key(&top), "diameter": "hole_dia"});
     dispatch_add(&mut doc, &mut eval, "hole", add).unwrap();
     let hid = doc.features().features().last().unwrap().id();
     let want = PanelValue::Selection(vec![format!("face:{}", hex_key(&top))]);
     assert_eq!(hydrated_values(&doc, hid).get("placement"), Some(&want));
-    let args = json!({"placement": format!("face:{}", hex_key(&bot)), "seat": "Counterbore"});
+    let args = json!({"placement": format!("face:{}", hex_key(&bot)), "seat": "Counterbore",
+        "seat_diameter": "10 mm", "seat_depth": "2 mm"});
     dispatch_edit(&mut doc, &mut eval, hid, None, Some(args)).unwrap();
     let PartFeatureDefinition::Hole(h) = doc.features().get(hid).unwrap().definition() else {
         panic!("expected Hole");
@@ -200,14 +201,20 @@ fn hole_hydrate_placement_and_arg_only_edit_preserves_parameter() {
 fn hole_rejects_nan_depth_and_reports_planar_face_for_placement() {
     let (mut doc, mut eval, b1, _) = two_box_doc();
     let (_, top, _) = top_bottom_faces(&mut doc, &mut eval, b1);
-    let add = json!({"placement": format!("face:{}", hex_key(&top)), "diameter": 0.6});
+    let add = json!({"faceRef": hex_key(&top), "diameter": "6 mm"});
     dispatch_add(&mut doc, &mut eval, "hole", add).unwrap();
     let hid = doc.features().features().last().unwrap().id();
     let args = Some(json!({"termination": "Distance"}));
     let err = dispatch_edit(&mut doc, &mut eval, hid, scalar1("NaN"), args).unwrap_err();
     assert!(err.contains("NaN"), "expected NaN rejection: {err}");
-    let p_err = dispatch_add(&mut doc, &mut eval, "hole", json!({"placement": "bad"})).unwrap_err();
-    assert!(p_err.contains("planar B-Rep face") && !p_err.contains("origin plane"));
+    let p_err = dispatch_add(
+        &mut doc,
+        &mut eval,
+        "hole",
+        json!({"faceRef": "bad", "diameter": "6 mm"}),
+    )
+    .unwrap_err();
+    assert!(p_err.contains("faceRef"));
 }
 
 fn append_yz_mirror(doc: &mut PartDocument, sources: Vec<FeatureId>) -> FeatureId {

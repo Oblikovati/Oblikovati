@@ -2,11 +2,11 @@
 //! Make a feature from the values of its property panel.
 use super::{
     PartFeatureKind, PartFeatureSlice, chamfer, circular_pattern, combine, delete_body,
-    delete_face, extrude, fillet, move_body,
+    delete_face, draft, extrude, fillet, hole, move_body,
     panel_input::{PanelInput, PanelRequestFn},
     rectangular_pattern, replace_face, revolve, shell,
     spec::InitialPanelValues,
-    spec_for, sweep, thicken_offset,
+    spec_for, split, sweep, thicken_offset,
     wire_helpers::wire_err,
 };
 use crate::{document::PartDocument, eval::PartEvaluationService};
@@ -80,6 +80,9 @@ fn panel_request_fn(kind: PartFeatureKind) -> Option<PanelRequestFn> {
         PartFeatureKind::Sweep => sweep::panel_request,
         PartFeatureKind::Fillet => fillet::panel_request,
         PartFeatureKind::Chamfer => chamfer::panel_request,
+        PartFeatureKind::Hole => hole::panel_request,
+        PartFeatureKind::Draft => draft::panel_request,
+        PartFeatureKind::Split => split::panel_request,
         PartFeatureKind::Shell => shell::panel_request,
         PartFeatureKind::ThickenOffset => thicken_offset::panel_request,
         PartFeatureKind::Combine => combine::panel_request,

@@ -195,7 +195,7 @@ impl PartFixture {
             | PartFeatureKind::Sculpt => self.dressup_wire_create(kind),
             PartFeatureKind::Hole => self.add_feature(
                 featureargs::KIND_HOLE,
-                json!({ "bodyKey": self.body_key_b64, "faceKey": self.face_key_b64, "diameter": 0.6 }),
+                json!({ "faceRef": self.face_key_b64, "diameter": "6 mm" }),
             ),
             PartFeatureKind::Shell => self.add_feature(
                 featureargs::KIND_SHELL,

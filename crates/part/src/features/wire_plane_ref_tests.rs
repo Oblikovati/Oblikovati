@@ -139,7 +139,7 @@ fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
             ..Default::default()
         };
         let payload = serde_json::to_value(dto).unwrap();
-        let (_, def) = split::wire_add(&mut doc, &mut eval, &payload, true)
+        let (_, def) = split::wire_add_solid(&mut doc, &mut eval, &payload)
             .unwrap_or_else(|e| panic!("split with {payload}: {e}"));
         let PartFeatureDefinition::Split(s) = def else {
             panic!("expected Split");
@@ -151,13 +151,8 @@ fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         work_plane_index: 999,
         ..Default::default()
     };
-    let err_id = split::wire_add(
-        &mut doc,
-        &mut eval,
-        &serde_json::to_value(bad_id).unwrap(),
-        true,
-    )
-    .expect_err("unknown workPlaneIndex must fail");
+    let err_id = split::wire_add_solid(&mut doc, &mut eval, &serde_json::to_value(bad_id).unwrap())
+        .expect_err("unknown workPlaneIndex must fail");
     assert!(err_id.to_string().contains("999"), "{err_id}");
 
     let neg = oblikovati_api::wire::featureargs::SplitSolid {
@@ -165,13 +160,7 @@ fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         ..Default::default()
     };
     assert!(
-        split::wire_add(
-            &mut doc,
-            &mut eval,
-            &serde_json::to_value(neg).unwrap(),
-            true
-        )
-        .is_err()
+        split::wire_add_solid(&mut doc, &mut eval, &serde_json::to_value(neg).unwrap()).is_err()
     );
 }
 

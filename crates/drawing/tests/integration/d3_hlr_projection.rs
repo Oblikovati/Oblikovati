@@ -177,7 +177,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_HOLE,
-        json!({ "bodyKey": body_b64_3, "faceKey": top_face, "diameter": 0.6 }),
+        json!({ "faceRef": top_face, "diameter": "6 mm" }),
     );
 
     // 5. Shell removing bottom face.

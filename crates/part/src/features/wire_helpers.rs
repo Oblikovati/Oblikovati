@@ -475,7 +475,7 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
 pub(crate) use self::dto::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
-    ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,
+    ResolvedPlaneRef, origin_plane_ref, resolve_origin_or_work_plane, resolve_work_plane_id,
 };
 
 fn default_policy() -> PrismResolutionPolicy {

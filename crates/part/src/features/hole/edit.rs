@@ -12,8 +12,9 @@ use crate::{
         part::PartFeatureDefinition,
         work_geometry::DatumLength,
     },
+    features::feature_args::positive_length,
     features::wire_helpers::{
-        json_opt_length_cm, parse_leading_f64, resolve_body_and_face, wire_err,
+        json_opt_angle_rad, json_opt_length_cm, parse_leading_f64, resolve_body_and_face, wire_err,
     },
 };
 use oblikovati_api::wire::EditFeatureArgs;
@@ -29,65 +30,61 @@ pub(super) fn hole_seat_label(seat: &HoleSeat) -> &'static str {
     }
 }
 
+/// A new seat needs its sizes; a seat of the same type keeps the sizes that are not given.
 pub(super) fn apply_hole_seat(
     doc: &PartDocument,
     recipe: &mut HoleRecipe,
     args: Option<&Value>,
 ) -> Result<bool, DomainError> {
-    let Some(raw) = args.and_then(|v| v.get("seat")).filter(|v| !v.is_null()) else {
+    let Some(args) = args.filter(|v| v.get("seat").is_some_and(|seat| !seat.is_null())) else {
         return Ok(false);
     };
-    let label = raw.as_str().ok_or_else(|| {
-        wire_err(
-            format!("hole seat {raw}"),
-            "None, Counterbore, Countersink, or Spotface",
-        )
-    })?;
-    let bore = recipe.diameter.resolve(doc.parameters()).unwrap_or(0.6);
-    recipe.options.seat = parse_hole_seat(label.trim(), recipe.options.seat, bore)?;
+    let size = |key: &str, current: Option<DatumLength>| match current {
+        Some(current) if args.get(key).is_none() => Ok(current),
+        _ => positive_length(doc, args, key, "hole"),
+    };
+    let (diameter, depth, angle) = seat_sizes(recipe.options.seat);
+    recipe.options.seat = match args["seat"].as_str().unwrap_or_default() {
+        "None" => HoleSeat::None,
+        "Counterbore" => HoleSeat::Counterbore {
+            diameter: size("seat_diameter", diameter)?,
+            depth: size("seat_depth", depth)?,
+        },
+        "Spotface" => HoleSeat::Spotface {
+            diameter: size("seat_diameter", diameter)?,
+            depth: size("seat_depth", depth)?,
+        },
+        "Countersink" => HoleSeat::Countersink {
+            diameter: size("seat_diameter", diameter)?,
+            angle_deg: json_opt_angle_rad(doc, args, "seat_angle")?
+                .map(f64::to_degrees)
+                .or(angle)
+                .ok_or_else(|| wire_err("hole seat_angle", "an angle for a countersink"))?,
+        },
+        _ => {
+            let subject = format!("hole seat {}", args["seat"]);
+            return Err(wire_err(
+                subject,
+                "None, Counterbore, Countersink, or Spotface",
+            ));
+        }
+    };
     Ok(true)
 }
 
-fn parse_hole_seat(label: &str, current: HoleSeat, bore: f64) -> Result<HoleSeat, DomainError> {
-    match label.to_ascii_lowercase().as_str() {
-        "none" => Ok(HoleSeat::None),
-        "counterbore" => Ok(keep_or_counterbore(current, bore)),
-        "spotface" => Ok(keep_or_spotface(current, bore)),
-        "countersink" => Ok(keep_or_countersink(current, bore)),
-        _ => Err(wire_err(
-            format!("hole seat {label:?}"),
-            "None, Counterbore, Countersink, or Spotface",
-        )),
-    }
-}
-
-fn keep_or_counterbore(current: HoleSeat, bore: f64) -> HoleSeat {
-    if matches!(current, HoleSeat::Counterbore { .. }) {
-        return current;
-    }
-    HoleSeat::Counterbore {
-        diameter: DatumLength::Constant(bore * 1.6),
-        depth: DatumLength::Constant(bore * 0.5),
-    }
-}
-
-fn keep_or_spotface(current: HoleSeat, bore: f64) -> HoleSeat {
-    if matches!(current, HoleSeat::Spotface { .. }) {
-        return current;
-    }
-    HoleSeat::Spotface {
-        diameter: DatumLength::Constant(bore * 1.6),
-        depth: DatumLength::Constant(bore * 0.25),
-    }
-}
-
-fn keep_or_countersink(current: HoleSeat, bore: f64) -> HoleSeat {
-    if matches!(current, HoleSeat::Countersink { .. }) {
-        return current;
-    }
-    HoleSeat::Countersink {
-        diameter: DatumLength::Constant(bore * 1.6),
-        angle_deg: 90.0,
+/// The diameter, the depth, and the angle in degrees of a seat.
+pub(super) fn seat_sizes(
+    seat: HoleSeat,
+) -> (Option<DatumLength>, Option<DatumLength>, Option<f64>) {
+    match seat {
+        HoleSeat::None => (None, None, None),
+        HoleSeat::Counterbore { diameter, depth } | HoleSeat::Spotface { diameter, depth } => {
+            (Some(diameter), Some(depth), None)
+        }
+        HoleSeat::Countersink {
+            diameter,
+            angle_deg,
+        } => (Some(diameter), None, Some(angle_deg)),
     }
 }
 

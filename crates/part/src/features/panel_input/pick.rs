@@ -7,8 +7,9 @@ use super::PanelInput;
 use crate::{
     feature::{sketch_sweep::planar_sweep_paths, work_axis::WorkAxisReference},
     features::wire_helpers::{
-        axis_ref,
+        ResolvedPlaneRef, axis_ref,
         dto::{decode_wire_ref, resolve_body_selector},
+        resolve_origin_or_work_plane,
     },
     kernel::{NamedSolid, body_queries::hex_key},
     sketch::SketchEntityId,
@@ -32,6 +33,10 @@ pub(crate) struct SketchPick {
 pub(crate) struct PickedAxis {
     pub(crate) origin: [f64; 3],
     pub(crate) direction: [f64; 3],
+}
+
+fn is_plane(item: &str) -> bool {
+    item.starts_with("plane/") || item.starts_with("origin/plane/")
 }
 
 impl PanelInput<'_> {
@@ -81,6 +86,31 @@ impl PanelInput<'_> {
 
     pub(crate) fn face_key(&self, id: &str, item: &str) -> Result<String, DomainError> {
         self.entity_key(id, item, "face")
+    }
+
+    /// A plane keeps its reference (`plane/4`, `origin/plane/xy`); a planar face becomes its key.
+    pub(crate) fn plane_ref(&mut self, id: &'static str) -> Result<String, DomainError> {
+        let item = self.single_pick(id)?;
+        match is_plane(&item) {
+            true => Ok(item),
+            false => self.face_key(id, &item),
+        }
+    }
+
+    /// The normal of a plane that [`Self::plane_ref`] made.
+    pub(crate) fn plane_normal(&self, id: &str, plane: &str) -> Result<[f64; 3], DomainError> {
+        if is_plane(plane) {
+            return match resolve_origin_or_work_plane(self.doc, plane, id)? {
+                ResolvedPlaneRef::Origin(origin) => Ok(origin.frame().1),
+                ResolvedPlaneRef::WorkPlane(plane) => Ok(self.part.datum_plane(plane)?.normal()),
+            };
+        }
+        let key = decode_wire_ref(plane, id)?;
+        let (scope, guid) = (self.part.scope(), self.part.document_guid());
+        let mut bodies = self.part.evaluation().ordered_bodies();
+        let normal = bodies.find_map(|body| body.face_plane(scope, guid, &key).ok());
+        let normal = normal.map(|plane| plane.normal());
+        normal.ok_or_else(|| self.refuse(id, "a planar face or a plane"))
     }
 
     fn entity_key(&self, id: &str, item: &str, kind: &str) -> Result<String, DomainError> {

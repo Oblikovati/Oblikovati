@@ -112,12 +112,12 @@ const KINDS: &[AddKind] = &[
     kind(
         featureargs::KIND_SPLIT,
         "Split a body with a plane and keep one side or both.",
-        |doc, eval, args| split::wire_add(doc, eval, args, false),
+        split::wire_add_faces,
     ),
     kind(
         featureargs::KIND_SPLIT_SOLID,
         "Split a body with a plane into two bodies.",
-        |doc, eval, args| split::wire_add(doc, eval, args, true),
+        split::wire_add_solid,
     ),
     kind(
         featureargs::KIND_DIRECT_EDIT,

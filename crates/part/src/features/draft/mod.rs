@@ -4,13 +4,18 @@
 use crate::{
     eval::EvaluatedPart,
     feature::draft::{DraftAngleMode, DraftDefinition, DraftMode, DraftPartingTool, DraftRecipe},
+    features::wire_helpers::origin_plane_ref,
     features::{
         selection::{face_selection, find_body_by_key, parse_opt_unit_vec},
         spec::prelude::*,
     },
     kernel::NamedSolid,
+    kernel::body_queries::hex_key,
     vec3::dot,
 };
+
+mod panel;
+pub(crate) use panel::panel_request;
 
 const NORMAL_DOT_MIN: f64 = crate::tolerances::DRAFT_NORMAL_ALIGN_DOT_MIN;
 
@@ -43,12 +48,12 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Angle,
         default_expr: "5 deg",
     },
-    FieldBlueprint::Choice {
-        id: "mode",
-        label: "Draft Type",
-        options: &["FixedEdge", "FixedPlane", "PartingTool"],
-        default_selected: "FixedEdge",
-        radio: true,
+    FieldBlueprint::Selector {
+        id: "neutral_plane",
+        label: "Fixed Face / Plane",
+        kind: SelectorKind::WorkPlane,
+        min_count: 1,
+        max_count: Some(1),
     },
     FieldBlueprint::Toggle {
         id: "flip",
@@ -70,9 +75,9 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     alias: "DR",
     primary_word: "DRAFT",
     aliases: &["TAPER"],
-    syntax: "DRAFT (faces) <angle> [FixedEdge|FixedPlane|PartingTool]",
-    prompt: "Select faces to draft and enter draft angle",
-    options: &["FixedEdge", "FixedPlane", "PartingTool"],
+    syntax: "DRAFT (faces) (fixed face or plane) <angle>",
+    prompt: "Select faces, the fixed face or plane, and enter draft angle",
+    options: &[],
     button_style: LARGE_ICON_BUTTON,
     sections: SECTIONS,
     primary_quantity_id: Some("angle"),
@@ -269,15 +274,17 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let mode = match r.mode {
-        DraftMode::FixedEdge => "FixedEdge",
-        DraftMode::FixedPlane => "FixedPlane",
-        DraftMode::PartingTool => "PartingTool",
+    let fixed = match &r.parting_tool {
+        None | Some(DraftPartingTool::Face(_)) => format!("face:{}", hex_key(&r.pull_direction)),
+        Some(DraftPartingTool::OriginPlane(plane)) => origin_plane_ref(*plane).to_owned(),
+        Some(DraftPartingTool::WorkPlane(id)) => format!("plane/{}", id.0),
     };
+    let faces = r.faces.iter();
+    let faces = faces.map(|key| format!("face:{}", hex_key(key))).collect();
     panel_map([
-        ("faces", sel_val(vec![format!("{} face(s)", r.faces.len())])),
+        ("faces", sel_val(faces)),
         ("angle", expr_val(r.angle_deg, "deg")),
-        ("mode", PanelValue::Choice(mode.into())),
+        ("neutral_plane", sel_val(vec![fixed])),
         ("flip", PanelValue::Toggle(r.direction_flipped)),
     ])
 }

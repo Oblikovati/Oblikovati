@@ -49,6 +49,15 @@ pub(crate) fn resolve_work_plane_id(
     })
 }
 
+/// The reference text of an origin plane.
+pub(crate) fn origin_plane_ref(plane: HoleOriginPlane) -> &'static str {
+    match plane {
+        HoleOriginPlane::Xy => "origin/plane/xy",
+        HoleOriginPlane::Xz => "origin/plane/xz",
+        HoleOriginPlane::Yz => "origin/plane/yz",
+    }
+}
+
 fn parse_origin_plane_name(raw: &str) -> Option<HoleOriginPlane> {
     match raw.to_ascii_lowercase().as_str() {
         "xy" | "xy plane" | "origin/plane/xy" => Some(HoleOriginPlane::Xy),
