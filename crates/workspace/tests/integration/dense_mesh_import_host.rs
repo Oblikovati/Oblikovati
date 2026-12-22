@@ -66,7 +66,6 @@ fn import_and_display(path: &Path) -> (Duration, Value) {
         json!({"path": path, "format": "stl"}),
     );
     let body = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][0].clone();
-    drop(host);
     let snapshot = ws.active_display_snapshot().unwrap().unwrap();
     let elapsed = start.elapsed();
     let shown: usize = snapshot.faces.iter().map(|face| face.triangles.len()).sum();

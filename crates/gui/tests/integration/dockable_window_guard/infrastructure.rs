@@ -138,7 +138,23 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("sketch/dimension-edit/linear_menus.rs", "modal:title"),
     ("sketch/dimension-edit/linear_menus.rs", "modal:title"),
     // Validation prompts are transient modals; their owning tools remain dockable.
+    (
+        "declarative/operation_dialogs/constraint_dialog.rs",
+        "modal:TITLE",
+    ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
+    (
+        "declarative/operation_dialogs/sketch_move.rs",
+        "modal:CONSTRAINT_REMOVAL_POPUP",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_move.rs",
+        "modal:DIM_RELAX_POPUP",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_move.rs",
+        "modal:REJECTION_POPUP",
+    ),
     // Transient confirmations; the Rotate tool itself remains dockable (#4207).
     // Transient confirmations; the Scale tool itself remains dockable (#4207).
     // Transient confirmations; the Stretch tool itself remains dockable (#4207).
@@ -151,6 +167,14 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // View > Visibility transient Center of Gravity confirmation and Inspect > Zebra Analysis modal.
     // Drawing View transient file chooser, warnings, and Format Text modals.
     // Section View transient existing-section prompt and compact viewport toolbar.
+    (
+        "declarative/operation_dialogs/section_view/mod.rs",
+        "TOOLBAR_WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/section_view/mod.rs",
+        "modal:EXISTING_PROMPT_TITLE",
+    ),
     // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
     (
         "declarative/part_select_other.rs",

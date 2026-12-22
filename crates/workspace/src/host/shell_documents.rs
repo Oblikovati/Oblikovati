@@ -20,9 +20,7 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    match method {
-        _ => try_dispatch_state(&mut ws.state, method, request),
-    }
+    try_dispatch_state(&mut ws.state, method, request)
 }
 
 fn try_dispatch_state(

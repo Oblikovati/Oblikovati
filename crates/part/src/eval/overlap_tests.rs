@@ -5,14 +5,13 @@ use crate::{PartFeatureSlice, document::PartDocument};
 use oblikovati_api::wire::{METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
-use std::sync::Arc;
 
 const IDENTITY: [f64; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
 
 /// One block of 2 x 2 x 2 cm with a corner at the origin.
-fn block_part() -> Arc<EvaluatedPart> {
+fn block_part() -> EvaluatedPart {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Block");
     let mut eval = PartEvaluationService::new();
     let block = json!({"kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]});
@@ -25,7 +24,7 @@ fn block_part() -> Arc<EvaluatedPart> {
     });
     let raw = args.to_string();
     PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_ADD, &raw).unwrap();
-    Arc::new(eval.evaluate(&mut doc).unwrap())
+    eval.evaluate(&mut doc).unwrap()
 }
 
 fn translated(offset: [f64; 3]) -> [f64; 16] {

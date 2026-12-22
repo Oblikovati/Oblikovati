@@ -8,7 +8,7 @@ use oblikovati_api::{
     types::{MessageSeverity, PROMPT_ALWAYS_ASK, SEVERITY_ERROR, SEVERITY_WARNING},
     wire::*,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Error/message-center methods wired on `FileHost`.
 pub const ERROR_METHODS: [&str; 6] = [
@@ -77,14 +77,6 @@ struct ProgressTask {
 }
 
 #[derive(Clone)]
-struct BalloonTipRecord {
-    title: String,
-    text: String,
-    icon: String,
-    shown_count: u64,
-}
-
-#[derive(Clone)]
 struct PendingPrompt {
     id: String,
     message: String,
@@ -101,7 +93,8 @@ pub(crate) struct MessagingState {
     message_center_open: bool,
     next_progress_id: i64,
     progress_tasks: BTreeMap<i64, ProgressTask>,
-    balloon_tips: BTreeMap<String, BalloonTipRecord>,
+    /// Registered IDs only: no surface draws the tips yet.
+    balloon_tips: BTreeSet<String>,
     pending_prompts: Vec<PendingPrompt>,
     remembered_prompts: BTreeMap<String, String>,
 }
@@ -116,7 +109,7 @@ impl Default for MessagingState {
             message_center_open: false,
             next_progress_id: 1,
             progress_tasks: BTreeMap::new(),
-            balloon_tips: BTreeMap::new(),
+            balloon_tips: BTreeSet::new(),
             pending_prompts: Vec::new(),
             remembered_prompts: BTreeMap::new(),
         }
@@ -216,28 +209,19 @@ impl MessagingState {
                 args.id, args.title
             )));
         }
-        self.balloon_tips.insert(
-            args.id,
-            BalloonTipRecord {
-                title: args.title,
-                text: args.text,
-                icon: args.icon,
-                shown_count: 0,
-            },
-        );
+        self.balloon_tips.insert(args.id);
         encode(&OKResult { ok: true })
     }
 
     fn show_balloon_tip(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: ShowBalloonTipArgs = decode(METHOD_BALLOON_TIP_SHOW, request)?;
-        let tip = self.balloon_tips.get(&args.id).ok_or_else(|| {
-            Error(format!(
+        if !self.balloon_tips.contains(&args.id) {
+            return Err(Error(format!(
                 "balloonTip.show: unknown balloon tip {:?}",
                 args.id
-            ))
-        })?;
+            )));
+        }
         // No surface draws balloon tips yet, thus the reply must not say that one was shown.
-        let _ = tip;
         encode(&ShowBalloonTipResult { shown: false })
     }
 

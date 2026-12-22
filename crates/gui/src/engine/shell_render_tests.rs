@@ -199,6 +199,7 @@ fn ribbon_customization_and_application_options_render_headlessly() {
 
 #[test]
 fn declarative_drawing_panels_build_specs_and_round_trip_command_ids() {
+    use crate::DrawingPanelKind as Kind;
     for &kind in crate::DrawingPanelKind::ALL {
         let id = kind.command_id();
         assert_eq!(crate::DrawingPanelKind::from_command_id(id), Some(kind));
@@ -210,7 +211,9 @@ fn declarative_drawing_panels_build_specs_and_round_trip_command_ids() {
         ] {
             let spec = kind.default_panel_spec(mode);
             assert!(!spec.title.is_empty());
-            assert!(!spec.sections.is_empty());
+            // The drawing slices own the controls of the view panels; the others have none there.
+            let has_fallback = matches!(kind, Kind::Sheet | Kind::Dimension | Kind::Table);
+            assert_eq!(!spec.sections.is_empty(), has_fallback, "{kind:?}");
         }
     }
 }

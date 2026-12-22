@@ -36,7 +36,6 @@ fn view_locations_count_through_all_sheets() {
         METHOD_DRAWING_VIEWS_ADD_BASE,
         json!({"name": "Detail", "scale": 1.0}),
     );
-    drop(host);
     let views = ws.active_drawing_views().unwrap();
     let places: Vec<_> = views
         .iter()
