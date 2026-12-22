@@ -4,6 +4,7 @@
 
 ### Added
 
+- `features.add` reads all extents of `extrude` again: `through-all`, `to-next`, `to-face`, `from-to`, `distance-from-face`, an offset from a face, a point, a body, a second distance, a second direction, and several profiles. Before, the live host ignored `extent` and made a prism with the given distance. An empty `distance` is an error and is not 1 cm (#4308)
 - `features.add` reads the contract arguments of `fillet`, `chamfer`, `shell`, and `moveBody` again: edges and faces by key or by geometry (`edgesGeom`, `facesGeom`, in centimeters), edge sets, a variable radius, two distances, an angle, a partial chamfer, the shell direction, a wall for each face, and ordered motions. A fillet with a variable radius that the kernel cannot make fails with a message; before, it became a fillet with one mean radius. `crossSection` `g2` is refused, because the kernel made a circular arc (#4308)
 - `features.add` reads all contract arguments of `patternRectangular`, `patternCircular`, `revolve`, and `sweep` again, and makes a `coil`. An argument that the kernel cannot use is refused by name. The reply gives `feature`, `bodies`, `healthy`, and `reason`, which add-ins read. A feature without a name gets a numbered name. The arguments `sourceFeature`, `angleDeg`, `axisEntity`, and `pathEntity`, which were not in the contract, are removed (#4308)
 - The Parameters editor of the new window shows and changes the parameters of the active document. Each edit is one undo step (#4308)

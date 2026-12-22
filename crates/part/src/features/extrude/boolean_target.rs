@@ -10,7 +10,6 @@ use crate::{
     features::wire_helpers::{resolve_body_key, wire_err},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -18,20 +17,14 @@ pub(super) fn apply_planar_boolean(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     prism: SketchPrismDefinition,
-    args: &featureargs::Extrude,
     raw: &Value,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    let explicit_op = parse_boolean_name(&args.operation)?;
-    let panel_op = if explicit_op.is_none() {
-        parse_panel_boolean_choice(raw)?
-    } else {
-        None
-    };
-    let Some(op) = explicit_op.or(panel_op) else {
+    let is_panel_default = contract_operation(raw).is_none();
+    let Some(op) = extrude_operation(raw)? else {
         reject_unused_target_bodies(raw)?;
         return Ok(prism);
     };
-    apply_resolved_boolean_scope(doc, eval, prism, raw, op, panel_op.is_some())
+    apply_resolved_boolean_scope(doc, eval, prism, raw, op, is_panel_default)
 }
 
 fn apply_resolved_boolean_scope(
@@ -119,7 +112,7 @@ fn match_selectors_to_keys(
 ) -> Result<Vec<Vec<u8>>, DomainError> {
     let mut keys = Vec::with_capacity(selectors.len());
     for sel in selectors {
-        let key = match_one_selector(sel, solids)?;
+        let key = match_one_selector(sel, solids, "targetBodies")?;
         if keys.contains(&key) {
             return Err(wire_err(
                 "targetBodies",
@@ -134,14 +127,15 @@ fn match_selectors_to_keys(
 fn match_one_selector(
     selector: &str,
     solids: &[NamedSolidBodyRef],
+    argument: &str,
 ) -> Result<Vec<u8>, DomainError> {
     if let Ok(decoded) = STANDARD.decode(selector)
         && let Some(found) = solids.iter().find(|body| body.raw_key == decoded)
     {
         return Ok(found.raw_key.clone());
     }
-    let idx = resolve_named_solid_ref_index(selector, solids, "targetBodies")
-        .map_err(|e| wire_err("targetBodies", e))?;
+    let idx = resolve_named_solid_ref_index(selector, solids, argument)
+        .map_err(|e| wire_err(argument, e))?;
     Ok(solids[idx].raw_key.clone())
 }
 
@@ -159,11 +153,31 @@ fn collect_evaluated_solid_keys(
     .map_err(|err| wire_err("extrude boolean", err))
 }
 
-fn parse_panel_boolean_choice(raw: &Value) -> Result<Option<PrismBoolean>, DomainError> {
-    let Some(choice) = raw.get("boolean").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    parse_boolean_name(choice)
+/// The operation text; the panel names it `boolean`.
+pub(super) fn operation_name(raw: &Value) -> &str {
+    let panel = || raw.get("boolean").and_then(Value::as_str);
+    contract_operation(raw).or_else(panel).unwrap_or_default()
+}
+
+fn contract_operation(raw: &Value) -> Option<&str> {
+    let name = raw.get("operation").and_then(Value::as_str)?.trim();
+    (!name.is_empty()).then_some(name)
+}
+
+/// The Boolean operation of an extrusion; `None` makes a new body.
+pub(super) fn extrude_operation(raw: &Value) -> Result<Option<PrismBoolean>, DomainError> {
+    parse_boolean_name(operation_name(raw))
+}
+
+/// The key of the solid body that has this name or key.
+pub(super) fn body_key_named(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    name: &str,
+    argument: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let solids = collect_evaluated_solid_keys(doc, eval)?;
+    match_one_selector(name, &solids, argument)
 }
 
 fn has_explicit_body_target(raw: &Value) -> bool {

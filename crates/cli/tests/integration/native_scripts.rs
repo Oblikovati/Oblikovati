@@ -421,7 +421,8 @@ assert(#c.pointIds==1)
 local a=oblikovati.sketch.addEntity{kind="arc",variant="threePoint",points={{20,0},{0,-20},{-20,0}}}
 assert(#a.pointIds==3)
 local rows=oblikovati.sketch.entities().entities
-assert(#rows==3)
+-- Points are entities too: 5 points and 2 curves.
+assert(#rows==7)
 local curves=0
 for _,e in ipairs(rows) do
   if e.kind=="circle" or e.kind=="arc" then assert(e.radius==2); curves=curves+1 end
