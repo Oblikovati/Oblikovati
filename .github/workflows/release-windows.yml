@@ -18,6 +18,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
       - id: request
         env:
@@ -33,6 +36,7 @@ jobs:
       platform: windows
       signed: true
     secrets:
+      CORLISS_DEPLOY_KEY: ${{ secrets.CORLISS_DEPLOY_KEY }}
       WINDOWS_CERT_PFX_PATH: ${{ secrets.WINDOWS_CERT_PFX_PATH }}
       WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
       WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
@@ -48,6 +52,7 @@ jobs:
       channel: stable
       platform: windows
     secrets:
+      CORLISS_DEPLOY_KEY: ${{ secrets.CORLISS_DEPLOY_KEY }}
       OBLIKOVATI_UPDATE_SIGNING_KEY: ${{ secrets.OBLIKOVATI_UPDATE_SIGNING_KEY }}
       TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
       KUBE_TUNNEL_SSH_KEY: ${{ secrets.KUBE_TUNNEL_SSH_KEY }}

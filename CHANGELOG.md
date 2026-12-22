@@ -322,6 +322,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- The workflows download the private `Oblikovati/Corliss` dependency with a read-only deploy key (`CORLISS_DEPLOY_KEY`). Pull requests from forks get no secrets, so their builds cannot download it. (#4408)
 - `nonParametricBaseFeature` with `outputType` "surface" makes a surface body from a closed solid definition. Before, it made a solid body.
 - The desktop runtime serves `interaction.state` and accepts `Tool.Cancel` through `commands.execute` (#4307).
 - New Sheet applies the entered name and orientation, and a drawing command that has no panel commit reports an error instead of "Committed" (#4301).

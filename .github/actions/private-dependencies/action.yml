@@ -1,0 +1,34 @@
+name: Private Cargo dependencies
+description: Let Cargo download Oblikovati/Corliss, which the workflow token cannot read
+inputs:
+  corliss-key:
+    description: Read-only deploy key of Oblikovati/Corliss
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Configure read-only access to Oblikovati/Corliss
+      shell: bash
+      env:
+        CORLISS_KEY: ${{ inputs.corliss-key }}
+      run: |
+        set -euo pipefail
+        # GitHub gives no secrets to pull requests from forks. Cargo reports the refusal if it needs the source.
+        if [ -z "$CORLISS_KEY" ]; then
+          echo "::warning::CORLISS_DEPLOY_KEY is empty: expected the read-only deploy key of Oblikovati/Corliss"
+          exit 0
+        fi
+        umask 077
+        temp="$RUNNER_TEMP"
+        # Git for Windows gives this path to ssh, so it must not contain backslashes.
+        if [ "$RUNNER_OS" = Windows ]; then temp="$(cygpath -m "$RUNNER_TEMP")"; fi
+        key="$temp/corliss_ed25519"
+        hosts="$temp/corliss_known_hosts"
+        printf '%s\n' "$CORLISS_KEY" > "$key"
+        # The host key comes from https://api.github.com/meta, so the first connection is not trusted blindly.
+        printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$hosts"
+        git config --global core.sshCommand "ssh -i '$key' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$hosts'"
+        git config --global url."ssh://git@github.com/Oblikovati/Corliss".insteadOf https://github.com/Oblikovati/Corliss
+        # The Git library in Cargo does not use core.sshCommand.
+        printf 'CARGO_NET_GIT_FETCH_WITH_CLI=true\n' >> "$GITHUB_ENV"
