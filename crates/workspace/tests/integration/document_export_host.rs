@@ -40,7 +40,7 @@ fn export_writes_the_selected_bodies_of_an_inactive_part() {
     args["bodyKeys"] = json!([key]);
     let one = call(&host, METHOD_DOCUMENTS_EXPORT, args);
     assert_eq!(one["triangleCount"], 12);
-    for (path, format) in [("a.igs", "iges"), ("a.step", "step")] {
+    for (path, format) in [("a.igs", "iges"), ("a.step", "step"), ("a.obj", "obj")] {
         let args = json!({"path": path, "format": format, "document": part});
         call(&host, METHOD_DOCUMENTS_EXPORT, args);
     }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! `documents.export`: write the bodies of one Part to a STEP, IGES, or STL file.
+//! `documents.export`: write the bodies of one Part to a STEP, IGES, STL, or OBJ file.
 
 use super::{decode_wire_arguments, documents::resolve_doc_id, encode_wire_reply};
 use crate::{session::OpenDocument, workspace::Workspace, workspace_io::commit_bytes};

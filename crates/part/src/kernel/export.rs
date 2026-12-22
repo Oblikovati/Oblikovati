@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! STEP, IGES, and STL encoding of certified shapes. STEP and IGES carry the exact B-rep; only
-//! STL is tessellated.
+//! STEP, IGES, STL, and OBJ encoding of certified shapes. STEP and IGES carry the exact B-rep;
+//! STL and OBJ are tessellated.
 use super::{checked_shape::kernel_parallel_enabled, import::scale_exchange_shape};
 use martensite_tkbrep::{
     brep::BRepBuilder,
@@ -15,6 +15,12 @@ use martensite_tkdestl::stl_api::StlApiWriter;
 use martensite_tkernel::{message::ProgressRange, standard::Failure};
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
 use martensite_tkxsbase::if_select::IFSelectReturnStatus;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod obj;
+#[cfg(target_arch = "wasm32")]
+#[path = "export/obj_web.rs"]
+mod obj;
 
 /// The kernel models in centimetres; exchange files are written in millimetres.
 const MILLIMETRES_PER_MODEL_UNIT: f64 = 10.0;
@@ -50,6 +56,9 @@ pub enum ExportFormat {
         ascii: bool,
         limits: FacetLimits,
     },
+    Obj {
+        limits: FacetLimits,
+    },
 }
 
 /// The complete contents of one exported file; the triangle count of an exact format is zero.
@@ -71,6 +80,10 @@ pub(crate) fn encode_shapes(
         ExportFormat::Step { schema } => encode_step(&model, schema, product),
         ExportFormat::Iges { solids } => encode_iges(&model, solids),
         ExportFormat::Stl { ascii, limits } => encode_stl(&model, ascii, limits),
+        ExportFormat::Obj { limits } => {
+            tessellate(&model, limits)?;
+            obj::encode_obj(&model)
+        }
     }
 }
 
@@ -133,18 +146,7 @@ fn encode_iges(shape: &Shape, solids: bool) -> Result<EncodedShapes, String> {
 
 fn encode_stl(shape: &Shape, ascii: bool, limits: FacetLimits) -> Result<EncodedShapes, String> {
     let text = |cause: Failure| format!("STL export: {cause}");
-    let angle = limits.angle_degrees.to_radians();
-    let parallel = kernel_parallel_enabled();
-    let mesher =
-        BRepMeshIncrementalMesh::with_shape(shape, limits.chord_mm, false, angle, parallel)
-            .map_err(text)?;
-    if !mesher.is_done() || mesher.get_status_flags() != 0 {
-        return Err(format!(
-            "STL export mesh done={}, flags={}: expected each face to have triangles",
-            mesher.is_done(),
-            mesher.get_status_flags()
-        ));
-    }
+    tessellate(shape, limits)?;
     let mut writer = StlApiWriter::new();
     *writer.ascii_mode() = ascii;
     let mut bytes = Vec::new();
@@ -155,6 +157,23 @@ fn encode_stl(shape: &Shape, ascii: bool, limits: FacetLimits) -> Result<Encoded
         triangle_count: stl_triangle_count(&bytes, ascii)?,
         bytes,
     })
+}
+
+/// Store the triangles of each face on `shape`, for the mesh formats.
+fn tessellate(shape: &Shape, limits: FacetLimits) -> Result<(), String> {
+    let angle = limits.angle_degrees.to_radians();
+    let parallel = kernel_parallel_enabled();
+    let mesher =
+        BRepMeshIncrementalMesh::with_shape(shape, limits.chord_mm, false, angle, parallel)
+            .map_err(|cause| format!("export mesh: {cause}"))?;
+    if mesher.is_done() && mesher.get_status_flags() == 0 {
+        return Ok(());
+    }
+    Err(format!(
+        "export mesh done={}, flags={}: expected each face to have triangles",
+        mesher.is_done(),
+        mesher.get_status_flags()
+    ))
 }
 
 fn stl_triangle_count(bytes: &[u8], ascii: bool) -> Result<usize, String> {

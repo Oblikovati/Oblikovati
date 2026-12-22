@@ -4,7 +4,7 @@
 
 ### Added
 
-`documents.export` writes STEP, IGES, and STL files from the live host, with `document`, `bodyKeys`, and `options` (`schema`, `representation`, `encoding`). Other formats are refused.
+`documents.export` writes STEP, IGES, STL, and OBJ files from the live host, with `document`, `bodyKeys`, and `options` (`schema`, `representation`, `encoding`). Other formats are refused.
 `interaction.beginPick` and `interaction.cancelPick` let a client ask the user for a face. A `viewport.picked` event line on the same connection gives the exact point, normal, UV, and keys. Client graphics and point clouds are refused, because the live viewport does not draw them.
 - `analysis.massProperties` with `includeAssembly` gives the mass, centroid, and inertia of an assembly. `overrides` set the mass of virtual and lumped occurrences, and `shellThicknessCm` includes open surface bodies.
 - `view.setClippingPlanes` and `view.getClippingPlanes` clip the live viewport with up to six planes. The caps are optional, and the document does not change.

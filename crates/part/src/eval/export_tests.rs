@@ -124,6 +124,58 @@ fn translator_options_change_the_written_file() {
 }
 
 #[test]
+fn obj_triangles_enclose_the_exact_millimetre_volume() {
+    let (part, keys) = two_blocks();
+    let encode = |keys| {
+        part.export_bodies(&request("obj", &[], keys), "Export")
+            .unwrap()
+    };
+    let (all, reply) = encode(&[]);
+    assert_eq!(reply.triangle_count, 24);
+    assert!(
+        (obj_volume(&all) - 9000.0).abs() < 1e-3,
+        "{}",
+        obj_volume(&all)
+    );
+    let (one, reply) = encode(&keys[1..]);
+    assert_eq!(reply.triangle_count, 12);
+    assert!(
+        (obj_volume(&one) - 1000.0).abs() < 1e-3,
+        "{}",
+        obj_volume(&one)
+    );
+}
+
+/// The signed volume of the triangles: it is positive only when each face points outward.
+fn obj_volume(bytes: &[u8]) -> f64 {
+    let text = std::str::from_utf8(bytes).unwrap();
+    let points: Vec<Vec<f64>> = statements(text, "v ")
+        .map(|line| line.map(|word| word.parse().unwrap()).collect())
+        .collect();
+    let corner = |word: &str| {
+        let index = word.split('/').next().unwrap().parse::<usize>().unwrap();
+        &points[index - 1]
+    };
+    statements(text, "f ")
+        .map(|line| {
+            let [a, b, c] = line.map(corner).collect::<Vec<_>>()[..] else {
+                panic!("a face without three corners");
+            };
+            let cross = |i: usize, j: usize| b[i] * c[j] - b[j] * c[i];
+            (a[0] * cross(1, 2) + a[1] * cross(2, 0) + a[2] * cross(0, 1)) / 6.0
+        })
+        .sum()
+}
+
+fn statements<'a>(
+    text: &'a str,
+    tag: &'a str,
+) -> impl Iterator<Item = std::str::SplitWhitespace<'a>> {
+    let lines = text.lines().filter_map(move |line| line.strip_prefix(tag));
+    lines.map(str::split_whitespace)
+}
+
+#[test]
 fn unsupported_requests_name_the_wrong_value() {
     let (part, _) = two_blocks();
     let refuse = |request: &ExportRequest| {
@@ -131,6 +183,7 @@ fn unsupported_requests_name_the_wrong_value() {
         error.to_string()
     };
     assert!(refuse(&request("3mf", &[], &[])).contains("3mf"));
+    assert!(refuse(&request("obj", &[("encoding", "ascii")], &[])).contains("encoding"));
     assert!(refuse(&request("step", &[("unit", "in")], &[])).contains("unit"));
     assert!(refuse(&request("iges", &[("representation", "mesh")], &[])).contains("mesh"));
     assert!(refuse(&request("stl", &[], &["beef".into()])).contains("beef"));

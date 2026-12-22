@@ -10,18 +10,19 @@ use crate::{
     },
 };
 use oblikovati_api::types::{
-    FORMAT_IGES, FORMAT_STEP, FORMAT_STL, RESOLUTION_HIGH, RESOLUTION_LOW, RESOLUTION_MEDIUM,
+    FORMAT_IGES, FORMAT_OBJ, FORMAT_STEP, FORMAT_STL, RESOLUTION_HIGH, RESOLUTION_LOW,
+    RESOLUTION_MEDIUM,
 };
 use oblikovati_api::wire::{ExportRequest, ExportResponse};
 use oblikovati_foundation::DomainError;
 use std::collections::{BTreeMap, BTreeSet};
 
-const FORMATS: &str = "step, iges, or stl";
+const FORMATS: &str = "step, iges, stl, or obj";
 
 impl ExportFormat {
     /// Read the wire spellings of a format, a mesh resolution, and the translator options.
     /// Options: `schema` (step: ap203, ap214, ap242), `representation` (iges: solids, surfaces),
-    /// and `encoding` (stl: binary, ascii). An unknown option is an error.
+    /// and `encoding` (stl: binary, ascii); obj has none. An unknown option is an error.
     /// Example: `ExportFormat::from_wire("step", "", &options)?`.
     fn from_wire(
         format: &str,
@@ -42,6 +43,15 @@ impl ExportFormat {
         if format == FORMAT_STL.0 {
             let ascii = pick("encoding", &["binary", "ascii"])? == 1;
             return Ok(Self::Stl { ascii, limits });
+        }
+        if format == FORMAT_OBJ.0 {
+            return match options.keys().next() {
+                None => Ok(Self::Obj { limits }),
+                Some(name) => Err(eval_err(
+                    format!("obj export option {name:?}"),
+                    "no options",
+                )),
+            };
         }
         Err(eval_err(format!("export format {format:?}"), FORMATS))
     }
