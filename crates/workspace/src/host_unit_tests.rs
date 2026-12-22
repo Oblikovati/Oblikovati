@@ -321,7 +321,7 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
             .as_array()
             .unwrap()
             .len(),
-        1
+        4
     );
     call_json(
         &host,

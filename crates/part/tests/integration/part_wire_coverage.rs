@@ -273,7 +273,8 @@ fn create_points_and_axes(
         },
     );
     let pts = call_wire(doc, eval, METHOD_WORK_POINTS_LIST, &json!({}));
-    assert_eq!(pts["points"].as_array().unwrap().len(), 3);
+    // The center point of the origin frame and three user points.
+    assert_eq!(pts["points"].as_array().unwrap().len(), 4);
 
     let _ = call_wire(
         doc,
@@ -298,7 +299,8 @@ fn create_points_and_axes(
     );
     assert_eq!(ax2["healthy"], true);
     let axes = call_wire(doc, eval, METHOD_WORK_AXES_LIST, &json!({}));
-    assert_eq!(axes["axes"].as_array().unwrap().len(), 2);
+    // The three origin axes and two user axes.
+    assert_eq!(axes["axes"].as_array().unwrap().len(), 5);
     (p1_ref, p2_ref)
 }
 
@@ -387,7 +389,7 @@ fn create_redefine_flip_and_delete_planes(
         },
     );
     let list = call_wire(doc, eval, METHOD_WORK_PLANES_LIST, &json!({}));
-    assert!(list["planes"].as_array().unwrap().len() >= 3);
+    assert!(list["planes"].as_array().unwrap().len() >= 6);
     let del = call_wire(
         doc,
         eval,

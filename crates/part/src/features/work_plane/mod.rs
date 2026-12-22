@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPlane.Offset` and all 6 datum plane constructors.
 
+pub(super) mod origin_frame;
 pub(crate) mod wire;
 pub(crate) mod wire_edit;
 

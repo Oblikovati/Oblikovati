@@ -16,9 +16,9 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        WORK_PLANE_LINE_AND_POINT, WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_NORMAL_TO_CURVE,
-        WORK_PLANE_OFFSET, WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_THREE_POINTS,
-        WORK_PLANE_TWO_LINES, WORK_REF_XY_PLANE,
+        WORK_PLANE_FIXED, WORK_PLANE_LINE_AND_POINT, WORK_PLANE_LINE_PLANE_ANGLE,
+        WORK_PLANE_NORMAL_TO_CURVE, WORK_PLANE_OFFSET, WORK_PLANE_PLANE_AND_POINT,
+        WORK_PLANE_THREE_POINTS, WORK_PLANE_TWO_LINES, WORK_REF_XY_PLANE,
     },
     wire::{
         CreateWorkPlaneArgs, CreateWorkPlaneResult, FeatureScalar, FlipWorkPlaneArgs,
@@ -95,7 +95,7 @@ pub(crate) fn list(
     doc: &PartDocument,
     eval: &EvaluatedPart,
 ) -> Result<ListWorkPlanesResult, DomainError> {
-    let mut planes = Vec::new();
+    let mut planes = super::origin_frame::planes(doc);
     for feat in doc.features().features() {
         if feat.definition().kind() == "work-plane" {
             planes.push(plane_info(doc, eval, feat.id())?);
@@ -318,7 +318,10 @@ fn plane_info(
         .features()
         .get(id)
         .map_err(|e| wire_err("workPlane", e))?;
-    Ok(build_plane_info(id, feat.name(), feat.definition(), eval))
+    Ok(WorkPlaneInfo {
+        visible: feat.is_visible(),
+        ..build_plane_info(id, feat.name(), feat.definition(), eval)
+    })
 }
 
 fn build_plane_info(
@@ -334,7 +337,6 @@ fn build_plane_info(
         ref_: format!("plane/{}", id.0),
         origin,
         normal,
-        visible: true,
         healthy,
         reason,
         kind: plane_wire_kind(def).into(),
@@ -359,7 +361,7 @@ fn plane_eval_fields(
 
 fn plane_wire_kind(def: &PartFeatureDefinition) -> &'static str {
     match def {
-        PartFeatureDefinition::Offset { .. } => WORK_PLANE_OFFSET.0.as_ref(),
+        PartFeatureDefinition::Fixed(_) => WORK_PLANE_FIXED.0.as_ref(),
         PartFeatureDefinition::ParallelThroughPoint(_) => WORK_PLANE_PLANE_AND_POINT.0.as_ref(),
         PartFeatureDefinition::ThroughThreePoints(_) => WORK_PLANE_THREE_POINTS.0.as_ref(),
         PartFeatureDefinition::LineThroughPoint(_) => WORK_PLANE_LINE_AND_POINT.0.as_ref(),

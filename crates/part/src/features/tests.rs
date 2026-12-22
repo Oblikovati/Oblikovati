@@ -263,7 +263,8 @@ fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds(
             .unwrap(),
     )
     .unwrap();
-    let p_info = &planes.planes.unwrap()[0];
+    // The origin frame comes first: three planes, one point, three axes.
+    let p_info = &planes.planes.unwrap()[3];
     assert_eq!(p_info.kind, WORK_PLANE_OFFSET.0);
     assert_eq!(p_info.origin.as_deref(), Some(&[0.0, 0.0, 4.5][..]));
     assert!(p_info.healthy);
@@ -296,7 +297,7 @@ fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds(
             .unwrap(),
     )
     .unwrap();
-    let pts = pts.points.unwrap();
+    let pts = &pts.points.unwrap()[1..];
     assert_eq!(pts[0].kind, WORK_POINT_POSITION.0);
     assert_eq!(pts[0].position.as_deref(), Some(&[1.0, 2.0, 3.0][..]));
     assert_eq!(pts[1].kind, WORK_POINT_ON_POINT.0);
@@ -319,7 +320,7 @@ fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds(
         &PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_WORK_AXES_LIST, "{}").unwrap(),
     )
     .unwrap();
-    let axes = axes.axes.unwrap();
+    let axes = &axes.axes.unwrap()[3..];
     assert_eq!(axes[0].kind, WORK_AXIS_LINE.0);
     assert_eq!(axes[0].origin.as_deref(), Some(&[1.0, 0.0, 0.0][..]));
     assert_eq!(axes[0].direction.as_deref(), Some(&[0.0, 1.0, 0.0][..]));

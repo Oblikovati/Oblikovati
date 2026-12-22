@@ -44,13 +44,14 @@ pub(crate) fn create(
 
 /// Collect evaluated origins, unit directions, constructor kinds, and health for all work axes.
 pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResult {
-    let axes = doc
+    let user_axes = doc
         .features()
         .features()
         .iter()
         .filter(|f| f.definition().kind() == "work-axis")
-        .map(|f| axis_info(f.id(), f.name(), f.definition(), eval))
-        .collect();
+        .map(|f| axis_info(f.id(), f.name(), f.definition(), eval));
+    let mut axes = super::super::work_plane::origin_frame::axes();
+    axes.extend(user_axes);
     ListWorkAxesResult { axes: Some(axes) }
 }
 

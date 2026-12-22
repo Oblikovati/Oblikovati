@@ -84,7 +84,7 @@ fn verify_f01_construction_datums_and_camera(host: &dyn Caller, doc_id: u64) {
     );
     assert_eq!(wp["healthy"], true);
     let idx = wp["index"].as_i64().unwrap();
-    let before = call(host, METHOD_WORK_PLANES_LIST, json!({}))["planes"][0]["normal"]
+    let before = call(host, METHOD_WORK_PLANES_LIST, json!({}))["planes"][3]["normal"]
         .as_array()
         .unwrap()
         .clone();

@@ -42,13 +42,19 @@ pub(crate) fn create(
 
 /// Collect evaluated positions, constructor kinds, and health status for all work points.
 pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkPointsResult {
-    let points = doc
+    let user_points = doc
         .features()
         .features()
         .iter()
         .filter(|f| f.definition().kind() == "work-point")
-        .map(|f| point_info(f.id(), f.name(), f.definition(), eval))
-        .collect();
+        .map(|f| WorkPointInfo {
+            visible: f.is_visible(),
+            ..point_info(f.id(), f.name(), f.definition(), eval)
+        });
+    let mut points = vec![super::super::work_plane::origin_frame::center_point(
+        doc.origin_visibility(),
+    )];
+    points.extend(user_points);
     ListWorkPointsResult {
         points: Some(points),
     }
@@ -179,7 +185,6 @@ fn point_info(
         name: name.into(),
         ref_: format!("point/{}", id.0),
         position,
-        visible: true,
         healthy,
         reason,
         kind: point_wire_kind(def).into(),
