@@ -6,7 +6,7 @@ pub mod section_view;
 pub mod sketch_move;
 
 use crate::dockable_lifecycle::DockRegistry;
-use crate::{GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 use oblikovati_command_core::PromptFrequency;
 
 /// Frame-local widget state of the operation dialogs.
@@ -29,9 +29,11 @@ impl OperationDialogs {
     pub(crate) fn draw(
         &mut self,
         ui: &imgui::Ui,
-        state: &GuiCommandState,
+        request: &GuiFrameRequest,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        let state = &request.commands;
+        constraint_dialog::draw_tool_aids(ui, request);
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);

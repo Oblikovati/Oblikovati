@@ -118,7 +118,7 @@ fn runtime_fallback_includes_property_panel_browser_command_window_and_status() 
     let rows = vec![BrowserFeatureRow {
         id: FeatureId::new(1).unwrap(),
         name: "Extrusion1".into(),
-        kind: "Extrude".into(),
+        kind: "Extrude",
         editable: true,
         suppressed: false,
         healthy: true,

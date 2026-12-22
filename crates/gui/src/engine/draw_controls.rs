@@ -247,7 +247,7 @@ impl GuiFrameEngine {
         }
         self.declarative
             .operation_dialogs
-            .draw(ui, &request.commands, &mut selected);
+            .draw(ui, request, &mut selected);
         self.document_tabs.previews.enqueue_picture(&mut selected);
         let declarative_events = self.declarative.draw_frame_surfaces(ui, declarative_ctx);
         crate::loading_modal::draw(ui, request);

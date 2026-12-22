@@ -77,8 +77,7 @@ fn desktop_runtime_opens_drawing_panels_routes_canvas_clicks_and_emits_accesskit
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     let mut guids = DesktopGuidSource::default();
-    let doc_id = rt
-        .workspace_mut()
+    rt.workspace_mut()
         .create_document(DocumentKind::Drawing, "SheetTest", "0.170.0", &mut guids)
         .unwrap();
     set_model_reference(&mut rt);
@@ -256,8 +255,7 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
     assert!(rt.status_message().contains("Started sketch on plane/"));
 
     // 2. Drawing document: ExecuteCommand, EditFeature, Viewport clicks, and Drawing shell actions.
-    let doc_id = rt
-        .workspace_mut()
+    rt.workspace_mut()
         .create_document(
             DocumentKind::Drawing,
             "ActionDrawing",

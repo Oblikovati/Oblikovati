@@ -132,8 +132,3 @@ pub(super) fn insert_controls(
         actions,
     );
 }
-
-pub(super) fn tip_text(ui: &Ui, text: &str) {
-    ui.text(text);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, text, true);
-}

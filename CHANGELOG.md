@@ -328,6 +328,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- The live window hashes its executable in the background at start, thus the first Express open of an assembly does not wait for the hash (#4083, #4308).
 - `sketch.addEntity` obeys `construction`, `centerline`, `ccw`, and `pointExprs` for lines, circles, and arcs, and refuses a point without two coordinates. `sketch.entities` lists all entities with `index`, `construction`, `reference`, `moveableStatus`, `fitMethod`, and a reference key that `sketch.resolveReference` accepts. A control spline has the kind `controlPointSpline` (#4308).
 - One rule finds a sketch from `sketchIndex`: the saved ID, or else the zero-based position. An unknown index is an error and no longer selects the last sketch (#4308).
 - Reduced the time to import a dense STL. A box with 50,700 triangles blocked the new host for 14.5 s in a debug build, and now takes 2.8 s. The time increases linearly with the number of triangles (#4410).
