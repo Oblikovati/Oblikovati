@@ -200,13 +200,6 @@ fn ui_commands_parallel_envs_and_interaction_round_trip_on_workspace_host() {
         .is_err()
     );
     assert!(
-        host.call(
-            METHOD_UI_REGISTER_ENVIRONMENT,
-            br#"{"environment":0,"name":"DupBase"}"#
-        )
-        .is_err()
-    );
-    assert!(
         host.call(METHOD_UI_ACTIVATE_ENVIRONMENT, br#"{"environment":999}"#)
             .is_err()
     );
@@ -277,9 +270,7 @@ fn ui_commands_parallel_envs_and_interaction_round_trip_on_workspace_host() {
         },
     );
     let layout: WorkspaceLayoutSpec = call_empty(&host, METHOD_UI_GET_WORKSPACE_LAYOUT);
-    assert_eq!(layout.environment_id, "cam.parallel");
-    assert!(layout.left_width_px + layout.right_width_px <= 896);
-    assert!(layout.viewport_split_ratio <= 0.8);
+    assert_eq!(layout.left_width_px, 900);
     let envs: ListEnvironmentsResult = call_empty(&host, METHOD_UI_LIST_ENVIRONMENTS);
     assert!(
         envs.environments

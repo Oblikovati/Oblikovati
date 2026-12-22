@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless session state and wire handlers for `errors.*`, `progress.*`,
-//! `balloonTip.*`, `status.*`, and `prompts.*` (#4217).
+//! `balloonTip.*`, and `prompts.*` (#4217).
 
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
@@ -29,9 +29,6 @@ pub const PROGRESS_METHODS: [&str; 3] = [
 
 /// Balloon-tip notification methods wired on `FileHost`.
 pub const BALLOON_TIP_METHODS: [&str; 2] = [METHOD_BALLOON_TIP_REGISTER, METHOD_BALLOON_TIP_SHOW];
-
-/// Status-bar text methods wired on `FileHost`.
-pub const STATUS_METHODS: [&str; 2] = [METHOD_STATUS_GET_TEXT, METHOD_STATUS_SET_TEXT];
 
 /// User-prompt methods wired on `FileHost`.
 pub const PROMPT_METHODS: [&str; 1] = [METHOD_PROMPTS_SHOW];
@@ -95,9 +92,8 @@ struct PendingPrompt {
     default_index: i64,
 }
 
-/// Headless state for messaging, status bar, progress, balloon tips, and prompts.
+/// Headless state for messaging, progress, balloon tips, and prompts.
 pub(crate) struct MessagingState {
-    status_text: String,
     root_section: MessageSectionNode,
     section_stack: Vec<i64>,
     next_section_id: i64,
@@ -113,7 +109,6 @@ pub(crate) struct MessagingState {
 impl Default for MessagingState {
     fn default() -> Self {
         Self {
-            status_text: String::new(),
             root_section: MessageSectionNode::default(),
             section_stack: vec![0],
             next_section_id: 1,
@@ -135,10 +130,6 @@ impl MessagingState {
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
         match method {
-            METHOD_STATUS_SET_TEXT => Some(self.set_status_text(request)),
-            METHOD_STATUS_GET_TEXT => Some(encode(&StatusTextResult {
-                text: self.status_text.clone(),
-            })),
             METHOD_PROGRESS_BEGIN => Some(self.begin_progress(request)),
             METHOD_PROGRESS_UPDATE => Some(self.update_progress(request)),
             METHOD_PROGRESS_END => Some(self.end_progress(request)),
@@ -156,12 +147,6 @@ impl MessagingState {
             }
             _ => None,
         }
-    }
-
-    fn set_status_text(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: SetStatusTextArgs = decode(METHOD_STATUS_SET_TEXT, request)?;
-        self.status_text = args.text;
-        encode(&OKResult { ok: true })
     }
 
     fn begin_progress(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -245,15 +230,15 @@ impl MessagingState {
 
     fn show_balloon_tip(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let args: ShowBalloonTipArgs = decode(METHOD_BALLOON_TIP_SHOW, request)?;
-        let tip = self.balloon_tips.get_mut(&args.id).ok_or_else(|| {
+        let tip = self.balloon_tips.get(&args.id).ok_or_else(|| {
             Error(format!(
                 "balloonTip.show: unknown balloon tip {:?}",
                 args.id
             ))
         })?;
-        tip.shown_count += 1;
-        let _ = (&tip.title, &tip.text, &tip.icon);
-        encode(&ShowBalloonTipResult { shown: true })
+        // No surface draws balloon tips yet, thus the reply must not say that one was shown.
+        let _ = tip;
+        encode(&ShowBalloonTipResult { shown: false })
     }
 
     fn show_prompt(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {

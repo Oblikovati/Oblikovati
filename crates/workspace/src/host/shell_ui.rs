@@ -20,6 +20,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_STATUS_GET_TEXT,
     METHOD_STATUS_SET_TEXT,
     METHOD_INTERACTION_STATE,
+    METHOD_INTERACTION_SET_NOTICE,
     METHOD_UI_LIST_ENVIRONMENTS,
     METHOD_UI_ACTIVATE_ENVIRONMENT,
     METHOD_UI_REGISTER_ENVIRONMENT,
@@ -46,6 +47,7 @@ pub(super) fn try_dispatch(
             text: ws.shell.status_text.clone(),
         })),
         METHOD_STATUS_SET_TEXT => Some(status_set_text(ws, request)),
+        METHOD_INTERACTION_SET_NOTICE => Some(set_notice(ws, request)),
         METHOD_INTERACTION_STATE => Some(encode_wire_reply(&interaction_state(ws))),
         _ if method.starts_with("ui.") => try_ui(ws, method, request),
         _ => None,
@@ -175,6 +177,13 @@ fn status_set_text(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     ok_reply()
 }
 
+/// A notice tells the user what an add-in does now, and the status bar is its only surface.
+fn set_notice(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetNoticeArgs = decode_wire_arguments(METHOD_INTERACTION_SET_NOTICE, request)?;
+    ws.shell.status_text = args.message;
+    ok_reply()
+}
+
 fn list_environments(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let environments = ws.shell.environment_infos(ws.active_environment());
     encode_wire_reply(&ListEnvironmentsResult {
@@ -185,6 +194,16 @@ fn list_environments(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn activate_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ActivateEnvironmentArgs =
         decode_wire_arguments(METHOD_UI_ACTIVATE_ENVIRONMENT, request)?;
+    let known = ws.shell.environment_infos(ws.active_environment());
+    if known
+        .iter()
+        .all(|info| info.environment != args.environment)
+    {
+        return Err(Error(format!(
+            "ui.activateEnvironment: environment {}: expected a built-in or registered environment",
+            args.environment.0
+        )));
+    }
     ws.shell.stores.active_parallel_env = None;
     ws.set_active_environment(args.environment);
     ok_reply()
@@ -300,6 +319,12 @@ fn set_workspace_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u
 
 fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
+    if args.add_in.trim().is_empty() || args.kind.trim().is_empty() {
+        return Err(Error(format!(
+            "ui.setContextMenu: addIn={:?}, kind={:?}: expected both non-empty",
+            args.add_in, args.kind
+        )));
+    }
     ws.shell
         .stores
         .context_menus

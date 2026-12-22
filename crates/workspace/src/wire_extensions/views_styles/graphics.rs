@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `clientGraphics.*` (groups, mappers, legends, scalar updates) and `fonts.list`.
+//! Wire handlers for `clientGraphics.*` (groups, mappers, legends, scalar updates).
 
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
@@ -10,10 +10,10 @@ use oblikovati_api::{
     },
     wire::{
         ClientGraphicsInfo, ColorMapperInfo, ColorMappersResult, DeleteClientGraphicsArgs,
-        DeleteViewportLegendArgs, FontFace, GraphicsNode, ListClientGraphicsResult,
-        ListFontsResult, ListViewportLegendsResult, OKResult, RegisterColorMapperArgs,
-        SetClientGraphicsArgs, SetClientGraphicsResult, SetClientGraphicsVisibleArgs,
-        SetViewportLegendArgs, UpdateClientGraphicsScalarsArgs, ViewportLegendSpec,
+        DeleteViewportLegendArgs, GraphicsNode, ListClientGraphicsResult,
+        ListViewportLegendsResult, OKResult, RegisterColorMapperArgs, SetClientGraphicsArgs,
+        SetClientGraphicsResult, SetClientGraphicsVisibleArgs, SetViewportLegendArgs,
+        UpdateClientGraphicsScalarsArgs, ViewportLegendSpec,
     },
 };
 use std::collections::BTreeMap;
@@ -286,17 +286,4 @@ impl ClientGraphicsState {
 
 fn is_valid_legend_placement(placement: &LegendPlacement) -> bool {
     *placement == LEGEND_LOWER_RIGHT || *placement == LEGEND_UPPER_LEFT
-}
-
-pub(crate) fn list_fonts() -> Result<Vec<u8>, Error> {
-    let faces = ["Liberation Sans", "Liberation Serif", "Liberation Mono"]
-        .into_iter()
-        .map(|family| FontFace {
-            family: family.to_string(),
-            style: String::new(),
-            source: "embedded".to_string(),
-            path: String::new(),
-        })
-        .collect();
-    encode(&ListFontsResult { faces: Some(faces) })
 }

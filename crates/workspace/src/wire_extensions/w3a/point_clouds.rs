@@ -101,7 +101,6 @@ impl PointCloudRecord {
 pub(crate) fn dispatch(
     files: &dyn WorkspaceWireDocAccess,
     docs: &mut BTreeMap<u64, Vec<PointCloudRecord>>,
-    plane_counter: &mut usize,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
@@ -232,11 +231,6 @@ pub(crate) fn dispatch(
         METHOD_POINT_CLOUDS_SET_CROP_ACTIVE => {
             set_crop_active(clouds, crate::host::decode_wire_arguments(method, request)?)
         }
-        METHOD_POINT_CLOUDS_FIT_PLANE => fit_plane(
-            clouds,
-            plane_counter,
-            crate::host::decode_wire_arguments(method, request)?,
-        ),
         METHOD_POINT_CLOUDS_NEAREST_POINT => {
             nearest_point(clouds, crate::host::decode_wire_arguments(method, request)?)
         }
@@ -360,25 +354,17 @@ fn set_crop_active(
     crate::host::encode_wire_reply(&info)
 }
 
-fn fit_plane(
+/// Fit a least-squares plane to the displayed points of the cloud `name`.
+pub(crate) fn fitted_plane(
     clouds: &[PointCloudRecord],
-    plane_counter: &mut usize,
-    args: FitPointCloudPlaneArgs,
-) -> Result<Vec<u8>, Error> {
-    let pc = find_cloud(clouds, &args.cloud, METHOD_POINT_CLOUDS_FIT_PLANE)?;
-    let pts = pc.displayed_model_points();
-    let (origin, normal) = fit_least_squares_plane(&pts).ok_or_else(|| {
+    name: &str,
+) -> Result<(Point, Point), Error> {
+    let cloud = find_cloud(clouds, name, METHOD_POINT_CLOUDS_FIT_PLANE)?;
+    fit_least_squares_plane(&cloud.displayed_model_points()).ok_or_else(|| {
         Error(format!(
-            "pointClouds.fitPlane: cloud {:?} needs at least 3 displayed points",
-            args.cloud
+            "pointClouds.fitPlane: cloud {:?}: expected at least 3 displayed points that are not on one line",
+            name
         ))
-    })?;
-    *plane_counter += 1;
-    let work_plane = format!("Work Plane {}", *plane_counter);
-    crate::host::encode_wire_reply(&FitPointCloudPlaneResult {
-        work_plane,
-        origin,
-        normal,
     })
 }
 

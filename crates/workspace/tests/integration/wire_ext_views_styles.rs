@@ -40,7 +40,6 @@ fn inventory_contains_all_wave3c_methods() {
         METHOD_STYLES_SET,
         METHOD_STYLES_DELETE,
         METHOD_STYLES_LIST_LIBRARIES,
-        METHOD_STYLES_IMPORT_LIBRARY,
         METHOD_LIGHTING_GET_STYLE,
         METHOD_LIGHTING_SET_STYLE,
         METHOD_LIGHTING_LIST_STYLES,
@@ -156,13 +155,13 @@ fn styles_and_lighting_round_trip() {
 
     let libs = client.styles().libraries().expect("styles.listLibraries");
     assert_eq!(libs.libraries.unwrap_or_default().len(), 1);
-    let libs_after = client
+    let refusal = client
         .styles()
         .import_library(&ImportStyleLibraryArgs {
             path: "/tmp/custom_palette.styxml".into(),
         })
-        .expect("styles.importLibrary");
-    assert_eq!(libs_after.libraries.unwrap_or_default().len(), 2);
+        .unwrap_err();
+    assert!(refusal.0.contains("not supported yet"), "{refusal}");
 
     let lighting_styles = client
         .lighting()

@@ -102,7 +102,7 @@ impl ConditionalSketchAffineOptimum {
     ///
     /// # Example
     /// ```ignore
-    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::ConditionalSketchAffineOptimum) { let _ = opt.residual_upper(); }
+    /// fn inspect(opt: &oblikovati_sketch::sketch::ConditionalSketchAffineOptimum) { let _ = opt.residual_upper(); }
     /// ```
     pub fn residual_upper(&self) -> f64 {
         self.certificate.residual_upper()

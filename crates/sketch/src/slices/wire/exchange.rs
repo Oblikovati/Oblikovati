@@ -41,7 +41,7 @@ fn import_dxf(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     let args: ImportDXFArgs = decode_args(METHOD_IMPORT_DXF, request)?;
     let raw = read_non_empty_file(METHOD_IMPORT_DXF, &args.path)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DXF)?;
-    let (entities, is_3d) = parse_ascii_dxf(&raw);
+    let (entities, is_3d) = parse_entities(METHOD_IMPORT_DXF, &args.path, &raw)?;
     let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDXFResult {
         is3_d: is_3d,
@@ -55,13 +55,28 @@ fn import_dwg(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     let raw = read_non_empty_file(METHOD_IMPORT_DWG, &args.path)?;
     reject_binary_dwg_header(&raw)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DWG)?;
-    let (entities, is_3d) = parse_ascii_dxf(&raw);
+    let (entities, is_3d) = parse_entities(METHOD_IMPORT_DWG, &args.path, &raw)?;
     let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDWGResult {
         is3_d: is_3d,
         entity_count: count as i64,
         warnings: None,
     })
+}
+
+/// A file without a known entity is refused, because an empty sketch would look like a success.
+fn parse_entities(
+    method: &str,
+    path: &str,
+    raw: &[u8],
+) -> Result<(Vec<ParsedDxfEntity>, bool), Error> {
+    let (entities, is_3d) = parse_ascii_dxf(raw);
+    if entities.is_empty() {
+        return Err(Error(format!(
+            "{method} file {path:?}: expected at least one LINE, CIRCLE, ARC, or POINT entity in an ASCII DXF stream"
+        )));
+    }
+    Ok((entities, is_3d))
 }
 
 fn reject_binary_dwg_header(raw: &[u8]) -> Result<(), Error> {

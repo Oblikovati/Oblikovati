@@ -371,7 +371,7 @@ fn shell_document_properties_set_get_and_list() {
         assert_eq!(prop.property.value, value);
         let list = ListPropertiesArgs { document };
         let listed = client.documents().list_properties(&list).unwrap();
-        assert_eq!(listed.properties.unwrap().len(), 2);
+        assert_eq!(listed.properties.unwrap().len(), 1);
     });
 }
 

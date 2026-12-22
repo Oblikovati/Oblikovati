@@ -236,7 +236,7 @@ fn require_finite<const N: usize>(values: &[f64; N], field: &str) -> Result<(), 
 ///
 /// # Example
 /// ```ignore
-/// use oblikovati_sketch::legacy::sketch::require_unit;
+/// use oblikovati_sketch::sketch::require_unit;
 /// require_unit([1.0, 0.0, 0.0], 1e-9).unwrap();
 /// ```
 pub fn require_unit(axis: [f64; 3], tolerance: f64) -> Result<(), SketchError> {

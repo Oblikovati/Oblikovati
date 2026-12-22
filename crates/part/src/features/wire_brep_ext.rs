@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wave 8D-7 extended transient B-Rep (`brep.*`) and planar wire offset wire handlers.
+//! Wave 8D-7 extended transient B-Rep (`brep.*`) wire handlers.
 
 use crate::{
     document::PartDocument,
@@ -8,10 +8,11 @@ use crate::{
         wire_ext::{decode_json, encode_json, wire_body_queries::body_at},
         wire_helpers::wire_err,
     },
+    kernel::TransientBrepRegistry,
 };
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub(super) fn try_dispatch(
     doc: &mut PartDocument,
@@ -31,7 +32,6 @@ pub(super) fn try_dispatch(
         METHOD_BREP_IMPRINT => handle_imprint(doc, eval, json),
         METHOD_BREP_IDENTICAL_BODIES => handle_identical(doc, eval, json),
         METHOD_BREP_TO_DEFINITION => handle_to_definition(doc, eval, json),
-        METHOD_WIRE_OFFSET_PLANAR => handle_wire_offset_planar(eval, json),
         _ => return None,
     })
 }
@@ -54,28 +54,57 @@ fn parse_ref(r: &BrepBodyRef) -> Result<SourceRef, DomainError> {
     Err(wire_err("bodyRef", "expected handle or bodyIndex"))
 }
 
-fn resolve_handle(
+/// Handles of the operands of one operation. A document body has a temporary copy, which
+/// [`with_operands`] deletes, because the caller never sees its handle and cannot delete it.
+#[derive(Default)]
+struct Operands {
+    handles: Vec<i64>,
+    temporary: Vec<i64>,
+}
+
+fn with_operands<R: Serialize>(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    r: &BrepBodyRef,
-) -> Result<i64, DomainError> {
-    match parse_ref(r)? {
-        SourceRef::Handle(h) => {
-            eval.transient_brep()
-                .describe(h)
-                .map_err(|e| wire_err("brep", e))?;
-            Ok(h)
-        }
-        SourceRef::BodyIndex(idx) => {
+    method: &str,
+    sources: &[&BrepBodyRef],
+    run: impl FnOnce(&mut TransientBrepRegistry, &[i64]) -> Result<R, String>,
+) -> Result<String, DomainError> {
+    let mut operands = Operands::default();
+    let resolved = sources
+        .iter()
+        .try_for_each(|source| resolve_operand(doc, eval, source, &mut operands));
+    let registry = eval.transient_brep_mut();
+    let outcome = resolved
+        .and_then(|()| run(registry, &operands.handles).map_err(|cause| wire_err(method, cause)));
+    for handle in operands.temporary {
+        registry
+            .delete(handle)
+            .map_err(|cause| wire_err(method, cause))?;
+    }
+    encode_json(&outcome?)
+}
+
+fn resolve_operand(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: &BrepBodyRef,
+    operands: &mut Operands,
+) -> Result<(), DomainError> {
+    let handle = match parse_ref(source)? {
+        SourceRef::Handle(handle) => handle,
+        SourceRef::BodyIndex(index) => {
             let evaluated = eval.evaluate(doc)?;
-            let solid = body_at(&evaluated, idx, "")?;
-            let adopted = eval
+            let solid = body_at(&evaluated, index, "")?;
+            let copy = eval
                 .transient_brep_mut()
                 .copy_named_solid(solid, evaluated.scope(), evaluated.document_guid())
-                .map_err(|e| wire_err("brep", e))?;
-            Ok(adopted.handle)
+                .map_err(|cause| wire_err("brep", cause))?;
+            operands.temporary.push(copy.handle);
+            copy.handle
         }
-    }
+    };
+    operands.handles.push(handle);
+    Ok(())
 }
 
 fn handle_copy(
@@ -157,16 +186,19 @@ fn handle_section(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepSectionArgs = decode_json(METHOD_BREP_SECTION_WITH_PLANE, json)?;
-    let h = resolve_handle(doc, eval, &args.source)?;
-    let reply = eval
-        .transient_brep_mut()
-        .section_with_plane(
-            h,
-            args.plane_origin.as_deref(),
-            args.plane_normal.as_deref(),
-        )
-        .map_err(|e| wire_err(METHOD_BREP_SECTION_WITH_PLANE, e))?;
-    encode_json(&reply)
+    with_operands(
+        doc,
+        eval,
+        METHOD_BREP_SECTION_WITH_PLANE,
+        &[&args.source],
+        |registry, on| {
+            registry.section_with_plane(
+                on[0],
+                args.plane_origin.as_deref(),
+                args.plane_normal.as_deref(),
+            )
+        },
+    )
 }
 
 fn handle_silhouette(
@@ -175,17 +207,14 @@ fn handle_silhouette(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepSilhouetteArgs = decode_json(METHOD_BREP_SILHOUETTE, json)?;
-    let h = resolve_handle(doc, eval, &args.source)?;
-    let reply = eval
-        .transient_brep_mut()
-        .silhouette(
-            h,
-            &args.face_key,
-            args.view_direction.as_deref(),
-            args.include_boundary,
-        )
-        .map_err(|e| wire_err(METHOD_BREP_SILHOUETTE, e))?;
-    encode_json(&reply)
+    let view = args.view_direction.as_deref();
+    with_operands(
+        doc,
+        eval,
+        METHOD_BREP_SILHOUETTE,
+        &[&args.source],
+        |registry, on| registry.silhouette(on[0], &args.face_key, view, args.include_boundary),
+    )
 }
 
 fn handle_offset_faces(
@@ -194,13 +223,14 @@ fn handle_offset_faces(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepOffsetFacesArgs = decode_json(METHOD_BREP_OFFSET_FACES, json)?;
-    let h = resolve_handle(doc, eval, &args.source)?;
     let keys = args.face_keys.unwrap_or_default();
-    let reply = eval
-        .transient_brep_mut()
-        .offset_faces(h, &keys, args.distance, args.reverse)
-        .map_err(|e| wire_err(METHOD_BREP_OFFSET_FACES, e))?;
-    encode_json(&reply)
+    with_operands(
+        doc,
+        eval,
+        METHOD_BREP_OFFSET_FACES,
+        &[&args.source],
+        |registry, on| registry.offset_faces(on[0], &keys, args.distance, args.reverse),
+    )
 }
 
 fn handle_ruled_surface(
@@ -209,18 +239,14 @@ fn handle_ruled_surface(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepRuledSurfaceArgs = decode_json(METHOD_BREP_RULED_SURFACE, json)?;
-    let h1 = resolve_handle(doc, eval, &args.section_one.body)?;
-    let h2 = resolve_handle(doc, eval, &args.section_two.body)?;
-    let reply = eval
-        .transient_brep_mut()
-        .ruled_surface(
-            h1,
-            args.section_one.wire_index,
-            h2,
-            args.section_two.wire_index,
-        )
-        .map_err(|e| wire_err(METHOD_BREP_RULED_SURFACE, e))?;
-    encode_json(&reply)
+    let (one, two) = (&args.section_one, &args.section_two);
+    with_operands(
+        doc,
+        eval,
+        METHOD_BREP_RULED_SURFACE,
+        &[&one.body, &two.body],
+        |registry, on| registry.ruled_surface(on[0], one.wire_index, on[1], two.wire_index),
+    )
 }
 
 fn handle_imprint(
@@ -229,13 +255,10 @@ fn handle_imprint(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BrepImprintArgs = decode_json(METHOD_BREP_IMPRINT, json)?;
-    let h1 = resolve_handle(doc, eval, &args.body_one)?;
-    let h2 = resolve_handle(doc, eval, &args.body_two)?;
-    let reply = eval
-        .transient_brep_mut()
-        .imprint(h1, h2)
-        .map_err(|e| wire_err(METHOD_BREP_IMPRINT, e))?;
-    encode_json(&reply)
+    let sources = [&args.body_one, &args.body_two];
+    with_operands(doc, eval, METHOD_BREP_IMPRINT, &sources, |registry, on| {
+        registry.imprint(on[0], on[1])
+    })
 }
 
 fn handle_identical(
@@ -245,16 +268,15 @@ fn handle_identical(
 ) -> Result<String, DomainError> {
     let args: BrepIdenticalBodiesArgs = decode_json(METHOD_BREP_IDENTICAL_BODIES, json)?;
     let sources = args.sources.unwrap_or_default();
-    let mut handles = Vec::with_capacity(sources.len());
-    for src in &sources {
-        handles.push(resolve_handle(doc, eval, src)?);
-    }
+    let sources: Vec<&BrepBodyRef> = sources.iter().collect();
     let reflect = args.match_reflection.as_deref().copied().unwrap_or(true);
-    let reply = eval
-        .transient_brep()
-        .identical_bodies(&handles, args.tolerance, args.match_topology, reflect)
-        .map_err(|e| wire_err(METHOD_BREP_IDENTICAL_BODIES, e))?;
-    encode_json(&reply)
+    with_operands(
+        doc,
+        eval,
+        METHOD_BREP_IDENTICAL_BODIES,
+        &sources,
+        |registry, on| registry.identical_bodies(on, args.tolerance, args.match_topology, reflect),
+    )
 }
 
 #[derive(Default, Deserialize)]
@@ -282,61 +304,5 @@ fn handle_to_definition(
         .map_err(|e| wire_err(METHOD_BREP_TO_DEFINITION, e))?;
     encode_json(&BrepToDefinitionResult {
         definition: body_to_wire(&model),
-    })
-}
-
-fn handle_wire_offset_planar(
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: OffsetPlanarWireArgs = decode_json(METHOD_WIRE_OFFSET_PLANAR, json)?;
-    if args.wire_index < 0 || !args.distance.is_finite() || args.distance == 0.0 {
-        return Err(wire_err(
-            METHOD_WIRE_OFFSET_PLANAR,
-            "invalid wireIndex or distance",
-        ));
-    }
-    let normal = args
-        .normal
-        .as_deref()
-        .filter(|n| n.len() == 3 && n.iter().all(|v| v.is_finite()))
-        .ok_or_else(|| {
-            wire_err(
-                METHOD_WIRE_OFFSET_PLANAR,
-                "expected finite 3-element normal",
-            )
-        })?;
-    let n2 = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
-    if n2 <= crate::tolerances::SINGULARITY_TOL * crate::tolerances::SINGULARITY_TOL {
-        return Err(wire_err(
-            METHOD_WIRE_OFFSET_PLANAR,
-            "normal must be non-zero",
-        ));
-    }
-    if !matches!(
-        args.corner_closure.as_str(),
-        "" | "arc" | "round" | "miter" | "intersection"
-    ) {
-        return Err(wire_err(
-            METHOD_WIRE_OFFSET_PLANAR,
-            format!("unknown cornerClosure {:?}", args.corner_closure),
-        ));
-    }
-    if args.handle <= 0 {
-        return Err(wire_err(
-            METHOD_WIRE_OFFSET_PLANAR,
-            format!(
-                "no planar wire {} on body {}",
-                args.wire_index, args.body_index
-            ),
-        ));
-    }
-    let copied = eval
-        .transient_brep_mut()
-        .copy_handle(args.handle)
-        .map_err(|e| wire_err(METHOD_WIRE_OFFSET_PLANAR, e))?;
-    encode_json(&OffsetPlanarWireResult {
-        handle: copied.handle,
-        wires: None,
     })
 }

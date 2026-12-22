@@ -11,18 +11,18 @@ use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
-const IDENTITY: [f64; 16] = [
+pub(crate) const IDENTITY: [f64; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
 
-fn at_x(x: f64) -> [f64; 16] {
+pub(crate) fn at_x(x: f64) -> [f64; 16] {
     let mut matrix = IDENTITY;
     matrix[3] = x;
     matrix
 }
 
 /// Create a part with one 2 x 2 x 2 cm block whose lower corner is the origin.
-fn create_block_part(host: &dyn Caller, name: &str, output_type: Option<&str>) -> u64 {
+pub(crate) fn create_block_part(host: &dyn Caller, name: &str, output_type: Option<&str>) -> u64 {
     let id = create_document(host, "part", name);
     let block = json!({"kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]});
     let handle = call(host, METHOD_BREP_CREATE_PRIMITIVE, block)["handle"].clone();
@@ -35,7 +35,7 @@ fn create_block_part(host: &dyn Caller, name: &str, output_type: Option<&str>) -
     id
 }
 
-fn create_document(host: &dyn Caller, kind: &str, name: &str) -> u64 {
+pub(crate) fn create_document(host: &dyn Caller, kind: &str, name: &str) -> u64 {
     let args = json!({"type": kind, "name": name});
     let reply = call(host, METHOD_DOCUMENTS_CREATE, args);
     reply["id"]
@@ -43,7 +43,7 @@ fn create_document(host: &dyn Caller, kind: &str, name: &str) -> u64 {
         .unwrap_or_else(|| panic!("document ID in {reply}"))
 }
 
-fn place(host: &dyn Caller, document: u64, name: &str, transform: [f64; 16]) -> u64 {
+pub(crate) fn place(host: &dyn Caller, document: u64, name: &str, transform: [f64; 16]) -> u64 {
     let args = json!({"document": document, "name": name, "transform": transform});
     let reply = call(host, METHOD_ASSEMBLY_PLACE, args);
     reply["occurrence"]["id"].as_u64().unwrap()

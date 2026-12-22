@@ -111,7 +111,8 @@ fn messaging_progress_balloon_status_and_prompts_round_trip() {
             id: "tip.save".into(),
         },
     );
-    assert!(shown.shown);
+    // No surface draws balloon tips yet, thus the host says that it did not show one.
+    assert!(!shown.shown);
 
     let prompt: ShowPromptResult = call_json(
         &host,

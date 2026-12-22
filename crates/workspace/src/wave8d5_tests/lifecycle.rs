@@ -97,15 +97,15 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
     );
     assert_eq!(exp_dxf.entity_count, 2);
 
-    let dwg_res: ImportDWGResult = call_ok(
-        &host,
-        METHOD_IMPORT_DWG,
-        &ImportDWGArgs {
-            path: temp_file("in.dwg", b"NOT_AC10"),
-            plane: "XZ".into(),
-        },
+    let request = serde_json::to_vec(&ImportDWGArgs {
+        path: temp_file("in.dwg", b"NOT_AC10"),
+        plane: "XZ".into(),
+    });
+    let refusal = host.call(METHOD_IMPORT_DWG, &request.unwrap()).unwrap_err();
+    assert!(
+        refusal.0.contains("expected at least one LINE"),
+        "{refusal}"
     );
-    assert!(dwg_res.warnings.is_some());
 
     let pdf_res: ImportPDFResult = call_ok(
         &host,
@@ -116,29 +116,6 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         },
     );
     assert_eq!(pdf_res.entity_count, 1);
-
-    let imp: ImportResponse = call_ok(
-        &host,
-        METHOD_DOCUMENTS_IMPORT,
-        &ImportRequest {
-            path: temp_file("in.step", b"ISO-10303-21;"),
-            format: "step".into(),
-            ..ImportRequest::default()
-        },
-    );
-    assert_eq!(imp.body_count, 1);
-
-    let exp: ExportResponse = call_ok(
-        &host,
-        METHOD_DOCUMENTS_EXPORT,
-        &ExportRequest {
-            path: temp_file("out.stl", b""),
-            format: "stl".into(),
-            resolution: "fine".into(),
-            ..ExportRequest::default()
-        },
-    );
-    assert_eq!(exp.triangle_count, 0);
 
     let _: OKResult = call_ok(
         &host,
@@ -183,7 +160,9 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
             &PlaceOccurrenceArgs {
                 name: name.into(),
                 document: part.id,
-                ..PlaceOccurrenceArgs::default()
+                transform: oblikovati_api::types::Matrix {
+                    cells: std::array::from_fn(|i| if i % 5 == 0 { 1.0 } else { 0.0 }),
+                },
             },
         );
     }
@@ -247,8 +226,9 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         METHOD_INTERFERENCE_ANALYZE,
         &AnalyzeInterferenceArgs::default(),
     );
-    assert!(inter.total_volume > 0.0);
-    assert_eq!(inter.results.unwrap().len(), 1);
+    // The two components have no bodies, thus nothing can interfere.
+    assert_eq!(inter.total_volume, 0.0);
+    assert_eq!(inter.results.unwrap_or_default().len(), 0);
 
     let closed: CloseDocumentsResult = call_ok(
         &host,

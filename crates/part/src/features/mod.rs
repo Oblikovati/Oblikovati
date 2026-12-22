@@ -38,6 +38,7 @@ pub(crate) mod wire_freeform;
 mod wire_helpers;
 mod wire_lifecycle;
 mod wire_measure;
+mod wire_perf;
 mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;

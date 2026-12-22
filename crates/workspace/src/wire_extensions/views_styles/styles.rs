@@ -6,16 +6,14 @@ use oblikovati_api::{
     Error,
     types::{AUTOMATIC_COLOR_SOURCE, Color, LIBRARY_STYLE_LOCATION, LOCAL_STYLE_LOCATION},
     wire::{
-        ColorStyleView, ColorStylesResult, GetStyleArgs, ImportStyleLibraryArgs, OKResult,
-        StyleLibrariesResult, StyleLibraryInfo,
+        ColorStyleView, ColorStylesResult, GetStyleArgs, OKResult, StyleLibrariesResult,
+        StyleLibraryInfo,
     },
 };
 use std::collections::BTreeMap;
-use std::path::Path;
 
 pub(crate) struct StylesState {
     styles: BTreeMap<String, ColorStyleView>,
-    libraries: Vec<StyleLibraryInfo>,
 }
 
 impl Default for StylesState {
@@ -32,14 +30,7 @@ impl Default for StylesState {
             location: LIBRARY_STYLE_LOCATION,
         };
         styles.insert(default_style.name.clone(), default_style);
-        Self {
-            styles,
-            libraries: vec![StyleLibraryInfo {
-                name: "Standard".into(),
-                path: "builtin://standard.styxml".into(),
-                order: 0,
-            }],
-        }
+        Self { styles }
     }
 }
 
@@ -98,37 +89,15 @@ impl StylesState {
         }
         encode(&OKResult { ok: true })
     }
+}
 
-    pub(crate) fn list_libraries(&self) -> Result<Vec<u8>, Error> {
-        encode(&StyleLibrariesResult {
-            libraries: Some(self.libraries.clone()),
-        })
-    }
-
-    pub(crate) fn import_library(
-        &mut self,
-        method: &str,
-        request: &[u8],
-    ) -> Result<Vec<u8>, Error> {
-        let args: ImportStyleLibraryArgs = decode(method, request)?;
-        let path = args.path.trim();
-        if path.is_empty() {
-            return Err(Error("styles.importLibrary: path must not be empty".into()));
-        }
-        if !self.libraries.iter().any(|lib| lib.path == path) {
-            let name = Path::new(path)
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .filter(|s| !s.is_empty())
-                .unwrap_or(path)
-                .to_string();
-            let order = i64::try_from(self.libraries.len()).unwrap_or(i64::MAX);
-            self.libraries.push(StyleLibraryInfo {
-                name,
-                path: path.to_string(),
-                order,
-            });
-        }
-        self.list_libraries()
-    }
+/// Only the built-in library is present, because no reader for library files exists yet.
+pub(crate) fn list_libraries() -> Result<Vec<u8>, Error> {
+    encode(&StyleLibrariesResult {
+        libraries: Some(vec![StyleLibraryInfo {
+            name: "Standard".into(),
+            path: "builtin://standard.styxml".into(),
+            order: 0,
+        }]),
+    })
 }

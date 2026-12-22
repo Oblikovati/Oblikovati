@@ -2,6 +2,9 @@
 //! Pure math and file parsing helpers for `pointClouds.*`.
 use oblikovati_api::types::{Matrix, Point};
 
+// tol:relative — largest ratio of the second to the first principal variance of points on one line.
+const COLLINEAR_SPREAD_RATIO: f64 = 1.0e-12;
+
 pub(super) fn identity_matrix() -> Matrix {
     Matrix {
         cells: [
@@ -200,6 +203,12 @@ pub(super) fn fit_least_squares_plane(points: &[[f64; 3]]) -> Option<(Point, Poi
             row[p_idx] = cs * vp - sn * vq;
             row[q_idx] = sn * vp + cs * vq;
         }
+    }
+
+    let mut spread = [cov[0][0], cov[1][1], cov[2][2]];
+    spread.sort_by(f64::total_cmp);
+    if spread[1] <= spread[2] * COLLINEAR_SPREAD_RATIO {
+        return None;
     }
 
     let mut min_col = 0;

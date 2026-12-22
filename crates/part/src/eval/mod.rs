@@ -11,6 +11,9 @@ mod export;
 mod export_tests;
 mod face_wire;
 mod mass;
+mod overlap;
+#[cfg(test)]
+mod overlap_tests;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;

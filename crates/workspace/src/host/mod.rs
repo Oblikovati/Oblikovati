@@ -7,17 +7,22 @@ mod assembly_drawing;
 mod assembly_drawing_tests;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
+mod addin_commands;
 mod commands_camera;
 mod document_export;
 mod documents;
 mod documents_files;
 mod documents_lifecycle;
 mod documents_metadata;
+mod interference;
+mod lighting_presets;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
 mod params_assets;
 mod part_body;
+mod pdf_import;
+mod point_cloud_plane;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
@@ -40,7 +45,6 @@ mod transactions;
 mod updater;
 mod views_args;
 pub(crate) mod views_selection;
-mod wire_shell;
 
 use crate::{workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -147,6 +151,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, documents_metadata::METHODS);
         insert_all(&mut methods, documents_lifecycle::METHODS);
         insert_all(&mut methods, clients_and_exchange::METHODS);
+        insert_all(&mut methods, &[METHOD_IMPORT_PDF]);
         crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
         methods.into_iter().collect()
     }
@@ -279,13 +284,22 @@ fn dispatch_shell_state(
         .or_else(|| views_selection::try_dispatch(ws, method, request))
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
-        .or_else(|| wire_shell::try_dispatch(ws, method, request))
+        .or_else(|| point_cloud_plane::try_dispatch(ws, method, request))
         .or_else(|| dispatch_wire_extensions(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"
             )))
         })
+}
+
+/// Read-only view of the open documents. Example: `document_view(ws).active_part_document()?`.
+fn document_view(ws: &WorkspaceState) -> WorkspaceDocView<'_> {
+    WorkspaceDocView {
+        documents: &ws.documents,
+        active_document: ws.active_document_id(),
+        sub_types: &ws.document_sub_types,
+    }
 }
 
 struct WorkspaceDocView<'a> {
@@ -298,15 +312,6 @@ struct WorkspaceDocView<'a> {
 }
 
 impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
-    fn active_document(&self) -> Option<u64> {
-        self.active_document.map(|id| id.raw())
-    }
-
-    fn has_open_document(&self, id: u64) -> bool {
-        oblikovati_foundation::DocumentId::new(id)
-            .is_ok_and(|doc_id| self.documents.contains_key(&doc_id))
-    }
-
     fn active_part_document(&self) -> Result<u64, Error> {
         let id = self
             .active_document

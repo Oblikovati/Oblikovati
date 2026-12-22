@@ -96,7 +96,7 @@ fn verify_freeform_persists(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut
 }
 
 fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
-    let req = json!({ "definitionType": 1 });
+    let req = json!({ "definitionType": oblikovati_api::types::DIRECTIONAL_LIGHT });
     let l0 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req.clone());
     let l1 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req);
     assert_eq!(

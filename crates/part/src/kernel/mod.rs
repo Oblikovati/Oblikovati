@@ -20,6 +20,7 @@ pub mod loft;
 pub mod mass_system;
 mod mass_wire;
 pub mod non_parametric_base;
+pub(crate) mod overlap;
 pub mod prism;
 pub mod prism_types;
 pub mod region_identity;
@@ -55,6 +56,7 @@ pub use evaluation_failure::{
 pub use loft::check_loft_guide_closure;
 pub use mass_wire::MassRollup;
 pub use oblikovati_sketch::{PlanarSplineDefinition, PlanarSplineSample};
+pub use overlap::SolidOverlap;
 pub(crate) use prism::PreservedDerivedBody;
 pub use prism::named::CutEdgeCurve2D;
 pub use prism::{

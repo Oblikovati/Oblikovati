@@ -100,6 +100,8 @@ fn dispatch_catalog(
     match method {
         METHOD_COMMANDS_LIST => encode_wire_reply(&ws.catalog().list()),
         METHOD_COMMANDS_EXECUTE => execute_command(ws, request),
+        METHOD_COMMANDS_CREATE => super::addin_commands::create(ws, request),
+        METHOD_COMMANDS_SET_STATE => super::addin_commands::set_state(ws, request),
         _ => Err(Error(format!("unsupported catalog method {method:?}"))),
     }
 }
@@ -109,25 +111,11 @@ fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     ws.events_mut().publish(DomainEvent::CommandStarted {
         command_id: args.id.clone(),
     });
-    let outcome = if ws.wire_extensions.has_custom_command(&args.id) {
-        let builtin = ws.catalog().list().commands.unwrap_or_default();
-        let list_builtin = || Ok(builtin.clone());
-        let no_tx = || false;
-        ws.wire_extensions
-            .dispatch_ui_commands(&list_builtin, &no_tx, METHOD_COMMANDS_EXECUTE, request)
-            .transpose()
-            .map(|_| ())
-    } else if ws.wire_extensions.is_builtin_disabled(&args.id) {
-        Err(Error(format!(
-            "commands.execute: command {:?} is disabled",
-            args.id
-        )))
-    } else {
-        ws.catalog()
-            .execute(&args)
-            .map(|_| ())
-            .map_err(|e| Error(e.to_string()))
-    };
+    let outcome = ws
+        .catalog()
+        .execute(&args)
+        .map(|_| ())
+        .map_err(|cause| Error(format!("commands.execute: {cause}")));
     ws.events_mut().publish(DomainEvent::CommandEnded {
         command_id: args.id.clone(),
         committed: outcome.is_ok(),
@@ -301,10 +289,6 @@ pub(super) fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
     cam.up = [view.up.x, view.up.y, view.up.z];
     cam.fov_degrees = view.fov.to_degrees();
     ws.set_camera_projection(view.projection);
-    if let Some(id) = ws.active_document_id() {
-        ws.wire_extensions
-            .sync_active_camera(id.raw(), view.clone());
-    }
 }
 
 fn display_mode_name(mode: DisplayModeEnum) -> Option<&'static str> {

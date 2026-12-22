@@ -27,29 +27,6 @@ use std::collections::BTreeSet;
 /// Wire method name for per-feature runtime timing telemetry.
 pub const METHOD_FEATURES_PERF: &str = "features.perf";
 
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FeaturePerfArgs {
-    #[serde(default)]
-    id: Option<u64>,
-    #[serde(default)]
-    name: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FeaturePerfEntry {
-    id: u64,
-    name: String,
-    kind: String,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FeaturePerfListResult {
-    features: Vec<FeaturePerfEntry>,
-}
-
 /// Dispatch Part feature and work-feature lifecycle wire methods when matched.
 pub(crate) fn try_dispatch_lifecycle(
     doc: &mut PartDocument,
@@ -63,7 +40,7 @@ pub(crate) fn try_dispatch_lifecycle(
         METHOD_FEATURES_RENAME => handle_rename(doc, eval, json),
         METHOD_FEATURES_REORDER => handle_reorder(doc, eval, json),
         METHOD_FEATURES_SET_SUPPRESSED => handle_set_suppressed(doc, eval, json),
-        METHOD_FEATURES_PERF => handle_perf(doc, eval, json),
+        METHOD_FEATURES_PERF => super::wire_perf::handle_perf(doc, eval, json),
         METHOD_DOCUMENT_GET_END_OF_PART => encode_json(&eop_result(doc.features().end_of_part())),
         METHOD_DOCUMENT_SET_END_OF_PART => handle_set_eop(doc, eval, json),
         METHOD_WORK_FEATURES_DELETE => handle_work_feature_delete(doc, eval, json),
@@ -238,50 +215,6 @@ fn dependent_sketch_ids(doc: &PartDocument, key: FeatureReadKey) -> BTreeSet<u64
         .filter(|s| s.read_footprint().keys().contains(&key))
         .map(|s| s.id().0)
         .collect()
-}
-
-fn handle_perf(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: FeaturePerfArgs = decode_json(METHOD_FEATURES_PERF, json)?;
-    let _ = eval.evaluate(doc)?;
-    if let Some(id) = args.id {
-        let f = doc
-            .features()
-            .get(FeatureId(id))
-            .map_err(|_| wire_err("features.perf", format!("existing feature id {id}")))?;
-        return encode_json(&FeaturePerfEntry {
-            id,
-            name: f.name().to_owned(),
-            kind: f.definition().kind().to_owned(),
-        });
-    }
-    if let Some(name) = args.name {
-        let f = doc
-            .features()
-            .features()
-            .iter()
-            .find(|f| f.name() == name)
-            .ok_or_else(|| wire_err("features.perf", format!("existing feature {name:?}")))?;
-        return encode_json(&FeaturePerfEntry {
-            id: f.id().0,
-            name: f.name().to_owned(),
-            kind: f.definition().kind().to_owned(),
-        });
-    }
-    let features = doc
-        .features()
-        .features()
-        .iter()
-        .map(|f| FeaturePerfEntry {
-            id: f.id().0,
-            name: f.name().to_owned(),
-            kind: f.definition().kind().to_owned(),
-        })
-        .collect();
-    encode_json(&FeaturePerfListResult { features })
 }
 
 fn handle_set_eop(

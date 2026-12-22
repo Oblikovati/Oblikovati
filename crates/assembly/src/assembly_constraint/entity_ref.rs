@@ -7,8 +7,8 @@ impl AssemblyConstraintRef {
     /// Resolve the `entity` picked on `occurrence`, or on the assembly itself when `None`.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_assembly::legacy::assembly_constraint::AssemblyConstraintRef;
+    /// ```ignore
+    /// use crate::assembly_constraint::AssemblyConstraintRef;
     /// let picked = AssemblyConstraintRef::from_entity(Some("Bolt:1"), "z axis");
     /// assert!(matches!(picked, AssemblyConstraintRef::OccurrenceOriginAxis { .. }));
     /// ```

@@ -1,28 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `sheetMetal.*` (5 methods) and per-document sheet-metal state.
+//! Wire handlers for `sheetMetal.*` and the sheet-metal rule of each part document.
 use crate::wire_extensions::WorkspaceWireDocAccess;
-use oblikovati_api::{
-    Error,
-    types::{Box2d, Point2d},
-    wire::*,
-};
+use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{Dimension, Quantity};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
 /// All `sheetMetal.*` wire methods.
-pub const SHEET_METAL_METHODS: [&str; 5] = [
+pub const SHEET_METAL_METHODS: [&str; 4] = [
     METHOD_SHEET_METAL_BEND_ALLOWANCE,
     METHOD_SHEET_METAL_BENDS,
     METHOD_SHEET_METAL_GET_STYLE,
     METHOD_SHEET_METAL_SET_STYLE,
-    METHOD_SHEET_METAL_UNFOLD,
 ];
 
 const HALF_PI: f64 = std::f64::consts::FRAC_PI_2;
 
 #[derive(Clone, Debug)]
-pub(super) struct SheetMetalRuleState {
+pub(crate) struct SheetMetalRuleState {
     pub(super) name: String,
     pub(super) thickness_expr: String,
     pub(super) thickness_cm: f64,
@@ -118,98 +113,30 @@ impl SheetMetalRuleState {
     }
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct OrientationRecord {
-    pub(super) name: String,
-    pub(super) alignment_type: String,
-    pub(super) alignment_rotation_deg: f64,
-    pub(super) alignment_axis_hex: String,
-    pub(super) flip_alignment_axis: bool,
-    pub(super) flip_base_face: bool,
-}
-
-#[derive(Clone, Debug)]
-pub(super) struct CenterlineRecord {
-    pub(super) start: Point2d,
-    pub(super) end: Point2d,
-}
-
-#[derive(Clone, Debug)]
-pub(super) struct BendRecord {
-    pub(super) feature: String,
-    pub(super) angle_deg: f64,
-    pub(super) radius_cm: f64,
-    pub(super) fold_down: bool,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct SheetMetalDocState {
-    pub(super) rule: SheetMetalRuleState,
-    pub(super) orientations: Vec<OrientationRecord>,
-    pub(super) active_orientation: String,
-    pub(super) defer_update: bool,
-    pub(super) centerlines: Vec<CenterlineRecord>,
-    pub(super) bends: Vec<BendRecord>,
-    pub(super) bend_order: Vec<String>,
-    pub(super) flat_width_cm: f64,
-    pub(super) flat_height_cm: f64,
-    pub(super) unfolded: bool,
-}
-
-impl Default for SheetMetalDocState {
-    fn default() -> Self {
-        Self {
-            rule: SheetMetalRuleState::default(),
-            orientations: vec![OrientationRecord {
-                name: "Default".into(),
-                alignment_type: "horizontal".into(),
-                alignment_rotation_deg: 0.0,
-                alignment_axis_hex: String::new(),
-                flip_alignment_axis: false,
-                flip_base_face: false,
-            }],
-            active_orientation: "Default".into(),
-            defer_update: false,
-            centerlines: Vec::new(),
-            bends: Vec::new(),
-            bend_order: Vec::new(),
-            flat_width_cm: 10.0,
-            flat_height_cm: 5.0,
-            unfolded: false,
-        }
-    }
-}
-
 pub(crate) fn dispatch(
     files: &dyn WorkspaceWireDocAccess,
-    docs: &mut BTreeMap<u64, SheetMetalDocState>,
+    rules: &mut BTreeMap<u64, SheetMetalRuleState>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let (doc_id, params) = files.active_sheet_metal_part()?;
-    let state = docs.entry(doc_id).or_default();
+    let rule = rules.entry(doc_id).or_default();
     match method {
         METHOD_SHEET_METAL_GET_STYLE => crate::host::encode_wire_reply(&SheetMetalStyleResult {
-            style: state.rule.to_wire(params),
+            style: rule.to_wire(params),
         }),
         METHOD_SHEET_METAL_SET_STYLE => {
             let args: SetSheetMetalStyleArgs = crate::host::decode_wire_arguments(method, request)?;
-            apply_style_edits(params, &mut state.rule, args)?;
+            apply_style_edits(params, rule, args)?;
             crate::host::encode_wire_reply(&SheetMetalStyleResult {
-                style: state.rule.to_wire(params),
+                style: rule.to_wire(params),
             })
         }
         METHOD_SHEET_METAL_BEND_ALLOWANCE => {
             let args: BendAllowanceArgs = crate::host::decode_wire_arguments(method, request)?;
-            bend_allowance(params, &state.rule, args)
+            bend_allowance(params, rule, args)
         }
-        METHOD_SHEET_METAL_BENDS => bends_result(state),
-        METHOD_SHEET_METAL_UNFOLD => {
-            state.unfolded = true;
-            crate::host::encode_wire_reply(&UnfoldResult {
-                flat: flat_info(state),
-            })
-        }
+        METHOD_SHEET_METAL_BENDS => bends_result(),
         _ => Err(Error(format!("sheetMetal: unsupported method {method:?}"))),
     }
 }
@@ -403,53 +330,10 @@ fn bend_allowance(
     })
 }
 
-fn bends_result(state: &SheetMetalDocState) -> Result<Vec<u8>, Error> {
-    let mut bends = Vec::with_capacity(state.bends.len());
-    let mut total_allowance = 0.0;
-    for b in &state.bends {
-        let rad = b.angle_deg.to_radians();
-        let allowance = state.rule.bend_allowance(rad, Some(b.radius_cm));
-        let deduction = state.rule.bend_deduction(rad, Some(b.radius_cm));
-        total_allowance += allowance;
-        bends.push(BendInfo {
-            feature: b.feature.clone(),
-            angle: b.angle_deg,
-            radius: b.radius_cm,
-            thickness: state.rule.thickness_cm,
-            allowance,
-            deduction,
-        });
-    }
+/// No bend feature exists yet (#4308), thus a sheet-metal part has no bends to report.
+fn bends_result() -> Result<Vec<u8>, Error> {
     crate::host::encode_wire_reply(&BendsResult {
-        bends: Some(bends),
-        total_allowance,
+        bends: Some(Vec::new()),
+        total_allowance: 0.0,
     })
-}
-
-pub(super) fn flat_info(state: &SheetMetalDocState) -> FlatPatternInfo {
-    let w = state.flat_width_cm;
-    let h = state.flat_height_cm;
-    let bends: Vec<FlatBendLineInfo> = state
-        .bends
-        .iter()
-        .enumerate()
-        .map(|(i, b)| {
-            let x = (i as f64 + 1.0) * (w / (state.bends.len() as f64 + 1.0));
-            FlatBendLineInfo {
-                start: Point2d { x, y: 0.0 },
-                end: Point2d { x, y: h },
-                angle: b.angle_deg,
-            }
-        })
-        .collect();
-    FlatPatternInfo {
-        extents: Box2d {
-            min: Point2d { x: 0.0, y: 0.0 },
-            max: Point2d { x: w, y: h },
-        },
-        thickness: state.rule.thickness_cm,
-        area: w * h,
-        bends: Some(bends),
-        punches: None,
-    }
 }

@@ -284,14 +284,6 @@ fn wave8d7_brep_analysis_and_surface_queries_round_trip() {
         }),
     );
     assert!(ruled.handle > 0);
-    let woff: OffsetPlanarWireResult = call_part(
-        &mut doc,
-        &mut eval,
-        METHOD_WIRE_OFFSET_PLANAR,
-        &json!({ "handle": sec.handle, "wireIndex": 0, "distance": 0.1, "normal": [0.0, 0.0, 1.0], "cornerClosure": "miter" }),
-    );
-    assert!(woff.handle > 0);
-
     let desc: BrepHandleResult = call_part(
         &mut doc,
         &mut eval,

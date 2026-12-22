@@ -460,7 +460,7 @@ impl SpatialPointImportMode {
     ///
     /// # Example
     /// ```ignore
-    /// let label = oblikovati_sketch::legacy::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
+    /// let label = oblikovati_sketch::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
     /// ```
     pub fn label(self) -> &'static str {
         match self {

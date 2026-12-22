@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Integration tests for workspace-owned Wave 3A wire extensions:
-//! `sheetMetal.*`, `flatPattern.*`, `pointClouds.*`, and `threads.*`.
+//! `sheetMetal.*` and `pointClouds.*`.
 
 use super::wire_ext_views_styles::{SequenceGuids, part_workspace};
 use oblikovati_api::{client::Client, types::*, wire::*};
@@ -14,7 +14,7 @@ fn scratch_dir(tag: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn sheet_metal_flat_pattern_and_threads_round_trip() {
+fn sheet_metal_rules_round_trip_and_flat_patterns_are_refused() {
     let empty = Default::default();
     let (mut plain_ws, mut plain_guids, _) = part_workspace("Plain");
     let plain_client = Client::new(WorkspaceHost::new(&mut plain_ws, &mut plain_guids, "test"));
@@ -80,198 +80,10 @@ fn sheet_metal_flat_pattern_and_threads_round_trip() {
             .len(),
         0
     );
-    assert!(
-        client
-            .sheet_metal()
-            .unfold(&empty)
-            .expect("unfold")
-            .flat
-            .area
-            > 0.0
-    );
-
-    let ors = client
-        .flat_pattern()
-        .list_orientations(&empty)
-        .expect("list_orientations")
-        .orientations
-        .expect("orientations");
-    assert_eq!(ors.len(), 1);
-    assert!(ors[0].active);
-
-    let added = client
-        .flat_pattern()
-        .add_orientation(&AddOrientationArgs {
-            name: "Rotated90".into(),
-            alignment_type: "vertical".into(),
-            alignment_rotation: 90.0,
-            alignment_axis: "deadbeef".into(),
-            flip_alignment_axis: true,
-            flip_base_face: false,
-            activate: true,
-        })
-        .expect("add_orientation")
-        .orientation;
-    assert_eq!(added.name, "Rotated90");
-    assert!(added.active);
-    assert!(
-        client
-            .flat_pattern()
-            .activate_orientation(&ActivateOrientationArgs {
-                name: "Default".into(),
-            })
-            .expect("activate")
-            .orientation
-            .active
-    );
-    assert_eq!(
-        client
-            .flat_pattern()
-            .delete_orientation(&DeleteOrientationArgs {
-                name: "Rotated90".into(),
-            })
-            .expect("delete_orientation")
-            .orientations
-            .expect("orientations")
-            .len(),
-        1
-    );
-    assert!(
-        client
-            .flat_pattern()
-            .edges_of_type(&EdgesOfTypeArgs {
-                type_: "bendUp".into(),
-            })
-            .expect("edges_of_type")
-            .edges
-            .is_some()
-    );
-    assert_eq!(
-        client
-            .flat_pattern()
-            .faces(&empty)
-            .expect("faces")
-            .faces
-            .expect("faces")
-            .len(),
-        2
-    );
-    let mapped = client
-        .flat_pattern()
-        .map_entity(&MapEntityArgs {
-            key: "folded:face-1".into(),
-            to_flat: true,
-        })
-        .expect("map_entity");
-    assert!(mapped.found);
-    assert_eq!(mapped.key, "flat:face-1");
-    assert_eq!(
-        client
-            .flat_pattern()
-            .list_plates(&empty)
-            .expect("list_plates")
-            .plates
-            .expect("plates")
-            .len(),
-        1
-    );
-    assert!(
-        client
-            .flat_pattern()
-            .list_punches(&empty)
-            .expect("list_punches")
-            .punches
-            .expect("punches")
-            .is_empty()
-    );
-    assert!(
-        !client
-            .flat_pattern()
-            .get_settings(&empty)
-            .expect("get_settings")
-            .settings
-            .defer_update
-    );
-    assert!(
-        client
-            .flat_pattern()
-            .set_settings(&SetSettingsArgs { defer_update: true })
-            .expect("set_settings")
-            .settings
-            .defer_update
-    );
-    assert!(
-        client
-            .flat_pattern()
-            .list_bend_order(&empty)
-            .expect("list_bend_order")
-            .bends
-            .is_some()
-    );
-    assert!(
-        client
-            .flat_pattern()
-            .set_bend_order(&SetBendOrderArgs {
-                order: Some(Vec::new()),
-            })
-            .expect("set_bend_order")
-            .bends
-            .is_some()
-    );
-    let cls = client
-        .flat_pattern()
-        .add_centerline(&AddCenterlineArgs {
-            start: Point2d { x: 0.0, y: 1.0 },
-            end: Point2d { x: 5.0, y: 1.0 },
-        })
-        .expect("add_centerline")
-        .centerlines
-        .expect("centerlines");
-    assert_eq!(cls.len(), 1);
-    assert_eq!(
-        client
-            .flat_pattern()
-            .list_centerlines(&empty)
-            .expect("list_centerlines")
-            .centerlines
-            .expect("centerlines")
-            .len(),
-        1
-    );
-    assert!(
-        client
-            .flat_pattern()
-            .delete_centerline(&DeleteCenterlineArgs { index: 0 })
-            .expect("delete_centerline")
-            .centerlines
-            .expect("centerlines")
-            .is_empty()
-    );
-
-    let tq = client
-        .threads()
-        .table_query(&ThreadTableQueryArgs {
-            internal: true,
-            thread_type: "ISO".into(),
-            nominal_size: "M8".into(),
-            designation: "M8x1.25".into(),
-        })
-        .expect("table_query");
-    assert!(tq.thread_types.expect("types").contains(&"ISO".to_string()));
-    assert_eq!(tq.classes.expect("classes"), vec!["6H".to_string()]);
-    let tr = client
-        .threads()
-        .resolve(&ResolveThreadArgs {
-            designation: "M8x1.25".into(),
-            class: "6H".into(),
-            internal: true,
-            left_handed: false,
-            tapered: false,
-        })
-        .expect("resolve");
-    assert!(tr.metric);
-    assert!((tr.major_diameter - 8.0).abs() < 1e-9);
-    assert!((tr.pitch - 1.25).abs() < 1e-9);
+    let refusal = client.sheet_metal().unfold(&empty).unwrap_err().0;
+    assert!(refusal.contains("not supported yet"), "{refusal}");
+    let refusal = client.flat_pattern().faces(&empty).unwrap_err().0;
+    assert!(refusal.contains("not supported yet"), "{refusal}");
 }
 
 #[test]
@@ -392,6 +204,13 @@ fn point_clouds_all_17_methods_round_trip() {
         })
         .expect("fit_plane");
     assert!((fitted.normal.z - 1.0).abs() < 1e-6 && (fitted.origin.z - 13.0).abs() < 1e-6);
+    let tree = client.model().tree().expect("model.tree");
+    let features = tree.features.unwrap_or_default();
+    assert!(
+        features.iter().any(|f| f.name == fitted.work_plane),
+        "{:?} is not in {features:?}",
+        fitted.work_plane
+    );
     let nearest = client
         .point_clouds()
         .nearest_point(&NearestPointArgs {

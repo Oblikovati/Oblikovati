@@ -152,8 +152,8 @@ impl PartDocument {
     /// Rename an existing feature's display label to a non-empty name unique within the part.
     ///
     /// # Example
-    /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// ```ignore
+    /// use crate::{document::PartDocument, feature::FeatureId};
     /// fn rename(doc: &mut PartDocument, id: FeatureId) {
     ///     doc.rename_feature(id, "HoodOuter").expect("unique feature name");
     /// }

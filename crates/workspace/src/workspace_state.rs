@@ -102,6 +102,9 @@ impl WorkspaceState {
     pub(crate) fn catalog(&self) -> &CommandCatalog {
         self.repl.catalog()
     }
+    pub(crate) fn catalog_mut(&mut self) -> &mut CommandCatalog {
+        self.repl.catalog_mut()
+    }
     pub(crate) fn repl_mut(&mut self) -> &mut CommandRepl {
         if self.repl.active_tool().is_none() {
             self.refresh_part_tool_factories();

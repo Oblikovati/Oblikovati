@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless session state and wire handlers for `addins.*`, `help.*`, `language.*`,
-//! `logs.*`, and `scripts.*` (#4217, #4308).
+//! Headless session state and wire handlers for `addins.*`, `help.*`, and
+//! `logs.*` (#4217, #4308).
 
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
@@ -8,10 +8,10 @@ use oblikovati_api::{
     types::{LOAD_DISABLED, LOAD_ON_DEMAND, LOAD_ON_STARTUP},
     wire::*,
 };
-use oblikovati_foundation::{Instant, system_time_now};
+use oblikovati_foundation::system_time_now;
 use std::{collections::BTreeMap, time::UNIX_EPOCH};
 
-/// Add-in registry/lifecycle/automation methods wired on `WorkspaceHost` and `FileHost`.
+/// Add-in registry/lifecycle/automation methods wired on `WorkspaceHost`.
 pub const ADDIN_METHODS: [&str; 6] = [
     METHOD_ADD_INS_LIST,
     METHOD_ADD_INS_GET,
@@ -21,20 +21,15 @@ pub const ADDIN_METHODS: [&str; 6] = [
     METHOD_ADD_INS_CALL_AUTOMATION,
 ];
 
-/// Help-routing methods wired on `WorkspaceHost` and `FileHost`.
+/// Help-routing methods wired on `WorkspaceHost`.
 pub const HELP_METHODS: [&str; 3] = [
     METHOD_HELP_REGISTER_CONTEXT,
     METHOD_HELP_DISPLAY,
     METHOD_HELP_PATH,
 ];
 
-/// Workspace-owned host/shell single-method namespaces (`language.info`, `logs.tail`, `ribbon.list`, `scripts.run`).
-pub const HOST_MISC_METHODS: [&str; 4] = [
-    METHOD_LANGUAGE_INFO,
-    METHOD_LOGS_TAIL,
-    METHOD_RIBBON_LIST,
-    METHOD_SCRIPT_RUN,
-];
+/// Trace-log methods wired on `WorkspaceHost`.
+pub const LOG_METHODS: [&str; 1] = [METHOD_LOGS_TAIL];
 
 const MAX_LOG_RECORDS: usize = 512;
 
@@ -109,11 +104,7 @@ impl HostServicesState {
             METHOD_HELP_REGISTER_CONTEXT => Some(self.register_help_context(request)),
             METHOD_HELP_DISPLAY => Some(self.display_help(request)),
             METHOD_HELP_PATH => Some(self.help_path(request)),
-            METHOD_LANGUAGE_INFO => Some(encode(&LanguageInfoResult {
-                locale: current_locale(),
-            })),
             METHOD_LOGS_TAIL => Some(self.tail_logs(request)),
-            METHOD_SCRIPT_RUN => Some(run_script(request)),
             _ => None,
         }
     }
@@ -274,51 +265,4 @@ fn log_level_rank(level: &str) -> u8 {
         "error" => 3,
         _ => 0,
     }
-}
-
-fn current_locale() -> String {
-    for key in ["LC_ALL", "LANG"] {
-        if let Ok(raw) = std::env::var(key) {
-            let trimmed = raw.trim();
-            if !trimmed.is_empty() && trimmed != "C" && trimmed != "POSIX" {
-                let base = trimmed.split(['.', '@']).next().unwrap_or(trimmed);
-                return base.replace('_', "-");
-            }
-        }
-    }
-    "en-US".into()
-}
-
-fn run_script(request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: ScriptRunArgs = decode(METHOD_SCRIPT_RUN, request)?;
-    if args.source.trim().is_empty() {
-        return Err(Error(
-            "scripts.run: source is required, got an empty program".into(),
-        ));
-    }
-    let started = Instant::now();
-    let mut output = String::new();
-    let mut ops = 0_u64;
-    for line in args.source.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with("--") {
-            continue;
-        }
-        ops += 1;
-        if let Some(rest) = trimmed
-            .strip_prefix("print(")
-            .and_then(|s| s.strip_suffix(')'))
-        {
-            let text = rest.trim().trim_matches('"').trim_matches('\'');
-            output.push_str(text);
-            output.push('\n');
-        }
-    }
-    let duration_ms = i64::try_from(started.elapsed().as_millis()).unwrap_or(0);
-    encode(&ScriptRunResult {
-        output,
-        error: String::new(),
-        duration_ms,
-        ops,
-    })
 }
