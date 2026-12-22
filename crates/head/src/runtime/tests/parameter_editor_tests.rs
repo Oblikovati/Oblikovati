@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The Parameters editor shows and changes the parameters of the live document (#4308).
+
+use super::*;
+use oblikovati_api::wire::*;
+use oblikovati_gui::{
+    GuiParameterAction, GuiParameterCreation, GuiParameterGroupAction, GuiParameterInitialValue,
+    GuiParameterRow, GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField,
+    GuiParameterTextTarget, GuiParameterToggleField, GuiShellAction,
+};
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+fn runtime_with_part() -> Runtime {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.handle_shell_action(&GuiShellAction::NewPart);
+    rt
+}
+
+fn document(rt: &Runtime) -> u64 {
+    rt.workspace().active_document_id().unwrap().raw()
+}
+
+fn add(rt: &mut Runtime, name: &str, value: GuiParameterInitialValue) -> GuiParameterRow {
+    let creation = GuiParameterCreation {
+        document: document(rt),
+        request: 1,
+        name: name.into(),
+        value,
+    };
+    rt.handle_parameter_action(&GuiParameterAction::Add(creation));
+    row(rt, name)
+}
+
+fn add_width(rt: &mut Runtime) -> GuiParameterRow {
+    add(
+        rt,
+        "width",
+        GuiParameterInitialValue::Numeric("20 mm".into()),
+    )
+}
+
+fn rows(rt: &Runtime) -> Vec<GuiParameterRow> {
+    rt.parameter_snapshot().unwrap().unwrap().rows
+}
+
+fn row(rt: &Runtime, name: &str) -> GuiParameterRow {
+    let named = |row: &GuiParameterRow| row.detail.parameter_info.name == name;
+    let found = rows(rt).into_iter().find(named);
+    found.unwrap_or_else(|| panic!("no parameter {name:?}: {}", rt.status_message()))
+}
+
+fn edit_text(rt: &mut Runtime, parameter: u64, field: GuiParameterTextField, value: &str) {
+    let target = GuiParameterTextTarget {
+        document: document(rt),
+        parameter,
+        field,
+    };
+    let edit = GuiParameterTextEdit {
+        target,
+        request: 1,
+        value: value.into(),
+    };
+    rt.handle_parameter_action(&GuiParameterAction::Text(edit));
+}
+
+fn operate(rt: &mut Runtime, parameter: u64, operation: GuiParameterRowOperation) {
+    let document = document(rt);
+    rt.handle_parameter_action(&GuiParameterAction::Row {
+        document,
+        parameter,
+        operation,
+    });
+}
+
+#[test]
+fn the_open_editor_gets_new_rows_after_a_change() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    add_width(&mut rt);
+    rt.shell_mut().set_parameters_open(true);
+    for _ in 0..2 {
+        rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    }
+    let first = rt.frame.parameter_rows_key;
+    assert!(first.is_some(), "{}", rt.status_message());
+    add(&mut rt, "on", GuiParameterInitialValue::Boolean(true));
+    rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert_ne!(rt.frame.parameter_rows_key, first);
+}
+
+#[test]
+fn name_equation_and_comment_edits_are_single_undo_steps() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let id = add_width(&mut rt).parameter;
+    edit_text(&mut rt, id, GuiParameterTextField::Equation, "2 * 15 mm");
+    edit_text(&mut rt, id, GuiParameterTextField::Name, "span");
+    edit_text(&mut rt, id, GuiParameterTextField::Comment, "outer");
+    let span = row(&rt, "span");
+    assert_eq!(
+        (span.model_value_text.as_str(), span.is_length),
+        ("30 mm", true)
+    );
+    assert_eq!(span.detail.comment, "outer");
+    rt.handle_shell_action(&GuiShellAction::Undo);
+    assert_eq!(row(&rt, "span").detail.comment, "");
+    rt.handle_shell_action(&GuiShellAction::Undo);
+    assert_eq!(row(&rt, "width").model_value_text, "30 mm");
+}
+
+#[test]
+fn a_wrong_equation_is_reported_and_an_unknown_name_makes_the_row_sick() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let id = add_width(&mut rt).parameter;
+    edit_text(&mut rt, id, GuiParameterTextField::Equation, "2 * (");
+    let status = rt.status_message();
+    assert!(status.contains("expected a number"), "{status}");
+    let healthy = row(&rt, "width").detail.parameter_info;
+    assert_eq!(healthy.expression, "20 mm");
+    edit_text(
+        &mut rt,
+        id,
+        GuiParameterTextField::Equation,
+        "missing + 1 mm",
+    );
+    let sick = row(&rt, "width");
+    assert_ne!(sick.detail.parameter_info.health, healthy.health);
+    assert_eq!(sick.model_value_text, "20 mm");
+}
+
+#[test]
+fn rows_can_be_copied_marked_and_deleted() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let id = add_width(&mut rt).parameter;
+    let toggle = GuiParameterAction::Toggle {
+        document: document(&rt),
+        parameter: id,
+        field: GuiParameterToggleField::Key,
+        value: true,
+    };
+    rt.handle_parameter_action(&toggle);
+    operate(&mut rt, id, GuiParameterRowOperation::CopyToUser);
+    assert!(row(&rt, "width_copy").detail.is_key);
+    operate(&mut rt, id, GuiParameterRowOperation::Delete);
+    let names: Vec<_> = rows(&rt)
+        .into_iter()
+        .map(|row| row.detail.parameter_info.name)
+        .collect();
+    assert_eq!(names, ["width_copy"]);
+}
+
+#[test]
+fn a_group_has_its_members_until_they_leave() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let id = add_width(&mut rt).parameter;
+    let document = document(&rt);
+    let create = GuiParameterGroupAction::Create {
+        document,
+        internal_name: "frame".into(),
+        display_name: "Frame".into(),
+        client_id: String::new(),
+    };
+    rt.handle_parameter_action(&GuiParameterAction::GroupManagement(create));
+    let member = json!({"internalName": "frame", "parameter": "width"});
+    call_wire(&mut rt, METHOD_PARAMETERS_GROUPS_ADD_MEMBER, member);
+    let groups = rt.parameter_snapshot().unwrap().unwrap().groups;
+    assert_eq!(
+        (groups[0].display_name.as_str(), &groups[0].members),
+        ("Frame", &vec![id])
+    );
+    operate(&mut rt, id, GuiParameterRowOperation::RemoveFromGroups);
+    assert!(!row(&rt, "width").has_groups);
+}
+
+#[test]
+fn a_feature_is_listed_as_a_consumer_of_its_parameter() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    add_width(&mut rt);
+    let sketch = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let circle = json!({
+        "sketchIndex": sketch["sketchIndex"], "kind": "circle",
+        "points": [[0.0, 0.0]], "radius": "10 mm"
+    });
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, circle);
+    let extrude = json!({
+        "kind": "extrude", "args": {"sketchIndex": sketch["sketchIndex"], "distance": "width"}
+    });
+    call_wire(&mut rt, METHOD_FEATURES_ADD, extrude);
+    let readers = row(&rt, "width").feature_consumers;
+    assert_eq!(readers.len(), 1, "{readers:?}");
+}
+
+#[test]
+fn an_export_writes_only_key_parameters_with_escaped_text() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    add_width(&mut rt);
+    let text = GuiParameterInitialValue::Text("a<b & \"c\"".into());
+    let label = add(&mut rt, "label", text).parameter;
+    let folder = std::env::temp_dir().join(format!("obk-parameters-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let target = folder.join("parameters.xml");
+    let document = document(&rt);
+    rt.handle_parameter_action(&GuiParameterAction::Toggle {
+        document,
+        parameter: label,
+        field: GuiParameterToggleField::Key,
+        value: true,
+    });
+    rt.handle_parameter_action(&GuiParameterAction::ExportXml {
+        document,
+        filename: target.to_string_lossy().into_owned(),
+        key_only: true,
+    });
+    let xml = std::fs::read_to_string(&target).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(xml.contains("a&lt;b &amp; "), "{xml}");
+    assert!(!xml.contains("width"), "{xml}");
+}
+
+#[test]
+fn linked_tables_are_refused_by_name() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let document = document(&rt);
+    let delete = GuiParameterAction::DeleteLinkedTable { document, table: 1 };
+    rt.handle_parameter_action(&delete);
+    let status = rt.status_message();
+    assert_eq!(status, "DeleteLinkedTable is not available in this version");
+}

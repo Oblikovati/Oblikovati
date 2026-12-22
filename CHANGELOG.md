@@ -4,6 +4,7 @@
 
 ### Added
 
+- The Parameters editor of the new window shows and changes the parameters of the active document. Each edit is one undo step (#4308)
 - The buttons and menus of the new window do their work: new documents, undo and redo, visibility, delete, model states, design views, sketch line styles, and blocks. An action or a command that has no implementation says so by name (#4308)
 - The live window draws 2D sketches, wrapped sketches, sketch blocks and 3D sketches as lines over the solids. Zoom All includes them, and the status line names each item that it cannot draw (#4308).
 - `documents.import` adds a STEP or STL file to the active part as an `ImportedModel` feature. Other formats are refused, and a failed import leaves the part as it was (#4308).
@@ -329,6 +330,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- `parameters.set` changes text and Boolean parameters, and it obeys a value list (#4308)
 - A theme choice changes the new window and its sketch colors. `theme.list` and `theme.active` return the true themes with all their colors, and an unknown theme name is refused (#4308)
 - `workPlanes.list`, `workAxes.list`, and `workPoints.list` include the origin planes, axes, and center point, with their true visibility (#4308)
 - The command line no longer answers "Executed" for a command that has no tool (#4308)

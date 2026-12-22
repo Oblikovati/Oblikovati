@@ -7,6 +7,7 @@ mod browser;
 pub(in crate::runtime) mod command_names;
 mod documents;
 mod panels;
+mod parameters;
 mod requests;
 mod themes;
 

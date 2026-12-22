@@ -32,6 +32,7 @@ pub(crate) mod macos_accessibility;
 pub mod native_loop;
 mod navigation;
 mod panel_dispatch;
+mod parameter_projection;
 mod part_panels;
 mod prompt_modals;
 mod prompt_preferences;
@@ -119,6 +120,7 @@ struct RuntimeFrameState {
     projection: document_projection::DocumentProjection,
     theme: Option<oblikovati_gui::GuiThemeState>,
     theme_revision: Option<u64>,
+    parameter_rows_key: Option<(DocumentId, u64, u64)>,
     /// Number of wire calls; each call can change the document.
     wire_calls: u64,
 }
@@ -384,6 +386,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
         self.refresh_theme();
+        self.refresh_parameter_editor();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
@@ -426,6 +429,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         for action in &output.actions {
             self.handle_shell_action(action);
+        }
+        for action in &output.parameter_actions {
+            self.handle_parameter_action(action);
         }
         self.workspace.set_status_text(&self.status_message);
     }

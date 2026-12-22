@@ -16,6 +16,7 @@ mod hud_keys_tests;
 mod live_clipping_tests;
 mod native_loop_tests;
 mod navigation_tests;
+mod parameter_editor_tests;
 mod part_panels_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;

@@ -5,7 +5,7 @@ use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::ASSET_PROJECT, wire::*};
 use oblikovati_assets::{AssetChange, AssetWireService, DocumentAssets};
-use oblikovati_foundation::{Document, DocumentId, DocumentKind, UnitsOfMeasure};
+use oblikovati_foundation::{DocumentId, DocumentKind, UnitsOfMeasure};
 use oblikovati_parameters::{ParameterSheet, ParameterWireService};
 
 pub(super) const MUTATION_METHODS: &[&str] = &[
@@ -80,97 +80,9 @@ fn dispatch_param_mutation(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let id = ws
-        .active_document_id()
-        .ok_or_else(|| Error(format!("{method}: no active document")))?;
-    let (reply, kind, generation) = mutate_document_params(ws, id, method, request)?;
-    ws.after_document_mutated(id, kind, generation)
-        .map_err(|e| Error(e.to_string()))?;
-    Ok(reply)
-}
-
-fn mutate_document_params(
-    ws: &mut WorkspaceState,
-    id: DocumentId,
-    method: &str,
-    request: &[u8],
-) -> Result<(Vec<u8>, DocumentKind, Option<u64>), Error> {
-    let doc = ws
-        .document_mut(id)
-        .ok_or_else(|| Error("active document missing".into()))?;
-    let kind = doc.kind();
-    let (reply, generation) = match doc {
-        OpenDocument::Part(s) => run_part_param_tx(s, method, request)?,
-        OpenDocument::Assembly(s) => run_assembly_param_tx(s, method, request)?,
-        OpenDocument::Presentation(s) => run_pres_param_tx(s, method, request)?,
-        OpenDocument::Drawing(_) => {
-            return Err(Error(format!("{method}: drawings do not own parameters")));
-        }
-    };
-    Ok((reply, kind, generation))
-}
-
-fn run_part_param_tx(
-    session: &mut crate::session::DocumentSession<oblikovati_part::PartDocument>,
-    method: &str,
-    request: &[u8],
-) -> Result<(Vec<u8>, Option<u64>), Error> {
-    let mut sheet = session.document().parameters().clone();
-    let mut next_id = session.document().base().reservations().high_water();
-    let reply = apply_param_wire(&mut sheet, &mut next_id, method, request)?;
-    let ((), generation) = session
-        .edit_atomic(method, |doc| {
-            reserve_up_to(doc.base_mut(), next_id)?;
-            doc.replace_parameters(sheet)
-        })
-        .map_err(|e| Error(e.to_string()))?;
-    Ok((reply, generation))
-}
-
-fn run_assembly_param_tx(
-    session: &mut crate::session::DocumentSession<oblikovati_assembly::AssemblyDocument>,
-    method: &str,
-    request: &[u8],
-) -> Result<(Vec<u8>, Option<u64>), Error> {
-    let mut sheet = session.document().parameters().clone();
-    let mut next_id = session.document().base().reservations().high_water();
-    let reply = apply_param_wire(&mut sheet, &mut next_id, method, request)?;
-    let ((), generation) = session
-        .edit_atomic(method, |doc| {
-            reserve_up_to(doc.base_mut(), next_id)?;
-            *doc.parameters_mut() = sheet;
-            Ok(())
-        })
-        .map_err(|e| Error(e.to_string()))?;
-    Ok((reply, generation))
-}
-
-fn run_pres_param_tx(
-    session: &mut crate::session::DocumentSession<crate::session::PresentationDocument>,
-    method: &str,
-    request: &[u8],
-) -> Result<(Vec<u8>, Option<u64>), Error> {
-    let mut sheet = session.document().parameters().clone();
-    let mut next_id = session.document().base().reservations().high_water();
-    let reply = apply_param_wire(&mut sheet, &mut next_id, method, request)?;
-    let ((), generation) = session
-        .edit_atomic(method, |doc| {
-            reserve_up_to(doc.base_mut(), next_id)?;
-            *doc.parameters_mut() = sheet;
-            Ok(())
-        })
-        .map_err(|e| Error(e.to_string()))?;
-    Ok((reply, generation))
-}
-
-fn reserve_up_to(
-    base: &mut oblikovati_foundation::DocumentBase,
-    target: u64,
-) -> Result<(), oblikovati_foundation::DomainError> {
-    while base.reservations().high_water() < target {
-        base.reservations_mut().allocate()?;
-    }
-    Ok(())
+    ws.edit_active_parameters(method, |sheet, next_id| {
+        apply_param_wire(sheet, next_id, method, request)
+    })
 }
 
 fn apply_param_wire(
