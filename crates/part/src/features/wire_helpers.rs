@@ -264,6 +264,18 @@ pub(crate) fn json_str_list(v: &Value, key: &str) -> Result<Vec<String>, DomainE
         .collect()
 }
 
+/// Find the sketch of a `sketchIndex` argument by saved ID or by position.
+pub(crate) fn sketch_at_index(
+    doc: &PartDocument,
+    raw: u64,
+) -> Result<DocumentSketchId, DomainError> {
+    let index = i64::try_from(raw).map_err(|cause| wire_err("sketchIndex", cause))?;
+    let sketch = doc.sketches().at_wire_index(index);
+    sketch
+        .map(|item| item.id())
+        .map_err(|cause| wire_err("sketchIndex", cause))
+}
+
 pub(crate) fn resolve_profile(
     doc: &PartDocument,
     v: &Value,
@@ -271,7 +283,7 @@ pub(crate) fn resolve_profile(
     let raw_sk = json_u64(v, "sketchIndex")
         .or_else(|| json_u64(v, "sketch"))
         .ok_or_else(|| wire_err("profile", "sketch or sketchIndex"))?;
-    let sk = DocumentSketchId(raw_sk);
+    let sk = sketch_at_index(doc, raw_sk)?;
     let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
     let regions = doc.discover_sketch_profiles(sk, default_policy())?;
     let region = regions

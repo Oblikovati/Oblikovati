@@ -126,19 +126,8 @@ impl<F: DocumentFiles> Workspace<F> {
     fn active_sketch_geometry(&self, sketch_index: i64) -> Option<&Sketch2D> {
         let doc_id = self.state.active_document_id()?;
         let part = self.state.require_part(doc_id).ok()?;
-        let sketches = part.document().sketches().sketches();
-        if sketch_index == 0 {
-            return sketches.first().map(|s| s.geometry());
-        }
-        sketches
-            .iter()
-            .find(|s| s.id().0 as i64 == sketch_index)
-            .or_else(|| {
-                usize::try_from(sketch_index)
-                    .ok()
-                    .and_then(|i| sketches.get(i))
-            })
-            .map(|s| s.geometry())
+        let sketch = part.document().sketches().at_wire_index(sketch_index);
+        sketch.ok().map(|item| item.geometry())
     }
 }
 

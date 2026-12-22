@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Sketch reads that need the current work geometry of the part.
+
+use super::{PartDocument, validation_err};
+use oblikovati_api::wire::SketchEntityInfo;
+use oblikovati_foundation::DomainError;
+use oblikovati_sketch::DocumentSketchId;
+
+impl PartDocument {
+    /// List the entities of a sketch, with projected points at their current positions.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn count(part: &oblikovati_part::PartDocument, id: oblikovati_sketch::DocumentSketchId) -> usize {
+    ///     part.sketch_entity_infos(id).map_or(0, |rows| rows.len())
+    /// }
+    /// ```
+    pub fn sketch_entity_infos(
+        &self,
+        id: DocumentSketchId,
+    ) -> Result<Vec<SketchEntityInfo>, DomainError> {
+        let anchors = self.to_eval_snapshot().resolve_sketch_projected_points(id);
+        let anchors = anchors.map_err(|cause| validation_err("sketch projected points", cause))?;
+        let rows = self
+            .sketches()
+            .entity_infos(id, self.parameters(), &anchors, self.guid());
+        rows.map_err(|cause| validation_err("sketch entities", cause))
+    }
+}

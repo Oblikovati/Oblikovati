@@ -15,6 +15,7 @@ mod diff;
 mod dimension_placement;
 mod dimension_settings;
 mod entity_format;
+mod entity_infos;
 mod health;
 mod images;
 mod spatial;
@@ -253,6 +254,20 @@ impl DocumentSketches {
     /// Inspect records in creation order; example: `document.sketches()`.
     pub fn sketches(&self) -> &[PlacedSketch] {
         &self.sketches
+    }
+    /// Find a sketch by a wire `sketchIndex`: its saved ID, or else its zero-based position.
+    /// Example: `document.at_wire_index(0)?` is the first sketch.
+    pub fn at_wire_index(&self, index: i64) -> Result<&PlacedSketch, SketchError> {
+        let saved = u64::try_from(index).ok().map(DocumentSketchId);
+        let by_id = self.sketches.iter().find(|item| Some(item.id()) == saved);
+        let by_position = || self.sketches.get(usize::try_from(index).ok()?);
+        by_id.or_else(by_position).ok_or_else(|| {
+            let known: Vec<_> = self.sketches.iter().map(|item| item.id().0).collect();
+            SketchError::Definition(format!(
+                "sketchIndex {index}: expected one of {known:?} or a position below {}",
+                known.len()
+            ))
+        })
     }
     /// Resolve a saved sketch ID; example: `document.get(DocumentSketchId(7))?`.
     pub fn get(&self, id: DocumentSketchId) -> Result<&PlacedSketch, SketchError> {

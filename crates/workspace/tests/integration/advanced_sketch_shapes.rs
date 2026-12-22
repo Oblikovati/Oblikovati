@@ -285,14 +285,19 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
     assert_eq!(bridge["kind"], "bridgeCurve");
     assert_eq!(bridge["pointIds"].as_array().unwrap().len(), 4);
 
-    // Enumerate entities: must list both equationCurves and the bridge spline.
+    // Enumerate entities: must list both equationCurves and the bridge control spline.
     let listed = call(&host, METHOD_SKETCH_ENTITIES, json!({ "sketchIndex": sk }));
     let rows = listed["entities"].as_array().unwrap();
     assert_eq!(
         rows.iter().filter(|r| r["kind"] == "equationCurve").count(),
         2
     );
-    assert_eq!(rows.iter().filter(|r| r["kind"] == "spline").count(), 1);
+    assert_eq!(
+        rows.iter()
+            .filter(|r| r["kind"] == "controlPointSpline")
+            .count(),
+        1
+    );
 
     // Undo removes the bridge curve; redo restores it; .opd round-trip preserves all curves.
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
@@ -302,7 +307,7 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|r| r["kind"] == "spline")
+            .filter(|r| r["kind"] == "controlPointSpline")
             .count(),
         0
     );
@@ -326,5 +331,11 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
             .count(),
         2
     );
-    assert_eq!(rows2.iter().filter(|r| r["kind"] == "spline").count(), 1);
+    assert_eq!(
+        rows2
+            .iter()
+            .filter(|r| r["kind"] == "controlPointSpline")
+            .count(),
+        1
+    );
 }

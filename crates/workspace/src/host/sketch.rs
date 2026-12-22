@@ -3,6 +3,7 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
+    sketch_entity_input::{apply_reference_flags, extract_points, resolve_sketch_id},
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
@@ -195,6 +196,7 @@ fn add_entity_to_part(
         .geometry()
         .clone();
     let res = dispatch_entity_kind(doc, &mut geom, args)?;
+    apply_reference_flags(&mut geom, args, &res)?;
     doc.replace_sketch_geometry(sketch_id, geom)?;
     Ok(res)
 }
@@ -325,7 +327,7 @@ fn add_arc_entity(
         let (c, _) = circumcircle_cm(pts[0], pts[1], pts[2])?;
         (c, pts[0], pts[2], arc_is_ccw(c, pts[0], pts[1], pts[2]))
     } else {
-        (pts[0], pts[1], pts[2], true)
+        (pts[0], pts[1], pts[2], args.ccw)
     };
     insert_arc_geometry(doc, geom, [center_pt, start_pt, end_pt], ccw)
 }
@@ -409,43 +411,6 @@ fn arc_is_ccw(c: [f64; 2], s: [f64; 2], m: [f64; 2], e: [f64; 2]) -> bool {
     let tau = std::f64::consts::TAU;
     let norm = |a: f64| a.rem_euclid(tau);
     norm(ang(m) - ang(s)) < norm(ang(e) - ang(s))
-}
-
-pub(super) fn extract_points(
-    doc: &PartDocument,
-    args: &AddSketchEntityArgs,
-) -> Result<Vec<[f64; 2]>, DomainError> {
-    let units = doc.parameters().units();
-    let mut out = Vec::new();
-    for entry in args.points.as_deref().unwrap_or_default() {
-        let Some(coords) = entry else { continue };
-        if coords.len() < 2 {
-            continue;
-        }
-        let x = units.from_preferred(coords[0], Dimension::Length).value;
-        let y = units.from_preferred(coords[1], Dimension::Length).value;
-        if !coords[0].is_finite() || !coords[1].is_finite() || !x.is_finite() || !y.is_finite() {
-            return Err(sketch_err("finite sketch point coordinates"));
-        }
-        out.push([x, y]);
-    }
-    Ok(out)
-}
-
-pub(super) fn resolve_sketch_id(
-    doc: &PartDocument,
-    raw: i64,
-) -> Result<DocumentSketchId, DomainError> {
-    let sketches = doc.sketches().sketches();
-    if raw > 0
-        && let Some(found) = sketches.iter().find(|s| s.id().0 == raw as u64)
-    {
-        return Ok(found.id());
-    }
-    sketches
-        .last()
-        .map(|s| s.id())
-        .ok_or_else(|| sketch_err("an existing sketch"))
 }
 
 fn alloc_entity(doc: &mut PartDocument) -> Result<SketchEntityId, DomainError> {

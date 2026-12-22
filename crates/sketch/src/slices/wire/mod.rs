@@ -370,21 +370,10 @@ pub(super) fn resolve_sketch_id(
     sketches: &DocumentSketches,
     index: i64,
 ) -> Result<DocumentSketchId, Error> {
-    if index <= 0 {
-        return Err(Error(format!("sketchIndex {index}: expected positive id")));
-    }
-    let id = DocumentSketchId(index as u64);
-    if sketches.get(id).is_ok() {
-        return Ok(id);
-    }
-    let ordinal = (index - 1) as usize;
-    if let Some(placed) = sketches.sketches().get(ordinal) {
-        return Ok(placed.id());
-    }
-    Err(Error(format!(
-        "sketch {index}: expected existing sketch id or 1..={}",
-        sketches.sketches().len()
-    )))
+    let sketch = sketches.at_wire_index(index);
+    sketch
+        .map(PlacedSketch::id)
+        .map_err(|e| Error(e.to_string()))
 }
 
 pub(super) fn get_sketch(sketches: &DocumentSketches, index: i64) -> Result<&PlacedSketch, Error> {

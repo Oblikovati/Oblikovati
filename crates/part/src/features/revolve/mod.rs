@@ -16,7 +16,7 @@ use crate::{
         wire_helpers::{
             dto::{parse_thin_feature_value, resolve_open_or_closed_profile},
             first_scalar_f64, json_angle_rad, json_bool, json_name, json_u64, resolve_profile,
-            scalar, wire_err,
+            scalar, sketch_at_index, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -151,11 +151,10 @@ fn resolve_revolve_profile(
     }
     let raw_sk = json_u64(v, "sketch")
         .or_else(|| json_u64(v, "sketchIndex"))
-        .filter(|&id| id > 0)
-        .ok_or_else(|| wire_err("sketch", "positive sketch id"))?;
+        .ok_or_else(|| wire_err("sketch", "sketch index"))?;
     let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
     let axis = json_u64(v, "axisEntity").map(SketchEntityId);
-    let sk = oblikovati_sketch::DocumentSketchId(raw_sk);
+    let sk = sketch_at_index(doc, raw_sk)?;
     let sel = resolve_open_or_closed_profile(doc, sk, idx, axis, true)?;
     Ok((sk, sel))
 }

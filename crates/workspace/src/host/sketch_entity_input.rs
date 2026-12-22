@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The fields of `sketch.addEntity` that all entity kinds share: the sketch, the points, and the
+//! reference-geometry flags.
+
+use super::sketch::sketch_err;
+use oblikovati_api::wire::{AddSketchEntityArgs, AddSketchEntityResult};
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_part::PartDocument;
+use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId};
+
+/// Find a sketch by the index that `sketch.create` gave, or by its position in the part.
+pub(super) fn resolve_sketch_id(
+    doc: &PartDocument,
+    raw: i64,
+) -> Result<DocumentSketchId, DomainError> {
+    let sketch = doc.sketches().at_wire_index(raw);
+    sketch.map(|item| item.id()).map_err(sketch_err)
+}
+
+/// The defining points in centimetres. Expressions replace the plain coordinates.
+pub(super) fn extract_points(
+    doc: &PartDocument,
+    args: &AddSketchEntityArgs,
+) -> Result<Vec<[f64; 2]>, DomainError> {
+    let expressions = args.point_exprs.as_deref().unwrap_or_default();
+    if !expressions.is_empty() {
+        let pairs = expressions.iter().enumerate();
+        return pairs
+            .map(|(index, pair)| expression_point(doc, index, pair.as_deref().unwrap_or_default()))
+            .collect();
+    }
+    let pairs = args
+        .points
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .enumerate();
+    pairs
+        .map(|(index, pair)| literal_point(doc, index, pair.as_deref().unwrap_or_default()))
+        .collect()
+}
+
+fn literal_point(doc: &PartDocument, index: usize, pair: &[f64]) -> Result<[f64; 2], DomainError> {
+    let units = doc.parameters().units();
+    let invalid = || {
+        sketch_err(format!(
+            "sketch.addEntity point {index} {pair:?}: expected two finite coordinates"
+        ))
+    };
+    let pair = <[f64; 2]>::try_from(pair).map_err(|_| invalid())?;
+    let point = pair.map(|value| units.from_preferred(value, Dimension::Length).value);
+    if point.iter().all(|value| value.is_finite()) {
+        return Ok(point);
+    }
+    Err(invalid())
+}
+
+fn expression_point(
+    doc: &PartDocument,
+    index: usize,
+    pair: &[String],
+) -> Result<[f64; 2], DomainError> {
+    let [x, y] = pair else {
+        return Err(sketch_err(format!(
+            "sketch.addEntity pointExprs {index} {pair:?}: expected [x-expression, y-expression]"
+        )));
+    };
+    Ok([length_cm(doc, x)?, length_cm(doc, y)?])
+}
+
+/// A number without a unit is in centimetres, as the API contract says for point expressions.
+fn length_cm(doc: &PartDocument, source: &str) -> Result<f64, DomainError> {
+    let invalid = |cause: String| {
+        sketch_err(format!(
+            "sketch.addEntity length expression {source:?}: expected a length: {cause}"
+        ))
+    };
+    let value = doc.parameters().evaluate_expression(source);
+    let value = value.map_err(|cause| invalid(cause.to_string()))?;
+    match value.dimension {
+        Dimension::Length | Dimension::Unitless => Ok(value.value),
+        other => Err(invalid(format!("it is a {other:?}"))),
+    }
+}
+
+/// Mark the new curves as construction geometry, and a new line as the axis of revolution.
+pub(super) fn apply_reference_flags(
+    geom: &mut Sketch2D,
+    args: &AddSketchEntityArgs,
+    created: &AddSketchEntityResult,
+) -> Result<(), DomainError> {
+    let axis = args.centerline && args.kind == "line";
+    if axis {
+        let line = SketchEntityId(created.entity_id);
+        geom.set_line_centerline(line, true).map_err(sketch_err)?;
+    }
+    // A centerline is always reference geometry; a point has no construction state.
+    if args.kind == "point" || !(args.construction || axis) {
+        return Ok(());
+    }
+    let one = [created.entity_id];
+    let created = created.entity_i_ds.as_deref().unwrap_or(&one);
+    let curves: Vec<_> = created.iter().copied().map(SketchEntityId).collect();
+    let marked = geom.set_curve_construction(&curves, true);
+    marked.map(drop).map_err(sketch_err)
+}

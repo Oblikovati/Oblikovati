@@ -138,21 +138,9 @@ fn sketch_geometry(
     sketch_index: i64,
 ) -> Result<&Sketch2D, WorkspaceError> {
     let part = state.require_part(doc_id)?;
-    let idx = usize::try_from(sketch_index).map_err(|_| {
-        WorkspaceError::Invalid(format!(
-            "sketch index {sketch_index}: expected a non-negative sketch index"
-        ))
-    })?;
-    part.document()
-        .sketches()
-        .sketches()
-        .get(idx)
-        .map(|s| s.geometry())
-        .ok_or_else(|| {
-            WorkspaceError::Invalid(format!(
-                "sketch index {sketch_index}: expected an existing sketch"
-            ))
-        })
+    let sketch = part.document().sketches().at_wire_index(sketch_index);
+    let sketch = sketch.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
+    Ok(sketch.geometry())
 }
 
 fn resolve_target_entities(

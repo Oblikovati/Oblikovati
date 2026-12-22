@@ -367,13 +367,15 @@ pub(crate) fn resolve_open_or_closed_profile(
     exclude: Option<crate::sketch::SketchEntityId>,
     allow_open: bool,
 ) -> Result<crate::feature::sketch_prism::SketchPrismSelection, DomainError> {
-    if let Ok(regions) = doc.discover_sketch_profiles(sk, crate::eval::default_part_policy())
-        && let Some(region) = regions.get(idx)
-    {
+    let regions = doc.discover_sketch_profiles(sk, crate::eval::default_part_policy());
+    if let Some(region) = regions.iter().flatten().nth(idx) {
         return Ok(region.selection());
     }
     if !allow_open {
-        return Err(wire_err("profileIndex", "valid discovered sketch profile"));
+        let found = regions.map(|regions| regions.len());
+        let found = found.map_err(|cause| wire_err("sketch profiles", cause))?;
+        let expected = format!("valid discovered sketch profile below {found}");
+        return Err(wire_err(format!("profileIndex {idx}"), expected));
     }
     let placed = doc
         .sketches()

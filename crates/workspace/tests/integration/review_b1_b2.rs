@@ -107,7 +107,9 @@ fn b1_workplane_authored_sketch_survives_update_without_wipe_or_undo_pollution()
         let ents = call_ok(&host, "sketch.entities", json!({"sketchIndex": sk_wp}))["entities"]
             .as_array()
             .unwrap()
-            .len();
+            .iter()
+            .filter(|item| item["kind"] != "point")
+            .count();
         assert_eq!(
             ents, 5,
             "4 rectangle lines + 1 circle must survive documents.update"

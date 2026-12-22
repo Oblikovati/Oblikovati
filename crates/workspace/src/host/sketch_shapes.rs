@@ -2,7 +2,7 @@
 //! Advanced 2D sketch shape wire adapters (`polygon`, `slot`, `equationCurve`, `bridgeCurve`,
 //! `rectangle`, `polyline`) backed directly by `oblikovati_sketch::Sketch2D` (#3908).
 
-use super::sketch::{extract_points, sketch_err};
+use super::{sketch::sketch_err, sketch_entity_input::extract_points};
 use oblikovati_api::wire::{AddSketchEntityArgs, AddSketchEntityResult};
 use oblikovati_foundation::{Dimension, Document, DomainError};
 use oblikovati_part::PartDocument;

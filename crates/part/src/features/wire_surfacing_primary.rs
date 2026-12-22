@@ -86,14 +86,8 @@ fn find_placed_sketch<'a>(
     raw_idx: i64,
     label: &str,
 ) -> Result<&'a crate::document_sketch::PlacedSketch, DomainError> {
-    let idx = usize::try_from(raw_idx)
-        .map_err(|_| wire_err(label, format!("non-negative sketch index, got {raw_idx}")))?;
-    let sketches = doc.sketches().sketches();
-    sketches
-        .iter()
-        .find(|s| s.id().0 == idx as u64)
-        .or_else(|| sketches.get(idx))
-        .ok_or_else(|| wire_err(label, format!("existing sketch {idx}")))
+    let sketch = doc.sketches().at_wire_index(raw_idx);
+    sketch.map_err(|cause| wire_err(label, cause))
 }
 
 fn parse_boundary_condition(raw: &str) -> Result<BoundaryCondition, DomainError> {

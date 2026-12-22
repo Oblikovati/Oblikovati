@@ -31,6 +31,7 @@ mod review_b3_b5;
 mod seq_guids;
 mod shell_and_assembly_coverage;
 mod sketch3d_and_shapes_coverage;
+mod sketch_entity_contract_host;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;
 mod surfacing_f05_fillets_host;

@@ -21,7 +21,7 @@ use crate::{
                 deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm,
                 parse_thin_feature_value, resolve_open_or_closed_profile,
             },
-            first_scalar_f64, json_name, scalar, scalar_f64_at, wire_err,
+            first_scalar_f64, json_name, scalar, scalar_f64_at, sketch_at_index, wire_err,
         },
     },
 };
@@ -187,12 +187,10 @@ fn resolve_extrude_profile(
     allow_open: bool,
 ) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
     let raw_sk = u64::try_from(args.sketch_index)
-        .ok()
-        .filter(|&id| id > 0)
-        .ok_or_else(|| wire_err("sketchIndex", "positive sketch id"))?;
+        .map_err(|_| wire_err("sketchIndex", "non-negative sketch index"))?;
     let idx = usize::try_from(args.profile_index)
         .map_err(|_| wire_err("profileIndex", "non-negative profile index"))?;
-    let sk = DocumentSketchId(raw_sk);
+    let sk = sketch_at_index(doc, raw_sk)?;
     let sel = resolve_open_or_closed_profile(doc, sk, idx, None, allow_open)?;
     Ok((sk, sel))
 }

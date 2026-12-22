@@ -20,7 +20,7 @@ use crate::{
                 parse_thin_feature_value, resolve_open_or_closed_profile, resolve_solid_target_body,
             },
             json_bool, json_name, json_opt_angle_rad, json_u64, resolve_profile, scalar,
-            scalar_f64_at, wire_err,
+            scalar_f64_at, sketch_at_index, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -161,10 +161,9 @@ fn resolve_sweep_profile(
     }
     let raw_sk = json_u64(v, "sketch")
         .or_else(|| json_u64(v, "sketchIndex"))
-        .filter(|&id| id > 0)
-        .ok_or_else(|| wire_err("sketch", "positive sketch id"))?;
+        .ok_or_else(|| wire_err("sketch", "sketch index"))?;
     let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
-    let sk = DocumentSketchId(raw_sk);
+    let sk = sketch_at_index(doc, raw_sk)?;
     let sel = resolve_open_or_closed_profile(doc, sk, idx, None, true)?;
     Ok((sk, sel))
 }
@@ -182,7 +181,7 @@ fn resolve_wire_path(
         )
         .map_err(|e| wire_err("sweep", e));
     }
-    let sketch = DocumentSketchId(req_u64(v, "pathSketch")?);
+    let sketch = sketch_at_index(doc, req_u64(v, "pathSketch")?)?;
     if let Some(items) = v.get("pathEntities").and_then(Value::as_array) {
         return parse_entity_list(sketch, items);
     }

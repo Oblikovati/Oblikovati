@@ -235,64 +235,6 @@ impl Sketch2D {
         Ok((pt_ids, edges))
     }
 
-    /// Collect owned point IDs belonging to splines and equation curves (for standalone filtering).
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_sketch::Sketch2D;
-    /// let sketch = Sketch2D::default();
-    /// assert!(sketch.extended_owned_point_ids().is_empty());
-    /// ```
-    pub fn extended_owned_point_ids(&self) -> Vec<SketchEntityId> {
-        let mut out = Vec::new();
-        for spline in self.splines() {
-            out.extend(spline.points().iter().copied());
-        }
-        for curve in self.equation_curves() {
-            if let Some(ends) = curve.endpoints {
-                out.extend(ends);
-            }
-        }
-        out
-    }
-
-    /// Summarize spline entities as `(id, control_point_positions)` for wire enumeration.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_sketch::Sketch2D;
-    /// let sketch = Sketch2D::default();
-    /// assert!(sketch.spline_wire_summaries().is_empty());
-    /// ```
-    pub fn spline_wire_summaries(&self) -> Vec<(SketchEntityId, Vec<[f64; 2]>)> {
-        self.splines()
-            .iter()
-            .map(|s| {
-                let pts = s
-                    .points()
-                    .iter()
-                    .filter_map(|pid| self.point(*pid).ok().map(|p| p.position))
-                    .collect();
-                (s.id(), pts)
-            })
-            .collect()
-    }
-
-    /// Summarize equation curve entities as `(id, sample_positions)` for wire enumeration.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_sketch::Sketch2D;
-    /// let sketch = Sketch2D::default();
-    /// assert!(sketch.equation_curve_wire_summaries().is_empty());
-    /// ```
-    pub fn equation_curve_wire_summaries(&self) -> Vec<(SketchEntityId, Vec<[f64; 2]>)> {
-        self.equation_curves()
-            .iter()
-            .map(|c| (c.id, c.samples.clone()))
-            .collect()
-    }
-
     fn equation_endpoints(
         &mut self,
         samples: &[[f64; 2]],

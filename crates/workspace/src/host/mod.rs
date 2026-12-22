@@ -33,6 +33,7 @@ mod sketch_brep_projection;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
+mod sketch_entity_input;
 mod sketch_extra;
 #[cfg(test)]
 mod sketch_extra_tests;

@@ -149,7 +149,7 @@ fn parse_split_solid_tool(
                 "workPlaneIndex",
             )?))
         }
-        "path" => parse_split_path_tool(args),
+        "path" => parse_split_path_tool(doc, args),
         other => Err(wire_err(
             format!("splitSolid tool {other:?}"),
             "workPlane or path",
@@ -157,13 +157,16 @@ fn parse_split_solid_tool(
     }
 }
 
-fn parse_split_path_tool(args: &featureargs::SplitSolid) -> Result<SplitTool, DomainError> {
+fn parse_split_path_tool(
+    doc: &PartDocument,
+    args: &featureargs::SplitSolid,
+) -> Result<SplitTool, DomainError> {
     let sk = u64::try_from(args.sketch_index)
         .map_err(|_| wire_err("sketchIndex", "non-negative sketch index"))?;
     let ent = u64::try_from(args.profile_index)
         .map_err(|_| wire_err("profileIndex", "non-negative curve entity id"))?;
     Ok(SplitTool::SketchCurve {
-        sketch: DocumentSketchId(sk),
+        sketch: crate::features::wire_helpers::sketch_at_index(doc, sk)?,
         entity: SketchEntityId(ent),
     })
 }
