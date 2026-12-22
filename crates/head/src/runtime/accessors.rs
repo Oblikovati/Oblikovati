@@ -409,6 +409,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(crate) fn sync_window_extent(&mut self, extent: [u32; 2]) {
+        self.frame.pick.extent = Some(extent);
         self.workspace
             .set_window_frame(i64::from(extent[0]), i64::from(extent[1]));
     }

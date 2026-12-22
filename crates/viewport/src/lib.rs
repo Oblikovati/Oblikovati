@@ -28,6 +28,8 @@ mod live_clipping;
 mod presentation;
 mod scene_placement;
 pub use live_clipping::clip_scene_with_planes;
+mod view_ray;
+pub use view_ray::{ViewClip, ViewRay, ViewSpan};
 mod section_clip;
 pub use presentation::{PartPresentation, PartPresentationDecline};
 pub use section_clip::{

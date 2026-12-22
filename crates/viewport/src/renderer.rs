@@ -232,6 +232,18 @@ impl Drop for RenderView {
     }
 }
 
+/// Build the camera of a new view, to compare with other projection code.
+#[cfg(test)]
+pub(crate) fn native_camera(
+    input: ViewportCamera,
+    extent: [u32; 2],
+) -> Result<Handle<Graphic3dCamera>, String> {
+    let camera = Handle::new(Graphic3dCamera::default());
+    configure_orientation(&camera, input)?;
+    configure_projection(&camera, input, extent)?;
+    Ok(camera)
+}
+
 fn configure_orientation(
     camera: &Handle<Graphic3dCamera>,
     input: ViewportCamera,

@@ -49,7 +49,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
-        if self.try_route_drawing_viewport_click(position)
+        if self.try_route_pick_click(position)
+            || self.try_route_drawing_viewport_click(position)
             || self.try_route_sketch_viewport_click(position)
         {
             return true;
@@ -252,7 +253,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.dismiss_active_domain_panel() {
+        if self.cancel_viewport_pick() || self.dismiss_active_domain_panel() {
             return;
         }
         let res = self.workspace.escape_command_line();

@@ -7,10 +7,14 @@ mod evaluated;
 mod evaluated_tests;
 mod face_wire;
 mod mass;
+mod surface_pick;
+#[cfg(test)]
+mod surface_pick_tests;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
 pub(crate) use face_wire::to_wire_edge_geometry;
+pub use surface_pick::{SurfacePick, VisibleSpan};
 
 use crate::{
     document::PartDocument,

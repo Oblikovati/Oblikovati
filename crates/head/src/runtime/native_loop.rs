@@ -97,6 +97,9 @@ impl NativeLoopContext {
         drain_macos_lifecycle(desktop);
         if !desktop.exit_requested() {
             self.render_frame_step(desktop)?;
+            if let Some(server) = automation {
+                server.publish(&desktop.take_viewport_pick_events());
+            }
             sleep_if_interactive(options);
         }
         Ok(())
@@ -120,7 +123,7 @@ impl NativeLoopContext {
                 None => view.capture(),
             };
             let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
-            pending.respond(reply);
+            server.finish(pending, reply, &desktop.take_viewport_pick_events());
         }
     }
 

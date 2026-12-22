@@ -4,6 +4,7 @@
 
 ### Added
 
+`interaction.beginPick` and `interaction.cancelPick` let a client ask the user for a face. A `viewport.picked` event line on the same connection gives the exact point, normal, UV, and keys. Client graphics and point clouds are refused, because the live viewport does not draw them.
 - `analysis.massProperties` with `includeAssembly` gives the mass, centroid, and inertia of an assembly. `overrides` set the mass of virtual and lumped occurrences, and `shellThicknessCm` includes open surface bodies.
 - `view.setClippingPlanes` and `view.getClippingPlanes` clip the live viewport with up to six planes. The caps are optional, and the document does not change.
 - Added in-place `features.edit` of `nonParametricBaseFeature` with `clientId`, `clientFeatureId`, and `drivingParameters` lineage stored in `.opd`, and `targetBodyKeys` on the `stitch` feature (`Oblikovati.API v0.171.0`) (#4301).

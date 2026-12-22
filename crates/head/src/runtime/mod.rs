@@ -58,6 +58,8 @@ pub mod updater_bridge;
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod viewport_pick;
+mod wire_events;
 pub mod wire_server;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
@@ -135,6 +137,7 @@ struct RuntimeFrameState {
     sketch_move_picked: Vec<u64>,
     sketch_move_base: Option<[f64; 2]>,
     sketch_move_approved_geom: bool,
+    pick: viewport_pick::ViewportPickState,
 }
 
 impl RuntimeFrameState {
@@ -450,6 +453,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
         self.workspace.set_status_text(&self.status_message);
+        if let Some(reply) = self.try_pick_wire(method, request) {
+            return reply;
+        }
         if method == oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT {
             return self.dispatch_wire_command_line_submit(request);
         }

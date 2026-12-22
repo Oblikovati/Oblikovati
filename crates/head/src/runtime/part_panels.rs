@@ -275,7 +275,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn point_hits_any_widget(widgets: &[GuiAccessibleWidget], pos: [i32; 2]) -> bool {
+pub(super) fn point_hits_any_widget(widgets: &[GuiAccessibleWidget], pos: [i32; 2]) -> bool {
     let (px, py) = (pos[0] as f32, pos[1] as f32);
     widgets.iter().any(|w| {
         let [x0, y0, x1, y1] = w.bounds;

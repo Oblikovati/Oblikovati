@@ -9,7 +9,7 @@ use oblikovati_gui::{
     GuiSectionViewSession,
 };
 use oblikovati_viewport::{
-    SectionClipMode, SectionClipPlane, ViewportScene, clip_scene_with_section,
+    SectionClipMode, SectionClipPlane, ViewClip, ViewportScene, clip_scene_with_section,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -85,15 +85,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn clip_scene_for_active_section(&self, scene: ViewportScene) -> ViewportScene {
-        let Some((mode_name, planes)) = self.workspace.active_part_section_view() else {
-            return scene;
+        match self.active_section_clip() {
+            Some((mode, planes)) => clip_scene_with_section(&scene, mode, &planes),
+            None => scene,
+        }
+    }
+
+    /// The regions that the active Section View keeps; one region without planes keeps all.
+    pub(super) fn active_section_regions(&self) -> Vec<Vec<ViewClip>> {
+        let Some((mode, planes)) = self.active_section_clip() else {
+            return vec![Vec::new()];
         };
+        let clips = planes.into_iter().map(|plane| ViewClip {
+            plane,
+            capped: true,
+        });
+        match mode {
+            SectionClipMode::Half => vec![clips.take(1).collect()],
+            SectionClipMode::Quarter => vec![clips.collect()],
+            SectionClipMode::ThreeQuarter => clips.map(|clip| vec![clip]).collect(),
+        }
+    }
+
+    fn active_section_clip(&self) -> Option<(SectionClipMode, Vec<SectionClipPlane>)> {
+        let (mode_name, planes) = self.workspace.active_part_section_view()?;
         let mode = match mode_name.as_str() {
             "quarter" => SectionClipMode::Quarter,
             "three_quarter" => SectionClipMode::ThreeQuarter,
             _ => SectionClipMode::Half,
         };
-        let clip_planes: Vec<SectionClipPlane> = planes
+        let clip_planes = planes
             .into_iter()
             .map(|[origin, normal, u_axis]| SectionClipPlane {
                 origin,
@@ -101,7 +122,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 u_axis,
             })
             .collect();
-        clip_scene_with_section(&scene, mode, &clip_planes)
+        Some((mode, clip_planes))
     }
 
     fn apply_section_view_toolbar_action(&mut self, action: &GuiSectionViewAction) {
