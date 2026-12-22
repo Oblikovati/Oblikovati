@@ -4,6 +4,7 @@
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
 mod dispatch;
+mod drawing_views;
 mod events;
 mod host;
 mod open_document;
@@ -64,6 +65,7 @@ mod workspace_unit_tests;
 pub use dispatch::{
     DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
 };
+pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};

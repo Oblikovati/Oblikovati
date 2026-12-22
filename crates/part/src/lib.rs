@@ -114,7 +114,7 @@ pub use ipart_factory::IpartFactory;
 pub use kernel::SolidOverlap;
 pub use kernel::{
     DrawingProjection, DrawingProjectionFrame, EvaluationFailure, MassRollup, NamedEdgeHit,
-    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy, SketchRegionBoundary,
+    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
 };
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};

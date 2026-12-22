@@ -56,7 +56,7 @@ pub use attribute::{
     ObjectAttribute, ObjectAttributeSet,
 };
 pub use clock::{Instant, system_time_now};
-pub use datum_ref::{DATUM_REF_V2_PREFIX, DatumReference};
+pub use datum_ref::DatumReference;
 pub use datum_refs::{
     DatumFeatureId, DocumentSketchId, FeatureReadFootprint, FeatureReadKey, SharedCause,
     SketchConstraintId, SketchLocalEntityId, WorkAxisReference, WorkPlaneFaceReference,
@@ -69,9 +69,7 @@ pub use diagnostic_shader::{
     ZebraColorScheme, ZebraDirection, ZebraShaderConfig,
 };
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
-pub use document::{
-    CheckpointId, Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory,
-};
+pub use document::{Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory};
 pub use enclosure::Enclosure;
 pub use evaluation::{
     EvaluationScope, EvaluationTransition, HasEvaluationScope, PreparedCandidateSeal,
@@ -80,12 +78,12 @@ pub use evaluation::{
 };
 pub use exact_bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
 pub use fits::{FitBand, FitError};
-pub use guid::{DocumentGuid, DocumentGuidError, SketchReferenceUuid};
+pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
     DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,
     FileIdentity, FileIdentityRecord, GuidSource, IdentityRecordError, IdentityRegistration,
-    IdentityRegistrationError, IdentityTransitionError, OCCURRENCE_REF_V1_PREFIX, OccurrencePath,
-    OccurrenceReference, RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme,
+    IdentityRegistrationError, IdentityTransitionError, OccurrencePath, OccurrenceReference,
+    RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme,
     SemanticReferenceName, SystemGuidSource, topology_reference_document,
 };
 pub use ids::{
@@ -93,10 +91,7 @@ pub use ids::{
     ReferenceKey, SketchEntityId, SketchId, VertexKey,
 };
 pub use interest::{DocumentInterests, InterestError};
-pub use metadata_value::{
-    normalize as normalize_metadata_value, same as same_metadata_value,
-    validate as validate_metadata_value,
-};
+pub use metadata_value::{same as same_metadata_value, validate as validate_metadata_value};
 pub use named_view::{NamedViewCamera, NamedViews};
 pub use property::{
     DESIGN_TRACKING, DOCUMENT_SUMMARY, DocumentProperties, DocumentProperty, DocumentPropertySet,

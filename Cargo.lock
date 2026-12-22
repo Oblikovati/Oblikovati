@@ -3008,7 +3008,6 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-cli",
  "oblikovati-command-core",
- "oblikovati-drawing",
  "oblikovati-foundation",
  "oblikovati-gui",
  "oblikovati-head",

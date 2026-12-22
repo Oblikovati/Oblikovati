@@ -113,6 +113,9 @@ jobs:
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/private-dependencies
+        with:
+          corliss-key: ${{ secrets.CORLISS_DEPLOY_KEY }}
       - uses: ./.github/actions/setup
       - name: Verify BDD behavior ledger and harness tests
         run: cargo xtask bdd check

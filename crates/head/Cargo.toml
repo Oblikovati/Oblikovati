@@ -32,7 +32,6 @@ oblikovati-command-core = { path = "../command-core" }
 oblikovati-foundation = { path = "../foundation" }
 oblikovati-workspace = { path = "../workspace" }
 oblikovati-gui = { path = "../gui" }
-oblikovati-drawing = { path = "../drawing" }
 oblikovati-cli = { path = "../cli" }
 oblikovati-script = { path = "../script" }
 oblikovati-viewport = { path = "../viewport" }

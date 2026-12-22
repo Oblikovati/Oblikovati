@@ -9,12 +9,11 @@ use oblikovati_api::types::{
     DRAWING_VIEW_SLICE, DrawingViewType,
 };
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
-use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::FeatureId;
 use oblikovati_gui::{
     DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingSheetAction, GuiShellAction,
 };
-use oblikovati_workspace::{DocumentFiles, OpenDocument};
+use oblikovati_workspace::{DocumentFiles, DrawingViewLocation};
 use std::time::{Duration, Instant};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
@@ -94,12 +93,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _res = rt.edit_drawing_view("Front");
     /// ```
     pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingViewEditTarget, String> {
-        let (target, target_id) = {
-            let doc = active_drawing_document(&self.workspace)?;
-            let target = resolve_view_edit_target(doc, view_name)?;
-            let target_id = sequential_view_feature_id(doc, target, view_name)?;
-            (target, target_id)
+        let view = self.named_drawing_view(view_name)?;
+        let target = DrawingViewEditTarget {
+            sheet_index: view.sheet_index,
+            view_index: view.view_index,
+            panel_kind: panel_kind_for_view_type(view.kind)?,
         };
+        let target_id = FeatureId::new(view.ordinal).map_err(|err| {
+            format!(
+                "edit drawing view {view_name:?}: invalid feature id {}: {err}",
+                view.ordinal
+            )
+        })?;
         self.open_drawing_panel(target.panel_kind, ToolLaunchMode::Edit { target_id });
         self.status_message = format!("Editing drawing view {view_name}");
         Ok(target)
@@ -109,23 +114,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         feature_id: FeatureId,
     ) -> Result<bool, String> {
-        let Some(doc) = self
-            .workspace
-            .active_document()
-            .and_then(OpenDocument::as_drawing)
-            .map(|s| s.document())
-        else {
+        let views = self.workspace.active_drawing_views().unwrap_or_default();
+        let Some(view) = views.iter().find(|view| view.ordinal == feature_id.raw()) else {
             return Ok(false);
         };
-        let Some(view_name) = find_view_name_by_ordinal(doc, feature_id.raw()) else {
-            return Ok(false);
-        };
-        let _ = self.edit_drawing_view(&view_name)?;
+        let _ = self.edit_drawing_view(&view.name)?;
         Ok(true)
     }
 
+    fn named_drawing_view(&self, view_name: &str) -> Result<DrawingViewLocation, String> {
+        let views = self
+            .workspace
+            .active_drawing_views()
+            .ok_or("edit drawing view: expected an active Drawing document")?;
+        views
+            .into_iter()
+            .find(|view| view.name == view_name)
+            .ok_or_else(|| {
+                format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
+            })
+    }
+
     pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.frame.popup_open || active_drawing_document(&self.workspace).is_err() {
+        if self.frame.popup_open || self.workspace.active_drawing_views().is_none() {
             return false;
         }
         let double_click = self.record_drawing_click(position);
@@ -228,74 +239,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tree.nodes.push((DRAWING_PANEL_NODE, dialog));
         tree.nodes.push((DRAWING_PROMPT_NODE, prompt));
     }
-}
-
-fn active_drawing_document<F: DocumentFiles>(
-    workspace: &oblikovati_workspace::Workspace<F>,
-) -> Result<&DrawingDocument, String> {
-    workspace
-        .active_document()
-        .and_then(OpenDocument::as_drawing)
-        .map(|session| session.document())
-        .ok_or_else(|| "edit drawing view: expected an active Drawing document".to_owned())
-}
-
-fn find_view_name_by_ordinal(doc: &DrawingDocument, ordinal: u64) -> Option<String> {
-    let target_idx = usize::try_from(ordinal.checked_sub(1)?).ok()?;
-    doc.sheets()
-        .iter()
-        .flat_map(|sheet| sheet.views.iter())
-        .nth(target_idx)
-        .map(|view| view.name.clone())
-}
-
-fn resolve_view_edit_target(
-    doc: &DrawingDocument,
-    view_name: &str,
-) -> Result<DrawingViewEditTarget, String> {
-    let found = find_named_view(doc, view_name).ok_or_else(|| {
-        format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
-    })?;
-    Ok(DrawingViewEditTarget {
-        sheet_index: found.0,
-        view_index: found.1,
-        panel_kind: panel_kind_for_view_type(found.2)?,
-    })
-}
-
-fn find_named_view(
-    doc: &DrawingDocument,
-    view_name: &str,
-) -> Option<(usize, usize, DrawingViewType)> {
-    doc.sheets()
-        .iter()
-        .enumerate()
-        .find_map(|(sheet_idx, sheet)| {
-            let (view_idx, view) = sheet
-                .views
-                .iter()
-                .enumerate()
-                .find(|(_, v)| v.name == view_name)?;
-            Some((sheet_idx, view_idx, view.kind))
-        })
-}
-
-fn sequential_view_feature_id(
-    doc: &DrawingDocument,
-    target: DrawingViewEditTarget,
-    view_name: &str,
-) -> Result<FeatureId, String> {
-    let prior_views: usize = doc
-        .sheets()
-        .iter()
-        .take(target.sheet_index)
-        .map(|sheet| sheet.views.len())
-        .sum();
-    let ordinal = u64::try_from(prior_views + target.view_index + 1)
-        .map_err(|err| format!("edit drawing view {view_name:?}: view ordinal overflow: {err}"))?;
-    FeatureId::new(ordinal).map_err(|err| {
-        format!("edit drawing view {view_name:?}: invalid feature id {ordinal}: {err}")
-    })
 }
 
 fn panel_kind_for_view_type(kind: DrawingViewType) -> Result<DrawingPanelKind, String> {
