@@ -8,6 +8,7 @@ mod assembly_panel_helper_tests;
 mod assembly_panels_tests;
 mod camera_tests;
 mod close_prompt_tests;
+mod command_words_tests;
 mod document_projection_tests;
 mod drawing_canvas_tests;
 mod express_producer_tests;

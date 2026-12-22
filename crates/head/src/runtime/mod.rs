@@ -13,6 +13,7 @@ mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
 mod builtin_commands;
+mod command_words;
 pub mod display_host;
 mod document_camera;
 mod document_projection;
@@ -104,6 +105,8 @@ struct RuntimeFrameState {
     prompt_prefs_path: Option<std::path::PathBuf>,
     prompt_preferences: oblikovati_foundation::PromptPreferences,
     edited_sketch: Option<edited_sketch::EditedSketch>,
+    /// The environment of the workspace is the sketch environment.
+    in_sketch: bool,
     shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     last_constraint_command: Option<String>,
     applied_sketch_constraints: std::collections::BTreeSet<(DocumentId, i64, String, Vec<u64>)>,
@@ -217,6 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn sync_display_from_workspace(&mut self) -> Result<bool, String> {
         self.sync_camera_from_workspace();
+        self.follow_sketch_environment();
         let clip_revision = self.workspace.live_clipping().1;
         let stamp = self
             .workspace
@@ -288,13 +292,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         let command_id = shell_actions::command_names::panel_name(command_id);
         if self.try_builtin_workspace_command(command_id)?
+            || self.try_open_panel_choice(command_id)?
             || self.try_open_declarative_panel(command_id)?
             || self.try_start_repl_tool(command_id)
             || self.try_catalog_action(command_id)?
         {
             return Ok(());
         }
-        shell_actions::command_names::require_available(command_id)?;
+        if !self.workspace.repl().has_tool(command_id) {
+            shell_actions::command_names::require_available(command_id)?;
+        }
         self.execute_command_line_fallback(command_id)
     }
 

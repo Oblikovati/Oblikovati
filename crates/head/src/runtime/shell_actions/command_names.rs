@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Ribbon and search names of commands whose panel has another name.
+//! Ribbon, search, and Command Window names of commands whose panel has another name.
+use oblikovati_command_core::CommandVocabulary;
 
 /// (name in the ribbon or the search, name of the panel)
 const PANEL_NAMES: &[(&str, &str)] = &[
+    ("Assemble.FreeMove", "Assembly.FreeMove"),
     ("Assembly.CopyComponents", "Assembly.Copy"),
+    ("GetStarted.NewAssembly", "File.NewAssembly"),
+    ("GetStarted.NewDrawing", "File.NewDrawing"),
+    ("Modify.SketchDrivenPattern", "Part.SketchDrivenPattern"),
+    ("edit.redo", "Edit.Redo"),
+    ("edit.undo", "Edit.Undo"),
+    ("file.save", "File.Save"),
+    ("tool.cancel", "Tool.Cancel"),
     ("Drawing.BreakOut", "Drawing.BreakOutView"),
     ("Drawing.Dimension", "Drawing.GeneralDimension"),
     ("Drawing.NewSheet", "Drawing.AddSheet"),
@@ -18,7 +27,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ),
     ("Work.Plane.ThreePoints", "WorkPlane.ThroughThreePoints"),
     ("Assembly.CreateInPlace", "Assembly.InPlaceEdit"),
-    ("Assembly.JointRigid", "Assembly.Joint"),
     ("Assembly.Mate", "Assembly.Constraint"),
     ("Create.Coil", "Part.Coil"),
     ("Create.Decal", "Part.Decal"),
@@ -39,6 +47,50 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Work.Point", "Part.WorkPoint"),
     ("Work.UCS", "Part.Ucs"),
 ];
+
+/// A command that opens a panel with one choice made: (command, panel, field, choice).
+const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
+    ("Assembly.Angle", "Assembly.Constraint", "type", "Angle"),
+    ("Assembly.Flush", "Assembly.Constraint", "type", "Flush"),
+    ("Assembly.Insert", "Assembly.Constraint", "type", "Insert"),
+    ("Assembly.Tangent", "Assembly.Constraint", "type", "Tangent"),
+    ("Assembly.JointBall", "Assembly.Joint", "type", "Ball"),
+    (
+        "Assembly.JointCylindrical",
+        "Assembly.Joint",
+        "type",
+        "Cylindrical",
+    ),
+    ("Assembly.JointPlanar", "Assembly.Joint", "type", "Planar"),
+    ("Assembly.JointRigid", "Assembly.Joint", "type", "Rigid"),
+    (
+        "Assembly.JointRotational",
+        "Assembly.Joint",
+        "type",
+        "Rotational",
+    ),
+    ("Assembly.JointSlider", "Assembly.Joint", "type", "Slider"),
+    (
+        "Assembly.CircularPattern",
+        "Assembly.Pattern",
+        "mode",
+        "Circular",
+    ),
+    (
+        "Assembly.RectangularPattern",
+        "Assembly.Pattern",
+        "mode",
+        "Rectangular",
+    ),
+];
+
+/// The panel, the field, and the choice of `command`.
+pub(in crate::runtime) fn panel_choice(
+    command: &str,
+) -> Option<(&'static str, &'static str, &'static str)> {
+    let entry = PANEL_CHOICES.iter().find(|(name, ..)| *name == command);
+    entry.map(|(_, panel, field, choice)| (*panel, *field, *choice))
+}
 
 /// The panel name of `command`, or `command` itself.
 pub(in crate::runtime) fn panel_name(command: &str) -> &str {
@@ -200,9 +252,10 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Work.Plane.View",
 ];
 
-/// Refuse a command of the list by name. The caller first tries all places that can start it.
+/// Refuse a command of the list or of the Command Manual by name. The caller first tries all places that can start it.
 pub(in crate::runtime) fn require_available(command: &str) -> Result<(), String> {
-    if UNAVAILABLE_COMMANDS.contains(&command) {
+    let vocabulary = CommandVocabulary::default_vocabulary();
+    if UNAVAILABLE_COMMANDS.contains(&command) || vocabulary.by_action_id(command).is_some() {
         return Err(format!("{command} is not available in this version"));
     }
     Ok(())

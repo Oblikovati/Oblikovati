@@ -214,6 +214,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.prepare_sketch3d_repl_line(line) {
             return CommandLineResult::default();
         }
+        if let Some(reply) = self.try_command_word(line) {
+            return reply;
+        }
         let prev_cmd = self
             .workspace
             .repl()
@@ -483,17 +486,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell
             .property_panel_mut()
             .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
-    }
-
-    pub(super) fn dispatch_wire_command_line_submit(
-        &mut self,
-        request: &[u8],
-    ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
-        let args: oblikovati_api::wire::SubmitCommandLineArgs =
-            oblikovati_workspace::decode_wire_arguments(method, request)?;
-        let reply = self.submit_repl_line(&args.line);
-        self.sync_camera_from_workspace();
-        oblikovati_workspace::encode_wire_reply(&reply)
     }
 }

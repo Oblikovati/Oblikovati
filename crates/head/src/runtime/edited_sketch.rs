@@ -4,6 +4,7 @@
 use super::DesktopRuntime;
 use oblikovati_api::{
     client::Caller,
+    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT},
     wire::{
         CreateSketchResult, EditSketchResult, ListSketchesResult, METHOD_FEATURES_ADD,
         METHOD_SKETCH_CREATE, METHOD_SKETCH_EDIT, METHOD_SKETCH_EXIT_EDIT, METHOD_SKETCH_LIST,
@@ -64,6 +65,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             METHOD_FEATURES_ADD => self.clear_active_sketch_for_part_feature(),
             _ => self.forget_closed_sketch(),
         }
+        self.follow_sketch_environment();
+    }
+
+    /// The sketch commands and their shortcuts are only for the time that a sketch is open.
+    ///
+    /// Only a change of the edited sketch sets the environment, so an environment that an
+    /// add-in activates stays.
+    pub(super) fn follow_sketch_environment(&mut self) {
+        let active = self.workspace.active_document_id();
+        let edited = self.frame.edited_sketch;
+        let in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
+        if std::mem::replace(&mut self.frame.in_sketch, in_sketch) == in_sketch {
+            return;
+        }
+        let environment = if in_sketch {
+            SKETCH_ENVIRONMENT
+        } else {
+            BASE_ENVIRONMENT
+        };
+        self.workspace.set_active_environment(environment);
     }
 
     fn note_edited_sketch(&mut self, index: Option<i64>) {

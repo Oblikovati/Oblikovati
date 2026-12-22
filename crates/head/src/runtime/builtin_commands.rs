@@ -2,7 +2,10 @@
 //! Shell built-in commands handled by [`DesktopRuntime`] before the workspace command catalog:
 //! Software Update, Home view, Cancel, and active-document Undo, Redo, and Save (#4304).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::command_names};
+use oblikovati_api::wire::CloseDocumentArgs;
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::{DeclarativeGuiEvent, GuiShellAction, PropertyPanelEvent};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -27,12 +30,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.escape_active_interaction();
                 return Ok(true);
             }
+            "Manage.Parameters" => {
+                self.shell.set_parameters_open(true);
+                self.status_message = "Parameters".into();
+                return Ok(true);
+            }
             _ => {}
         }
         if self.try_view_command(command_id) {
             return Ok(true);
         }
         self.try_active_document_builtin_command(command_id)
+    }
+
+    /// Open a panel with one choice made, for example a constraint of the type "Flush".
+    pub(super) fn try_open_panel_choice(&mut self, command_id: &str) -> Result<bool, String> {
+        let Some((panel, field, choice)) = command_names::panel_choice(command_id) else {
+            return Ok(false);
+        };
+        let opened = self.try_open_declarative_panel(panel)?;
+        self.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+            PropertyPanelEvent::FieldChanged {
+                field_id: field.into(),
+                value: PanelValue::Choice(choice.into()),
+            },
+        ));
+        Ok(opened)
     }
 
     fn try_active_document_builtin_command(&mut self, command_id: &str) -> Result<bool, String> {
@@ -51,6 +74,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Edit.Undo" => self.builtin_undo(active),
             "Edit.Redo" => self.builtin_redo(active),
             "File.Save" => self.save_or_prompt_save_as(active).map(|()| true),
+            "View.Close" => {
+                let (id, force) = (active.raw(), false);
+                self.handle_shell_action(&GuiShellAction::CloseDocument(CloseDocumentArgs {
+                    id,
+                    force,
+                }));
+                Ok(true)
+            }
             _ => Ok(false),
         }
     }

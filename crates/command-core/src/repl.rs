@@ -57,6 +57,30 @@ impl CommandRepl {
         self.window.scrollback()
     }
 
+    /// Change the Command Window: its lines, its prompt, and its focus request.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// repl.window_mut().append_info("Saved part1");
+    /// assert_eq!(repl.scrollback().len(), 1);
+    /// ```
+    pub fn window_mut(&mut self) -> &mut CommandWindowState {
+        &mut self.window
+    }
+
+    /// Tell if a tool is registered for `command_id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// assert!(!CommandRepl::new(CommandCatalog::new()).has_tool("Edit.Undo"));
+    /// ```
+    pub fn has_tool(&self, command_id: &str) -> bool {
+        self.factories.contains_key(command_id)
+    }
+
     pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
         self.active_tool.as_deref()
     }
