@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
-use crate::features::spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel};
+use crate::features::{
+    direct_edit,
+    spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
+};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
     ToolPick, ToolStepOutcome, collect_selected_tags,
@@ -107,15 +110,35 @@ impl PartInteractiveTool {
         }
     }
 
-    fn requires_positive_primary(&self) -> bool {
-        if self.spec.meta.command_id == "Modify.DirectEdit" {
-            return direct_edit_value_rule(&self.values).1;
+    /// The field that a number on the command line changes.
+    fn primary_quantity_id(&self) -> Option<&'static str> {
+        if self.spec.meta.command_id != "Modify.DirectEdit" {
+            return self.spec.primary_quantity_id;
         }
-        self.spec.require_positive_primary
+        let mode = match self.values.get("mode") {
+            Some(PanelValue::Choice(mode)) => Some(mode.as_str()),
+            _ => None,
+        };
+        direct_edit::primary_quantity(mode)
+    }
+
+    fn requires_positive(&self, id: &str) -> bool {
+        if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
+            return self.rect_pattern_count2_gt_one();
+        }
+        let field = self.find_field(id);
+        matches!(field, Some(FieldBlueprint::PositiveQuantity { .. }))
+            || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary)
     }
 
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
-        let positive = self.requires_positive_primary();
+        let Some(id) = self.primary_quantity_id() else {
+            let command = self.spec.meta.command_id;
+            return ToolStepOutcome::Rejected {
+                reason: format!("{command} number {value}: expected a selection or an option"),
+            };
+        };
+        let positive = self.requires_positive(id);
         if !value.is_finite() || (positive && value <= 0.0) {
             let msg = if positive {
                 "numeric magnitude must be finite and strictly positive"
@@ -124,9 +147,6 @@ impl PartInteractiveTool {
             };
             return ToolStepOutcome::Rejected { reason: msg.into() };
         }
-        let Some(id) = self.spec.primary_quantity_id else {
-            return self.record_pick(format!("value:{value}"));
-        };
         let formatted = format!("{value}");
         self.values
             .insert(id.into(), PanelValue::Expression(formatted.clone()));
@@ -164,31 +184,9 @@ impl PartInteractiveTool {
             .all_fields()
             .find_map(|field| field.option_named(option));
         if let Some((id, choice)) = hit {
-            let prev_mode = self.direct_edit_mode().map(str::to_owned);
             self.values
                 .insert(id.into(), PanelValue::Choice(choice.into()));
-            self.normalize_direct_edit_value(id, prev_mode.as_deref());
         }
-    }
-
-    fn direct_edit_mode(&self) -> Option<&str> {
-        match self.values.get("mode") {
-            Some(PanelValue::Choice(choice)) => Some(choice.as_str()),
-            _ => None,
-        }
-    }
-
-    fn normalize_direct_edit_value(&mut self, field_id: &str, prev_mode: Option<&str>) {
-        if self.spec.meta.command_id != "Modify.DirectEdit" || field_id != "mode" {
-            return;
-        }
-        let next = self.direct_edit_mode().unwrap_or("Scale");
-        if prev_mode.unwrap_or("Scale") == next {
-            return;
-        }
-        let expr = direct_edit_default_expr(next).into();
-        self.values
-            .insert("value".into(), PanelValue::Expression(expr));
     }
 
     fn continue_with(&self, message: &str) -> ToolStepOutcome {
@@ -199,15 +197,14 @@ impl PartInteractiveTool {
     }
 
     fn field_quantity_error(&self, field: FieldBlueprint) -> Option<String> {
-        let (id, declared_dim, positive_field) = match field {
-            FieldBlueprint::Quantity { id, dimension, .. } => (id, dimension, false),
-            FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension, true),
+        let (id, dimension) = match field {
+            FieldBlueprint::Quantity { id, dimension, .. }
+            | FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension),
             _ => return None,
         };
         let val = self.values.get(id)?;
-        let (dim, require_positive) =
-            self.effective_quantity_rule(id, declared_dim, positive_field);
-        let err = validate_quantity_value(id, val, dim, &self.parameters, require_positive);
+        let positive = self.requires_positive(id);
+        let err = validate_quantity_value(id, val, dimension, &self.parameters, positive);
         err.or_else(|| self.unit_interval_error(id, val))
     }
 
@@ -222,23 +219,6 @@ impl PartInteractiveTool {
         Some(format!(
             "field {id:?} got {raw:?}; expected Unitless quantity strictly between 0 and 1"
         ))
-    }
-
-    fn effective_quantity_rule(
-        &self,
-        id: &str,
-        declared_dim: Dimension,
-        positive_field: bool,
-    ) -> (Dimension, bool) {
-        if self.spec.meta.command_id == "Modify.DirectEdit" && id == "value" {
-            return direct_edit_value_rule(&self.values);
-        }
-        if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
-            return (declared_dim, self.rect_pattern_count2_gt_one());
-        }
-        let require_positive = positive_field
-            || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary);
-        (declared_dim, require_positive)
     }
 
     fn rect_pattern_count2_gt_one(&self) -> bool {
@@ -278,9 +258,6 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
-        if self.spec.meta.command_id == "Modify.DirectEdit" {
-            apply_direct_edit_dimension(&mut panel, &self.values);
-        }
         for reason in self
             .all_fields()
             .filter_map(|f| self.field_quantity_error(f))
@@ -326,9 +303,7 @@ impl InteractiveTool for PartInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
-        let prev_mode = self.direct_edit_mode().map(str::to_owned);
         self.values.insert(field_id.into(), value);
-        self.normalize_direct_edit_value(field_id, prev_mode.as_deref());
         self.picks = collect_selected_tags(&self.values);
         if let Some(reason) = self.field_quantity_error(field) {
             return ToolStepOutcome::Rejected { reason };
@@ -362,42 +337,6 @@ impl InteractiveTool for PartInteractiveTool {
         self.dim_focused = false;
         ToolStepOutcome::Cancelled {
             message: format!("Cancelled {}", self.spec.meta.label),
-        }
-    }
-}
-
-fn direct_edit_value_rule(values: &BTreeMap<String, PanelValue>) -> (Dimension, bool) {
-    let mode = match values.get("mode") {
-        Some(PanelValue::Choice(choice)) => choice.as_str(),
-        _ => "Scale",
-    };
-    match mode {
-        "Move" | "Size" => (Dimension::Length, false),
-        "Rotate" => (Dimension::Angle, false),
-        "Delete" => (Dimension::Unitless, false),
-        _ => (Dimension::Unitless, true),
-    }
-}
-
-fn direct_edit_default_expr(mode: &str) -> &'static str {
-    match mode {
-        "Delete" => "0",
-        "Move" | "Size" => "1 cm",
-        "Rotate" => "15 deg",
-        _ => "1.1",
-    }
-}
-
-fn apply_direct_edit_dimension(
-    panel: &mut PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) {
-    let (dim, _) = direct_edit_value_rule(values);
-    for control in panel.sections.iter_mut().flat_map(|s| &mut s.controls) {
-        if let PanelControlSpec::QuantityInput { id, dimension, .. } = control
-            && id == "value"
-        {
-            *dimension = dim;
         }
     }
 }

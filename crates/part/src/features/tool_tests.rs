@@ -237,9 +237,9 @@ fn direct_edit_move_hydration_validates_and_scale_requires_positive() {
         "Move hydration must pass P006"
     );
     let mut scale_tool = make_tool(PartFeatureKind::DirectEdit);
-    let _ = scale_tool.on_panel_edit("body", PanelValue::Selection(vec!["body:1".into()]));
+    let _ = scale_tool.on_panel_edit("target", PanelValue::Selection(vec!["body:1".into()]));
     assert!(matches!(
-        scale_tool.on_panel_edit("value", PanelValue::Expression("0".into())),
+        scale_tool.on_panel_edit("scale", PanelValue::Expression("0".into())),
         ToolStepOutcome::Rejected { .. }
     ));
 }

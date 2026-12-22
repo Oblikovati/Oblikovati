@@ -22,8 +22,10 @@ use oblikovati_command_core::{
     ToolStepOutcome,
 };
 use oblikovati_drawing::DrawingCommandSlice;
-use oblikovati_foundation::{Dimension, DocumentId, DocumentKind, DomainError, FeatureId};
-use oblikovati_part::{PartDocument, PartFeatureSlice};
+use oblikovati_foundation::{
+    DatumFeatureId, Dimension, DocumentId, DocumentKind, DomainError, FeatureId,
+};
+use oblikovati_part::{PartDocument, PartFeatureKind, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -210,6 +212,9 @@ fn commit_part_feature_edit(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
+    if edits_through_its_panel(state, doc_id, target_id)? {
+        return edit_from_panel(state, doc_id, target_id, spec, values);
+    }
     let Some(payload) = build_edit_payload(state, doc_id, target_id, spec, values)? else {
         return Ok(format!("Updated {}", spec.title));
     };
@@ -221,6 +226,42 @@ fn commit_part_feature_edit(
     Ok(format!("Updated {}", spec.title))
 }
 
+/// Tell if the feature has a panel that can make it again.
+fn edits_through_its_panel(
+    state: &WorkspaceState,
+    doc_id: DocumentId,
+    target_id: FeatureId,
+) -> Result<bool, WorkspaceError> {
+    let command = state
+        .edit_feature_tool(doc_id, target_id)?
+        .command_id()
+        .to_owned();
+    let mut kinds = PartFeatureKind::ALL.iter();
+    let kind = kinds.find(|kind| kind.command_id() == command);
+    Ok(kind.is_some_and(|kind| PartFeatureSlice::new(*kind).has_panel_request()))
+}
+
+fn edit_from_panel(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    target_id: FeatureId,
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let done = format!("Updated {}", spec.title);
+    // Without a change there must be no new step in the undo history.
+    if state.edit_feature_tool(doc_id, target_id)?.commit_values() == *values {
+        return Ok(done);
+    }
+    let id = DatumFeatureId(target_id.raw());
+    let mut eval = oblikovati_part::PartEvaluationService::new();
+    state.edit_part(doc_id, format!("Edit {}", spec.title), |doc| {
+        PartFeatureSlice::edit_from_panel(doc, &mut eval, id, values)
+    })?;
+    state.evaluate_part(doc_id)?;
+    Ok(done)
+}
+
 fn build_edit_payload(
     state: &WorkspaceState,
     doc_id: DocumentId,
@@ -230,16 +271,10 @@ fn build_edit_payload(
 ) -> Result<Option<String>, WorkspaceError> {
     let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
     let scalars = build_scalar_edits(state, doc_id, spec, values)?;
-    let raw_args = build_edit_args(spec, values, &baseline);
-    if scalars.is_empty() && raw_args.0.is_none() {
+    let args = build_edit_args(spec, values, &baseline);
+    if scalars.is_empty() && args.0.is_none() {
         return Ok(None);
     }
-    let args = crate::standalone_panel_tool::loft_panel_edit_args(
-        &spec.command_id,
-        raw_args,
-        values,
-        &baseline,
-    );
     let mut req = EditFeatureArgs::default();
     (req.id, req.args) = (target_id.raw(), args);
     req.scalars = (!scalars.is_empty()).then_some(scalars);

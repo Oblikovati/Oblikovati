@@ -87,13 +87,13 @@ fn build_delete_face_recipe(
     })
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::DeleteFace(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
     panel_map([
-        ("faces", sel_val(vec![format!("{} face(s)", r.faces.len())])),
+        ("faces", face_values(&r.faces)),
         ("heal", PanelValue::Toggle(r.heal_remaining_faces)),
         (
             "select_lump_or_void",

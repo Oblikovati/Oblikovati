@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Mirror` (alias `"MIR"`).
 
+mod panel;
 mod wire_parse;
 
+use crate::features::panel_values::{body_values, choice_value, feature_values};
+pub(crate) use panel::panel_request;
+
 use self::wire_parse::{
-    build_feature_mirror_recipe, build_solid_mirror_from_wire, format_custom_mirror_plane,
-    parse_custom_mirror_plane, parse_mirror_mode, parse_mirror_plane, parse_selector_list,
-    resolve_feature_selector,
+    MirrorPlaneArgs, build_feature_mirror_recipe, build_solid_mirror_from_wire,
+    format_custom_mirror_plane, mirror_plane_args, parse_custom_mirror_plane, parse_mirror_mode,
+    parse_selector_list, resolve_feature_selector,
 };
 use crate::{
     document::PartDocument,
@@ -79,6 +83,11 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "NewSolid",
         radio: true,
     },
+    FieldBlueprint::Toggle {
+        id: "remove_original",
+        label: "Remove Original",
+        default_checked: false,
+    },
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -119,15 +128,17 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let plane = parse_mirror_plane(doc, v)?;
-    let mut recipe = match parse_mirror_mode(v)? {
-        MirrorMode::Features => build_feature_mirror_recipe(doc, eval, v, plane)?,
-        MirrorMode::Solid => build_solid_mirror_from_wire(doc, eval, v, plane)?,
+    // The frame of a plane of the part comes from the document, not from the arguments.
+    let (reference, frame) = match mirror_plane_args(v)? {
+        MirrorPlaneArgs::Reference(plane) => (Some(plane), ([0.0; 3], [0.0, 0.0, 1.0])),
+        MirrorPlaneArgs::Frame(origin, normal) => (None, (origin, normal)),
     };
-    if let Some(raw_plane) = mirror_plane_arg(Some(v))? {
-        apply_mirror_plane(doc, eval, &mut recipe, Some(raw_plane))?;
-        recipe.version = if recipe.uses_v2_fields() { 2 } else { 1 };
-    }
+    let mut recipe = match parse_mirror_mode(v)? {
+        MirrorMode::Features => build_feature_mirror_recipe(doc, v, frame)?,
+        MirrorMode::Solid => build_solid_mirror_from_wire(doc, eval, v, frame)?,
+    };
+    apply_mirror_plane(doc, eval, &mut recipe, reference.as_deref())?;
+    recipe.version = if recipe.uses_v2_fields() { 2 } else { 1 };
     let def = MirrorDefinition::new(recipe).map_err(|e| wire_err("mirror", e))?;
     Ok((
         json_name(v, "Mirror"),
@@ -135,18 +146,22 @@ pub(crate) fn wire_add(
     ))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Mirror(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let plane = mirror_plane_tag(r);
-    let (mode, op) = mirror_labels(r.mode, r.solid_operation);
+    let (mode, operation) = mirror_labels(r.mode, r.solid_operation);
+    let sources = match r.mode {
+        MirrorMode::Features => feature_values(&r.sources),
+        MirrorMode::Solid => body_values(r.target_body.iter().chain(&r.additional_target_bodies)),
+    };
     panel_map([
-        ("sources", sel_val(mirror_source_tags(d))),
-        ("mirror_plane", sel_val(vec![plane])),
-        ("mode", PanelValue::Choice(mode.into())),
-        ("operation", PanelValue::Choice(op.into())),
+        ("sources", sources),
+        ("mirror_plane", sel_val(vec![mirror_plane_tag(r)])),
+        ("mode", choice_value(mode)),
+        ("operation", choice_value(operation)),
+        ("remove_original", PanelValue::Toggle(r.remove_original)),
     ])
 }
 

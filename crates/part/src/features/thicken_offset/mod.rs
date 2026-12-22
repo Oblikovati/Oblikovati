@@ -132,7 +132,7 @@ fn parse_operation(raw: &str) -> Result<(ThickenOutputMode, ThickenBoolean), Dom
     }
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ThickenOffset(d) = def else {
         return InitialPanelValues::new();
     };
@@ -143,7 +143,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         ThickenDirection::Symmetric => "Symmetric",
     };
     panel_map([
-        ("faces", sel_val(vec![format!("{} face(s)", r.faces.len())])),
+        ("faces", face_values(&r.faces)),
         ("distance", expr_val(r.distance, "cm")),
         ("direction", PanelValue::Choice(dir.into())),
     ])

@@ -3,6 +3,7 @@
 
 mod panel;
 mod wire_add;
+use crate::features::panel_values::{edge_values, length_value};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -88,15 +89,14 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Fillet(d) = def else {
         return InitialPanelValues::new();
     };
-    let radius = d.radius().resolve(params).unwrap_or(0.2);
-    let edges = (0..d.edges().len()).map(|i| format!("edge:{i}")).collect();
+    let r = d.recipe();
     panel_map([
-        ("edges", sel_val(edges)),
-        ("radius", expr_val(radius, "cm")),
+        ("edges", edge_values(&r.edges)),
+        ("radius", length_value(&r.radius, doc)),
     ])
 }
 

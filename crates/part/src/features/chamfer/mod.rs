@@ -3,6 +3,8 @@
 
 mod panel;
 mod wire_add;
+use crate::feature::chamfer_options::ChamferMode;
+use crate::features::panel_values::{choice_value, edge_values, length_value};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -108,15 +110,23 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Chamfer(d) = def else {
         return InitialPanelValues::new();
     };
-    let dist = d.distance().resolve(params).unwrap_or(0.2);
-    let edges = (0..d.edges().len()).map(|i| format!("edge:{i}")).collect();
+    let r = d.recipe();
+    let mode = match r.options.mode {
+        ChamferMode::EqualDistance => "EqualDistance",
+        ChamferMode::TwoDistances => "TwoDistances",
+        ChamferMode::DistanceAndAngle => "DistanceAndAngle",
+    };
+    let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
     panel_map([
-        ("edges", sel_val(edges)),
-        ("distance", expr_val(dist, "cm")),
+        ("edges", edge_values(&r.edges)),
+        ("distance", length_value(&r.distance, doc)),
+        ("mode", choice_value(mode)),
+        ("distance2", length_value(second, doc)),
+        ("angle", expr_val(r.options.angle_deg, "deg")),
     ])
 }
 

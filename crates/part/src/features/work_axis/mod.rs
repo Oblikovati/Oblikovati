@@ -3,6 +3,7 @@
 
 pub(crate) mod wire;
 
+use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
@@ -155,7 +156,7 @@ fn axis_direction_label(dir: [f64; 3]) -> &'static str {
     "Custom"
 }
 
-fn hydrate_line(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_line(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Axis(d) = def else {
         return InitialPanelValues::new();
     };
@@ -169,10 +170,7 @@ fn hydrate_line(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
     ])
 }
 
-fn hydrate_through_points(
-    def: &PartFeatureDefinition,
-    _params: &ParameterSheet,
-) -> InitialPanelValues {
+fn hydrate_through_points(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::AxisThroughPoints(d) = def else {
         return InitialPanelValues::new();
     };

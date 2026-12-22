@@ -88,7 +88,7 @@ pub(crate) fn wire_add(
     ))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Combine(d) = def else {
         return InitialPanelValues::new();
     };
@@ -99,11 +99,8 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
         CombineOperation::Intersect => "Intersect",
     };
     panel_map([
-        ("base_body", sel_val(vec!["body:base".into()])),
-        (
-            "tool_bodies",
-            sel_val(vec![format!("{} body(ies)", r.tool_bodies.len())]),
-        ),
+        ("base_body", body_values([&r.base_body])),
+        ("tool_bodies", body_values(&r.tool_bodies)),
         ("operation", PanelValue::Choice(op.into())),
         ("keep_toolbodies", PanelValue::Toggle(r.keep_toolbodies)),
     ])

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Sweep` (alias `"SW"`).
 
+use crate::features::panel_values::{
+    boolean_value, choice_value, optional_angle_value, profile_tag,
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -136,21 +139,25 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchSweep(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let orient = sweep_orientation_label(r.orientation);
-    let boolean = sweep_boolean_label(d);
-    let prof = format!("sketch:{}", r.profile_sketch.0);
+    let profile = profile_tag(doc, r.profile_sketch, &r.profile);
+    let curves = r.path.iter().map(|part| part.curve.0);
+    let curves = curves.map(|curve| format!("sketch:{}/entity/{curve}", r.path_sketch.0));
+    let operation = d.boolean_target().map(|(operation, _, _)| operation);
     panel_map([
-        ("profile", sel_val(vec![prof])),
-        ("path", sel_val(sweep_path_tags(&r.path))),
-        ("orientation", PanelValue::Choice(orient.into())),
-        ("boolean", PanelValue::Choice(boolean.into())),
-        ("taper", expr_val(angle_deg_or_zero(r.taper, params), "deg")),
-        ("twist", expr_val(angle_deg_or_zero(r.twist, params), "deg")),
+        ("profile", sel_val(profile.into_iter().collect())),
+        ("path", sel_val(curves.collect())),
+        (
+            "orientation",
+            choice_value(sweep_orientation_label(r.orientation)),
+        ),
+        ("boolean", boolean_value(operation)),
+        ("taper", optional_angle_value(r.taper.as_ref(), doc)),
+        ("twist", optional_angle_value(r.twist.as_ref(), doc)),
     ])
 }
 

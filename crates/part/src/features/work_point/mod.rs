@@ -3,6 +3,7 @@
 
 pub(crate) mod wire;
 
+use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
@@ -142,7 +143,8 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit: wire::edit_at_reference,
 };
 
-fn hydrate_coordinates(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_coordinates(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let params = doc.parameters();
     let PartFeatureDefinition::Point(coords) = def else {
         return InitialPanelValues::new();
     };
@@ -155,10 +157,7 @@ fn hydrate_coordinates(def: &PartFeatureDefinition, params: &ParameterSheet) -> 
     ])
 }
 
-fn hydrate_at_reference(
-    def: &PartFeatureDefinition,
-    _params: &ParameterSheet,
-) -> InitialPanelValues {
+fn hydrate_at_reference(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::PointAtReference(r) = def else {
         return InitialPanelValues::new();
     };

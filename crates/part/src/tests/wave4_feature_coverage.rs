@@ -284,7 +284,7 @@ fn model_features_coverage_direct_edit_mark_end_condition_coil_rib() {
     let ops = cases!(
         op("Move1", K::Move { filter: Fl::Faces, faces: vec![face.clone()], translation: [1.0, 0.0, 0.0] });
         op("Size1", K::Size { faces: vec![face.clone()], offset: 0.5 });
-        op("Scale1", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.5, 2.0, 0.5] });
+        op("Scale1", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.5, 2.0, 0.5], base: None });
         op("Rotate1", K::Rotate { filter: Fl::Solids, faces: vec![], coordinate: Co::World, origin: O, axis: Z, angle_deg: 30.0 });
         op("Delete1", K::Delete { faces: vec![face.clone()] });
     );
@@ -313,7 +313,7 @@ fn model_features_coverage_direct_edit_mark_end_condition_coil_rib() {
         op(" ", ops[4].kind.clone()); op("A\0B", ops[4].kind.clone());
         op("M", K::Move { filter: Fl::Faces, faces: vec![], translation: [f64::NAN, 0.0, 0.0] });
         op("Sz", K::Size { faces: vec![], offset: f64::INFINITY });
-        op("Sc", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.0, 0.0, 1.0] });
+        op("Sc", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.0, 0.0, 1.0], base: None });
         op("R0", K::Rotate { filter: Fl::Faces, faces: vec![], coordinate: Co::Local, origin: O, axis: O, angle_deg: 10.0 });
         op("Ra", K::Rotate { filter: Fl::Faces, faces: vec![], coordinate: Co::Local, origin: O, axis: Z, angle_deg: f64::NAN });
     ) {

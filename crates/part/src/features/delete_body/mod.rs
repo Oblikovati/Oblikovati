@@ -3,6 +3,8 @@
 
 mod panel;
 
+use crate::features::panel_values::body_values;
+use crate::features::panel_values::choice_value;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -104,13 +106,13 @@ pub(crate) fn wire_delete(
     Ok(PartFeatureDefinition::DeleteBody(def))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::DeleteBody(d) = def else {
         return InitialPanelValues::new();
     };
     panel_map([
-        ("bodies", sel_val(vec![format!("body:{}", d.source().0)])),
-        ("scope", PanelValue::Choice("SingleBody".into())),
+        ("bodies", body_values([d.key()])),
+        ("scope", choice_value("SingleBody")),
     ])
 }
 

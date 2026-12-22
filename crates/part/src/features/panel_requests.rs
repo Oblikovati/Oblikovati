@@ -2,9 +2,9 @@
 //! Make a feature from the values of its property panel.
 use super::{
     PartFeatureKind, PartFeatureSlice, chamfer, circular_pattern, combine, delete_body,
-    delete_face, draft, extrude, fillet, hole, move_body,
+    delete_face, direct_edit, draft, extrude, fillet, hole, loft, mirror, move_body,
     panel_input::{PanelInput, PanelRequestFn},
-    rectangular_pattern, replace_face, revolve, shell,
+    rectangular_pattern, replace_face, revolve, sculpt, shell,
     spec::InitialPanelValues,
     spec_for, split, sweep, thicken_offset,
     wire_helpers::wire_err,
@@ -92,6 +92,10 @@ fn panel_request_fn(kind: PartFeatureKind) -> Option<PanelRequestFn> {
         PartFeatureKind::DeleteBody => delete_body::panel_request,
         PartFeatureKind::RectangularPattern => rectangular_pattern::panel_request,
         PartFeatureKind::CircularPattern => circular_pattern::panel_request,
+        PartFeatureKind::DirectEdit => direct_edit::panel_request,
+        PartFeatureKind::Sculpt => sculpt::panel_request,
+        PartFeatureKind::Mirror => mirror::panel_request,
+        PartFeatureKind::Loft => loft::panel_request,
         _ => return None,
     })
 }

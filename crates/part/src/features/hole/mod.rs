@@ -4,8 +4,10 @@
 mod clearance;
 mod edit;
 mod panel;
+mod shown;
 mod wire_add;
 
+use crate::features::panel_values::{face_values, length_value};
 pub(crate) use panel::panel_request;
 pub(crate) use wire_add::wire_add;
 
@@ -76,26 +78,23 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Hole(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let diameter = r.diameter.resolve(params).unwrap_or(0.6);
-    let (term, depth) = hole_termination(&r.extent, params);
-    let placement = format!("face:{}", hex_key(&r.face));
-    let term_surface = hole_termination_surface_tags(&r.extent);
-    panel_map([
-        ("placement", sel_val(vec![placement])),
-        ("diameter", expr_val(diameter, "cm")),
-        ("termination", PanelValue::Choice(term.into())),
-        ("termination_surface", sel_val(term_surface)),
-        ("depth", expr_val(depth, "cm")),
+    let mut values = panel_map([
+        ("placement", face_values(std::slice::from_ref(&r.face))),
+        ("diameter", length_value(&r.diameter, doc)),
         (
-            "seat",
-            PanelValue::Choice(hole_seat_label(&r.options.seat).into()),
+            "termination_surface",
+            sel_val(hole_termination_surface_tags(&r.extent)),
         ),
-    ])
+    ]);
+    values.extend(shown::extent(&r.extent, doc));
+    values.extend(shown::bore(&r.options));
+    values.extend(shown::seat(&r.options.seat, doc));
+    values
 }
 
 fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {

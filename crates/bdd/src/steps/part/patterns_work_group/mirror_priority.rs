@@ -24,7 +24,11 @@ fn given_part_with_three_cuts_one_side_yz(world: &mut BddWorld) {
 fn when_mirror_three_features_yz(world: &mut BddWorld) {
     execute_part_command(world, "Part.Mirror");
     select_refs(world, &["origin/plane/yz"]);
-    add_feature_wire(world, "mirror", json!({ "plane": "origin/plane/yz" }));
+    add_feature_wire(
+        world,
+        "mirror",
+        json!({ "workPlaneRef": "origin/plane/yz" }),
+    );
 }
 
 #[then("the mirrored copies appear on the opposite side")]
@@ -46,7 +50,11 @@ fn given_cut_on_angled_work_plane(world: &mut BddWorld) {
 
 #[when("the user mirrors it about the XY plane")]
 fn when_mirror_about_xy_plane(world: &mut BddWorld) {
-    add_feature_wire(world, "mirror", json!({ "plane": "origin/plane/xy" }));
+    add_feature_wire(
+        world,
+        "mirror",
+        json!({ "workPlaneRef": "origin/plane/xy" }),
+    );
 }
 
 #[then(
@@ -70,7 +78,11 @@ fn given_part_boss_draft_two_cuts_one_side_yz(world: &mut BddWorld) {
 #[when("the user opens Mirror, selects those four features and the YZ plane")]
 fn when_mirror_four_features_yz(world: &mut BddWorld) {
     execute_part_command(world, "Part.Mirror");
-    add_feature_wire(world, "mirror", json!({ "plane": "origin/plane/yz" }));
+    add_feature_wire(
+        world,
+        "mirror",
+        json!({ "workPlaneRef": "origin/plane/yz" }),
+    );
 }
 
 #[then(
@@ -89,7 +101,11 @@ fn given_cut_centered_on_mirror_plane(world: &mut BddWorld) {
 
 #[when("the user mirrors it about that plane")]
 fn when_mirror_about_that_plane(world: &mut BddWorld) {
-    add_feature_wire(world, "mirror", json!({ "plane": "origin/plane/yz" }));
+    add_feature_wire(
+        world,
+        "mirror",
+        json!({ "workPlaneRef": "origin/plane/yz" }),
+    );
 }
 
 #[then("the mirror is accepted as a no-op or reports which source feature cannot change the body")]

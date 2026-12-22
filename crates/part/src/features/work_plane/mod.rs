@@ -5,6 +5,7 @@ pub(super) mod origin_frame;
 pub(crate) mod wire;
 pub(crate) mod wire_edit;
 
+use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
@@ -400,7 +401,8 @@ pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit: wire::edit_two_axes,
 };
 
-fn hydrate_offset(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_offset(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let params = doc.parameters();
     let PartFeatureDefinition::Offset { base, distance } = def else {
         return InitialPanelValues::new();
     };
@@ -412,7 +414,7 @@ fn hydrate_offset(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initi
     ])
 }
 
-fn hydrate_parallel(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_parallel(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ParallelThroughPoint(d) = def else {
         return InitialPanelValues::new();
     };
@@ -423,10 +425,7 @@ fn hydrate_parallel(def: &PartFeatureDefinition, _params: &ParameterSheet) -> In
     ])
 }
 
-fn hydrate_three_points(
-    def: &PartFeatureDefinition,
-    _params: &ParameterSheet,
-) -> InitialPanelValues {
+fn hydrate_three_points(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ThroughThreePoints(pts) = def else {
         return InitialPanelValues::new();
     };
@@ -437,7 +436,7 @@ fn hydrate_three_points(
     ])
 }
 
-fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_line_point(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let (PartFeatureDefinition::LineThroughPoint(d) | PartFeatureDefinition::NormalToAxis(d)) = def
     else {
         return InitialPanelValues::new();
@@ -449,7 +448,8 @@ fn hydrate_line_point(def: &PartFeatureDefinition, _params: &ParameterSheet) -> 
     ])
 }
 
-fn hydrate_angle_axis(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_angle_axis(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let params = doc.parameters();
     let PartFeatureDefinition::AtAngleAboutAxis(d) = def else {
         return InitialPanelValues::new();
     };
@@ -462,7 +462,7 @@ fn hydrate_angle_axis(def: &PartFeatureDefinition, params: &ParameterSheet) -> I
     ])
 }
 
-fn hydrate_two_axes(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_two_axes(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ThroughTwoAxes(axes) = def else {
         return InitialPanelValues::new();
     };

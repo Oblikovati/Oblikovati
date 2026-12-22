@@ -116,7 +116,7 @@ fn mirror_disk_across_xz_creating_mirror1(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "mirror",
-        json!({ "solids": ["body/1"], "plane": "origin/plane/xz", "removeOriginal": false }),
+        json!({ "mode": "body", "bodyKey": "body/1", "workPlaneRef": "origin/plane/xz", "removeOriginal": false }),
     );
     assert_feature_exists(world, "Mirror1");
 }
@@ -150,7 +150,7 @@ fn create_mirror1_from_emboss1_yz(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "mirror",
-        json!({ "features": ["Emboss1"], "plane": "origin/plane/yz" }),
+        json!({ "sourceFeatures": ["Emboss1"], "workPlaneRef": "origin/plane/yz" }),
     );
     assert_feature_exists(world, "Mirror1");
 }

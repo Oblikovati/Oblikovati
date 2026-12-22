@@ -50,6 +50,7 @@ fn uniform_scale_two_scales_volume_by_eight_and_preserves_lineage() {
                 mode: DirectEditScaleMode::Uniform,
                 uniform: 2.0,
                 factors: [2.0, 2.0, 2.0],
+                base: None,
             },
         }],
     );
@@ -109,6 +110,7 @@ fn non_uniform_scale_applies_independent_axis_factors_and_identity() {
                 mode: DirectEditScaleMode::NonUniform,
                 uniform: 2.0,
                 factors: [2.0, 1.5, 1.0],
+                base: None,
             },
         }],
     );
@@ -137,6 +139,7 @@ fn non_uniform_scale_applies_independent_axis_factors_and_identity() {
                 mode: DirectEditScaleMode::NonUniform,
                 uniform: 1.0,
                 factors: [1.0, 1.0, 1.0],
+                base: None,
             },
         }],
     )

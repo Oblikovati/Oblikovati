@@ -83,7 +83,7 @@ fn parse_keep_side(raw: &str) -> Result<SplitKeepSide, DomainError> {
     }
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Split(d) = def else {
         return InitialPanelValues::new();
     };

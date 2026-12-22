@@ -327,26 +327,3 @@ pub(crate) fn insert_selector_arg(
     };
     out.insert(id.to_owned(), val);
 }
-
-pub(crate) fn loft_panel_edit_args(
-    command_id: &str,
-    args: oblikovati_api::json::JsonValue,
-    values: &BTreeMap<String, PanelValue>,
-    baseline: &BTreeMap<String, PanelValue>,
-) -> oblikovati_api::json::JsonValue {
-    if command_id != "Create.Loft" {
-        return args;
-    }
-    let mut map = match args.0 {
-        Some(serde_json::Value::Object(obj)) => obj,
-        _ => serde_json::Map::new(),
-    };
-    map.insert("panelEdit".into(), serde_json::Value::Bool(true));
-    if values.get("takeoff_weight") != baseline.get("takeoff_weight") {
-        map.insert("takeoffDirty".into(), serde_json::Value::Bool(true));
-    }
-    if values.get("placed_position") != baseline.get("placed_position") {
-        map.insert("placedDirty".into(), serde_json::Value::Bool(true));
-    }
-    oblikovati_api::json::JsonValue(Some(serde_json::Value::Object(map)))
-}

@@ -269,7 +269,7 @@ fn aligned_planar_faces(
     Ok((pos, neg))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Draft(d) = def else {
         return InitialPanelValues::new();
     };

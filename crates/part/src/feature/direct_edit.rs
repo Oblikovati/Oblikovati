@@ -101,6 +101,9 @@ pub enum DirectEditOperationKind {
         mode: DirectEditScaleMode,
         uniform: f64,
         factors: [f64; 3],
+        /// The point that does not move; without it, the center of the body stays.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base: Option<[f64; 3]>,
     },
     Rotate {
         filter: DirectEditSelectionFilter,
@@ -287,8 +290,10 @@ fn validate_operation(op: &DirectEditOperation) -> Result<(), String> {
             mode,
             uniform,
             factors,
+            base,
         } => {
             validate_scale_factor(*uniform, "uniform")?;
+            base.map_or(Ok(()), |base| require_finite3(base, "scale base"))?;
             if *mode == DirectEditScaleMode::NonUniform {
                 validate_scale_factor(factors[0], "X")?;
                 validate_scale_factor(factors[1], "Y")?;
@@ -366,13 +371,15 @@ fn same_operation_kind(a: &DirectEditOperationKind, b: &DirectEditOperationKind)
                 mode: m1,
                 uniform: u1,
                 factors: f1,
+                base: b1,
             },
             DirectEditOperationKind::Scale {
                 mode: m2,
                 uniform: u2,
                 factors: f2,
+                base: b2,
             },
-        ) => m1 == m2 && same_f64(*u1, *u2) && same_f64_3(*f1, *f2),
+        ) => m1 == m2 && same_f64(*u1, *u2) && same_f64_3(*f1, *f2) && b1 == b2,
         (
             DirectEditOperationKind::Rotate {
                 filter: f1,

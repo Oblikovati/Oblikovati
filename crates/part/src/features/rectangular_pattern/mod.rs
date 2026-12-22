@@ -3,6 +3,7 @@
 
 mod panel;
 
+use crate::features::panel_values::{choice_value, feature_values, step_values};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -207,22 +208,26 @@ fn grid_step(step: Option<Vec<f64>>, key: &str, count: u32) -> Result<[f64; 3], 
     }
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::RectangularPattern(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let sources = r
-        .sources
-        .iter()
-        .map(|id| format!("feature:{}", id.0))
-        .collect();
+    let mode = match (r.fitted, r.mid_plane[0]) {
+        (true, _) => "Distance",
+        (false, true) => "MidPlane",
+        (false, false) => "Spacing",
+    };
+    let [(first, spacing1), (second, spacing2)] = r.steps.map(step_values);
     panel_map([
-        ("sources", sel_val(sources)),
+        ("sources", feature_values(&r.sources)),
+        ("direction1", first),
+        ("spacing1", spacing1),
         ("count1", PanelValue::Expression(r.counts[0].to_string())),
-        ("spacing1", expr_val(crate::vec3::norm(r.steps[0]), "cm")),
+        ("direction2", second),
+        ("spacing2", spacing2),
         ("count2", PanelValue::Expression(r.counts[1].to_string())),
-        ("spacing2", expr_val(crate::vec3::norm(r.steps[1]), "cm")),
+        ("spacing_mode", choice_value(mode)),
     ])
 }
 

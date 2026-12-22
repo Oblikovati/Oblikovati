@@ -57,7 +57,7 @@ const KINDS: &[AddKind] = &[
     kind(
         featureargs::KIND_LOFT,
         "Blend between two or more cross sections.",
-        |_, _, args| loft::wire_add(args),
+        |doc, _, args| loft::wire_add(doc, args),
     ),
     kind(
         featureargs::KIND_PATTERN_RECTANGULAR,

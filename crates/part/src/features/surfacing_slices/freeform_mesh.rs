@@ -125,26 +125,31 @@ const MESH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-fn hydrate_ff_box(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_ff_box(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     let val = freeform_scalars(def, p).first().map_or(5.0, |s| s.value);
     panel_map([("sizeX", expr_val(val, "cm"))])
 }
 
-fn hydrate_ff_plane(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_ff_plane(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     let val = freeform_scalars(def, p).first().map_or(7.5, |s| s.value);
     panel_map([("sizeX", expr_val(val, "cm"))])
 }
 
-fn hydrate_ff_ball(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_ff_ball(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     let val = freeform_scalars(def, p).first().map_or(5.0, |s| s.value);
     panel_map([("radius", expr_val(val, "cm"))])
 }
 
-fn hydrate_convert(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_convert(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("body", "outputType", "", convert_base_scalars(def, p))
 }
 
-fn hydrate_mesh(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_mesh(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     let val = mesh_scalars(def, p).first().map_or(0.0, |s| s.value);
     let solid = match def {
         PartFeatureDefinition::Surfacing(s) => s.mesh_options().is_some_and(|o| o.solid),

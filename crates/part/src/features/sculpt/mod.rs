@@ -6,6 +6,7 @@ use crate::{
         SculptDefinition, SculptOperation, SculptRecipe, SculptSurfaceSelection, SculptSurfaceSide,
     },
     features::{
+        feature_args::{contract_args, require_unused},
         spec::prelude::*,
         wire_helpers::dto::{
             body_selector_token, evaluate_before_feature, resolve_body_selector,
@@ -14,13 +15,30 @@ use crate::{
     },
 };
 
+mod panel;
+pub(crate) use panel::panel_request;
+
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "surfaces",
         label: "Surfaces",
         kind: SelectorKind::Body,
-        min_count: 1,
+        min_count: 0,
         max_count: None,
+    },
+    FieldBlueprint::Selector {
+        id: "flipped",
+        label: "Surfaces, Opposite Side",
+        kind: SelectorKind::Body,
+        min_count: 0,
+        max_count: None,
+    },
+    FieldBlueprint::Selector {
+        id: "solid",
+        label: "Target Solid",
+        kind: SelectorKind::Body,
+        min_count: 0,
+        max_count: Some(1),
     },
     FieldBlueprint::Choice {
         id: "operation",
@@ -62,44 +80,17 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let recipe = if let Some(arr) = surface_selector_array(v) {
-        build_sculpt_panel_recipe(&evaluated, v, arr)?
-    } else {
-        let args: featureargs::Sculpt = deserialize_dto(v, featureargs::KIND_SCULPT)?;
-        build_sculpt_recipe(&evaluated, &args)?
-    };
+    let args: featureargs::Sculpt = contract_args(v, featureargs::KIND_SCULPT)?;
+    require_unused(v, &["tolerance"], "sculpt")?;
+    if !parse_operation(&args.operation)?.requires_solid() {
+        require_unused(v, &["affectedBodyIndex"], "sculpt newSolid:")?;
+    }
+    let recipe = build_sculpt_recipe(&evaluated, &args)?;
     let def = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("sculpt", e))?;
     Ok((
         json_name(v, "Sculpt"),
         PartFeatureDefinition::Sculpt(Box::new(def)),
     ))
-}
-
-fn build_sculpt_panel_recipe(
-    evaluated: &crate::eval::EvaluatedPart,
-    v: &Value,
-    arr: &[Value],
-) -> Result<SculptRecipe, DomainError> {
-    let operation = parse_opt_operation_value(v)?.unwrap_or(SculptOperation::Fill);
-    let surfaces = arr
-        .iter()
-        .map(|item| {
-            let body =
-                resolve_body_selector(evaluated, item.as_str().unwrap_or_default(), "surfaces")?;
-            Ok(SculptSurfaceSelection {
-                body,
-                side: SculptSurfaceSide::Direction1,
-            })
-        })
-        .collect::<Result<Vec<_>, DomainError>>()?;
-    let idx = v.get("affectedBodyIndex").and_then(Value::as_i64);
-    let target_solid = resolve_sculpt_target(evaluated, operation, idx)?;
-    Ok(SculptRecipe {
-        version: 1,
-        operation,
-        surfaces,
-        target_solid,
-    })
 }
 
 fn build_sculpt_recipe(
@@ -202,25 +193,28 @@ fn surface_selection_for_body(
     })
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Sculpt(d) = def else {
         return InitialPanelValues::new();
     };
-    let op = match d.recipe().operation {
+    let r = d.recipe();
+    let operation = match r.operation {
         SculptOperation::Fill => "Fill",
         SculptOperation::Remove => "Remove",
         SculptOperation::NewSolid => "NewSolid",
     };
-    let sources = d.surface_sources();
-    let surfaces = d
-        .surfaces()
-        .iter()
-        .enumerate()
-        .map(|(i, sel)| body_selector_token(sources, i, &sel.body))
-        .collect();
+    let side = |side| {
+        let surfaces = r
+            .surfaces
+            .iter()
+            .filter(move |surface| surface.side == side);
+        body_values(surfaces.map(|surface| &surface.body))
+    };
     panel_map([
-        ("surfaces", sel_val(surfaces)),
-        ("operation", PanelValue::Choice(op.into())),
+        ("surfaces", side(SculptSurfaceSide::Direction1)),
+        ("flipped", side(SculptSurfaceSide::Direction2)),
+        ("solid", body_values(&r.target_solid)),
+        ("operation", choice_value(operation)),
     ])
 }
 

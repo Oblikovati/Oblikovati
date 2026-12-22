@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Revolve` (alias `"R"`, shortcut `"Shift+R"`).
 
+use crate::features::panel_values::{angle_value, boolean_value, profile_tag};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -114,23 +115,26 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchRevolve(d) = def else {
         return InitialPanelValues::new();
     };
-    let deg = if d.is_full() {
-        360.0
-    } else {
-        d.angle().resolve(params).unwrap_or(0.0).to_degrees()
+    let r = d.recipe();
+    let profile = profile_tag(doc, r.sketch, &r.selection);
+    let axis = r
+        .axis
+        .map(|line| format!("sketch:{}/entity/{}", r.sketch.0, line.0));
+    let angle = match r.full {
+        true => expr_val(360.0, "deg"),
+        false => angle_value(&r.angle, doc),
     };
-    let axis = d
-        .axis()
-        .map_or_else(|| "centerline".into(), |a| format!("axis:{}", a.0));
+    let operation = r.boolean_target.as_ref().map(|target| target.operation);
     panel_map([
-        ("profile", sel_val(vec![format!("sketch:{}", d.sketch().0)])),
-        ("axis", sel_val(vec![axis])),
-        ("angle", expr_val(deg, "deg")),
-        ("surface", PanelValue::Toggle(d.is_surface())),
+        ("profile", sel_val(profile.into_iter().collect())),
+        ("axis", sel_val(axis.into_iter().collect())),
+        ("angle", angle),
+        ("boolean", boolean_value(operation)),
+        ("surface", PanelValue::Toggle(r.surface)),
     ])
 }
 

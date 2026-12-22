@@ -52,7 +52,7 @@ pub(crate) struct SectionBlueprint {
 }
 
 /// Slice-owned Browser Edit hydration callback.
-pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &ParameterSheet) -> InitialPanelValues;
+pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &PartDocument) -> InitialPanelValues;
 
 /// Slice-owned `METHOD_FEATURES_GET` scalar extraction callback.
 pub(crate) type FeatureScalarsFn =
@@ -87,8 +87,11 @@ pub(crate) fn panel_map<const N: usize>(pairs: [(&str, PanelValue); N]) -> Initi
 }
 
 /// Format a numeric scalar as a `PanelValue::Expression` with `unit`.
+///
+/// Twelve digits keep the authored value and hide the noise of a unit conversion.
 pub(crate) fn expr_val(value: f64, unit: &str) -> PanelValue {
-    PanelValue::Expression(format!("{value:.4} {unit}"))
+    let rounded: f64 = format!("{value:.11e}").parse().unwrap_or(value);
+    PanelValue::Expression(format!("{rounded} {unit}").trim_end().to_owned())
 }
 
 /// Wrap one or more selection tags as a `PanelValue::Selection`.
@@ -300,6 +303,10 @@ pub(crate) mod prelude {
     pub(crate) use super::{
         FieldBlueprint, InitialPanelValues, ModifySliceConfig, PartSliceSpec, SectionBlueprint,
         expr_val, modify_slice_spec, panel_map, sel_val,
+    };
+    pub(crate) use crate::features::panel_values::{
+        angle_value, axis_values, body_values, boolean_value, choice_value, edge_values,
+        face_values, feature_values, length_value, optional_angle_value, profile_tag, step_values,
     };
     pub(crate) use crate::{
         document::PartDocument,

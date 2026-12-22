@@ -213,7 +213,7 @@ impl PartFixture {
             PartFeatureKind::CircularPattern => self.create_circular_pattern(),
             PartFeatureKind::Mirror => self.add_feature(
                 featureargs::KIND_MIRROR,
-                json!({ "mode": "body", "bodyKey": self.body_key_b64, "planeX": 6.0 }),
+                json!({ "mode": "body", "bodyKey": self.body_key_b64, "origin": [6.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0] }),
             ),
             PartFeatureKind::WorkPlaneOffset => self.create_plane(
                 WORK_PLANE_OFFSET.0.as_ref(),
@@ -395,13 +395,13 @@ impl PartFixture {
     }
 
     fn create_loft(&mut self) -> u64 {
-        let (s1, c1) = circle_sketch_2d(1.5);
-        let (s2, c2) = circle_sketch_2d(0.8);
+        let (s1, _) = circle_sketch_2d(1.5);
+        let (s2, _) = circle_sketch_2d(0.8);
         let sk1 = self.doc.add_sketch("Loft1", xy_plane(0.0), s1).unwrap();
         let sk2 = self.doc.add_sketch("Loft2", xy_plane(3.0), s2).unwrap();
         self.add_feature(
             featureargs::KIND_LOFT,
-            json!({ "sketch1": sk1.0, "circle1": c1, "sketch2": sk2.0, "circle2": c2 }),
+            json!({ "sections": [{ "sketchIndex": sk1.0 }, { "sketchIndex": sk2.0 }] }),
         )
     }
 

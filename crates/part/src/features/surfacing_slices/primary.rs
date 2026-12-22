@@ -193,31 +193,38 @@ const OFFSET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-fn hydrate_boundary(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_boundary(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("edges", "weight", "", boundary_patch_scalars(def, p))
 }
 
-fn hydrate_ruled(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_ruled(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("edges", "distance", "cm", ruled_scalars(def, p))
 }
 
-fn hydrate_network(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_network(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("curves", "crown", "cm", network_scalars(def, p))
 }
 
-fn hydrate_fill(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_fill(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surfaces", "crown", "cm", fill_scalars(def, p))
 }
 
-fn hydrate_fit(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_fit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("cloud", "degree", "", fit_scalars(def, p))
 }
 
-fn hydrate_bridge(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_bridge(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surfaces", "scaleA", "", bridge_scalars(def, p))
 }
 
-fn hydrate_offset(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_offset(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surface", "distance", "cm", offset_scalars(def, p))
 }
 

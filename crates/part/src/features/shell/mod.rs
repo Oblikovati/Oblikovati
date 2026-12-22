@@ -3,6 +3,7 @@
 
 mod panel;
 mod wire_add;
+use crate::features::panel_values::{choice_value, face_values, length_value};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -98,23 +99,20 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Shell(d) = def else {
         return InitialPanelValues::new();
     };
-    let thickness = d.resolved_thickness(params).unwrap_or(0.2);
-    let dir = match d.recipe().direction {
+    let r = d.recipe();
+    let direction = match r.direction {
         ShellDirection::Inside => "Inside",
         ShellDirection::Outside => "Outside",
         ShellDirection::Both => "Both",
     };
-    let faces = (0..d.openings().len().max(1))
-        .map(|i| format!("face:{i}"))
-        .collect();
     panel_map([
-        ("remove_faces", sel_val(faces)),
-        ("thickness", expr_val(thickness, "cm")),
-        ("direction", PanelValue::Choice(dir.into())),
+        ("remove_faces", face_values(&r.openings)),
+        ("thickness", length_value(&r.thickness, doc)),
+        ("direction", choice_value(direction)),
     ])
 }
 

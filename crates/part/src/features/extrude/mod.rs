@@ -6,6 +6,9 @@ mod extent;
 mod panel;
 mod wire_add;
 
+use crate::features::panel_values::{
+    boolean_value, choice_value, optional_angle_value, profile_tag,
+};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -135,17 +138,23 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchPrism(d) = def else {
         return InitialPanelValues::new();
     };
-    let depth = resolved_depth(d, params);
-    let taper = resolved_taper_deg(d, params);
-    let profile = format!("sketch:{}", d.sketch().0);
+    let r = d.recipe();
+    let (extent, face) = panel::shown_extent(&r);
+    let outputs = r.additional_outputs.iter().map(|output| &output.selection);
+    let profiles = std::iter::once(&r.selection).chain(outputs);
+    let profiles = profiles.filter_map(|profile| profile_tag(doc, r.sketch, profile));
+    let operation = d.boolean_target().map(|target| target.operation());
     panel_map([
-        ("profiles", sel_val(vec![profile])),
-        ("distance", expr_val(depth, "cm")),
-        ("taper", expr_val(taper, "deg")),
+        ("profiles", sel_val(profiles.collect())),
+        ("extent", choice_value(extent)),
+        ("distance", panel::shown_distance(&r, doc)),
+        ("to_face", sel_val(face.into_iter().collect())),
+        ("taper", optional_angle_value(r.taper.as_ref(), doc)),
+        ("boolean", boolean_value(operation)),
     ])
 }
 

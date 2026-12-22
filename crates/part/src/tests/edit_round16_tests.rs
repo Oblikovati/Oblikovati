@@ -28,7 +28,7 @@ use oblikovati_api::{
     wire::{EditFeatureArgs, METHOD_FEATURES_EDIT, ScalarEdit},
 };
 use oblikovati_command_core::{
-    CommandSlice, PanelControlSpec, PanelValue, ToolLaunchMode, ToolStepOutcome,
+    CommandSlice, CommandToken, PanelControlSpec, PanelValue, ToolLaunchMode, ToolStepOutcome,
 };
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
@@ -111,45 +111,39 @@ fn direct_edit_move_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
 }
 
 #[test]
-fn direct_edit_tool_mode_switching_normalizes_value_without_p006() {
+fn a_typed_number_goes_to_the_field_of_the_direct_edit_mode() {
     let (doc, _, fid) = direct_edit_move_doc();
     let id = oblikovati_foundation::FeatureId::new(fid.0).unwrap();
     let mut tool = PartFeatureSlice::edit_tool(&doc, id).unwrap();
-    assert!(tool.panel_spec().is_valid());
-    let cases = [
-        ("Delete", "0"),
-        ("Scale", "1.1"),
-        ("Rotate", "15 deg"),
-        ("Move", "1 cm"),
-    ];
-    for (mode, expected) in cases {
+    for (mode, field) in [
+        ("Scale", "scale"),
+        ("Rotate", "angle"),
+        ("Move", "distance"),
+    ] {
         let out = tool.on_panel_edit("mode", PanelValue::Choice(mode.into()));
         assert!(matches!(out, ToolStepOutcome::Continue { .. }));
+        tool.on_command_token(&CommandToken::Value(3.0));
         assert!(tool.panel_spec().is_valid(), "panel valid in {mode}");
-        let got = tool.commit_values().get("value").cloned();
-        assert_eq!(got, Some(PanelValue::Expression(expected.into())));
+        let got = tool.commit_values().get(field).cloned();
+        assert_eq!(got, Some(PanelValue::Expression("3".into())), "{mode}");
     }
+    tool.on_panel_edit("mode", PanelValue::Choice("Delete".into()));
+    let out = tool.on_command_token(&CommandToken::Value(3.0));
+    assert!(matches!(out, ToolStepOutcome::Rejected { .. }));
 }
 
 #[test]
-fn direct_edit_preserves_scale_fallback_on_switch_and_rejects_bad_scale() {
+fn an_api_edit_cannot_change_the_mode_of_a_direct_edit() {
     let (mut doc, mut eval, fid) = direct_edit_move_doc();
-    let s0 = Some(vec![sc(0, "0.0")]);
     let to_scale = Some(json!({ "mode": "Scale" }));
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0.clone(), to_scale.clone()).is_err());
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, None, to_scale).is_ok());
-    let PartFeatureDefinition::DirectEdit(de) = doc.features().get(fid).unwrap().definition()
-    else {
-        panic!("expected DirectEdit");
-    };
-    let DirectEditOperationKind::Scale { uniform, .. } = de.operations()[0].kind else {
-        panic!("expected Scale");
-    };
-    assert!((uniform - 1.1).abs() < 1e-9);
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0, None).is_err());
-    let bad_err =
-        dispatch_edit(&mut doc, &mut eval, fid, Some(vec![sc(9, "1.0")]), None).unwrap_err();
-    assert!(bad_err.to_string().contains("index: 9"));
+    let number = Some(vec![sc(0, "2.0")]);
+    let error = dispatch_edit(&mut doc, &mut eval, fid, number.clone(), to_scale).unwrap_err();
+    assert!(error.to_string().contains("mode \"Scale\""), "{error}");
+    let same = Some(json!({ "mode": "Move" }));
+    dispatch_edit(&mut doc, &mut eval, fid, number, same).unwrap();
+    let other = Some(vec![sc(9, "1.0")]);
+    let error = dispatch_edit(&mut doc, &mut eval, fid, other, None).unwrap_err();
+    assert!(error.to_string().contains("index: 9"), "{error}");
 }
 
 fn plus_x_hole_doc() -> (PartDocument, PartEvaluationService, FeatureId, FeatureId) {
@@ -263,27 +257,6 @@ fn plain_loft_doc(
     ));
     let fid = doc.append_feature("L1", def).unwrap();
     (doc, PartEvaluationService::new(), fid)
-}
-
-#[test]
-fn loft_panel_edit_preserves_none_placed_and_none_takeoff() {
-    let (mut sdoc, mut seval, sfid) = plain_loft_doc(false, true);
-    let panel = Some(json!({ "panelEdit": true, "output": "Surface" }));
-    let scalars = Some(vec![sc(0, "1.0"), sc(1, "0.5")]);
-    assert!(dispatch_edit(&mut sdoc, &mut seval, sfid, scalars.clone(), panel).is_ok());
-    let PartFeatureDefinition::SketchLoft(sd) = sdoc.features().get(sfid).unwrap().definition()
-    else {
-        panic!("expected SketchLoft");
-    };
-    assert!(sd.recipe().takeoff.is_none());
-    let (mut cdoc, mut ceval, cfid) = plain_loft_doc(true, false);
-    let cpanel = Some(json!({ "panelEdit": true }));
-    assert!(dispatch_edit(&mut cdoc, &mut ceval, cfid, scalars, cpanel).is_ok());
-    let PartFeatureDefinition::SketchLoft(cd) = cdoc.features().get(cfid).unwrap().definition()
-    else {
-        panic!("expected SketchLoft");
-    };
-    assert!(cd.recipe().placed.is_none());
 }
 
 fn mirror_recipe(doc: &PartDocument, fid: FeatureId) -> MirrorRecipe {

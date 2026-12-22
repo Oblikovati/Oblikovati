@@ -19,8 +19,10 @@ mod kind;
 mod loft;
 mod mirror;
 mod move_body;
+mod panel_edit;
 mod panel_input;
 mod panel_requests;
+mod panel_values;
 mod pattern_args;
 mod rectangular_pattern;
 mod registry;
@@ -80,7 +82,11 @@ mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod panel_body_tools_tests;
+#[cfg(test)]
 mod panel_dressup_tests;
+#[cfg(test)]
+mod panel_edit_tests;
 #[cfg(test)]
 mod panel_requests_tests;
 #[cfg(test)]
@@ -222,15 +228,8 @@ impl PartFeatureSlice {
         doc: &PartDocument,
         feature_id: FeatureId,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        let authored = doc
-            .features()
-            .get(PartFeatureId(feature_id.raw()))
-            .map_err(|e| wire_helpers::wire_err("edit_tool", e))?;
-        let def = authored.definition();
-        let kind = PartFeatureKind::from_definition(def)
-            .ok_or_else(|| wire_helpers::wire_err("edit_tool", "supported PartFeatureKind"))?;
-        let spec = spec_for(kind);
-        let initial = (spec.hydrate_edit)(def, doc.parameters());
+        let (slice, initial) = panel_edit::shown_values(doc, PartFeatureId(feature_id.raw()))?;
+        let spec = spec_for(slice.kind());
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,
         };

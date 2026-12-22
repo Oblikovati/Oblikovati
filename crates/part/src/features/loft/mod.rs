@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Loft` (alias `"LOFT"`, wire `KIND_LOFT`).
 
+mod panel;
+mod wire_add;
+pub(crate) use panel::panel_request;
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -41,57 +46,18 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Loft feature"),
 ];
 
-const SECTION_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "sections",
-        label: "Sections",
-        kind: SelectorKind::Profile,
-        min_count: 2,
-        max_count: None,
-    },
-    FieldBlueprint::Selector {
-        id: "centerline",
-        label: "Centerline",
-        kind: SelectorKind::SketchEntity,
-        min_count: 0,
-        max_count: Some(1),
-    },
-];
-
-const CONDITION_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::PositiveQuantity {
-        id: "takeoff_weight",
-        label: "Takeoff Weight",
-        dimension: Dimension::Unitless,
-        default_expr: "1.0",
-    },
-    FieldBlueprint::PositiveQuantity {
-        id: "placed_position",
-        label: "Placed Section Position",
-        dimension: Dimension::Unitless,
-        default_expr: "0.5",
-    },
-    FieldBlueprint::Choice {
-        id: "output",
-        label: "Output",
-        options: &["Solid", "Surface"],
-        default_selected: "Solid",
-        radio: true,
-    },
-];
-
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
         id: "curves",
         title: "Curves",
         collapsed: false,
-        fields: SECTION_FIELDS,
+        fields: panel::CURVES,
     },
     SectionBlueprint {
         id: "conditions",
         title: "Conditions",
         collapsed: false,
-        fields: CONDITION_FIELDS,
+        fields: panel::CONDITIONS,
     },
 ];
 
@@ -121,26 +87,6 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-pub(crate) fn wire_add(v: &Value) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let sections = [
-        parse_section(v, "sketch1", "circle1")?,
-        parse_section(v, "sketch2", "circle2")?,
-    ];
-    let output = loft_output(json_bool(v, "surface").unwrap_or(false));
-    let recipe = SketchLoftRecipe {
-        sections,
-        output,
-        center_line: None,
-        placed: None,
-        takeoff: None,
-    };
-    let def = SketchLoftDefinition::from_recipe(recipe).map_err(|e| wire_err("loft", e))?;
-    Ok((
-        json_name(v, "Loft"),
-        PartFeatureDefinition::SketchLoft(Box::new(def)),
-    ))
-}
-
 fn loft_output(surface: bool) -> SketchLoftOutput {
     if surface {
         SketchLoftOutput::Surface
@@ -155,25 +101,11 @@ fn parse_section(v: &Value, sk_key: &str, cir_key: &str) -> Result<SketchLoftSec
     Ok(SketchLoftSection { sketch, circle })
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchLoft(d) = def else {
         return InitialPanelValues::new();
     };
-    let r = d.recipe();
-    let picks = loft_section_tags(r);
-    let output = if r.output == SketchLoftOutput::Surface {
-        "Surface"
-    } else {
-        "Solid"
-    };
-    let placed = format!("{:.4}", r.placed.map_or(0.5, |p| p.position));
-    let takeoff = format!("{:.4}", r.takeoff.map_or(1.0, |t| t.weight));
-    panel_map([
-        ("sections", sel_val(picks)),
-        ("output", PanelValue::Choice(output.into())),
-        ("placed_position", PanelValue::Expression(placed)),
-        ("takeoff_weight", PanelValue::Expression(takeoff)),
-    ])
+    panel::shown_values(d.recipe(), doc)
 }
 
 fn loft_section_tags(r: &SketchLoftRecipe) -> Vec<String> {
@@ -215,10 +147,8 @@ fn apply_edit(
     };
     let mut recipe = d.recipe().clone();
     let args = req.args.0.as_ref();
-    let has_panel = args.is_some_and(|v| json_bool(v, "panelEdit").unwrap_or(false));
-    let mutated = apply_loft_args(&mut recipe, args)?
-        | apply_loft_scalars(&mut recipe, req, args, has_panel)?;
-    if !mutated && !has_panel {
+    let mutated = apply_loft_args(&mut recipe, args)? | apply_loft_scalars(&mut recipe, req)?;
+    if !mutated {
         let got = format!("edit loft scalars={:?} args={args:?}", req.scalars);
         return Err(wire_err(got, "loft args or compatible scalar edit"));
     }
@@ -262,85 +192,30 @@ fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {
     true
 }
 
+/// The first number is the area factor on a center line, or the takeoff weight of a surface.
 fn apply_loft_scalars(
     recipe: &mut SketchLoftRecipe,
     req: &EditFeatureArgs,
-    args: Option<&Value>,
-    has_panel: bool,
 ) -> Result<bool, DomainError> {
-    let s0 = strict_loft_scalar(req, 0, "scalar 0")?;
-    let s1 = strict_loft_scalar(req, 1, "scalar 1")?;
-    let takeoff_dirty = args.is_some_and(|v| json_bool(v, "takeoffDirty").unwrap_or(false));
-    let placed_dirty = args.is_some_and(|v| json_bool(v, "placedDirty").unwrap_or(false));
-    if recipe.center_line.is_some() {
-        return apply_centerline_scalars(recipe, s0, s1, takeoff_dirty, placed_dirty, has_panel);
+    let first = strict_loft_scalar(req, 0, "scalar 0")?;
+    let position = strict_loft_scalar(req, 1, "scalar 1")?;
+    if recipe.center_line.is_none() {
+        if let Some(position) = position {
+            let subject = format!("edit loft position {position} without center line");
+            return Err(wire_err(subject, "a loft with a center line"));
+        }
+        return match first {
+            Some(weight) => apply_surface_takeoff(recipe, weight),
+            None => Ok(false),
+        };
     }
-    if placed_dirty {
-        return Err(wire_err(
-            "edit loft placed_position without center line",
-            "centerline loft",
-        ));
-    }
-    apply_non_centerline_takeoff(recipe, s0, takeoff_dirty, has_panel)
-}
-
-fn apply_non_centerline_takeoff(
-    recipe: &mut SketchLoftRecipe,
-    weight: Option<f64>,
-    takeoff_dirty: bool,
-    has_panel: bool,
-) -> Result<bool, DomainError> {
-    if takeoff_dirty && recipe.output != SketchLoftOutput::Surface {
-        return Err(wire_err(
-            "edit loft takeoff_weight on Solid loft",
-            "Surface output required for takeoff weight",
-        ));
-    }
-    let Some(weight) = weight else {
+    let Some(scale) = first else {
         return Ok(false);
     };
-    let skip_panel =
-        !takeoff_dirty && (recipe.output != SketchLoftOutput::Surface || recipe.takeoff.is_none());
-    if has_panel && skip_panel {
-        return Ok(false);
-    }
-    apply_surface_takeoff(recipe, weight)
-}
-
-fn apply_centerline_scalars(
-    recipe: &mut SketchLoftRecipe,
-    s0: Option<f64>,
-    s1: Option<f64>,
-    takeoff_dirty: bool,
-    placed_dirty: bool,
-    has_panel: bool,
-) -> Result<bool, DomainError> {
-    if takeoff_dirty {
-        return Err(wire_err(
-            "edit loft takeoff_weight on centerline loft",
-            "surface loft without center line",
-        ));
-    }
-    if has_panel && recipe.placed.is_none() && !placed_dirty {
-        return Ok(false);
-    }
-    let Some((pos, scale)) = centerline_placed_pair(recipe.placed, s0, s1, has_panel) else {
-        return Ok(false);
-    };
-    recipe.placed = Some(SketchLoftPlacedSection::new(pos, scale).map_err(loft_err)?);
+    let current = recipe.placed.map_or(0.5, |placed| placed.position);
+    let position = position.unwrap_or(current);
+    recipe.placed = Some(SketchLoftPlacedSection::new(position, scale).map_err(loft_err)?);
     Ok(true)
-}
-
-fn centerline_placed_pair(
-    cur: Option<SketchLoftPlacedSection>,
-    s0: Option<f64>,
-    s1: Option<f64>,
-    has_panel: bool,
-) -> Option<(f64, f64)> {
-    if has_panel {
-        return s1.map(|p| (p, cur.map_or(1.0, |c| c.area_scale)));
-    }
-    s0.map(|s| (s1.unwrap_or_else(|| cur.map_or(0.5, |c| c.position)), s))
 }
 
 fn strict_loft_scalar(

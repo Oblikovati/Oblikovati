@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A small part for the tests of the `features.add` arguments.
-use super::{PartFeatureKind, PartFeatureSlice, selection::face_at};
+use super::{PartFeatureKind, PartFeatureSlice, panel_edit::shown_values, selection::face_at};
 use crate::{
     document::PartDocument, eval::PartEvaluationService, feature::part::PartFeatureDefinition,
 };
@@ -74,7 +74,17 @@ impl Fixture {
     }
 
     pub(super) fn panel(&mut self, kind: PartFeatureKind, values: &[(&str, PanelValue)]) -> Value {
-        self.try_panel(kind, values).unwrap()
+        let reply = self.try_panel(kind, values).unwrap();
+        self.assert_panel_shows_all_inputs();
+        reply
+    }
+
+    /// The panel of the newest feature makes the same feature again (#4308).
+    pub(super) fn assert_panel_shows_all_inputs(&mut self) {
+        let id = self.doc.features().features().last().unwrap().id();
+        let (slice, shown) = shown_values(&self.doc, id).unwrap();
+        let complete = slice.require_complete(&self.doc, &mut self.eval, id, &shown);
+        complete.unwrap_or_else(|cause| panic!("{cause}: {shown:?}"));
     }
 
     pub(super) fn assert_panel_refused(

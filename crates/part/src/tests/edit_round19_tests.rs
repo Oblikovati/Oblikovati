@@ -290,7 +290,7 @@ fn direct_edit_tool_rejects_non_positive_scale_and_invalid_delete_value() {
         ToolStepOutcome::Rejected { .. }
     ));
     tool.on_panel_edit("mode", PanelValue::Choice("Delete".into()));
-    let bad = tool.on_panel_edit("value", PanelValue::Expression("bad_expr".into()));
+    let bad = tool.on_panel_edit("scale", PanelValue::Expression("bad_expr".into()));
     assert!(matches!(bad, ToolStepOutcome::Rejected { .. }));
 }
 
@@ -343,20 +343,15 @@ fn direct_edit_rejects_delete_scalar_edit() {
 }
 
 #[test]
-fn loft_rejects_incompatible_dirty_flags_and_nan_scalars() {
+fn loft_rejects_numbers_that_have_no_use_and_nan() {
     let (mut doc, mut eval, lid) = solid_loft_doc();
-    let a1 = Some(json!({"panelEdit": true, "takeoffDirty": true}));
-    let err1 = dispatch_edit(&mut doc, &mut eval, lid, scalar0("1.5"), a1).unwrap_err();
-    assert!(
-        err1.contains("Surface"),
-        "expected Solid takeoffDirty error: {err1}"
-    );
-    let a2 = Some(json!({"panelEdit": true, "placedDirty": true}));
-    let err2 = dispatch_edit(&mut doc, &mut eval, lid, scalar1("0.5"), a2).unwrap_err();
-    assert!(
-        err2.contains("centerline"),
-        "expected placedDirty error: {err2}"
-    );
-    let err3 = dispatch_edit(&mut doc, &mut eval, lid, scalar0("NaN"), None).unwrap_err();
-    assert!(err3.contains("NaN"), "expected NaN rejection: {err3}");
+    let cases = [
+        (scalar0("1.5"), "surface"),
+        (scalar1("0.5"), "center line"),
+        (scalar0("NaN"), "NaN"),
+    ];
+    for (scalars, reason) in cases {
+        let error = dispatch_edit(&mut doc, &mut eval, lid, scalars, None).unwrap_err();
+        assert!(error.contains(reason), "{reason}: {error}");
+    }
 }

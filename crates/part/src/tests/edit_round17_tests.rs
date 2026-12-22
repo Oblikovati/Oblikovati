@@ -281,8 +281,7 @@ fn hole_to_surface_accepts_body_face_pick() {
 fn mirror_custom_plane_roundtrip_and_features_panel_create() {
     let (mut doc, mut eval, base_id, _) = box_with_plane();
     let add = json!({
-        "mode": "Solid",
-        "sources": ["body/0"], "origin": [6.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0]
+        "mode": "body", "origin": [6.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0]
     });
     dispatch_add(&mut doc, &mut eval, "mirror", add).unwrap();
     let mir_id = doc.features().features().last().unwrap().id();
@@ -294,8 +293,7 @@ fn mirror_custom_plane_roundtrip_and_features_panel_create() {
     let rt = json!({ "sources": ["body/0"], "mirror_plane": planes, "mode": "Solid" });
     dispatch_edit(&mut doc, &mut eval, mir_id, None, Some(rt)).unwrap();
     let feat_add = json!({
-        "mode": "Features", "operation": "NewSolid",
-        "sources": [format!("feature:{}", base_id.0)], "mirror_plane": "origin/plane/yz"
+        "mode": "features", "sourceFeatureIds": [base_id.0], "workPlaneRef": "origin/plane/yz"
     });
     dispatch_add(&mut doc, &mut eval, "mirror", feat_add).unwrap();
 }
@@ -336,16 +334,18 @@ fn direct_edit_rejects_invalid_scale_and_honors_body_edit() {
         assert!(dispatch_edit(&mut doc, &mut eval, de_id, sc0, args).is_err());
     }
     let vals = hydrated_values(&doc, de_id);
-    let expected_body = Some(&PanelValue::Selection(vec![format!("body:{}", base_id.0)]));
-    assert_eq!(vals.get("body"), expected_body);
+    let body = eval.evaluate(&mut doc).unwrap().body_reference_key(base_id);
+    let body = crate::kernel::body_queries::hex_key(&body.unwrap());
+    let expected_body = Some(&PanelValue::Selection(vec![body]));
+    assert_eq!(vals.get("target"), expected_body);
     let body_patch = Some(json!({ "body": "body/0" }));
     dispatch_edit(&mut doc, &mut eval, de_id, None, body_patch).unwrap();
 }
 
 #[test]
-fn direct_edit_wire_add_evaluates_scale_expression() {
+fn direct_edit_wire_add_uses_the_scale_factor() {
     let (mut doc, mut eval, _, _) = box_with_plane();
-    let scale_add = json!({ "body": ["body/0"], "mode": "Scale", "value": "2 * 0.75" });
+    let scale_add = json!({ "bodyIndex": 0, "operation": "scale", "scale": 1.5 });
     dispatch_add(&mut doc, &mut eval, "directEdit", scale_add).unwrap();
     let added = doc.features().features().last().unwrap();
     let PartFeatureDefinition::DirectEdit(d) = added.definition() else {

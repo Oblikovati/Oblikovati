@@ -118,20 +118,15 @@ fn replacement_ref_list(args: &featureargs::ReplaceFace) -> Result<Vec<&str>, Do
     ))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::ReplaceFace(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
+    let new_faces: Vec<_> = r.new_faces.iter().map(|new| new.face.clone()).collect();
     panel_map([
-        (
-            "existing_faces",
-            sel_val(vec![format!("{} face(s)", r.existing_faces.len())]),
-        ),
-        (
-            "new_faces",
-            sel_val(vec![format!("{} face(s)", r.new_faces.len())]),
-        ),
+        ("existing_faces", face_values(&r.existing_faces)),
+        ("new_faces", face_values(&new_faces)),
         ("auto_chain", PanelValue::Toggle(r.automatic_face_chain)),
     ])
 }

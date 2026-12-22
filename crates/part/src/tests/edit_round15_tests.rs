@@ -139,24 +139,6 @@ fn loft_doc(with_centerline: bool) -> (PartDocument, PartEvaluationService, Feat
 }
 
 #[test]
-fn loft_panel_edit_handles_solid_unchanged_output_and_centerline_scale() {
-    let (mut doc, mut eval, fid) = loft_doc(false);
-    let panel = Some(json!({ "panelEdit": true }));
-    let s = Some(vec![sc(0, "1.0"), sc(1, "0.5")]);
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s, panel.clone()).is_ok());
-    let (mut cdoc, mut ceval, cfid) = loft_doc(true);
-    let cs = Some(vec![sc(0, "1.0"), sc(1, "0.65")]);
-    assert!(dispatch_edit(&mut cdoc, &mut ceval, cfid, cs, panel).is_ok());
-    let def = cdoc.features().get(cfid).unwrap().definition();
-    let PartFeatureDefinition::SketchLoft(d) = def else {
-        panic!("expected SketchLoft");
-    };
-    let placed = d.recipe().placed.unwrap();
-    assert!((placed.position - 0.65).abs() < 1e-9);
-    assert!((placed.area_scale - 1.4).abs() < 1e-9);
-}
-
-#[test]
 fn loft_tool_rejects_placed_position_at_or_above_one() {
     let mut tool = PartFeatureSlice::new(PartFeatureKind::Loft)
         .start_tool(ToolLaunchMode::Create)
@@ -342,6 +324,7 @@ fn direct_edit_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
         mode: DirectEditScaleMode::Uniform,
         uniform: 1.2,
         factors: [1.2; 3],
+        base: None,
     };
     let op = DirectEditOperation {
         name: "Scale1".into(),
@@ -355,16 +338,14 @@ fn direct_edit_doc() -> (PartDocument, PartEvaluationService, FeatureId) {
 }
 
 #[test]
-fn direct_edit_handles_delete_mode_and_mode_switching() {
+fn a_direct_edit_scale_accepts_only_a_positive_factor() {
     let (mut doc, mut eval, fid) = direct_edit_doc();
-    let s0 = Some(vec![sc(0, "0.0")]);
-    let del = Some(json!({ "mode": "Delete" }));
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0.clone(), del).is_ok());
-    assert!(dispatch_edit(&mut doc, &mut eval, fid, s0, None).is_err());
-    let PartFeatureDefinition::DirectEdit(d) = doc.features().get(fid).unwrap().definition() else {
-        panic!("expected DirectEdit");
-    };
-    assert_eq!(d.operations()[0].kind.mode(), DirectEditMode::Delete);
+    for bad in ["0.0", "-1", "2 mm"] {
+        let number = Some(vec![sc(0, bad)]);
+        assert!(dispatch_edit(&mut doc, &mut eval, fid, number, None).is_err());
+    }
+    let number = Some(vec![sc(0, "1.5")]);
+    dispatch_edit(&mut doc, &mut eval, fid, number, None).unwrap();
 }
 
 #[test]

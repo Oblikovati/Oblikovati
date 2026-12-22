@@ -173,11 +173,13 @@ const FAIR_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-fn hydrate_fillet(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_fillet(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surfaces", "radius", "cm", fillet_scalars(def, p))
 }
 
-fn hydrate_trim(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_trim(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     let val = trim_scalars(def, p).first().map_or(0.0, |s| s.value);
     let mode = match val.round() as i64 {
         1 => "KeepOutside",
@@ -191,19 +193,23 @@ fn hydrate_trim(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanel
     ])
 }
 
-fn hydrate_extend(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_extend(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("edges", "distance", "cm", extend_scalars(def, p))
 }
 
-fn hydrate_align(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_align(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surfaces", "tangentScale", "", align_scalars(def, p))
 }
 
-fn hydrate_rebuild(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_rebuild(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surface", "spansU", "", rebuild_scalars(def, p))
 }
 
-fn hydrate_fair(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_fair(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surface", "smoothingFactor", "", fair_scalars(def, p))
 }
 
@@ -368,7 +374,8 @@ fn stitch_surface_tokens(s: &crate::feature::stitch::StitchDefinition) -> Vec<St
         .collect()
 }
 
-fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_stitch(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     let val = stitch_scalars(def, p).first().map_or(0.01, |s| s.value);
     let (keys, maintain) = match def {
         PartFeatureDefinition::Stitch(s) => (stitch_surface_tokens(s), s.maintain_as_surface()),

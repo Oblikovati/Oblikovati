@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 mod pick;
-pub(crate) use pick::along;
+pub(crate) use pick::{SketchPick, TargetPick, along};
 
 /// One API request that a panel makes.
 #[derive(Debug, PartialEq)]

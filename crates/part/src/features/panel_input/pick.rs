@@ -28,6 +28,13 @@ pub(crate) struct SketchPick {
     pub(crate) item: Option<(String, u64)>,
 }
 
+/// What a tool changes: one body, or faces of a body, as reference keys.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum TargetPick {
+    Body(String),
+    Faces(Vec<String>),
+}
+
 /// A line in space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PickedAxis {
@@ -86,6 +93,17 @@ impl PanelInput<'_> {
 
     pub(crate) fn face_key(&self, id: &str, item: &str) -> Result<String, DomainError> {
         self.entity_key(id, item, "face")
+    }
+
+    pub(crate) fn body_or_faces(&mut self, id: &'static str) -> Result<TargetPick, DomainError> {
+        let is_face = |item: &String| item.starts_with("face:") || item.contains("/face/");
+        if self.required_picks(id)?.iter().any(is_face) {
+            return self.faces(id).map(TargetPick::Faces);
+        }
+        match self.bodies(id)?.as_slice() {
+            [body] => Ok(TargetPick::Body(hex_key(body))),
+            _ => Err(self.refuse(id, "one body, or faces of one body")),
+        }
     }
 
     /// A plane keeps its reference (`plane/4`, `origin/plane/xy`); a planar face becomes its key.

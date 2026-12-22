@@ -3,6 +3,7 @@
 
 mod panel;
 
+use crate::features::panel_values::{angle_value, axis_values, choice_value, feature_values};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -167,23 +168,17 @@ fn angular_spacing(spacing: &str) -> Result<CircularPatternSpacing, DomainError>
     }
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::CircularPattern(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let angle = r
-        .angle
-        .resolve(params)
-        .unwrap_or(std::f64::consts::TAU)
-        .to_degrees();
-    let space = spacing_label(r.spacing);
     panel_map([
-        ("sources", sel_val(source_tags(&r.sources))),
-        ("axis", sel_val(vec![axis_tag(r)])),
+        ("sources", feature_values(&r.sources)),
+        ("axis", axis_values(r.origin, r.direction)),
         ("count", PanelValue::Expression(r.count.to_string())),
-        ("angle", expr_val(angle, "deg")),
-        ("spacing", PanelValue::Choice(space.into())),
+        ("angle", angle_value(&r.angle, doc)),
+        ("spacing", choice_value(spacing_label(r.spacing))),
         ("mid_plane", PanelValue::Toggle(r.mid_plane)),
     ])
 }

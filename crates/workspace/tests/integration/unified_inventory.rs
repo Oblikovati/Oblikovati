@@ -129,13 +129,11 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let sk_loft_a = call_ok(caller, "sketch.create", json!({"plane": "xy"}))["sketchIndex"]
         .as_i64()
         .unwrap();
-    let c1 = call_ok(
+    call_ok(
         caller,
         "sketch.addEntity",
         json!({"sketchIndex": sk_loft_a, "kind": "circle", "points": [[180.0, 0.0]], "radius": "15 mm"}),
-    )["entityId"]
-        .as_u64()
-        .unwrap();
+    );
     let wp = call_ok(
         caller,
         "workPlanes.create",
@@ -146,22 +144,17 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let sk_loft_b = call_ok(caller, "sketch.create", json!({"workPlaneIndex": wp}))["sketchIndex"]
         .as_i64()
         .unwrap();
-    let c2 = call_ok(
+    call_ok(
         caller,
         "sketch.addEntity",
         json!({"sketchIndex": sk_loft_b, "kind": "circle", "points": [[180.0, 0.0]], "radius": "9 mm"}),
-    )["entityId"]
-        .as_u64()
-        .unwrap();
+    );
     let loft = call_ok(
         caller,
         "features.add",
         json!({"kind": "loft", "args": {
             "name": "Loft1",
-            "sketch1": sk_loft_a,
-            "circle1": c1,
-            "sketch2": sk_loft_b,
-            "circle2": c2
+            "sections": [{"sketchIndex": sk_loft_a}, {"sketchIndex": sk_loft_b}]
         }}),
     );
     assert!(loft["id"].as_u64().unwrap() > 0);

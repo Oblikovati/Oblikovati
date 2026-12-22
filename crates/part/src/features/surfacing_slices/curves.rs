@@ -157,19 +157,23 @@ const DEFORM_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-fn hydrate_curve(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_curve(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("points", "controlZ", "cm", curve_scalars(def, p))
 }
 
-fn hydrate_blend(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_blend(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("curves", "scaleA", "", blend_curve_scalars(def, p))
 }
 
-fn hydrate_cv_sculpt(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_cv_sculpt(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("surface", "normalOffset", "cm", cv_sculpt_scalars(def, p))
 }
 
-fn hydrate_deform(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_deform(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let p = doc.parameters();
     hydrate_single_scalar("body", "magnitude", "", deform_scalars(def, p))
 }
 

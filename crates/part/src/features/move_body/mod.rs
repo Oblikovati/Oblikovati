@@ -3,6 +3,7 @@
 
 mod panel;
 mod wire_add;
+use crate::features::panel_values::body_values;
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -129,21 +130,17 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     apply_edit,
 };
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::MoveBody(d) = def else {
         return InitialPanelValues::new();
     };
-    let (mode, [dx, dy, dz]) = resolve_first_motion(d, params);
-    panel_map([
-        (
-            "bodies",
-            sel_val(vec![format!("body:{}", d.body_source().0)]),
-        ),
-        ("mode", PanelValue::Choice(mode.into())),
-        ("dx", expr_val(dx, "cm")),
-        ("dy", expr_val(dy, "cm")),
-        ("dz", expr_val(dz, "cm")),
-    ])
+    let r = d.recipe();
+    let mut values = panel_map([("bodies", body_values([&r.body]))]);
+    // The panel has one step. Without a mode value, a feature with more steps is refused.
+    if let [step] = r.operations.as_slice() {
+        values.extend(panel::shown_step(step, doc));
+    }
+    values
 }
 
 fn resolve_first_motion(
