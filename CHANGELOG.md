@@ -4,7 +4,7 @@
 
 ### Added
 
-- The panels of the surface tools use all their fields and the surfaces that you select. Before, many fields had no effect, and some tools always used the newest surfaces (#4308)
+- The panels of the surface tools use all their fields and the surfaces that you select. Before, many fields had no effect, and some tools always used the newest surfaces. A surface trim now follows its work plane and its sketch curve, `keepPositive` keeps the side that the normal points to, and Extend moves the selected edge (#4308)
 - The panels of the work planes, work axes, and work points make and edit real datums. Before, they reported success and made nothing. `workPlanes.create` refuses an offset or an angle that it cannot read, and `workPlanes.redefine` accepts new references. A number without a unit is in the units of the document (#4308)
 - A new feature of a rolled-back part goes to the End of Part marker. Before, it went behind the marker and was not computed (#4308)
 - The panels of all 21 solid tools make and edit their feature through the API arguments. An edit panel shows each input of the feature. An edit that the kernel cannot make gives the reason and keeps the feature, and an edit without a change adds no undo step. If a feature has an input that its panel cannot show, the panel refuses the edit and names the API (#4308)

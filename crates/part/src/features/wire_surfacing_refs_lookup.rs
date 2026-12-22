@@ -7,10 +7,11 @@ use crate::{
     feature::{
         FeatureId,
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingGeometryRef, resolve_curve_ref},
+        surfacing_feature::{SurfacingGeometryRef, resolve_curve_ref, sketch2d_curves},
     },
     features::wire_helpers::wire_err,
     kernel::{NamedSolid, body_queries::hex_key},
+    sketch::SketchPlane,
     surfacing::ContinuityOrder,
 };
 use oblikovati_api::wire::featureargs::SurfacingEntityRef;
@@ -173,7 +174,7 @@ pub(crate) fn resolve_sketch_curve_input(
         sketch,
         sketch_id: Some(sid),
         entity_index: usize::try_from(entity_id).ok(),
-        reference_key: None,
+        reference_key: stable_curve_key(doc, sid, entity_id),
     };
     let snap = doc.to_eval_snapshot();
     let curve = resolve_curve_ref(&snap, &geom_ref).map_err(|e| wire_err(label, e))?;
@@ -181,6 +182,18 @@ pub(crate) fn resolve_sketch_curve_input(
         curve,
         geom_ref: Some(geom_ref),
     })
+}
+
+/// The entity of a 2D curve number. A 3D sketch has only the number.
+fn stable_curve_key(
+    doc: &PartDocument,
+    sketch: crate::document_sketch::DocumentSketchId,
+    number: u64,
+) -> Option<String> {
+    let sketch = doc.sketches().get(sketch).ok()?;
+    let curves = sketch2d_curves(sketch.geometry(), SketchPlane::xy()).ok()?;
+    let (entity, _) = curves.get(usize::try_from(number).ok()?)?;
+    Some(format!("entity/{}", entity.0))
 }
 
 fn parse_sketch_index(raw: i64, label: &str) -> Result<usize, DomainError> {

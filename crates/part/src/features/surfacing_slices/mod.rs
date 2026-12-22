@@ -4,6 +4,7 @@
 
 mod between_panels;
 mod curves;
+mod cut_panels;
 mod edits;
 #[cfg(test)]
 mod edits_boundary_tests;
@@ -15,7 +16,9 @@ mod edits_stitch;
 mod freeform_mesh;
 mod freeform_panels;
 mod modify;
+mod panel_parts;
 mod primary;
+mod refine_panels;
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -53,7 +56,10 @@ use oblikovati_api::types::ButtonStyle;
 pub(super) fn panel_request(
     kind: PartFeatureKind,
 ) -> Option<crate::features::panel_input::PanelRequestFn> {
-    freeform_panels::panel_request(kind).or_else(|| between_panels::panel_request(kind))
+    freeform_panels::panel_request(kind)
+        .or_else(|| between_panels::panel_request(kind))
+        .or_else(|| refine_panels::panel_request(kind))
+        .or_else(|| cut_panels::panel_request(kind))
 }
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.

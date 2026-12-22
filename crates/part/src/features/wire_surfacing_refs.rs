@@ -19,8 +19,8 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             CurveEditRecipe, MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
-            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, resolve_curve_ref,
-            resolve_surface_body_ref,
+            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, resolve_curve_ref_before,
+            resolve_surface_body_ref_before,
         },
     },
     features::wire_helpers::wire_err,
@@ -164,8 +164,8 @@ fn build_resolved_surface(
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
     let snap = doc.to_eval_snapshot();
-    let (patch, body) =
-        resolve_surface_body_ref(&snap, &geom_ref).map_err(|e| wire_err(label, e))?;
+    let found = resolve_surface_body_ref_before(&snap, &geom_ref, doc.first_rolled_back());
+    let (patch, body) = found.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedSurfaceInput {
         patch,
         body,
@@ -201,7 +201,8 @@ fn build_resolved_curve(
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
     let snap = doc.to_eval_snapshot();
-    let curve = resolve_curve_ref(&snap, &geom_ref).map_err(|e| wire_err(label, e))?;
+    let curve = resolve_curve_ref_before(&snap, &geom_ref, doc.first_rolled_back());
+    let curve = curve.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedCurveInput {
         curve,
         geom_ref: Some(geom_ref),

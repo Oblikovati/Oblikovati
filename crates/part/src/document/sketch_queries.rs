@@ -2,11 +2,19 @@
 //! Sketch reads that need the current work geometry of the part.
 
 use super::{PartDocument, validation_err};
+use crate::feature::FeatureId;
 use oblikovati_api::wire::SketchEntityInfo;
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::DocumentSketchId;
 
 impl PartDocument {
+    /// The first feature behind the End of Part marker; new features read only what is before it.
+    pub(crate) fn first_rolled_back(&self) -> Option<FeatureId> {
+        let features = self.features();
+        let marker = features.end_of_part()?;
+        features.features().get(marker).map(|feature| feature.id())
+    }
+
     /// List the entities of a sketch, with projected points at their current positions.
     ///
     /// # Example

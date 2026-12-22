@@ -66,6 +66,7 @@ mod wire_surfacing_mesh;
 mod wire_surfacing_primary;
 mod wire_surfacing_refs;
 mod wire_surfacing_selected;
+mod wire_surfacing_side;
 mod wire_surfacing_studio;
 mod wire_surfacing_subd;
 mod wire_surfacing_trim;
@@ -96,6 +97,10 @@ mod panel_freeform_tests;
 mod panel_requests_tests;
 #[cfg(test)]
 mod panel_surface_between_tests;
+#[cfg(test)]
+mod panel_surface_cut_tests;
+#[cfg(test)]
+mod panel_surface_refine_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -10,6 +10,7 @@ use crate::{
         surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     },
     features::{
+        feature_args::refuse_unused,
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
@@ -79,22 +80,29 @@ fn build_align_op(
 ) -> Result<SurfacingOperation, DomainError> {
     Ok(SurfacingOperation::AlignSurface {
         master_surface,
-        master_edge: parse_boundary_edge(&args.master_edge_key, SurfaceBoundaryEdge::UMax),
+        master_edge: parse_boundary_edge(&args.master_edge_key, SurfaceBoundaryEdge::UMax)?,
         slave_surface,
-        slave_edge: parse_boundary_edge(&args.slave_edge_key, SurfaceBoundaryEdge::UMin),
+        slave_edge: parse_boundary_edge(&args.slave_edge_key, SurfaceBoundaryEdge::UMin)?,
         continuity: parse_continuity_str(&args.continuity, "alignSurface.continuity")?,
         gap: None,
         options: parse_align_options(doc, args)?,
     })
 }
 
-fn parse_boundary_edge(key: &str, default: SurfaceBoundaryEdge) -> SurfaceBoundaryEdge {
+fn parse_boundary_edge(
+    key: &str,
+    default: SurfaceBoundaryEdge,
+) -> Result<SurfaceBoundaryEdge, DomainError> {
     match key.trim().to_ascii_lowercase().as_str() {
-        "umin" => SurfaceBoundaryEdge::UMin,
-        "umax" => SurfaceBoundaryEdge::UMax,
-        "vmin" => SurfaceBoundaryEdge::VMin,
-        "vmax" => SurfaceBoundaryEdge::VMax,
-        _ => default,
+        "" => Ok(default),
+        "umin" => Ok(SurfaceBoundaryEdge::UMin),
+        "umax" => Ok(SurfaceBoundaryEdge::UMax),
+        "vmin" => Ok(SurfaceBoundaryEdge::VMin),
+        "vmax" => Ok(SurfaceBoundaryEdge::VMax),
+        _ => Err(wire_err(
+            format!("alignSurface edge {key:?}"),
+            "uMin, uMax, vMin, or vMax",
+        )),
     }
 }
 
@@ -112,11 +120,13 @@ fn parse_align_options(
         1.0,
         "alignSurface.curvatureScale",
     )?;
-    Ok(Some(AlignSurfaceOptions {
+    let options = AlignSurfaceOptions {
         modify: parse_modify_mode(&args.modify_mode)?,
         tangent_scale: ts,
         curvature_scale: cs,
-    }))
+    };
+    // The default values and no values are one recipe, so an edit finds no difference.
+    Ok((options != AlignSurfaceOptions::default()).then_some(options))
 }
 
 fn align_options_blank(args: &AlignSurface) -> bool {
@@ -214,6 +224,10 @@ pub(crate) fn wire_add_fair_surface(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: FairSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FAIR_SURFACE, e))?;
+    refuse_unused(
+        KIND_FAIR_SURFACE,
+        &[("continuity", !args.continuity.is_empty())],
+    )?;
     let base = resolve_fair_target(doc, eval, &args)?;
     let op = build_fair_op(doc, p, &args, base.patch)?;
     finalize_with_refs(

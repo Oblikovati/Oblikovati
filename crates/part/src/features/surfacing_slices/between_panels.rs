@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the offset, bridge, and fill surfaces as API arguments (#4308).
+use super::panel_parts::{continuity, operation, shown_continuity, shown_surfaces, surfaces};
 use crate::{
-    feature::surfacing_feature::{SurfacingGeometryRef, SurfacingOperation},
+    feature::surfacing_feature::SurfacingOperation,
     features::{
         PartFeatureKind,
         panel_input::{PanelInput, PanelRequest, PanelRequestFn},
@@ -13,32 +14,6 @@ use oblikovati_api::wire::featureargs::{
     KIND_BRIDGE_SURFACE, KIND_FILL_SURFACE, KIND_SURFACE_OFFSET,
 };
 use serde_json::json;
-
-const CONTINUITY: &[&str] = &["G0", "G1", "G2", "G3"];
-
-const fn surfaces(label: &'static str, min_count: usize, max_count: usize) -> FieldBlueprint {
-    FieldBlueprint::Selector {
-        id: "surfaces",
-        label,
-        kind: SelectorKind::Face,
-        min_count,
-        max_count: Some(max_count),
-    }
-}
-
-const fn continuity(
-    id: &'static str,
-    label: &'static str,
-    default_selected: &'static str,
-) -> FieldBlueprint {
-    FieldBlueprint::Choice {
-        id,
-        label,
-        options: CONTINUITY,
-        default_selected,
-        radio: false,
-    }
-}
 
 pub(super) const FILL_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "fill_surface",
@@ -113,36 +88,6 @@ fn offset_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErro
         "distance": input.expression("distance")?,
     });
     Ok(PanelRequest::feature(KIND_SURFACE_OFFSET, args))
-}
-
-fn operation(def: &PartFeatureDefinition) -> Option<&SurfacingOperation> {
-    match def {
-        PartFeatureDefinition::Surfacing(surface) => Some(surface.operation()),
-        _ => None,
-    }
-}
-
-/// The selected surfaces as reference keys.
-fn shown_surfaces(def: &PartFeatureDefinition) -> PanelValue {
-    let PartFeatureDefinition::Surfacing(surface) = def else {
-        return sel_val(Vec::new());
-    };
-    let key = |reference: &SurfacingGeometryRef| match reference {
-        SurfacingGeometryRef::SurfaceBody { reference_key, .. } => reference_key.clone(),
-        _ => None,
-    };
-    let references = surface.input_refs().body_refs.iter();
-    sel_val(references.filter_map(key).collect())
-}
-
-/// An order without a name in the panel shows as G0, and the edit then refuses the feature.
-fn shown_continuity(order: ContinuityOrder) -> PanelValue {
-    choice_value(match order {
-        ContinuityOrder::G1Tangent => "G1",
-        ContinuityOrder::G2Curvature => "G2",
-        ContinuityOrder::G3CurvatureRate => "G3",
-        _ => "G0",
-    })
 }
 
 pub(super) fn hydrate_fill(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {

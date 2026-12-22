@@ -43,6 +43,7 @@ pub use inputs::{
     ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,
     resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
 };
+pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
     CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind,
@@ -50,6 +51,7 @@ pub use kinds::{
 };
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
+pub(crate) use sketch_curves::sketch2d_curves;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;

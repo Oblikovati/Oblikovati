@@ -2,9 +2,13 @@
 //! A small part for the tests of the `features.add` arguments.
 use super::{PartFeatureKind, PartFeatureSlice, panel_edit::shown_values, selection::face_at};
 use crate::{
-    document::PartDocument, eval::PartEvaluationService, feature::part::PartFeatureDefinition,
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::part::PartFeatureDefinition,
+    kernel::{NamedSolid, body_queries::hex_key},
+    surfacing::primary_surfaces::coons::COONS_CORNER_TOLERANCE,
 };
-use oblikovati_api::wire::METHOD_FEATURES_ADD;
+use oblikovati_api::wire::{EDGE_EVAL_POINT, METHOD_FEATURES_ADD};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
@@ -118,6 +122,51 @@ impl Fixture {
         let reply = self.try_add(kind, args).expect(kind);
         assert_eq!(reply["healthy"], true, "{reply}");
         reply
+    }
+
+    /// A flat 6 x 6 cm surface with its first corner at `x`, `z`; gives its body selector.
+    pub(super) fn add_surface(&mut self, x: f64, z: f64) -> String {
+        let row = |y: f64| json!([[x, y, z], [x + 2.0, y, z], [x + 4.0, y, z], [x + 6.0, y, z]]);
+        let rows = [row(0.0), row(2.0), row(4.0), row(6.0)];
+        self.add("networkSurface", json!({ "uCurves": rows }));
+        format!(
+            "body:{}",
+            self.doc.features().features().last().unwrap().id().0
+        )
+    }
+
+    /// The key and the middle point of each edge.
+    pub(super) fn edges(&mut self) -> Vec<(String, [f64; 3])> {
+        let part = self.eval.evaluate(&mut self.doc).unwrap();
+        let (scope, guid) = (part.scope(), part.document_guid());
+        let middle = |solid: &NamedSolid, raw: &[u8]| {
+            let key = hex_key(raw);
+            let found = solid.body_edge_evaluate(scope, guid, &key, EDGE_EVAL_POINT, &[]);
+            let point = found.unwrap().points.unwrap();
+            (key, [point[0], point[1], point[2]])
+        };
+        let mut edges = Vec::new();
+        for (_, solid) in part.evaluation().ordered_body_slots() {
+            let keys = solid.edge_reference_keys(scope, guid).unwrap();
+            edges.extend(keys.iter().map(|raw| middle(solid, raw)));
+        }
+        edges
+    }
+
+    /// The key of the edge with this middle point.
+    pub(super) fn edge(&mut self, middle: [f64; 3]) -> String {
+        let edges = self.edges();
+        let is_there = |point: &[f64; 3]| {
+            point
+                .iter()
+                .zip(middle)
+                .all(|(a, b)| (a - b).abs() < COONS_CORNER_TOLERANCE)
+        };
+        let found = edges.iter().find(|(_, point)| is_there(point));
+        found
+            .unwrap_or_else(|| panic!("{middle:?} is not in {edges:?}"))
+            .0
+            .clone()
     }
 
     pub(super) fn last(&self) -> &PartFeatureDefinition {

@@ -8,62 +8,22 @@ use crate::surfacing::curves::NurbsCurve3D;
 use crate::vec3;
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, TAU};
 
-/// Extract all curves from a 2D sketch placed on `plane` in deterministic entity-kind order
-/// (lines, splines, arcs, circles).
-pub(crate) fn extract_sketch2d_curves(
+/// The curves of a 2D sketch on `plane`, each with its entity ID.
+///
+/// The order is lines, splines, arcs, circles. A curve number of the API is a position in this list.
+pub(crate) fn sketch2d_curves(
     geom: &Sketch2D,
     plane: SketchPlane,
-) -> Result<Vec<NurbsCurve3D>, String> {
-    let mut out = Vec::new();
-    for line in geom.lines() {
-        let p0 = geom
-            .point(line.endpoints[0])
-            .map_err(|e| e.to_string())?
-            .position;
-        let p1 = geom
-            .point(line.endpoints[1])
-            .map_err(|e| e.to_string())?
-            .position;
-        out.push(NurbsCurve3D::line(to_3d(plane, p0), to_3d(plane, p1)));
+) -> Result<Vec<(SketchEntityId, NurbsCurve3D)>, String> {
+    let lines = geom.lines().iter().map(|line| line.id);
+    let splines = geom.splines().iter().map(|spline| spline.id());
+    let arcs = geom.arcs().iter().map(|arc| arc.id);
+    let circles = geom.circles().iter().map(|circle| circle.id);
+    let mut curves = Vec::new();
+    for id in lines.chain(splines).chain(arcs).chain(circles) {
+        curves.extend(entity_curve(geom, plane, id)?.map(|curve| (id, curve)));
     }
-    for spline in geom.splines() {
-        let mut pts = Vec::with_capacity(spline.points().len());
-        for &pid in spline.points() {
-            let p = geom.point(pid).map_err(|e| e.to_string())?.position;
-            pts.push(to_3d(plane, p));
-        }
-        if pts.len() >= 2 {
-            out.push(NurbsCurve3D::from_cvs(3.min(pts.len() - 1), pts, None)?);
-        }
-    }
-    for arc in geom.arcs() {
-        if let Some(c) = arc2d_to_nurbs(
-            geom,
-            plane,
-            arc.center,
-            arc.start,
-            arc.end,
-            arc.counter_clockwise,
-        )? {
-            out.push(c);
-        }
-    }
-    for circle in geom.circles() {
-        let c = to_3d(
-            plane,
-            geom.point(circle.center)
-                .map_err(|e| e.to_string())?
-                .position,
-        );
-        let rec = plane.recipe();
-        out.push(exact_rational_circle_3d(
-            c,
-            plane.normal(),
-            rec.x_axis,
-            circle.radius,
-        )?);
-    }
-    Ok(out)
+    Ok(curves)
 }
 
 /// Extract a single 2D sketch entity by `SketchEntityId` into an exact 3D `NurbsCurve3D`.
@@ -72,50 +32,40 @@ pub(crate) fn extract_sketch2d_entity_curve(
     plane: SketchPlane,
     id: SketchEntityId,
 ) -> Result<NurbsCurve3D, String> {
+    let curve = entity_curve(geom, plane, id)?;
+    curve.ok_or_else(|| format!("sketch curve entity {id:?} not found or has no length"))
+}
+
+/// The curve of an entity; nothing for a point, an unknown ID, or a curve without a length.
+fn entity_curve(
+    geom: &Sketch2D,
+    plane: SketchPlane,
+    id: SketchEntityId,
+) -> Result<Option<NurbsCurve3D>, String> {
+    let place = |id| {
+        let point = geom.point(id).map_err(|cause| cause.to_string());
+        point.map(|point| to_3d(plane, point.position))
+    };
     if let Ok(line) = geom.line(id) {
-        let p0 = geom
-            .point(line.endpoints[0])
-            .map_err(|e| e.to_string())?
-            .position;
-        let p1 = geom
-            .point(line.endpoints[1])
-            .map_err(|e| e.to_string())?
-            .position;
-        return Ok(NurbsCurve3D::line(to_3d(plane, p0), to_3d(plane, p1)));
+        let [start, end] = line.endpoints;
+        return Ok(Some(NurbsCurve3D::line(place(start)?, place(end)?)));
     }
     if let Ok(arc) = geom.arc(id) {
-        return arc2d_to_nurbs(
-            geom,
-            plane,
-            arc.center,
-            arc.start,
-            arc.end,
-            arc.counter_clockwise,
-        )?
-        .ok_or_else(|| format!("sketch arc {id:?}: degenerate zero radius"));
+        let turn = arc.counter_clockwise;
+        return arc2d_to_nurbs(geom, plane, arc.center, arc.start, arc.end, turn);
     }
     if let Ok(circle) = geom.circle(id) {
-        let c = to_3d(
-            plane,
-            geom.point(circle.center)
-                .map_err(|e| e.to_string())?
-                .position,
-        );
-        return exact_rational_circle_3d(c, plane.normal(), plane.recipe().x_axis, circle.radius);
+        let (center, x_axis) = (place(circle.center)?, plane.recipe().x_axis);
+        return exact_rational_circle_3d(center, plane.normal(), x_axis, circle.radius).map(Some);
     }
-    if let Ok(spline) = geom.spline(id) {
-        let mut pts = Vec::with_capacity(spline.points().len());
-        for &pid in spline.points() {
-            pts.push(to_3d(
-                plane,
-                geom.point(pid).map_err(|e| e.to_string())?.position,
-            ));
-        }
-        if pts.len() >= 2 {
-            return NurbsCurve3D::from_cvs(3.min(pts.len() - 1), pts, None);
-        }
+    let Ok(spline) = geom.spline(id) else {
+        return Ok(None);
+    };
+    let points: Result<Vec<_>, String> = spline.points().iter().map(|id| place(*id)).collect();
+    match points? {
+        points if points.len() < 2 => Ok(None),
+        points => NurbsCurve3D::from_cvs(3.min(points.len() - 1), points, None).map(Some),
     }
-    Err(format!("sketch curve entity {id:?} not found in 2D sketch"))
 }
 
 /// Extract all 3D curves (lines, splines, arcs, circles) from a 3D `SpatialSketch`.

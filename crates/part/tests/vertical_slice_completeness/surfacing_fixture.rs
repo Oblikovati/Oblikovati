@@ -309,12 +309,11 @@ impl PartFixture {
     }
 
     fn create_surface_trim(&mut self) -> u64 {
-        let _ = self.create_network_surface(0.0, 0.0);
+        let _ = self.create_network_surface(-3.0, 0.0);
         let key = self.last_body_key();
         self.add_dto(&Trim {
             target_body_key: key,
-            origin: Some(vec![3.0, 0.0, 0.0]),
-            normal: Some(vec![1.0, 0.0, 0.0]),
+            tool_ref: "origin/plane/yz".into(),
             trim_mode: "keepInside".into(),
             ..Default::default()
         })

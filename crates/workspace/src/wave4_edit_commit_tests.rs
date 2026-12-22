@@ -191,18 +191,17 @@ fn find_toggle(spec: &PropertyPanelSpec, target: &str) -> Option<bool> {
 }
 
 #[test]
-fn trim_scalar_mode_index_not_shadowed_by_hydrated_trim_mode() {
+fn a_trim_edit_changes_the_kept_region() {
     let (mut ws, mut guids) = new_part_ws("TrimScalar");
-    let net = json!({ "uCurves": [[[0.0, 0.0, 0.0], [8.0, 0.0, 0.0]], [[0.0, 6.0, 0.0], [8.0, 6.0, 0.0]]] });
+    let net = json!({ "uCurves": [[[-4.0, 0.0, 0.0], [4.0, 0.0, 0.0]], [[-4.0, 6.0, 0.0], [4.0, 6.0, 0.0]]] });
     let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_NETWORK_SURFACE, net);
-    let trim =
-        json!({ "origin": [4.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0], "trimMode": "keepOutside" });
+    let trim = json!({ "toolRef": "origin/plane/yz", "trimMode": "keepOutside" });
     let feat_id = add_feature(&mut ws, &mut guids, featureargs::KIND_TRIM, trim);
     let spec = commit_field_edit(
         &mut ws,
         feat_id,
-        "modeIndex",
-        PanelValue::Expression("0".into()),
+        "trimMode",
+        PanelValue::Choice("KeepInside".into()),
     );
     assert_eq!(
         find_choice(&spec, "trimMode").as_deref(),
