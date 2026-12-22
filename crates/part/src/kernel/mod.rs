@@ -28,6 +28,7 @@ pub mod revolve;
 pub mod rib;
 pub mod sketch_prism;
 pub mod snapshot;
+mod stl_shape;
 pub mod stored_prism;
 pub mod sweep;
 pub mod transient_brep;
@@ -65,9 +66,9 @@ pub use prism::{
     CertifiedPrismEvidence, CertifiedPrismSnapshot, DisplayTriangle, DrawingBaseProjection,
     DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind, DrawingProjectionFrame,
     FaceProbe, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
-    NamedPrismSnapshot, NamedSolid, NamedSurfaceHit, NamedVertexHit, PartEvalCounts,
-    PartKernelEvaluator, PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe,
-    PrismFaceRole, PrismFaceTopology, PrismHistoryRelation, PrismHistorySource, PrismMeshOptions,
+    NamedPrismSnapshot, NamedSolid, NamedSurfaceHit, PartEvalCounts, PartKernelEvaluator,
+    PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe, PrismFaceRole,
+    PrismFaceTopology, PrismHistoryRelation, PrismHistorySource, PrismMeshOptions,
     PrismPresentation, PrismPresentationSource, PrismProbeDefinition, PrismProbeLoop,
     PrismProbeReport, PrismProbeSnapshot, PrismResolution, PrismResolutionPolicy,
     PrismSubentityHistory, PrismSubentityProvenance, PrismSubentityRole, PrismSurfaceKind,

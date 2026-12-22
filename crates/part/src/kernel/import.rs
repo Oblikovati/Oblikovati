@@ -7,12 +7,12 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid,
+    NamedSolid, stl_shape::read_scaled_stl,
 };
 use martensite_tkbrep::topexp::Explorer;
 use martensite_tkbrep::topods::Shape;
 use martensite_tkdestep::step_control::StepControlReader;
-use martensite_tkdestl::{rw_stl::RwStl, stl_api::StlApiReader};
+use martensite_tkdestl::rw_stl::RwStl;
 use martensite_tkernel::{message::ProgressRange, tcollection::AsciiString};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Point3, Transform3};
@@ -119,14 +119,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
         let path = Path::new(&input.source_path);
-        let raw = match input.file_kind {
-            ImportedFileKind::Stl => read_stl_shape(path)
-                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-            ImportedFileKind::Step => read_step_shape(path)
-                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
-        };
-        let shape = scale_exchange_shape(&raw, input.unit_scale)
-            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let shape = match input.file_kind {
+            ImportedFileKind::Stl => read_scaled_stl(path, input.unit_scale),
+            ImportedFileKind::Step => {
+                read_step_shape(path).and_then(|raw| scale_exchange_shape(&raw, input.unit_scale))
+            }
+        }
+        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology =
             BlendNamedTopology::from_derived(self.history, self.document, feature, shape, None)
                 .map_err(|cause| {
@@ -137,20 +136,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 })?;
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
-}
-
-fn read_stl_shape(path: &Path) -> Result<Shape, String> {
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
-    let mut shape = Shape::default();
-    let ok = StlApiReader
-        .read_file(&mut shape, &AsciiString::from(path_str))
-        .map_err(|cause| format!("STL read {path_str:?}: {cause}"))?;
-    if !ok || shape.is_null() {
-        return Err(format!("STL read {path_str:?}: produced an empty shape"));
-    }
-    Ok(shape)
 }
 
 fn read_step_shape(path: &Path) -> Result<Shape, String> {

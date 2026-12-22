@@ -11,6 +11,7 @@ mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
 mod cross_document_propagation;
 mod cube_journey_host;
+mod dense_mesh_import_host;
 mod desktop_helpers;
 mod document_export_host;
 mod document_import_host;

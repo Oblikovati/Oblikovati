@@ -196,6 +196,7 @@
 
 ### Changed
 
+- Updated the Martensite kernel to `v0.18.5`, which adds a 3MF reader and writer. The application does not use them yet (#4392).
 - Rewrote the Application / Shell BDD steps (`184` files / `7,539` Cucumber step bindings) from `crates/bdd-legacy/tests/application/` into `crates/bdd/src/steps/shell/` against the live binary, retired `crates/bdd-legacy`, and unlocked `BddArea::Application` with `44` per-feature targets. About half of the `#[then]` steps check only generic liveness (ribbon, AccessKit tree, camera, or layout readable) and the `native_gui_loop` journeys and AT-SPI harnesses are not ported yet (#4307).
 - Moved the native dimension-overlap helper and the shared `sketch_fixtures` (`fixtures`, `fixtures_midpoint`, `fixtures_observation`, `fixtures_panels`) from `crates/bdd-legacy/tests/sketch/` to `crates/bdd-legacy/tests/application/`, because the remaining application suites still use them (#4306).
 - Sketch panel fields and sketch wire length/angle literals now parse through the foundation unit registry (`UnitsOfMeasure::parse`) instead of two local suffix tables (#4306).
@@ -326,6 +327,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- Reduced the time to import a dense STL. A box with 50,700 triangles blocked the new host for 14.5 s in a debug build, and now takes 2.8 s. The time increases linearly with the number of triangles (#4410).
 - The workflows download the private `Oblikovati/Corliss` dependency with a read-only deploy key (`CORLISS_DEPLOY_KEY`). Pull requests from forks get no secrets, so their builds cannot download it. (#4408)
 - `nonParametricBaseFeature` with `outputType` "surface" makes a surface body from a closed solid definition. Before, it made a solid body.
 - The desktop runtime serves `interaction.state` and accepts `Tool.Cancel` through `commands.execute` (#4307).

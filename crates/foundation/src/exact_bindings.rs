@@ -217,13 +217,13 @@ impl<Entity> ExactReferenceBindings<Entity> {
         expected_kind: u32,
     ) -> Result<&'a Entity, String> {
         self.require_owner(history, document)?;
-        let envelope = decoded_binding_key(encoded, document)?;
-        if envelope.kind != expected_kind {
-            return Err(format!(
-                "reference kind {}: expected {expected_kind}",
-                envelope.kind
-            ));
+        // Admission checked each stored name, so an exact match needs no second full decode (#4410).
+        if let Some(entity) = self.entries.get(encoded) {
+            require_kind(&decode_envelope(encoded)?, expected_kind)?;
+            return Ok(entity);
         }
+        let envelope = decoded_binding_key(encoded, document)?;
+        require_kind(&envelope, expected_kind)?;
         let canonical = envelope
             .encode_current()
             .map_err(|cause| cause.to_string())?;
@@ -273,11 +273,25 @@ fn require_live_scope(scope: &EvaluationScope) -> Result<(), String> {
     Ok(())
 }
 
+fn decode_envelope(encoded: &[u8]) -> Result<ReferenceEnvelope<'_>, String> {
+    ReferenceEnvelope::decode(encoded).map_err(|cause| cause.to_string())
+}
+
+fn require_kind(envelope: &ReferenceEnvelope<'_>, expected: u32) -> Result<(), String> {
+    if envelope.kind != expected {
+        return Err(format!(
+            "reference kind {}: expected {expected}",
+            envelope.kind
+        ));
+    }
+    Ok(())
+}
+
 fn decoded_binding_key(
     encoded: &[u8],
     document: DocumentGuid,
 ) -> Result<ReferenceEnvelope<'_>, String> {
-    let envelope = ReferenceEnvelope::decode(encoded).map_err(|cause| cause.to_string())?;
+    let envelope = decode_envelope(encoded)?;
     if !matches!(envelope.kind, 1..=4 | 10 | 11 | 20 | 21) {
         return Err(format!(
             "reference kind {}: expected face/edge/vertex/body (1..4), feature (10), parameter (11), document (20), or external (21)",
@@ -285,7 +299,7 @@ fn decoded_binding_key(
         ));
     }
     let actual = match envelope.scheme {
-        ReferenceScheme::Semantic => Some(SemanticReferenceName::decode(encoded)?.document()),
+        ReferenceScheme::Semantic => Some(SemanticReferenceName::decode_document(encoded)?),
         ReferenceScheme::Derived => Some(topology_reference_document(encoded)?),
         ReferenceScheme::Legacy | ReferenceScheme::Current => None,
     };
@@ -325,3 +339,7 @@ fn missing_reference(envelope: &ReferenceEnvelope<'_>) -> String {
         envelope.context, envelope.kind, envelope.payload
     )
 }
+
+#[cfg(test)]
+#[path = "exact_bindings_tests.rs"]
+mod tests;

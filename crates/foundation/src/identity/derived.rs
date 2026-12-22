@@ -55,13 +55,14 @@ impl DerivedReferenceName {
             role: role.into(),
             parents: compacted,
         };
-        result.encode()?;
+        require_payload_size(result.payload_size())?;
         Ok(result)
     }
 
     /// Encode a canonical versioned name; example: `name.encode()?`.
     pub fn encode(&self) -> Result<Vec<u8>, String> {
-        let mut payload = self.document.as_bytes().to_vec();
+        let mut payload = Vec::with_capacity(self.payload_size());
+        payload.extend_from_slice(self.document.as_bytes());
         payload.push(self.role.len() as u8);
         payload.extend_from_slice(self.role.as_bytes());
         payload.push(self.parents.len() as u8);
@@ -69,12 +70,7 @@ impl DerivedReferenceName {
             payload.extend_from_slice(&(parent.len() as u16).to_le_bytes());
             payload.extend_from_slice(parent);
         }
-        if payload.len() > MAX_BYTES {
-            return Err(format!(
-                "derived payload {}: expected at most {MAX_BYTES} bytes",
-                payload.len()
-            ));
-        }
+        require_payload_size(payload.len())?;
         ReferenceEnvelope {
             scheme: ReferenceScheme::Derived,
             context: self.feature,
@@ -83,6 +79,12 @@ impl DerivedReferenceName {
         }
         .encode_current()
         .map_err(|cause| cause.to_string())
+    }
+
+    /// The GUID, the two counts and the role, then each parent after its 2-byte length.
+    fn payload_size(&self) -> usize {
+        let parents: usize = self.parents.iter().map(|parent| parent.len() + 2).sum();
+        16 + 2 + self.role.len() + parents
     }
 
     /// Decode and validate a canonical derived name; example: `DerivedReferenceName::decode(&key)?`.
@@ -122,12 +124,12 @@ fn inspect_parent(bytes: &[u8], depth: usize) -> Result<(DocumentGuid, usize, bo
     }
     match envelope.scheme {
         ReferenceScheme::Semantic => {
-            let name = SemanticReferenceName::decode(bytes)?;
-            Ok((name.document(), 0, false))
+            let document = SemanticReferenceName::decode_document(bytes)?;
+            Ok((document, 0, false))
         }
         ReferenceScheme::Derived => {
-            let (name, max_depth) = decode_at_with_depth(bytes, depth)?;
-            Ok((name.document, max_depth, true))
+            let (view, max_depth) = view_at(bytes, depth)?;
+            Ok((view.document, max_depth, true))
         }
         other => Err(format!(
             "topology reference scheme {other:?}: expected semantic or derived"
@@ -160,6 +162,15 @@ fn compact_parent(document: DocumentGuid, parent: &[u8]) -> Result<Vec<u8>, Stri
     .encode()
 }
 
+fn require_payload_size(size: usize) -> Result<(), String> {
+    if size > MAX_BYTES {
+        return Err(format!(
+            "derived payload {size}: expected at most {MAX_BYTES} bytes"
+        ));
+    }
+    Ok(())
+}
+
 fn validate_header(feature: u64, kind: u32, role: &str, depth: usize) -> Result<(), String> {
     if depth >= MAX_DEPTH
         || feature == 0
@@ -177,7 +188,7 @@ fn validate_header(feature: u64, kind: u32, role: &str, depth: usize) -> Result<
     Ok(())
 }
 
-fn validate_parent_list(parents: &[Vec<u8>]) -> Result<(), String> {
+fn validate_parent_list<Name: Ord>(parents: &[Name]) -> Result<(), String> {
     if parents.is_empty()
         || parents.len() > MAX_PARENTS
         || parents.windows(2).any(|pair| pair[0] >= pair[1])
@@ -195,7 +206,7 @@ fn validate_parts(
     feature: u64,
     kind: u32,
     role: &str,
-    parents: &[Vec<u8>],
+    parents: &[&[u8]],
     depth: usize,
 ) -> Result<usize, String> {
     validate_header(feature, kind, role, depth)?;
@@ -218,14 +229,34 @@ fn validate_parts(
     Ok(subtree_depth)
 }
 
-fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String> {
-    decode_at_with_depth(bytes, depth).map(|(name, _)| name)
+/// A validated name that borrows its bytes. A nested name is checked at each level, and a copy of
+/// all parents at each level was most of the time to name a dense mesh (#4410).
+struct DerivedNameView<'a> {
+    document: DocumentGuid,
+    feature: u64,
+    kind: u32,
+    role: &'a str,
+    parents: Vec<&'a [u8]>,
 }
 
-fn decode_at_with_depth(
-    bytes: &[u8],
-    depth: usize,
-) -> Result<(DerivedReferenceName, usize), String> {
+impl From<DerivedNameView<'_>> for DerivedReferenceName {
+    fn from(view: DerivedNameView<'_>) -> Self {
+        Self {
+            document: view.document,
+            feature: view.feature,
+            kind: view.kind,
+            role: view.role.into(),
+            parents: view.parents.into_iter().map(<[u8]>::to_vec).collect(),
+        }
+    }
+}
+
+fn decode_at(bytes: &[u8], depth: usize) -> Result<DerivedReferenceName, String> {
+    view_at(bytes, depth).map(|(view, _)| view.into())
+}
+
+/// Validate a derived name and give it with the depth of its deepest parent chain.
+fn view_at(bytes: &[u8], depth: usize) -> Result<(DerivedNameView<'_>, usize), String> {
     if depth >= MAX_DEPTH || bytes.len() > MAX_BYTES + 21 {
         return Err(format!(
             "derived reference depth {depth}, bytes {}: expected depth below {MAX_DEPTH} and bounded bytes",
@@ -260,11 +291,11 @@ fn decode_at_with_depth(
         depth,
     )?;
     Ok((
-        DerivedReferenceName {
+        DerivedNameView {
             document,
             feature: envelope.context,
             kind: envelope.kind,
-            role: role.into(),
+            role,
             parents,
         },
         subtree_depth,
@@ -287,7 +318,7 @@ impl<'a> Reader<'a> {
     fn byte(&mut self) -> Result<u8, String> {
         Ok(self.take(1)?[0])
     }
-    fn parents(&mut self) -> Result<Vec<Vec<u8>>, String> {
+    fn parents(&mut self) -> Result<Vec<&'a [u8]>, String> {
         let count = self.byte()? as usize;
         if count == 0 || count > MAX_PARENTS {
             return Err(format!(
@@ -298,7 +329,7 @@ impl<'a> Reader<'a> {
         for _ in 0..count {
             let len =
                 u16::from_le_bytes(self.take(2)?.try_into().expect("validated length")) as usize;
-            parents.push(self.take(len)?.to_vec());
+            parents.push(self.take(len)?);
         }
         Ok(parents)
     }

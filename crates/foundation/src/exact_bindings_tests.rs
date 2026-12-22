@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-only
+use super::*;
+use crate::DerivedReferenceName;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+struct Owner(Arc<AtomicU64>);
+
+impl HasEvaluationScope for Owner {
+    fn evaluation_scope(&self) -> EvaluationScope {
+        EvaluationScope::new(&self.0, self.0.load(Ordering::Acquire))
+    }
+}
+
+fn document(text: &str) -> DocumentGuid {
+    text.parse().unwrap()
+}
+
+fn face_key(document: DocumentGuid, index: u64) -> Vec<u8> {
+    SemanticReferenceName::new(document, 1, 1, "derived-part", "face", &[index])
+        .unwrap()
+        .encode()
+        .unwrap()
+}
+
+fn fixture() -> (Owner, DocumentGuid, Vec<u8>, ExactReferenceBindings<u8>) {
+    let owner = Owner(Arc::new(AtomicU64::new(1)));
+    let doc = document("11111111-2222-3333-4444-555555555555");
+    let key = face_key(doc, 1);
+    let scope = owner.evaluation_scope();
+    let bindings = ExactReferenceBindings::from_entries(doc, scope, [(key.clone(), 7)]).unwrap();
+    (owner, doc, key, bindings)
+}
+
+#[test]
+fn a_stored_name_binds_only_with_its_kind_document_and_generation() {
+    let (owner, doc, key, bindings) = fixture();
+    assert_eq!(bindings.bind(&owner, doc, &key, 1), Ok(&7));
+    let kind = bindings.bind(&owner, doc, &key, 2).unwrap_err();
+    assert!(kind.contains("kind 1: expected 2"), "{kind}");
+    let other = document("99999999-2222-3333-4444-555555555555");
+    assert!(bindings.bind(&owner, other, &key, 1).is_err());
+    owner.0.fetch_add(1, Ordering::AcqRel);
+    let stale = bindings.bind(&owner, doc, &key, 1).unwrap_err();
+    assert!(stale.contains("generation 1"), "{stale}");
+}
+
+#[test]
+fn an_unknown_name_is_checked_before_it_is_reported_missing() {
+    let (owner, doc, key, bindings) = fixture();
+    let missing = bindings
+        .bind(&owner, doc, &face_key(doc, 2), 1)
+        .unwrap_err();
+    assert!(missing.contains("expected an exact entity"), "{missing}");
+    let other = document("99999999-2222-3333-4444-555555555555");
+    let foreign = bindings
+        .bind(&owner, doc, &face_key(other, 1), 1)
+        .unwrap_err();
+    assert!(foreign.contains("reference document"), "{foreign}");
+    let mut long = key;
+    long.push(0);
+    assert!(bindings.bind(&owner, doc, &long, 1).is_err());
+}
+
+#[test]
+fn a_nested_name_with_a_foreign_or_damaged_parent_is_refused() {
+    let (owner, doc, face, _) = fixture();
+    let edge = DerivedReferenceName::new(doc, 1, 2, "incidence", &[face, face_key(doc, 2)]);
+    let edge = edge.unwrap().encode().unwrap();
+    let vertex = DerivedReferenceName::new(doc, 1, 3, "incidence", std::slice::from_ref(&edge));
+    let vertex = vertex.unwrap().encode().unwrap();
+    let admit = |key: Vec<u8>| {
+        ExactReferenceBindings::from_entries(doc, owner.evaluation_scope(), [(key, 1_u8)])
+            .map(|_| ())
+    };
+    assert_eq!(admit(vertex.clone()), Ok(()));
+    let tag = b"derived-part";
+    let position = vertex
+        .windows(tag.len())
+        .position(|part| part == tag)
+        .unwrap();
+    let mut damaged = vertex;
+    damaged[position] = b'D';
+    let error = admit(damaged).unwrap_err();
+    assert!(error.contains("semantic tag"), "{error}");
+}

@@ -362,8 +362,6 @@ fn differential_nurbs_work_plane_cut_edges_and_face_match() {
     let ca = cs.edge_axis(&ch, cg, &cek_r).unwrap().unwrap();
     assert_eq!(ba.kind, AnalyticEdgeAxisKind::Straight);
     assert_eq!(ca.kind, AnalyticEdgeAxisKind::CircularOrElliptical);
-    assert_eq!(bs.vertex_positions(&bh, bg).unwrap().len(), 8);
-    assert!(!bs.vertex_hits_on_ray(&bh, bg, ray, 0.1).unwrap().is_empty());
     let _ = bs.subentity_point(&bh, bg, &vh[0].key).unwrap();
     assert!(cs.revolved_face_axis(&ch, cg, &cfk_r).unwrap().is_some());
     assert!(cs.revolved_face_axis(&ch, cg, &cap_r).unwrap().is_none());
