@@ -12,6 +12,7 @@ pub mod decal;
 pub mod derive;
 pub mod emboss;
 pub mod evaluation_failure;
+pub mod export;
 pub mod fit_mesh_face;
 pub mod freeform;
 pub mod import;
@@ -50,6 +51,7 @@ pub use boundary_patch::{chain_sketch_boundary_loop, is_interior_diagonal_curve}
 pub use evaluation_failure::{
     EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
 };
+pub use export::{EncodedShapes, ExportFormat, FacetLimits, StepSchema};
 pub use loft::check_loft_guide_closure;
 pub use mass_system::{MassItem, MassSystem, compose_mass_system};
 pub use oblikovati_sketch::{PlanarSplineDefinition, PlanarSplineSample};

@@ -111,9 +111,10 @@ pub use feature::{
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EvaluationFailure, MassItem,
-    MassSystem, NamedEdgeHit, NamedFaceMesh, NamedSurfaceHit, PrismMeshOptions, PrismResolution,
-    PrismResolutionPolicy, SketchRegionBoundary, compose_mass_system,
+    AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EncodedShapes,
+    EvaluationFailure, ExportFormat, FacetLimits, MassItem, MassSystem, NamedEdgeHit,
+    NamedFaceMesh, NamedSurfaceHit, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
+    SketchRegionBoundary, StepSchema, compose_mass_system,
 };
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};

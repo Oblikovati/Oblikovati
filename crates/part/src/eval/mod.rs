@@ -5,6 +5,9 @@
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
+mod export;
+#[cfg(test)]
+mod export_tests;
 mod face_wire;
 mod mass;
 mod surface_pick;

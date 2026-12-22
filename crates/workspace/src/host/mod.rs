@@ -6,6 +6,7 @@ mod assembly_drawing;
 #[cfg(test)]
 mod assembly_drawing_tests;
 mod commands_camera;
+mod document_export;
 mod documents;
 pub(crate) mod live_clipping;
 mod mass_properties;

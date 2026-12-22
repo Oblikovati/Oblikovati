@@ -1902,6 +1902,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "martensite-tkdeiges"
+version = "0.14.2"
+source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+dependencies = [
+ "martensite-cmath",
+ "martensite-tkbool",
+ "martensite-tkbrep",
+ "martensite-tkcaf",
+ "martensite-tkde",
+ "martensite-tkernel",
+ "martensite-tkg2d",
+ "martensite-tkg3d",
+ "martensite-tkgeomalgo",
+ "martensite-tkgeombase",
+ "martensite-tklcaf",
+ "martensite-tkmath",
+ "martensite-tkprim",
+ "martensite-tkshhealing",
+ "martensite-tktopalgo",
+ "martensite-tkxcaf",
+ "martensite-tkxsbase",
+]
+
+[[package]]
 name = "martensite-tkdestep"
 version = "0.13.3"
 source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
@@ -3074,6 +3098,7 @@ dependencies = [
  "corliss",
  "martensite-tkbo",
  "martensite-tkbrep",
+ "martensite-tkdeiges",
  "martensite-tkdestep",
  "martensite-tkdestl",
  "martensite-tkernel",
@@ -3100,6 +3125,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "tempfile",
 ]
 
 [[package]]

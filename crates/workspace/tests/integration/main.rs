@@ -12,6 +12,7 @@ mod assembly_wave2_parity_ext;
 mod cross_document_propagation;
 mod cube_journey_host;
 mod desktop_helpers;
+mod document_export_host;
 mod documents_close_all;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;

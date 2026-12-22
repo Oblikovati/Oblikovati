@@ -19,6 +19,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENTS_LOAD_FULL,
     METHOD_DOCUMENTS_SAVE,
     METHOD_DOCUMENTS_SAVE_AS,
+    METHOD_DOCUMENTS_EXPORT,
     METHOD_DOCUMENTS_CLOSE,
     METHOD_DOCUMENTS_CLOSE_ALL,
     METHOD_DOCUMENTS_LIST,
@@ -78,6 +79,7 @@ fn try_document<F: DocumentFiles>(
         METHOD_DOCUMENTS_SAVE => doc_save(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE_AS => doc_save_as(ws, guids, version, request),
         METHOD_DOCUMENTS_CLOSE_ALL => doc_close_all(ws, guids, version, request),
+        METHOD_DOCUMENTS_EXPORT => super::document_export::export_document(ws, request),
         _ => return try_document_state(&mut ws.state, guids, version, method, request),
     })
 }
