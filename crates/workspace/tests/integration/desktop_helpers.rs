@@ -67,7 +67,7 @@ fn create_extruded_part(
     call_ok(
         &host,
         oblikovati_api::wire::METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"sketch": sid, "distance": "15 mm"}}),
+        json!({"kind": "extrude", "args": {"sketchIndex": sid, "distance": "15 mm"}}),
     );
     doc_id
 }
@@ -300,15 +300,16 @@ fn command_bar_repl_launch_binds_active_part_parameter_sheet() {
 fn create_sketched_part(
     ws: &mut Workspace<MemoryDocumentFiles>,
     guids: &mut TestGuids,
-) -> DocumentId {
+) -> (DocumentId, i64) {
     let host = WorkspaceHost::new(ws, guids, "0.1.0");
     let created = call_ok(
         &host,
         oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
         json!({"type": "part", "name": "ReplWirePart"}),
     );
-    let _ = add_rect_sketch(&host, 1.0, 0.0, 3.0, 2.0);
-    DocumentId::new(created["id"].as_u64().unwrap()).unwrap()
+    let sketch = add_rect_sketch(&host, 1.0, 0.0, 3.0, 2.0);
+    let id = DocumentId::new(created["id"].as_u64().unwrap()).unwrap();
+    (id, sketch)
 }
 
 fn submit_wire_lines(host: &dyn Caller, lines: &[&str]) -> serde_json::Value {
@@ -327,10 +328,11 @@ fn submit_wire_lines(host: &dyn Caller, lines: &[&str]) -> serde_json::Value {
 fn wire_command_line_submit_drains_pending_commit_into_workspace() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = TestGuids::default();
-    let doc_id = create_sketched_part(&mut ws, &mut guids);
+    let (doc_id, sketch) = create_sketched_part(&mut ws, &mut guids);
+    let profile = format!("sketch:{sketch}/profile/0");
     let done_val = {
         let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
-        submit_wire_lines(&host, &["EXTRUDE", "0,0,0", "15", "DONE"])
+        submit_wire_lines(&host, &["EXTRUDE", &profile, "15", "DONE"])
     };
     let done: oblikovati_api::wire::CommandLineResult = serde_json::from_value(done_val).unwrap();
     assert!(done.error.is_empty(), "wire commit failed: {done:?}");

@@ -2,8 +2,6 @@
 //! Single authoritative interactive-tool execution and transactional `Workspace` commit path
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
-pub(crate) use crate::standalone_panel_tool::scalar_create_arg;
-pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
 use crate::{
     standalone_panel_tool::{
         choice_value, control_id, expr_value, insert_selector_arg, text_value, toggle_value,
@@ -16,8 +14,7 @@ use crate::{
 use oblikovati_api::{
     json::JsonValue,
     wire::{
-        CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, ScalarEdit,
-        SubmitCommandLineArgs,
+        CommandLineResult, EditFeatureArgs, METHOD_FEATURES_EDIT, ScalarEdit, SubmitCommandLineArgs,
     },
 };
 use oblikovati_command_core::{
@@ -91,6 +88,8 @@ impl<F: DocumentFiles> Workspace<F> {
                 let reason = err.to_string();
                 self.state.repl.restore_active_tool(tool);
                 self.state.repl.record_rejection(&reason);
+                // The tool reported its end before the document refused the change.
+                res.output.as_mut().and_then(Vec::pop);
                 res.error = reason;
                 res.awaiting = true;
                 res
@@ -195,7 +194,13 @@ fn commit_part_tool(
             state, doc_id, wire_kind, values,
         );
     }
-    commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
+    crate::part_panel_commit::commit_part_feature_create(
+        state,
+        doc_id,
+        tool.command_id(),
+        spec,
+        values,
+    )
 }
 
 fn commit_part_feature_edit(
@@ -239,30 +244,6 @@ fn build_edit_payload(
     (req.id, req.args) = (target_id.raw(), args);
     req.scalars = (!scalars.is_empty()).then_some(scalars);
     encode_json(&req).map(Some)
-}
-
-fn commit_part_feature_create(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    command_id: &str,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    let Some(feature_kind) = wire_add_kind_for_command(command_id) else {
-        return Ok(format!("Committed {command_id}"));
-    };
-    let args_obj = build_create_args(state, doc_id, spec, values)?;
-    let payload = serde_json::to_string(&json!({
-        "kind": feature_kind,
-        "args": args_obj,
-    }))
-    .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
-    let mut temp_eval = oblikovati_part::PartEvaluationService::new();
-    let (_, _) = state.edit_part(doc_id, format!("Create {}", spec.title), |doc| {
-        PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_ADD, &payload)
-    })?;
-    let _ = state.evaluate_part(doc_id)?;
-    Ok(format!("Created {}", spec.title))
 }
 
 fn commit_drawing_tool(
@@ -363,7 +344,7 @@ fn explicit_edit_arg<'a>(
     }
 }
 
-fn eval_quantity_for_edit(
+pub(crate) fn eval_quantity_for_edit(
     doc: &PartDocument,
     field_id: &str,
     dim: Dimension,
@@ -406,83 +387,6 @@ fn convert_quantity(
             field_id,
             format!("{expected:?} quantity, got {actual:?}"),
         )),
-    }
-}
-
-fn build_create_args(
-    state: &WorkspaceState,
-    doc_id: DocumentId,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<Value, WorkspaceError> {
-    let doc = state
-        .require_document(doc_id)?
-        .as_part()
-        .ok_or_else(|| WorkspaceError::Invalid("create feature: expected a Part document".into()))?
-        .document();
-    let mut map = Map::new();
-    for control in spec.sections.iter().flat_map(|s| &s.controls) {
-        insert_create_arg(doc, control, values, &mut map)?;
-    }
-    if !map.contains_key("sketch")
-        && let Some(sketch_id) = resolve_create_sketch_id(doc, values)
-    {
-        map.insert("sketch".into(), json!(sketch_id));
-    }
-    if !map.contains_key("name") {
-        let next_idx = doc.features().features().len() + 1;
-        map.insert("name".into(), json!(format!("{}{}", spec.title, next_idx)));
-    }
-    Ok(Value::Object(map))
-}
-
-fn resolve_create_sketch_id(
-    doc: &PartDocument,
-    values: &BTreeMap<String, PanelValue>,
-) -> Option<u64> {
-    let selected = match values.get("profiles") {
-        Some(PanelValue::Selection(items)) => items.as_slice(),
-        _ => &[],
-    };
-    selected
-        .iter()
-        .filter_map(|tag| tag.strip_prefix("sketch:")?.parse::<u64>().ok())
-        .find(|id| doc.sketches().sketches().iter().any(|sk| sk.id().0 == *id))
-        .or_else(|| doc.sketches().sketches().first().map(|sk| sk.id().0))
-}
-
-fn insert_create_arg(
-    doc: &PartDocument,
-    control: &PanelControlSpec,
-    values: &BTreeMap<String, PanelValue>,
-    out: &mut Map<String, Value>,
-) -> Result<(), WorkspaceError> {
-    if let PanelControlSpec::QuantityInput {
-        id,
-        dimension,
-        expression,
-        ..
-    } = control
-    {
-        let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
-        let _validated = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
-        out.insert(id.clone(), json!(raw));
-        return Ok(());
-    }
-    insert_non_quantity_create_arg(control, values, out);
-    Ok(())
-}
-
-fn insert_non_quantity_create_arg(
-    control: &PanelControlSpec,
-    values: &BTreeMap<String, PanelValue>,
-    out: &mut Map<String, Value>,
-) {
-    if let PanelControlSpec::Selector { id, max_count, .. } = control {
-        return insert_selector_arg(id, *max_count, values, out, false);
-    }
-    if let Some((id, value)) = scalar_create_arg(control, values) {
-        out.insert(id.to_owned(), value);
     }
 }
 

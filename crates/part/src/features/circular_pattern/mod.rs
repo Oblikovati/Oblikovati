@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Circular` (alias `"CPAT"`).
 
+mod panel;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -35,6 +37,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[

@@ -62,7 +62,7 @@ fn add_box(p: &mut PartDocument, ev: &mut PartEvaluationService, id: u64, b: [f6
     });
     let sk_2d = Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap();
     let sk = p.add_sketch(&format!("S{id}"), plane, sk_2d).unwrap();
-    let ext = json!({"sketch": sk.0, "distance": d});
+    let ext = json!({"sketchIndex": sk.0, "distance": d});
     add_feat(p, ev, featureargs::KIND_EXTRUDE, ext)
 }
 fn build_two_box_part() -> EvaluatedPart {

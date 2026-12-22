@@ -335,7 +335,7 @@ fn multi_kind_save_reopen_update_auto_link_and_io_rejections() {
         call_json(
             &host,
             "features.add",
-            json!({"kind": "extrude", "args": {"name": "E1", "sketch": sk, "distance": 1.0}}),
+            json!({"kind": "extrude", "args": {"name": "E1", "sketchIndex": sk, "distance": 1.0}}),
         );
         call_json(
             &host,

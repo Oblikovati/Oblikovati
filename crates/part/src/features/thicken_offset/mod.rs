@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.ThickenOffset` (alias `"TH"`) (#3918).
 
+mod panel;
+
 use crate::{
     feature::thicken_offset::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
@@ -8,6 +10,7 @@ use crate::{
     },
     features::spec::prelude::*,
 };
+pub(crate) use panel::panel_request;
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {

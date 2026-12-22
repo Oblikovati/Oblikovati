@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.MoveBodies` (alias `"MB"`).
 
+mod panel;
 mod wire_add;
 pub(crate) use wire_add::wire_add;
 
@@ -32,6 +33,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
@@ -72,6 +74,25 @@ const FIELDS: &[FieldBlueprint] = &[
         label: "Z Offset",
         dimension: Dimension::Length,
         default_expr: "0 mm",
+    },
+    FieldBlueprint::Selector {
+        id: "axis",
+        label: "Direction or Rotation Axis",
+        kind: SelectorKind::Axis,
+        min_count: 0,
+        max_count: Some(1),
+    },
+    FieldBlueprint::Quantity {
+        id: "distance",
+        label: "Distance Along Axis",
+        dimension: Dimension::Length,
+        default_expr: "10 mm",
+    },
+    FieldBlueprint::Quantity {
+        id: "angle",
+        label: "Rotation Angle",
+        dimension: Dimension::Angle,
+        default_expr: "90 deg",
     },
 ];
 

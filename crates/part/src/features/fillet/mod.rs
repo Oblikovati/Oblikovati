@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Fillet` (alias `"F"`, shortcut `"Shift+F"`).
 
+mod panel;
 mod wire_add;
 pub(crate) use wire_add::wire_add;
 
@@ -29,6 +30,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[

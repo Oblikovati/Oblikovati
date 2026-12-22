@@ -2,6 +2,8 @@
 //! Shared declarative specification, slice callbacks, panel builder, and real `RecipeCodec`
 //! used by all vertical Part `FeatureSlice` modules.
 
+pub(crate) use super::field::FieldBlueprint;
+use super::field::build_control;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -13,10 +15,10 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, RecipeCodec, SelectorKind,
-    ShortcutChord, ToolLaunchMode, TriggerMode, WireEndpoint,
+    PanelSection, PanelValue, PropertyPanelSpec, RecipeCodec, ShortcutChord, ToolLaunchMode,
+    TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
@@ -38,42 +40,6 @@ pub(crate) struct PartSliceMeta {
     pub(crate) min_picks: usize,
     pub(crate) supports_dim_input: bool,
     pub(crate) wire_endpoints: &'static [WireEndpoint],
-}
-
-/// Declarative control blueprint owned by a feature slice's `PropertyPanelSpec`.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum FieldBlueprint {
-    Selector {
-        id: &'static str,
-        label: &'static str,
-        kind: SelectorKind,
-        min_count: usize,
-        max_count: Option<usize>,
-    },
-    Quantity {
-        id: &'static str,
-        label: &'static str,
-        dimension: Dimension,
-        default_expr: &'static str,
-    },
-    PositiveQuantity {
-        id: &'static str,
-        label: &'static str,
-        dimension: Dimension,
-        default_expr: &'static str,
-    },
-    Choice {
-        id: &'static str,
-        label: &'static str,
-        options: &'static [&'static str],
-        default_selected: &'static str,
-        radio: bool,
-    },
-    Toggle {
-        id: &'static str,
-        label: &'static str,
-        default_checked: bool,
-    },
 }
 
 /// Declarative section grouping controls in a feature's `PropertyPanelSpec`.
@@ -229,140 +195,6 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
         title: sec.title.into(),
         collapsed: sec.collapsed,
         controls,
-    }
-}
-
-#[derive(Clone, Copy)]
-struct FieldHeader {
-    id: &'static str,
-    label: &'static str,
-}
-
-impl FieldBlueprint {
-    fn header(self) -> FieldHeader {
-        let (id, label) = match self {
-            Self::Selector { id, label, .. }
-            | Self::Quantity { id, label, .. }
-            | Self::PositiveQuantity { id, label, .. }
-            | Self::Choice { id, label, .. }
-            | Self::Toggle { id, label, .. } => (id, label),
-        };
-        FieldHeader { id, label }
-    }
-
-    fn bounds(self) -> (usize, Option<usize>) {
-        match self {
-            Self::Selector {
-                min_count,
-                max_count,
-                ..
-            } => (min_count, max_count),
-            _ => (0, None),
-        }
-    }
-
-    fn default_str(self) -> &'static str {
-        match self {
-            Self::Quantity { default_expr, .. } | Self::PositiveQuantity { default_expr, .. } => {
-                default_expr
-            }
-            Self::Choice {
-                default_selected, ..
-            } => default_selected,
-            _ => "",
-        }
-    }
-}
-
-fn build_control(field: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
-    use FieldBlueprint::*;
-    let h = field.header();
-    match field {
-        Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
-        Quantity { dimension, .. } | PositiveQuantity { dimension, .. } => {
-            quantity_control(h, dimension, field.default_str(), v)
-        }
-        Choice { options, radio, .. } => choice_control(h, options, field.default_str(), radio, v),
-        Toggle {
-            default_checked, ..
-        } => toggle_control(h, default_checked, v),
-    }
-}
-
-fn selector_control(
-    h: FieldHeader,
-    kind: SelectorKind,
-    (min_count, max_count): (usize, Option<usize>),
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let selected_count = match values.get(h.id) {
-        Some(PanelValue::Selection(items)) => items.len(),
-        _ => 0,
-    };
-    PanelControlSpec::Selector {
-        id: h.id.into(),
-        label: h.label.into(),
-        kind,
-        min_count,
-        max_count,
-        selected_count,
-    }
-}
-
-fn quantity_control(
-    h: FieldHeader,
-    dimension: Dimension,
-    default_expr: &'static str,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let expression = match values.get(h.id) {
-        Some(PanelValue::Expression(expr)) => expr.clone(),
-        Some(PanelValue::Quantity(q)) => q.format_expr(),
-        _ => default_expr.into(),
-    };
-    PanelControlSpec::QuantityInput {
-        id: h.id.into(),
-        label: h.label.into(),
-        dimension,
-        expression,
-        parameter_menu: true,
-    }
-}
-
-fn choice_control(
-    h: FieldHeader,
-    options: &'static [&'static str],
-    default_selected: &'static str,
-    radio: bool,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let selected = match values.get(h.id) {
-        Some(PanelValue::Choice(choice)) => choice.clone(),
-        _ => default_selected.into(),
-    };
-    let options = options.iter().map(|s| (*s).into()).collect();
-    PanelControlSpec::EnumChoice {
-        id: h.id.into(),
-        label: h.label.into(),
-        options,
-        selected,
-        radio,
-    }
-}
-
-fn toggle_control(
-    h: FieldHeader,
-    default_checked: bool,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let checked = match values.get(h.id) {
-        Some(PanelValue::Toggle(flag)) => *flag,
-        _ => default_checked,
-    };
-    PanelControlSpec::Toggle {
-        id: h.id.into(),
-        label: h.label.into(),
-        checked,
     }
 }
 

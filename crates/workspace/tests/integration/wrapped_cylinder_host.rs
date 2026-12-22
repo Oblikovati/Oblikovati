@@ -60,7 +60,7 @@ pub(crate) fn create_cylinder_part(host: &dyn Caller) -> (String, String, f64) {
     call_ok(
         host,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"name": "Cylinder1", "sketch": sk, "distance": "200 mm"}}),
+        json!({"kind": "extrude", "args": {"name": "Cylinder1", "sketchIndex": sk, "distance": "200 mm"}}),
     );
     let base_vol = body_volume_cm3(host);
     let expected_vol = std::f64::consts::PI * 10.0 * 10.0 * 20.0;
@@ -147,7 +147,7 @@ fn workspace_host_wrapped_cylinder_boss_and_flipped_pocket_replay_undo_save_reop
     let conflict = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"sketch": sk_boss, "distance": "20 mm", "direction": "positive", "operation": "cut"}}),
+        json!({"kind": "extrude", "args": {"sketchIndex": sk_boss, "distance": "20 mm", "direction": "positive", "operation": "cut"}}),
     );
     assert!(conflict.contains("wrapped cylinder"));
 
@@ -155,7 +155,7 @@ fn workspace_host_wrapped_cylinder_boss_and_flipped_pocket_replay_undo_save_reop
     call_ok(
         &host,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"name": "WrappedBoss1", "sketch": sk_boss, "distance": "20 mm", "direction": "positive", "operation": "join"}}),
+        json!({"kind": "extrude", "args": {"name": "WrappedBoss1", "sketchIndex": sk_boss, "distance": "20 mm", "direction": "positive", "operation": "join"}}),
     );
     let boss_vol = body_volume_cm3(&host);
     let expected_boss_delta = 12.0 * (12.0_f64.powi(2) - 10.0_f64.powi(2)) / 20.0;
@@ -202,7 +202,7 @@ fn workspace_host_wrapped_cylinder_boss_and_flipped_pocket_replay_undo_save_reop
     let bad_cut = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"name": "BadPocket", "sketch": sk_pkt_idx, "distance": "120 mm", "direction": "flipped", "operation": "cut"}}),
+        json!({"kind": "extrude", "args": {"name": "BadPocket", "sketchIndex": sk_pkt_idx, "distance": "120 mm", "direction": "flipped", "operation": "cut"}}),
     );
     assert!(!bad_cut.is_empty());
     assert!(
@@ -214,7 +214,7 @@ fn workspace_host_wrapped_cylinder_boss_and_flipped_pocket_replay_undo_save_reop
     call_ok(
         &host,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"name": "WrappedPocket1", "sketch": sk_pkt_idx, "distance": "15 mm", "direction": "flipped", "operation": "cut"}}),
+        json!({"kind": "extrude", "args": {"name": "WrappedPocket1", "sketchIndex": sk_pkt_idx, "distance": "15 mm", "direction": "flipped", "operation": "cut"}}),
     );
     let pocket_vol = body_volume_cm3(&host);
     let expected_pocket_delta = -12.0 * (10.0_f64.powi(2) - 8.5_f64.powi(2)) / 20.0;
@@ -291,7 +291,7 @@ fn wrapped_cylinder_preview_and_commit_meet_native_latency_budgets() {
             call_ok(
                 &host,
                 METHOD_FEATURES_ADD,
-                json!({"kind": "extrude", "args": {"name": format!("BossBench{step}"), "sketch": sk, "distance": format!("{} mm", 15 + step), "direction": "positive"}}),
+                json!({"kind": "extrude", "args": {"name": format!("BossBench{step}"), "sketchIndex": sk, "distance": format!("{} mm", 15 + step), "direction": "positive"}}),
             );
         }
         commit_ms.push(t0.elapsed().as_secs_f64() * 1000.0);

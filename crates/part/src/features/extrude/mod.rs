@@ -3,6 +3,7 @@
 
 mod boolean_target;
 mod extent;
+mod panel;
 mod wire_add;
 
 pub(crate) use wire_add::wire_add;
@@ -40,6 +41,7 @@ use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketchId;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
@@ -48,20 +50,13 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect an Extrude feature"),
 ];
 
-const INPUT_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "profiles",
-        label: "Profiles",
-        kind: SelectorKind::Profile,
-        min_count: 1,
-        max_count: None,
-    },
-    FieldBlueprint::Toggle {
-        id: "multi_profile",
-        label: "Multi-Profile Solid",
-        default_checked: false,
-    },
-];
+const INPUT_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
+    id: "profiles",
+    label: "Profiles",
+    kind: SelectorKind::Profile,
+    min_count: 1,
+    max_count: None,
+}];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
@@ -77,6 +72,13 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
+    FieldBlueprint::Selector {
+        id: "to_face",
+        label: "End Face",
+        kind: SelectorKind::Face,
+        min_count: 0,
+        max_count: Some(1),
+    },
     FieldBlueprint::Quantity {
         id: "taper",
         label: "Taper Angle",
@@ -89,11 +91,6 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         options: &["Join", "Cut", "Intersect", "NewBody"],
         default_selected: "Join",
         radio: true,
-    },
-    FieldBlueprint::Toggle {
-        id: "apply_next",
-        label: "Apply & Continue",
-        default_checked: false,
     },
 ];
 
@@ -147,10 +144,6 @@ fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initial
     let profile = format!("sketch:{}", d.sketch().0);
     panel_map([
         ("profiles", sel_val(vec![profile])),
-        (
-            "multi_profile",
-            PanelValue::Toggle(!d.additional_outputs().is_empty()),
-        ),
         ("distance", expr_val(depth, "cm")),
         ("taper", expr_val(taper, "deg")),
     ])

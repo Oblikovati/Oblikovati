@@ -131,7 +131,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
-        json!({ "sketch": sk.0, "distance": 4.0 }),
+        json!({ "sketchIndex": sk.0, "distance": 4.0 }),
     );
 
     // 2. Fillet top-right edge.
@@ -321,7 +321,7 @@ fn build_box_part(doc_id: u64, w: f64, d: f64, h: f64) -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
-        json!({ "sketch": sk.0, "distance": h }),
+        json!({ "sketchIndex": sk.0, "distance": h }),
     );
     eval.evaluate(&mut part).unwrap()
 }

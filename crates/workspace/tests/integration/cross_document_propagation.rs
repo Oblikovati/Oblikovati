@@ -82,7 +82,7 @@ fn part_parameter_edit_propagates_to_assembly_and_drawing_with_undo_redo_consist
         let sid = doc.add_sketch("Sketch1", SketchPlane::xy(), rect_sketch_4x3())?;
         let req = json!({
             "kind": "extrude",
-            "args": {"name": "Extrude1", "sketch": sid.0, "distance": "depth"}
+            "args": {"name": "Extrude1", "sketchIndex": sid.0, "distance": "depth"}
         });
         let mut svc = oblikovati_part::PartEvaluationService::with_policy(
             oblikovati_drawing::modelling_policy(),

@@ -40,35 +40,18 @@ const NOT_AVAILABLE: &[&str] = &[
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    raw: &Value,
+    args: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args = with_contract_names(raw);
-    require_unused(&args, NOT_AVAILABLE, SUBJECT)?;
-    let sketch = sketch_at_index(doc, index_arg(&args, "sketchIndex")?)?;
+    require_unused(args, NOT_AVAILABLE, SUBJECT)?;
+    let sketch = sketch_at_index(doc, index_arg(args, "sketchIndex")?)?;
     let placed = doc.sketches().get(sketch);
     let wrapped = placed.is_ok_and(|placed| placed.is_wrapped_cylinder());
     let prism = match wrapped {
-        true => wrapped_prism(doc, sketch, &args)?,
-        false => planar_prism(doc, eval, sketch, &args)?,
+        true => wrapped_prism(doc, sketch, args)?,
+        false => planar_prism(doc, eval, sketch, args)?,
     };
     let prism = PartFeatureDefinition::SketchPrism(Box::new(prism));
-    Ok((json_name(raw, "Extrusion"), prism))
-}
-
-/// The panel names `sketch` and `taperDeg` have the meaning of a contract argument.
-fn with_contract_names(raw: &Value) -> Value {
-    let mut args = raw.clone();
-    let Some(map) = args.as_object_mut() else {
-        return args;
-    };
-    if let Some(sketch) = map.get("sketch").cloned() {
-        map.entry("sketchIndex").or_insert(sketch);
-    }
-    if let Some(degrees) = map.get("taperDeg").and_then(Value::as_f64) {
-        let taper = Value::String(format!("{degrees} deg"));
-        map.entry("taper").or_insert(taper);
-    }
-    args
+    Ok((json_name(args, "Extrusion"), prism))
 }
 
 fn planar_prism(

@@ -298,7 +298,7 @@ fn flip_toggle() -> oblikovati_command_core::PanelControlSpec {
 
 #[test]
 fn scalar_create_arg_prefers_the_edited_value_over_the_spec_default() {
-    use crate::workspace_tool_commit::scalar_create_arg;
+    use crate::standalone_panel_tool::scalar_create_arg;
     use oblikovati_command_core::{PanelControlSpec, PanelValue};
     let mut values = std::collections::BTreeMap::new();
     assert_eq!(

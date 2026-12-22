@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Make a feature from the values of its property panel.
+use super::{
+    PartFeatureKind, PartFeatureSlice, chamfer, circular_pattern, combine, delete_body,
+    delete_face, extrude, fillet, move_body,
+    panel_input::{PanelInput, PanelRequestFn},
+    rectangular_pattern, replace_face, revolve, shell,
+    spec::InitialPanelValues,
+    spec_for, sweep, thicken_offset,
+    wire_helpers::wire_err,
+};
+use crate::{document::PartDocument, eval::PartEvaluationService};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+
+impl PartFeatureSlice {
+    /// Tell if [`Self::create_from_panel`] is available for this slice.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+    /// assert!(PartFeatureSlice::new(PartFeatureKind::Shell).has_panel_request());
+    /// ```
+    pub fn has_panel_request(&self) -> bool {
+        panel_request_fn(self.kind()).is_some()
+    }
+
+    /// Make the feature that the values of its panel describe.
+    ///
+    /// The values go through the same contract arguments as an API call. A slice
+    /// without a panel request refuses.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureKind, PartFeatureSlice};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
+    /// let made = slice.create_from_panel(&mut doc, &mut eval, &Default::default());
+    /// assert!(made.is_err(), "the part has no sketch");
+    /// ```
+    pub fn create_from_panel(
+        &self,
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        values: &InitialPanelValues,
+    ) -> Result<String, DomainError> {
+        let spec = spec_for(self.kind());
+        let make = panel_request_fn(self.kind());
+        let make =
+            make.ok_or_else(|| wire_err(spec.meta.command_id, "a tool with a panel request"))?;
+        let part = eval.evaluate(doc)?;
+        let input = PanelInput::new(doc, &part, spec, values);
+        let request = input.request(make)?;
+        let reply = Self::dispatch_wire(doc, eval, request.method, &request.body.to_string())?;
+        require_healthy(&reply, spec.meta.command_id)?;
+        Ok(reply)
+    }
+}
+
+/// A panel stays open with the reason when the kernel cannot make the feature.
+fn require_healthy(reply: &str, command: &str) -> Result<(), DomainError> {
+    let reply: Value = serde_json::from_str(reply).map_err(|cause| wire_err(command, cause))?;
+    match reply["healthy"].as_bool() {
+        Some(false) => Err(wire_err(
+            command,
+            reply["reason"]
+                .as_str()
+                .unwrap_or("a feature that has geometry"),
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn panel_request_fn(kind: PartFeatureKind) -> Option<PanelRequestFn> {
+    Some(match kind {
+        PartFeatureKind::Extrude => extrude::panel_request,
+        PartFeatureKind::Revolve => revolve::panel_request,
+        PartFeatureKind::Sweep => sweep::panel_request,
+        PartFeatureKind::Fillet => fillet::panel_request,
+        PartFeatureKind::Chamfer => chamfer::panel_request,
+        PartFeatureKind::Shell => shell::panel_request,
+        PartFeatureKind::ThickenOffset => thicken_offset::panel_request,
+        PartFeatureKind::Combine => combine::panel_request,
+        PartFeatureKind::DeleteFace => delete_face::panel_request,
+        PartFeatureKind::ReplaceFace => replace_face::panel_request,
+        PartFeatureKind::MoveBody => move_body::panel_request,
+        PartFeatureKind::DeleteBody => delete_body::panel_request,
+        PartFeatureKind::RectangularPattern => rectangular_pattern::panel_request,
+        PartFeatureKind::CircularPattern => circular_pattern::panel_request,
+        _ => return None,
+    })
+}

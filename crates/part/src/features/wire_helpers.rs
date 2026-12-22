@@ -276,22 +276,6 @@ pub(crate) fn sketch_at_index(
         .map_err(|cause| wire_err("sketchIndex", cause))
 }
 
-pub(crate) fn resolve_profile(
-    doc: &PartDocument,
-    v: &Value,
-) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
-    let raw_sk = json_u64(v, "sketchIndex")
-        .or_else(|| json_u64(v, "sketch"))
-        .ok_or_else(|| wire_err("profile", "sketch or sketchIndex"))?;
-    let sk = sketch_at_index(doc, raw_sk)?;
-    let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
-    let regions = doc.discover_sketch_profiles(sk, default_policy())?;
-    let region = regions
-        .get(idx)
-        .ok_or_else(|| wire_err("profile", "valid discovered sketch profile"))?;
-    Ok((sk, region.selection()))
-}
-
 pub(crate) fn resolve_body_key(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,

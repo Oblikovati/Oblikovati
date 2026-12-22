@@ -184,12 +184,19 @@ fn multi_selector_tool_advances_selectors_and_respects_signed_vs_positive_values
         .into_option()
         .unwrap();
     for i in 0..2 {
-        let _ = wp3.on_viewport_pick(ToolPick::Point3D([i as f64, 0.0, 0.0]));
+        let _ = wp3.on_viewport_pick(vertex_pick(i));
         assert!(matches!(wp3.on_enter(), ToolStepOutcome::Rejected { .. }));
     }
-    let _ = wp3.on_viewport_pick(ToolPick::Point3D([0.0, 1.0, 0.0]));
+    let _ = wp3.on_viewport_pick(vertex_pick(2));
     assert!(wp3.panel_spec().is_valid());
     assert!(matches!(wp3.on_enter(), ToolStepOutcome::Committed { .. }));
+}
+
+fn vertex_pick(number: usize) -> ToolPick {
+    ToolPick::Entity {
+        id: format!("body/0/vertex/{number}"),
+        role: "vertex".into(),
+    }
 }
 
 #[test]

@@ -270,7 +270,7 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
     let ext = call_json(
         &host,
         "features.add",
-        json!({"kind": "extrude", "args": {"name": "Ext1", "sketch": sid, "distance": 2.0}}),
+        json!({"kind": "extrude", "args": {"name": "Ext1", "sketchIndex": sid, "distance": 2.0}}),
     );
     let fid = ext["id"].as_u64().unwrap();
     assert_eq!(
@@ -395,7 +395,7 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
 
 #[test]
 fn features_list_and_tool_commit_cover_all_surfacing_and_freeform_kinds() {
-    use crate::workspace_tool_commit::wire_add_kind_for_command;
+    use crate::standalone_panel_tool::wire_add_kind_for_command;
     use oblikovati_api::wire::featureargs;
 
     let mut ws = Workspace::new(MemoryDocumentFiles::default());

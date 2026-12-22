@@ -107,7 +107,7 @@ fn b3_readonly_queries_drawing_routes_live_relink_and_lazy_part_eval() {
         call_ok(
             &host,
             "features.add",
-            json!({"kind": "extrude", "args": {"sketch": sk, "distance": "20 mm"}}),
+            json!({"kind": "extrude", "args": {"sketchIndex": sk, "distance": "20 mm"}}),
         );
         // Deliberately do NOT call documents.update before linking & projecting Drawing.
         call_ok(
@@ -312,7 +312,7 @@ fn b4_and_b5_canonical_wire_dtos_unit_expressions_and_consistent_sketch_units() 
     call_ok(
         &host,
         "features.add",
-        json!({"kind": "extrude", "args": {"sketch": sk, "distance": "20 mm"}}),
+        json!({"kind": "extrude", "args": {"sketchIndex": sk, "distance": "20 mm"}}),
     );
     let bodies: BodyListResult =
         serde_json::from_value(call_ok(&host, "body.list", json!({}))).unwrap();

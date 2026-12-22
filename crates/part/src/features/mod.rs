@@ -12,12 +12,15 @@ mod direct_edit;
 mod draft;
 mod extrude;
 mod feature_args;
+mod field;
 mod fillet;
 mod hole;
 mod kind;
 mod loft;
 mod mirror;
 mod move_body;
+mod panel_input;
+mod panel_requests;
 mod pattern_args;
 mod rectangular_pattern;
 mod registry;
@@ -76,6 +79,10 @@ mod args_fixture;
 mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod panel_dressup_tests;
+#[cfg(test)]
+mod panel_requests_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

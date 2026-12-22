@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.ReplaceFace` (alias `"RF"`) (#3918).
 
+mod panel;
+
 use crate::{
     feature::replace_face::{ReplaceFaceDefinition, ReplaceFaceRecipe, ReplaceFaceTarget},
     features::spec::prelude::*,
 };
+pub(crate) use panel::panel_request;
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {

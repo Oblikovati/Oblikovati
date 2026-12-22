@@ -74,7 +74,7 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let ext = call_ok(
         caller,
         "features.add",
-        json!({"kind": "extrude", "args": {"name": "Extrude1", "sketch": sk1, "distance": 2.0}}),
+        json!({"kind": "extrude", "args": {"name": "Extrude1", "sketchIndex": sk1, "distance": 2.0}}),
     );
     let ext_id = ext["id"].as_u64().unwrap();
     assert_eq!(

@@ -172,7 +172,7 @@ impl PartFixture {
         match kind {
             PartFeatureKind::Extrude => self.add_feature(
                 featureargs::KIND_EXTRUDE,
-                json!({ "sketch": self.rect_sketch.0, "distance": 2.0 }),
+                json!({ "sketchIndex": self.rect_sketch.0, "distance": 2.0 }),
             ),
             PartFeatureKind::Revolve => self.create_revolve(),
             PartFeatureKind::Sweep => self.create_sweep(),

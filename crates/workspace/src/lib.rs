@@ -8,6 +8,7 @@ mod drawing_views;
 mod events;
 mod host;
 mod open_document;
+mod part_panel_commit;
 mod preferences;
 mod project;
 mod propagation;

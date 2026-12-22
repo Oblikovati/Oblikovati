@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! One field of a part panel: its description, its default value, and its control.
+use oblikovati_command_core::{PanelControlSpec, PanelValue, SelectorKind};
+use oblikovati_foundation::Dimension;
+use std::collections::BTreeMap;
+
+/// Declarative control blueprint owned by a feature slice's `PropertyPanelSpec`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum FieldBlueprint {
+    Selector {
+        id: &'static str,
+        label: &'static str,
+        kind: SelectorKind,
+        min_count: usize,
+        max_count: Option<usize>,
+    },
+    Quantity {
+        id: &'static str,
+        label: &'static str,
+        dimension: Dimension,
+        default_expr: &'static str,
+    },
+    PositiveQuantity {
+        id: &'static str,
+        label: &'static str,
+        dimension: Dimension,
+        default_expr: &'static str,
+    },
+    Choice {
+        id: &'static str,
+        label: &'static str,
+        options: &'static [&'static str],
+        default_selected: &'static str,
+        radio: bool,
+    },
+    Toggle {
+        id: &'static str,
+        label: &'static str,
+        default_checked: bool,
+    },
+}
+
+#[derive(Clone, Copy)]
+struct FieldHeader {
+    id: &'static str,
+    label: &'static str,
+}
+
+impl FieldBlueprint {
+    fn header(self) -> FieldHeader {
+        let (id, label) = match self {
+            Self::Selector { id, label, .. }
+            | Self::Quantity { id, label, .. }
+            | Self::PositiveQuantity { id, label, .. }
+            | Self::Choice { id, label, .. }
+            | Self::Toggle { id, label, .. } => (id, label),
+        };
+        FieldHeader { id, label }
+    }
+
+    /// The name and the smallest and largest count of a selection.
+    pub(crate) fn selector_bounds(self) -> Option<(&'static str, usize, Option<usize>)> {
+        match self {
+            Self::Selector {
+                id,
+                min_count,
+                max_count,
+                ..
+            } => Some((id, min_count, max_count)),
+            _ => None,
+        }
+    }
+
+    /// The name of this field and its option that has this name in any letter case.
+    pub(crate) fn option_named(self, name: &str) -> Option<(&'static str, &'static str)> {
+        let Self::Choice { id, options, .. } = self else {
+            return None;
+        };
+        let mut options = options.iter().copied();
+        let choice = options.find(|option| option.eq_ignore_ascii_case(name));
+        choice.map(|choice| (id, choice))
+    }
+
+    pub(crate) fn accepts(self, value: &PanelValue) -> bool {
+        match (self, value) {
+            (Self::Selector { .. }, PanelValue::Selection(_))
+            | (
+                Self::Quantity { .. } | Self::PositiveQuantity { .. },
+                PanelValue::Expression(_) | PanelValue::Quantity(_),
+            )
+            | (Self::Toggle { .. }, PanelValue::Toggle(_)) => true,
+            (Self::Choice { options, .. }, PanelValue::Choice(choice)) => {
+                options.iter().any(|option| option == choice)
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn id(self) -> &'static str {
+        self.header().id
+    }
+
+    /// The value that the panel shows before the user changes the field.
+    pub(crate) fn default_value(self) -> PanelValue {
+        match self {
+            Self::Selector { .. } => PanelValue::Selection(Vec::new()),
+            Self::Quantity { .. } | Self::PositiveQuantity { .. } => {
+                PanelValue::Expression(self.default_str().into())
+            }
+            Self::Choice { .. } => PanelValue::Choice(self.default_str().into()),
+            Self::Toggle {
+                default_checked, ..
+            } => PanelValue::Toggle(default_checked),
+        }
+    }
+
+    fn bounds(self) -> (usize, Option<usize>) {
+        match self {
+            Self::Selector {
+                min_count,
+                max_count,
+                ..
+            } => (min_count, max_count),
+            _ => (0, None),
+        }
+    }
+
+    fn default_str(self) -> &'static str {
+        match self {
+            Self::Quantity { default_expr, .. } | Self::PositiveQuantity { default_expr, .. } => {
+                default_expr
+            }
+            Self::Choice {
+                default_selected, ..
+            } => default_selected,
+            _ => "",
+        }
+    }
+}
+
+pub(crate) fn build_control(
+    field: FieldBlueprint,
+    v: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    use FieldBlueprint::*;
+    let h = field.header();
+    match field {
+        Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
+        Quantity { dimension, .. } | PositiveQuantity { dimension, .. } => {
+            quantity_control(h, dimension, field.default_str(), v)
+        }
+        Choice { options, radio, .. } => choice_control(h, options, field.default_str(), radio, v),
+        Toggle {
+            default_checked, ..
+        } => toggle_control(h, default_checked, v),
+    }
+}
+
+fn selector_control(
+    h: FieldHeader,
+    kind: SelectorKind,
+    (min_count, max_count): (usize, Option<usize>),
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let selected_count = match values.get(h.id) {
+        Some(PanelValue::Selection(items)) => items.len(),
+        _ => 0,
+    };
+    PanelControlSpec::Selector {
+        id: h.id.into(),
+        label: h.label.into(),
+        kind,
+        min_count,
+        max_count,
+        selected_count,
+    }
+}
+
+fn quantity_control(
+    h: FieldHeader,
+    dimension: Dimension,
+    default_expr: &'static str,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let expression = match values.get(h.id) {
+        Some(PanelValue::Expression(expr)) => expr.clone(),
+        Some(PanelValue::Quantity(q)) => q.format_expr(),
+        _ => default_expr.into(),
+    };
+    PanelControlSpec::QuantityInput {
+        id: h.id.into(),
+        label: h.label.into(),
+        dimension,
+        expression,
+        parameter_menu: true,
+    }
+}
+
+fn choice_control(
+    h: FieldHeader,
+    options: &'static [&'static str],
+    default_selected: &'static str,
+    radio: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let selected = match values.get(h.id) {
+        Some(PanelValue::Choice(choice)) => choice.clone(),
+        _ => default_selected.into(),
+    };
+    let options = options.iter().map(|s| (*s).into()).collect();
+    PanelControlSpec::EnumChoice {
+        id: h.id.into(),
+        label: h.label.into(),
+        options,
+        selected,
+        radio,
+    }
+}
+
+fn toggle_control(
+    h: FieldHeader,
+    default_checked: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let checked = match values.get(h.id) {
+        Some(PanelValue::Toggle(flag)) => *flag,
+        _ => default_checked,
+    };
+    PanelControlSpec::Toggle {
+        id: h.id.into(),
+        label: h.label.into(),
+        checked,
+    }
+}

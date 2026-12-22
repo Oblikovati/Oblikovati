@@ -142,7 +142,7 @@ pub(super) fn author_extruded_part(
     call_wire(
         rt,
         METHOD_FEATURES_ADD,
-        json!({"kind": "extrude", "args": {"sketch": sid, "distance": distance}}),
+        json!({"kind": "extrude", "args": {"sketchIndex": sid, "distance": distance}}),
     );
 }
 

@@ -19,12 +19,11 @@ pub(super) fn apply_planar_boolean(
     prism: SketchPrismDefinition,
     raw: &Value,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    let is_panel_default = contract_operation(raw).is_none();
     let Some(op) = extrude_operation(raw)? else {
         reject_unused_target_bodies(raw)?;
         return Ok(prism);
     };
-    apply_resolved_boolean_scope(doc, eval, prism, raw, op, is_panel_default)
+    apply_resolved_boolean_scope(doc, eval, prism, raw, op)
 }
 
 fn apply_resolved_boolean_scope(
@@ -33,7 +32,6 @@ fn apply_resolved_boolean_scope(
     prism: SketchPrismDefinition,
     raw: &Value,
     op: PrismBoolean,
-    is_panel_default: bool,
 ) -> Result<SketchPrismDefinition, DomainError> {
     if let Some(target_bodies) = raw.get("targetBodies").filter(|v| !v.is_null()) {
         let keys = resolve_target_bodies_array(doc, eval, raw, target_bodies)?;
@@ -47,7 +45,7 @@ fn apply_resolved_boolean_scope(
             .with_boolean_target(op, key)
             .map_err(|e| wire_err("extrude boolean", e));
     }
-    apply_implicit_boolean_scope(doc, eval, prism, op, is_panel_default)
+    apply_implicit_boolean_scope(doc, eval, prism, op)
 }
 
 fn apply_implicit_boolean_scope(
@@ -55,11 +53,9 @@ fn apply_implicit_boolean_scope(
     eval: &mut PartEvaluationService,
     prism: SketchPrismDefinition,
     op: PrismBoolean,
-    is_panel_default: bool,
 ) -> Result<SketchPrismDefinition, DomainError> {
     let solids = collect_evaluated_solid_keys(doc, eval)?;
     match solids.as_slice() {
-        [] if is_panel_default && op == PrismBoolean::Join => Ok(prism),
         [] => Err(wire_err(
             "extrude boolean",
             format!("got 0 solid bodies; expected at least one active solid body for {op}"),
@@ -153,15 +149,10 @@ fn collect_evaluated_solid_keys(
     .map_err(|err| wire_err("extrude boolean", err))
 }
 
-/// The operation text; the panel names it `boolean`.
+/// The operation text; no operation makes a new body.
 pub(super) fn operation_name(raw: &Value) -> &str {
-    let panel = || raw.get("boolean").and_then(Value::as_str);
-    contract_operation(raw).or_else(panel).unwrap_or_default()
-}
-
-fn contract_operation(raw: &Value) -> Option<&str> {
-    let name = raw.get("operation").and_then(Value::as_str)?.trim();
-    (!name.is_empty()).then_some(name)
+    let name = raw.get("operation").and_then(Value::as_str);
+    name.map(str::trim).unwrap_or_default()
 }
 
 /// The Boolean operation of an extrusion; `None` makes a new body.

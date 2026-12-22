@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A small part for the tests of the `features.add` arguments.
-use super::PartFeatureSlice;
+use super::{PartFeatureKind, PartFeatureSlice, selection::face_at};
 use crate::{
     document::PartDocument, eval::PartEvaluationService, feature::part::PartFeatureDefinition,
 };
 use oblikovati_api::wire::METHOD_FEATURES_ADD;
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
@@ -43,7 +44,58 @@ pub(super) fn fixture() -> Fixture {
     }
 }
 
+pub(super) fn selected<const N: usize>(items: [&str; N]) -> PanelValue {
+    PanelValue::Selection(items.map(str::to_owned).to_vec())
+}
+
+pub(super) fn typed(text: &str) -> PanelValue {
+    PanelValue::Expression(text.into())
+}
+
+pub(super) fn chosen(choice: &str) -> PanelValue {
+    PanelValue::Choice(choice.into())
+}
+
+pub(super) const ON: PanelValue = PanelValue::Toggle(true);
+pub(super) const OFF: PanelValue = PanelValue::Toggle(false);
+
 impl Fixture {
+    /// Commit a panel that has these values and the defaults of the other fields.
+    pub(super) fn try_panel(
+        &mut self,
+        kind: PartFeatureKind,
+        values: &[(&str, PanelValue)],
+    ) -> Result<Value, String> {
+        let values = values.iter().map(|(id, v)| ((*id).to_owned(), v.clone()));
+        let slice = PartFeatureSlice::new(kind);
+        let reply = slice.create_from_panel(&mut self.doc, &mut self.eval, &values.collect());
+        let reply = reply.map_err(|cause| cause.to_string())?;
+        Ok(serde_json::from_str(&reply).unwrap())
+    }
+
+    pub(super) fn panel(&mut self, kind: PartFeatureKind, values: &[(&str, PanelValue)]) -> Value {
+        self.try_panel(kind, values).unwrap()
+    }
+
+    pub(super) fn assert_panel_refused(
+        &mut self,
+        kind: PartFeatureKind,
+        values: &[(&str, PanelValue)],
+        reason: &str,
+    ) {
+        let error = self.try_panel(kind, values).expect_err(reason);
+        assert!(error.contains(reason), "{reason}: {error}");
+    }
+
+    /// The panel reference of the face with this center and normal.
+    pub(super) fn face(&mut self, centroid: [f64; 3], normal: [f64; 3]) -> String {
+        let selector = json!({ "centroid": centroid, "normal": normal });
+        let selector = serde_json::from_value(selector).unwrap();
+        let part = self.eval.evaluate(&mut self.doc).unwrap();
+        let key = face_at(&part, &selector, "test").unwrap();
+        format!("face:{}", crate::kernel::body_queries::hex_key(&key))
+    }
+
     pub(super) fn try_add(&mut self, kind: &str, args: Value) -> Result<Value, String> {
         let request = json!({ "kind": kind, "args": args }).to_string();
         let (doc, eval) = (&mut self.doc, &mut self.eval);

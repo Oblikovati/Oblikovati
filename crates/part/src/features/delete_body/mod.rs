@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.DeleteBody` (alias `"DB"`).
 
+mod panel;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -26,6 +28,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_BODY_DELETE, "Delete a solid body"),

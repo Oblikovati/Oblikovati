@@ -24,7 +24,9 @@ use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 
+mod panel;
 mod wire_add;
+pub(crate) use panel::panel_request;
 pub(crate) use wire_add::wire_add;
 
 const WIRE: &[WireEndpoint] = &[

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Rectangular` (alias `"RPAT"`).
 
+mod panel;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -34,6 +36,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
@@ -50,6 +53,13 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
+    FieldBlueprint::Selector {
+        id: "direction1",
+        label: "Direction 1 (default: X axis)",
+        kind: SelectorKind::Axis,
+        min_count: 0,
+        max_count: Some(1),
+    },
     FieldBlueprint::PositiveQuantity {
         id: "spacing1",
         label: "Direction 1 Spacing",
@@ -61,6 +71,13 @@ const FIELDS: &[FieldBlueprint] = &[
         label: "Direction 1 Count",
         dimension: Dimension::Unitless,
         default_expr: "2",
+    },
+    FieldBlueprint::Selector {
+        id: "direction2",
+        label: "Direction 2 (default: Y axis)",
+        kind: SelectorKind::Axis,
+        min_count: 0,
+        max_count: Some(1),
     },
     FieldBlueprint::Quantity {
         id: "spacing2",

@@ -10,6 +10,11 @@ use oblikovati_foundation::{Diagnostic, Dimension, Quantity, Severity};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
+/// A reference such as `face:<key>` or `body/0/edge/1`; an option is one word.
+fn is_reference(word: &str) -> bool {
+    word.contains([':', '/'])
+}
+
 /// Stateful headless [`InteractiveTool`] shared by all Part vertical feature slices.
 pub(crate) struct PartInteractiveTool {
     spec: &'static PartSliceSpec,
@@ -48,13 +53,15 @@ impl PartInteractiveTool {
     }
 
     fn find_field(&self, field_id: &str) -> Option<FieldBlueprint> {
-        self.all_fields()
-            .find(|field| field_name(*field) == field_id)
+        self.all_fields().find(|field| field.id() == field_id)
     }
 
     fn next_selector_id(&self) -> Option<&'static str> {
         let mut fallback = None;
-        for (id, min, max) in self.all_fields().filter_map(selector_bounds) {
+        for (id, min, max) in self
+            .all_fields()
+            .filter_map(FieldBlueprint::selector_bounds)
+        {
             let count = self.selection_len(id);
             if count < min {
                 return Some(id);
@@ -89,6 +96,17 @@ impl PartInteractiveTool {
         self.continue_with("Recorded Part selection")
     }
 
+    /// A point does not tell which entity the user wants.
+    fn refuse_point(&self, point: &[f64]) -> ToolStepOutcome {
+        let command = self.spec.meta.command_id;
+        ToolStepOutcome::Rejected {
+            reason: format!(
+                "{command} selection {point:?}: expected an entity; click it, or type its \
+                 reference, for example sketch:1/profile/0, body/0/face/2, or origin/axis/z"
+            ),
+        }
+    }
+
     fn requires_positive_primary(&self) -> bool {
         if self.spec.meta.command_id == "Modify.DirectEdit" {
             return direct_edit_value_rule(&self.values).1;
@@ -121,6 +139,9 @@ impl PartInteractiveTool {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
         }
+        if is_reference(word) {
+            return self.record_pick(word.to_owned());
+        }
         let Some(matched) = self
             .spec
             .meta
@@ -141,7 +162,7 @@ impl PartInteractiveTool {
     fn apply_option_keyword(&mut self, option: &str) {
         let hit = self
             .all_fields()
-            .find_map(|field| match_choice_option(field, option));
+            .find_map(|field| field.option_named(option));
         if let Some((id, choice)) = hit {
             let prev_mode = self.direct_edit_mode().map(str::to_owned);
             self.values
@@ -284,12 +305,14 @@ impl InteractiveTool for PartInteractiveTool {
     }
 
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
-        let tag = match pick {
-            ToolPick::Point2D([x, y]) => format!("pt2:{x:.3},{y:.3}"),
-            ToolPick::Point3D([x, y, z]) => format!("pt3:{x:.3},{y:.3},{z:.3}"),
-            ToolPick::Entity { id, role } => format!("{role}:{id}"),
-        };
-        self.record_pick(tag)
+        match pick {
+            ToolPick::Entity { id, role } if is_reference(&id) || role.is_empty() => {
+                self.record_pick(id)
+            }
+            ToolPick::Entity { id, role } => self.record_pick(format!("{role}:{id}")),
+            ToolPick::Point2D(point) => self.refuse_point(&point),
+            ToolPick::Point3D(point) => self.refuse_point(&point),
+        }
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
@@ -298,7 +321,7 @@ impl InteractiveTool for PartInteractiveTool {
                 reason: format!("field {field_id} is not declared on {}", self.command_id()),
             };
         };
-        if !value_matches_field(field, &value) {
+        if !field.accepts(&value) {
             return ToolStepOutcome::Rejected {
                 reason: format!("invalid value for panel field {field_id}"),
             };
@@ -340,57 +363,6 @@ impl InteractiveTool for PartInteractiveTool {
         ToolStepOutcome::Cancelled {
             message: format!("Cancelled {}", self.spec.meta.label),
         }
-    }
-}
-
-fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option<usize>)> {
-    match field {
-        FieldBlueprint::Selector {
-            id,
-            min_count,
-            max_count,
-            ..
-        } => Some((id, min_count, max_count)),
-        _ => None,
-    }
-}
-
-fn match_choice_option(
-    field: FieldBlueprint,
-    option: &str,
-) -> Option<(&'static str, &'static str)> {
-    let FieldBlueprint::Choice { id, options, .. } = field else {
-        return None;
-    };
-    options
-        .iter()
-        .copied()
-        .find(|o| o.eq_ignore_ascii_case(option))
-        .map(|choice| (id, choice))
-}
-
-fn field_name(field: FieldBlueprint) -> &'static str {
-    match field {
-        FieldBlueprint::Selector { id, .. }
-        | FieldBlueprint::Quantity { id, .. }
-        | FieldBlueprint::PositiveQuantity { id, .. }
-        | FieldBlueprint::Choice { id, .. }
-        | FieldBlueprint::Toggle { id, .. } => id,
-    }
-}
-
-fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
-    match (field, value) {
-        (FieldBlueprint::Selector { .. }, PanelValue::Selection(_))
-        | (
-            FieldBlueprint::Quantity { .. } | FieldBlueprint::PositiveQuantity { .. },
-            PanelValue::Expression(_) | PanelValue::Quantity(_),
-        )
-        | (FieldBlueprint::Toggle { .. }, PanelValue::Toggle(_)) => true,
-        (FieldBlueprint::Choice { options, .. }, PanelValue::Choice(choice)) => {
-            options.iter().any(|opt| opt == choice)
-        }
-        _ => false,
     }
 }
 

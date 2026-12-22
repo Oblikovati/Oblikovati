@@ -19,8 +19,8 @@ use crate::{
             dto::{
                 parse_thin_feature_value, resolve_open_or_closed_profile, resolve_solid_target_body,
             },
-            json_bool, json_name, json_opt_angle_rad, json_u64, resolve_profile, scalar,
-            scalar_f64_at, sketch_at_index, wire_err,
+            json_bool, json_name, json_opt_angle_rad, json_u64, scalar, scalar_f64_at,
+            sketch_at_index, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -38,7 +38,9 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketchId;
 use serde_json::Value;
 
+mod panel;
 mod wire_add;
+pub(crate) use panel::panel_request;
 pub(crate) use wire_add::wire_add;
 
 const WIRE: &[WireEndpoint] = &[
