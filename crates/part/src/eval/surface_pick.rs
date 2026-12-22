@@ -1,56 +1,67 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pick the visible surface point of an [`EvaluatedPart`] under a view line.
 use super::evaluated::{EvaluatedPart, eval_err};
-use crate::kernel::NamedSurfaceHit;
+use crate::kernel::{NamedSurfaceHit, body_queries::hex_key};
+use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_foundation::DomainError;
 
 /// The surface point that the user sees, with the reference keys of its body and face.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SurfacePick {
+pub(super) struct SurfacePick {
     pub body_key: Vec<u8>,
     pub hit: NamedSurfaceHit,
 }
 
 impl SurfacePick {
-    /// Give the body and face keys as `body.list` and `model.referenceKeys` spell them.
-    /// Example: `let [body_key, face_key] = pick.wire_keys();`.
-    pub fn wire_keys(&self) -> [String; 2] {
-        [&self.body_key, &self.hit.face_key].map(|key| crate::kernel::body_queries::hex_key(key))
+    /// Give the pick in wire spelling, without the ID of a pick session.
+    fn into_event(self) -> ViewportPickedEvent {
+        ViewportPickedEvent {
+            point: self.hit.point,
+            normal: self.hit.normal.unwrap_or_default(),
+            uv: self.hit.uv,
+            body_key: hex_key(&self.body_key),
+            face_key: hex_key(&self.hit.face_key),
+            ..ViewportPickedEvent::default()
+        }
     }
 }
 
-/// One visible part of the view line, from `enter` to `leave`. `capped` means that a cap closes
-/// each solid body at `enter`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct VisibleSpan {
-    pub enter: f64,
-    pub leave: f64,
-    pub capped: bool,
-}
+/// One visible part of the view line, `([enter, leave], capped)`; `capped` means that a section cap
+/// closes each solid body at `enter`.
+pub(super) type VisibleSpan = ([f64; 2], bool);
 
 impl EvaluatedPart {
     /// Return the nearest surface point on `line` (point, direction) inside `spans`, which are in
-    /// view order. A section cap that covers the model gives `None`: a cap has no model face.
+    /// view order: `([enter, leave], capped)`. A section cap that covers the model gives `None`,
+    /// because a cap has no model face. The event has no pick ID.
     ///
     /// # Example
     /// ```
     /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::{PartDocument, PartEvaluationService, VisibleSpan};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
     /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
     /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
-    /// let span = VisibleSpan { enter: 0.0, leave: 100.0, capped: false };
     /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    /// assert!(evaluated.pick_surface(line, &[span]).unwrap().is_none());
+    /// assert!(evaluated.pick_surface(line, &[([0.0, 100.0], false)]).unwrap().is_none());
     /// ```
     pub fn pick_surface(
         &self,
         line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+    ) -> Result<Option<ViewportPickedEvent>, DomainError> {
+        let nearest = self.nearest_pick(line, spans)?;
+        Ok(nearest.map(SurfacePick::into_event))
+    }
+
+    pub(super) fn nearest_pick(
+        &self,
+        line: [[f64; 3]; 2],
         spans: &[VisibleSpan],
     ) -> Result<Option<SurfacePick>, DomainError> {
-        for span in spans {
-            let hits = self.surface_hits(line, span)?;
+        for &(range, capped) in spans {
+            let hits = self.surface_hits(line, range)?;
             let covered = |(is_solid, pick): &(bool, SurfacePick)| {
-                span.capped && *is_solid && leaves_body(&pick.hit, line[1])
+                capped && *is_solid && leaves_body(&pick.hit, line[1])
             };
             if hits.iter().any(covered) {
                 return Ok(None);
@@ -69,13 +80,13 @@ impl EvaluatedPart {
     fn surface_hits(
         &self,
         line: [[f64; 3]; 2],
-        span: &VisibleSpan,
+        range: [f64; 2],
     ) -> Result<Vec<(bool, SurfacePick)>, DomainError> {
         let (scope, document) = (self.scope(), self.document_guid());
         let mut hits = Vec::new();
         for body in self.evaluation().ordered_bodies() {
             let hit = body
-                .surface_hit_on_line(scope, document, line, [span.enter, span.leave])
+                .surface_hit_on_line(scope, document, line, range)
                 .map_err(|e| eval_err("pick_surface", e))?;
             let Some(hit) = hit else { continue };
             let key = body

@@ -22,12 +22,12 @@ mod express_producer;
 mod gui_documents;
 pub mod input_routing;
 mod key_routing;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub(crate) mod native_automation;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_shell_surfaces;
@@ -57,9 +57,8 @@ pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick;
-mod wire_events;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};

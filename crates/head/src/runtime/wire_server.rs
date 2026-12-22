@@ -3,10 +3,10 @@
 //! `oblikovati --automation-listen <addr>`, delegating every request strictly to
 //! [`super::DesktopRuntime::dispatch_wire`] (`oblikovati-api` public wire contract).
 
-use super::{
-    DesktopRuntime,
-    wire_events::{ClientOutbox, PickClients, write_event_lines},
-};
+mod events;
+
+use self::events::{ClientOutbox, PickClients, write_event_lines};
+use super::DesktopRuntime;
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_viewport::ViewportCapture;
 use oblikovati_workspace::{DocumentFiles, NativeDocumentFiles};

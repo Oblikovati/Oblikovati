@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact surface picks: point, normal, UV, section caps, and hidden parts of the view line.
-use super::{EvaluatedPart, PartEvaluationService, SurfacePick, VisibleSpan};
+use super::{
+    EvaluatedPart, PartEvaluationService,
+    surface_pick::{SurfacePick, VisibleSpan},
+};
 use crate::{
     PartFeatureSlice,
     document::PartDocument,
@@ -31,17 +34,13 @@ fn block() -> EvaluatedPart {
 }
 
 const fn span(enter: f64, leave: f64, capped: bool) -> VisibleSpan {
-    VisibleSpan {
-        enter,
-        leave,
-        capped,
-    }
+    ([enter, leave], capped)
 }
 
 /// Look down on the point (0.5, 1.5) from z = 10.
 fn look_down(part: &EvaluatedPart, spans: &[VisibleSpan]) -> Option<SurfacePick> {
     let line = [[0.5, 1.5, 10.0], [0.0, 0.0, -1.0]];
-    part.pick_surface(line, spans).unwrap()
+    part.nearest_pick(line, spans).unwrap()
 }
 
 fn close(a: [f64; 3], b: [f64; 3]) -> bool {
@@ -54,10 +53,12 @@ fn nearest_face_gives_its_point_outward_normal_and_keys() {
     let pick = look_down(&part, &[span(0.0, f64::INFINITY, false)]).unwrap();
     assert!(close(pick.hit.point, [0.5, 1.5, 2.0]), "{pick:?}");
     assert!(close(pick.hit.normal.unwrap(), [0.0, 0.0, 1.0]), "{pick:?}");
-    let [body, face] = pick.wire_keys();
-    assert!(!body.is_empty() && !face.is_empty() && body != face);
     let miss = [[5.0, 5.0, 10.0], [0.0, 0.0, -1.0]];
     let all = [span(0.0, f64::INFINITY, false)];
+    let line = [[0.5, 1.5, 10.0], [0.0, 0.0, -1.0]];
+    let event = part.pick_surface(line, &all).unwrap().unwrap();
+    assert!(!event.body_key.is_empty() && !event.face_key.is_empty());
+    assert_ne!(event.body_key, event.face_key);
     assert!(part.pick_surface(miss, &all).unwrap().is_none());
 }
 

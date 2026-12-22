@@ -4,12 +4,12 @@
 //! The occurrence tree comes from the documents and not from the evaluated assembly, because only
 //! the documents hold the excluded, reference, and virtual states.
 
-use super::mass_properties::{convert_mass_system, material_density, part_density};
+use super::mass_properties::{material_density, part_density};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{AssemblyOccurrenceRecipe, effective_bom_structure};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{MassItem, compose_mass_system};
+use oblikovati_part::MassRollup;
 use std::collections::BTreeSet;
 
 const MAX_ROLLUP_DEPTH: usize = 128;
@@ -28,7 +28,7 @@ struct Placement {
 struct Rollup<'a> {
     ws: &'a mut WorkspaceState,
     args: &'a MassPropertiesArgs,
-    items: Vec<MassItem>,
+    masses: MassRollup,
     used_overrides: BTreeSet<usize>,
 }
 
@@ -43,7 +43,7 @@ pub(super) fn assembly_mass_properties(
     let mut rollup = Rollup {
         ws,
         args,
-        items: Vec::new(),
+        masses: MassRollup::default(),
         used_overrides: BTreeSet::new(),
     };
     rollup.visit_assembly(id, None)?;
@@ -54,10 +54,7 @@ pub(super) fn assembly_mass_properties(
             overrides[index].occurrence_key
         )));
     }
-    match compose_mass_system(&rollup.items).map_err(Error)? {
-        Some(system) => convert_mass_system(&system),
-        None => Ok(MassPropertiesResult::default()),
-    }
+    rollup.masses.result().map_err(Error)
 }
 
 fn validate_override(item: &MassOverride) -> Result<(), Error> {
@@ -135,7 +132,8 @@ impl Rollup<'_> {
         place: &Placement,
     ) -> Result<(), Error> {
         if let Some(lump) = self.take_override(place)? {
-            return self.push(&lump, place);
+            let added = self.masses.add_override(&lump, &place.world);
+            return added.map_err(|e| occurrence_error(place, &e));
         }
         // A virtual component has no geometry, so only an override can give it mass.
         let Some(reference) = row.component_reference() else {
@@ -167,20 +165,16 @@ impl Rollup<'_> {
             .combined_mass_integrals(self.args.shell_thickness_cm)
             .map_err(|e| Error(e.to_string()))?;
         match integrals {
-            Some(props) => self.push(&MassItem::from_body(&props, density), place),
+            Some(props) => {
+                let added = self.masses.add_body(&props, density, &place.world);
+                added.map_err(|e| occurrence_error(place, &e))
+            }
             None => Ok(()),
         }
     }
 
-    fn push(&mut self, item: &MassItem, place: &Placement) -> Result<(), Error> {
-        let placed = item.placed(&place.world);
-        let placed = placed.map_err(|e| Error(format!("occurrence {:?}: {e}", place.name_path)))?;
-        self.items.push(placed);
-        Ok(())
-    }
-
     /// Return the override of this occurrence, in the frame of its component.
-    fn take_override(&mut self, place: &Placement) -> Result<Option<MassItem>, Error> {
+    fn take_override(&mut self, place: &Placement) -> Result<Option<MassOverride>, Error> {
         let overrides = self.args.overrides.as_deref().unwrap_or_default();
         let mut found = overrides.iter().enumerate().filter(|(_, item)| {
             item.occurrence_key == place.id_path || item.occurrence_key == place.name_path
@@ -194,7 +188,7 @@ impl Rollup<'_> {
                 item.occurrence_key
             )));
         }
-        Ok(Some(lumped_mass(item)))
+        Ok(Some(item.clone()))
     }
 }
 
@@ -203,13 +197,6 @@ fn contributes_mass(row: &AssemblyOccurrenceRecipe) -> bool {
     !(row.suppressed || row.excluded || reference)
 }
 
-fn lumped_mass(item: &MassOverride) -> MassItem {
-    let [xx, yy, zz, xy, yz, zx] = item.inertia_gmm2.map(|v| v / 100.0);
-    MassItem {
-        mass: item.mass_g,
-        volume: 0.0,
-        area: 0.0,
-        centroid: item.centroid_mm.map(|v| v / 10.0),
-        inertia: [[xx, xy, zx], [xy, yy, yz], [zx, yz, zz]],
-    }
+fn occurrence_error(place: &Placement, cause: &str) -> Error {
+    Error(format!("occurrence {:?}: {cause}", place.name_path))
 }

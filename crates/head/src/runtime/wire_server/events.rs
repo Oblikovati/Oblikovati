@@ -2,7 +2,7 @@
 //! Push events on the JSON-line wire. A reply line has an `id`; an event line has only `event`:
 //! `{"event":{"type":"viewport.picked","pickId":"seed","faceKey":"..."}}`.
 
-use super::wire_server::WireRequest;
+use super::WireRequest;
 use oblikovati_api::wire::{BeginPickArgs, METHOD_INTERACTION_BEGIN_PICK, ViewportPickedEvent};
 use serde::Serialize;
 use std::{

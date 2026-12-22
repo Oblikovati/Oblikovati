@@ -99,7 +99,6 @@ pub use design_view::{
 pub use document::{PartDocument, PartFeatureGraph};
 pub use eval::{
     AssemblyBodySummary, EvaluatedPart, EvaluationStats, PartEvaluationService, PickedFace,
-    SurfacePick, VisibleSpan,
 };
 pub use feature::{
     AuthoredFeature, FeatureEvaluationStatus, FeatureHealthRecord,
@@ -111,10 +110,8 @@ pub use feature::{
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EncodedShapes,
-    EvaluationFailure, ExportFormat, FacetLimits, MassItem, MassSystem, NamedEdgeHit,
-    NamedFaceMesh, NamedSurfaceHit, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
-    SketchRegionBoundary, StepSchema, compose_mass_system,
+    DrawingProjection, DrawingProjectionFrame, EvaluationFailure, MassRollup, NamedEdgeHit,
+    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy, SketchRegionBoundary,
 };
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};

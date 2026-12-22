@@ -18,6 +18,7 @@ pub mod freeform;
 pub mod import;
 pub mod loft;
 pub mod mass_system;
+mod mass_wire;
 pub mod non_parametric_base;
 pub mod prism;
 pub mod prism_types;
@@ -51,9 +52,8 @@ pub use boundary_patch::{chain_sketch_boundary_loop, is_interior_diagonal_curve}
 pub use evaluation_failure::{
     EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
 };
-pub use export::{EncodedShapes, ExportFormat, FacetLimits, StepSchema};
 pub use loft::check_loft_guide_closure;
-pub use mass_system::{MassItem, MassSystem, compose_mass_system};
+pub use mass_wire::MassRollup;
 pub use oblikovati_sketch::{PlanarSplineDefinition, PlanarSplineSample};
 pub(crate) use prism::PreservedDerivedBody;
 pub use prism::named::CutEdgeCurve2D;

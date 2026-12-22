@@ -2,11 +2,12 @@
 //! Pick the visible surface point of the active Part under a view line.
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
-use oblikovati_part::{SurfacePick, VisibleSpan};
+use oblikovati_api::wire::ViewportPickedEvent;
 
 impl<F: DocumentFiles> Workspace<F> {
-    /// Return the nearest exact surface point on `line` (point, direction) inside the visible
-    /// `spans`, or `None` when the line meets no model face.
+    /// Return the nearest exact surface point on `line` (point, direction) as a pick event without
+    /// an ID, or `None` when the line meets no model face. Each item of `spans` is a visible part
+    /// of the line, `[enter, leave]`, and is true when a section cap closes the model at `enter`.
     ///
     /// # Example
     /// ```
@@ -18,8 +19,8 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn pick_active_surface(
         &mut self,
         line: [[f64; 3]; 2],
-        spans: &[VisibleSpan],
-    ) -> Result<Option<SurfacePick>, WorkspaceError> {
+        spans: &[([f64; 2], bool)],
+    ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
         let document = self.active_document();
         let part = document.filter(|doc| doc.as_part().is_some());
         let id = part.map(|doc| doc.id()).ok_or_else(|| {

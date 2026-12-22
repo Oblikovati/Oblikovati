@@ -4,10 +4,8 @@
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_viewport::{ViewClip, ViewRay};
-use oblikovati_workspace::{
-    DocumentFiles, SurfacePick, VisibleSpan, decode_wire_arguments, encode_wire_reply,
-};
+use oblikovati_viewport::ViewClip;
+use oblikovati_workspace::{DocumentFiles, decode_wire_arguments, encode_wire_reply};
 
 /// The live viewport draws no client graphics and no point cloud, thus only faces can be picked.
 const PICKABLE_KINDS: [&str; 2] = ["face", "surface"];
@@ -85,8 +83,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.set_pick_status("Ready");
         self.frame.pick.events.push(ViewportPickedEvent {
+            type_: EVENT_VIEWPORT_PICKED.to_owned(),
+            pick_id: session.pick_id,
             cancelled: true,
-            ..picked_event(&session.pick_id)
+            ..ViewportPickedEvent::default()
         });
         true
     }
@@ -100,22 +100,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         match self.pick_surface_at(position) {
-            Ok(Some(pick)) => self.finish_pick(&session, &pick),
+            Ok(Some(pick)) => self.finish_pick(&session, pick),
             Ok(None) => self.set_pick_status("No face at this point. Select a face."),
             Err(error) => self.set_pick_status(&error),
         }
         true
     }
 
-    fn finish_pick(&mut self, session: &BeginPickArgs, pick: &SurfacePick) {
-        let [body_key, face_key] = pick.wire_keys();
+    fn finish_pick(&mut self, session: &BeginPickArgs, pick: ViewportPickedEvent) {
         self.frame.pick.events.push(ViewportPickedEvent {
-            point: pick.hit.point,
-            normal: pick.hit.normal.unwrap_or_default(),
-            uv: pick.hit.uv,
-            body_key,
-            face_key,
-            ..picked_event(&session.pick_id)
+            type_: EVENT_VIEWPORT_PICKED.to_owned(),
+            pick_id: session.pick_id.clone(),
+            ..pick
         });
         if session.multi {
             self.show_pick_prompt(session);
@@ -125,10 +121,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn pick_surface_at(&mut self, position: [i32; 2]) -> Result<Option<SurfacePick>, String> {
+    fn pick_surface_at(
+        &mut self,
+        position: [i32; 2],
+    ) -> Result<Option<ViewportPickedEvent>, String> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let ray = self.current_camera.pixel_ray(position, extent)?;
-        let spans = visible_spans(&ray, &self.visible_regions());
+        let spans = ray.visible_spans(&self.visible_regions());
+        let spans: Vec<_> = spans
+            .iter()
+            .map(|s| ([s.enter, s.leave], s.capped))
+            .collect();
         self.workspace
             .pick_active_surface([ray.origin, ray.direction], &spans)
             .map_err(|e| e.to_string())
@@ -159,25 +162,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn set_pick_status(&mut self, text: &str) {
         self.status_message = text.to_owned();
         self.workspace.set_status_text(text);
-    }
-}
-
-fn visible_spans(ray: &ViewRay, regions: &[Vec<ViewClip>]) -> Vec<VisibleSpan> {
-    let spans = ray.visible_spans(regions).into_iter();
-    spans
-        .map(|span| VisibleSpan {
-            enter: span.enter,
-            leave: span.leave,
-            capped: span.capped,
-        })
-        .collect()
-}
-
-fn picked_event(pick_id: &str) -> ViewportPickedEvent {
-    ViewportPickedEvent {
-        type_: EVENT_VIEWPORT_PICKED.to_owned(),
-        pick_id: pick_id.to_owned(),
-        ..ViewportPickedEvent::default()
     }
 }
 

@@ -4,13 +4,15 @@ use super::evaluated::{EvaluatedPart, eval_err};
 use crate::{
     feature::FeatureEvaluationStatus,
     kernel::{
-        EncodedShapes, ExportFormat, FacetLimits, NamedSolid, StepSchema, body_queries::hex_key,
-        export::encode_shapes,
+        NamedSolid,
+        body_queries::hex_key,
+        export::{ExportFormat, FacetLimits, StepSchema, encode_shapes},
     },
 };
 use oblikovati_api::types::{
     FORMAT_IGES, FORMAT_STEP, FORMAT_STL, RESOLUTION_HIGH, RESOLUTION_LOW, RESOLUTION_MEDIUM,
 };
+use oblikovati_api::wire::{ExportRequest, ExportResponse};
 use oblikovati_foundation::DomainError;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,14 +22,8 @@ impl ExportFormat {
     /// Read the wire spellings of a format, a mesh resolution, and the translator options.
     /// Options: `schema` (step: ap203, ap214, ap242), `representation` (iges: solids, surfaces),
     /// and `encoding` (stl: binary, ascii). An unknown option is an error.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_part::{ExportFormat, StepSchema};
-    /// let step = ExportFormat::from_wire("step", "", &Default::default()).unwrap();
-    /// assert_eq!(step, ExportFormat::Step { schema: StepSchema::Ap214 });
-    /// ```
-    pub fn from_wire(
+    /// Example: `ExportFormat::from_wire("step", "", &options)?`.
+    fn from_wire(
         format: &str,
         resolution: &str,
         options: &BTreeMap<String, String>,
@@ -96,23 +92,28 @@ fn facet_limits(resolution: &str) -> Result<FacetLimits, DomainError> {
 }
 
 impl EvaluatedPart {
-    /// Encode the bodies with `body_keys` (hexadecimal reference keys; empty for all bodies).
+    /// Encode the bodies that `request` selects and return the file contents with the reply. The
+    /// path of the request is not read; `product` names the STEP product.
     ///
     /// # Example
     /// ```
+    /// use oblikovati_api::wire::ExportRequest;
     /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::{ExportFormat, PartDocument, PartEvaluationService, StepSchema};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
     /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
     /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
-    /// let step = ExportFormat::Step { schema: StepSchema::Ap214 };
-    /// assert!(evaluated.export_bodies(&[], step, "Part1").is_err(), "the part has no body");
+    /// let request = ExportRequest { format: "step".into(), ..Default::default() };
+    /// assert!(evaluated.export_bodies(&request, "Part1").is_err(), "the part has no body");
     /// ```
     pub fn export_bodies(
         &self,
-        body_keys: &[String],
-        format: ExportFormat,
+        request: &ExportRequest,
         product: &str,
-    ) -> Result<EncodedShapes, DomainError> {
+    ) -> Result<(Vec<u8>, ExportResponse), DomainError> {
+        let no_options = BTreeMap::new();
+        let options = request.options.as_ref().unwrap_or(&no_options);
+        let format = ExportFormat::from_wire(&request.format, &request.resolution, options)?;
+        let body_keys = request.body_keys.as_deref().unwrap_or_default();
         let (scope, document) = (self.scope(), self.document_guid());
         let shapes: Result<Vec<_>, _> = self
             .bodies_with_keys(body_keys)?
@@ -120,12 +121,17 @@ impl EvaluatedPart {
             .map(|body| body.native_shape(scope, document))
             .collect();
         let shapes = shapes.map_err(|e| eval_err("export body", e))?;
-        encode_shapes(&shapes, format, product).map_err(|e| eval_err("export", e))
+        let encoded = encode_shapes(&shapes, format, product).map_err(|e| eval_err("export", e))?;
+        let warnings = self.export_warnings();
+        let reply = ExportResponse {
+            triangle_count: encoded.triangle_count as i64,
+            warnings: (!warnings.is_empty()).then_some(warnings),
+        };
+        Ok((encoded.bytes, reply))
     }
 
     /// Name each feature that failed, because its geometry is not in an exported file.
-    /// Example: `reply.warnings = evaluated.export_warnings()`.
-    pub fn export_warnings(&self) -> Vec<String> {
+    fn export_warnings(&self) -> Vec<String> {
         let healthy = |status: &_| {
             matches!(
                 status,

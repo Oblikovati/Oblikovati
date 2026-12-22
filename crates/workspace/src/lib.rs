@@ -59,7 +59,6 @@ pub use dispatch::{
 };
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{CertifiedMovePreview, WorkspaceHost, decode_wire_arguments, encode_wire_reply};
-pub use oblikovati_part::{SurfacePick, VisibleSpan};
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::{
     ApplicationOptions, ThemeDefinition, ThemeLibrary, UiScale, WorkspacePreferences,

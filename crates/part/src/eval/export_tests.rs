@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exported files read back through the kernel readers with the size of the model.
 use super::{EvaluatedPart, PartEvaluationService};
-use crate::{ExportFormat, PartFeatureSlice, document::PartDocument};
+use crate::{PartFeatureSlice, document::PartDocument};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkdeiges::iges_control::IgesControlReader;
 use martensite_tkdestep::step_control::StepControlReader;
@@ -10,10 +10,12 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::brep_gprop::BRepGProp;
 use martensite_tkxsbase::{if_select::IFSelectReturnStatus, xs_control::XSControlReaderOps};
-use oblikovati_api::wire::{METHOD_BODY_LIST, METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
+use oblikovati_api::wire::{
+    ExportRequest, ExportResponse, METHOD_BODY_LIST, METHOD_BREP_CREATE_PRIMITIVE,
+    METHOD_FEATURES_ADD,
+};
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
 /// Two separate blocks of 2 x 2 x 2 cm and 1 x 1 x 1 cm, with their body keys.
 fn two_blocks() -> (EvaluatedPart, Vec<String>) {
@@ -38,12 +40,14 @@ fn two_blocks() -> (EvaluatedPart, Vec<String>) {
     (eval.evaluate(&mut doc).unwrap(), keys)
 }
 
-fn format(name: &str, options: &[(&str, &str)]) -> ExportFormat {
-    let options: BTreeMap<_, _> = options
-        .iter()
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-        .collect();
-    ExportFormat::from_wire(name, "", &options).unwrap()
+fn request(format: &str, options: &[(&str, &str)], body_keys: &[String]) -> ExportRequest {
+    let options = options.iter().map(|(k, v)| ((*k).into(), (*v).into()));
+    ExportRequest {
+        format: format.into(),
+        options: Some(options.collect()),
+        body_keys: Some(body_keys.to_vec()),
+        ..ExportRequest::default()
+    }
 }
 
 /// Read `bytes` with `reader` and return the shape in millimetres.
@@ -78,20 +82,16 @@ fn volume(shape: &Shape) -> f64 {
 #[test]
 fn step_and_iges_solids_read_back_with_exact_millimetre_volume() {
     let (part, keys) = two_blocks();
-    let all = part
-        .export_bodies(&[], format("step", &[]), "Export")
+    let (bytes, reply) = part
+        .export_bodies(&request("step", &[], &[]), "Export")
         .unwrap();
-    assert_eq!(all.triangle_count, 0);
-    let step = read_back(StepControlReader::new().unwrap(), &all.bytes, ".step");
+    assert_eq!(reply, ExportResponse::default());
+    let step = read_back(StepControlReader::new().unwrap(), &bytes, ".step");
     assert_eq!(count(&step, ShapeEnum::Solid), 2);
     assert!((volume(&step) - 9000.0).abs() < 1e-6, "{}", volume(&step));
 
-    let one = part.export_bodies(&keys[1..], format("iges", &[]), "Export");
-    let iges = read_back(
-        IgesControlReader::new().unwrap(),
-        &one.unwrap().bytes,
-        ".igs",
-    );
+    let one = part.export_bodies(&request("iges", &[], &keys[1..]), "Export");
+    let iges = read_back(IgesControlReader::new().unwrap(), &one.unwrap().0, ".igs");
     assert_eq!(count(&iges, ShapeEnum::Solid), 1);
     assert!((volume(&iges) - 1000.0).abs() < 1e-6, "{}", volume(&iges));
 }
@@ -99,22 +99,22 @@ fn step_and_iges_solids_read_back_with_exact_millimetre_volume() {
 #[test]
 fn translator_options_change_the_written_file() {
     let (part, keys) = two_blocks();
-    let encode = |format| part.export_bodies(&keys[..1], format, "Export").unwrap();
-    let ap242 = encode(format("step", &[("schema", "ap242")])).bytes;
+    let encode = |format, options: &[_]| {
+        let one = request(format, options, &keys[..1]);
+        part.export_bodies(&one, "Export").unwrap()
+    };
+    let (ap242, _) = encode("step", &[("schema", "ap242")]);
     assert!(String::from_utf8(ap242).unwrap().contains("AP242"));
-    let surfaces = encode(format("iges", &[("representation", "surfaces")])).bytes;
+    let (surfaces, _) = encode("iges", &[("representation", "surfaces")]);
     let faces = read_back(IgesControlReader::new().unwrap(), &surfaces, ".igs");
     assert_eq!(count(&faces, ShapeEnum::Solid), 0);
     assert_eq!(count(&faces, ShapeEnum::Face), 6);
 
-    let binary = encode(format("stl", &[]));
-    assert_eq!(
-        (binary.triangle_count, binary.bytes.len()),
-        (12, 84 + 12 * 50)
-    );
-    let ascii = encode(format("stl", &[("encoding", "ascii")]));
-    assert_eq!(ascii.triangle_count, 12);
-    let text = String::from_utf8(ascii.bytes).unwrap();
+    let (binary, reply) = encode("stl", &[]);
+    assert_eq!((reply.triangle_count, binary.len()), (12, 84 + 12 * 50));
+    let (ascii, reply) = encode("stl", &[("encoding", "ascii")]);
+    assert_eq!(reply.triangle_count, 12);
+    let text = String::from_utf8(ascii).unwrap();
     let vertices = text.lines().filter_map(|l| l.trim().strip_prefix("vertex"));
     let numbers = vertices.flat_map(str::split_whitespace);
     let largest = numbers
@@ -125,17 +125,18 @@ fn translator_options_change_the_written_file() {
 
 #[test]
 fn unsupported_requests_name_the_wrong_value() {
-    let refuse = |name, resolution, options: &[(&str, &str)]| {
-        let options = options.iter().map(|(k, v)| ((*k).into(), (*v).into()));
-        let error = ExportFormat::from_wire(name, resolution, &options.collect());
-        error.unwrap_err().to_string()
-    };
-    assert!(refuse("3mf", "", &[]).contains("3mf"));
-    assert!(refuse("stl", "ultra", &[]).contains("ultra"));
-    assert!(refuse("step", "", &[("unit", "in")]).contains("unit"));
-    assert!(refuse("iges", "", &[("representation", "mesh")]).contains("mesh"));
     let (part, _) = two_blocks();
-    let error = part.export_bodies(&["beef".into()], format("stl", &[]), "Export");
-    assert!(error.unwrap_err().to_string().contains("beef"));
-    assert!(part.export_warnings().is_empty());
+    let refuse = |request: &ExportRequest| {
+        let error = part.export_bodies(request, "Export").unwrap_err();
+        error.to_string()
+    };
+    assert!(refuse(&request("3mf", &[], &[])).contains("3mf"));
+    assert!(refuse(&request("step", &[("unit", "in")], &[])).contains("unit"));
+    assert!(refuse(&request("iges", &[("representation", "mesh")], &[])).contains("mesh"));
+    assert!(refuse(&request("stl", &[], &["beef".into()])).contains("beef"));
+    let ultra = ExportRequest {
+        resolution: "ultra".into(),
+        ..request("stl", &[], &[])
+    };
+    assert!(refuse(&ultra).contains("ultra"));
 }

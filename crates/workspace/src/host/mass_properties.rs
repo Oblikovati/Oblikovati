@@ -5,7 +5,6 @@ use super::{decode_wire_arguments, encode_wire_reply, mass_rollup, part_body::ac
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, contract::Material, types::PhysicalProperties, wire::*};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{AnalyticBodyProperties, MassSystem};
 
 pub(super) fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: BodyPhysicalPropertiesArgs =
@@ -23,7 +22,7 @@ pub(super) fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result
     let props = evaluated
         .body_mass_integrals(index, args.shell_thickness_cm)
         .map_err(|e| Error(e.to_string()))?;
-    encode_wire_reply(&convert_mass_properties(&props, density)?)
+    encode_wire_reply(&props.mass_properties(density).map_err(Error)?)
 }
 
 pub(super) fn analysis_mass_properties(
@@ -74,7 +73,7 @@ fn part_mass_properties(
         .combined_mass_integrals(shell_thickness)
         .map_err(|e| Error(e.to_string()))?;
     match integrals {
-        Some(props) => convert_mass_properties(&props, density),
+        Some(props) => props.mass_properties(density).map_err(Error),
         None => Ok(MassPropertiesResult {
             density_g_cm3: density,
             ..MassPropertiesResult::default()
@@ -136,101 +135,4 @@ pub(super) fn material_density(
         .resolve_material(&prefs.project_assets, &prefs.builtin_assets, material)
         .map(|found| found.density())
         .map_err(Error)
-}
-
-fn convert_mass_properties(
-    props: &AnalyticBodyProperties,
-    density: f64,
-) -> Result<MassPropertiesResult, Error> {
-    // Working lengths are cm; the canonical wire contract reports mm, grams, and g·mm².
-    let result = assemble_mass_properties(props, density);
-    verify_finite_mass_properties(&result)?;
-    Ok(result)
-}
-
-fn assemble_mass_properties(props: &AnalyticBodyProperties, density: f64) -> MassPropertiesResult {
-    let c = props.geometry.centroid.map(|v| v * 10.0);
-    let t = props.inertia.map(|row| row.map(|v| v * density * 100.0));
-    let mut r = base_mass_properties(props, density, c);
-    r.inertia_xx_gmm2 = t[0][0];
-    r.inertia_yy_gmm2 = t[1][1];
-    r.inertia_zz_gmm2 = t[2][2];
-    r.inertia_xy_gmm2 = t[0][1];
-    r.inertia_yz_gmm2 = t[1][2];
-    r.inertia_zx_gmm2 = t[2][0];
-    r
-}
-
-fn base_mass_properties(
-    props: &AnalyticBodyProperties,
-    density: f64,
-    [cx, cy, cz]: [f64; 3],
-) -> MassPropertiesResult {
-    MassPropertiesResult {
-        volume_mm3: props.geometry.volume * 1000.0,
-        surface_area_mm2: props.area * 100.0,
-        mass_g: props.geometry.volume * density,
-        density_g_cm3: density,
-        centroid_x_mm: cx,
-        centroid_y_mm: cy,
-        centroid_z_mm: cz,
-        principal_moments_gmm2: props.principal_moments.map(|v| v * density * 100.0),
-        principal_axes: props.principal_axes,
-        ..MassPropertiesResult::default()
-    }
-}
-
-/// Convert a composed system (g, cm) to the wire units; the density is the mean of its solids.
-pub(super) fn convert_mass_system(system: &MassSystem) -> Result<MassPropertiesResult, Error> {
-    let total = &system.total;
-    let [cx, cy, cz] = total.centroid.map(|v| v * 10.0);
-    let t = total.inertia.map(|row| row.map(|v| v * 100.0));
-    let mean_density = if total.volume > 0.0 {
-        total.mass / total.volume
-    } else {
-        0.0
-    };
-    let result = MassPropertiesResult {
-        volume_mm3: total.volume * 1000.0,
-        surface_area_mm2: total.area * 100.0,
-        mass_g: total.mass,
-        density_g_cm3: mean_density,
-        centroid_x_mm: cx,
-        centroid_y_mm: cy,
-        centroid_z_mm: cz,
-        inertia_xx_gmm2: t[0][0],
-        inertia_yy_gmm2: t[1][1],
-        inertia_zz_gmm2: t[2][2],
-        inertia_xy_gmm2: t[0][1],
-        inertia_yz_gmm2: t[1][2],
-        inertia_zx_gmm2: t[2][0],
-        principal_moments_gmm2: system.principal_moments.map(|v| v * 100.0),
-        principal_axes: system.principal_axes,
-    };
-    verify_finite_mass_properties(&result)?;
-    Ok(result)
-}
-
-fn verify_finite_mass_properties(r: &MassPropertiesResult) -> Result<(), Error> {
-    if !all_mass_scalars_finite(r) || !all_inertia_scalars_finite(r) {
-        return Err(Error(format!(
-            "converted body properties {r:?}: expected finite API units"
-        )));
-    }
-    Ok(())
-}
-
-fn all_mass_scalars_finite(r: &MassPropertiesResult) -> bool {
-    [r.volume_mm3, r.surface_area_mm2, r.mass_g, r.density_g_cm3]
-        .into_iter()
-        .chain([r.centroid_x_mm, r.centroid_y_mm, r.centroid_z_mm])
-        .all(f64::is_finite)
-}
-
-fn all_inertia_scalars_finite(r: &MassPropertiesResult) -> bool {
-    [r.inertia_xx_gmm2, r.inertia_yy_gmm2, r.inertia_zz_gmm2]
-        .into_iter()
-        .chain([r.inertia_xy_gmm2, r.inertia_yz_gmm2, r.inertia_zx_gmm2])
-        .chain(r.principal_moments_gmm2)
-        .all(f64::is_finite)
 }
