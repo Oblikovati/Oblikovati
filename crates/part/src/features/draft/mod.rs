@@ -4,18 +4,16 @@
 use crate::{
     eval::EvaluatedPart,
     feature::draft::{DraftAngleMode, DraftDefinition, DraftMode, DraftPartingTool, DraftRecipe},
-    features::spec::prelude::*,
+    features::{
+        selection::{face_selection, find_body_by_key, parse_opt_unit_vec},
+        spec::prelude::*,
+    },
     kernel::NamedSolid,
     vec3::dot,
 };
-use std::collections::BTreeSet;
 
-const RAY_OFFSET_CM: f64 = crate::tolerances::DRAFT_RAY_OFFSET_CM;
-const HIT_TOL_CM: f64 = crate::tolerances::PICK_HIT_TOL_CM;
-const CENTER_TOL_CM: f64 = crate::tolerances::DRAFT_CENTER_MATCH_TOL_CM;
 const NORMAL_DOT_MIN: f64 = crate::tolerances::DRAFT_NORMAL_ALIGN_DOT_MIN;
 
-type BodyFaceKey = (Vec<u8>, Vec<u8>);
 type AlignedFacePair = (Vec<Vec<u8>>, Vec<Vec<u8>>);
 
 struct ResolvedNeutral {
@@ -29,13 +27,6 @@ struct DraftEvalCtx<'a> {
     ev: &'a EvaluatedPart,
     body: &'a [u8],
     faces: &'a [Vec<u8>],
-}
-
-#[derive(Clone, Copy)]
-struct FaceQuery<'a> {
-    pt: Option<[f64; 3]>,
-    norm: Option<[f64; 3]>,
-    label: &'a str,
 }
 
 const FIELDS: &[FieldBlueprint] = &[
@@ -98,7 +89,13 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: featureargs::Draft = deserialize_dto(v, featureargs::KIND_DRAFT)?;
     let evaluated = eval.evaluate(doc)?;
-    let (body, faces) = resolve_draft_faces(&evaluated, &args)?;
+    let picked = face_selection(
+        &evaluated,
+        decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?,
+        args.faces_geom.as_deref(),
+        "draft",
+    )?;
+    let (body, faces) = (picked.body, picked.keys);
     let recipe = build_draft_recipe(doc, &evaluated, body, faces, &args)?;
     let def = DraftDefinition::from_recipe(recipe).map_err(|e| wire_err("draft", e))?;
     Ok((
@@ -144,164 +141,6 @@ fn assemble_draft_recipe(
         automatic_blending: false,
         tangent_propagation: true,
     }
-}
-
-fn resolve_draft_faces(
-    ev: &EvaluatedPart,
-    args: &featureargs::Draft,
-) -> Result<(Vec<u8>, Vec<Vec<u8>>), DomainError> {
-    if args.face_refs.as_deref().is_some_and(|r| !r.is_empty()) {
-        let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
-        let body = owner_body_for_face(ev, &faces[0], "faceRefs")?;
-        return Ok((body, faces));
-    }
-    if let Some(geoms) = args.faces_geom.as_deref().filter(|g| !g.is_empty()) {
-        return resolve_faces_geom(ev, geoms);
-    }
-    Err(wire_err("faceRefs", "faceRefs key or facesGeom selector"))
-}
-
-fn resolve_faces_geom(
-    ev: &EvaluatedPart,
-    geoms: &[featureargs::GeomFaceSel],
-) -> Result<(Vec<u8>, Vec<Vec<u8>>), DomainError> {
-    let mut target_body: Option<Vec<u8>> = None;
-    let mut faces = Vec::with_capacity(geoms.len());
-    for (idx, sel) in geoms.iter().enumerate() {
-        let (body, face) = resolve_single_geom_face(ev, sel, idx)?;
-        if target_body.as_ref().is_some_and(|b| b != &body) {
-            return Err(wire_err(format!("facesGeom[{idx}]"), "same solid body"));
-        }
-        target_body.get_or_insert(body);
-        faces.push(face);
-    }
-    Ok((target_body.unwrap_or_default(), faces))
-}
-
-fn resolve_single_geom_face(
-    ev: &EvaluatedPart,
-    sel: &featureargs::GeomFaceSel,
-    idx: usize,
-) -> Result<BodyFaceKey, DomainError> {
-    let label = format!("facesGeom[{idx}]");
-    let query = parse_face_query(sel, &label)?;
-    let matches = collect_geom_matches(ev, query)?;
-    let [(body, face)] = matches.as_slice() else {
-        let msg = format!("1 matching face, found {}", matches.len());
-        return Err(wire_err(label, msg));
-    };
-    Ok((body.clone(), face.clone()))
-}
-
-fn parse_face_query<'a>(
-    sel: &featureargs::GeomFaceSel,
-    label: &'a str,
-) -> Result<FaceQuery<'a>, DomainError> {
-    let pt = sel
-        .centroid
-        .as_deref()
-        .filter(|v| !v.is_empty())
-        .map(|v| vec3_from(Some(v), [0.0; 3]).map_err(|_| wire_err(label, "3 finite coords")))
-        .transpose()?;
-    let norm = parse_opt_unit_vec(sel.normal.as_deref(), label)?;
-    if pt.is_none() && norm.is_none() {
-        return Err(wire_err(label, "centroid and/or normal"));
-    }
-    Ok(FaceQuery { pt, norm, label })
-}
-
-fn collect_geom_matches(
-    ev: &EvaluatedPart,
-    q: FaceQuery<'_>,
-) -> Result<Vec<BodyFaceKey>, DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let (mut out, mut seen) = (Vec::new(), BTreeSet::new());
-    for body in ev.evaluation().ordered_bodies() {
-        let bk = body
-            .body_reference_key(scope, guid)
-            .map(<[u8]>::to_vec)
-            .map_err(|e| wire_err(q.label, e))?;
-        for face in match_body_faces(ev, body, q)? {
-            if seen.insert((bk.clone(), face.clone())) {
-                out.push((bk.clone(), face));
-            }
-        }
-    }
-    Ok(out)
-}
-
-fn match_body_faces(
-    ev: &EvaluatedPart,
-    body: &NamedSolid,
-    q: FaceQuery<'_>,
-) -> Result<Vec<Vec<u8>>, DomainError> {
-    if let Some(p) = q.pt {
-        let hits = ray_probe_faces(ev, body, p, q)?;
-        if !hits.is_empty() {
-            return Ok(hits);
-        }
-    }
-    let keys = body
-        .face_reference_keys(ev.scope(), ev.document_guid())
-        .map_err(|e| wire_err(q.label, e))?;
-    Ok(keys
-        .into_iter()
-        .filter(|k| face_matches_criteria(ev, body, k, q))
-        .collect())
-}
-
-fn ray_probe_faces(
-    ev: &EvaluatedPart,
-    body: &NamedSolid,
-    pt: [f64; 3],
-    q: FaceQuery<'_>,
-) -> Result<Vec<Vec<u8>>, DomainError> {
-    const AXES: &[[f64; 3]] = &[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
-    let (mut out, mut seen) = (Vec::new(), BTreeSet::new());
-    for &dir in q.norm.as_ref().map_or(AXES, std::slice::from_ref) {
-        let orig = std::array::from_fn(|i| pt[i] - dir[i] * RAY_OFFSET_CM);
-        let hits = body
-            .face_hits_on_line(ev.scope(), ev.document_guid(), [orig, dir])
-            .map_err(|e| wire_err(q.label, e))?;
-        let valid = hits
-            .into_iter()
-            .filter(|(k, d)| is_ray_hit_ok(ev, body, k, *d, q.norm));
-        out.extend(valid.filter_map(|(k, _)| seen.insert(k.clone()).then_some(k)));
-    }
-    Ok(out)
-}
-
-fn face_matches_criteria(
-    ev: &EvaluatedPart,
-    body: &NamedSolid,
-    key: &[u8],
-    q: FaceQuery<'_>,
-) -> bool {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let norm_match = q.norm.is_none_or(|n| {
-        body.face_plane(scope, guid, key)
-            .is_ok_and(|p| dot(p.normal(), n) >= NORMAL_DOT_MIN)
-    });
-    let pt_match = q.pt.is_none_or(|c| {
-        body.face_bounds_center(scope, guid, key).is_ok_and(|b| {
-            crate::vec3::norm([b[0] - c[0], b[1] - c[1], b[2] - c[2]]) <= CENTER_TOL_CM
-        })
-    });
-    norm_match && pt_match
-}
-
-fn is_ray_hit_ok(
-    ev: &EvaluatedPart,
-    body: &NamedSolid,
-    key: &[u8],
-    dist: f64,
-    req: Option<[f64; 3]>,
-) -> bool {
-    (dist - RAY_OFFSET_CM).abs() <= HIT_TOL_CM
-        && req.is_none_or(|n| {
-            body.face_plane(ev.scope(), ev.document_guid(), key)
-                .map_or(true, |p| dot(p.normal(), n) >= NORMAL_DOT_MIN)
-        })
 }
 
 fn resolve_neutral_and_pull(
@@ -423,36 +262,6 @@ fn aligned_planar_faces(
         }
     }
     Ok((pos, neg))
-}
-
-fn find_body_by_key<'a>(
-    ev: &'a EvaluatedPart,
-    body_key: &[u8],
-    label: &str,
-) -> Result<&'a NamedSolid, DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    for body in ev.evaluation().ordered_bodies() {
-        let key = body
-            .body_reference_key(scope, guid)
-            .map_err(|e| wire_err(label, e))?;
-        if key == body_key {
-            return Ok(body);
-        }
-    }
-    Err(wire_err(label, "evaluated body matching drafted faces"))
-}
-
-fn parse_opt_unit_vec(raw: Option<&[f64]>, label: &str) -> Result<Option<[f64; 3]>, DomainError> {
-    let Some(vec) = raw.filter(|v| !v.is_empty()) else {
-        return Ok(None);
-    };
-    let dir =
-        vec3_from(Some(vec), [0.0, 0.0, 1.0]).map_err(|_| wire_err(label, "non-zero 3D vector"))?;
-    let norm = crate::vec3::norm(dir);
-    if !norm.is_finite() || norm <= crate::tolerances::DIRECTION_TOL {
-        return Err(wire_err(label, "non-zero finite 3D vector"));
-    }
-    Ok(Some([dir[0] / norm, dir[1] / norm, dir[2] / norm]))
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {

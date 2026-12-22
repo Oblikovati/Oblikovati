@@ -3,7 +3,9 @@
 //!
 //! Each reader refuses a value that it cannot use. An ignored argument makes a wrong part
 //! that looks correct (#4308).
-use super::wire_helpers::{dto::parse_thin_feature_value, json_opt_angle_rad, wire_err};
+use super::wire_helpers::{
+    dto::parse_thin_feature_value, json_opt_angle_rad, json_opt_length_cm, wire_err,
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -12,7 +14,7 @@ use crate::{
         part::PartFeatureDefinition,
         sketch_prism::{PrismBoolean, SketchPrismSelection, collect_named_solid_body_refs},
         thin_feature::ThinFeatureSpec,
-        work_geometry::DatumAngle,
+        work_geometry::{DatumAngle, DatumLength},
     },
     sketch::SketchEntityId,
 };
@@ -35,6 +37,88 @@ pub(crate) fn datum_angle(
     let radians = json_opt_angle_rad(doc, args, key)?;
     let constant = radians.map(DatumAngle::constant).transpose();
     constant.map_err(|cause| wire_err(key, cause))
+}
+
+/// Read a length; the name of a parameter keeps the link to that parameter.
+pub(crate) fn datum_length(
+    doc: &PartDocument,
+    args: &Value,
+    key: &str,
+) -> Result<Option<DatumLength>, DomainError> {
+    let constant = json_opt_length_cm(doc, args, key)?;
+    let name = args.get(key).and_then(Value::as_str).map(str::trim);
+    let linked = name.and_then(|name| doc.parameters().find(name));
+    Ok(linked
+        .map(DatumLength::Parameter)
+        .or(constant.map(DatumLength::Constant)))
+}
+
+/// Read a required length that is more than zero.
+pub(crate) fn positive_length(
+    doc: &PartDocument,
+    args: &Value,
+    key: &str,
+    subject: &str,
+) -> Result<DatumLength, DomainError> {
+    let refuse = |got: String| {
+        wire_err(
+            format!("{subject} {key}{got}"),
+            "a length of more than zero",
+        )
+    };
+    let length = datum_length(doc, args, key)?.ok_or_else(|| refuse(String::new()))?;
+    let value = length.resolve(doc.parameters());
+    let value = value.map_err(|cause| wire_err(format!("{subject} {key}"), cause))?;
+    match value.is_finite() && value > 0.0 {
+        true => Ok(length),
+        false => Err(refuse(format!(" {value} cm"))),
+    }
+}
+
+/// Refuse the first argument of `keys` that has a value; the engine cannot use it.
+pub(crate) fn require_unused(
+    args: &Value,
+    keys: &[&str],
+    subject: &str,
+) -> Result<(), DomainError> {
+    let used = |key: &&&str| args.get(**key).is_some_and(|value| !is_empty_value(value));
+    match keys.iter().find(used) {
+        None => Ok(()),
+        Some(key) => Err(wire_err(
+            format!("{subject} {key} {}", args[*key]),
+            "no value; this argument is not available for this selection of arguments",
+        )),
+    }
+}
+
+/// The contract omits these values, so they have the meaning of an absent argument.
+fn is_empty_value(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Bool(flag) => !flag,
+        Value::Number(number) => number.as_f64() == Some(0.0),
+        Value::String(text) => text.trim().is_empty(),
+        Value::Array(items) => items.is_empty(),
+        Value::Object(_) => false,
+    }
+}
+
+/// Refuse a choice that is not the only one that the engine has.
+pub(crate) fn require_choice(
+    args: &Value,
+    key: &str,
+    supported: &str,
+    subject: &str,
+) -> Result<(), DomainError> {
+    let given = args.get(key).filter(|value| !is_empty_value(value));
+    match given {
+        None => Ok(()),
+        Some(Value::String(text)) if text.trim() == supported => Ok(()),
+        Some(value) => Err(wire_err(
+            format!("{subject} {key} {value}"),
+            format!("{supported:?}; other choices are not available"),
+        )),
+    }
 }
 
 /// Read `operation`: no value and `new` make an independent body.

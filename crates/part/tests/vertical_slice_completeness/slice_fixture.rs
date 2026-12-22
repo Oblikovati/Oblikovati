@@ -179,11 +179,11 @@ impl PartFixture {
             PartFeatureKind::Loft => self.create_loft(),
             PartFeatureKind::Fillet => self.add_feature(
                 featureargs::KIND_FILLET,
-                json!({ "bodyKey": self.body_key_b64, "edgeKeys": [self.edge_key_b64], "radius": 0.25 }),
+                json!({ "edgeRefs": [self.edge_key_b64], "radius": "2.5 mm" }),
             ),
             PartFeatureKind::Chamfer => self.add_feature(
                 featureargs::KIND_CHAMFER,
-                json!({ "bodyKey": self.body_key_b64, "edgeKeys": [self.edge_key_b64], "distance": 0.25 }),
+                json!({ "edgeRefs": [self.edge_key_b64], "distance": "2.5 mm" }),
             ),
             PartFeatureKind::Draft
             | PartFeatureKind::ThickenOffset
@@ -199,11 +199,11 @@ impl PartFixture {
             ),
             PartFeatureKind::Shell => self.add_feature(
                 featureargs::KIND_SHELL,
-                json!({ "bodyKey": self.body_key_b64, "faceKey": self.face_key_b64, "thickness": 0.2 }),
+                json!({ "faceRefs": [self.face_key_b64], "thickness": "2 mm" }),
             ),
             PartFeatureKind::MoveBody => self.add_feature(
                 featureargs::KIND_MOVE_BODY,
-                json!({ "bodyKey": self.body_key_b64, "dx": 1.0, "dy": 0.0, "dz": 0.0 }),
+                json!({ "bodyIndex": 0, "translation": [1.0, 0.0, 0.0] }),
             ),
             PartFeatureKind::DeleteBody => self.delete_body(),
             PartFeatureKind::RectangularPattern => self.add_feature(

@@ -136,7 +136,6 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
 
     // 2. Fillet top-right edge.
     let ev1 = eval.evaluate(&mut part).unwrap();
-    let body_b64 = STANDARD.encode(ev1.body_reference_key(box_id).unwrap());
     let edge_fillet = STANDARD.encode(
         ev1.pick_edge([4.0, 2.0, 10.0], [0.0, 0.0, -1.0], 0.05)
             .unwrap()
@@ -147,12 +146,11 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_FILLET,
-        json!({ "bodyKey": body_b64, "edgeKeys": [edge_fillet], "radius": 0.25 }),
+        json!({ "edgeRefs": [edge_fillet], "radius": "2.5 mm" }),
     );
 
     // 3. Chamfer opposite top-left edge.
     let ev2 = eval.evaluate(&mut part).unwrap();
-    let body_b64_2 = STANDARD.encode(ev2.body_reference_key(fillet_id).unwrap());
     let edge_chamfer = STANDARD.encode(
         ev2.pick_edge([0.0, 2.0, 10.0], [0.0, 0.0, -1.0], 0.05)
             .unwrap()
@@ -163,7 +161,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_CHAMFER,
-        json!({ "bodyKey": body_b64_2, "edgeKeys": [edge_chamfer], "distance": 0.2 }),
+        json!({ "edgeRefs": [edge_chamfer], "distance": "2 mm" }),
     );
 
     // 4. Hole through top face.
@@ -184,7 +182,6 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
 
     // 5. Shell removing bottom face.
     let ev4 = eval.evaluate(&mut part).unwrap();
-    let body_b64_4 = STANDARD.encode(ev4.body_reference_key(hole_id).unwrap());
     let bottom_face = STANDARD.encode(
         ev4.pick_face([1.0, 1.0, -10.0], [0.0, 0.0, 1.0])
             .unwrap()
@@ -195,7 +192,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_SHELL,
-        json!({ "bodyKey": body_b64_4, "faceKey": bottom_face, "thickness": 0.2 }),
+        json!({ "faceRefs": [bottom_face], "thickness": "2 mm" }),
     );
 
     // 6. Revolve second solid body (ring beside shelled block).

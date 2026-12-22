@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.MoveBodies` (alias `"MB"`).
 
+mod wire_add;
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -104,23 +107,6 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
 };
-
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let dx = json_datum_length(doc, v, "dx", 1.0)?;
-    let dy = json_datum_length(doc, v, "dy", 0.0)?;
-    let dz = json_datum_length(doc, v, "dz", 0.0)?;
-    let def = MoveBodyDefinition::new(body, vec![MoveBodyOperation::Translation([dx, dy, dz])])
-        .map_err(|e| wire_err("moveBody", e))?;
-    Ok((
-        json_name(v, "MoveBodies"),
-        PartFeatureDefinition::MoveBody(Box::new(def)),
-    ))
-}
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
     let PartFeatureDefinition::MoveBody(d) = def else {

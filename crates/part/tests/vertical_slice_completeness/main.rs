@@ -100,13 +100,15 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
             );
             assert!(started.awaiting && repl.active_tool().is_some());
             let initial_prompt = started.prompt.clone();
-            let first_opt = grammar.prompt_options.first().expect("prompt option");
+            // A tool without options goes on with a number for its first size.
+            let options = &grammar.prompt_options;
+            let first_step = options.first().cloned().unwrap_or_else(|| "3".into());
             let advanced = repl.submit(&SubmitCommandLineArgs {
-                line: first_opt.clone(),
+                line: first_step.clone(),
             });
             assert!(
                 advanced.error.is_empty(),
-                "option {first_opt:?} failed: {advanced:?}"
+                "step {first_step:?} failed: {advanced:?}"
             );
             assert_ne!(advanced.prompt, initial_prompt);
             let _ = repl.escape();

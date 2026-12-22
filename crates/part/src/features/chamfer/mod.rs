@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Chamfer` (alias `"CF"`).
 
+mod wire_add;
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -90,17 +93,6 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
 };
-
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, edges) = resolve_body_and_edges(doc, eval, v)?;
-    let distance = json_length_cm(doc, v, "distance", 0.2)?;
-    let def = PartFeatureDefinition::chamfer_constant(body, edges, distance)?;
-    Ok((json_name(v, "Chamfer"), def))
-}
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
     let PartFeatureDefinition::Chamfer(d) = def else {

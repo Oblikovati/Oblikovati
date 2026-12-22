@@ -77,12 +77,11 @@ fn build_unhealthy_part() -> EvaluatedPart {
     let mut ev = PartEvaluationService::new();
     let bid = add_box(&mut part, &mut ev, 50, [0., 0., 0., 4., 3., 2.]);
     let e1 = ev.evaluate(&mut part).unwrap();
-    let bk = STANDARD.encode(e1.body_reference_key(DatumFeatureId(bid)).unwrap());
     let hit = e1
         .pick_edge([4., 1.5, 10.], [0., 0., -1.], 0.05)
         .unwrap()
         .unwrap();
-    let fp = json!({"bodyKey": bk, "edgeKeys": [STANDARD.encode(hit.key)], "radius": 50.});
+    let fp = json!({"edgeRefs": [STANDARD.encode(hit.key)], "radius": "500 mm"});
     add_feat(&mut part, &mut ev, featureargs::KIND_FILLET, fp);
     ev.evaluate(&mut part).unwrap()
 }

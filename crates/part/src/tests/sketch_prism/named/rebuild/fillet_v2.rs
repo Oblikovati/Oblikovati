@@ -11,7 +11,7 @@ use crate::tests::harness::oblikovati_model::feature::{
 };
 
 #[test]
-fn fillet_v2_variable_g2_multiset_and_shared_vertices() {
+fn fillet_v2_variable_multiset_and_shared_vertices() {
     let history = owner(cube_document());
     let mut backend =
         CertifiedNamedSolidEvaluator::new(&history, document(), certified_resolution());
@@ -50,7 +50,7 @@ fn fillet_v2_variable_g2_multiset_and_shared_vertices() {
         "1 edge must report 0 shared vertices"
     );
 
-    // Variable radius + Smooth G2 on a single edge
+    // Radius that changes from 2 mm to 1 mm along a single edge
     let mut var_history = owner(cube_document());
     let var_def = FilletDefinition::new_with_options(
         key("body", &[1]),
@@ -58,7 +58,7 @@ fn fillet_v2_variable_g2_multiset_and_shared_vertices() {
         DatumLength::Constant(0.2),
         FilletOptions {
             mode: FilletMode::Variable,
-            continuity: FilletContinuity::SmoothG2,
+            continuity: FilletContinuity::Tangent,
             smooth_radius_transition: true,
             variable_points: vec![
                 FilletVariablePoint {
@@ -66,7 +66,7 @@ fn fillet_v2_variable_g2_multiset_and_shared_vertices() {
                     radius: DatumLength::Constant(0.2),
                 },
                 FilletVariablePoint {
-                    position: 0.5,
+                    position: 1.0,
                     radius: DatumLength::Constant(0.1),
                 },
             ],
@@ -95,9 +95,10 @@ fn fillet_v2_variable_g2_multiset_and_shared_vertices() {
         .unwrap()
         .volume(&var_history, document())
         .unwrap();
+    // One mean radius of 1.5 mm removes less: it leaves 0.99517 cm3 (#4308).
     assert!(
-        vol > 0.9 && vol < 1.0,
-        "expected filleted volume < 1.0, got {vol}"
+        (vol - 0.99493).abs() < 1e-4,
+        "expected the volume of a variable radius, got {vol}"
     );
 
     // Multi-edge-set fillet with distinct radii

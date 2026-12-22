@@ -82,25 +82,17 @@ fn construct_fillet_v2(
         let mut pts = resolved.variable_points.clone();
         pts.sort_by(|a, b| a.0.total_cmp(&b.0));
         let pairs: Vec<Point2> = pts.iter().map(|&(u, r)| Point2::new(u, r)).collect();
-        let mut variable_ok = true;
         for key in edges {
             let shape = named_edge_source(sources, key)?;
+            let label = diagnostics::format_source_key_label(key, sources);
             let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-            if maker.add_with_pairs(&pairs, &edge).is_err() {
-                variable_ok = false;
-                break;
-            }
+            let added = maker.add_with_pairs(&pairs, &edge);
+            // One mean radius here would make a different part without a message (#4308).
+            added.map_err(|cause| {
+                format!("fillet {label}, radii {pairs:?}: expected a variable radius that fits the edge: {cause}")
+            })?;
         }
-        if variable_ok
-            && let Ok(done) =
-                diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius)
-        {
-            return Ok(done);
-        }
-        // Closed circular edges where OCCT/Martensite variable law fails to close seam:
-        // fall back cleanly to mean station radius so the feature remains geometrically valid.
-        let mean_r = pts.iter().map(|(_, r)| *r).sum::<f64>() / pts.len() as f64;
-        return construct_fillet(body, sources, edges, mean_r);
+        return diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius);
     }
 
     if !resolved.edge_sets.is_empty() {

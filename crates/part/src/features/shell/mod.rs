@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Shell` (alias `"SH"`).
 
+mod wire_add;
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -92,17 +95,6 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
 };
-
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, face) = resolve_body_and_face(doc, eval, v)?;
-    let thickness = json_length_cm(doc, v, "thickness", 0.2)?;
-    let def = PartFeatureDefinition::shell_open_faces(body, vec![face], thickness)?;
-    Ok((json_name(v, "Shell"), def))
-}
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
     let PartFeatureDefinition::Shell(d) = def else {

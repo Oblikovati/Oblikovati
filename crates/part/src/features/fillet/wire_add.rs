@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of a Fillet.
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        fillet::FilletDefinition,
+        fillet_options::{FilletEdgeSet, FilletMode, FilletOptions, FilletVariablePoint},
+        part::PartFeatureDefinition,
+        work_geometry::DatumLength,
+    },
+    features::{
+        feature_args::{contract_args, positive_length, require_choice, require_unused},
+        selection::{BodySelection, EdgeSource, edge_selection},
+        wire_helpers::{json_name, wire_err},
+    },
+};
+use oblikovati_api::wire::featureargs::{self, Fillet};
+use oblikovati_foundation::DomainError;
+use serde_json::{Value, json};
+
+/// The edges of a fillet, the first radius, and the radii that change along or between edges.
+struct FilletShape {
+    picked: BodySelection,
+    radius: DatumLength,
+    options: FilletOptions,
+}
+
+/// Make a Fillet from its contract arguments.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: Fillet = contract_args(v, featureargs::KIND_FILLET)?;
+    let face_form = ["faceRefsA", "faceRefsB", "width", "rho"];
+    require_unused(v, &face_form, "fillet")?;
+    require_choice(v, "cornerType", "miter", "fillet")?;
+    require_choice(v, "concaveStrategy", "outward", "fillet")?;
+    // The kernel makes a circular arc for each section shape, so another name is not true.
+    require_choice(v, "crossSection", "arc", "fillet")?;
+    let shape = match args.edge_sets.as_deref().unwrap_or_default() {
+        [] => one_radius(doc, eval, v, &args)?,
+        sets => radius_per_set(doc, eval, v, sets.len())?,
+    };
+    let BodySelection { body, keys } = shape.picked;
+    let def = FilletDefinition::new_with_options(body, keys, shape.radius, shape.options);
+    let def = def.map_err(|cause| wire_err("fillet", cause))?;
+    let name = json_name(v, "Fillet");
+    Ok((name, PartFeatureDefinition::Fillet(Box::new(def))))
+}
+
+fn one_radius(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    args: &Fillet,
+) -> Result<FilletShape, DomainError> {
+    let radius = positive_length(doc, v, "radius", "fillet")?;
+    let source = EdgeSource {
+        refs: args.edge_refs.as_deref(),
+        geometry: args.edges_geom.as_deref(),
+        args: v,
+    };
+    let picked = edge_selection(&eval.evaluate(doc)?, &source, "fillet")?;
+    Ok(FilletShape {
+        picked,
+        radius,
+        options: FilletOptions::default(),
+    })
+}
+
+/// The edge-set form replaces the flat form (#323).
+fn radius_per_set(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    count: usize,
+) -> Result<FilletShape, DomainError> {
+    let flat = ["edgeRefs", "edgesGeom", "radius", "faceRefs", "facesGeom"];
+    require_unused(v, &flat, "fillet with edgeSets:")?;
+    let sets = &v["edgeSets"];
+    let is_variable = |set: &Value| set["radius"].as_str().is_none_or(str::is_empty);
+    if count == 1 && is_variable(&sets[0]) {
+        return variable_radius(doc, eval, &sets[0]);
+    }
+    let mut read = Vec::with_capacity(count);
+    for index in 0..count {
+        read.push(constant_set(doc, eval, &sets[index], index)?);
+    }
+    joined_sets(read)
+}
+
+fn constant_set(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    set: &Value,
+    index: usize,
+) -> Result<(BodySelection, DatumLength), DomainError> {
+    let subject = format!("fillet edgeSets[{index}]");
+    let variable = ["startRadius", "endRadius", "radiusPoints"];
+    require_unused(set, &variable, &subject)?;
+    let radius = positive_length(doc, set, "radius", &subject)?;
+    let picked = set_edges(doc, eval, set, &subject, true)?;
+    Ok((picked, radius))
+}
+
+fn set_edges(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    set: &Value,
+    subject: &str,
+    tangent: bool,
+) -> Result<BodySelection, DomainError> {
+    let refs: Option<Vec<String>> = serde_json::from_value(set["edgeRefs"].clone())
+        .map_err(|cause| wire_err(format!("{subject} edgeRefs"), cause))?;
+    let source = EdgeSource {
+        refs: refs.as_deref(),
+        geometry: None,
+        args: &json!({ "tangentPropagation": tangent }),
+    };
+    edge_selection(&eval.evaluate(doc)?, &source, subject)
+}
+
+fn joined_sets(sets: Vec<(BodySelection, DatumLength)>) -> Result<FilletShape, DomainError> {
+    let radius = sets[0].1;
+    let mut picked = BodySelection {
+        body: sets[0].0.body.clone(),
+        keys: Vec::new(),
+    };
+    let mut edge_sets = Vec::with_capacity(sets.len());
+    for (set, radius) in sets {
+        let repeated = set.keys.iter().any(|key| picked.keys.contains(key));
+        if set.body != picked.body || repeated {
+            let expected = "different edges of one body in each set";
+            return Err(wire_err("fillet edgeSets", expected));
+        }
+        picked.keys.extend(set.keys.iter().cloned());
+        edge_sets.push(FilletEdgeSet {
+            edges: set.keys,
+            radius,
+        });
+    }
+    let options = FilletOptions {
+        edge_sets,
+        ..FilletOptions::default()
+    };
+    Ok(FilletShape {
+        picked,
+        radius,
+        options,
+    })
+}
+
+/// A radius that changes along one edge, with optional values between the ends (#695).
+fn variable_radius(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    set: &Value,
+) -> Result<FilletShape, DomainError> {
+    let subject = "fillet edgeSets[0]";
+    let picked = set_edges(doc, eval, set, subject, false)?;
+    if picked.keys.len() != 1 {
+        let expected = "exactly one edge for a radius that changes";
+        let subject = format!("{subject} with {} edges", picked.keys.len());
+        return Err(wire_err(subject, expected));
+    }
+    let mut points = vec![(0.0, positive_length(doc, set, "startRadius", subject)?)];
+    points.extend(middle_radii(doc, set)?);
+    points.push((1.0, positive_length(doc, set, "endRadius", subject)?));
+    let variable_points = points
+        .iter()
+        .map(|&(position, radius)| FilletVariablePoint { position, radius })
+        .collect();
+    let options = FilletOptions {
+        mode: FilletMode::Variable,
+        variable_points,
+        ..FilletOptions::default()
+    };
+    Ok(FilletShape {
+        picked,
+        radius: points[0].1,
+        options,
+    })
+}
+
+fn middle_radii(doc: &PartDocument, set: &Value) -> Result<Vec<(f64, DatumLength)>, DomainError> {
+    let mut before = 0.0;
+    let mut radii = Vec::new();
+    let points = set["radiusPoints"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    for (index, point) in points.iter().enumerate() {
+        let subject = format!("fillet radiusPoints[{index}]");
+        let t = point["t"].as_f64().unwrap_or(f64::NAN);
+        if !(t > before && t < 1.0) {
+            let expected = format!("a number between {before} and 1");
+            return Err(wire_err(format!("{subject} t {}", point["t"]), expected));
+        }
+        radii.push((t, positive_length(doc, point, "radius", &subject)?));
+        before = t;
+    }
+    Ok(radii)
+}

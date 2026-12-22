@@ -24,6 +24,7 @@ mod registry;
 mod replace_face;
 mod revolve;
 mod sculpt;
+mod selection;
 mod shell;
 mod spec;
 mod split;
@@ -69,6 +70,10 @@ mod work_point;
 
 #[cfg(test)]
 mod add_registry_tests;
+#[cfg(test)]
+mod args_fixture;
+#[cfg(test)]
+mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Fillet` (alias `"F"`, shortcut `"Shift+F"`).
 
+mod wire_add;
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -48,13 +51,6 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
-    FieldBlueprint::Choice {
-        id: "continuity",
-        label: "Continuity",
-        options: &["Tangent", "SmoothG2", "Inverted"],
-        default_selected: "Tangent",
-        radio: false,
-    },
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -73,9 +69,9 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         alias: "F",
         primary_word: "FILLETEDGE",
         aliases: &["FILLET"],
-        syntax: "FILLETEDGE (edges) <radius> [Tangent|SmoothG2|Inverted]",
+        syntax: "FILLETEDGE (edges) <radius>",
         prompt: "Select solid edges and enter fillet radius",
-        options: &["Tangent", "SmoothG2", "Inverted"],
+        options: &[],
         default_chord: Some("Shift+F"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,
@@ -89,27 +85,6 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
 };
-
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, edges) = resolve_body_and_edges(doc, eval, v)?;
-    let radius = json_datum_length(doc, v, "radius", 0.2)?;
-    let resolved = radius
-        .resolve(doc.parameters())
-        .map_err(|e| wire_err("fillet radius", e))?;
-    let mut def = PartFeatureDefinition::fillet_constant(body, edges, resolved)?;
-    if let PartFeatureDefinition::Fillet(f) = &mut def {
-        let mut recipe = f.recipe();
-        recipe.radius = radius;
-        let updated =
-            FilletDefinition::from_recipe(&recipe).map_err(|e| wire_err("fillet radius", e))?;
-        **f = updated;
-    }
-    Ok((json_name(v, "Fillet"), def))
-}
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
     let PartFeatureDefinition::Fillet(d) = def else {
