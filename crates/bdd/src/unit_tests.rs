@@ -118,6 +118,13 @@ fn effective_child_env_disables_auto_update_isolates_config_and_honors_overrides
         vec![
             ("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "1".into()),
             ("OBK_CONFIG_DIR".into(), "/tmp/obk-cfg".into()),
+            (
+                "OBK_ADDINS_DIR".into(),
+                Path::new("/tmp/obk-cfg")
+                    .join("addins")
+                    .to_string_lossy()
+                    .into_owned()
+            ),
         ]
     );
     let overridden = effective_child_env(
@@ -125,6 +132,7 @@ fn effective_child_env_disables_auto_update_isolates_config_and_honors_overrides
         &[
             ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "0"),
             ("OBK_CONFIG_DIR", "/custom/cfg"),
+            ("OBK_ADDINS_DIR", "/custom/addins"),
         ],
     );
     assert_eq!(
@@ -132,6 +140,7 @@ fn effective_child_env_disables_auto_update_isolates_config_and_honors_overrides
         vec![
             ("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "0".into()),
             ("OBK_CONFIG_DIR".into(), "/custom/cfg".into()),
+            ("OBK_ADDINS_DIR".into(), "/custom/addins".into()),
         ]
     );
 }
