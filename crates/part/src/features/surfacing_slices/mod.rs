@@ -12,6 +12,7 @@ mod edits_modify;
 mod edits_modify_tests;
 mod edits_stitch;
 mod freeform_mesh;
+mod freeform_panels;
 mod modify;
 mod primary;
 
@@ -46,6 +47,13 @@ use crate::{
     },
 };
 use oblikovati_api::types::ButtonStyle;
+
+/// The API request of a surfacing panel; `None` for a tool that has none yet.
+pub(super) fn panel_request(
+    kind: PartFeatureKind,
+) -> Option<crate::features::panel_input::PanelRequestFn> {
+    freeform_panels::panel_request(kind)
+}
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.
 pub(super) struct SurfacingSliceConfig {

@@ -6,7 +6,7 @@ use super::{
     panel_input::{PanelInput, PanelRequestFn},
     rectangular_pattern, replace_face, revolve, sculpt, shell,
     spec::InitialPanelValues,
-    spec_for, split, sweep, thicken_offset,
+    spec_for, split, surfacing_slices, sweep, thicken_offset,
     wire_helpers::wire_err,
     work_axis, work_plane, work_point,
 };
@@ -110,7 +110,8 @@ fn panel_request_fn(kind: PartFeatureKind) -> Option<PanelRequestFn> {
         _ => {
             return work_plane::panel_request(kind)
                 .or_else(|| work_axis::panel_request(kind))
-                .or_else(|| work_point::panel_request(kind));
+                .or_else(|| work_point::panel_request(kind))
+                .or_else(|| surfacing_slices::panel_request(kind));
         }
     })
 }
