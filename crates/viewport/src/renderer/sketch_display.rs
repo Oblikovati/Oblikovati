@@ -3,12 +3,10 @@
 
 use super::sketch_hover::SketchHoverOverlay;
 use super::sketch_structure::{self, SketchStructure};
-use crate::{
-    ViewportSketchOverlay, ViewportSketchOverlaySource, ViewportSketchPalette,
-    ViewportSketchRenderDecline,
-};
+use crate::ViewportSketchOverlaySource;
 use martensite_tkservice::graphic3d::Graphic3dStructureSource;
 use martensite_tkv3d::v3d::V3dViewer;
+use oblikovati_command_core::{SketchOverlayPalette, SketchRenderBatch, SketchRenderDecline};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -16,8 +14,8 @@ pub(super) struct SketchDisplayOverlay {
     pub(super) source: Option<Box<dyn ViewportSketchOverlaySource>>,
     pub(super) last_revision: Option<u64>,
     pub(super) last_deflection: f64,
-    pub(super) palette: ViewportSketchPalette,
-    pub(super) declines: Vec<ViewportSketchRenderDecline>,
+    pub(super) palette: SketchOverlayPalette,
+    pub(super) declines: Vec<SketchRenderDecline>,
     structures: Vec<SketchStructure>,
     text_structures: BTreeMap<(u64, u64), usize>,
     pub(super) replaced_text: Option<(u64, u64)>,
@@ -32,7 +30,7 @@ impl SketchDisplayOverlay {
         &self,
         revision: Option<u64>,
         deflection: f64,
-        palette: &ViewportSketchPalette,
+        palette: &SketchOverlayPalette,
     ) -> bool {
         if self.last_revision.is_none() && revision.is_none() {
             return true;
@@ -51,10 +49,10 @@ impl SketchDisplayOverlay {
 
     pub(super) fn build_from_overlay(
         viewer: &V3dViewer,
-        overlay: ViewportSketchOverlay,
+        overlay: SketchRenderBatch,
         revision: Option<u64>,
         deflection: f64,
-        palette: &ViewportSketchPalette,
+        palette: &SketchOverlayPalette,
         replaced_text: Option<(u64, u64)>,
     ) -> Self {
         let mut result = Self {
@@ -79,7 +77,7 @@ impl SketchDisplayOverlay {
                 }
                 Err(cause) => {
                     if let Some((sketch, entity)) = item.entity_key {
-                        result.declines.push(ViewportSketchRenderDecline {
+                        result.declines.push(SketchRenderDecline {
                             sketch,
                             entity,
                             cause,
@@ -150,7 +148,7 @@ impl super::RenderView {
                 let display = item.sample_display(deflection, &self.sketch_palette)?;
                 (display, hover)
             }
-            None => (ViewportSketchOverlay::default(), Vec::new()),
+            None => (SketchRenderBatch::default(), Vec::new()),
         };
         let hover = SketchHoverOverlay::build(&self.viewer, &hover_primitives)?;
         let mut replacement = SketchDisplayOverlay::build_from_overlay(
@@ -195,7 +193,7 @@ impl super::RenderView {
         Ok(true)
     }
 
-    pub(crate) fn sketch_declines(&self) -> &[ViewportSketchRenderDecline] {
+    pub(crate) fn sketch_declines(&self) -> &[SketchRenderDecline] {
         &self.sketches.declines
     }
 }

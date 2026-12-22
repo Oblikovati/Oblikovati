@@ -5,12 +5,12 @@ use super::{
     RenderView, sketch_display::SketchDisplayOverlay, sketch_hover::SketchHoverOverlay,
     sketch_preview::SketchPreviewOverlay,
 };
-use crate::{ViewportSketchOverlay, ViewportSketchPalette};
+use oblikovati_command_core::{SketchOverlayPalette, SketchRenderBatch};
 
 impl RenderView {
     pub(crate) fn set_sketch_palette(
         &mut self,
-        palette: &ViewportSketchPalette,
+        palette: &SketchOverlayPalette,
     ) -> Result<bool, String> {
         if self.sketch_palette == *palette {
             return Ok(false);
@@ -22,7 +22,7 @@ impl RenderView {
                 let display = source.sample_display(deflection, palette)?;
                 (display, hover)
             }
-            None => (ViewportSketchOverlay::default(), Vec::new()),
+            None => (SketchRenderBatch::default(), Vec::new()),
         };
         let mut next_sketches = SketchDisplayOverlay::build_from_overlay(
             &self.viewer,

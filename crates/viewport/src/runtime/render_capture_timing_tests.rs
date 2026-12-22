@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Split native sketch redraw and readback timings for the frame-budget investigation (#4031).
 use super::*;
-use crate::{
-    ViewportLineStyle, ViewportPlaneFrame, ViewportSketchOverlay, ViewportSketchOverlaySource,
-    ViewportSketchPalette, ViewportSketchPrimitive, ViewportSketchRenderItem,
+use crate::ViewportSketchOverlaySource;
+use oblikovati_command_core::{
+    SketchLineStyle, SketchOverlayPalette, SketchRenderBatch, SketchRenderItem, SketchRenderPlane,
+    SketchRenderPrimitive,
 };
 use std::time::{Duration, Instant};
 
@@ -17,26 +18,26 @@ impl ViewportSketchOverlaySource for BenchOverlaySource {
     fn sample_display(
         &self,
         _deflection: f64,
-        palette: &ViewportSketchPalette,
-    ) -> Result<ViewportSketchOverlay, String> {
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
         let items = (0..200_u64)
             .map(|index| {
                 let x = index as f64 * 0.04 - 4.;
-                ViewportSketchRenderItem {
+                SketchRenderItem {
                     entity_key: Some((1, index + 1001)),
                     is_text: false,
-                    primitive: ViewportSketchPrimitive::Paths2D {
-                        plane: ViewportPlaneFrame::xy(),
+                    primitive: SketchRenderPrimitive::Paths2D {
+                        plane: SketchRenderPlane::XY,
                         paths: vec![vec![[x, -2.], [x, 2.]]],
-                        color: palette.geometry().clone(),
-                        line_style: ViewportLineStyle::Solid,
+                        color: palette.geometry.clone(),
+                        line_style: SketchLineStyle::Solid,
                         width: 1.0,
                         transient: false,
                     },
                 }
             })
             .collect();
-        Ok(ViewportSketchOverlay {
+        Ok(SketchRenderBatch {
             items,
             declines: Vec::new(),
         })
@@ -45,8 +46,8 @@ impl ViewportSketchOverlaySource for BenchOverlaySource {
     fn sample_hover(
         &self,
         _deflection: f64,
-        _palette: &ViewportSketchPalette,
-    ) -> Result<Vec<ViewportSketchPrimitive>, String> {
+        _palette: &SketchOverlayPalette,
+    ) -> Result<Vec<SketchRenderPrimitive>, String> {
         Ok(Vec::new())
     }
 }

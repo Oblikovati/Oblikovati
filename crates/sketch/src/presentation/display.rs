@@ -13,8 +13,8 @@ use super::entity_style::{
 use super::spline_handles::append_spline_handles;
 use super::spline_polygon::append_spline_polygons;
 use super::types::{
-    SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderItem,
-    SketchRenderPrimitive, ViewportSketchDecline, ViewportSketchDisplay, ViewportSketchFeedback,
+    SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderDecline,
+    SketchRenderItem, SketchRenderPrimitive, ViewportSketchDisplay, ViewportSketchFeedback,
     ViewportSketchHover, ViewportSketchSelection,
 };
 use crate::document_sketch::DocumentSketchId;
@@ -67,7 +67,7 @@ pub fn sample_hover_primitives(
             .map(|item| vec![item]),
         ViewportSketchFeedback::Point { position, .. } => {
             Ok(vec![SketchRenderPrimitive::Point2D {
-                plane: sketch.plane,
+                plane: sketch.plane.into(),
                 position: *position,
                 style: SketchPointStyle::Dot,
                 color: palette.candidate.clone(),
@@ -287,7 +287,7 @@ fn build_entity_primitive(
                 }
             } else {
                 SketchRenderPrimitive::Point2D {
-                    plane: sketch.plane,
+                    plane: sketch.plane.into(),
                     position: *point,
                     style,
                     color: color.clone(),
@@ -306,7 +306,7 @@ fn build_entity_primitive(
                 }
             } else {
                 SketchRenderPrimitive::Paths2D {
-                    plane: sketch.plane,
+                    plane: sketch.plane.into(),
                     paths: vec![points.clone()],
                     color: color.clone(),
                     line_style,
@@ -330,7 +330,7 @@ fn build_entity_primitive(
                 }
             } else {
                 SketchRenderPrimitive::Paths2D {
-                    plane: sketch.plane,
+                    plane: sketch.plane.into(),
                     paths: edges.clone(),
                     color: color.clone(),
                     line_style,
@@ -440,10 +440,10 @@ pub(super) fn display_decline(
     sketch: &ViewportSketchDisplay,
     entity: SketchEntityId,
     cause: String,
-) -> ViewportSketchDecline {
-    ViewportSketchDecline {
-        sketch: sketch.sketch,
-        entity,
+) -> SketchRenderDecline {
+    SketchRenderDecline {
+        sketch: sketch.sketch.0,
+        entity: entity.0,
         cause,
     }
 }

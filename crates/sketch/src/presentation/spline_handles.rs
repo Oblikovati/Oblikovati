@@ -52,7 +52,7 @@ fn append_fit_points(
             entity_key: None,
             is_text: false,
             primitive: SketchRenderPrimitive::Point2D {
-                plane: sketch.plane,
+                plane: sketch.plane.into(),
                 position: point.position,
                 style: SketchPointStyle::Dot,
                 color: color.clone(),
@@ -164,7 +164,7 @@ fn push_handle_graphics(
         entity_key: None,
         is_text: false,
         primitive: SketchRenderPrimitive::Paths2D {
-            plane: sketch.plane,
+            plane: sketch.plane.into(),
             paths: vec![vec![opp, end]],
             color: color.clone(),
             line_style: SketchLineStyle::Dash,
@@ -177,7 +177,7 @@ fn push_handle_graphics(
             entity_key: None,
             is_text: false,
             primitive: SketchRenderPrimitive::Point2D {
-                plane: sketch.plane,
+                plane: sketch.plane.into(),
                 position: marker,
                 style: SketchPointStyle::Dot,
                 color: color.clone(),
@@ -197,7 +197,7 @@ fn push_handle_graphics(
             entity_key: None,
             is_text: false,
             primitive: SketchRenderPrimitive::Paths2D {
-                plane: sketch.plane,
+                plane: sketch.plane.into(),
                 paths: vec![circle],
                 color: color.clone(),
                 line_style: SketchLineStyle::Solid,

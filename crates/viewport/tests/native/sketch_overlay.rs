@@ -3,11 +3,11 @@
 
 use super::*;
 use oblikovati_api::types::Rgba;
-use oblikovati_viewport::{
-    ViewportLineStyle, ViewportPlaneFrame, ViewportPointStyle, ViewportSketchOverlay,
-    ViewportSketchOverlaySource, ViewportSketchPalette, ViewportSketchPreviewSource,
-    ViewportSketchPrimitive, ViewportSketchRenderDecline, ViewportSketchRenderItem,
+use oblikovati_command_core::{
+    SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
+    SketchRenderDecline, SketchRenderItem, SketchRenderPlane, SketchRenderPrimitive,
 };
+use oblikovati_viewport::{ViewportSketchOverlaySource, ViewportSketchPreviewSource};
 
 struct FixedOverlaySource {
     revision: u64,
@@ -22,52 +22,52 @@ impl ViewportSketchOverlaySource for FixedOverlaySource {
     fn sample_display(
         &self,
         _deflection: f64,
-        palette: &ViewportSketchPalette,
-    ) -> Result<ViewportSketchOverlay, String> {
-        let mut items = vec![ViewportSketchRenderItem {
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let mut items = vec![SketchRenderItem {
             entity_key: Some((1, 10)),
             is_text: true,
-            primitive: ViewportSketchPrimitive::Paths2D {
-                plane: ViewportPlaneFrame::xy(),
+            primitive: SketchRenderPrimitive::Paths2D {
+                plane: SketchRenderPlane::XY,
                 paths: vec![vec![[-4.0, 0.0], [4.0, 0.0]]],
-                color: palette.geometry().clone(),
-                line_style: ViewportLineStyle::Solid,
+                color: palette.geometry.clone(),
+                line_style: SketchLineStyle::Solid,
                 width: 2.0,
                 transient: false,
             },
         }];
         let mut declines = Vec::new();
         if self.with_decline {
-            items.push(ViewportSketchRenderItem {
+            items.push(SketchRenderItem {
                 entity_key: Some((1, 11)),
                 is_text: false,
-                primitive: ViewportSketchPrimitive::Point2D {
-                    plane: ViewportPlaneFrame::xy(),
+                primitive: SketchRenderPrimitive::Point2D {
+                    plane: SketchRenderPlane::XY,
                     position: [f64::MAX, 0.0],
-                    style: ViewportPointStyle::Dot,
-                    color: palette.geometry().clone(),
+                    style: SketchPointStyle::Dot,
+                    color: palette.geometry.clone(),
                     transient: false,
                 },
             });
-            declines.push(ViewportSketchRenderDecline {
+            declines.push(SketchRenderDecline {
                 sketch: 1,
                 entity: 12,
                 cause: "explicit sampler decline".into(),
             });
         }
-        Ok(ViewportSketchOverlay { items, declines })
+        Ok(SketchRenderBatch { items, declines })
     }
 
     fn sample_hover(
         &self,
         _deflection: f64,
-        palette: &ViewportSketchPalette,
-    ) -> Result<Vec<ViewportSketchPrimitive>, String> {
-        Ok(vec![ViewportSketchPrimitive::Point2D {
-            plane: ViewportPlaneFrame::xy(),
+        palette: &SketchOverlayPalette,
+    ) -> Result<Vec<SketchRenderPrimitive>, String> {
+        Ok(vec![SketchRenderPrimitive::Point2D {
+            plane: SketchRenderPlane::XY,
             position: [0.0, 2.0],
-            style: ViewportPointStyle::Cross,
-            color: palette.candidate().clone(),
+            style: SketchPointStyle::Cross,
+            color: palette.candidate.clone(),
             transient: true,
         }])
     }
@@ -87,12 +87,12 @@ impl ViewportSketchPreviewSource for FixedPreviewSource {
         &self,
         _deflection: f64,
         color: &Rgba,
-    ) -> Result<Vec<ViewportSketchPrimitive>, String> {
-        Ok(vec![ViewportSketchPrimitive::Paths2D {
-            plane: ViewportPlaneFrame::xy(),
+    ) -> Result<Vec<SketchRenderPrimitive>, String> {
+        Ok(vec![SketchRenderPrimitive::Paths2D {
+            plane: SketchRenderPlane::XY,
             paths: vec![vec![[0.0, -3.0], [0.0, 3.0]]],
             color: color.clone(),
-            line_style: ViewportLineStyle::Dash,
+            line_style: SketchLineStyle::Dash,
             width: 1.0,
             transient: true,
         }])
@@ -133,7 +133,7 @@ fn pure_sketch_overlay_and_preview_sources_render_replace_text_and_record_declin
         .unwrap()
     );
     let _frame = complete_surface_frame(&mut view);
-    let custom_palette = ViewportSketchPalette::from_tokens(|_| Rgba {
+    let custom_palette = SketchOverlayPalette::from_tokens(|_| Rgba {
         r: 0.9,
         g: 0.2,
         b: 0.1,

@@ -15,6 +15,8 @@ mod panel;
 mod panel_tests;
 mod repl;
 mod router;
+mod sketch_palette;
+mod sketch_render;
 mod sketch_selection;
 #[cfg(test)]
 mod sketch_selection_tests;
@@ -61,6 +63,11 @@ pub use router::{
     BindableOperation, BindingError, BindingScope, KeyInputEvent, KeyModifiers, KeyboardRouter,
     RouteDecision, RouterContext, ShortcutChord, TriggerMode, is_dimension_input_key,
     is_modifier_key, is_printable_key,
+};
+pub use sketch_render::{
+    SketchLineStyle, SketchOverlayPalette, SketchOverlaySampler, SketchPointStyle,
+    SketchRenderBatch, SketchRenderDecline, SketchRenderItem, SketchRenderPlane,
+    SketchRenderPrimitive, WrappedCylinderFrame,
 };
 pub use sketch_selection::ViewportSketchSelection;
 pub use slice::{

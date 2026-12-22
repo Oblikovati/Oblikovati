@@ -4,6 +4,7 @@
 
 ### Added
 
+- The live window draws 2D sketches, wrapped sketches, sketch blocks and 3D sketches as lines over the solids. Zoom All includes them, and the status line names each item that it cannot draw (#4308).
 - `documents.import` adds a STEP or STL file to the active part as an `ImportedModel` feature. Other formats are refused, and a failed import leaves the part as it was (#4308).
 - Loaded C ABI add-ins in the window that `--automation-listen` opens. The add-ins call the live `WorkspaceHost`, thus they can use `brep.stitch`, `brep.splitFaces`, `interaction.beginPick`, and `view.setClippingPlanes`. A `viewport.picked` event goes to the add-ins when an add-in started the pick. The normal launch does not change (#4378).
 
@@ -327,6 +328,8 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- `sketch.addEntity` obeys `construction`, `centerline`, `ccw`, and `pointExprs` for lines, circles, and arcs, and refuses a point without two coordinates. `sketch.entities` lists all entities with `index`, `construction`, `reference`, `moveableStatus`, `fitMethod`, and a reference key that `sketch.resolveReference` accepts. A control spline has the kind `controlPointSpline` (#4308).
+- One rule finds a sketch from `sketchIndex`: the saved ID, or else the zero-based position. An unknown index is an error and no longer selects the last sketch (#4308).
 - Reduced the time to import a dense STL. A box with 50,700 triangles blocked the new host for 14.5 s in a debug build, and now takes 2.8 s. The time increases linearly with the number of triangles (#4410).
 - The workflows download the private `Oblikovati/Corliss` dependency with a read-only deploy key (`CORLISS_DEPLOY_KEY`). Pull requests from forks get no secrets, so their builds cannot download it. (#4408)
 - `nonParametricBaseFeature` with `outputType` "surface" makes a surface body from a closed solid definition. Before, it made a solid body.

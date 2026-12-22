@@ -2,7 +2,9 @@
 //! Pure transient sketch preview tessellation (#4308).
 
 use super::entity_style::{api_color, curve_role_line_style, sketch_text_color};
-use super::types::{SketchPointStyle, SketchRenderPrimitive, ViewportSketchPreview};
+use super::types::{
+    SketchPointStyle, SketchRenderPlane, SketchRenderPrimitive, ViewportSketchPreview,
+};
 use crate::kernel::planar_curve::sketch::{
     PlacementPreviewMember, SketchDisplayPrimitive, SketchSamplingOptionsV1,
     sample_placement_preview_with_policy, sample_sketch_preview_members, sample_sketch_text,
@@ -53,12 +55,12 @@ pub fn sample_preview_primitives(
     };
     Ok(sampled
         .iter()
-        .map(|member| build_member(source.plane(), member, color))
+        .map(|member| build_member(source.plane().into(), member, color))
         .collect())
 }
 
 fn build_member(
-    plane: SketchPlane,
+    plane: SketchRenderPlane,
     member: &PlacementPreviewMember,
     color: &Rgba,
 ) -> SketchRenderPrimitive {
@@ -108,7 +110,7 @@ fn text_preview(
     let line_style = curve_role_line_style(false, false);
     let override_color = sketch_text_color(style)?.map(api_color);
     Ok(vec![SketchRenderPrimitive::Paths2D {
-        plane,
+        plane: plane.into(),
         paths: edges,
         color: override_color.unwrap_or_else(|| color.clone()),
         line_style,

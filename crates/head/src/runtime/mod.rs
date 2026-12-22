@@ -43,6 +43,7 @@ mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
 mod sketch_move_modals;
+mod sketch_overlay;
 mod sketch_panel_commit;
 mod sketch_panel_commit_adv;
 mod sketch_panel_commit_ops;
@@ -112,6 +113,7 @@ struct RuntimeFrameState {
     sketch_move_approved_geom: bool,
     pick: viewport_pick::ViewportPickState,
     navigation: navigation::ViewNavigation,
+    sketches: sketch_overlay::SketchOverlayState,
     projection: document_projection::DocumentProjection,
     /// Number of wire calls; each call can change the document.
     wire_calls: u64,

@@ -14,6 +14,7 @@ mod mass;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
+mod sketch_overlay;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;

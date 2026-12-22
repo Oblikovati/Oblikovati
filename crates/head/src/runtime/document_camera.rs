@@ -42,6 +42,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn reset_empty_display_scene(&mut self) {
         self.current_scene = scene_upload::empty_viewport_scene();
+        self.frame.sketches.show(None);
         self.frame.browser_rows.clear();
         self.frame.window_title = "Oblikovati".into();
         self.frame.scene_dirty = true;
@@ -51,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
         let sectioned = self.clip_scene_for_active_section(base_scene);
         self.current_scene = self.clip_scene_for_live_planes(sectioned);
+        self.frame.sketches.show(snapshot.sketches.clone());
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.frame.scene_dirty = true;

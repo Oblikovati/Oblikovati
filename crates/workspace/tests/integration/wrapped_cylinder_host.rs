@@ -43,7 +43,7 @@ fn body_volume_cm3(host: &dyn Caller) -> f64 {
 
 /// Build a cylinder of radius 100 mm (10 cm) and height 200 mm (20 cm), returning
 /// `(lateral_cylindrical_face_hex, planar_cap_face_hex, base_volume_cm3)`.
-fn create_cylinder_part(host: &dyn Caller) -> (String, String, f64) {
+pub(crate) fn create_cylinder_part(host: &dyn Caller) -> (String, String, f64) {
     call_ok(
         host,
         METHOD_DOCUMENTS_CREATE,

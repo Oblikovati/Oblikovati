@@ -64,7 +64,7 @@ fn append_control_polygon(
             entity_key: None,
             is_text: false,
             primitive: SketchRenderPrimitive::Paths2D {
-                plane: sketch.plane,
+                plane: sketch.plane.into(),
                 paths: vec![vec![a.position, b.position]],
                 color: color.clone(),
                 line_style: SketchLineStyle::Dot,
@@ -96,7 +96,7 @@ fn append_control_vertices(
             entity_key: None,
             is_text: false,
             primitive: SketchRenderPrimitive::Point2D {
-                plane: sketch.plane,
+                plane: sketch.plane.into(),
                 position: point.position,
                 style: SketchPointStyle::Dot,
                 color: color.clone(),

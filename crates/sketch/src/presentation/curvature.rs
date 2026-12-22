@@ -2,8 +2,8 @@
 //! Disposable stroke geometry for the sketch curvature inspection comb (#4308).
 
 use super::types::{
-    SketchLineStyle, SketchRenderBatch, SketchRenderItem, SketchRenderPrimitive,
-    ViewportSketchCurvature, ViewportSketchDecline, ViewportSketchDisplay,
+    SketchLineStyle, SketchRenderBatch, SketchRenderDecline, SketchRenderItem,
+    SketchRenderPrimitive, ViewportSketchCurvature, ViewportSketchDisplay,
 };
 use crate::kernel::planar_curve::{
     PlanarCurvatureStation, sample_planar_curvature, sketch::resolve_sketch_curve,
@@ -23,9 +23,9 @@ pub(super) fn append_curvature(
                 primitive,
             }),
             Ok(None) => (),
-            Err(cause) => batch.declines.push(ViewportSketchDecline {
-                sketch: sketch.sketch,
-                entity: request.entity,
+            Err(cause) => batch.declines.push(SketchRenderDecline {
+                sketch: sketch.sketch.0,
+                entity: request.entity.0,
                 cause,
             }),
         }
@@ -46,7 +46,7 @@ fn build_comb(
         return Ok(None);
     }
     Ok(Some(SketchRenderPrimitive::Paths2D {
-        plane: sketch.plane,
+        plane: sketch.plane.into(),
         paths,
         color: color.clone(),
         line_style: SketchLineStyle::Solid,

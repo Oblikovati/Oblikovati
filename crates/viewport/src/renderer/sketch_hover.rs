@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Transient hover overlay rendering pure `ViewportSketchPrimitive` batches (#4308).
+//! Transient hover overlay rendering pure `SketchRenderPrimitive` batches (#4308).
 
 use super::{
     RenderView,
     sketch_structure::{self, SketchStructure},
 };
-use crate::ViewportSketchPrimitive;
 use martensite_tkservice::graphic3d::Graphic3dStructureSource;
 use martensite_tkv3d::v3d::V3dViewer;
+use oblikovati_command_core::SketchRenderPrimitive;
 
 #[derive(Default)]
 pub(super) struct SketchHoverOverlay {
@@ -17,7 +17,7 @@ pub(super) struct SketchHoverOverlay {
 impl SketchHoverOverlay {
     pub(super) fn build(
         viewer: &V3dViewer,
-        primitives: &[ViewportSketchPrimitive],
+        primitives: &[SketchRenderPrimitive],
     ) -> Result<Self, String> {
         let structures = primitives
             .iter()

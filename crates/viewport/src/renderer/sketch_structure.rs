@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::sketch_marker::SketchPointGlyph;
 use super::sketch_vertices;
-use crate::{ViewportLineStyle, ViewportPlaneFrame, ViewportPointStyle, ViewportSketchPrimitive};
+use crate::ViewportPlaneFrame;
 use martensite_tkernel::{
     quantity::{Color, ColorRgba, ColorSpace},
     standard::Handle,
 };
 use martensite_tkservice::{aspect::AspectTypeOfLine, graphic3d::*};
 use martensite_tkv3d::v3d::V3dViewer;
+use oblikovati_command_core::{
+    SketchLineStyle, SketchPointStyle, SketchRenderPlane, SketchRenderPrimitive,
+};
 
 pub(super) struct SketchStructure(pub(super) Handle<Graphic3dStructure>);
 impl Drop for SketchStructure {
@@ -18,23 +21,30 @@ impl Drop for SketchStructure {
 
 pub(super) fn build_primitive(
     viewer: &V3dViewer,
-    primitive: &ViewportSketchPrimitive,
+    primitive: &SketchRenderPrimitive,
 ) -> Result<SketchStructure, String> {
     match primitive {
-        ViewportSketchPrimitive::Point2D {
+        SketchRenderPrimitive::Point2D {
             plane,
             position,
             style,
             color,
             transient,
-        } => point(viewer, *plane, *position, glyph(*style), color, *transient),
-        ViewportSketchPrimitive::Point3D {
+        } => point(
+            viewer,
+            plane_frame(plane)?,
+            *position,
+            glyph(*style),
+            color,
+            *transient,
+        ),
+        SketchRenderPrimitive::Point3D {
             position,
             style,
             color,
             transient,
         } => point_3d(viewer, *position, glyph(*style), color, *transient),
-        ViewportSketchPrimitive::Paths2D {
+        SketchRenderPrimitive::Paths2D {
             plane,
             paths,
             color,
@@ -43,14 +53,14 @@ pub(super) fn build_primitive(
             transient,
         } => curve_paths_styled(
             viewer,
-            *plane,
+            plane_frame(plane)?,
             paths,
             color,
             line_kind(*line_style),
             *width,
             *transient,
         ),
-        ViewportSketchPrimitive::Paths3D {
+        SketchRenderPrimitive::Paths3D {
             paths,
             color,
             line_style,
@@ -67,19 +77,23 @@ pub(super) fn build_primitive(
     }
 }
 
-fn glyph(style: ViewportPointStyle) -> SketchPointGlyph {
+fn plane_frame(plane: &SketchRenderPlane) -> Result<ViewportPlaneFrame, String> {
+    ViewportPlaneFrame::new(plane.origin, plane.x_axis, plane.y_axis)
+}
+
+fn glyph(style: SketchPointStyle) -> SketchPointGlyph {
     match style {
-        ViewportPointStyle::Dot => SketchPointGlyph::Dot,
-        ViewportPointStyle::Cross => SketchPointGlyph::Cross,
+        SketchPointStyle::Dot => SketchPointGlyph::Dot,
+        SketchPointStyle::Cross => SketchPointGlyph::Cross,
     }
 }
 
-fn line_kind(style: ViewportLineStyle) -> AspectTypeOfLine {
+fn line_kind(style: SketchLineStyle) -> AspectTypeOfLine {
     match style {
-        ViewportLineStyle::Solid => AspectTypeOfLine::Solid,
-        ViewportLineStyle::Dash => AspectTypeOfLine::Dash,
-        ViewportLineStyle::Dot => AspectTypeOfLine::Dot,
-        ViewportLineStyle::DotDash => AspectTypeOfLine::Dotdash,
+        SketchLineStyle::Solid => AspectTypeOfLine::Solid,
+        SketchLineStyle::Dash => AspectTypeOfLine::Dash,
+        SketchLineStyle::Dot => AspectTypeOfLine::Dot,
+        SketchLineStyle::DotDash => AspectTypeOfLine::Dotdash,
     }
 }
 

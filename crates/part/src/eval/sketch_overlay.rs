@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Sketch strokes for a viewport, with frames from the current replay (#4308).
+
+use super::{EvaluatedPart, default_part_policy};
+use crate::{
+    document::PartDocument, eval_source::PartEvalSnapshot,
+    feature::work_geometry::WorkGeometryEvaluation,
+    kernel::inspect_named_cylinder_face_with_policy,
+};
+use oblikovati_command_core::{SketchOverlaySampler, WrappedCylinderFrame};
+use oblikovati_sketch::{DocumentSketchId, SketchPlane, SketchPoint2D};
+use std::sync::Arc;
+
+type SketchFrame = (
+    SketchPlane,
+    Vec<SketchPoint2D>,
+    Option<WrappedCylinderFrame>,
+);
+
+impl EvaluatedPart {
+    /// Capture the visible sketches of `part`. `file_name` is the value of the file-name text field.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn strokes(evaluated: &oblikovati_part::EvaluatedPart, part: &oblikovati_part::PartDocument) {
+    ///     let _ = evaluated.sketch_overlay_sampler(part, "Bracket.opd");
+    /// }
+    /// ```
+    pub fn sketch_overlay_sampler(
+        &self,
+        part: &PartDocument,
+        file_name: &str,
+    ) -> Arc<dyn SketchOverlaySampler> {
+        let snapshot = part.to_eval_snapshot();
+        let datums = self.evaluation().datum_evaluation();
+        snapshot
+            .sketches
+            .overlay_sampler(&snapshot.parameters, file_name, |sketch| {
+                self.sketch_frame(&snapshot, &datums, sketch.id())
+            })
+    }
+
+    fn sketch_frame(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        datums: &WorkGeometryEvaluation,
+        id: DocumentSketchId,
+    ) -> Result<SketchFrame, String> {
+        let sketch = snapshot.sketches.get(id).map_err(|e| e.to_string())?;
+        if sketch.is_wrapped_cylinder() {
+            let cylinder = self.wrapped_frame(snapshot, id)?;
+            return Ok((SketchPlane::xy(), Vec::new(), Some(cylinder)));
+        }
+        let plane = snapshot
+            .resolve_sketch_plane_with_replay_datums(id, datums)
+            .map_err(|e| e.to_string())?;
+        // A lost projection must not hide the rest of the sketch; the solve reports it.
+        let points = snapshot
+            .resolve_sketch_projected_points_with_datums(id, datums)
+            .unwrap_or_default();
+        Ok((plane, points, None))
+    }
+
+    fn wrapped_frame(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        id: DocumentSketchId,
+    ) -> Result<WrappedCylinderFrame, String> {
+        let sketch = snapshot.sketches.get(id).map_err(|e| e.to_string())?;
+        let missing = || format!("sketch {}: expected a cylindrical support face", id.0);
+        let wrapped = sketch.wrapped_cylinder().ok_or_else(missing)?;
+        let key = wrapped.face().key();
+        let body = self
+            .find_solid_owning_face(key)
+            .map_err(|e| e.to_string())?;
+        let (scope, guid, policy) = (self.scope(), self.document_guid(), default_part_policy());
+        let angle = wrapped.seam_angle();
+        let info = inspect_named_cylinder_face_with_policy(body, scope, guid, key, angle, policy)?;
+        let info = info.ok_or_else(missing)?;
+        Ok(WrappedCylinderFrame {
+            origin: info.origin,
+            axis: info.axis,
+            radial: info.radial,
+            radius: info.radius,
+            seam_angle: info.seam_angle,
+            v_bounds: info.v_bounds,
+            outward_normal_forward: info.outward_normal_forward,
+        })
+    }
+}

@@ -194,6 +194,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let area = area.unwrap_or([0, 0, extent[0], extent[1]]);
         let triangles = self.current_scene.triangles.iter();
         let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
+        let points = points.chain(self.frame.sketches.model_points());
         let camera = self.workspace.camera();
         if let Some(next) = camera_math::framed(camera, points, area, extent, FIT_FILL) {
             self.show_view(next);

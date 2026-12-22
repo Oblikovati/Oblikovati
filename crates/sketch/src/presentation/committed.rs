@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The committed 2D and 3D sketches of one document state, ready for a viewport (#4308).
+
+use super::display::sample_display_batch;
+use super::spatial::SpatialStrokes;
+use super::types::{
+    SketchOverlayPalette, SketchRenderBatch, SketchRenderDecline, ViewportSketchBlock,
+    ViewportSketchDisplay, ViewportSketchSelection, WrappedCylinderFrame,
+};
+use crate::document_sketch::{DocumentSketchId, DocumentSketches, PlacedSketch};
+use crate::sketch::{SketchPlane, SketchPoint2D};
+use oblikovati_api::types::Rgba;
+use oblikovati_command_core::SketchOverlaySampler;
+use oblikovati_parameters::ParameterSheet;
+use std::sync::Arc;
+
+/// The frame of a sketch, its projected points, and the cylinder of a wrapped sketch.
+type ResolvedFrame = (
+    SketchPlane,
+    Vec<SketchPoint2D>,
+    Option<WrappedCylinderFrame>,
+);
+
+/// A copy of the geometry, so that a zoom change needs no document access.
+#[derive(Debug, Default)]
+struct CommittedSketches {
+    planar: Vec<ViewportSketchDisplay>,
+    spatial: Vec<SpatialStrokes>,
+    declines: Vec<SketchRenderDecline>,
+}
+
+impl SketchOverlaySampler for CommittedSketches {
+    fn sample(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let selection = ViewportSketchSelection::default();
+        let mut batch = sample_display_batch(&self.planar, deflection, palette, &selection)?;
+        for sketch in &self.spatial {
+            sketch.append(deflection, palette, &mut batch);
+        }
+        batch.declines.extend(self.declines.iter().cloned());
+        Ok(batch)
+    }
+}
+
+impl DocumentSketches {
+    /// Capture each visible sketch.
+    ///
+    /// `resolve` gives the frame of a planar sketch. A sketch without a frame is a decline of the
+    /// sampled batch, and the other sketches stay visible.
+    pub fn overlay_sampler(
+        &self,
+        parameters: &ParameterSheet,
+        file_name: &str,
+        resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
+    ) -> Arc<dyn SketchOverlaySampler> {
+        let mut result = CommittedSketches::default();
+        for sketch in self.sketches().iter().filter(|sketch| sketch.visible()) {
+            match resolve(sketch) {
+                Ok(frame) => {
+                    let blocks = self.overlay_blocks(sketch, parameters, file_name, &mut result);
+                    let display = planar_display(sketch, frame, parameters, file_name, blocks);
+                    result.planar.push(display);
+                }
+                Err(cause) => result.declines.push(whole_sketch(sketch.id(), cause)),
+            }
+        }
+        let spatial = self.spatial_sketches().iter();
+        result.spatial = spatial
+            .filter(|sketch| sketch.visible())
+            .map(SpatialStrokes::capture)
+            .collect();
+        Arc::new(result)
+    }
+
+    fn overlay_blocks(
+        &self,
+        sketch: &PlacedSketch,
+        parameters: &ParameterSheet,
+        file_name: &str,
+        result: &mut CommittedSketches,
+    ) -> Vec<ViewportSketchBlock> {
+        let mut blocks = Vec::new();
+        for instance in sketch.block_instances() {
+            let mut definitions = self.block_definitions().iter();
+            let Some(definition) = definitions.find(|item| item.name() == instance.definition())
+            else {
+                let (id, name) = (instance.id().0, instance.definition());
+                let cause = format!("block instance {id}: missing definition {name:?}");
+                result.declines.push(whole_sketch(sketch.id(), cause));
+                continue;
+            };
+            let source = definition.geometry();
+            let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
+            blocks.push(ViewportSketchBlock {
+                instance: instance.clone(),
+                geometry,
+                text_declines,
+                definition_color: definition.color().cloned(),
+                definition_line_type: definition.line_type().map(str::to_owned),
+                definition_line_weight: definition.line_weight(),
+            });
+        }
+        blocks
+    }
+}
+
+fn planar_display(
+    sketch: &PlacedSketch,
+    (plane, projected, wrapped_cylinder): ResolvedFrame,
+    parameters: &ParameterSheet,
+    file_name: &str,
+    blocks: Vec<ViewportSketchBlock>,
+) -> ViewportSketchDisplay {
+    let source = sketch.geometry();
+    let (geometry, text_declines) = source.text_display_geometry(parameters, file_name);
+    // The states select colours only. A sketch that cannot be solved shows its error elsewhere and
+    // keeps the plain geometry colour here.
+    let entity_states = source
+        .entity_constraint_states(parameters, &projected, Default::default())
+        .unwrap_or_default();
+    ViewportSketchDisplay {
+        working_scale: parameters.units().working_scale(),
+        sketch: sketch.id(),
+        plane,
+        geometry,
+        text_declines,
+        blocks,
+        line_color: sketch.line_style().color.map(opaque_color),
+        curvature: Vec::new(),
+        entity_states,
+        wrapped_cylinder,
+    }
+}
+
+fn whole_sketch(id: DocumentSketchId, cause: String) -> SketchRenderDecline {
+    SketchRenderDecline {
+        sketch: id.0,
+        entity: 0,
+        cause,
+    }
+}
+
+fn opaque_color(channels: [u8; 3]) -> Rgba {
+    let [r, g, b] = channels.map(|channel| f32::from(channel) / 255.0);
+    Rgba { r, g, b, a: 1.0 }
+}

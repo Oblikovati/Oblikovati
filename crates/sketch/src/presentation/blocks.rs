@@ -97,7 +97,7 @@ fn append_insertion_point_cross(
         entity_key: Some((sketch.sketch.0, instance.id().0)),
         is_text: false,
         primitive: SketchRenderPrimitive::Point2D {
-            plane: sketch.plane,
+            plane: sketch.plane.into(),
             position: instance.position(),
             style: SketchPointStyle::Cross,
             color,

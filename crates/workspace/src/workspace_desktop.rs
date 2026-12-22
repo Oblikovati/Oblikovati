@@ -14,8 +14,8 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use helpers::{
-    collect_part_browser_items, collect_part_face_meshes, collect_part_sketch3d_polylines,
-    display_mesh_options, non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
+    collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
+    non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
@@ -23,12 +23,12 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{
     BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
-    RouteDecision, RouterContext, ToolLaunchMode,
+    RouteDecision, RouterContext, SketchOverlaySampler, ToolLaunchMode,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_part::PartFeatureSlice;
 use oblikovati_storage::DocumentFiles;
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 /// Plain tessellated face mesh emitted by [`Workspace::active_display_snapshot`] for viewport upload.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,19 +53,20 @@ pub struct WorkspaceBrowserItem {
 
 type DisplaySnapshotPayload = (
     Vec<WorkspaceFaceMesh>,
-    Vec<Vec<[f64; 3]>>,
+    Option<Arc<dyn SketchOverlaySampler>>,
     Vec<WorkspaceBrowserItem>,
 );
 
 /// Plain display and Model Browser snapshot for the active document (zero Martensite handles).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct WorkspaceDisplaySnapshot {
     pub document_id: DocumentId,
     pub document_kind: DocumentKind,
     pub title: String,
     pub generation: u64,
     pub faces: Vec<WorkspaceFaceMesh>,
-    pub sketch3d_polylines: Vec<Vec<[f64; 3]>>,
+    /// The visible 2D and 3D sketches; the viewport samples them for its zoom.
+    pub sketches: Option<Arc<dyn SketchOverlaySampler>>,
     pub browser_features: Vec<WorkspaceBrowserItem>,
     pub camera: CameraState,
     pub display_mode: DisplayModeEnum,
@@ -370,14 +371,14 @@ impl WorkspaceState {
             let doc = self.require_document(id)?;
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
-        let (faces, sketch3d_polylines, browser_features) = self.display_data_for_kind(id, kind)?;
+        let (faces, sketches, browser_features) = self.display_data_for_kind(id, kind)?;
         Ok(Some(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
             generation,
             faces,
-            sketch3d_polylines,
+            sketches,
             browser_features,
             camera: self.camera().clone(),
             display_mode: self.display_mode(),
@@ -394,7 +395,7 @@ impl WorkspaceState {
             DocumentKind::Assembly => self.assembly_display_data(id),
             DocumentKind::Drawing | DocumentKind::Presentation => {
                 let items = non_part_browser_items(self.documents.get(&id));
-                Ok((Vec::new(), Vec::new(), items))
+                Ok((Vec::new(), None, items))
             }
         }
     }
@@ -404,17 +405,18 @@ impl WorkspaceState {
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
-        let part = self
-            .require_document(id)?
-            .as_part()
-            .ok_or_else(|| {
-                WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
-            })?
-            .document();
+        let open = self.require_document(id)?;
+        let part = open.as_part().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
+        })?;
+        let part = part.document();
         let faces = collect_part_face_meshes(&evaluated)?;
-        let polylines = collect_part_sketch3d_polylines(part);
+        let saved_name = open.path().and_then(std::path::Path::file_name);
+        let file_name = saved_name.map(|name| name.to_string_lossy().into_owned());
+        let file_name = file_name.unwrap_or_else(|| open.display_name().to_owned());
+        let sketches = evaluated.sketch_overlay_sampler(part, &file_name);
         let browser = collect_part_browser_items(part, &evaluated);
-        Ok((faces, polylines, browser))
+        Ok((faces, Some(sketches), browser))
     }
 
     fn assembly_display_data(
@@ -426,7 +428,7 @@ impl WorkspaceState {
         let triangles = evaluated.world_display_triangles(display_mesh_options())?;
         let faces = wrap_assembly_triangles(triangles);
         let browser = non_part_browser_items(self.documents.get(&id));
-        Ok((faces, Vec::new(), browser))
+        Ok((faces, None, browser))
     }
 
     fn ensure_linked_parts_evaluated(

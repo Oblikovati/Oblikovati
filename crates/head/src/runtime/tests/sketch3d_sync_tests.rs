@@ -64,7 +64,7 @@ fn non_point_picks_do_not_pollute_tool_points_or_replay_into_non_points_selector
 }
 
 #[test]
-fn circle_panel_supports_yz_plane_and_uploads_sketch3d_ribbons_to_viewport_scene() {
+fn circle_panel_supports_yz_plane_and_gives_strokes_to_the_viewport() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("CircleYzScenePart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Circle, ToolLaunchMode::Create);
@@ -81,5 +81,5 @@ fn circle_panel_supports_yz_plane_and_uploads_sketch3d_ribbons_to_viewport_scene
         ents["entities"][0]["points"][1],
         serde_json::json!([1.0, 0.0, 0.0])
     );
-    assert!(!rt.current_scene().triangles.is_empty());
+    assert!(rt.take_sketch_overlay().flatten().is_some());
 }

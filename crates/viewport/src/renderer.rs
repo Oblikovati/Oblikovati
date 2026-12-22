@@ -32,7 +32,7 @@ pub(crate) struct SavedViewCamera {
 }
 pub(crate) struct RenderView {
     pub background: Option<crate::ViewportBackground>,
-    sketch_palette: crate::ViewportSketchPalette,
+    sketch_palette: oblikovati_command_core::SketchOverlayPalette,
     pub viewer: Handle<V3dViewer>,
     pub view: Handle<dyn V3dViewSource>,
     pub renderer: Handle<Graphic3dRenderView>,
@@ -65,7 +65,7 @@ impl RenderView {
             view,
             renderer,
             background: None,
-            sketch_palette: crate::ViewportSketchPalette::dark_default(),
+            sketch_palette: oblikovati_command_core::SketchOverlayPalette::dark_default(),
             structures: Vec::new(),
             mesh_debug: Default::default(),
             diagnostic_shader: None,

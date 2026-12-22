@@ -10,77 +10,6 @@ use oblikovati_api::types::{Color, Rgba, SketchTextStyle};
 use oblikovati_solve::nonlinear::SolveOptions;
 use std::collections::BTreeMap;
 
-/// Line dash pattern for sampled sketch strokes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SketchLineStyle {
-    #[default]
-    Solid,
-    Dash,
-    Dot,
-    DotDash,
-}
-
-/// Marker glyph for sampled sketch points.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SketchPointStyle {
-    #[default]
-    Dot,
-    Cross,
-}
-
-/// Semantic RGBA palette used when resolving sketch display and hover colors.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SketchOverlayPalette {
-    pub geometry: Rgba,
-    pub fully_constrained: Rgba,
-    pub over_constrained: Rgba,
-    pub construction: Rgba,
-    pub projected: Rgba,
-    pub preview: Rgba,
-    pub selected: Rgba,
-    pub candidate: Rgba,
-    pub curvature: Rgba,
-}
-
-/// Pure analytic cylindrical support frame mapping developed `(s, z)` coordinates to 3D (#4187).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct WrappedCylinderFrame {
-    pub origin: [f64; 3],
-    pub axis: [f64; 3],
-    pub radial: [f64; 3],
-    pub radius: f64,
-    pub seam_angle: f64,
-    pub v_bounds: [f64; 2],
-    pub outward_normal_forward: bool,
-}
-
-impl WrappedCylinderFrame {
-    /// Evaluate a developed `(s, z)` point onto `(world_point, outward_normal)`.
-    ///
-    /// Example: `let (pt, normal) = frame.evaluate_developed(1.5, 2.0);`
-    pub fn evaluate_developed(&self, s: f64, z: f64) -> ([f64; 3], [f64; 3]) {
-        let tangent = crate::vec3::cross(self.axis, self.radial);
-        let angle = self.seam_angle + s / self.radius;
-        let (sin_a, cos_a) = angle.sin_cos();
-        let radial_dir = [
-            self.radial[0] * cos_a + tangent[0] * sin_a,
-            self.radial[1] * cos_a + tangent[1] * sin_a,
-            self.radial[2] * cos_a + tangent[2] * sin_a,
-        ];
-        let point = [
-            self.origin[0] + radial_dir[0] * self.radius + self.axis[0] * z,
-            self.origin[1] + radial_dir[1] * self.radius + self.axis[1] * z,
-            self.origin[2] + radial_dir[2] * self.radius + self.axis[2] * z,
-        ];
-        let normal = if self.outward_normal_forward {
-            radial_dir
-        } else {
-            [-radial_dir[0], -radial_dir[1], -radial_dir[2]]
-        };
-        (point, normal)
-    }
-}
-
 /// Owned committed geometry. The document keeps identity; sampled strokes remain disposable.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewportSketchDisplay {
@@ -123,15 +52,22 @@ pub struct ViewportSketchBlock {
     pub definition_line_weight: Option<f32>,
 }
 
-/// Display failure names the sketch as well as its entity within the current source packet.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ViewportSketchDecline {
-    pub sketch: DocumentSketchId,
-    pub entity: SketchEntityId,
-    pub cause: String,
-}
+pub use oblikovati_command_core::{
+    SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
+    SketchRenderDecline, SketchRenderItem, SketchRenderPlane, SketchRenderPrimitive,
+    ViewportSketchSelection, WrappedCylinderFrame,
+};
 
-pub use oblikovati_command_core::ViewportSketchSelection;
+impl From<SketchPlane> for SketchRenderPlane {
+    fn from(plane: SketchPlane) -> Self {
+        let frame = plane.recipe();
+        Self {
+            origin: frame.origin,
+            x_axis: frame.x_axis,
+            y_axis: frame.y_axis,
+        }
+    }
+}
 
 /// Transient candidate entities; example: a hovered parallel-constraint glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,52 +142,4 @@ impl ViewportSketchPreview {
             _ => None,
         }
     }
-}
-
-/// Pure sampled 2D or 3D viewport primitive produced by sketch presentation sampling.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SketchRenderPrimitive {
-    Point2D {
-        plane: SketchPlane,
-        position: [f64; 2],
-        style: SketchPointStyle,
-        color: Rgba,
-        transient: bool,
-    },
-    Point3D {
-        position: [f64; 3],
-        style: SketchPointStyle,
-        color: Rgba,
-        transient: bool,
-    },
-    Paths2D {
-        plane: SketchPlane,
-        paths: Vec<Vec<[f64; 2]>>,
-        color: Rgba,
-        line_style: SketchLineStyle,
-        width: f64,
-        transient: bool,
-    },
-    Paths3D {
-        paths: Vec<Vec<[f64; 3]>>,
-        color: Rgba,
-        line_style: SketchLineStyle,
-        width: f64,
-        transient: bool,
-    },
-}
-
-/// One sampled display item with optional entity identity for local declines and text replacement.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SketchRenderItem {
-    pub entity_key: Option<(u64, u64)>,
-    pub is_text: bool,
-    pub primitive: SketchRenderPrimitive,
-}
-
-/// Complete sampled display batch plus local per-entity declines.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SketchRenderBatch {
-    pub items: Vec<SketchRenderItem>,
-    pub declines: Vec<ViewportSketchDecline>,
 }
