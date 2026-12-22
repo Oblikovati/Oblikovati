@@ -50,31 +50,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(false)
     }
 
-    /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_gui::{GuiOriginPlaneKind, GuiShellAction};
-    /// # use oblikovati_head::runtime::DesktopRuntime;
-    /// # use oblikovati_workspace::MemoryDocumentFiles;
-    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// rt.handle_shell_action(&GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy));
-    /// ```
-    pub fn handle_shell_action(&mut self, action: &GuiShellAction) {
-        if self.try_document_shell_action(action) || self.try_view_shell_action(action) {
-            return;
-        }
+    /// Actions of the sketch plane choice and of the drawing canvas.
+    pub(super) fn try_canvas_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             self.start_sketch_or_status(&plane);
-            return;
-        }
-        if let GuiShellAction::EditDrawingDetailProperties(req) = action {
+        } else if let GuiShellAction::EditDrawingDetailProperties(req) = action {
             self.edit_drawing_view_or_status(&req.view_name);
-            return;
-        }
-        if let Some(kind) = drawing_panel_from_shell_action(action) {
+        } else if let Some(kind) = drawing_panel_from_shell_action(action) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
+        } else {
+            return false;
         }
+        true
     }
 
     fn edit_drawing_view_or_status(&mut self, view_name: &str) {
@@ -115,7 +102,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
             .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
         let _ = self.sync_display_from_workspace()?;
-        self.frame.active_sketch_doc = self.workspace.active_document_id();
         self.status_message = format!("Started sketch on {plane}");
         Ok(created.sketch_index)
     }

@@ -64,7 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn clear_active_sketch_for_part_feature(&mut self) {
-        self.frame.active_sketch_doc = None;
+        self.frame.edited_sketch = None;
         self.frame.sketch_move = None;
         self.frame.sketch_move_picked.clear();
         self.frame.sketch_move_base = None;

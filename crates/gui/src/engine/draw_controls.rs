@@ -13,7 +13,7 @@ impl GuiFrameEngine {
         let seed_asset_dock = self.prepare_workspace_frame(&request.commands);
         let keys = self.prepare_control_inputs(request);
         self.sync_tool_visibility();
-        let mut selected = Vec::new();
+        let mut selected = std::mem::take(&mut self.requested_actions);
         self.prepare_dock_owners(&request.commands, &mut selected);
         let ptr = workspace_layout::workspace_pointer(&self.context, request);
         crate::widget_abi::prepare_dock_hit_test(ptr);

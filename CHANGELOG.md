@@ -4,6 +4,7 @@
 
 ### Added
 
+- The buttons and menus of the new window do their work: new documents, undo and redo, visibility, delete, model states, design views, sketch line styles, and blocks. An action or a command that has no implementation says so by name (#4308)
 - The live window draws 2D sketches, wrapped sketches, sketch blocks and 3D sketches as lines over the solids. Zoom All includes them, and the status line names each item that it cannot draw (#4308).
 - `documents.import` adds a STEP or STL file to the active part as an `ImportedModel` feature. Other formats are refused, and a failed import leaves the part as it was (#4308).
 - Loaded C ABI add-ins in the window that `--automation-listen` opens. The add-ins call the live `WorkspaceHost`, thus they can use `brep.stitch`, `brep.splitFaces`, `interaction.beginPick`, and `view.setClippingPlanes`. A `viewport.picked` event goes to the add-ins when an add-in started the pick. The normal launch does not change (#4378).
@@ -328,6 +329,9 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 
 ### Fixed
 
+- `workPlanes.list`, `workAxes.list`, and `workPoints.list` include the origin planes, axes, and center point, with their true visibility (#4308)
+- The command line no longer answers "Executed" for a command that has no tool (#4308)
+- Sketch tools work on the sketch that the user opened, not on the last sketch of the part (#4308)
 - The live window hashes its executable in the background at start, thus the first Express open of an assembly does not wait for the hash (#4083, #4308).
 - `sketch.addEntity` obeys `construction`, `centerline`, `ccw`, and `pointExprs` for lines, circles, and arcs, and refuses a point without two coordinates. `sketch.entities` lists all entities with `index`, `construction`, `reference`, `moveableStatus`, `fitMethod`, and a reference key that `sketch.resolveReference` accepts. A control spline has the kind `controlPointSpline` (#4308).
 - One rule finds a sketch from `sketchIndex`: the saved ID, or else the zero-based position. An unknown index is an error and no longer selects the last sketch (#4308).

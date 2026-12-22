@@ -55,7 +55,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(id) = active_id else {
             return false;
         };
-        self.frame.active_sketch_doc == Some(id)
+        self.frame
+            .edited_sketch
+            .is_some_and(|edited| edited.document == id)
             || self.sketch_panels.active_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
     }

@@ -23,7 +23,8 @@ fn command_repl_drives_inline_tokens_relative_coords_repeat_escape_and_panel_spe
     let surf = repl.submit(&SubmitCommandLineArgs {
         line: "SURFSKIN".into(),
     });
-    assert!(surf.error.is_empty());
+    // The mock host registers no tool for this command, so the command must not report success.
+    assert!(surf.error.contains("\"Surface.Skin\" is not available"));
 
     repl.catalog_mut().set_catalog_state(CatalogState {
         has_active_document: true,

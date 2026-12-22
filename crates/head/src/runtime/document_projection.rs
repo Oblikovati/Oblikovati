@@ -41,6 +41,13 @@ struct ProjectionKey {
     wire_calls: u64,
 }
 
+impl DocumentProjection {
+    pub(super) fn browser_features(&self) -> &[oblikovati_gui::GuiBrowserFeature] {
+        let browser = self.browser.as_ref();
+        browser.map_or(&[], |browser| &browser.features)
+    }
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the active document again if it changed since the last frame.
     pub(super) fn refresh_document_projection(&mut self) {

@@ -71,6 +71,8 @@ pub struct GuiFrameEngine {
     part_context_open: bool,
     selector_context_gesture: bool,
     pending_extrusion_shortcut: bool,
+    /// Actions of typed commands. The next frame handles them as if a button sent them.
+    requested_actions: Vec<GuiShellAction>,
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
@@ -118,6 +120,11 @@ impl GuiFrameEngine {
     pub fn request_extrusion(&mut self) {
         self.pending_extrusion_shortcut = true;
     }
+    /// Do a GUI action at the next frame, for example the panel of a typed command.
+    /// Example: `engine.request_action(GuiShellAction::OpenIProperties)`.
+    pub fn request_action(&mut self, action: GuiShellAction) {
+        self.requested_actions.push(action);
+    }
     /// Load and save applied ribbon settings through a host store.
     /// Example: `engine.set_ribbon_settings_store(store)?`.
     pub fn set_ribbon_settings_store(
@@ -147,6 +154,7 @@ impl GuiFrameEngine {
             part_context_open: false,
             selector_context_gesture: false,
             pending_extrusion_shortcut: false,
+            requested_actions: Vec::new(),
             window_frame_interaction: Default::default(),
             accessible_focus: None,
             dimension_value_editor: Default::default(),

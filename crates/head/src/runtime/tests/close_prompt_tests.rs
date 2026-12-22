@@ -366,5 +366,5 @@ fn active_sketch_survives_tool_panel_and_escape_until_finish_or_document_close()
         id,
         force: true,
     }));
-    assert!(rt.frame.active_sketch_doc.is_none());
+    assert!(rt.frame.edited_sketch.is_none());
 }

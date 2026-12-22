@@ -204,9 +204,10 @@ impl CommandRepl {
         self.last_command = Some(command_id.to_owned());
         self.window.scrollback_mut().record_command(command_id);
         let Some(factory) = self.factories.get(command_id) else {
-            let msg = format!("Executed {command_id}");
-            self.push_entry(CommandSeverity::Info, &msg, out);
-            return self.result(out.clone(), String::new());
+            let reason = format!(
+                "command {command_id:?} is not available: expected a command that has a tool"
+            );
+            return self.error_result(&reason, out.clone());
         };
         let tool = factory();
         let prompt = tool.prompt().to_owned();

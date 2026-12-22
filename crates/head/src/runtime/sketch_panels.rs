@@ -5,10 +5,7 @@
 use super::{DesktopRuntime, sketch_panel_commit};
 use oblikovati_api::{
     client::Caller,
-    wire::{
-        AllConstraintGlyphsVisibilityArgs, METHOD_SKETCH_LIST,
-        METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
-    },
+    wire::{AllConstraintGlyphsVisibilityArgs, METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY},
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_gui::{SketchPanelInteraction, SketchPanelKind, SketchViewportAction};
@@ -259,13 +256,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = "Ready".into();
         self.frame.scene_dirty = true;
         action
-    }
-
-    pub(super) fn active_sketch_index(&mut self) -> Option<i64> {
-        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
-        let raw = host.call(METHOD_SKETCH_LIST, b"{}").ok()?;
-        let listed: oblikovati_api::wire::ListSketchesResult = serde_json::from_slice(&raw).ok()?;
-        listed.sketches?.last().map(|s| s.index)
     }
 
     fn sync_workspace_constraint_glyphs(&mut self, visible: bool) {

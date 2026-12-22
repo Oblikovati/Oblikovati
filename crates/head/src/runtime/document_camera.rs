@@ -76,7 +76,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SaveDocumentAs(req) => self.save_document_as_shell_action(req),
             GuiShellAction::ActivateDocument(req) => self.activate_document_shell_action(req),
             GuiShellAction::CloseDocument(req) => self.close_document_shell_action(req),
-            GuiShellAction::EditSketch { document, .. } => self.edit_sketch_shell_action(*document),
             GuiShellAction::FinishSketch => self.finish_active_sketch_shell_action(),
             GuiShellAction::Exit => self.handle_close_requested(),
             _ => return false,
@@ -153,9 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .applied_sketch_constraints
             .retain(|(id, ..)| *id != doc_id);
-        if self.frame.active_sketch_doc == Some(doc_id) {
-            self.frame.active_sketch_doc = None;
-        }
+        self.forget_closed_sketch();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
@@ -195,25 +192,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn edit_sketch_shell_action(&mut self, document: u64) {
-        let Ok(doc_id) = DocumentId::new(document) else {
-            return;
-        };
-        if !self.workspace.documents().contains_key(&doc_id) {
-            return;
-        }
-        self.clear_sketch_operation_prompts();
-        self.frame.active_sketch_doc = Some(doc_id);
-        self.status_message = "Editing sketch".into();
-    }
-
     fn finish_active_sketch_shell_action(&mut self) {
-        self.frame.active_sketch_doc = None;
+        let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();
         drop(self.sketch_panels.cancel());
         self.shell.close_sketch_panel();
-        self.status_message = "Finished sketch".into();
+        self.status_message = left.err().unwrap_or_else(|| "Finished sketch".into());
     }
 }
 

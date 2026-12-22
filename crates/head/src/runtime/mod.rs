@@ -18,6 +18,7 @@ mod document_camera;
 mod document_projection;
 mod drawing_canvas;
 pub use drawing_canvas::DrawingViewEditTarget;
+mod edited_sketch;
 mod events;
 mod express_producer;
 mod gui_documents;
@@ -36,6 +37,7 @@ mod prompt_modals;
 mod prompt_preferences;
 pub mod scene_upload;
 mod section_view_modals;
+pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
@@ -100,7 +102,7 @@ struct RuntimeFrameState {
     sketch3d_selector_explicit: bool,
     prompt_prefs_path: Option<std::path::PathBuf>,
     prompt_preferences: oblikovati_foundation::PromptPreferences,
-    active_sketch_doc: Option<DocumentId>,
+    edited_sketch: Option<edited_sketch::EditedSketch>,
     shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     last_constraint_command: Option<String>,
     applied_sketch_constraints: std::collections::BTreeSet<(DocumentId, i64, String, Vec<u64>)>,
@@ -280,12 +282,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
+        let command_id = shell_actions::command_names::panel_name(command_id);
         if self.try_builtin_workspace_command(command_id)?
             || self.try_open_declarative_panel(command_id)?
             || self.try_start_repl_tool(command_id)
+            || self.try_catalog_action(command_id)?
         {
             return Ok(());
         }
+        shell_actions::command_names::require_available(command_id)?;
         self.execute_command_line_fallback(command_id)
     }
 
@@ -447,27 +452,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             self.call_display_host_checked(method, request, capture)?
         };
-        self.sync_active_sketch_doc_after_wire(method);
+        self.follow_sketch_edit(method, &reply);
         self.sync_camera_from_workspace();
         self.status_message = self.workspace.status_text().to_owned();
         Ok(reply)
-    }
-
-    fn sync_active_sketch_doc_after_wire(&mut self, method: &str) {
-        if method == oblikovati_api::wire::METHOD_SKETCH_CREATE {
-            self.clear_sketch_operation_prompts();
-            self.frame.active_sketch_doc = self.workspace.active_document_id();
-            return;
-        }
-        if method == oblikovati_api::wire::METHOD_FEATURES_ADD {
-            self.clear_active_sketch_for_part_feature();
-            return;
-        }
-        if let Some(doc_id) = self.frame.active_sketch_doc
-            && !self.workspace.documents().contains_key(&doc_id)
-        {
-            self.frame.active_sketch_doc = None;
-        }
     }
 }
 
