@@ -26,6 +26,10 @@ pub(crate) struct PanelRequest {
 }
 
 impl PanelRequest {
+    pub(crate) fn call(method: &'static str, body: Value) -> Self {
+        Self { method, body }
+    }
+
     /// Ask for a new feature. An argument that is null is not in the request.
     pub(crate) fn feature(kind: &str, mut args: Value) -> Self {
         if let Some(map) = args.as_object_mut() {

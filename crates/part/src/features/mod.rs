@@ -84,6 +84,8 @@ mod edit_tests;
 #[cfg(test)]
 mod panel_body_tools_tests;
 #[cfg(test)]
+mod panel_datum_tests;
+#[cfg(test)]
 mod panel_dressup_tests;
 #[cfg(test)]
 mod panel_edit_tests;

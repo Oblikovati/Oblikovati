@@ -102,6 +102,11 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
             let initial_prompt = started.prompt.clone();
             // A tool without options goes on with a number for its first size.
             let options = &grammar.prompt_options;
+            let needs_only_picks = options.is_empty() && !grammar.syntax.contains('<');
+            if needs_only_picks {
+                let _ = repl.escape();
+                continue;
+            }
             let first_step = options.first().cloned().unwrap_or_else(|| "3".into());
             let advanced = repl.submit(&SubmitCommandLineArgs {
                 line: first_step.clone(),

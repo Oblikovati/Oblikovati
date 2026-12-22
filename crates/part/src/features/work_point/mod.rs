@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+mod panel;
 pub(crate) mod wire;
 
 use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
+        PartFeatureKind,
+        panel_input::PanelRequestFn,
+        panel_values::length_value,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map, sel_val,
         },
         wire_helpers::dto::format_point_ref,
     },
@@ -21,7 +25,7 @@ use oblikovati_api::{
         METHOD_WORK_POINTS_LIST,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 use oblikovati_parameters::ParameterSheet;
 
@@ -51,31 +55,15 @@ const COORD_FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "0 cm",
     },
-    FieldBlueprint::Choice {
-        id: "frame",
-        label: "Coordinate Frame",
-        options: &["ModelOrigin", "ActiveUcs"],
-        default_selected: "ModelOrigin",
-        radio: false,
-    },
 ];
 
-const REF_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "reference",
-        label: "Reference Point / Vertex",
-        kind: SelectorKind::Vertex,
-        min_count: 1,
-        max_count: Some(1),
-    },
-    FieldBlueprint::Choice {
-        id: "mode",
-        label: "Associativity",
-        options: &["Associative", "Grounded"],
-        default_selected: "Associative",
-        radio: true,
-    },
-];
+const REF_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
+    id: "reference",
+    label: "Reference Point / Vertex",
+    kind: SelectorKind::Vertex,
+    min_count: 1,
+    max_count: Some(1),
+}];
 
 const COORD_SEC: &[SectionBlueprint] = &[SectionBlueprint {
     id: "work_point_coordinates",
@@ -100,9 +88,9 @@ pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
         alias: "WPT",
         primary_word: "WORKPOINT",
         aliases: &["WPOINT", "WPCOORD"],
-        syntax: "WORKPOINT <x,y,z> [ModelOrigin|ActiveUcs]",
+        syntax: "WORKPOINT <x,y,z>",
         prompt: "Enter work point coordinates",
-        options: &["ModelOrigin", "ActiveUcs"],
+        options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
         min_picks: 0,
@@ -126,9 +114,9 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
         alias: "WPR",
         primary_word: "POINTATREF",
         aliases: &["WPREF"],
-        syntax: "POINTATREF (point) [Associative|Grounded]",
+        syntax: "POINTATREF (point)",
         prompt: "Select reference point or vertex",
-        options: &["Associative", "Grounded"],
+        options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
         min_picks: 1,
@@ -144,25 +132,24 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
 };
 
 fn hydrate_coordinates(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let params = doc.parameters();
     let PartFeatureDefinition::Point(coords) = def else {
         return InitialPanelValues::new();
     };
-    let [x, y, z] = coords.map(|c| c.resolve(params).unwrap_or(0.0));
-    panel_map([
-        ("x", expr_val(x, "cm")),
-        ("y", expr_val(y, "cm")),
-        ("z", expr_val(z, "cm")),
-        ("frame", PanelValue::Choice("ModelOrigin".into())),
-    ])
+    let [x, y, z] = coords.each_ref().map(|length| length_value(length, doc));
+    panel_map([("x", x), ("y", y), ("z", z)])
 }
 
 fn hydrate_at_reference(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::PointAtReference(r) = def else {
         return InitialPanelValues::new();
     };
-    panel_map([
-        ("reference", sel_val(vec![format_point_ref(*r)])),
-        ("mode", PanelValue::Choice("Associative".into())),
-    ])
+    panel_map([("reference", sel_val(vec![format_point_ref(*r)]))])
+}
+
+pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
+    Some(match kind {
+        PartFeatureKind::WorkPointCoordinates => panel::coordinates,
+        PartFeatureKind::WorkPointAtReference => panel::at_reference,
+        _ => return None,
+    })
 }

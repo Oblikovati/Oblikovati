@@ -5,6 +5,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId, part::PartFeatureDefinition, work_geometry::DatumLength},
+    features::feature_args::refuse_unused,
     features::wire_helpers::{
         dto::{json_selector_str, reject_unsupported_choice},
         point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
@@ -14,7 +15,7 @@ use oblikovati_api::{
     types::{WORK_POINT_ON_POINT, WORK_POINT_POSITION},
     wire::{
         CreateWorkPointArgs, CreateWorkPointResult, EditFeatureArgs, FeatureScalar,
-        ListWorkPointsResult, WorkPointInfo,
+        ListWorkPointsResult, METHOD_WORK_POINTS_CREATE, WorkPointInfo,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -148,6 +149,11 @@ pub(crate) fn edit_at_reference(
 }
 
 fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, DomainError> {
+    let unused = [
+        ("construction", req.construction),
+        ("proximity", req.proximity.is_some()),
+    ];
+    refuse_unused(METHOD_WORK_POINTS_CREATE, &unused)?;
     match req.kind.as_str() {
         "" => parse_point_coords(req.at.as_deref()),
         k if k == WORK_POINT_POSITION.0 => parse_point_coords(req.at.as_deref()),

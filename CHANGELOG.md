@@ -4,6 +4,8 @@
 
 ### Added
 
+- The panels of the work planes, work axes, and work points make and edit real datums. Before, they reported success and made nothing. `workPlanes.create` refuses an offset or an angle that it cannot read, and `workPlanes.redefine` accepts new references. A number without a unit is in the units of the document (#4308)
+- A new feature of a rolled-back part goes to the End of Part marker. Before, it went behind the marker and was not computed (#4308)
 - The panels of all 21 solid tools make and edit their feature through the API arguments. An edit panel shows each input of the feature. An edit that the kernel cannot make gives the reason and keeps the feature, and an edit without a change adds no undo step. If a feature has an input that its panel cannot show, the panel refuses the edit and names the API (#4308)
 - `features.add` reads the contract arguments of `directEdit`, `sculpt`, `mirror`, and `loft` again. A `directEdit` scale keeps its `base` point, and a delete of faces heals the body. A move, turn, or push of single faces is refused by name, because the kernel engine moved the whole body (#4308)
 - `features.add` reads the contract arguments of `hole` again: the depth and the end of the bore, a seat with its sizes, a drill point, a center, a thread, and a clearance bore for a metric fastener (ISO 273). `splitSolid` and `split` accept `workPlaneRef`, and `split` no longer cuts at the XY plane when the request gives no tool. The Hole, Draft, and Split panels have fields for all of these values. Placement by sketch, by edges, or by a point, `from-to`, and `threadClass` are refused by name (#4308)

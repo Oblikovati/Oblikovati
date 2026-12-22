@@ -116,7 +116,7 @@ fn mirror_disk_across_xz_creating_mirror1(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "mirror",
-        json!({ "mode": "body", "bodyKey": "body/1", "workPlaneRef": "origin/plane/xz", "removeOriginal": false }),
+        json!({ "mode": "body", "workPlaneRef": "origin/plane/xz", "removeOriginal": false }),
     );
     assert_feature_exists(world, "Mirror1");
 }

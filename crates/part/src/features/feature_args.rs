@@ -53,6 +53,17 @@ pub(crate) fn datum_length(
         .or(constant.map(DatumLength::Constant)))
 }
 
+/// Refuse arguments that would have no effect.
+pub(crate) fn refuse_unused(method: &str, arguments: &[(&str, bool)]) -> Result<(), DomainError> {
+    match arguments.iter().find(|(_, is_set)| *is_set) {
+        Some((key, _)) => Err(wire_err(
+            format!("{method} {key}"),
+            "no value; it has no effect here",
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Read a required length that is more than zero.
 pub(crate) fn positive_length(
     doc: &PartDocument,

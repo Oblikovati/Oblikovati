@@ -443,16 +443,6 @@ fn hydrate_work_axis_and_work_point_choice_controls() {
         (work_axis::LINE_SPEC.hydrate_edit)(&wa, &doc).get("axis_direction"),
         Some(&PanelValue::Choice("Z".into()))
     );
-    let wp = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
-    assert_eq!(
-        (work_point::COORDINATES_SPEC.hydrate_edit)(&wp, &doc).get("frame"),
-        Some(&PanelValue::Choice("ModelOrigin".into()))
-    );
-    let pr = PartFeatureDefinition::PointAtReference(WorkPointReference::Origin);
-    assert_eq!(
-        (work_point::AT_REFERENCE_SPEC.hydrate_edit)(&pr, &doc).get("mode"),
-        Some(&PanelValue::Choice("Associative".into()))
-    );
 }
 
 #[test]

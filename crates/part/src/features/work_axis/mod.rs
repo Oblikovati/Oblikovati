@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkAxis.Line` and `WorkAxis.ThroughPoints`.
 
+mod panel;
 pub(crate) mod wire;
 
 use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
+        PartFeatureKind,
+        panel_input::PanelRequestFn,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -56,6 +59,24 @@ const LINE_FIELDS: &[FieldBlueprint] = &[
         options: &["X", "Y", "Z", "Custom"],
         default_selected: "Z",
         radio: false,
+    },
+    FieldBlueprint::Quantity {
+        id: "direction_x",
+        label: "Custom Direction X",
+        dimension: Dimension::Unitless,
+        default_expr: "0",
+    },
+    FieldBlueprint::Quantity {
+        id: "direction_y",
+        label: "Custom Direction Y",
+        dimension: Dimension::Unitless,
+        default_expr: "0",
+    },
+    FieldBlueprint::Quantity {
+        id: "direction_z",
+        label: "Custom Direction Z",
+        dimension: Dimension::Unitless,
+        default_expr: "1",
     },
 ];
 
@@ -167,6 +188,9 @@ fn hydrate_line(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         ("origin_y", expr_val(o[1], "cm")),
         ("origin_z", expr_val(o[2], "cm")),
         ("axis_direction", PanelValue::Choice(dir.into())),
+        ("direction_x", expr_val(d.direction()[0], "")),
+        ("direction_y", expr_val(d.direction()[1], "")),
+        ("direction_z", expr_val(d.direction()[2], "")),
     ])
 }
 
@@ -179,4 +203,12 @@ fn hydrate_through_points(def: &PartFeatureDefinition, _doc: &PartDocument) -> I
         ("points", sel_val(pts)),
         ("direction", PanelValue::Choice("Forward".into())),
     ])
+}
+
+pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
+    Some(match kind {
+        PartFeatureKind::WorkAxisLine => panel::line,
+        PartFeatureKind::WorkAxisThroughPoints => panel::through_points,
+        _ => return None,
+    })
 }

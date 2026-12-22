@@ -257,7 +257,7 @@ fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds(
         index: idx,
         scalars: Some(vec![ScalarEdit {
             index: 0,
-            value: "4.5".into(),
+            value: "4.5 cm".into(),
         }]),
         ..RedefineWorkPlaneArgs::default()
     })

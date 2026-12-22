@@ -367,7 +367,8 @@ fn work_plane_axis_datum_selector_edits() {
     let k3 = WORK_PLANE_LINE_AND_POINT.0.as_ref();
     let k4 = WORK_PLANE_NORMAL_TO_CURVE.0.as_ref();
     let k5 = WORK_PLANE_TWO_LINES.0.as_ref();
-    let e3 = ("axis", vec![y.into()]);
+    // The point is on the Y axis, so only another axis makes a plane with it.
+    let e3 = ("axis", vec![z.into()]);
     let e4 = ("axis", vec![z.into()]);
     let e5 = ("axes", vec![y.into(), z.into()]);
     check_plane_datum(&mut ws, &mut guids, k3, json!([x, r2]), e3);
@@ -416,7 +417,16 @@ fn work_plane_angle_axis_selector_edit() {
     let res = call_part(&mut ws, &mut guids, "workPlanes.create", args);
     let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
     assert_selector_roundtrip(&mut ws, id, "axis", vec![WORK_REF_Y_AXIS.into()]);
-    assert_selector_roundtrip(&mut ws, id, "base_plane", vec![WORK_REF_XZ_PLANE.into()]);
+    // The Y axis is normal to the XZ plane, so that plane cannot be the reference.
+    let doc_id = ws.active_document_id().unwrap();
+    ws.edit_feature_in_repl(doc_id, id).unwrap();
+    let normal = PanelValue::Selection(vec![WORK_REF_XZ_PLANE.into()]);
+    ws.edit_active_tool_field("base_plane", normal);
+    let error = ws.commit_active_tool(false).unwrap_err().to_string();
+    assert!(error.contains("WorkPlane.AtAngleAboutAxis"), "{error}");
+    let _ = ws.escape_command_line();
+    let yz = vec![oblikovati_api::types::WORK_REF_YZ_PLANE.into()];
+    assert_selector_roundtrip(&mut ws, id, "base_plane", yz);
 }
 
 fn setup_sculpt_two_planes() -> (Workspace<MemoryDocumentFiles>, [FeatureId; 3]) {

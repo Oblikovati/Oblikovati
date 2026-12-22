@@ -8,8 +8,9 @@ use super::{
     spec::InitialPanelValues,
     spec_for, split, sweep, thicken_offset,
     wire_helpers::wire_err,
+    work_axis, work_plane, work_point,
 };
-use crate::{document::PartDocument, eval::PartEvaluationService};
+use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -54,22 +55,32 @@ impl PartFeatureSlice {
         let input = PanelInput::new(doc, &part, spec, values);
         let request = input.request(make)?;
         let reply = Self::dispatch_wire(doc, eval, request.method, &request.body.to_string())?;
-        require_healthy(&reply, spec.meta.command_id)?;
+        require_healthy(doc, eval, &reply, spec.meta.command_id)?;
         Ok(reply)
     }
 }
 
 /// A panel stays open with the reason when the kernel cannot make the feature.
-fn require_healthy(reply: &str, command: &str) -> Result<(), DomainError> {
+fn require_healthy(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    reply: &str,
+    command: &str,
+) -> Result<(), DomainError> {
     let reply: Value = serde_json::from_str(reply).map_err(|cause| wire_err(command, cause))?;
-    match reply["healthy"].as_bool() {
-        Some(false) => Err(wire_err(
-            command,
-            reply["reason"]
-                .as_str()
-                .unwrap_or("a feature that has geometry"),
-        )),
-        _ => Ok(()),
+    if reply["healthy"] != false {
+        return Ok(());
+    }
+    if let Some(reason) = reply["reason"].as_str() {
+        return Err(wire_err(command, reason));
+    }
+    // The reply for a work plane has no reason.
+    let plane = FeatureId(reply["index"].as_u64().unwrap_or_default());
+    let part = eval.evaluate(doc)?;
+    let cause = part.feature_health_summary(plane);
+    match cause.is_empty() {
+        true => Err(wire_err(command, "a feature that has geometry")),
+        false => Err(wire_err(command, cause)),
     }
 }
 
@@ -96,6 +107,10 @@ fn panel_request_fn(kind: PartFeatureKind) -> Option<PanelRequestFn> {
         PartFeatureKind::Sculpt => sculpt::panel_request,
         PartFeatureKind::Mirror => mirror::panel_request,
         PartFeatureKind::Loft => loft::panel_request,
-        _ => return None,
+        _ => {
+            return work_plane::panel_request(kind)
+                .or_else(|| work_axis::panel_request(kind))
+                .or_else(|| work_point::panel_request(kind));
+        }
     })
 }
