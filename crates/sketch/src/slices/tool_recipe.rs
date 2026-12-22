@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What the user gave to one 2D sketch tool: picks and typed values, before evaluation.
+
+use super::{SketchToolKind, tool_fields::fields_for};
+use crate::sketch::{Sketch2D, SketchEntityId};
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The picks and typed values of one [`SketchToolKind`].
+///
+/// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
+/// `"#id"` for a point of the sketch. An entity is `"id"`, or `"id@x,y"` with the picked position.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SketchToolRecipe {
+    pub kind: SketchToolKind,
+    #[serde(default)]
+    pub points: Vec<String>,
+    #[serde(default)]
+    pub entities: Vec<String>,
+    #[serde(default)]
+    pub fields: BTreeMap<String, String>,
+    #[serde(default)]
+    pub construction: bool,
+    #[serde(default)]
+    pub closed: bool,
+    #[serde(default)]
+    pub circumscribed: bool,
+}
+
+/// A position in the sketch, and the sketch point that the user selected there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ToolPoint {
+    pub at: [f64; 2],
+    pub owned: Option<SketchEntityId>,
+}
+
+/// A selected entity, and where the user selected it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ToolEntity {
+    pub id: SketchEntityId,
+    pub at: Option<[f64; 2]>,
+}
+
+impl SketchToolRecipe {
+    /// A recipe without picks; each field has its default.
+    pub(crate) fn new(kind: SketchToolKind) -> Self {
+        let default =
+            |field: &super::tool_fields::ToolField| (field.id.into(), field.default.into());
+        Self {
+            kind,
+            points: Vec::new(),
+            entities: Vec::new(),
+            fields: fields_for(kind).iter().map(default).collect(),
+            construction: false,
+            closed: false,
+            circumscribed: false,
+        }
+    }
+
+    /// Read the committed values of a tool session.
+    pub(super) fn from_values(kind: SketchToolKind, values: &BTreeMap<String, PanelValue>) -> Self {
+        let mut recipe = Self::new(kind);
+        for (id, value) in values {
+            recipe.set(id, value);
+        }
+        recipe
+    }
+
+    fn set(&mut self, id: &str, value: &PanelValue) {
+        match (id, value) {
+            ("points", PanelValue::Selection(items)) => self.points.clone_from(items),
+            ("entities", PanelValue::Selection(items)) => self.entities.clone_from(items),
+            ("construction", PanelValue::Toggle(on)) => self.construction = *on,
+            ("closed", PanelValue::Toggle(on)) => self.closed = *on,
+            ("circumscribed", PanelValue::Toggle(on)) => self.circumscribed = *on,
+            (_, PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
+                self.fields.insert(id.into(), raw.clone());
+            }
+            _ => {}
+        }
+    }
+
+    /// The committed values of a tool session; the reverse of [`Self::from_values`].
+    pub(super) fn to_values(&self) -> BTreeMap<String, PanelValue> {
+        let mut values: BTreeMap<String, PanelValue> = self
+            .fields
+            .iter()
+            .map(|(id, raw)| (id.clone(), PanelValue::Text(raw.clone())))
+            .collect();
+        for (id, items) in [("points", &self.points), ("entities", &self.entities)] {
+            values.insert(id.into(), PanelValue::Selection(items.clone()));
+        }
+        for (id, on) in [
+            ("construction", self.construction),
+            ("closed", self.closed),
+            ("circumscribed", self.circumscribed),
+        ] {
+            values.insert(id.into(), PanelValue::Toggle(on));
+        }
+        values
+    }
+
+    /// The text of a field without spaces at its ends; empty when the user gave nothing.
+    pub(super) fn text(&self, id: &str) -> &str {
+        self.fields.get(id).map_or("", |raw| raw.trim())
+    }
+
+    /// The value of an optional field in internal units, or `None` when it is empty.
+    pub(super) fn optional(
+        &self,
+        id: &str,
+        sheet: &ParameterSheet,
+    ) -> Result<Option<f64>, DomainError> {
+        let raw = self.text(id);
+        if raw.is_empty() {
+            return Ok(None);
+        }
+        let field = fields_for(self.kind).iter().find(|field| field.id == id);
+        let dimension = field.map_or(Dimension::Length, |field| field.dimension);
+        evaluate(sheet, raw, dimension, &format!("{:?} {id}", self.kind)).map(Some)
+    }
+
+    /// The value of a required field in internal units.
+    pub(super) fn value(&self, id: &str, sheet: &ParameterSheet) -> Result<f64, DomainError> {
+        self.optional(id, sheet)?
+            .ok_or_else(|| self.refused(&format!("a value for {id:?}, got an empty field")))
+    }
+
+    /// A whole number in `range`, such as the number of polygon sides.
+    pub(super) fn count(
+        &self,
+        id: &str,
+        range: std::ops::RangeInclusive<i64>,
+    ) -> Result<i64, DomainError> {
+        let raw = self.text(id);
+        raw.parse::<i64>()
+            .ok()
+            .filter(|count| range.contains(count))
+            .ok_or_else(|| {
+                self.refused(&format!("{id} as a whole number in {range:?}, got {raw:?}"))
+            })
+    }
+
+    /// The picked points in sketch coordinates.
+    pub(super) fn resolve_points(
+        &self,
+        sketch: &Sketch2D,
+        sheet: &ParameterSheet,
+    ) -> Result<Vec<ToolPoint>, DomainError> {
+        let mut resolved: Vec<ToolPoint> = Vec::with_capacity(self.points.len());
+        for raw in &self.points {
+            let before = resolved.last().map(|point| point.at);
+            resolved.push(self.resolve_point(raw, before, sketch, sheet)?);
+        }
+        Ok(resolved)
+    }
+
+    fn resolve_point(
+        &self,
+        raw: &str,
+        before: Option<[f64; 2]>,
+        sketch: &Sketch2D,
+        sheet: &ParameterSheet,
+    ) -> Result<ToolPoint, DomainError> {
+        if let Some(id) = raw.strip_prefix('#') {
+            let id = self.entity_id(id)?;
+            let at = sketch
+                .point(id)
+                .map_err(crate::sketch::SketchError::into_domain_error)?
+                .position;
+            return Ok(ToolPoint {
+                at,
+                owned: Some(id),
+            });
+        }
+        let at = match raw.strip_prefix('@') {
+            Some(offset) => {
+                let before = before.unwrap_or([0.0, 0.0]);
+                let [dx, dy] = self.position(offset, sheet)?;
+                [before[0] + dx, before[1] + dy]
+            }
+            None => self.position(raw, sheet)?,
+        };
+        Ok(ToolPoint { at, owned: None })
+    }
+
+    fn position(&self, raw: &str, sheet: &ParameterSheet) -> Result<[f64; 2], DomainError> {
+        let (x, y) = raw
+            .split_once(',')
+            .ok_or_else(|| self.refused(&format!("a point \"x,y\", got {raw:?}")))?;
+        let subject = format!("{:?} point {raw:?}", self.kind);
+        let read = |part: &str| evaluate(sheet, part.trim(), Dimension::Length, &subject);
+        Ok([read(x)?, read(y)?])
+    }
+
+    /// The selected entities, in selection order.
+    pub(super) fn resolve_entities(
+        &self,
+        sheet: &ParameterSheet,
+    ) -> Result<Vec<ToolEntity>, DomainError> {
+        let resolve = |raw: &String| {
+            let (id, at) = match raw.split_once('@') {
+                Some((id, at)) => (id, Some(self.position(at, sheet)?)),
+                None => (raw.as_str(), None),
+            };
+            Ok(ToolEntity {
+                id: self.entity_id(id)?,
+                at,
+            })
+        };
+        self.entities.iter().map(resolve).collect()
+    }
+
+    fn entity_id(&self, raw: &str) -> Result<SketchEntityId, DomainError> {
+        raw.trim()
+            .parse::<u64>()
+            .map(SketchEntityId)
+            .map_err(|_| self.refused(&format!("a sketch entity ID, got {raw:?}")))
+    }
+
+    /// A refusal that names the tool and what it expects.
+    pub(super) fn refused(&self, expected: &str) -> DomainError {
+        DomainError::Validation {
+            subject: format!("sketch tool {:?}", self.kind),
+            expected: expected.into(),
+        }
+    }
+}
+
+fn evaluate(
+    sheet: &ParameterSheet,
+    raw: &str,
+    dimension: Dimension,
+    subject: &str,
+) -> Result<f64, DomainError> {
+    sheet
+        .evaluate_scalar_expression(raw, dimension)
+        .map(|quantity| quantity.value)
+        .map_err(|cause| DomainError::Validation {
+            subject: subject.into(),
+            expected: format!("a {dimension:?} expression, got {raw:?}: {cause}"),
+        })
+}

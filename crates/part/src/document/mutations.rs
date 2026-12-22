@@ -118,7 +118,7 @@ impl PartDocument {
             .map_err(|e| validation_err("allocated model parameter", e))
     }
 
-    fn next_model_parameter_name(&self) -> String {
+    pub(super) fn next_model_parameter_name(&self) -> String {
         let mut ordinal = 0u64;
         while self.parameters.find(&format!("d{ordinal}")).is_some() {
             ordinal += 1;

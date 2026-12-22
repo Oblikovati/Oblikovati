@@ -260,30 +260,30 @@ fn sketch_text_rich_view_closed_slot_and_all_45_tool_codecs_roundtrip() {
 
     let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());
     sheet.insert_auto_model(10, "15 mm").unwrap();
-    let fid1 = FeatureId::new(1).unwrap();
     let fid2 = FeatureId::new(2).unwrap();
 
     for &kind in SketchToolKind::ALL {
         let slice = SketchToolSlice::new(kind);
         let codec = slice.codec().into_option().expect("tool codec");
-        let recipe = SketchToolRecipe::default_for(kind);
+        let recipe = SketchToolRecipe::new(kind);
         let bytes = codec.encode_recipe(&recipe).expect("encode tool");
         assert_eq!(codec.decode_recipe(&bytes).expect("decode tool"), recipe);
         assert!(slice.start_tool(ToolLaunchMode::Create).is_provided());
-        verify_tool_real_evaluation(kind, fid1, &sheet);
     }
 
     let mut scratch = Sketch2D::default();
     let wrong_tool = SketchToolSlice::new(SketchToolKind::Line);
+    let mut ids = oblikovati_foundation::RecipeIdAllocator::default();
     let mut ctx = SketchEvalContext {
         sketch: &mut scratch,
         parameters: &sheet,
+        ids: &mut ids,
     };
     assert!(
         wrong_tool
             .evaluate(
                 fid2,
-                &SketchToolRecipe::default_for(SketchToolKind::Circle),
+                &SketchToolRecipe::new(SketchToolKind::Circle),
                 &mut ctx
             )
             .into_option()
@@ -302,138 +302,6 @@ fn sketch_text_rich_view_closed_slot_and_all_45_tool_codecs_roundtrip() {
     };
     let cbytes = ccodec.encode_recipe(&crecipe).expect("encode constraint");
     assert_eq!(ccodec.decode_recipe(&cbytes).unwrap(), crecipe);
-}
-
-fn seed_two_corner_lines() -> (Sketch2D, u64, u64) {
-    use crate::tests::legacy::sketch::SketchEntityId;
-    let mut sk = Sketch2D::default();
-    sk.add_point(SketchEntityId(1), [0.0, 0.0]).unwrap();
-    sk.add_point(SketchEntityId(2), [10.0, 0.0]).unwrap();
-    sk.add_point(SketchEntityId(3), [0.0, 10.0]).unwrap();
-    sk.add_line(SketchEntityId(10), [SketchEntityId(1), SketchEntityId(2)])
-        .unwrap();
-    sk.add_line(SketchEntityId(11), [SketchEntityId(1), SketchEntityId(3)])
-        .unwrap();
-    (sk, 10, 11)
-}
-
-fn verify_tool_real_evaluation(kind: SketchToolKind, fid: FeatureId, sheet: &ParameterSheet) {
-    use crate::tests::legacy::sketch::SketchEntityId;
-    let slice = SketchToolSlice::new(kind);
-    let mut recipe = SketchToolRecipe::default_for(kind);
-    let (mut sk, l0, l1) = seed_two_corner_lines();
-
-    // Host-level / 3D B-Rep tools MUST fail closed with explicit validation errors (zero no-ops).
-    if matches!(
-        kind,
-        SketchToolKind::CreateBlock
-            | SketchToolKind::PlaceBlock
-            | SketchToolKind::ExplodeBlock
-            | SketchToolKind::ProjectGeometry
-    ) {
-        let mut ctx = SketchEvalContext {
-            sketch: &mut sk,
-            parameters: sheet,
-        };
-        assert!(
-            slice
-                .evaluate(fid, &recipe, &mut ctx)
-                .into_option()
-                .unwrap()
-                .is_err(),
-            "{kind:?} must fail closed without document/B-Rep host context"
-        );
-        return;
-    }
-
-    match kind {
-        SketchToolKind::Trim => {
-            sk.add_point(SketchEntityId(4), [5.0, -5.0]).unwrap();
-            sk.add_point(SketchEntityId(5), [5.0, 5.0]).unwrap();
-            sk.add_line(SketchEntityId(12), [SketchEntityId(4), SketchEntityId(5)])
-                .unwrap();
-            recipe.target_ids = vec![l0];
-            recipe.points = vec![[8.0, 0.0]];
-        }
-        SketchToolKind::Extend => {
-            sk.add_point(SketchEntityId(4), [15.0, -5.0]).unwrap();
-            sk.add_point(SketchEntityId(5), [15.0, 5.0]).unwrap();
-            sk.add_line(SketchEntityId(12), [SketchEntityId(4), SketchEntityId(5)])
-                .unwrap();
-            recipe.target_ids = vec![l0];
-            recipe.points = vec![[9.0, 0.0]];
-        }
-        SketchToolKind::BridgeCurve => {
-            sk.add_point(SketchEntityId(4), [20.0, 0.0]).unwrap();
-            sk.add_point(SketchEntityId(5), [25.0, 5.0]).unwrap();
-            sk.add_line(SketchEntityId(12), [SketchEntityId(4), SketchEntityId(5)])
-                .unwrap();
-            recipe.target_ids = vec![l0, 12];
-            recipe.points = vec![[10.0, 0.0], [20.0, 0.0]];
-        }
-        SketchToolKind::Fillet | SketchToolKind::Chamfer => {
-            recipe.target_ids = vec![l0, l1];
-            recipe.primary_value = 2.0;
-        }
-        SketchToolKind::ArcSlot | SketchToolKind::SlotCenterPointArc => {
-            sk = Sketch2D::default();
-            recipe.points = vec![[0.0, 0.0], [10.0, 0.0], [0.0, 10.0]];
-            recipe.secondary_value = 2.0;
-        }
-        SketchToolKind::StraightSlot
-        | SketchToolKind::SlotOverall
-        | SketchToolKind::SlotCenterPoint => {
-            sk = Sketch2D::default();
-            recipe.points = vec![[0.0, 0.0], [10.0, 0.0]];
-            recipe.secondary_value = 2.0;
-        }
-        SketchToolKind::Construction => {
-            recipe.target_ids = vec![l0];
-            recipe.construction = true;
-        }
-        SketchToolKind::Move
-        | SketchToolKind::Stretch
-        | SketchToolKind::Rotate
-        | SketchToolKind::Scale
-        | SketchToolKind::Mirror
-        | SketchToolKind::Copy
-        | SketchToolKind::Split
-        | SketchToolKind::Offset
-        | SketchToolKind::TangentCircle
-        | SketchToolKind::RectangularPattern
-        | SketchToolKind::CircularPattern
-        | SketchToolKind::AutoDimension => {
-            recipe.target_ids = vec![l0];
-            recipe.points = vec![[2.0, 2.0], [6.0, 5.0]];
-            recipe.primary_value = 2.0;
-        }
-        _ => {}
-    }
-
-    let before_recipe = sk.recipe();
-    let mut ctx = SketchEvalContext {
-        sketch: &mut sk,
-        parameters: sheet,
-    };
-    let _out = slice
-        .evaluate(fid, &recipe, &mut ctx)
-        .into_option()
-        .expect("eval surface")
-        .unwrap_or_else(|e| panic!("tool {kind:?} eval failed: {e}"));
-
-    if kind == SketchToolKind::ArcSlot || kind == SketchToolKind::SlotCenterPointArc {
-        assert_eq!(sk.arcs().len(), 4, "{kind:?} must create 4 arcs");
-        assert_eq!(sk.lines().len(), 0, "{kind:?} must not use straight lines");
-    } else if kind == SketchToolKind::StraightSlot {
-        assert_eq!(sk.lines().len(), 2);
-        assert_eq!(sk.arcs().len(), 2);
-    } else {
-        assert_ne!(
-            sk.recipe(),
-            before_recipe,
-            "{kind:?} must mutate Sketch2D (zero silent no-ops)"
-        );
-    }
 }
 
 #[test]

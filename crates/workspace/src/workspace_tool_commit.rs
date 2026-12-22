@@ -183,12 +183,10 @@ fn commit_part_tool(
             values,
         );
     }
-    if let Some(wire_kind) =
-        crate::workspace_sketch_commit::sketch_constraint_wire_kind(tool.command_id())
-    {
-        return crate::workspace_sketch_commit::commit_sketch_constraint_repl_tool(
-            state, doc_id, wire_kind, values,
-        );
+    let sketch_commit =
+        crate::workspace_sketch_commit::try_commit(state, doc_id, tool.command_id(), values);
+    if let Some(committed) = sketch_commit {
+        return committed;
     }
     crate::part_panel_commit::commit_part_feature_create(
         state,

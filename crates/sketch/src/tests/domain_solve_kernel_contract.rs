@@ -215,6 +215,7 @@ fn all_13_constraint_slices_apply_real_planar_constraints() {
         let mut ctx = SketchEvalContext {
             sketch: &mut sk,
             parameters: &sheet,
+            ids: &mut Default::default(),
         };
         let out = slice
             .evaluate(fid, &recipe, &mut ctx)

@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The interactive session of one sketch constraint. It holds the entities that the user selected,
+//! so the constraint always applies to them (#4308).
+
+use super::{SketchConstraintKind, constraint_meta::constraint_meta};
+use oblikovati_command_core::{
+    CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
+    SelectorKind, ToolLaunchMode, ToolPick, ToolStepOutcome,
+};
+use std::collections::BTreeMap;
+
+/// The role of a pick on a point of the sketch, such as a line end.
+const SKETCH_POINT_ROLE: &str = "point";
+
+pub(super) fn create_constraint_tool(
+    kind: SketchConstraintKind,
+    mode: ToolLaunchMode,
+) -> Box<dyn InteractiveTool> {
+    Box::new(SketchConstraintTool {
+        kind,
+        mode,
+        entities: Vec::new(),
+        points: 0,
+        value: String::new(),
+        dim_focused: false,
+    })
+}
+
+struct SketchConstraintTool {
+    kind: SketchConstraintKind,
+    mode: ToolLaunchMode,
+    entities: Vec<String>,
+    /// How many of the picks are sketch points.
+    points: usize,
+    /// The typed dimension; empty means the measured size.
+    value: String,
+    dim_focused: bool,
+}
+
+impl SketchConstraintTool {
+    fn is_dimension(&self) -> bool {
+        self.kind == SketchConstraintKind::GeneralDimension
+    }
+
+    fn proceed(&self, message: &str) -> ToolStepOutcome {
+        ToolStepOutcome::Continue {
+            prompt: self.prompt().into(),
+            message: Some(message.into()),
+        }
+    }
+
+    fn reject(&self, reason: impl std::fmt::Display) -> ToolStepOutcome {
+        ToolStepOutcome::Rejected {
+            reason: format!("{}: {reason}", self.command_id()),
+        }
+    }
+
+    /// One line can be horizontal or vertical, but one point can not.
+    fn needed(&self) -> usize {
+        let direction = matches!(
+            self.kind,
+            SketchConstraintKind::Horizontal | SketchConstraintKind::Vertical
+        );
+        if direction && self.points > 0 {
+            return 2;
+        }
+        constraint_meta(self.kind).min_entities
+    }
+
+    fn select(&mut self, id: &str, role: &str) -> ToolStepOutcome {
+        let id = id.split('@').next().unwrap_or(id).to_owned();
+        if self.entities.contains(&id) {
+            return self.reject(format_args!(
+                "expected a different entity, got {id:?} again"
+            ));
+        }
+        self.entities.push(id);
+        self.points += usize::from(role == SKETCH_POINT_ROLE);
+        self.dim_focused = self.is_dimension();
+        // A dimension waits for its value, or for one more entity.
+        if !self.is_dimension() && self.entities.len() >= self.needed() {
+            return self.on_enter();
+        }
+        self.proceed("Entity selected")
+    }
+
+    fn set_value(&mut self, value: String) -> ToolStepOutcome {
+        self.value = value;
+        self.dim_focused = true;
+        self.proceed("Dimension value changed")
+    }
+
+    fn controls(&self) -> Vec<PanelControlSpec> {
+        let min_count = self.needed();
+        let mut controls = vec![PanelControlSpec::Selector {
+            id: "entities".into(),
+            label: "Entities".into(),
+            kind: SelectorKind::SketchEntity,
+            min_count,
+            max_count: Some(min_count.max(2)),
+            selected_count: self.entities.len(),
+        }];
+        if self.is_dimension() {
+            controls.push(PanelControlSpec::TextInput {
+                id: "value".into(),
+                label: "Dimension (empty: measured size)".into(),
+                value: self.value.clone(),
+                required: false,
+            });
+        }
+        controls
+    }
+}
+
+impl InteractiveTool for SketchConstraintTool {
+    fn command_id(&self) -> &str {
+        constraint_meta(self.kind).command_id
+    }
+
+    fn prompt(&self) -> &str {
+        "Select sketch entities to constrain"
+    }
+
+    fn options(&self) -> &[&str] {
+        &["Done"]
+    }
+
+    fn panel_spec(&self) -> PropertyPanelSpec {
+        let meta = constraint_meta(self.kind);
+        let mut spec = PropertyPanelSpec::new(meta.command_id, meta.label);
+        spec.sections.push(PanelSection {
+            id: "constraint_inputs".into(),
+            title: meta.label.into(),
+            collapsed: false,
+            controls: self.controls(),
+        });
+        spec
+    }
+
+    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        let entities = PanelValue::Selection(self.entities.clone());
+        let mut values = BTreeMap::from([("entities".to_owned(), entities)]);
+        if self.is_dimension() {
+            values.insert("value".into(), PanelValue::Expression(self.value.clone()));
+        }
+        values
+    }
+
+    fn dimension_input_focused(&self) -> bool {
+        self.dim_focused
+    }
+
+    fn launch_mode(&self) -> ToolLaunchMode {
+        self.mode
+    }
+
+    fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
+        match pick {
+            ToolPick::Entity { id, role } => self.select(&id, &role),
+            other => self.reject(format_args!("expected a sketch entity, got {other:?}")),
+        }
+    }
+
+    fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
+        match (field_id, value) {
+            ("entities", PanelValue::Selection(ids)) => {
+                self.entities = ids;
+                self.points = 0;
+                self.dim_focused = self.is_dimension() && !self.entities.is_empty();
+                self.proceed("Selection changed")
+            }
+            ("value", PanelValue::Expression(raw) | PanelValue::Text(raw))
+                if self.is_dimension() =>
+            {
+                self.set_value(raw)
+            }
+            (_, value) => self.reject(format_args!(
+                "expected a field of this constraint, got {field_id:?} = {value:?}"
+            )),
+        }
+    }
+
+    fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
+        match token {
+            CommandToken::Value(value) if self.is_dimension() && *value > 0.0 => {
+                self.set_value(value.to_string())
+            }
+            CommandToken::Keyword(word) if word.eq_ignore_ascii_case("done") => self.on_enter(),
+            other => self.reject(format_args!(
+                "expected a positive dimension value or Done, got {other:?}"
+            )),
+        }
+    }
+
+    fn on_enter(&mut self) -> ToolStepOutcome {
+        let (needed, selected) = (self.needed(), self.entities.len());
+        if selected < needed {
+            return self.reject(format_args!("expected {needed} entities, got {selected}"));
+        }
+        self.dim_focused = false;
+        ToolStepOutcome::Committed {
+            message: constraint_meta(self.kind).label.into(),
+        }
+    }
+
+    fn on_escape(&mut self) -> ToolStepOutcome {
+        self.dim_focused = false;
+        ToolStepOutcome::Cancelled {
+            message: format!("Cancelled {}", constraint_meta(self.kind).label),
+        }
+    }
+}

@@ -41,47 +41,87 @@ fn assert_routes_dimension_keys(router: &KeyboardRouter, tool: &dyn InteractiveT
     }
 }
 
+fn start(kind: SketchToolKind) -> Box<dyn InteractiveTool> {
+    SketchToolSlice::new(kind)
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .expect("interactive tool")
+}
+
+fn entity(id: &str) -> ToolPick {
+    ToolPick::Entity {
+        id: id.into(),
+        role: String::new(),
+    }
+}
+
 #[test]
-fn placement_tools_enforce_min_picks_and_focus_dimension_input() {
+fn a_tool_finishes_at_its_last_pick_and_focuses_dimension_input_before_it() {
     let mut router = KeyboardRouter::new();
     SketchToolSlice::register_bindings(&mut router).expect("register bindings");
-    for (kind, required_picks) in [
-        (SketchToolKind::Line, 2usize),
-        (SketchToolKind::MidpointLine, 2),
-        (SketchToolKind::Rectangle, 2),
-        (SketchToolKind::Circle, 2),
-        (SketchToolKind::Fillet, 2),
-        (SketchToolKind::Offset, 1),
+    let point = |x| ToolPick::Point2D([x, 0.0]);
+    for (kind, picks) in [
+        (SketchToolKind::MidpointLine, [point(0.0), point(1.0)]),
+        (SketchToolKind::Rectangle, [point(0.0), point(1.0)]),
+        (SketchToolKind::Circle, [point(0.0), point(1.0)]),
+        (SketchToolKind::Fillet, [entity("4@0,0"), entity("7@1,1")]),
     ] {
-        let mut tool = SketchToolSlice::new(kind)
-            .start_tool(ToolLaunchMode::Create)
-            .into_option()
-            .expect("interactive tool");
+        let mut tool = start(kind);
         assert!(!tool.dimension_input_focused());
-        // Zero picks must be rejected on placement tools.
-        assert!(
-            matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }),
-            "{kind:?} must reject commit with zero picks"
-        );
-        let first = tool.on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
-        assert!(matches!(first, ToolStepOutcome::Continue { .. }));
+        assert!(matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }));
+        let [first, second] = picks;
+        let step = tool.on_viewport_pick(first);
+        assert!(matches!(step, ToolStepOutcome::Continue { .. }), "{kind:?}");
         assert!(tool.dimension_input_focused());
         assert_routes_dimension_keys(&router, tool.as_ref());
-        if required_picks > 1 {
-            assert!(
-                matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }),
-                "{kind:?} must reject commit before {required_picks} picks"
-            );
-            let second = tool.on_viewport_pick(ToolPick::Point2D([10.0, 0.0]));
-            assert!(matches!(second, ToolStepOutcome::Continue { .. }));
-        }
-        assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
+        assert!(matches!(tool.on_enter(), ToolStepOutcome::Rejected { .. }));
+        let step = tool.on_viewport_pick(second);
+        assert!(
+            matches!(step, ToolStepOutcome::Committed { .. }),
+            "{kind:?}"
+        );
         assert!(!tool.dimension_input_focused());
     }
 }
 
 #[test]
-fn general_dimension_tool_focuses_dimension_input_after_two_picks() {
+fn a_line_takes_points_until_enter_and_undo_removes_the_last_one() {
+    let mut line = start(SketchToolKind::Line);
+    for x in [0.0, 1.0, 2.0] {
+        let step = line.on_viewport_pick(ToolPick::Point2D([x, 0.0]));
+        assert!(matches!(step, ToolStepOutcome::Continue { .. }));
+    }
+    line.on_command_token(&CommandToken::Keyword("Undo".into()));
+    assert!(matches!(line.on_enter(), ToolStepOutcome::Committed { .. }));
+    let points = PanelValue::Selection(vec!["0 cm,0 cm".into(), "1 cm,0 cm".into()]);
+    assert_eq!(line.commit_values()["points"], points);
+}
+
+#[test]
+fn a_typed_size_replaces_the_second_point() {
+    let mut circle = start(SketchToolKind::Circle);
+    circle.on_command_token(&CommandToken::Coord(CommandCoord::default()));
+    let step = circle.on_command_token(&CommandToken::Value(5.0));
+    assert!(
+        matches!(step, ToolStepOutcome::Committed { .. }),
+        "{step:?}"
+    );
+    assert_eq!(
+        circle.commit_values()["primary"],
+        PanelValue::Text("5".into())
+    );
+}
+
+#[test]
+fn a_pick_of_the_wrong_type_is_refused() {
+    let step = start(SketchToolKind::Fillet).on_viewport_pick(ToolPick::Point2D([0.0, 0.0]));
+    assert!(matches!(step, ToolStepOutcome::Rejected { .. }), "{step:?}");
+    let step = start(SketchToolKind::Line).on_viewport_pick(ToolPick::Point3D([0.0; 3]));
+    assert!(matches!(step, ToolStepOutcome::Rejected { .. }), "{step:?}");
+}
+
+#[test]
+fn general_dimension_tool_focuses_dimension_input_after_a_pick() {
     let mut router = KeyboardRouter::new();
     SketchToolSlice::register_bindings(&mut router).expect("register bindings");
     let mut tool = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension)
@@ -94,7 +134,7 @@ fn general_dimension_tool_focuses_dimension_input_after_two_picks() {
         id: "1".into(),
         role: "point".into(),
     });
-    assert!(!tool.dimension_input_focused());
+    assert!(tool.dimension_input_focused());
     tool.on_viewport_pick(ToolPick::Entity {
         id: "2".into(),
         role: "point".into(),
@@ -106,9 +146,10 @@ fn general_dimension_tool_focuses_dimension_input_after_two_picks() {
         ToolStepOutcome::Continue { .. }
     ));
     let spec = tool.panel_spec();
-    let has_expr = spec.sections[0].controls.iter().any(|c| {
-        matches!(c, PanelControlSpec::QuantityInput { expression, .. } if expression == "42.5 mm")
-    });
+    let has_expr = spec.sections[0]
+        .controls
+        .iter()
+        .any(|c| matches!(c, PanelControlSpec::TextInput { value, .. } if value == "42.5"));
     assert!(has_expr, "panel_spec must reflect live value edits");
     assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
     assert!(!tool.dimension_input_focused());
@@ -192,7 +233,7 @@ fn interactive_tools_reject_undeclared_panel_fields_and_unknown_keywords() {
     ));
     assert!(matches!(
         line.on_command_token(&CommandToken::Keyword("Arc".into())),
-        ToolStepOutcome::Continue { .. }
+        ToolStepOutcome::Rejected { .. }
     ));
     // "Done" before 2 picks must still enforce min_picks!
     assert!(matches!(

@@ -36,7 +36,11 @@ fn constraints_glyphs_dimensions_and_auto_dimension_round_trip() {
 
     let listed: ListConstraintsResult =
         h.call(METHOD_SKETCH_CONSTRAINTS, &SketchArgs { sketch_index: sk });
-    assert_eq!(listed.constraints.as_deref().map(<[_]>::len), Some(3));
+    // The distance is a dimension, so it is not in this list.
+    let rows = listed.constraints.expect("constraints");
+    let kinds: Vec<&str> = rows.iter().map(|row| row.kind.as_str()).collect();
+    assert_eq!(kinds, ["fix", "horizontalAlign"]);
+    assert_eq!(rows[1].entities, Some(vec![p0.0, p1.0]));
 
     let _: OKResult = h.call(
         METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,

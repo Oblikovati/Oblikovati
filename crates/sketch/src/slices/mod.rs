@@ -2,21 +2,30 @@
 //! Exhaustive registration and enums for all 45 2D sketch tools and 13 sketch constraints.
 
 mod constraint_meta;
+mod constraint_session;
 mod constraint_slice;
+mod dimension_operands;
+mod relation_edit;
+mod relation_operands;
 mod sketch3d_meta;
 mod sketch3d_slice;
 mod sketch3d_wire;
 mod tool_eval;
-mod tool_eval_ops;
+mod tool_fields;
 mod tool_meta;
 mod tool_meta_ext;
+mod tool_modify;
 mod tool_panel;
+mod tool_place;
+mod tool_recipe;
+mod tool_request;
 mod tool_session;
 mod tool_slice;
 mod wire;
 
 pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
-pub use tool_eval::{SketchEvalContext, SketchEvalOutput, SketchToolRecipe};
+pub use tool_eval::{SketchEvalContext, SketchEvalOutput};
+pub use tool_recipe::SketchToolRecipe;
 pub use tool_slice::SketchToolSlice;
 pub use wire::SketchWireSession;
 
@@ -261,7 +270,7 @@ pub fn register_sketch_tool_factories(repl: &mut CommandRepl) {
     for &kind in SketchConstraintKind::ALL {
         let slice = SketchConstraintSlice::new(kind);
         register_factory(slice, repl, move || {
-            constraint_slice::create_constraint_tool(kind, ToolLaunchMode::Create)
+            constraint_session::create_constraint_tool(kind, ToolLaunchMode::Create)
         });
     }
     sketch3d_slice::Sketch3DCommandSlice::register_tool_factories(repl);

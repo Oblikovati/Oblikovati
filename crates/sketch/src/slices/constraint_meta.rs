@@ -69,7 +69,7 @@ const CONSTRAINT_META: [ConstraintMeta; 13] = [
         aliases: &["HORIZ"],
         default_chord: Some("Shift+-"),
         wire_method: METHOD_SKETCH_ADD_CONSTRAINT,
-        min_entities: 2,
+        min_entities: 1,
     },
     ConstraintMeta {
         command_id: "Sketch.Vertical",
@@ -78,7 +78,7 @@ const CONSTRAINT_META: [ConstraintMeta; 13] = [
         aliases: &["VERT"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_CONSTRAINT,
-        min_entities: 2,
+        min_entities: 1,
     },
     ConstraintMeta {
         command_id: "Sketch.Parallel",
@@ -132,7 +132,7 @@ const CONSTRAINT_META: [ConstraintMeta; 13] = [
         aliases: &["DIM", "D"],
         default_chord: Some("Shift+D"),
         wire_method: METHOD_SKETCH_ADD_DIMENSION,
-        min_entities: 2,
+        min_entities: 1,
     },
 ];
 

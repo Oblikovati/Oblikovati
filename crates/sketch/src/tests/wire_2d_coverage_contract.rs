@@ -203,7 +203,7 @@ fn constraints_glyphs_auto_and_drive_dimensions_contract() {
     assert_dimension_ops(&mut e);
     let list: ListConstraintsResult = call2d(&mut e, METHOD_SKETCH_CONSTRAINTS, &sk_arg);
     let rows = list.constraints.expect("constraints");
-    assert!(rows.iter().any(|c| c.kind == "coincident") && rows.iter().any(|c| c.kind == "fix"));
+    assert!(rows.iter().any(|c| c.kind == "coincident") && rows.iter().any(|c| c.kind == "ground"));
     let last = rows.len() - 1;
     let d1: OKResult = call2d(
         &mut e,

@@ -372,6 +372,10 @@ pub use entity_edit::SketchEntityEditError;
 mod line_split;
 pub use line_split::SketchLineSplitReport;
 
+mod commit;
+mod relation_shape;
+pub(crate) use commit::*;
+pub(crate) use relation_shape::relation_shape;
 mod line_endpoint;
 pub use line_endpoint::{SketchLineEnd, SketchLineEndpointReport};
 mod rectangular_pattern;

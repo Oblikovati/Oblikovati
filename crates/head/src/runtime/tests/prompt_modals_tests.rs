@@ -144,7 +144,11 @@ fn constraint_modals_roll_back_and_trigger_from_gui_and_wire() {
     for expr in ["10 mm", "20 mm"] {
         let dim =
             json!({"sketchIndex": 0, "kind": "distance", "entities": [id], "expression": expr});
-        let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, dim);
+        let body = dim.to_string();
+        let reply = rt.dispatch_wire(METHOD_SKETCH_ADD_DIMENSION, body.as_bytes(), &mut || {
+            Err("no picture".into())
+        });
+        assert_eq!(reply.is_ok(), expr == "10 mm", "{reply:?}");
     }
     assert_eq!(
         rt.build_frame_commands().constraint_dialog.map(|d| d.kind),

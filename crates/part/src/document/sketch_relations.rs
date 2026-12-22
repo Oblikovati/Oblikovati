@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! New constraints and dimensions of the sketches of the part (#4308).
+
+use super::{PartDocument, validation_err};
+use crate::eval_source::SketchSolveLimits;
+use oblikovati_api::wire::{
+    AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,
+};
+use oblikovati_foundation::{Document, DomainError, ParameterId};
+use oblikovati_sketch::{
+    DocumentSketchId, Sketch2D, SketchConstraintSlice, SketchError, SketchPoint2D,
+};
+
+impl PartDocument {
+    /// Add the geometric constraint of `request` to a sketch and solve the sketch.
+    ///
+    /// A constraint that the sketch can not satisfy is an error.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddConstraintArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn parallel(part: &mut PartDocument, sketch: DocumentSketchId) {
+    ///     let entities = Some(vec![3, 6]);
+    ///     let request = AddConstraintArgs { kind: "parallel".into(), entities, ..Default::default() };
+    ///     part.add_sketch_constraint(sketch, &request).unwrap();
+    /// }
+    /// ```
+    pub fn add_sketch_constraint(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+    ) -> Result<AddConstraintResult, DomainError> {
+        let (geometry, _) = self.with_constraint(sketch, request)?;
+        self.adopt_constraint(sketch, request, geometry)
+    }
+
+    /// Add a constraint as [`Self::add_sketch_constraint`] does, but refuse one that the sketch
+    /// already has or that only repeats other constraints. The interactive tools use this.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddConstraintArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn again(part: &mut PartDocument, sketch: DocumentSketchId, request: &AddConstraintArgs) {
+    ///     part.add_sketch_constraint(sketch, request).unwrap();
+    ///     assert!(part.add_new_sketch_constraint(sketch, request).is_err());
+    /// }
+    /// ```
+    pub fn add_new_sketch_constraint(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+    ) -> Result<AddConstraintResult, DomainError> {
+        let (geometry, id) = self.with_constraint(sketch, request)?;
+        let subject = format!(
+            "sketch constraint {:?} of {:?}",
+            request.kind,
+            request.entities.as_deref().unwrap_or_default()
+        );
+        if geometry.repeats_relation(id) {
+            return Err(refused(
+                subject,
+                "a new constraint; this one already exists",
+            ));
+        }
+        if self.adds_redundancy(sketch, &geometry)? {
+            return Err(refused(subject, OVER_CONSTRAINS));
+        }
+        self.adopt_constraint(sketch, request, geometry)
+    }
+
+    fn with_constraint(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+    ) -> Result<(Sketch2D, u64), DomainError> {
+        let anchors = self.sketch_anchors(sketch)?;
+        let id = self.allocate_id()?;
+        let mut geometry = self.sketch_geometry(sketch)?.clone();
+        SketchConstraintSlice::add_constraint(
+            &mut geometry,
+            request,
+            id,
+            &self.parameters,
+            &anchors,
+        )?;
+        Ok((geometry, id))
+    }
+
+    fn adopt_constraint(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+        geometry: Sketch2D,
+    ) -> Result<AddConstraintResult, DomainError> {
+        let index = geometry.geometric_constraints().count() - 1;
+        self.replace_sketch_geometry(sketch, geometry)?;
+        self.require_solved_sketch(sketch)?;
+        Ok(AddConstraintResult {
+            index: index as i64,
+            kind: request.kind.clone(),
+            dof: self.sketch_dof(sketch)?,
+        })
+    }
+
+    /// Add the dimension of `request` to a sketch, with a new model parameter that drives it.
+    ///
+    /// A driving dimension that only repeats other constraints is an error.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn radius(part: &mut PartDocument, sketch: DocumentSketchId) {
+    ///     let (entities, expression) = (Some(vec![3]), "5 mm".to_owned());
+    ///     let request = AddDimensionArgs { kind: "radius".into(), entities, expression, ..Default::default() };
+    ///     part.add_sketch_dimension(sketch, &request).unwrap();
+    /// }
+    /// ```
+    pub fn add_sketch_dimension(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<AddDimensionResult, DomainError> {
+        let mut geometry = self.sketch_geometry(sketch)?.clone();
+        let (parameter, name) = self.add_dimension_parameter(&geometry, request)?;
+        let id = self.allocate_id()?;
+        SketchConstraintSlice::add_dimension(&mut geometry, request, id, parameter)?;
+        // A conflict must be found before the solve, because the solve can only fail to converge.
+        if !request.driven && self.adds_redundancy(sketch, &geometry)? {
+            let entities = request.entities.as_deref().unwrap_or_default();
+            let subject = format!("sketch dimension {:?} of {entities:?}", request.kind);
+            return Err(refused(subject, OVER_CONSTRAINS));
+        }
+        let index = geometry.dimension_parameters().len() - 1;
+        self.replace_sketch_geometry(sketch, geometry)?;
+        self.require_solved_sketch(sketch)?;
+        let measured = self.sketch_geometry(sketch)?.measure_dimension_raw(id);
+        Ok(AddDimensionResult {
+            index: index as i64,
+            kind: request.kind.clone(),
+            parameter: name,
+            value: measured.map_err(invalid)?.0,
+            dof: self.sketch_dof(sketch)?,
+        })
+    }
+
+    fn add_dimension_parameter(
+        &mut self,
+        geometry: &Sketch2D,
+        request: &AddDimensionArgs,
+    ) -> Result<(u64, String), DomainError> {
+        let quantity = SketchConstraintSlice::dimension_quantity(geometry, request)?;
+        let name = self.next_model_parameter_name();
+        let id = self.allocate_id()?;
+        self.parameters
+            .insert_scalar_expression(id, &name, &request.expression, quantity)
+            .map_err(|cause| validation_err("sketch dimension expression", cause))?;
+        self.on_parameters_changed(&[ParameterId::new(id)?])?;
+        Ok((id, name))
+    }
+
+    fn sketch_geometry(&self, sketch: DocumentSketchId) -> Result<&Sketch2D, DomainError> {
+        self.sketches
+            .get(sketch)
+            .map(|placed| placed.geometry())
+            .map_err(invalid)
+    }
+
+    fn sketch_anchors(&self, sketch: DocumentSketchId) -> Result<Vec<SketchPoint2D>, DomainError> {
+        self.to_eval_snapshot()
+            .resolve_sketch_projected_points(sketch)
+            .map_err(invalid)
+    }
+
+    fn require_solved_sketch(&self, sketch: DocumentSketchId) -> Result<(), DomainError> {
+        let anchors = self
+            .to_eval_snapshot()
+            .resolve_sketch_projected_points(sketch);
+        self.sketches
+            .get(sketch)
+            .map_err(invalid)?
+            .require_converged_with_projection_inputs(&self.parameters, &anchors)
+            .map(|_| ())
+            .map_err(|cause| validation_err("sketch solve", cause))
+    }
+
+    fn sketch_dof(&self, sketch: DocumentSketchId) -> Result<i64, DomainError> {
+        let tolerance = SketchSolveLimits::default().rank_tolerance;
+        let status = self.analyze_sketch_constraints(sketch, tolerance);
+        status.map(|status| status.dof).map_err(invalid)
+    }
+
+    /// True when `candidate` has more dependent equations than the current sketch.
+    fn adds_redundancy(
+        &self,
+        sketch: DocumentSketchId,
+        candidate: &Sketch2D,
+    ) -> Result<bool, DomainError> {
+        let anchors = self.sketch_anchors(sketch)?;
+        let tolerance = SketchSolveLimits::default().rank_tolerance;
+        let redundant = |geometry: &Sketch2D| {
+            geometry
+                .analyze_with_grounded_points(&self.parameters, &anchors, tolerance)
+                .map(|structure| structure.redundant_equations)
+                .map_err(invalid)
+        };
+        Ok(redundant(candidate)? > redundant(self.sketch_geometry(sketch)?)?)
+    }
+}
+
+const OVER_CONSTRAINS: &str = "a size or relation that other constraints do not set; this one \
+    over-constrains the sketch (a driven dimension can measure it)";
+
+fn invalid(cause: SketchError) -> DomainError {
+    cause.into_domain_error()
+}
+
+fn refused(subject: String, expected: &str) -> DomainError {
+    DomainError::Validation {
+        subject,
+        expected: expected.into(),
+    }
+}

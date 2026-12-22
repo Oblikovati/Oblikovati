@@ -2,114 +2,25 @@
 //! Sketch constraint authoring, entity enumeration, dimension listing, and DOF status wire handlers.
 
 use super::{
-    decode_wire_arguments, encode_wire_reply, ok_reply,
-    sketch::{active_part, active_part_id, sketch_err},
+    decode_wire_arguments, encode_wire_reply,
+    sketch::{active_part, active_part_id},
     sketch_entity_input::resolve_sketch_id,
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
-use oblikovati_foundation::{Document, DomainError};
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{Sketch2D, SketchEntityId};
+use oblikovati_sketch::Sketch2D;
 
 pub(super) fn constrain_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddConstraintArgs = decode_wire_arguments(METHOD_SKETCH_ADD_CONSTRAINT, request)?;
     let id = active_part_id(ws)?;
-    ws.edit_part(id, "Add Constraint", |doc| apply_constraint(doc, &args))
+    let (reply, _) = ws
+        .edit_part(id, "Add Constraint", |doc| {
+            let sketch = resolve_sketch_id(doc, args.sketch_index)?;
+            doc.add_sketch_constraint(sketch, &args)
+        })
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
-}
-
-fn apply_constraint(doc: &mut PartDocument, args: &AddConstraintArgs) -> Result<(), DomainError> {
-    let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
-    let mut geom = doc
-        .sketches()
-        .get(sketch_id)
-        .map_err(sketch_err)?
-        .geometry()
-        .clone();
-    let entities = args.entities.as_deref().unwrap_or_default();
-    let cid = doc.base_mut().reservations_mut().allocate()?;
-    add_constraint_kind(&mut geom, cid, &args.kind, entities)?;
-    doc.replace_sketch_geometry(sketch_id, geom)
-}
-
-fn add_constraint_kind(
-    geom: &mut Sketch2D,
-    cid: u64,
-    kind: &str,
-    entities: &[u64],
-) -> Result<(), DomainError> {
-    match kind {
-        "ground" => add_ground(geom, cid, entities),
-        "fix" => add_fix(geom, cid, entities),
-        "horizontal" => geom
-            .add_horizontal_constraint(cid, line_endpoints(geom, entities)?)
-            .map_err(sketch_err),
-        "vertical" => geom
-            .add_vertical_constraint(cid, line_endpoints(geom, entities)?)
-            .map_err(sketch_err),
-        "coincident" => add_coincident(geom, cid, entities),
-        "pointOnCircle" | "pointOnCurve" | "onCurve" => add_point_on_curve(geom, cid, entities),
-        other => Err(sketch_err(format!("unsupported constraint kind {other:?}"))),
-    }
-}
-
-fn add_fix(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
-    let target = *entities.first().ok_or_else(|| sketch_err("fix entity"))?;
-    let pt = center_or_point(geom, SketchEntityId(target));
-    geom.add_fix_point(cid, pt).map_err(sketch_err)
-}
-
-fn add_point_on_curve(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
-    if entities.len() < 2 {
-        return Err(sketch_err("pointOnCurve requires [point, curve]"));
-    }
-    geom.add_point_on_circular_curve(
-        cid,
-        SketchEntityId(entities[0]),
-        SketchEntityId(entities[1]),
-    )
-    .map_err(sketch_err)
-}
-
-fn add_ground(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
-    let target = *entities
-        .first()
-        .ok_or_else(|| sketch_err("ground entity"))?;
-    let pt = center_or_point(geom, SketchEntityId(target));
-    geom.add_ground_point(cid, pt).map_err(sketch_err)
-}
-
-fn add_coincident(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
-    if entities.len() < 2 {
-        return Err(sketch_err("coincident requires 2 points"));
-    }
-    let pair = [SketchEntityId(entities[0]), SketchEntityId(entities[1])];
-    geom.add_coincident_constraint(cid, pair)
-        .map_err(sketch_err)
-}
-
-pub(super) fn line_endpoints(
-    geom: &Sketch2D,
-    entities: &[u64],
-) -> Result<[SketchEntityId; 2], DomainError> {
-    if entities.len() >= 2 {
-        return Ok([SketchEntityId(entities[0]), SketchEntityId(entities[1])]);
-    }
-    let target = *entities.first().ok_or_else(|| sketch_err("line entity"))?;
-    geom.lines()
-        .iter()
-        .find(|l| l.id.0 == target)
-        .map(|l| l.endpoints)
-        .ok_or_else(|| sketch_err("existing line or 2 points"))
-}
-
-fn center_or_point(geom: &Sketch2D, id: SketchEntityId) -> SketchEntityId {
-    geom.circles()
-        .iter()
-        .find(|c| c.id == id)
-        .map_or(id, |c| c.center)
+    encode_wire_reply(&reply)
 }
 
 pub(super) fn sketch_entities(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

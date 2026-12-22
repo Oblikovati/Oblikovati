@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shape of each 2D drawing tool, built from the picked points and the typed values.
+
+use super::{
+    SketchToolKind,
+    tool_recipe::{SketchToolRecipe, ToolPoint},
+};
+use crate::{
+    kernel::planar_curve::MartensiteSketchConstruction,
+    sketch::{
+        SketchCircleConstruction, SketchConstructionPolicy, SketchError, SketchPlacementGeometry,
+        SketchPlacementRecipe, SketchPolygonSeed,
+    },
+    tolerances::DIRECTION_TOL,
+};
+use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
+use std::f64::consts::PI;
+
+/// The inputs of one drawing tool, with all expressions evaluated.
+struct Drawing<'a> {
+    recipe: &'a SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    primary: Option<f64>,
+    secondary: Option<f64>,
+}
+
+/// Build the shape of a drawing tool, connected to the sketch points that the user selected.
+pub(super) fn placement(
+    recipe: &SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    sheet: &ParameterSheet,
+) -> Result<SketchPlacementRecipe, DomainError> {
+    let picked = points.clone();
+    let drawing = Drawing {
+        recipe,
+        points,
+        primary: recipe.optional("primary", sheet)?,
+        secondary: recipe.optional("secondary", sheet)?,
+    };
+    let mut shape = drawing.shape()?;
+    connect(&mut shape, &picked);
+    for member in &mut shape.members {
+        let is_point = matches!(member.geometry, SketchPlacementGeometry::Point(_));
+        member.construction |= recipe.construction && !is_point;
+    }
+    Ok(shape)
+}
+
+/// Use the selected sketch point instead of a new point at the same position.
+fn connect(shape: &mut SketchPlacementRecipe, picked: &[ToolPoint]) {
+    for point in picked {
+        let Some(owned) = point.owned else { continue };
+        for (index, position) in shape.points.iter().enumerate() {
+            if *position == point.at {
+                shape.picked_points.insert(index, owned);
+            }
+        }
+    }
+}
+
+/// The center, the two ends, and the counter-clockwise direction of an arc.
+type PlacedArc = ([f64; 2], [[f64; 2]; 2], bool);
+
+impl Drawing<'_> {
+    fn shape(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let shape = match self.recipe.kind {
+            K::Point => SketchPlacementRecipe::point(self.at(0)?),
+            K::Line => return self.line_chain(),
+            K::Centerline => return self.centerline(),
+            K::MidpointLine => {
+                let center = self.at(0)?;
+                let half = self.primary.map(|length| length / 2.0);
+                SketchPlacementRecipe::midpoint_line(center, self.end_of_line(center, 1, half)?)
+            }
+            K::Circle => {
+                let center = self.at(0)?;
+                SketchPlacementRecipe::circle(center, self.radius(center, 1)?)
+            }
+            K::Ellipse => return self.ellipse(),
+            K::Polygon => return self.polygon(),
+            _ => return self.rectangle_or_curve(),
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn rectangle_or_curve(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let shape = match self.recipe.kind {
+            K::Rectangle => SketchPlacementRecipe::rectangle([self.at(0)?, self.corner(1.0)?]),
+            K::CenterRectangle => {
+                SketchPlacementRecipe::center_rectangle(self.at(0)?, self.corner(0.5)?)
+            }
+            K::ThreePointRectangle => SketchPlacementRecipe::three_point_rectangle(
+                [self.at(0)?, self.at(1)?],
+                self.at(2)?,
+            ),
+            K::ThreePointCenterRectangle => SketchPlacementRecipe::three_point_center_rectangle(
+                [self.at(0)?, self.at(1)?],
+                self.at(2)?,
+            ),
+            K::ThreePointCircle => {
+                let [a, b, c] = self.three_points()?;
+                let (center, radius) = self.circle_through([a, b, c])?;
+                SketchPlacementRecipe::circle(center, radius)
+            }
+            K::ThreePointArc => {
+                let (center, ends, ccw) = self.arc_through_points()?;
+                SketchPlacementRecipe::arc(center, ends, ccw)
+            }
+            K::CenterPointArc => {
+                let (center, ends, ccw) = self.arc_from_center()?;
+                SketchPlacementRecipe::arc(center, ends, ccw)
+            }
+            _ => return self.slot(),
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn slot(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let width = self
+            .secondary
+            .filter(|width| *width > 0.0)
+            .ok_or_else(|| self.recipe.refused("a positive slot width"))?;
+        let shape = match self.recipe.kind {
+            K::StraightSlot => {
+                let ends = [self.at(0)?, self.at(1)?];
+                let side = self.beside_line(ends, width / 2.0)?;
+                SketchPlacementRecipe::center_to_center_slot(ends, side)
+            }
+            K::SlotOverall => {
+                let ends = [self.at(0)?, self.at(1)?];
+                SketchPlacementRecipe::overall_slot(ends, self.beside_line(ends, width / 2.0)?)
+            }
+            K::SlotCenterPoint => {
+                let (center, end) = (self.at(0)?, self.at(1)?);
+                let side = self.beside_line([mirrored(end, center), end], width / 2.0)?;
+                SketchPlacementRecipe::center_point_slot(center, end, side)
+            }
+            K::ArcSlot => {
+                let (center, ends, ccw) = self.arc_through_points()?;
+                SketchPlacementRecipe::three_point_arc_slot(center, ends, width, ccw)
+            }
+            K::SlotCenterPointArc => {
+                let (center, ends, ccw) = self.arc_from_center()?;
+                let outer = 1.0 + width / 2.0 / distance(center, ends[0]);
+                let side = toward(center, ends[0], outer);
+                SketchPlacementRecipe::center_point_arc_slot(center, ends, side, ccw)
+            }
+            other => {
+                return Err(self
+                    .recipe
+                    .refused(&format!("a drawing tool, got {other:?}")));
+            }
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn at(&self, index: usize) -> Result<[f64; 2], DomainError> {
+        let count = self.points.len();
+        let point = self.points.get(index).map(|point| point.at);
+        point.ok_or_else(|| {
+            let expected = format!("at least {} points, got {count}", index + 1);
+            self.recipe.refused(&expected)
+        })
+    }
+
+    fn three_points(&self) -> Result<[[f64; 2]; 3], DomainError> {
+        Ok([self.at(0)?, self.at(1)?, self.at(2)?])
+    }
+
+    /// A chain ends where it starts when the user selects the first point again, or says Close.
+    fn line_chain(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        self.at(1)?;
+        let mut points: Vec<[f64; 2]> = self.points.iter().map(|point| point.at).collect();
+        let returns = points.len() > 3 && points.first() == points.last();
+        if returns {
+            points.pop();
+        }
+        if let [start, _] = points[..] {
+            points[1] = self.end_of_line(start, 1, self.primary)?;
+        }
+        SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed)
+            .map_err(SketchError::into_domain_error)
+    }
+
+    fn centerline(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        let mut line = SketchPlacementRecipe::line_chain(&[self.at(0)?, self.at(1)?], false)
+            .map_err(SketchError::into_domain_error)?;
+        line.members
+            .iter_mut()
+            .for_each(|member| member.centerline = true);
+        Ok(line)
+    }
+
+    /// The picked end, or the point at the typed length in the direction of the pick.
+    fn end_of_line(
+        &self,
+        start: [f64; 2],
+        index: usize,
+        length: Option<f64>,
+    ) -> Result<[f64; 2], DomainError> {
+        let end = self.at(index)?;
+        let Some(length) = length else { return Ok(end) };
+        let picked = distance(start, end);
+        if picked <= DIRECTION_TOL || length <= 0.0 {
+            let expected = format!("a positive length and two different points, got {length}");
+            return Err(self.recipe.refused(&expected));
+        }
+        Ok(toward(start, end, length / picked))
+    }
+
+    fn radius(&self, center: [f64; 2], index: usize) -> Result<f64, DomainError> {
+        match self.primary {
+            Some(radius) => Ok(radius),
+            None => Ok(distance(center, self.at(index)?)),
+        }
+    }
+
+    /// The second rectangle corner; a typed width or height keeps the side that the user picked.
+    fn corner(&self, share: f64) -> Result<[f64; 2], DomainError> {
+        let start = self.at(0)?;
+        let picked = match (self.primary, self.secondary) {
+            (Some(_), Some(_)) => self.at(1).unwrap_or([start[0] + 1.0, start[1] + 1.0]),
+            _ => self.at(1)?,
+        };
+        let side = |axis: usize, typed: Option<f64>| {
+            let offset = picked[axis] - start[axis];
+            typed.map_or(picked[axis], |size| {
+                start[axis] + (size * share).copysign(offset)
+            })
+        };
+        Ok([side(0, self.primary), side(1, self.secondary)])
+    }
+
+    fn ellipse(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        let center = self.at(0)?;
+        let axis = match self.at(1) {
+            Ok(end) => [end[0] - center[0], end[1] - center[1]],
+            Err(missing) => self.primary.map(|_| [1.0, 0.0]).ok_or(missing)?,
+        };
+        let major = self.primary.unwrap_or_else(|| axis[0].hypot(axis[1]));
+        let minor = match self.secondary {
+            Some(minor) => minor,
+            None => self.distance_to_axis(center, axis, self.at(2)?)?,
+        };
+        SketchPlacementRecipe::ellipse(center, axis, [major, minor])
+            .map_err(SketchError::into_domain_error)
+    }
+
+    fn distance_to_axis(
+        &self,
+        center: [f64; 2],
+        axis: [f64; 2],
+        point: [f64; 2],
+    ) -> Result<f64, DomainError> {
+        let length = axis[0].hypot(axis[1]);
+        if length <= DIRECTION_TOL {
+            return Err(self.recipe.refused("a major axis longer than zero"));
+        }
+        let offset = [point[0] - center[0], point[1] - center[1]];
+        Ok((axis[0] * offset[1] - axis[1] * offset[0]).abs() / length)
+    }
+
+    fn polygon(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        let center = self.at(0)?;
+        let sides = self.recipe.count("sides", 3..=120)?;
+        let through = match (self.primary, self.at(1)) {
+            (None, picked) => picked?,
+            (Some(radius), Err(_)) => [center[0] + radius, center[1]],
+            (Some(radius), Ok(_)) => self.end_of_line(center, 1, Some(radius))?,
+        };
+        SketchPlacementRecipe::polygon(SketchPolygonSeed {
+            center,
+            through,
+            sides: usize::try_from(sides).unwrap_or_default(),
+            inscribed: !self.recipe.circumscribed,
+        })
+        .map_err(SketchError::into_domain_error)
+    }
+
+    fn circle_through(&self, points: [[f64; 2]; 3]) -> Result<([f64; 2], f64), DomainError> {
+        let options = SketchConstructionPolicy::default()
+            .in_working_units(1.0)
+            .map_err(SketchError::into_domain_error)?;
+        MartensiteSketchConstruction
+            .circumcircle(points, options)
+            .map(|circle| (circle.center, circle.radius))
+            .map_err(|cause| {
+                self.recipe
+                    .refused(&format!("three points on one circle: {cause}"))
+            })
+    }
+
+    /// The picks are the start, the end, and a point on the arc.
+    fn arc_through_points(&self) -> Result<PlacedArc, DomainError> {
+        let [start, end, middle] = self.three_points()?;
+        let (center, _) = self.circle_through([start, middle, end])?;
+        let ccw = MartensiteSketchConstruction
+            .arc_direction([start, middle, end])
+            .map_err(|cause| {
+                self.recipe
+                    .refused(&format!("three points on one arc: {cause}"))
+            })?;
+        Ok((center, [start, end], ccw))
+    }
+
+    /// The picks are the center, the start, and the direction of the end. The arc is the short way.
+    fn arc_from_center(&self) -> Result<PlacedArc, DomainError> {
+        let [center, start, end] = self.three_points()?;
+        let (radius, reach) = (distance(center, start), distance(center, end));
+        if radius <= DIRECTION_TOL || reach <= DIRECTION_TOL {
+            let expected = "a start and an end that are not at the arc center";
+            return Err(self.recipe.refused(expected));
+        }
+        // A picked end that is already on the circle must keep its exact position to connect.
+        let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
+        let end = if on_circle {
+            end
+        } else {
+            toward(center, end, radius / reach)
+        };
+        let angle = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]);
+        let ccw = (angle(end) - angle(start)).rem_euclid(2.0 * PI) <= PI;
+        Ok((center, [start, end], ccw))
+    }
+
+    /// A point at `offset` from the middle of a line.
+    fn beside_line(&self, [a, b]: [[f64; 2]; 2], offset: f64) -> Result<[f64; 2], DomainError> {
+        let length = distance(a, b);
+        if length <= DIRECTION_TOL {
+            return Err(self.recipe.refused("two different slot points"));
+        }
+        let normal = [(a[1] - b[1]) / length, (b[0] - a[0]) / length];
+        let middle = toward(a, b, 0.5);
+        Ok([
+            middle[0] + normal[0] * offset,
+            middle[1] + normal[1] * offset,
+        ])
+    }
+}
+
+fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+/// The point at `share` of the way from `start` to `end`.
+fn toward(start: [f64; 2], end: [f64; 2], share: f64) -> [f64; 2] {
+    [
+        start[0] + (end[0] - start[0]) * share,
+        start[1] + (end[1] - start[1]) * share,
+    ]
+}
+
+fn mirrored(point: [f64; 2], center: [f64; 2]) -> [f64; 2] {
+    [2.0 * center[0] - point[0], 2.0 * center[1] - point[1]]
+}

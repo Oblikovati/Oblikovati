@@ -242,18 +242,19 @@ impl Sketch2D {
     pub fn geometric_constraints_touching(
         &self,
         points: &[SketchEntityId],
-    ) -> Vec<(usize, u64, &'static str, Vec<u64>)> {
+    ) -> Vec<(usize, u64, String, Vec<u64>)> {
         self.geometric_constraints()
             .enumerate()
             .filter(|(_, c)| self.relation_touches_points(&c.relation, points))
-            .map(|(idx, c)| {
+            .filter_map(|(idx, c)| {
+                let (kind, _) = super::relation_shape(&c.relation)?;
                 let ids = self
                     .constraint_points(&c.relation)
                     .unwrap_or_default()
                     .into_iter()
                     .map(|id| id.0)
                     .collect();
-                (idx, c.id.0, constraint_kind_label(&c.relation), ids)
+                Some((idx, c.id.0, kind.0.into_owned(), ids))
             })
             .collect()
     }
@@ -325,35 +326,6 @@ impl Sketch2D {
             }
             _ => false,
         }
-    }
-}
-
-fn constraint_kind_label(relation: &PlanarConstraint) -> &'static str {
-    use PlanarConstraint as C;
-    match relation {
-        C::Coincident { .. } => "coincident",
-        C::Horizontal { .. } | C::LineHorizontal { .. } => "horizontal",
-        C::Vertical { .. } | C::LineVertical { .. } => "vertical",
-        C::Fix { .. } | C::FixCircle { .. } => "fix",
-        C::Ground { .. } => "ground",
-        C::Midpoint { .. } | C::ArcMidpoint { .. } => "midpoint",
-        C::PointOnLine { .. } => "pointOnLine",
-        C::PointOnCircularCurve { .. } => "pointOnCircle",
-        C::Concentric { .. } => "concentric",
-        C::EqualRadius { .. } => "equalRadius",
-        C::Symmetric { .. } => "symmetric",
-        C::Smooth { .. } => "smooth",
-        C::Lines { relation, .. } => line_relation_label(*relation),
-        _ => "geometric",
-    }
-}
-
-fn line_relation_label(relation: super::LineRelation) -> &'static str {
-    match relation {
-        super::LineRelation::Parallel => "parallel",
-        super::LineRelation::Perpendicular => "perpendicular",
-        super::LineRelation::Collinear => "collinear",
-        super::LineRelation::EqualLength => "equal",
     }
 }
 

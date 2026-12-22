@@ -8,6 +8,7 @@ mod model_states;
 mod mutations;
 mod sample;
 mod sketch_queries;
+mod sketch_relations;
 mod surfacing_state;
 
 use crate::{

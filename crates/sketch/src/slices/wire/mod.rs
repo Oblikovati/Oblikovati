@@ -116,6 +116,16 @@ pub struct SketchWireSession {
 }
 
 impl SketchWireSession {
+    /// The saved identity of the sketch that the user edits.
+    ///
+    /// # Example
+    /// ```
+    /// assert_eq!(oblikovati_sketch::SketchWireSession::default().edited_sketch(), None);
+    /// ```
+    pub fn edited_sketch(&self) -> Option<u64> {
+        self.editing_sketch
+    }
+
     /// Load host parameter collection and downstream feature dependents before wire dispatch.
     ///
     /// # Example

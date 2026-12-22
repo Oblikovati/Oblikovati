@@ -6,7 +6,6 @@ use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch::{active_part_id, sketch_err},
     sketch_entity_input::resolve_sketch_id,
-    sketch_queries::line_endpoints,
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
@@ -22,7 +21,10 @@ pub(super) fn sketch_add_dimension(
     let args: AddDimensionArgs = decode_wire_arguments(METHOD_SKETCH_ADD_DIMENSION, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws
-        .edit_part(id, "Add Dimension", |doc| apply_dimension(doc, &args))
+        .edit_part(id, "Add Dimension", |doc| {
+            let sketch = resolve_sketch_id(doc, args.sketch_index)?;
+            doc.add_sketch_dimension(sketch, &args)
+        })
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&res)
 }
@@ -36,45 +38,6 @@ pub(super) fn sketch_rectangle(ws: &mut WorkspaceState, request: &[u8]) -> Resul
         .edit_part(id, "Sketch Rectangle", |doc| apply_rectangle(doc, &args))
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&res)
-}
-
-fn apply_dimension(
-    doc: &mut PartDocument,
-    args: &AddDimensionArgs,
-) -> Result<AddDimensionResult, DomainError> {
-    let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
-    let (param_id, parameter, value) = bind_dimension_parameter(doc, &args.expression)?;
-    let index = insert_dimension_constraint(doc, sketch_id, param_id, args)?;
-    let dof = doc
-        .analyze_sketch_constraints(sketch_id, super::sketch::SKETCH_SOLVE_TOL_CM)
-        .map_err(sketch_err)?
-        .dof;
-    Ok(AddDimensionResult {
-        index,
-        kind: args.kind.clone(),
-        parameter,
-        value,
-        dof,
-    })
-}
-
-fn insert_dimension_constraint(
-    doc: &mut PartDocument,
-    sketch_id: oblikovati_sketch::DocumentSketchId,
-    param_id: u64,
-    args: &AddDimensionArgs,
-) -> Result<i64, DomainError> {
-    let mut geom = clone_sketch_geometry(doc, sketch_id)?;
-    let cid = doc.base_mut().reservations_mut().allocate()?;
-    let entities = args.entities.as_deref().unwrap_or_default();
-    attach_dimension_constraint(&mut geom, cid, param_id, args, entities)?;
-    if args.driven {
-        geom.set_dimension_reference_raw(cid, true)
-            .map_err(sketch_err)?;
-    }
-    let index = geom.dimension_parameters().len().saturating_sub(1) as i64;
-    doc.replace_sketch_geometry(sketch_id, geom)?;
-    Ok(index)
 }
 
 fn clone_sketch_geometry(
@@ -98,56 +61,6 @@ fn bind_dimension_parameter(
         return Err(sketch_err("dimension expression: expected non-empty value"));
     }
     doc.add_model_parameter(trimmed)
-}
-
-fn attach_dimension_constraint(
-    geom: &mut Sketch2D,
-    cid: u64,
-    param_id: u64,
-    args: &AddDimensionArgs,
-    entities: &[u64],
-) -> Result<(), DomainError> {
-    match args.kind.as_str() {
-        "distance" => attach_distance_dimension(geom, cid, param_id, &args.orientation, entities),
-        "radius" => attach_radius_dimension(geom, cid, param_id, entities),
-        other => Err(sketch_err(format!(
-            "unsupported dimension kind {other:?}: expected distance or radius"
-        ))),
-    }
-}
-
-fn attach_distance_dimension(
-    geom: &mut Sketch2D,
-    cid: u64,
-    param_id: u64,
-    orientation: &str,
-    entities: &[u64],
-) -> Result<(), DomainError> {
-    let pair = line_endpoints(geom, entities)?;
-    let res = match orientation.trim().to_ascii_lowercase().as_str() {
-        "horizontal" => geom.add_axis_distance_constraint(cid, pair, param_id, true),
-        "vertical" => geom.add_axis_distance_constraint(cid, pair, param_id, false),
-        "" | "aligned" => geom.add_aligned_distance_constraint(cid, pair, param_id),
-        other => {
-            return Err(sketch_err(format!(
-                "distance orientation {other:?}: expected aligned, horizontal, or vertical"
-            )));
-        }
-    };
-    res.map_err(sketch_err)
-}
-
-fn attach_radius_dimension(
-    geom: &mut Sketch2D,
-    cid: u64,
-    param_id: u64,
-    entities: &[u64],
-) -> Result<(), DomainError> {
-    let target = *entities
-        .first()
-        .ok_or_else(|| sketch_err("radius dimension requires 1 circle entity"))?;
-    geom.add_radius_constraint(cid, SketchEntityId(target), param_id)
-        .map_err(sketch_err)
 }
 
 fn apply_rectangle(
