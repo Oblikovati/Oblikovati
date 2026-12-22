@@ -5,17 +5,14 @@
 //! position (`body/0/face/3`), a sketch (`sketch:2/profile/1`), or a datum (`origin/axis/z`).
 use super::PanelInput;
 use crate::{
-    feature::{
-        sketch_sweep::planar_sweep_paths, surfacing_feature::sketch2d_curves,
-        work_axis::WorkAxisReference,
-    },
+    feature::{sketch_sweep::planar_sweep_paths, work_axis::WorkAxisReference},
     features::wire_helpers::{
         ResolvedPlaneRef, axis_ref,
         dto::{decode_wire_ref, resolve_body_selector},
         resolve_origin_or_work_plane,
     },
     kernel::{NamedSolid, body_queries::hex_key},
-    sketch::{SketchEntityId, SketchPlane},
+    sketch::SketchEntityId,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
@@ -74,7 +71,7 @@ impl PanelInput<'_> {
         item.ok_or_else(|| self.refuse(id, "one selected item"))
     }
 
-    fn required_picks(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+    pub(super) fn required_picks(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
         match items.is_empty() {
             true => Err(self.refuse(id, "at least one selected item")),
@@ -134,7 +131,12 @@ impl PanelInput<'_> {
         normal.ok_or_else(|| self.refuse(id, "a planar face or a plane"))
     }
 
-    fn entity_key(&self, id: &str, item: &str, kind: &str) -> Result<String, DomainError> {
+    pub(super) fn entity_key(
+        &self,
+        id: &str,
+        item: &str,
+        kind: &str,
+    ) -> Result<String, DomainError> {
         let item = item.trim();
         if let Some(position) = item.strip_prefix("body/") {
             return self.key_at(id, position, kind);
@@ -167,16 +169,6 @@ impl PanelInput<'_> {
             _ => body.edge_reference_keys(scope, guid),
         };
         keys.map_err(|cause| self.refuse(id, cause))
-    }
-
-    /// The reference keys of surfaces; a surface is a face, or a body for its first face.
-    pub(crate) fn surfaces(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
-        let items = self.required_picks(id)?;
-        let key = |item: &String| match item.starts_with("face:") || item.contains("/face/") {
-            true => self.face_key(id, item),
-            false => resolve_body_selector(self.part, item, id).map(|key| hex_key(&key)),
-        };
-        items.iter().map(key).collect()
     }
 
     /// The reference keys of the selected bodies.
@@ -266,7 +258,7 @@ impl PanelInput<'_> {
         }
     }
 
-    fn sketch_pick(&self, id: &str, item: &str) -> Result<SketchPick, DomainError> {
+    pub(super) fn sketch_pick(&self, id: &str, item: &str) -> Result<SketchPick, DomainError> {
         let refuse = || self.refuse(id, SKETCH_ITEM);
         let text = item.trim().strip_prefix("sketch:").ok_or_else(refuse)?;
         let mut parts = text.splitn(3, '/');
@@ -337,27 +329,6 @@ impl PanelInput<'_> {
         let mut paths = paths.iter();
         let number = paths.position(|path| path.iter().any(|part| part.curve == curve));
         number.ok_or_else(|| self.refuse(id, "a curve that is a part of a path"))
-    }
-
-    /// The sketch and the curve number of one curve, as the surface tools of the API count them.
-    pub(crate) fn curve_number(&mut self, id: &'static str) -> Result<(u64, usize), DomainError> {
-        let mut picks = self.sketch_picks(id)?;
-        let expected = "one curve of a 2D sketch, sketch:<id>/entity/<n>";
-        let refuse = || self.refuse(id, expected);
-        let only = picks
-            .pop()
-            .filter(|_| picks.is_empty())
-            .ok_or_else(refuse)?;
-        let entity = match only.item {
-            Some((kind, number)) if kind == "entity" => SketchEntityId(number),
-            _ => return Err(refuse()),
-        };
-        let sketch = self.doc.sketches().get(DocumentSketchId(only.sketch));
-        let sketch = sketch.map_err(|_| refuse())?;
-        let curves = sketch2d_curves(sketch.geometry(), SketchPlane::xy());
-        let curves = curves.map_err(|cause| self.refuse(id, cause))?;
-        let number = curves.iter().position(|(curve, _)| *curve == entity);
-        Ok((only.sketch, number.ok_or_else(refuse)?))
     }
 
     /// The selected datum axis, or `default` when there is no selection.

@@ -220,15 +220,13 @@ fn build_snapped_ep(
         .map_err(|e| wire_err(KIND_EDIT_POINT_CURVE, e))
 }
 
+/// The recipe keeps the points; the curve of an edit-point feature does not have them.
 fn pack_snapped_recipe(
     meta: CurveSnapRecipeMeta,
     start: Option<ResolvedCurveSnap>,
     end: Option<ResolvedCurveSnap>,
 ) -> (SurfacingInputRefs, Option<CurveEditRecipe>) {
     let (refs, start_snap, end_snap) = collect_snap_refs_and_recipes(start, end);
-    if start_snap.is_none() && end_snap.is_none() {
-        return (refs, None);
-    }
     (refs, Some(meta.into_snapped_recipe(start_snap, end_snap)))
 }
 

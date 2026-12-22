@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the surface trim, extend, and stitch tools as API arguments (#4308).
 use super::panel_parts::{
-    choice, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
+    choice, operation, quantity, shown_choice, shown_reference, shown_surfaces, surfaces, toggle,
 };
 use crate::{
-    feature::surfacing_feature::{SurfacingGeometryRef, SurfacingOperation},
+    feature::surfacing_feature::SurfacingOperation,
     features::{
         PartFeatureKind,
         panel_input::{PanelInput, PanelRequest, PanelRequestFn},
@@ -109,7 +109,7 @@ fn trim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError>
 fn cutting_tool(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     let tool = input.single_pick("tool")?;
     if tool.starts_with("sketch:") {
-        let (sketch, number) = input.curve_number("tool")?;
+        let (sketch, number) = input.curve_number("tool", &tool)?;
         return Ok(json!({ "toolSketchIndex": sketch, "toolLineIndex": number }));
     }
     if tool.contains("plane/") {
@@ -154,29 +154,6 @@ fn shown_tool(def: &PartFeatureDefinition) -> PanelValue {
     let refs = surface.input_refs();
     let mut tools = refs.face_refs.iter().chain(&refs.sketch_curve_refs);
     sel_val(tools.find_map(shown_reference).into_iter().collect())
-}
-
-fn shown_reference(reference: &SurfacingGeometryRef) -> Option<String> {
-    match reference {
-        SurfacingGeometryRef::WorkPlane {
-            feature_id: Some(id),
-            ..
-        } => Some(format!("plane/{}", id.0)),
-        SurfacingGeometryRef::WorkPlane { plane, .. } => {
-            Some(format!("origin/plane/{}", plane.to_lowercase()))
-        }
-        SurfacingGeometryRef::ModelEdge { reference_key, .. } => reference_key.clone(),
-        SurfacingGeometryRef::SketchCurve {
-            sketch_id,
-            reference_key,
-            ..
-        } => Some(format!(
-            "sketch:{}/{}",
-            (*sketch_id)?.0,
-            reference_key.as_deref()?
-        )),
-        SurfacingGeometryRef::SurfaceBody { .. } => None,
-    }
 }
 
 pub(super) fn hydrate_trim(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {

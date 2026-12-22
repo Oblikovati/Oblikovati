@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The selections of the surface tools: surfaces, curves, and points in space.
+use super::PanelInput;
+use crate::{
+    feature::{surfacing_feature::sketch2d_curves, work_geometry::WorkPointReference},
+    features::wire_helpers::{dto::resolve_body_selector, point_ref},
+    kernel::body_queries::hex_key,
+    sketch::{SketchEntityId, SketchPlane},
+};
+use oblikovati_foundation::DomainError;
+use oblikovati_sketch::DocumentSketchId;
+use serde_json::{Value, json};
+
+const CURVE: &str = "a curve of a 2D sketch (sketch:<id>/entity/<n>), an edge, or a curve feature";
+
+impl PanelInput<'_> {
+    /// The reference keys of surfaces; a surface is a face, or a body for its first face.
+    pub(crate) fn surfaces(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.required_picks(id)?;
+        let key = |item: &String| match item.starts_with("face:") || item.contains("/face/") {
+            true => self.face_key(id, item),
+            false => resolve_body_selector(self.part, item, id).map(|key| hex_key(&key)),
+        };
+        items.iter().map(key).collect()
+    }
+
+    /// Curves as `SurfacingEntityRef` values of the API.
+    pub(crate) fn curves(&mut self, id: &'static str) -> Result<Vec<Value>, DomainError> {
+        let items = self.required_picks(id)?;
+        items.iter().map(|item| self.curve(id, item)).collect()
+    }
+
+    fn curve(&self, id: &str, item: &str) -> Result<Value, DomainError> {
+        let feature = item
+            .strip_prefix("feature:")
+            .or_else(|| item.strip_prefix("body:"));
+        if let Some(number) = feature {
+            let number: u64 = number.parse().map_err(|_| self.refuse(id, CURVE))?;
+            return Ok(json!({ "featureId": number }));
+        }
+        if item.starts_with("sketch:") {
+            let (sketch, number) = self.curve_number(id, item)?;
+            return Ok(json!({ "sketchIndex": sketch, "entityId": number }));
+        }
+        Ok(json!({ "referenceKey": self.entity_key(id, item, "edge")? }))
+    }
+
+    /// The sketch and the number of a curve, as the surface tools of the API count them.
+    pub(crate) fn curve_number(&self, id: &str, item: &str) -> Result<(u64, usize), DomainError> {
+        let refuse = || self.refuse(id, CURVE);
+        let pick = self.sketch_pick(id, item)?;
+        let entity = match pick.item {
+            Some((kind, number)) if kind == "entity" => SketchEntityId(number),
+            _ => return Err(refuse()),
+        };
+        let sketch = self.doc.sketches().get(DocumentSketchId(pick.sketch));
+        let sketch = sketch.map_err(|_| refuse())?;
+        let curves = sketch2d_curves(sketch.geometry(), SketchPlane::xy());
+        let curves = curves.map_err(|cause| self.refuse(id, cause))?;
+        let number = curves.iter().position(|(curve, _)| *curve == entity);
+        Ok((pick.sketch, number.ok_or_else(refuse)?))
+    }
+
+    /// Points in space, in cm. An item is a datum point or the coordinates `x,y,z`.
+    pub(crate) fn points(&mut self, id: &'static str) -> Result<Vec<[f64; 3]>, DomainError> {
+        let items = self.picks(id)?;
+        items.iter().map(|item| self.point(id, item)).collect()
+    }
+
+    fn point(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
+        if item.contains(',') {
+            let numbers: Result<Vec<f64>, _> =
+                item.split(',').map(|text| text.trim().parse()).collect();
+            let point = numbers
+                .ok()
+                .and_then(|numbers| <[f64; 3]>::try_from(numbers).ok());
+            let is_finite = |point: &[f64; 3]| point.iter().all(|value| value.is_finite());
+            return point
+                .filter(is_finite)
+                .ok_or_else(|| self.refuse(id, "x,y,z in cm"));
+        }
+        match point_ref(item).map_err(|cause| self.refuse(id, cause))? {
+            WorkPointReference::Origin => Ok([0.0; 3]),
+            WorkPointReference::Feature(point) => self.part.datum_point(point),
+        }
+    }
+}
+
+/// The text of a point that [`PanelInput::points`] reads.
+pub(crate) fn point_text(point: [f64; 3]) -> String {
+    point.map(|value| value.to_string()).join(",")
+}

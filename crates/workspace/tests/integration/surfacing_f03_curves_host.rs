@@ -278,29 +278,28 @@ fn surfacing_f03_curves_decline_invalid_inputs_cleanly() {
     });
 }
 
-fn add_param_ep_scalar(host: &dyn Caller, mode: &str) -> f64 {
+/// The point at 30 % of the curve that has the body number `body`.
+fn add_param_ep(host: &dyn Caller, mode: &str, body: usize) -> [f64; 3] {
     let dto = EditPointCurve {
         degree: 3,
         points: pts_opt(&[[0.0; 3], [0.5, 1.5, 0.2], [5.0, 2.0, 0.9], [6.0, 0.0, 0.0]]),
         parametrization: mode.into(),
         ..Default::default()
     };
-    let id = add_dto(host, &dto)["id"].as_u64().unwrap();
-    call(host, METHOD_FEATURES_GET, json!({ "id": id }))["feature"]["scalars"][0]["value"]
-        .as_f64()
-        .unwrap()
+    let _ = add_dto(host, &dto);
+    eval_edge_point(host, body, 0.3)
 }
 
 #[test]
 fn surfacing_f03_edit_point_parametrizations_produce_distinct_curves() {
     with_part_host("F03Param", |host| {
         let (uni, chd, cen) = (
-            add_param_ep_scalar(host, "uniform"),
-            add_param_ep_scalar(host, "chord"),
-            add_param_ep_scalar(host, "centripetal"),
+            add_param_ep(host, "uniform", 0),
+            add_param_ep(host, "chord", 1),
+            add_param_ep(host, "centripetal", 2),
         );
-        assert!((uni - chd).abs() > 1e-4, "uni={uni} chd={chd}");
-        assert!((chd - cen).abs() > 1e-4, "chd={chd} cen={cen}");
+        assert!(dist3(uni, chd) > 1e-4, "uni={uni:?} chd={chd:?}");
+        assert!(dist3(chd, cen) > 1e-4, "chd={chd:?} cen={cen:?}");
     });
 }
 

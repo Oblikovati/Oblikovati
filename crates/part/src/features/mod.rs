@@ -98,6 +98,8 @@ mod panel_requests_tests;
 #[cfg(test)]
 mod panel_surface_between_tests;
 #[cfg(test)]
+mod panel_surface_curve_tests;
+#[cfg(test)]
 mod panel_surface_cut_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;

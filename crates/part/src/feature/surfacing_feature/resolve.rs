@@ -142,6 +142,14 @@ impl SurfacingFeatureDefinition {
             .find(is_target_ref)
     }
 
+    /// A curve with its own points is made from them again also when it has no snaps.
+    fn has_curve_points(&self) -> bool {
+        matches!(
+            self.recipe.curve_edit_recipe,
+            Some(CurveEditRecipe::Snapped { .. })
+        )
+    }
+
     /// Re-resolve referenced upstream curves, surfaces, work planes, and parameter expressions
     /// against `snapshot` (strictly before `self_id`) to produce an up-to-date `SurfacingOperation`.
     ///
@@ -160,7 +168,7 @@ impl SurfacingFeatureDefinition {
         let part = snapshot.to_part_eval_snapshot();
         let mut op = self.recipe.operation.clone();
         let refs = &self.recipe.input_refs;
-        if has_geometry_refs(refs) {
+        if has_geometry_refs(refs) || self.has_curve_points() {
             let ctx = ResolveCtx {
                 refs,
                 snapshot: &part,

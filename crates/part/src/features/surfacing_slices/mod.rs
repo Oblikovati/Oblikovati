@@ -3,6 +3,7 @@
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
 mod between_panels;
+mod curve_panels;
 mod curves;
 mod cut_panels;
 mod edits;
@@ -19,6 +20,7 @@ mod modify;
 mod panel_parts;
 mod primary;
 mod refine_panels;
+mod shape_panels;
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -60,6 +62,8 @@ pub(super) fn panel_request(
         .or_else(|| between_panels::panel_request(kind))
         .or_else(|| refine_panels::panel_request(kind))
         .or_else(|| cut_panels::panel_request(kind))
+        .or_else(|| curve_panels::panel_request(kind))
+        .or_else(|| shape_panels::panel_request(kind))
 }
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.

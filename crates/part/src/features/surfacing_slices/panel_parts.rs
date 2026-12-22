@@ -112,3 +112,31 @@ pub(super) fn shown_choice(names: &[(&str, &'static str)], name: &str) -> PanelV
     let found = names.iter().find(|(_, contract)| *contract == name);
     choice_value(found.map_or(name, |(label, _)| label))
 }
+
+/// The selection text of a plane, an edge, or a sketch curve.
+pub(super) fn shown_reference(reference: &SurfacingGeometryRef) -> Option<String> {
+    match reference {
+        SurfacingGeometryRef::WorkPlane {
+            feature_id: Some(id),
+            ..
+        } => Some(format!("plane/{}", id.0)),
+        SurfacingGeometryRef::WorkPlane { plane, .. } => {
+            Some(format!("origin/plane/{}", plane.to_lowercase()))
+        }
+        SurfacingGeometryRef::ModelEdge { reference_key, .. } => reference_key.clone(),
+        SurfacingGeometryRef::SketchCurve {
+            sketch_id,
+            reference_key,
+            ..
+        } => Some(format!(
+            "sketch:{}/{}",
+            (*sketch_id)?.0,
+            reference_key.as_deref()?
+        )),
+        SurfacingGeometryRef::SurfaceBody { .. } => None,
+    }
+}
+
+pub(super) fn number(value: f64) -> PanelValue {
+    expr_val(value, "")
+}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the surface fillet, align, rebuild, and fair tools as API arguments (#4308).
 use super::panel_parts::{
-    choice, continuity, operation, quantity, shown_choice, shown_continuity, shown_surfaces,
-    surfaces, toggle,
+    choice, continuity, number, operation, quantity, shown_choice, shown_continuity,
+    shown_surfaces, surfaces, toggle,
 };
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
@@ -203,10 +203,6 @@ fn fair_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError>
         "edgeInfluence": input.expression("edgeInfluence")?,
     });
     Ok(PanelRequest::feature(KIND_FAIR_SURFACE, args))
-}
-
-fn number(value: f64) -> PanelValue {
-    expr_val(value, "")
 }
 
 pub(super) fn hydrate_fillet(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
