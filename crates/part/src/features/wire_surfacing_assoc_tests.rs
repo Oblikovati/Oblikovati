@@ -16,7 +16,7 @@ use crate::{
         wire_surfacing_align::wire_add_rebuild_surface,
         wire_surfacing_curves::{wire_add_blend_curve, wire_add_cv_curve},
         wire_surfacing_fill::wire_add_fit_surface,
-        wire_surfacing_primary::wire_add_network_surface,
+        wire_surfacing_network::wire_add_network_surface,
         wire_surfacing_subd::{wire_add_convert_to_base_feature, wire_add_freeform_box},
     },
     kernel::body_queries::hex_key,

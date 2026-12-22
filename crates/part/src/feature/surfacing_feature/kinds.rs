@@ -354,6 +354,7 @@ impl super::SurfacingOperation {
     pub fn default_feature_prefix(&self) -> &'static str {
         match self {
             Self::Skin { .. } => "Skin",
+            Self::Network { .. } => "NetworkSurface",
             Self::Rail { .. } => "Rail",
             Self::Square { .. } => "Square",
             Self::Revolve { .. } => "Revolve",
@@ -386,6 +387,7 @@ impl super::SurfacingOperation {
     pub fn browser_kind_name(&self) -> &'static str {
         match self {
             Self::Skin { .. } => "Skin",
+            Self::Network { .. } => "Network Surface",
             Self::Rail { .. } => "Rail",
             Self::Square { .. } => "Square",
             Self::Revolve { .. } => "Surface Revolve",

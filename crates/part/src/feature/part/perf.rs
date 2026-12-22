@@ -135,6 +135,12 @@ pub fn surfacing_input_cv_count(operation: &SurfacingOperation) -> usize {
         SurfacingOperation::Skin { sections, .. } => {
             sections.iter().map(|c| c.control_points.len()).sum()
         }
+        SurfacingOperation::Network {
+            u_curves, v_curves, ..
+        } => {
+            let curves = u_curves.iter().chain(v_curves);
+            curves.map(|curve| curve.control_points.len()).sum()
+        }
         SurfacingOperation::Rail {
             profile,
             rail_1,

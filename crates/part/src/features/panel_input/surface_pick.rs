@@ -61,6 +61,28 @@ impl PanelInput<'_> {
         Ok((pick.sketch, number.ok_or_else(refuse)?))
     }
 
+    /// The arguments for one profile or curve of a sketch, or nothing for a selection of edges.
+    pub(crate) fn sketch_profile(
+        &mut self,
+        id: &'static str,
+    ) -> Result<Option<Value>, DomainError> {
+        let items = self.required_picks(id)?;
+        if !items.iter().any(|item| item.starts_with("sketch:")) {
+            return Ok(None);
+        }
+        let [item] = items.as_slice() else {
+            return Err(self.refuse(id, "edges, or one profile or curve of a sketch"));
+        };
+        let pick = self.sketch_pick(id, item)?;
+        let mut args = json!({ "sketchIndex": pick.sketch, "profileIndex": 0 });
+        match pick.item {
+            None => {}
+            Some((kind, number)) if kind == "profile" => args["profileIndex"] = json!(number),
+            Some(_) => args["curve"] = self.curve(id, item)?,
+        }
+        Ok(Some(args))
+    }
+
     /// Points in space, in cm. An item is a datum point or the coordinates `x,y,z`.
     pub(crate) fn points(&mut self, id: &'static str) -> Result<Vec<[f64; 3]>, DomainError> {
         let items = self.picks(id)?;

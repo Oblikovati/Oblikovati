@@ -179,6 +179,11 @@ impl PanelInput<'_> {
             .collect()
     }
 
+    pub(crate) fn single_body(&mut self, id: &'static str) -> Result<Vec<u8>, DomainError> {
+        self.single_pick(id)?;
+        Ok(self.bodies(id)?.remove(0))
+    }
+
     /// The position of each selected body in the part.
     pub(crate) fn body_indices(&mut self, id: &'static str) -> Result<Vec<usize>, DomainError> {
         let keys = self.bodies(id)?;

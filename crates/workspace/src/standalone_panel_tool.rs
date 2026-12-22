@@ -3,7 +3,6 @@
 //! (`Surface.ZebraAnalysis`, `Surface.CurvatureComb`) (#4304).
 
 use crate::workspace::Workspace;
-use oblikovati_api::wire::featureargs;
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
     ToolPick, ToolStepOutcome,
@@ -234,33 +233,6 @@ fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {
         })
 }
 
-const WIRE_ADD_ALIASES: &[(&str, &str)] = &[
-    ("Surface.Patch", featureargs::KIND_BOUNDARY_PATCH),
-    ("Surface.Ruled", featureargs::KIND_RULED_SURFACE),
-    ("Surface.Sculpt", featureargs::KIND_SCULPT),
-    ("Surface.ThickenOffset", featureargs::KIND_THICKEN),
-    ("Surface.DeleteFace", featureargs::KIND_DELETE_FACE),
-    ("Surface.ReplaceFace", featureargs::KIND_REPLACE_FACE),
-];
-
-pub(crate) fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str> {
-    if let Some((_, kind)) = WIRE_ADD_ALIASES.iter().find(|(id, _)| *id == command_id) {
-        return Some(*kind);
-    }
-    oblikovati_part::PartFeatureKind::ALL
-        .iter()
-        .find(|k| !k.is_datum() && k.command_id() == command_id)
-        .map(|k| k.wire_kind())
-}
-
-pub(crate) fn expr_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
-    match values.get(key) {
-        Some(PanelValue::Expression(s)) => Some(s.clone()),
-        Some(PanelValue::Quantity(q)) => Some(q.format_expr()),
-        _ => None,
-    }
-}
-
 pub(crate) fn choice_value<'a>(
     values: &'a BTreeMap<String, PanelValue>,
     key: &str,
@@ -271,59 +243,9 @@ pub(crate) fn choice_value<'a>(
     }
 }
 
-pub(crate) fn toggle_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<bool> {
-    match values.get(key) {
-        Some(PanelValue::Toggle(v)) => Some(*v),
-        _ => None,
-    }
-}
-
 pub(crate) fn text_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
     match values.get(key) {
         Some(PanelValue::Text(s)) => Some(s.clone()),
         _ => None,
     }
-}
-
-/// Committed value of an enum, toggle, or text control: the edited value, else the spec default.
-pub(crate) fn scalar_create_arg<'a>(
-    control: &'a PanelControlSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Option<(&'a str, serde_json::Value)> {
-    match control {
-        PanelControlSpec::EnumChoice { id, selected, .. } => Some((
-            id,
-            serde_json::json!(choice_value(values, id).unwrap_or(selected)),
-        )),
-        PanelControlSpec::Toggle { id, checked, .. } => Some((
-            id,
-            serde_json::json!(toggle_value(values, id).unwrap_or(*checked)),
-        )),
-        PanelControlSpec::TextInput { id, value, .. } => {
-            let text = text_value(values, id).unwrap_or_else(|| value.clone());
-            Some((id, serde_json::json!(text)))
-        }
-        _ => None,
-    }
-}
-
-pub(crate) fn insert_selector_arg(
-    id: &str,
-    max_count: Option<usize>,
-    values: &BTreeMap<String, PanelValue>,
-    out: &mut serde_json::Map<String, serde_json::Value>,
-    allow_empty: bool,
-) {
-    let Some(PanelValue::Selection(items)) = values.get(id) else {
-        return;
-    };
-    if !allow_empty && items.is_empty() {
-        return;
-    }
-    let val = if max_count == Some(1) && items.len() == 1 {
-        serde_json::json!(items[0])
-    } else {
-        serde_json::json!(items)
-    };
-    out.insert(id.to_owned(), val);
 }

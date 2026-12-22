@@ -48,10 +48,43 @@ pub(super) fn resolve_extend_target(
         let edge = edge_of_side(doc, eval, &surface, side)?;
         return Ok((surface, side, edge));
     }
-    if let Ok(surface) = resolve_canonical_surface(doc, eval, 0, key, "", KIND_EXTEND) {
-        return Ok((surface, SurfaceBoundaryEdge::UMax, None));
+    resolve_side(doc, eval, key, "extend.edgeRef")
+}
+
+/// The surface and the side of an edge key. The key of a surface means its last U side.
+pub(super) fn resolve_side(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    key: &str,
+    label: &str,
+) -> Result<ExtendTarget, DomainError> {
+    if let Ok(surface) = resolve_canonical_surface(doc, eval, 0, key, "", label) {
+        let edge = edge_of_side(doc, eval, &surface, SurfaceBoundaryEdge::UMax)?;
+        return Ok((surface, SurfaceBoundaryEdge::UMax, edge));
     }
-    side_of_edge(doc, eval, key)
+    side_of_edge(doc, eval, key, label)
+}
+
+/// Whether the key is a surface with one face, or an edge of such a surface.
+pub(super) fn is_on_single_face(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    key: &str,
+) -> Result<bool, DomainError> {
+    let part = eval.evaluate(doc)?;
+    let (scope, guid) = (part.scope(), part.document_guid());
+    for body in part.evaluation().ordered_bodies() {
+        let faces = body.face_reference_keys(scope, guid);
+        let faces = faces.map_err(|cause| wire_err(key, cause))?;
+        let own = body.body_reference_key(scope, guid);
+        let own = own.map_err(|cause| wire_err(key, cause))?;
+        let is_key = |raw: &[u8]| hex_key(raw).eq_ignore_ascii_case(key);
+        let is_part = is_key(own) || faces.iter().any(|face| is_key(face));
+        if is_part || edge_number(body, &part, key).is_some() {
+            return Ok(faces.len() == 1);
+        }
+    }
+    Ok(false)
 }
 
 /// The tool extends one side; a second edge must not disappear without a message.
@@ -79,23 +112,21 @@ fn side_of_edge(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     key: &str,
+    label: &str,
 ) -> Result<ExtendTarget, DomainError> {
     let part = eval.evaluate(doc)?;
     let slots = part.evaluation().ordered_body_slots();
     let mut owners = slots.filter_map(|((owner, _), solid)| {
         edge_number(solid, &part, key).map(|number| (owner, solid, number))
     });
-    let (owner, solid, edge_index) = owners.next().ok_or_else(|| {
-        wire_err(
-            format!("extend.edgeRef {key:?}"),
-            "an existing surface or edge",
-        )
-    })?;
-    let points = edge_points(solid, &part, key)?;
-    let surface = resolve_canonical_surface(doc, eval, owner.0, "", "", KIND_EXTEND)?;
+    let (owner, solid, edge_index) = owners
+        .next()
+        .ok_or_else(|| wire_err(format!("{label} {key:?}"), "an existing surface or edge"))?;
+    let points = edge_points(solid, &part, key, label)?;
+    let surface = resolve_canonical_surface(doc, eval, owner.0, "", "", label)?;
     let side = natural_side(&surface.patch, points).ok_or_else(|| {
         wire_err(
-            format!("extend.edgeRef {key:?}"),
+            format!("{label} {key:?}"),
             "an edge on a side of an untrimmed surface",
         )
     })?;
@@ -123,7 +154,11 @@ fn edge_of_side(
     let keys = keys.map_err(|cause| wire_err(KIND_EXTEND, cause))?;
     for (index, raw) in keys.iter().enumerate() {
         let key = hex_key(raw);
-        if natural_side(&surface.patch, edge_points(solid, &part, &key)?) == Some(side) {
+        if natural_side(
+            &surface.patch,
+            edge_points(solid, &part, &key, KIND_EXTEND)?,
+        ) == Some(side)
+        {
             return edge_reference(doc, owner, index, &key).map(Some);
         }
     }
@@ -159,6 +194,7 @@ fn edge_points(
     solid: &NamedSolid,
     part: &EvaluatedPart,
     key: &str,
+    label: &str,
 ) -> Result<[[f64; 3]; 3], DomainError> {
     let points_at = |parameters: &[f64]| {
         let found = solid.body_edge_evaluate(
@@ -168,7 +204,7 @@ fn edge_points(
             EDGE_EVAL_POINT,
             parameters,
         );
-        found.map_err(|cause| wire_err(format!("extend.edgeRef {key:?}"), cause))
+        found.map_err(|cause| wire_err(format!("{label} {key:?}"), cause))
     };
     let [start, end] = points_at(&[])?.param_range;
     let points = points_at(&[start, 0.5 * (start + end), end])?

@@ -113,7 +113,8 @@ fn finalize_surfacing_def(
     let snap = doc.to_eval_snapshot();
     let mut def = SurfacingFeatureDefinition::new_with_eval_options(op, input_refs, eval_options)
         .map_err(|e| wire_err(kind, e))?
-        .with_bound_ids(&snap);
+        .with_bound_ids(&snap)
+        .with_tool(kind);
     if let Some(recipe) = curve_recipe {
         def = def.with_curve_edit_recipe(recipe);
     }

@@ -111,6 +111,14 @@ impl<'a> PanelInput<'a> {
         self.read.extend(ids);
     }
 
+    /// A text that is not empty.
+    pub(crate) fn text(&mut self, id: &'static str) -> Result<String, DomainError> {
+        match self.value(id)? {
+            PanelValue::Text(text) if !text.trim().is_empty() => Ok(text.trim().to_owned()),
+            _ => Err(self.refuse(id, "a text that is not empty")),
+        }
+    }
+
     pub(crate) fn expression(&mut self, id: &'static str) -> Result<String, DomainError> {
         let text = match self.value(id)? {
             PanelValue::Expression(text) => text.trim().to_owned(),

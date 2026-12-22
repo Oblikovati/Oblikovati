@@ -200,6 +200,19 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
         assert_eq!(panel_rc, double_click_tool.panel_spec());
         assert_eq!(panel_rc.command_id, kind.command_id());
         assert!(panel_rc.title.starts_with("Edit "));
+        // These features do not keep their input: points of the API, a file, or a source body.
+        let without_input = [
+            PartFeatureKind::NetworkSurface,
+            PartFeatureKind::Mesh,
+            PartFeatureKind::ConvertToBaseFeature,
+        ];
+        if without_input.contains(&kind) {
+            assert!(
+                !panel_rc.is_valid(),
+                "{kind:?} shows an input that it does not have"
+            );
+            continue;
+        }
         assert!(
             panel_rc.is_valid(),
             "hydrated Browser Edit panel for {kind:?} must be valid: {:?}",

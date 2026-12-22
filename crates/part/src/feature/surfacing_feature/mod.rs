@@ -18,6 +18,7 @@ pub mod inputs;
 mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
+mod network;
 mod resolve;
 mod resolve_boundary;
 mod resolve_curves;
@@ -49,6 +50,7 @@ pub use kinds::{
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind,
     SurfacingEvalOptions, SurfacingMeshKind,
 };
+pub(crate) use network::join_profile;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
 pub(crate) use sketch_curves::sketch2d_curves;
@@ -110,6 +112,13 @@ pub struct SubdEdgeCrease {
     deny_unknown_fields
 )]
 pub enum SurfacingOperation {
+    /// A surface through a grid of U and V curves.
+    Network {
+        u_curves: Vec<NurbsCurve3D>,
+        v_curves: Vec<NurbsCurve3D>,
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        crown: f64,
+    },
     Skin {
         sections: Vec<NurbsCurve3D>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

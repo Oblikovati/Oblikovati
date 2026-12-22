@@ -2,6 +2,7 @@
 //! Exhaustive vertical `FeatureSlice` specifications for all 23 contracted Advanced Surfacing
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
+mod base_panels;
 mod between_panels;
 mod curve_panels;
 mod curves;
@@ -19,8 +20,12 @@ mod freeform_panels;
 mod modify;
 mod panel_parts;
 mod primary;
+mod primary_panels;
+mod primary_values;
 mod refine_panels;
 mod shape_panels;
+
+use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -64,6 +69,8 @@ pub(super) fn panel_request(
         .or_else(|| cut_panels::panel_request(kind))
         .or_else(|| curve_panels::panel_request(kind))
         .or_else(|| shape_panels::panel_request(kind))
+        .or_else(|| primary_panels::panel_request(kind))
+        .or_else(|| base_panels::panel_request(kind))
 }
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.
@@ -133,6 +140,10 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
         PartFeatureDefinition::FitMeshFace(_) => Some(PartFeatureKind::FitSurface),
         PartFeatureDefinition::NonParametricBase(_) => Some(PartFeatureKind::ConvertToBaseFeature),
         PartFeatureDefinition::Freeform(ff) => freeform_kind_from_def(ff),
+        // A boundary patch and a fill surface make the same operation.
+        PartFeatureDefinition::Surfacing(s) if s.tool() == KIND_BOUNDARY_PATCH => {
+            Some(PartFeatureKind::BoundaryPatch)
+        }
         PartFeatureDefinition::Surfacing(s) => Some(surfacing_op_kind(s.operation())),
         _ => None,
     }
@@ -167,6 +178,7 @@ const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatur
         O::FreeformBlend { .. } => Some(PartFeatureKind::BridgeSurface),
         O::SurfaceOffset { .. } => Some(PartFeatureKind::SurfaceOffset),
         O::Skin { .. }
+        | O::Network { .. }
         | O::Revolve { .. }
         | O::PrimitivePlane { .. }
         | O::PrimitiveCylinder { .. }

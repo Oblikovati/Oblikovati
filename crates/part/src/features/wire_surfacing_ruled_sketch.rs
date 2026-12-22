@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A ruled surface from the curves of a sketch (#4251, #4308).
+use super::wire_surfacing_ruled::{RuledSpec, Ruling};
+use crate::{
+    document::PartDocument,
+    feature::{
+        part::PartFeatureDefinition,
+        surfacing_feature::{
+            SurfacingInputRefs, SurfacingOperation, join_profile, sketch2d_curves,
+        },
+    },
+    features::{
+        feature_args::refuse_unused,
+        wire_helpers::{dto::resolve_open_or_closed_profile, wire_err},
+        wire_surfacing_refs::{
+            ResolvedCurveInput, collect_refs, finalize_with_refs, resolve_sketch_curve_input,
+        },
+    },
+    sketch::SketchPlane,
+    surfacing::NurbsCurve3D,
+    tolerances::DIRECTION_TOL,
+    vec3,
+};
+use oblikovati_api::wire::featureargs::{KIND_RULED_SURFACE, RuledSurface, SurfacingEntityRef};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+
+const LABEL: &str = "ruledSurface.sketchIndex";
+
+pub(super) fn ruled_from_sketch(
+    doc: &PartDocument,
+    (raw, args): (&Value, &RuledSurface),
+    spec: &RuledSpec,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    refuse_unused(
+        "ruledSurface of a sketch",
+        &[("draftAngle", spec.draft_deg != 0.0)],
+    )?;
+    let (sketch, curves) = selected_curves(doc, raw, args)?;
+    let lines: Vec<NurbsCurve3D> = curves.iter().map(|found| found.curve.clone()).collect();
+    let profile = join_profile(&lines).map_err(|cause| wire_err(KIND_RULED_SURFACE, cause))?;
+    let direction = ruling_direction(doc, sketch, spec.ruling)?;
+    let step = vec3::scale(
+        direction,
+        if spec.flip {
+            -spec.distance
+        } else {
+            spec.distance
+        },
+    );
+    let start = profile.control_points[0];
+    let rail = NurbsCurve3D::from_cvs(1, vec![start, vec3::add(start, step)], None);
+    let op = SurfacingOperation::Rail {
+        profile,
+        rail_1: rail.map_err(|cause| wire_err(KIND_RULED_SURFACE, cause))?,
+        rail_2: None,
+        crown: 0.0,
+        continuity: None,
+        parallel: true,
+    };
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs(curves.into_iter().map(|found| found.geom_ref)),
+        ..Default::default()
+    };
+    finalize_with_refs(doc, KIND_RULED_SURFACE, None, op, refs)
+}
+
+/// The sketch, and the curve that `curve` selects or all curves of the profile.
+fn selected_curves(
+    doc: &PartDocument,
+    raw: &Value,
+    args: &RuledSurface,
+) -> Result<(i64, Vec<ResolvedCurveInput>), DomainError> {
+    let Some(curve) = raw.get("curve").filter(|curve| !curve.is_null()) else {
+        return Ok((args.sketch_index, profile_curves(doc, args)?));
+    };
+    let label = format!("ruledSurface.curve {curve}");
+    let curve: SurfacingEntityRef =
+        serde_json::from_value(curve.clone()).map_err(|cause| wire_err(&label, cause))?;
+    let sketch = curve.sketch_index.as_deref().copied();
+    let sketch = sketch.ok_or_else(|| wire_err(&label, "a sketchIndex"))?;
+    let found = resolve_sketch_curve_input(doc, sketch, curve.entity_id, &label)?;
+    Ok((sketch, vec![found]))
+}
+
+fn profile_curves(
+    doc: &PartDocument,
+    args: &RuledSurface,
+) -> Result<Vec<ResolvedCurveInput>, DomainError> {
+    let subject = format!("ruledSurface.profileIndex {}", args.profile_index);
+    let number = usize::try_from(args.profile_index);
+    let number = number.map_err(|_| wire_err(&subject, "0 or more"))?;
+    // A 3D sketch has no profiles; there, the number selects one curve.
+    let Ok(sketch) = doc.sketches().at_wire_index(args.sketch_index) else {
+        let curve = resolve_sketch_curve_input(doc, args.sketch_index, number as u64, LABEL)?;
+        return Ok(vec![curve]);
+    };
+    let profile = resolve_open_or_closed_profile(doc, sketch.id(), number, None, true)?;
+    if !profile.holes.is_empty() {
+        return Err(wire_err(subject, "a profile without holes"));
+    }
+    let all = sketch2d_curves(sketch.geometry(), SketchPlane::xy());
+    let all = all.map_err(|cause| wire_err(LABEL, cause))?;
+    let curve = |wanted: &crate::feature::sketch_prism::SketchDirectedCurve| {
+        let number = all.iter().position(|(entity, _)| *entity == wanted.curve);
+        let number =
+            number.ok_or_else(|| wire_err(&subject, "lines, splines, arcs, or circles"))?;
+        resolve_sketch_curve_input(doc, sketch.id().0 as i64, number as u64, LABEL)
+    };
+    profile.outer.iter().map(curve).collect()
+}
+
+fn ruling_direction(
+    doc: &PartDocument,
+    sketch: i64,
+    ruling: Ruling,
+) -> Result<[f64; 3], DomainError> {
+    let direction = match ruling {
+        Ruling::Normal => return sketch_normal(doc, sketch),
+        Ruling::Tangent => {
+            return Err(wire_err(
+                "ruledSurface.type \"tangent\"",
+                "an edge; a sketch has no face",
+            ));
+        }
+        Ruling::Along(direction) => direction,
+    };
+    vec3::normalize(direction, DIRECTION_TOL).ok_or_else(|| {
+        wire_err(
+            format!("ruledSurface.direction {direction:?}"),
+            "a direction with a length",
+        )
+    })
+}
+
+fn sketch_normal(doc: &PartDocument, sketch: i64) -> Result<[f64; 3], DomainError> {
+    let sketch = doc.sketches().at_wire_index(sketch);
+    let sketch =
+        sketch.map_err(|_| wire_err("ruledSurface.direction", "a value for a 3D sketch"))?;
+    let snapshot = doc.to_eval_snapshot();
+    let datums = snapshot
+        .work_geometry
+        .evaluate_work_geometry(&snapshot.parameters)
+        .ok();
+    let datums = datums.as_ref().map(|datums| datums as _);
+    let plane = sketch
+        .plane(datums)
+        .map_err(|cause| wire_err(LABEL, cause))?;
+    Ok(plane.normal())
+}

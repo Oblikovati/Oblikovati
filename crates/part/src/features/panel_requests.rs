@@ -15,21 +15,9 @@ use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
 impl PartFeatureSlice {
-    /// Tell if [`Self::create_from_panel`] is available for this slice.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
-    /// assert!(PartFeatureSlice::new(PartFeatureKind::Shell).has_panel_request());
-    /// ```
-    pub fn has_panel_request(&self) -> bool {
-        panel_request_fn(self.kind()).is_some()
-    }
-
     /// Make the feature that the values of its panel describe.
     ///
-    /// The values go through the same contract arguments as an API call. A slice
-    /// without a panel request refuses.
+    /// The values go through the same contract arguments as an API call.
     ///
     /// # Example
     /// ```

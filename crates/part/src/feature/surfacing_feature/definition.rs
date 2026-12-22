@@ -23,6 +23,9 @@ pub struct SurfacingFeatureRecipe {
     pub mesh_options: Option<MeshFeatureOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boundary_options: Option<SquareBoundaryOptions>,
+    /// The API kind of the tool that made the feature; two tools can make the same operation.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tool: String,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -146,6 +149,7 @@ impl SurfacingFeatureDefinition {
             curve_edit_recipe: None,
             mesh_options: eval_options.mesh_options,
             boundary_options: eval_options.boundary_options.filter(|b| !b.is_empty()),
+            tool: String::new(),
         };
         Ok(Self {
             recipe: Arc::new(recipe),
@@ -186,6 +190,32 @@ impl SurfacingFeatureDefinition {
             mesh_options: self.recipe.mesh_options,
             boundary_options: self.recipe.boundary_options.clone(),
         }
+    }
+
+    /// Record the API kind of the tool that made this feature.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn name(def: SurfacingFeatureDefinition) -> SurfacingFeatureDefinition { def.with_tool("boundaryPatch") }
+    /// ```
+    pub fn with_tool(self, tool: &str) -> Self {
+        let mut recipe = (*self.recipe).clone();
+        recipe.tool = tool.to_owned();
+        Self {
+            recipe: Arc::new(recipe),
+        }
+    }
+
+    /// Return the API kind of the tool that made this feature, or an empty text.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.tool(); }
+    /// ```
+    pub fn tool(&self) -> &str {
+        &self.recipe.tool
     }
 
     /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.

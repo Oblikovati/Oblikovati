@@ -63,8 +63,11 @@ mod wire_surfacing_fillets;
 mod wire_surfacing_inspect;
 mod wire_surfacing_locators;
 mod wire_surfacing_mesh;
+mod wire_surfacing_network;
 mod wire_surfacing_primary;
 mod wire_surfacing_refs;
+mod wire_surfacing_ruled;
+mod wire_surfacing_ruled_sketch;
 mod wire_surfacing_selected;
 mod wire_surfacing_side;
 mod wire_surfacing_studio;
@@ -101,6 +104,8 @@ mod panel_surface_between_tests;
 mod panel_surface_curve_tests;
 #[cfg(test)]
 mod panel_surface_cut_tests;
+#[cfg(test)]
+mod panel_surface_primary_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;
 #[cfg(test)]

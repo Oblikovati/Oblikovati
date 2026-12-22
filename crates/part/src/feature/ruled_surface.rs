@@ -30,13 +30,18 @@ impl RuledSurfaceType {
 }
 
 /// Direction reference selected for Sweep (3rd mode) ruled surfaces.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum RuledSurfaceVector {
+    /// A direction in model space that has no named reference.
+    Direction([f64; 3]),
     OriginX,
     OriginY,
     OriginZ,
     WorkAxis(FeatureId),
-    Edge { body: Vec<u8>, edge: Vec<u8> },
+    Edge {
+        body: Vec<u8>,
+        edge: Vec<u8>,
+    },
 }
 
 impl RuledSurfaceVector {
@@ -51,9 +56,10 @@ impl RuledSurfaceVector {
         }
     }
 
-    /// Return the fixed unit vector when this reference is an Origin axis.
+    /// Return the fixed unit vector when this reference is an Origin axis or a direction.
     pub const fn origin_direction(&self) -> Option<[f64; 3]> {
         match self {
+            Self::Direction(direction) => Some(*direction),
             Self::OriginX => Some([1.0, 0.0, 0.0]),
             Self::OriginY => Some([0.0, 1.0, 0.0]),
             Self::OriginZ => Some([0.0, 0.0, 1.0]),
@@ -64,6 +70,7 @@ impl RuledSurfaceVector {
     /// Human-readable label shown in the Vector selector pill.
     pub const fn label(&self) -> &'static str {
         match self {
+            Self::Direction(_) => "Direction",
             Self::OriginX => "X Axis",
             Self::OriginY => "Y Axis",
             Self::OriginZ => "Z Axis",

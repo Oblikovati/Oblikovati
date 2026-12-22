@@ -38,6 +38,10 @@ pub(crate) enum FieldBlueprint {
         label: &'static str,
         default_checked: bool,
     },
+    Text {
+        id: &'static str,
+        label: &'static str,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -53,7 +57,8 @@ impl FieldBlueprint {
             | Self::Quantity { id, label, .. }
             | Self::PositiveQuantity { id, label, .. }
             | Self::Choice { id, label, .. }
-            | Self::Toggle { id, label, .. } => (id, label),
+            | Self::Toggle { id, label, .. }
+            | Self::Text { id, label } => (id, label),
         };
         FieldHeader { id, label }
     }
@@ -88,7 +93,8 @@ impl FieldBlueprint {
                 Self::Quantity { .. } | Self::PositiveQuantity { .. },
                 PanelValue::Expression(_) | PanelValue::Quantity(_),
             )
-            | (Self::Toggle { .. }, PanelValue::Toggle(_)) => true,
+            | (Self::Toggle { .. }, PanelValue::Toggle(_))
+            | (Self::Text { .. }, PanelValue::Text(_)) => true,
             (Self::Choice { options, .. }, PanelValue::Choice(choice)) => {
                 options.iter().any(|option| option == choice)
             }
@@ -111,6 +117,7 @@ impl FieldBlueprint {
             Self::Toggle {
                 default_checked, ..
             } => PanelValue::Toggle(default_checked),
+            Self::Text { .. } => PanelValue::Text(String::new()),
         }
     }
 
@@ -153,6 +160,7 @@ pub(crate) fn build_control(
         Toggle {
             default_checked, ..
         } => toggle_control(h, default_checked, v),
+        Text { .. } => text_control(h, v),
     }
 }
 
@@ -214,6 +222,20 @@ fn choice_control(
         options,
         selected,
         radio,
+    }
+}
+
+/// A part panel has a text field only for a value that it cannot do without.
+fn text_control(h: FieldHeader, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+    let value = match values.get(h.id) {
+        Some(PanelValue::Text(text)) => text.clone(),
+        _ => String::new(),
+    };
+    PanelControlSpec::TextInput {
+        id: h.id.into(),
+        label: h.label.into(),
+        value,
+        required: true,
     }
 }
 

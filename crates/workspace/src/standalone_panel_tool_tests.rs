@@ -74,24 +74,6 @@ fn standalone_tool_edits_merge_defaults_reject_unknown_fields_and_cancel() {
     assert!(ws.state.repl.active_tool().is_none());
 }
 
-#[test]
-fn expr_value_preserves_canonical_units_for_quantity_values() {
-    use crate::standalone_panel_tool::expr_value;
-    use oblikovati_foundation::{Dimension as D, Quantity as Q};
-    let pairs = [
-        ("dist", PanelValue::Quantity(Q::new(2.5, D::Length))),
-        ("ang", PanelValue::Quantity(Q::new(1.5, D::Angle))),
-        ("cnt", PanelValue::Quantity(Q::new(6.0, D::Unitless))),
-        ("raw", PanelValue::Expression("12 mm".into())),
-    ];
-    let map: std::collections::BTreeMap<String, PanelValue> =
-        pairs.into_iter().map(|(k, v)| (k.into(), v)).collect();
-    assert_eq!(expr_value(&map, "dist").as_deref(), Some("2.5 cm"));
-    assert_eq!(expr_value(&map, "ang").as_deref(), Some("1.5 rad"));
-    assert_eq!(expr_value(&map, "cnt").as_deref(), Some("6"));
-    assert_eq!(expr_value(&map, "raw").as_deref(), Some("12 mm"));
-}
-
 #[derive(Default)]
 struct ReplTestGuids(u64);
 
@@ -127,21 +109,4 @@ fn workspace_repl_mut_refreshes_live_part_tool_factories() {
     assert!(res.error.is_empty(), "{res:?}");
     let edit = ws.edit_active_tool_field("distance", PanelValue::Expression("my_depth".into()));
     assert!(edit.error.is_empty(), "{edit:?}");
-}
-
-#[test]
-fn build_edit_args_emits_empty_array_when_selector_cleared() {
-    use crate::workspace_tool_commit::build_edit_args;
-    let spec = sample_diagnostic_spec();
-    let baseline = std::collections::BTreeMap::from([(
-        "surfaces".to_owned(),
-        PanelValue::Selection(vec!["body/0".into()]),
-    )]);
-    let values = std::collections::BTreeMap::from([(
-        "surfaces".to_owned(),
-        PanelValue::Selection(Vec::new()),
-    )]);
-    let args = build_edit_args(&spec, &values, &baseline);
-    let obj = args.0.expect("cleared selector must emit edit args");
-    assert_eq!(obj.get("surfaces"), Some(&serde_json::json!([])));
 }

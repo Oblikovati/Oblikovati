@@ -11,6 +11,7 @@ use super::eval_ops::{
 };
 use super::eval_ops_prim::{eval_body_only, eval_primitive_surface_op};
 use super::eval_primitives::eval_primitive_body;
+use super::network::eval_network;
 use super::{
     MeshFeatureOptions, SurfaceTrimTool, SurfacingCurveKind, SurfacingEvalOptions,
     SurfacingMeshKind, SurfacingOperation,
@@ -119,6 +120,7 @@ impl SurfacingOperation {
         use SurfacingOperation::*;
         match self {
             Skin { .. } | Rail { .. } | Square { .. } | Revolve { .. } => eval_primary(self, opts),
+            Network { .. } => eval_network(self),
             PrimitivePlane { .. }
             | PrimitiveSphere { .. }
             | PrimitiveTorus { .. }

@@ -3,31 +3,20 @@
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
 use crate::{
-    standalone_panel_tool::{
-        choice_value, control_id, expr_value, insert_selector_arg, text_value, toggle_value,
-    },
+    standalone_panel_tool::{choice_value, text_value},
     types::WorkspaceError,
     workspace::Workspace,
     workspace_assembly_commit::commit_assembly_tool,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::{
-    json::JsonValue,
-    wire::{
-        CommandLineResult, EditFeatureArgs, METHOD_FEATURES_EDIT, ScalarEdit, SubmitCommandLineArgs,
-    },
-};
+use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use oblikovati_command_core::{
-    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
-    ToolStepOutcome,
+    InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
 };
 use oblikovati_drawing::DrawingCommandSlice;
-use oblikovati_foundation::{
-    DatumFeatureId, Dimension, DocumentId, DocumentKind, DomainError, FeatureId,
-};
-use oblikovati_part::{PartDocument, PartFeatureKind, PartFeatureSlice};
+use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_storage::DocumentFiles;
-use serde_json::{Map, Value, json};
+use serde_json::json;
 use std::collections::BTreeMap;
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -166,7 +155,10 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
         DocumentKind::Drawing => {
             commit_drawing_tool(&mut ws.state, doc_id, tool.command_id(), &values)
         }
-        DocumentKind::Presentation => Ok(format!("Committed {}", tool.command_id())),
+        DocumentKind::Presentation => Err(WorkspaceError::Invalid(format!(
+            "commit {:?}: expected a part, an assembly, or a drawing, got a presentation",
+            tool.command_id()
+        ))),
     }
 }
 
@@ -178,7 +170,9 @@ fn commit_part_tool(
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
-        return commit_part_feature_edit(state, doc_id, target_id, spec, values);
+        return crate::part_panel_commit::commit_part_feature_edit(
+            state, doc_id, target_id, spec, values,
+        );
     }
     if tool.command_id().starts_with("Sketch3D.") {
         return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
@@ -205,82 +199,6 @@ fn commit_part_tool(
     )
 }
 
-fn commit_part_feature_edit(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    target_id: FeatureId,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    if edits_through_its_panel(state, doc_id, target_id)? {
-        return edit_from_panel(state, doc_id, target_id, spec, values);
-    }
-    let Some(payload) = build_edit_payload(state, doc_id, target_id, spec, values)? else {
-        return Ok(format!("Updated {}", spec.title));
-    };
-    let mut temp_eval = oblikovati_part::PartEvaluationService::new();
-    let (_, _) = state.edit_part(doc_id, format!("Edit {}", spec.title), |doc| {
-        PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_EDIT, &payload)
-    })?;
-    let _ = state.evaluate_part(doc_id)?;
-    Ok(format!("Updated {}", spec.title))
-}
-
-/// Tell if the feature has a panel that can make it again.
-fn edits_through_its_panel(
-    state: &WorkspaceState,
-    doc_id: DocumentId,
-    target_id: FeatureId,
-) -> Result<bool, WorkspaceError> {
-    let command = state
-        .edit_feature_tool(doc_id, target_id)?
-        .command_id()
-        .to_owned();
-    let mut kinds = PartFeatureKind::ALL.iter();
-    let kind = kinds.find(|kind| kind.command_id() == command);
-    Ok(kind.is_some_and(|kind| PartFeatureSlice::new(*kind).has_panel_request()))
-}
-
-fn edit_from_panel(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    target_id: FeatureId,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    let done = format!("Updated {}", spec.title);
-    // Without a change there must be no new step in the undo history.
-    if state.edit_feature_tool(doc_id, target_id)?.commit_values() == *values {
-        return Ok(done);
-    }
-    let id = DatumFeatureId(target_id.raw());
-    let mut eval = oblikovati_part::PartEvaluationService::new();
-    state.edit_part(doc_id, format!("Edit {}", spec.title), |doc| {
-        PartFeatureSlice::edit_from_panel(doc, &mut eval, id, values)
-    })?;
-    state.evaluate_part(doc_id)?;
-    Ok(done)
-}
-
-fn build_edit_payload(
-    state: &WorkspaceState,
-    doc_id: DocumentId,
-    target_id: FeatureId,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<Option<String>, WorkspaceError> {
-    let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
-    let scalars = build_scalar_edits(state, doc_id, spec, values)?;
-    let args = build_edit_args(spec, values, &baseline);
-    if scalars.is_empty() && args.0.is_none() {
-        return Ok(None);
-    }
-    let mut req = EditFeatureArgs::default();
-    (req.id, req.args) = (target_id.raw(), args);
-    req.scalars = (!scalars.is_empty()).then_some(scalars);
-    encode_json(&req).map(Some)
-}
-
 fn commit_drawing_tool(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
@@ -305,124 +223,6 @@ fn commit_drawing_tool(
         DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)
     })?;
     Ok("Added drawing sheet".into())
-}
-
-fn build_scalar_edits(
-    state: &WorkspaceState,
-    doc_id: DocumentId,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<Vec<ScalarEdit>, WorkspaceError> {
-    let doc = state
-        .require_document(doc_id)?
-        .as_part()
-        .ok_or_else(|| WorkspaceError::Invalid("edit feature: expected a Part document".into()))?
-        .document();
-    let mut edits = Vec::new();
-    let mut scalar_idx = 0i64;
-    for control in spec.sections.iter().flat_map(|s| &s.controls) {
-        if let PanelControlSpec::QuantityInput {
-            id,
-            dimension,
-            expression,
-            ..
-        } = control
-        {
-            let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
-            let model_val = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
-            edits.push(ScalarEdit {
-                index: scalar_idx,
-                value: format!("{model_val:.6}"),
-            });
-            scalar_idx += 1;
-        }
-    }
-    Ok(edits)
-}
-
-pub(crate) fn build_edit_args(
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
-    baseline: &BTreeMap<String, PanelValue>,
-) -> JsonValue {
-    let mut map = Map::new();
-    for control in spec.sections.iter().flat_map(|s| &s.controls) {
-        let dirty = control_id(control)
-            .is_some_and(|id| values.get(id).is_some_and(|v| baseline.get(id) != Some(v)));
-        if !dirty {
-            continue;
-        }
-        if let PanelControlSpec::Selector { id, max_count, .. } = control {
-            insert_selector_arg(id, *max_count, values, &mut map, true);
-        } else if let Some((id, val)) = explicit_edit_arg(control, values) {
-            map.insert(id.to_owned(), val);
-        }
-    }
-    JsonValue((!map.is_empty()).then_some(Value::Object(map)))
-}
-
-fn explicit_edit_arg<'a>(
-    c: &'a PanelControlSpec,
-    vals: &BTreeMap<String, PanelValue>,
-) -> Option<(&'a str, Value)> {
-    match c {
-        PanelControlSpec::EnumChoice { id, .. } => {
-            choice_value(vals, id).map(|v| (id.as_str(), json!(v)))
-        }
-        PanelControlSpec::Toggle { id, .. } => {
-            toggle_value(vals, id).map(|v| (id.as_str(), json!(v)))
-        }
-        PanelControlSpec::TextInput { id, .. } => {
-            text_value(vals, id).map(|v| (id.as_str(), json!(v)))
-        }
-        _ => None,
-    }
-}
-
-pub(crate) fn eval_quantity_for_edit(
-    doc: &PartDocument,
-    field_id: &str,
-    dim: Dimension,
-    raw: &str,
-) -> Result<f64, WorkspaceError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(WorkspaceError::Invalid(format!(
-            "{field_id}: expected a non-empty quantity expression"
-        )));
-    }
-    let qty = doc
-        .parameters()
-        .evaluate_expression(trimmed)
-        .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
-    convert_quantity(doc, field_id, dim, qty.dimension, qty.value).map_err(Into::into)
-}
-
-fn convert_quantity(
-    doc: &PartDocument,
-    field_id: &str,
-    expected: Dimension,
-    actual: Dimension,
-    value: f64,
-) -> Result<f64, DomainError> {
-    if !value.is_finite() {
-        return Err(domain_err(field_id, "finite numeric quantity"));
-    }
-    match (expected, actual) {
-        (Dimension::Length, Dimension::Length) => Ok(value),
-        (Dimension::Length, Dimension::Unitless) => Ok(doc
-            .parameters()
-            .units()
-            .from_preferred(value, Dimension::Length)
-            .value),
-        (Dimension::Angle, Dimension::Angle) => Ok(value.to_degrees()),
-        (Dimension::Angle, Dimension::Unitless) => Ok(value),
-        (Dimension::Unitless, Dimension::Unitless) => Ok(value),
-        _ => Err(domain_err(
-            field_id,
-            format!("{expected:?} quantity, got {actual:?}"),
-        )),
-    }
 }
 
 fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {

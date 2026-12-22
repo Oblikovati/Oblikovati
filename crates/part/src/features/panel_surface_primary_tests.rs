@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The boundary, ruled, network, fit, base, and mesh panels use each of their fields (#4308).
+use super::{
+    PartFeatureKind as Kind,
+    args_fixture::{Fixture, chosen, fixture, selected, typed},
+};
+use crate::{
+    feature::{
+        part::PartFeatureDefinition as Definition,
+        ruled_surface::RuledSurfaceType,
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
+    },
+    surfacing::{primary_surfaces::NurbsSurfacePatch, tool_contract::ContinuityOrder},
+    tolerances::COARSE_SOLVER_TOL,
+    vec3,
+};
+use oblikovati_command_core::PanelValue;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+
+fn surfacing(part: &Fixture) -> &SurfacingFeatureDefinition {
+    match part.last() {
+        Definition::Surfacing(surface) => surface,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn patch(part: &Fixture) -> NurbsSurfacePatch {
+    let surface = surfacing(part);
+    let made = surface
+        .operation()
+        .build_patch_with_options(&surface.eval_options());
+    made.unwrap()
+}
+
+/// The four corners of the newest surface.
+fn corners(part: &Fixture) -> [[f64; 3]; 4] {
+    let patch = patch(part);
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    [(u0, v0), (u1, v0), (u0, v1), (u1, v1)].map(|(u, v)| patch.eval(u, v))
+}
+
+fn assert_corner(part: &Fixture, point: [f64; 3]) {
+    let corners = corners(part);
+    let is_at = |corner: &[f64; 3]| vec3::dist(*corner, point) < COARSE_SOLVER_TOL;
+    assert!(corners.iter().any(is_at), "{point:?} in {corners:?}");
+}
+
+/// A sketch with lines between the given points; gives the selector of each line.
+fn lines<const N: usize>(part: &mut Fixture, first: u64, ends: [[[f64; 2]; 2]; N]) -> Vec<String> {
+    let mut sketch = Sketch2D::default();
+    for (number, ends) in ends.iter().enumerate() {
+        let id = first + 3 * number as u64;
+        for (offset, at) in (1..).zip(ends) {
+            sketch.add_point(SketchEntityId(id + offset), *at).unwrap();
+        }
+        let points = [id + 1, id + 2].map(SketchEntityId);
+        sketch.add_line(SketchEntityId(id), points).unwrap();
+    }
+    let name = format!("Lines{first}");
+    let sketch = part
+        .doc
+        .add_sketch(&name, SketchPlane::xy(), sketch)
+        .unwrap()
+        .0;
+    let line = |number: usize| format!("sketch:{sketch}/entity/{}", first + 3 * number as u64);
+    (0..N).map(line).collect()
+}
+
+fn only_sketch(part: &Fixture) -> u64 {
+    part.doc.sketches().sketches()[0].id().0
+}
+
+#[test]
+fn a_boundary_patch_fills_the_selected_profile_only() {
+    let mut part = fixture();
+    let profile = format!("sketch:{}/profile/0", only_sketch(&part));
+    part.panel(Kind::BoundaryPatch, &[("edges", selected([&profile]))]);
+    let Definition::BoundaryPatch(patch) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(patch.edge_sets()[0].edges.len(), 4);
+    let tangent = [("edges", selected([&profile])), ("condition", chosen("G1"))];
+    part.assert_panel_refused(Kind::BoundaryPatch, &tangent, "condition");
+}
+
+#[test]
+fn a_boundary_patch_holds_the_condition_weight_and_crown_at_its_edges() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let edges: Vec<String> = part.edges().into_iter().map(|(key, _)| key).collect();
+    let values = [
+        ("edges", PanelValue::Selection(edges)),
+        ("condition", chosen("G1")),
+        ("weight", typed("1.5")),
+        ("crown", typed("5 mm")),
+    ];
+    part.panel(Kind::BoundaryPatch, &values);
+    let constraints = &surfacing(&part).boundary_options().unwrap().constraints;
+    assert_eq!(constraints.len(), 4);
+    let is_set = |order, weight| order == ContinuityOrder::G1Tangent && weight == 1.5;
+    assert!(
+        constraints
+            .iter()
+            .all(|edge| is_set(edge.continuity, edge.tangent_scale))
+    );
+    let SurfacingOperation::Square { crown, .. } = surfacing(&part).operation() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(*crown, 0.5);
+}
+
+#[test]
+fn a_ruled_surface_starts_at_the_selected_edge_in_the_selected_direction() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let edge = part.edge([3.0, 6.0, 0.0]);
+    let base = |ruling: &str| {
+        vec![
+            ("edges", selected([&edge])),
+            ("type", chosen(ruling)),
+            ("distance", typed("20 mm")),
+        ]
+    };
+    part.panel(Kind::RuledSurface, &base("Tangent"));
+    assert_corner(&part, [0.0, 8.0, 0.0]);
+    part.panel(Kind::RuledSurface, &base("Normal"));
+    let up = corners(&part)[0][2] + corners(&part)[1][2] + corners(&part)[2][2];
+    assert!(up.abs() > 1.0, "{:?}", corners(&part));
+    let mut sweep = base("Sweep");
+    sweep.push(("direction", selected(["origin/axis/z"])));
+    sweep.push(("flip", PanelValue::Toggle(true)));
+    part.panel(Kind::RuledSurface, &sweep);
+    assert_corner(&part, [6.0, 6.0, -2.0]);
+    part.assert_panel_refused(Kind::RuledSurface, &base("Sweep"), "direction");
+}
+
+#[test]
+fn a_ruled_surface_tilts_by_its_angle() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let edge = part.edge([3.0, 6.0, 0.0]);
+    let values = [
+        ("edges", selected([&edge])),
+        ("type", chosen("Sweep")),
+        ("direction", selected(["origin/axis/z"])),
+        ("distance", typed("20 mm")),
+        ("draftAngle", typed("30 deg")),
+    ];
+    part.panel(Kind::RuledSurface, &values);
+    assert_corner(&part, [6.0, 7.0, 3.0_f64.sqrt()]);
+}
+
+#[test]
+fn a_ruled_surface_uses_all_selected_edges_of_a_solid() {
+    let mut part = fixture();
+    part.add_box();
+    let edges: Vec<String> = part
+        .edges()
+        .into_iter()
+        .map(|(key, _)| key)
+        .take(2)
+        .collect();
+    let values = [
+        ("edges", PanelValue::Selection(edges)),
+        ("distance", typed("10 mm")),
+    ];
+    part.panel(Kind::RuledSurface, &values);
+    let Definition::RuledSurface(ruled) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!((ruled.edges().len(), ruled.distance()), (2, 1.0));
+    assert_eq!(ruled.ruled_type(), RuledSurfaceType::Normal);
+}
+
+#[test]
+fn a_ruled_surface_makes_a_wall_from_all_lines_of_a_profile() {
+    let mut part = fixture();
+    let profile = format!("sketch:{}/profile/0", only_sketch(&part));
+    part.panel(Kind::RuledSurface, &[("edges", selected([&profile]))]);
+    assert_eq!(surfacing(&part).input_refs().sketch_curve_refs.len(), 4);
+    let corners = corners(&part);
+    assert!(
+        corners
+            .iter()
+            .any(|corner| (corner[2] - 2.0).abs() < COARSE_SOLVER_TOL),
+        "{corners:?}"
+    );
+    let line = lines(&mut part, 50, [[[10.0, 0.0], [10.0, 3.0]]]).remove(0);
+    let values = [
+        ("edges", selected([&line])),
+        ("flip", PanelValue::Toggle(true)),
+    ];
+    part.panel(Kind::RuledSurface, &values);
+    assert_corner(&part, [10.0, 3.0, -2.0]);
+    let tilted = [("edges", selected([&line])), ("draftAngle", typed("5 deg"))];
+    part.assert_panel_refused(Kind::RuledSurface, &tilted, "draftAngle");
+}
+
+#[test]
+fn a_network_goes_through_the_selected_curves() {
+    let mut part = fixture();
+    let along = lines(
+        &mut part,
+        50,
+        [[[0.0, 0.0], [6.0, 0.0]], [[0.0, 4.0], [6.0, 4.0]]],
+    );
+    let across = lines(
+        &mut part,
+        70,
+        [
+            [[0.0, 0.0], [0.0, 4.0]],
+            [[3.0, 0.0], [3.0, 4.0]],
+            [[6.0, 0.0], [6.0, 4.0]],
+        ],
+    );
+    let along = PanelValue::Selection(along);
+    part.panel(Kind::NetworkSurface, &[("uCurves", along.clone())]);
+    assert!(matches!(
+        surfacing(&part).operation(),
+        SurfacingOperation::Skin { .. }
+    ));
+    let values = [
+        ("uCurves", along),
+        ("vCurves", PanelValue::Selection(across)),
+    ];
+    part.panel(Kind::NetworkSurface, &values);
+    let SurfacingOperation::Network {
+        u_curves, v_curves, ..
+    } = surfacing(&part).operation()
+    else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!((u_curves.len(), v_curves.len()), (2, 3));
+    assert_corner(&part, [6.0, 4.0, 0.0]);
+}
+
+#[test]
+fn a_fit_uses_the_degree_and_the_vertex_counts() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let values = [
+        ("body", selected([&surface])),
+        ("degree", typed("2")),
+        ("nu", typed("5")),
+        ("nv", typed("6")),
+    ];
+    part.panel(Kind::FitSurface, &values);
+    let patch = patch(&part);
+    assert_eq!((patch.u_degree, patch.v_degree), (2, 2));
+    assert_eq!((patch.poles_u(), patch.poles_v()), (5, 6));
+}
+
+const TRIANGLE: &str = "solid t
+facet normal 0 0 1
+outer loop
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+endloop
+endfacet
+endsolid t";
+
+#[test]
+fn a_mesh_reads_the_given_file_and_a_base_feature_copies_the_given_body() {
+    let mut part = fixture();
+    let made = part.try_panel(Kind::Mesh, &[("path", PanelValue::Text(TRIANGLE.into()))]);
+    assert_eq!(made.unwrap()["healthy"], true);
+    assert!(matches!(
+        surfacing(&part).operation(),
+        SurfacingOperation::MeshSurface { .. }
+    ));
+    part.assert_panel_refused(Kind::Mesh, &[], "a text that is not empty");
+    let surface = part.add_surface(0.0, 0.0);
+    let made = part.try_panel(
+        Kind::ConvertToBaseFeature,
+        &[("body", selected([&surface]))],
+    );
+    assert_eq!(made.unwrap()["healthy"], true);
+    assert!(matches!(part.last(), Definition::NonParametricBase(_)));
+}

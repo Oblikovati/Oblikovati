@@ -9,6 +9,9 @@ use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
     resolve_work_plane_ref,
 };
+use super::network::{
+    refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
+};
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
 use super::{
@@ -281,6 +284,20 @@ fn refresh_primary_inputs(
 ) -> Result<bool, String> {
     match op {
         SurfacingOperation::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
+        SurfacingOperation::Network {
+            u_curves, v_curves, ..
+        } => {
+            refresh_network(u_curves, v_curves, ctx)?;
+        }
+        SurfacingOperation::Rail {
+            profile,
+            rail_1,
+            rail_2: None,
+            parallel: true,
+            ..
+        } => {
+            refresh_ruled_profile(profile, rail_1, ctx)?;
+        }
         SurfacingOperation::Rail {
             profile,
             rail_1,
@@ -295,36 +312,6 @@ fn refresh_primary_inputs(
         _ => return Ok(false),
     }
     Ok(true)
-}
-
-fn refresh_skin_sections(
-    sections: &mut Vec<NurbsCurve3D>,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    let resolved = ctx.resolve_curves()?;
-    if !resolved.is_empty() {
-        *sections = resolved;
-    }
-    Ok(())
-}
-
-fn refresh_rail_curves(
-    profile: &mut NurbsCurve3D,
-    rail_1: &mut NurbsCurve3D,
-    rail_2: &mut Option<NurbsCurve3D>,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    let resolved = ctx.resolve_curves()?;
-    if let Some(c) = resolved.first() {
-        *profile = c.clone();
-    }
-    if let Some(c) = resolved.get(1) {
-        *rail_1 = c.clone();
-    }
-    if let Some(c) = resolved.get(2) {
-        *rail_2 = Some(c.clone());
-    }
-    Ok(())
 }
 
 fn refresh_square_curves(

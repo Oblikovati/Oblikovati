@@ -8,8 +8,8 @@ use super::{
     hole, loft, mirror, move_body, rectangular_pattern, replace_face, revolve, sculpt, shell,
     split, sweep, thicken_offset, wire_ext, wire_helpers::wire_err, wire_surfacing,
     wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform, wire_surfacing_fill,
-    wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_primary, wire_surfacing_subd,
-    wire_surfacing_trim,
+    wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network, wire_surfacing_primary,
+    wire_surfacing_ruled, wire_surfacing_subd, wire_surfacing_trim,
 };
 use crate::{
     document::PartDocument, eval::PartEvaluationService, feature::part::PartFeatureDefinition,
@@ -162,12 +162,12 @@ const KINDS: &[AddKind] = &[
     kind(
         featureargs::KIND_RULED_SURFACE,
         "Make a surface of straight lines from an edge or a curve.",
-        wire_surfacing_primary::wire_add_ruled_surface,
+        wire_surfacing_ruled::wire_add_ruled_surface,
     ),
     kind(
         featureargs::KIND_NETWORK_SURFACE,
         "Make a surface through a net of crossing curves.",
-        wire_surfacing_primary::wire_add_network_surface,
+        wire_surfacing_network::wire_add_network_surface,
     ),
     kind(
         featureargs::KIND_FILL_SURFACE,

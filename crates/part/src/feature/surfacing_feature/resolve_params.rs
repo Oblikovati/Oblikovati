@@ -72,6 +72,7 @@ fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity
     match (op, key) {
         (SurfacingOperation::Skin { options, .. }, "crown") => apply_skin_crown(options, qty, cm),
         (SurfacingOperation::Rail { crown, .. }, "crown")
+        | (SurfacingOperation::Network { crown, .. }, "crown")
         | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
         (SurfacingOperation::Revolve { angle_rad, .. }, "angle" | "angleRad") => {
             *angle_rad = qty.value;

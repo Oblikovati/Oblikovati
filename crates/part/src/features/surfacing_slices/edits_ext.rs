@@ -462,17 +462,3 @@ fn reject_unknown_mesh_keys(raw: &Value) -> Result<(), DomainError> {
     }
     Ok(())
 }
-
-/// Shared panel hydrator for surfacing slices with one selector and one primary scalar quantity.
-pub(super) fn hydrate_single_scalar(
-    sel_id: &str,
-    qty_id: &str,
-    unit: &str,
-    scalars: Vec<FeatureScalar>,
-) -> InitialPanelValues {
-    let val = scalars.first().map_or(1.0, |s| s.value);
-    panel_map([
-        (sel_id, sel_val(vec!["target:0".into()])),
-        (qty_id, expr_val(val, unit)),
-    ])
-}

@@ -394,8 +394,7 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
 }
 
 #[test]
-fn features_list_and_tool_commit_cover_all_surfacing_and_freeform_kinds() {
-    use crate::standalone_panel_tool::wire_add_kind_for_command;
+fn features_list_covers_the_kind_of_each_surfacing_and_freeform_tool() {
     use oblikovati_api::wire::featureargs;
 
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
@@ -411,9 +410,7 @@ fn features_list_and_tool_commit_cover_all_surfacing_and_freeform_kinds() {
 
     let expected = [
         ("Surface.BoundaryPatch", featureargs::KIND_BOUNDARY_PATCH),
-        ("Surface.Patch", featureargs::KIND_BOUNDARY_PATCH),
         ("Surface.RuledSurface", featureargs::KIND_RULED_SURFACE),
-        ("Surface.Ruled", featureargs::KIND_RULED_SURFACE),
         ("Surface.NetworkSurface", featureargs::KIND_NETWORK_SURFACE),
         ("Surface.FillSurface", featureargs::KIND_FILL_SURFACE),
         ("Surface.FitSurface", featureargs::KIND_FIT_SURFACE),
@@ -439,12 +436,14 @@ fn features_list_and_tool_commit_cover_all_surfacing_and_freeform_kinds() {
         ),
         ("Surface.Mesh", featureargs::KIND_MESH),
         ("Surface.Stitch", featureargs::KIND_STITCH),
-        ("Surface.Sculpt", featureargs::KIND_SCULPT),
+        ("Modify.Sculpt", featureargs::KIND_SCULPT),
     ];
 
     for (cmd_id, wire_kind) in expected {
+        let mut kinds = oblikovati_part::PartFeatureKind::ALL.iter();
+        let kind = kinds.find(|kind| kind.command_id() == cmd_id);
         assert_eq!(
-            wire_add_kind_for_command(cmd_id),
+            kind.map(|kind| kind.wire_kind()),
             Some(wire_kind),
             "command {cmd_id} must map to {wire_kind}"
         );

@@ -306,6 +306,7 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
     assert!(serde_json::from_str::<SurfacingFeatureRecipe>(bad_trim_tool).is_err());
 
     let bad_version = SurfacingFeatureRecipe {
+        tool: String::new(),
         version: 2,
         operation: SurfacingOperation::PrimitiveSphere {
             center: [0.0; 3],
