@@ -5,7 +5,7 @@ use super::{decode_wire_arguments, encode_wire_reply, mass_properties};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+use oblikovati_part::PartFeatureSlice;
 
 const METHOD_FEATURES_PERF: &str = "features.perf";
 const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
@@ -155,31 +155,9 @@ pub(super) fn try_dispatch(
     }
 }
 
-const EXTRA_FEATURE_KINDS: &[(&str, &str)] = &[
-    (
-        featureargs::KIND_NON_PARAMETRIC_BASE_FEATURE,
-        "Non-Parametric Base Feature",
-    ),
-    (featureargs::KIND_SPLIT_SOLID, "Split Solid"),
-];
-
 fn features_list() -> Result<Vec<u8>, Error> {
-    let mut kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
-        .iter()
-        .map(|k| FeatureKindInfo {
-            kind: k.wire_kind().to_owned(),
-            summary: k.label().to_owned(),
-            ..FeatureKindInfo::default()
-        })
-        .collect();
-    for &(kind, summary) in EXTRA_FEATURE_KINDS {
-        kinds.push(FeatureKindInfo {
-            kind: kind.to_owned(),
-            summary: summary.to_owned(),
-            ..FeatureKindInfo::default()
-        });
-    }
-    encode_wire_reply(&ListFeatureKindsResult { kinds: Some(kinds) })
+    let kinds = Some(PartFeatureSlice::addable_kinds());
+    encode_wire_reply(&ListFeatureKindsResult { kinds })
 }
 
 fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

@@ -7,17 +7,20 @@ use crate::{
     feature::{
         FeatureId,
         part::PartFeatureDefinition,
-        rectangular_pattern::{RectangularPatternDefinition, RectangularPatternRecipe},
+        rectangular_pattern::{
+            PatternTargetMode, RectangularPatternDefinition, RectangularPatternRecipe,
+        },
     },
     features::{
+        feature_args::vector_arg,
+        pattern_args::{
+            occurrence_count, pattern_args, require_supported_placement, suppressed_elements,
+        },
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
         },
-        wire_helpers::{
-            json_length_cm, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
-            scalar_int, wire_err,
-        },
+        wire_helpers::{json_name, scalar, scalar_f64_at, scalar_int, wire_err},
     },
 };
 use oblikovati_api::{
@@ -25,6 +28,7 @@ use oblikovati_api::{
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
         METHOD_FEATURES_GET,
+        featureargs::{self, PatternRectangular},
     },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
@@ -116,11 +120,74 @@ pub(crate) fn wire_add(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let source = FeatureId(resolve_source_feature_id(doc, v)?);
-    let count = json_u64(v, "count").unwrap_or(2) as u32;
-    let step = json_length_cm(doc, v, "spacing", 1.5)?;
-    let def = PartFeatureDefinition::rectangular_pattern_solid(source, count, [step, 0.0, 0.0])?;
+    let kind = featureargs::KIND_PATTERN_RECTANGULAR;
+    let (sources, args) = pattern_args::<PatternRectangular>(doc, v, kind)?;
+    let mut recipe = rectangular_recipe(sources, args)?;
+    recipe.options.pattern_mode = pattern_mode(doc, &recipe.sources)?;
+    let def = RectangularPatternDefinition::from_parts(recipe);
+    let def = def.map_err(|cause| wire_err("rectangular pattern", cause))?;
+    let def = PartFeatureDefinition::RectangularPattern(Box::new(def));
     Ok((json_name(v, "RectangularPattern"), def))
+}
+
+/// Sources that made bodies of their own repeat as bodies; the others repeat their operation.
+fn pattern_mode(
+    doc: &PartDocument,
+    sources: &[FeatureId],
+) -> Result<PatternTargetMode, DomainError> {
+    for source in sources {
+        let feature = doc.features().get(*source);
+        let feature = feature.map_err(|cause| wire_err("sourceFeatures", cause))?;
+        match feature.definition() {
+            PartFeatureDefinition::SketchPrism(prism) if prism.boolean_operation().is_none() => {}
+            _ => return Ok(PatternTargetMode::Features),
+        }
+    }
+    Ok(PatternTargetMode::Solid)
+}
+
+fn rectangular_recipe(
+    sources: Vec<FeatureId>,
+    args: PatternRectangular,
+) -> Result<RectangularPatternRecipe, DomainError> {
+    let placement = &args.pattern_placement;
+    require_supported_placement(placement, &[&args.count_x_expr, &args.count_y_expr])?;
+    let counts = [
+        occurrence_count(args.count_x, "countX", 2)?,
+        occurrence_count(args.count_y, "countY", 1)?,
+    ];
+    Ok(RectangularPatternRecipe {
+        version: 1,
+        sources,
+        counts,
+        fitted: is_fitted(&placement.spacing_type)?,
+        suppressed: suppressed_elements(placement)?,
+        steps: [
+            grid_step(args.step_x, "stepX", counts[0])?,
+            grid_step(args.step_y, "stepY", counts[1])?,
+        ],
+        mid_plane: [args.mid_plane_x, args.mid_plane_y],
+        options: Default::default(),
+    })
+}
+
+fn is_fitted(spacing: &str) -> Result<bool, DomainError> {
+    match spacing {
+        "" | "spacing" => Ok(false),
+        "fitted" => Ok(true),
+        other => Err(wire_err(
+            format!("spacingType {other:?}"),
+            "spacing or fitted",
+        )),
+    }
+}
+
+fn grid_step(step: Option<Vec<f64>>, key: &str, count: u32) -> Result<[f64; 3], DomainError> {
+    match vector_arg(step, key)? {
+        Some(step) => Ok(step),
+        None if count == 1 => Ok([0.0; 3]),
+        None => Err(wire_err(key, format!("three components for count {count}"))),
+    }
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {

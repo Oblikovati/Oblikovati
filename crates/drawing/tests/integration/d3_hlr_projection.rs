@@ -205,7 +205,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_REVOLVE,
-        json!({ "sketch": rev_sk.0, "axisEntity": axis_id, "angleDeg": 360.0 }),
+        json!({ "sketchIndex": rev_sk.0, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "360 deg" }),
     );
 
     let evaluated = eval.evaluate(&mut part).unwrap();

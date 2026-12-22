@@ -388,7 +388,7 @@ fn create_circular_pattern_part(
     let _ = add_rect_extrude(&host, [-30.0, -30.0, 30.0, 30.0], None);
     let cut = add_rect_extrude(&host, [12.0, -4.0, 20.0, 4.0], Some("cut"));
     let kind = oblikovati_api::wire::featureargs::KIND_PATTERN_CIRCULAR;
-    let args = json!({"sourceFeature": cut["id"], "count": 4, "angleDeg": 180.0});
+    let args = json!({"sourceFeatures": [cut["id"]], "count": 4, "angle": "180 deg"});
     let cpat = add_part_feature(&host, kind, args);
     (
         doc_id,

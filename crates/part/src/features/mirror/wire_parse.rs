@@ -9,6 +9,7 @@ use crate::{
         FeatureId,
         mirror::{MirrorMode, MirrorRecipe, MirrorSolidOperation, select_solid_or_surface_bodies},
     },
+    features::feature_args::source_features,
     features::wire_helpers::{
         decode_base64_body_key, dto::resolve_body_selector, json_length_cm, resolve_body_key,
         wire_err,
@@ -107,99 +108,13 @@ fn resolve_mirror_source_features(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<Vec<FeatureId>, DomainError> {
-    let mut sources = parse_source_feature_list(doc, v, "sourceFeatures", true)?;
-    sources.extend(parse_source_feature_list(
-        doc,
-        v,
-        "sourceFeatureIds",
-        false,
-    )?);
-    if let Some(raw) = v.get("sources").filter(|val| !val.is_null()) {
-        for tag in parse_selector_list(raw, "sources")? {
-            sources.push(resolve_feature_selector(doc, eval, tag)?);
-        }
-    }
-    if sources.is_empty() {
-        return Err(wire_err(
-            "sourceFeatures",
-            "got []; expected at least one existing feature name or numeric id",
-        ));
-    }
-    Ok(sources)
-}
-
-fn parse_source_feature_list(
-    doc: &PartDocument,
-    v: &Value,
-    key: &str,
-    allow_names: bool,
-) -> Result<Vec<FeatureId>, DomainError> {
-    let Some(raw) = v.get(key).filter(|val| !val.is_null()) else {
-        return Ok(Vec::new());
+    let Some(raw) = v.get("sources").filter(|raw| !raw.is_null()) else {
+        return source_features(doc, v);
     };
-    let arr = raw.as_array().ok_or_else(|| {
-        wire_err(
-            key,
-            format!("got {raw}; expected array of feature names or numeric IDs"),
-        )
-    })?;
-    arr.iter()
-        .map(|item| resolve_one_source_feature(doc, key, item, allow_names))
+    let tags = parse_selector_list(raw, "sources")?;
+    let tags = tags.into_iter();
+    tags.map(|tag| resolve_feature_selector(doc, eval, tag))
         .collect()
-}
-
-fn resolve_one_source_feature(
-    doc: &PartDocument,
-    key: &str,
-    item: &Value,
-    allow_names: bool,
-) -> Result<FeatureId, DomainError> {
-    if let Some(id) = item.as_u64() {
-        return find_feature_by_id(doc, key, FeatureId(id));
-    }
-    if allow_names && let Some(name) = item.as_str() {
-        return find_feature_by_name(doc, key, name);
-    }
-    Err(wire_err(
-        key,
-        format!("got {item}; expected existing feature name or numeric feature id"),
-    ))
-}
-
-fn find_feature_by_id(
-    doc: &PartDocument,
-    key: &str,
-    id: FeatureId,
-) -> Result<FeatureId, DomainError> {
-    doc.features()
-        .features()
-        .iter()
-        .find(|f| f.id() == id)
-        .map(|f| f.id())
-        .ok_or_else(|| {
-            wire_err(
-                key,
-                format!("got {}; expected an existing feature id", id.0),
-            )
-        })
-}
-
-fn find_feature_by_name(
-    doc: &PartDocument,
-    key: &str,
-    name: &str,
-) -> Result<FeatureId, DomainError> {
-    doc.features()
-        .features()
-        .iter()
-        .find(|f| f.name() == name)
-        .map(|f| f.id())
-        .ok_or_else(|| {
-            wire_err(
-                key,
-                format!("got {name:?}; expected an existing feature name"),
-            )
-        })
 }
 
 pub(super) fn build_solid_mirror_from_wire(

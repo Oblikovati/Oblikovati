@@ -87,7 +87,7 @@ pub(crate) fn revolve_sketch_2d() -> (Sketch2D, u64) {
     )
 }
 
-pub(crate) fn sweep_path_sketch_2d() -> (Sketch2D, u64) {
+pub(crate) fn sweep_path_sketch_2d() -> Sketch2D {
     let (p1, p2, l1) = (alloc_id(), alloc_id(), alloc_id());
     let raw = json!({
         "version": 5,
@@ -97,10 +97,7 @@ pub(crate) fn sweep_path_sketch_2d() -> (Sketch2D, u64) {
         "entity_order": [p1, p2, l1],
         "construction_curves": [], "centerlines": [], "dimension_placements": []
     });
-    (
-        Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap(),
-        l1,
-    )
+    Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap()
 }
 
 pub(crate) fn circle_sketch_2d(radius: f64) -> (Sketch2D, u64) {

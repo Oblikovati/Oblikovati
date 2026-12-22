@@ -104,24 +104,26 @@ fn run_shared_inventory_sequence<C: Caller>(caller: &C) {
     let sk2 = call_ok(caller, "sketch.create", json!({"plane": "xy"}))["sketchIndex"]
         .as_i64()
         .unwrap();
+    let mut axis_line = json!(null);
     for [a, b] in [
         [[80.0, 0.0], [100.0, 0.0]],
         [[100.0, 0.0], [100.0, 20.0]],
         [[100.0, 20.0], [80.0, 20.0]],
         [[80.0, 20.0], [80.0, 0.0]],
     ] {
-        call_ok(
+        let line = call_ok(
             caller,
             "sketch.addEntity",
             json!({"sketchIndex": sk2, "kind": "line", "points": [a, b]}),
         );
+        axis_line = line["entityId"].clone();
     }
     let rev = call_ok(
         caller,
         "features.add",
-        json!({"kind": "revolve", "args": {"name": "Revolve1", "sketch": sk2, "axis": "origin/axis/y", "angleDeg": 180.0}}),
+        json!({"kind": "revolve", "args": {"name": "Revolve1", "sketchIndex": sk2, "profileIndex": 0, "axisRef": format!("entity/{axis_line}"), "angle": "180 deg"}}),
     );
-    assert!(rev["id"].as_u64().unwrap() > 0);
+    assert_eq!(rev["health"].as_str().unwrap_or(""), "", "{rev}");
 
     // Loft between two offset circular sketches
     let sk_loft_a = call_ok(caller, "sketch.create", json!({"plane": "xy"}))["sketchIndex"]

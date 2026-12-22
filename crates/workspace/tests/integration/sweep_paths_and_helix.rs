@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! End-to-end automation wire tests for #4357 (sweep paths) and #4358 (3D helix sweep).
-use crate::draft_harness;
+use crate::part_harness::{TestPart, part_mm};
 use oblikovati_api::{
     client::Client,
     json::JsonValue,
@@ -9,37 +9,11 @@ use oblikovati_api::{
         CreateSketchArgs, METHOD_SKETCH3_D_EDIT_HELIX,
     },
 };
-use oblikovati_automation::{FileHost, PartReplayService, PartUpdateAccess};
 use serde_json::json;
 use std::f64::consts::{FRAC_PI_2, PI};
 
-fn body_volume_and_centroid(
-    files: &mut draft_harness::TestFiles,
-    doc: u64,
-    replay: &mut PartReplayService,
-) -> (f64, [f64; 3]) {
-    replay.ensure_part(files, doc).unwrap();
-    let guid = files.workspace().identity(doc).unwrap().internal_name;
-    let session = files.workspace().session(doc).unwrap();
-    let eval = replay.current_part(files, doc).unwrap();
-    let bodies: Vec<_> = eval.ordered_bodies().collect();
-    assert_eq!(bodies.len(), 1, "expected 1 solid body");
-    let body = bodies[0];
-    let volume = body.volume(session.history(), guid).unwrap();
-    let centroid = body.centroid(session.history(), guid).unwrap();
-    (volume, centroid)
-}
-
-fn setup_circle_xy(
-    files: &mut draft_harness::TestFiles,
-    guids: &mut draft_harness::TestGuids,
-    replay: &mut PartReplayService,
-    extrude: &draft_harness::TestExtrudeAccess,
-    radius_mm: f64,
-) -> i64 {
-    let host = FileHost::new(files, guids, "test")
-        .with_extrusion(extrude)
-        .with_part_update(replay);
+fn setup_circle_xy(part: &mut TestPart, radius_mm: f64) -> i64 {
+    let host = part.host();
     let client = Client::new(host);
     let sk = client
         .sketch()
@@ -65,11 +39,9 @@ fn setup_circle_xy(
 fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
     // 1. Two connected lines
     {
-        let (mut files, doc, mut guids, mut replay, extrude) = draft_harness::part_workspace_mm();
-        let prof = setup_circle_xy(&mut files, &mut guids, &mut replay, &extrude, 2.0);
-        let host = FileHost::new(&mut files, &mut guids, "test")
-            .with_extrusion(&extrude)
-            .with_part_update(&mut replay);
+        let mut part = part_mm();
+        let prof = setup_circle_xy(&mut part, 2.0);
+        let host = part.host();
         let client = Client::new(host);
         let path_sk = client
             .sketch()
@@ -109,17 +81,15 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
                 }))),
             })
             .expect("sweep along two connected lines");
-        let (vol, _) = body_volume_and_centroid(&mut files, doc, &mut replay);
+        let (vol, _) = part.single_body_cm();
         assert!(vol > 0.5, "two-line volume {vol}");
     }
 
     // 2. Single arc
     {
-        let (mut files, doc, mut guids, mut replay, extrude) = draft_harness::part_workspace_mm();
-        let prof = setup_circle_xy(&mut files, &mut guids, &mut replay, &extrude, 2.0);
-        let host = FileHost::new(&mut files, &mut guids, "test")
-            .with_extrusion(&extrude)
-            .with_part_update(&mut replay);
+        let mut part = part_mm();
+        let prof = setup_circle_xy(&mut part, 2.0);
+        let host = part.host();
         let client = Client::new(host);
         let path_sk = client
             .sketch()
@@ -155,7 +125,7 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
                 }))),
             })
             .expect("sweep along single arc");
-        let (vol, _) = body_volume_and_centroid(&mut files, doc, &mut replay);
+        let (vol, _) = part.single_body_cm();
         let expected = PI * 0.2_f64.powi(2) * (FRAC_PI_2 * 2.0);
         assert!(
             (vol - expected).abs() < 5e-3,
@@ -165,11 +135,9 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
 
     // 3. Single spline
     {
-        let (mut files, doc, mut guids, mut replay, extrude) = draft_harness::part_workspace_mm();
-        let prof = setup_circle_xy(&mut files, &mut guids, &mut replay, &extrude, 2.0);
-        let host = FileHost::new(&mut files, &mut guids, "test")
-            .with_extrusion(&extrude)
-            .with_part_update(&mut replay);
+        let mut part = part_mm();
+        let prof = setup_circle_xy(&mut part, 2.0);
+        let host = part.host();
         let client = Client::new(host);
         let path_sk = client
             .sketch()
@@ -204,7 +172,7 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
                 }))),
             })
             .expect("sweep along spline");
-        let (vol, _) = body_volume_and_centroid(&mut files, doc, &mut replay);
+        let (vol, _) = part.single_body_cm();
         assert!(vol > 0.4, "spline volume {vol}");
     }
 }
@@ -218,11 +186,9 @@ fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
         ("+Y", "YZ", [10.0, 0.0]),
         ("-Y", "YZ", [-10.0, 0.0]),
     ] {
-        let (mut files, doc, mut guids, mut replay, extrude) = draft_harness::part_workspace_mm();
+        let mut part = part_mm();
         {
-            let host = FileHost::new(&mut files, &mut guids, "test")
-                .with_extrusion(&extrude)
-                .with_part_update(&mut replay);
+            let host = part.host();
             let client = Client::new(host);
             let sk = client
                 .sketch()
@@ -273,7 +239,7 @@ fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
                 })
                 .expect("sweep along 3D helix");
         }
-        let (vol, centroid) = body_volume_and_centroid(&mut files, doc, &mut replay);
+        let (vol, centroid) = part.single_body_cm();
         assert!(
             (vol - expected_vol).abs() < 5e-4,
             "{label}: vol {vol} vs {expected_vol}"
@@ -286,11 +252,9 @@ fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
     }
 
     // Verify clockwise + startAngle via editHelix raw JSON wire
-    let (mut files, doc, mut guids, mut replay, extrude) = draft_harness::part_workspace_mm();
+    let mut part = part_mm();
     let entity_id = {
-        let host = FileHost::new(&mut files, &mut guids, "test")
-            .with_extrusion(&extrude)
-            .with_part_update(&mut replay);
+        let host = part.host();
         let client = Client::new(host);
         let sk = client
             .sketch()
@@ -342,11 +306,9 @@ fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
             .unwrap();
         h.entity_id
     };
-    let (_, c_ccw) = body_volume_and_centroid(&mut files, doc, &mut replay);
+    let (_, c_ccw) = part.single_body_cm();
     {
-        let host = FileHost::new(&mut files, &mut guids, "test")
-            .with_extrusion(&extrude)
-            .with_part_update(&mut replay);
+        let host = part.host();
         let edit_payload = serde_json::to_vec(&json!({
             "sketchIndex": 0,
             "entity": entity_id,
@@ -357,7 +319,7 @@ fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
         oblikovati_api::client::Caller::call(&host, METHOD_SKETCH3_D_EDIT_HELIX, &edit_payload)
             .expect("editHelix with clockwise and startAngle");
     }
-    let (_, c_cw) = body_volume_and_centroid(&mut files, doc, &mut replay);
+    let (_, c_cw) = part.single_body_cm();
     assert!(
         c_ccw[0] < -0.5 && c_cw[0] > 0.5,
         "editHelix clockwise should reverse sweep X centroid: ccw={c_ccw:?}, cw={c_cw:?}"

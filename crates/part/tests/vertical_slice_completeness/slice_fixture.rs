@@ -208,7 +208,7 @@ impl PartFixture {
             PartFeatureKind::DeleteBody => self.delete_body(),
             PartFeatureKind::RectangularPattern => self.add_feature(
                 featureargs::KIND_PATTERN_RECTANGULAR,
-                json!({ "sourceFeature": self.base_feature, "count": 2, "spacing": 1.5 }),
+                json!({ "sourceFeatures": [self.base_feature], "countX": 2, "stepX": [1.5, 0.0, 0.0] }),
             ),
             PartFeatureKind::CircularPattern => self.create_circular_pattern(),
             PartFeatureKind::Mirror => self.add_feature(
@@ -364,7 +364,7 @@ impl PartFixture {
             .unwrap();
         self.add_feature(
             featureargs::KIND_PATTERN_CIRCULAR,
-            json!({ "sourceFeature": boss_id.0, "count": 3, "angleDeg": 360.0 }),
+            json!({ "sourceFeatures": [boss_id.0], "count": 3, "angle": "360 deg" }),
         )
     }
 
@@ -373,7 +373,7 @@ impl PartFixture {
         let sk = self.doc.add_sketch("RevSk", xy_plane(0.0), sk_2d).unwrap();
         self.add_feature(
             featureargs::KIND_REVOLVE,
-            json!({ "sketch": sk.0, "axisEntity": axis_id, "angleDeg": 270.0 }),
+            json!({ "sketchIndex": sk.0, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "270 deg" }),
         )
     }
 
@@ -383,14 +383,14 @@ impl PartFixture {
             .doc
             .add_sketch("SweepProf", xy_plane(0.0), prof_2d)
             .unwrap();
-        let (path_2d, line_id) = sweep_path_sketch_2d();
+        let path_2d = sweep_path_sketch_2d();
         let path_sk = self
             .doc
             .add_sketch("SweepPath", xz_plane(), path_2d)
             .unwrap();
         self.add_feature(
             featureargs::KIND_SWEEP,
-            json!({ "sketch": prof_sk.0, "pathSketch": path_sk.0, "pathEntity": line_id }),
+            json!({ "sketchIndex": prof_sk.0, "profileIndex": 0, "pathSketchIndex": path_sk.0, "pathIndex": 0 }),
         )
     }
 

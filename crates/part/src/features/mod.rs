@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive vertical `FeatureSlice` registry for every Part feature and Datum constructor.
 
+mod add_registry;
 mod chamfer;
 mod circular_pattern;
+mod coil;
 mod combine;
 mod delete_body;
 mod delete_face;
 mod direct_edit;
 mod draft;
 mod extrude;
+mod feature_args;
 mod fillet;
 mod hole;
+mod kind;
 mod loft;
 mod mirror;
 mod move_body;
+mod pattern_args;
 mod rectangular_pattern;
 mod registry;
 mod replace_face;
@@ -63,6 +68,8 @@ mod work_plane;
 mod work_point;
 
 #[cfg(test)]
+mod add_registry_tests;
+#[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod tests;
@@ -90,6 +97,7 @@ use crate::{
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId as PartFeatureId, part::PartFeatureDefinition},
 };
+pub use kind::PartFeatureKind;
 use oblikovati_command_core::{
     BindableOperation, BindingError, CommandBarGrammar, CommandCatalog, CommandDescriptor,
     CommandError, CommandRepl, CommandSlice, FeatureSlice, InteractiveTool, KeyboardRouter,
@@ -106,196 +114,6 @@ use spec::{
 };
 use tool::PartInteractiveTool;
 
-/// Exhaustive catalog of every user-facing Part feature and Datum constructor vertical slice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum PartFeatureKind {
-    Extrude,
-    Revolve,
-    Sweep,
-    Loft,
-    Fillet,
-    Chamfer,
-    Draft,
-    Hole,
-    Shell,
-    ThickenOffset,
-    Combine,
-    Split,
-    DirectEdit,
-    DeleteFace,
-    ReplaceFace,
-    Sculpt,
-    MoveBody,
-    DeleteBody,
-    RectangularPattern,
-    CircularPattern,
-    Mirror,
-    WorkPlaneOffset,
-    WorkPlaneParallelThroughPoint,
-    WorkPlaneThroughThreePoints,
-    WorkPlaneLineThroughPoint,
-    WorkPlaneNormalToAxis,
-    WorkPlaneAtAngleAboutAxis,
-    WorkPlaneThroughTwoAxes,
-    WorkAxisLine,
-    WorkAxisThroughPoints,
-    WorkPointCoordinates,
-    WorkPointAtReference,
-    BoundaryPatch,
-    RuledSurface,
-    NetworkSurface,
-    FillSurface,
-    FitSurface,
-    BridgeSurface,
-    SurfaceOffset,
-    SurfaceFillet,
-    Trim,
-    Extend,
-    AlignSurface,
-    RebuildSurface,
-    FairSurface,
-    CvCurve,
-    EditPointCurve,
-    BlendCurve,
-    CvSculpt,
-    Deform,
-    FreeformBox,
-    FreeformPlane,
-    FreeformQuadBall,
-    ConvertToBaseFeature,
-    Mesh,
-    Stitch,
-}
-
-impl PartFeatureKind {
-    /// Complete ordered catalog of all 56 Part feature, Datum, and Surfacing constructor variants.
-    pub const ALL: &'static [Self] = &[
-        Self::Extrude,
-        Self::Revolve,
-        Self::Sweep,
-        Self::Loft,
-        Self::Fillet,
-        Self::Chamfer,
-        Self::Draft,
-        Self::Hole,
-        Self::Shell,
-        Self::ThickenOffset,
-        Self::Combine,
-        Self::Split,
-        Self::DirectEdit,
-        Self::DeleteFace,
-        Self::ReplaceFace,
-        Self::Sculpt,
-        Self::MoveBody,
-        Self::DeleteBody,
-        Self::RectangularPattern,
-        Self::CircularPattern,
-        Self::Mirror,
-        Self::WorkPlaneOffset,
-        Self::WorkPlaneParallelThroughPoint,
-        Self::WorkPlaneThroughThreePoints,
-        Self::WorkPlaneLineThroughPoint,
-        Self::WorkPlaneNormalToAxis,
-        Self::WorkPlaneAtAngleAboutAxis,
-        Self::WorkPlaneThroughTwoAxes,
-        Self::WorkAxisLine,
-        Self::WorkAxisThroughPoints,
-        Self::WorkPointCoordinates,
-        Self::WorkPointAtReference,
-        Self::BoundaryPatch,
-        Self::RuledSurface,
-        Self::NetworkSurface,
-        Self::FillSurface,
-        Self::FitSurface,
-        Self::BridgeSurface,
-        Self::SurfaceOffset,
-        Self::SurfaceFillet,
-        Self::Trim,
-        Self::Extend,
-        Self::AlignSurface,
-        Self::RebuildSurface,
-        Self::FairSurface,
-        Self::CvCurve,
-        Self::EditPointCurve,
-        Self::BlendCurve,
-        Self::CvSculpt,
-        Self::Deform,
-        Self::FreeformBox,
-        Self::FreeformPlane,
-        Self::FreeformQuadBall,
-        Self::ConvertToBaseFeature,
-        Self::Mesh,
-        Self::Stitch,
-    ];
-
-    /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
-    pub const fn command_id(self) -> &'static str {
-        spec_for(self).meta.command_id
-    }
-
-    /// Resolve the canonical display label (e.g. `"Extrude"`, `"Loft"`).
-    pub const fn label(self) -> &'static str {
-        spec_for(self).meta.label
-    }
-
-    /// Resolve the primary Command Bar alias (e.g. `"E"`, `"R"`, `"SW"`, `"LOFT"`).
-    pub const fn alias(self) -> &'static str {
-        spec_for(self).meta.alias
-    }
-
-    /// Resolve the canonical `features.add` / `features.list` wire kind string.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_part::PartFeatureKind;
-    /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
-    /// ```
-    pub const fn wire_kind(self) -> &'static str {
-        registry::wire_kind_for(self)
-    }
-
-    /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_part::PartFeatureKind;
-    /// assert!(PartFeatureKind::WorkPlaneOffset.is_datum());
-    /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
-    /// ```
-    pub const fn is_datum(self) -> bool {
-        matches!(
-            self,
-            Self::DeleteBody
-                | Self::WorkPlaneOffset
-                | Self::WorkPlaneParallelThroughPoint
-                | Self::WorkPlaneThroughThreePoints
-                | Self::WorkPlaneLineThroughPoint
-                | Self::WorkPlaneNormalToAxis
-                | Self::WorkPlaneAtAngleAboutAxis
-                | Self::WorkPlaneThroughTwoAxes
-                | Self::WorkAxisLine
-                | Self::WorkAxisThroughPoints
-                | Self::WorkPointCoordinates
-                | Self::WorkPointAtReference
-        )
-    }
-
-    /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::{PartFeatureDefinition, PartFeatureKind};
-    /// fn classify(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
-    ///     PartFeatureKind::from_definition(def)
-    /// }
-    /// ```
-    pub fn from_definition(def: &PartFeatureDefinition) -> Option<Self> {
-        solid_kind_from_def(def)
-            .or_else(|| datum_kind_from_def(def))
-            .or_else(|| surfacing_slices::surfacing_kind_from_def(def))
-    }
-}
-
 /// Exhaustive compile-time vertical `FeatureSlice` for any [`PartFeatureKind`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PartFeatureSlice {
@@ -311,6 +129,17 @@ impl PartFeatureSlice {
     /// Return the underlying [`PartFeatureKind`].
     pub const fn kind(&self) -> PartFeatureKind {
         self.kind
+    }
+
+    /// Describe each kind that `features.add` can make.
+    ///
+    /// # Example
+    /// ```
+    /// let kinds = oblikovati_part::PartFeatureSlice::addable_kinds();
+    /// assert!(kinds.iter().any(|info| info.kind == "combine"));
+    /// ```
+    pub fn addable_kinds() -> Vec<oblikovati_api::wire::FeatureKindInfo> {
+        add_registry::feature_kinds()
     }
 
     /// Register all 24 Part feature and Datum slices into one [`CommandCatalog`].

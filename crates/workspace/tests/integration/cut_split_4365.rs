@@ -1,28 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! End-to-end automation regression test for #4365: Cut splitting a body into multiple solids.
-use crate::draft_harness as harness;
-use harness::{TestExtrudeAccess, TestFiles, TestGuids, part_workspace_mm};
+use crate::part_harness::{TestPart, part_mm};
 use oblikovati_api::{
-    client::Client,
     json::JsonValue,
     wire::{AddFeatureArgs, AddSketchEntityArgs, CreateSketchArgs},
 };
-use oblikovati_automation::{FileHost, PartReplayService, PartUpdateAccess};
 use serde_json::json;
 use std::{collections::BTreeSet, f64::consts::PI};
 
-fn add_circle_sketch(
-    files: &mut TestFiles,
-    guids: &mut TestGuids,
-    replay: &mut PartReplayService,
-    extrude: &TestExtrudeAccess,
-    radius_mm: f64,
-) -> i64 {
-    let client = Client::new(
-        FileHost::new(files, guids, "test")
-            .with_extrusion(extrude)
-            .with_part_update(replay),
-    );
+fn add_circle_sketch(part: &mut TestPart, radius_mm: f64) -> i64 {
+    let client = part.client();
     let sk = client
         .sketch()
         .create(&CreateSketchArgs {
@@ -43,40 +30,33 @@ fn add_circle_sketch(
     sk.sketch_index
 }
 
-fn inspect_solid_bodies_mm3(
-    files: &mut TestFiles,
-    replay: &mut PartReplayService,
-) -> Vec<(Vec<u8>, f64, BTreeSet<Vec<u8>>)> {
-    let doc = files.workspace().active_document().expect("active doc");
-    replay.ensure_part(files, doc).expect("ensure part");
-    let eval = replay.current_part(files, doc).expect("eval part");
-    let guid = files.workspace().identity(doc).unwrap().internal_name;
-    let history = files.workspace().session(doc).unwrap().history();
-    eval.ordered_bodies()
-        .filter(|body| !body.is_surface())
-        .map(|body| {
-            let key = body.body_reference_key(history, guid).unwrap().to_vec();
-            let vol_mm3 = body.volume(history, guid).unwrap() * 1000.0;
-            let faces = body
-                .face_reference_keys(history, guid)
-                .unwrap()
-                .into_iter()
-                .collect();
-            (key, vol_mm3, faces)
-        })
+/// Key, volume, and face keys of each solid body.
+fn inspect_solid_bodies_mm3(part: &mut TestPart) -> Vec<(String, f64, BTreeSet<String>)> {
+    let volumes = part.body_volumes_mm3();
+    let client = part.client();
+    let keys = client
+        .body()
+        .list(&oblikovati_api::json::EmptyObject {})
+        .expect("body.list")
+        .bodies
+        .unwrap();
+    let topology = client.model().reference_keys().expect("reference keys");
+    let faces = topology.bodies.unwrap().into_iter().map(|body| {
+        let faces = body.faces.unwrap_or_default();
+        faces.into_iter().map(|face| face.key).collect()
+    });
+    let bodies = keys.into_iter().zip(volumes).zip(faces);
+    bodies
+        .map(|((body, volume), faces)| (body.key, volume, faces))
         .collect()
 }
 
 #[test]
 fn thin_annular_extrude_cut_splits_disc_into_two_independent_bodies_4365() {
-    let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
-    let sk_disc = add_circle_sketch(&mut files, &mut guids, &mut replay, &extrude, 20.0);
+    let mut part = part_mm();
+    let sk_disc = add_circle_sketch(&mut part, 20.0);
     {
-        let client = Client::new(
-            FileHost::new(&mut files, &mut guids, "test")
-                .with_extrusion(&extrude)
-                .with_part_update(&mut replay),
-        );
+        let client = part.client();
         client
             .features()
             .add(&AddFeatureArgs {
@@ -91,13 +71,9 @@ fn thin_annular_extrude_cut_splits_disc_into_two_independent_bodies_4365() {
             .expect("extrude base disc");
     }
 
-    let sk_cut = add_circle_sketch(&mut files, &mut guids, &mut replay, &extrude, 10.0);
+    let sk_cut = add_circle_sketch(&mut part, 10.0);
     {
-        let client = Client::new(
-            FileHost::new(&mut files, &mut guids, "test")
-                .with_extrusion(&extrude)
-                .with_part_update(&mut replay),
-        );
+        let client = part.client();
         client
             .features()
             .add(&AddFeatureArgs {
@@ -114,7 +90,7 @@ fn thin_annular_extrude_cut_splits_disc_into_two_independent_bodies_4365() {
             .expect("annular thin cut splitting disc into 2 solids must succeed");
     }
 
-    let bodies = inspect_solid_bodies_mm3(&mut files, &mut replay);
+    let bodies = inspect_solid_bodies_mm3(&mut part);
     assert_eq!(bodies.len(), 2, "expected 2 solid bodies after annular cut");
     assert_ne!(bodies[0].0, bodies[1].0, "body keys must be distinct");
     assert!(

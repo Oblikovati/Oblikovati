@@ -4,6 +4,7 @@
 
 ### Added
 
+- `features.add` reads all contract arguments of `patternRectangular`, `patternCircular`, `revolve`, and `sweep` again, and makes a `coil`. An argument that the kernel cannot use is refused by name. The reply gives `feature`, `bodies`, `healthy`, and `reason`, which add-ins read. A feature without a name gets a numbered name. The arguments `sourceFeature`, `angleDeg`, `axisEntity`, and `pathEntity`, which were not in the contract, are removed (#4308)
 - The Parameters editor of the new window shows and changes the parameters of the active document. Each edit is one undo step (#4308)
 - The buttons and menus of the new window do their work: new documents, undo and redo, visibility, delete, model states, design views, sketch line styles, and blocks. An action or a command that has no implementation says so by name (#4308)
 - The live window draws 2D sketches, wrapped sketches, sketch blocks and 3D sketches as lines over the solids. Zoom All includes them, and the status line names each item that it cannot draw (#4308).

@@ -4,22 +4,14 @@
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::{
-        part::PartFeatureDefinition, sketch_revolve::SketchRevolveDefinition,
-        work_geometry::DatumAngle,
-    },
+    feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
         },
-        wire_helpers::{
-            dto::{parse_thin_feature_value, resolve_open_or_closed_profile},
-            first_scalar_f64, json_angle_rad, json_bool, json_name, json_u64, resolve_profile,
-            scalar, sketch_at_index, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
-    sketch::SketchEntityId,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
@@ -31,7 +23,9 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-use serde_json::Value;
+
+mod wire_add;
+pub(crate) use wire_add::wire_add;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Revolve feature"),
@@ -117,66 +111,6 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
 };
-
-pub(crate) fn wire_add(
-    doc: &PartDocument,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let thin = parse_thin_feature_value(doc, v)?;
-    let (sk, sel) = resolve_revolve_profile(doc, v, thin.is_some())?;
-    let rad = json_angle_rad(doc, v, "angleDeg", 360.0)?;
-    let angle = DatumAngle::constant(rad).map_err(|e| wire_err("revolve angle", e))?;
-    let def = build_revolve_def(sk, sel, angle, v)?
-        .with_thin_feature(thin)
-        .map_err(|e| wire_err("revolve thin", e))?;
-    Ok((
-        json_name(v, "Revolution"),
-        PartFeatureDefinition::SketchRevolve(Box::new(def)),
-    ))
-}
-
-fn resolve_revolve_profile(
-    doc: &PartDocument,
-    v: &Value,
-    allow_open: bool,
-) -> Result<
-    (
-        oblikovati_sketch::DocumentSketchId,
-        crate::feature::sketch_prism::SketchPrismSelection,
-    ),
-    DomainError,
-> {
-    if !allow_open {
-        return resolve_profile(doc, v);
-    }
-    let raw_sk = json_u64(v, "sketch")
-        .or_else(|| json_u64(v, "sketchIndex"))
-        .ok_or_else(|| wire_err("sketch", "sketch index"))?;
-    let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
-    let axis = json_u64(v, "axisEntity").map(SketchEntityId);
-    let sk = sketch_at_index(doc, raw_sk)?;
-    let sel = resolve_open_or_closed_profile(doc, sk, idx, axis, true)?;
-    Ok((sk, sel))
-}
-
-fn build_revolve_def(
-    sk: oblikovati_sketch::DocumentSketchId,
-    sel: crate::feature::sketch_prism::SketchPrismSelection,
-    angle: DatumAngle,
-    v: &Value,
-) -> Result<SketchRevolveDefinition, DomainError> {
-    let mut def =
-        SketchRevolveDefinition::new(sk, sel, angle).map_err(|e| wire_err("revolve", e))?;
-    if let Some(axis) = json_u64(v, "axisEntity") {
-        def = def
-            .with_axis(SketchEntityId(axis))
-            .map_err(|e| wire_err("revolve axis", e))?;
-    }
-    if json_bool(v, "surface").unwrap_or(false) {
-        def = def.with_surface_output(true);
-    }
-    Ok(def)
-}
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
     let PartFeatureDefinition::SketchRevolve(d) = def else {

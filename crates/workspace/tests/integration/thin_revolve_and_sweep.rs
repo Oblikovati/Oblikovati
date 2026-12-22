@@ -1,27 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! End-to-end automation tests for #4361 thin-feature Revolve and Sweep.
+use crate::part_harness::part_mm;
 use oblikovati_api::{
-    client::Client,
     json::JsonValue,
     wire::{AddFeatureArgs, AddSketchEntityArgs, CreateSketchArgs},
 };
-use oblikovati_automation::FileHost;
 use serde_json::json;
 use std::f64::consts::PI;
 
-use crate::combine_and_thin_feature::{add_rect_body_mm, assert_close, body_volumes_mm3};
-use crate::draft_harness::part_workspace_mm;
+use crate::combine_and_thin_feature::{add_rect_body_mm, assert_close};
 
 #[test]
 fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
     // Open L-profile thin revolve boss
-    let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
+    let mut part = part_mm();
     {
-        let client = Client::new(
-            FileHost::new(&mut files, &mut guids, "test")
-                .with_extrusion(&extrude)
-                .with_part_update(&mut replay),
-        );
+        let client = part.client();
         let sk = client
             .sketch()
             .create(&CreateSketchArgs {
@@ -85,18 +79,14 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             })
             .expect("thin revolve open L");
     }
-    let vols = body_volumes_mm3(&mut files, &mut replay);
+    let vols = part.body_volumes_mm3();
     assert_eq!(vols.len(), 1);
     assert_close(vols[0], 1802.0 * PI, "thin revolve open L");
 
     // Closed rectangle thin revolve cut from revolved solid cylinder
-    let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
+    let mut part = part_mm();
     {
-        let client = Client::new(
-            FileHost::new(&mut files, &mut guids, "test")
-                .with_extrusion(&extrude)
-                .with_part_update(&mut replay),
-        );
+        let client = part.client();
         // Base cylinder: R=30mm, y in [-5, 15] -> V = 18000*pi mm³
         let sk1 = client
             .sketch()
@@ -181,7 +171,7 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
             })
             .expect("thin revolve cut");
     }
-    let vols = body_volumes_mm3(&mut files, &mut replay);
+    let vols = part.body_volumes_mm3();
     assert_eq!(vols.len(), 1);
     assert_close(vols[0], 16800.0 * PI, "thin revolve cut closed rect");
 }
@@ -190,13 +180,9 @@ fn thin_revolve_open_l_boss_and_closed_cut_and_invalid_thickness() {
 fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
     // 1. Closed circle thin sweep boss along 90-deg arc path + non-positive thickness rejection
     {
-        let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
+        let mut part = part_mm();
         {
-            let client = Client::new(
-                FileHost::new(&mut files, &mut guids, "test")
-                    .with_extrusion(&extrude)
-                    .with_part_update(&mut replay),
-            );
+            let client = part.client();
             let prof = client
                 .sketch()
                 .create(&CreateSketchArgs {
@@ -268,20 +254,16 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                 })
                 .expect("thin sweep arc pipe");
         }
-        let vols = body_volumes_mm3(&mut files, &mut replay);
+        let vols = part.body_volumes_mm3();
         assert_eq!(vols.len(), 1);
         assert_close(vols[0], 800.0 * PI * PI, "thin sweep closed circle arc");
     }
 
     // 2. Open L-profile thin sweep boss along straight line path
     {
-        let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
+        let mut part = part_mm();
         {
-            let client = Client::new(
-                FileHost::new(&mut files, &mut guids, "test")
-                    .with_extrusion(&extrude)
-                    .with_part_update(&mut replay),
-            );
+            let client = part.client();
             let prof = client
                 .sketch()
                 .create(&CreateSketchArgs {
@@ -332,28 +314,17 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                 })
                 .expect("thin sweep open L");
         }
-        let vols = body_volumes_mm3(&mut files, &mut replay);
+        let vols = part.body_volumes_mm3();
         assert_eq!(vols.len(), 1);
         assert_close(vols[0], 2100.0, "thin sweep open L");
     }
 
     // 3. Thin sweep cut into a 40x40x30 mm solid block
     {
-        let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
-        add_rect_body_mm(
-            &mut files,
-            &mut guids,
-            &mut replay,
-            &extrude,
-            [-20.0, -20.0, 20.0, 20.0],
-            30.0,
-        );
+        let mut part = part_mm();
+        add_rect_body_mm(&mut part, [-20.0, -20.0, 20.0, 20.0], 30.0);
         {
-            let client = Client::new(
-                FileHost::new(&mut files, &mut guids, "test")
-                    .with_extrusion(&extrude)
-                    .with_part_update(&mut replay),
-            );
+            let client = part.client();
             let prof = client
                 .sketch()
                 .create(&CreateSketchArgs {
@@ -403,7 +374,7 @@ fn thin_sweep_closed_circle_arc_open_profile_cut_and_invalid_thickness() {
                 })
                 .expect("thin sweep cut");
         }
-        let vols = body_volumes_mm3(&mut files, &mut replay);
+        let vols = part.body_volumes_mm3();
         assert_eq!(vols.len(), 1);
         assert_close(vols[0], 48000.0 - 800.0 * PI, "thin sweep cut");
     }

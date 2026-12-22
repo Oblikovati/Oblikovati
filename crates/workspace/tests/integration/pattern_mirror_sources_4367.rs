@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! End-to-end automation tests for #4367: pattern and mirror accept revolve, sweep, and mirror sources.
+use crate::part_harness::part_mm;
 use oblikovati_api::{
     client::{Caller, Client},
     json::JsonValue,
     wire::{AddFeatureArgs, AddSketchEntityArgs, CreateSketchArgs},
 };
-use oblikovati_automation::FileHost;
 use serde_json::json;
 use std::f64::consts::PI;
 
-use crate::combine_and_thin_feature::{assert_close, body_volumes_mm3};
-use crate::draft_harness::part_workspace_mm;
+use crate::combine_and_thin_feature::assert_close;
 
 const DISC_VOL_MM3: f64 = 4500.0 * PI;
 const REV_CUT_VOL_MM3: f64 = 2.0 * PI * PI;
@@ -207,13 +206,9 @@ fn run_case(
     expected_mm3: f64,
     label: &str,
 ) {
-    let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
+    let mut part = part_mm();
     {
-        let client = Client::new(
-            FileHost::new(&mut files, &mut guids, "test")
-                .with_extrusion(&extrude)
-                .with_part_update(&mut replay),
-        );
+        let client = part.client();
         add_disc(&client);
         let src = match source_kind {
             SourceKind::RevolveCut => add_revolve_cut(&client),
@@ -222,7 +217,7 @@ fn run_case(
         };
         add_feature_name(&client, downstream_kind, downstream_args(&src));
     }
-    let vols = body_volumes_mm3(&mut files, &mut replay);
+    let vols = part.body_volumes_mm3();
     assert_eq!(vols.len(), 1, "{label}: expected 1 solid body");
     assert_close(vols[0], expected_mm3, label);
 }

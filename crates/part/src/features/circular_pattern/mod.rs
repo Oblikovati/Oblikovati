@@ -13,14 +13,15 @@ use crate::{
         work_geometry::DatumAngle,
     },
     features::{
+        feature_args::{datum_angle, vector_arg},
+        pattern_args::{
+            occurrence_count, pattern_args, require_supported_placement, suppressed_elements,
+        },
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
         },
-        wire_helpers::{
-            json_angle_rad, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
-            scalar_int, wire_err,
-        },
+        wire_helpers::{json_name, scalar, scalar_f64_at, scalar_int, wire_err},
     },
 };
 use oblikovati_api::{
@@ -28,13 +29,13 @@ use oblikovati_api::{
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
         METHOD_FEATURES_GET,
+        featureargs::{self, PatternCircular},
     },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
-use std::collections::BTreeSet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Circular Pattern feature"),
@@ -120,33 +121,47 @@ pub(crate) fn wire_add(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let source = FeatureId(resolve_source_feature_id(doc, v)?);
-    let recipe = build_circular_recipe(doc, source, v)?;
-    let def = CircularPatternDefinition::new(recipe).map_err(|e| wire_err("circularPattern", e))?;
-    Ok((
-        json_name(v, "CircularPattern"),
-        PartFeatureDefinition::CircularPattern(Box::new(def)),
+    let kind = featureargs::KIND_PATTERN_CIRCULAR;
+    let (sources, args) = pattern_args::<PatternCircular>(doc, v, kind)?;
+    let full = DatumAngle::constant(std::f64::consts::TAU);
+    let full = full.map_err(|cause| wire_err("angle", cause))?;
+    let angle = datum_angle(doc, v, "angle")?.unwrap_or(full);
+    let recipe = circular_recipe(sources, angle, args)?;
+    let def = CircularPatternDefinition::new(recipe);
+    let def = def.map_err(|cause| wire_err("circular pattern", cause))?;
+    let def = PartFeatureDefinition::CircularPattern(Box::new(def));
+    Ok((json_name(v, "CircularPattern"), def))
+}
+
+fn circular_recipe(
+    sources: Vec<FeatureId>,
+    angle: DatumAngle,
+    args: PatternCircular,
+) -> Result<CircularPatternRecipe, DomainError> {
+    let placement = &args.pattern_placement;
+    require_supported_placement(placement, &[&args.count_expr])?;
+    Ok(CircularPatternRecipe::v1(
+        sources,
+        occurrence_count(args.count, "count", 4)?,
+        angle,
+        vector_arg(args.axis_point, "axisPoint")?.unwrap_or([0.0; 3]),
+        vector_arg(args.axis_dir, "axisDir")?.unwrap_or([0.0, 0.0, 1.0]),
+        args.mid_plane,
+        angular_spacing(&placement.spacing_type)?,
+        suppressed_elements(placement)?,
     ))
 }
 
-fn build_circular_recipe(
-    doc: &PartDocument,
-    source: FeatureId,
-    v: &Value,
-) -> Result<CircularPatternRecipe, DomainError> {
-    let count = json_u64(v, "count").unwrap_or(4) as u32;
-    let rad = json_angle_rad(doc, v, "angleDeg", 360.0)?;
-    let angle = DatumAngle::constant(rad).map_err(|e| wire_err("circular angle", e))?;
-    Ok(CircularPatternRecipe::v1(
-        vec![source],
-        count,
-        angle,
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-        false,
-        CircularPatternSpacing::Sweep,
-        BTreeSet::new(),
-    ))
+fn angular_spacing(spacing: &str) -> Result<CircularPatternSpacing, DomainError> {
+    match spacing {
+        "" | "spacing" => Ok(CircularPatternSpacing::Sweep),
+        "between" => Ok(CircularPatternSpacing::Between),
+        "fitted" => Ok(CircularPatternSpacing::Fitted),
+        other => Err(wire_err(
+            format!("spacingType {other:?}"),
+            "spacing, between, or fitted",
+        )),
+    }
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {

@@ -2,7 +2,7 @@
 //! Deterministic connected path-chain extraction for 2D and 3D sweep sketches (#4357).
 use super::SketchSweepError;
 use crate::{
-    document_sketch::DocumentSketchId,
+    document_sketch::{DocumentSketchId, PlacedSketch},
     feature::sketch_prism::SketchDirectedCurve,
     history::DocumentSnapshot,
     sketch::{OwnedSketchGeometry, Sketch2D, SketchEntityId},
@@ -54,24 +54,44 @@ pub fn resolve_sweep_path_by_index(
     path_sketch_index: i64,
     path_index: i64,
 ) -> Result<(DocumentSketchId, Vec<SketchDirectedCurve>), SketchSweepError> {
-    let idx = usize::try_from(path_sketch_index).map_err(|_| {
-        SketchSweepError::Definition(format!(
-            "sweep path sketch index {path_sketch_index}: expected a non-negative index"
-        ))
-    })?;
-    let planar = snapshot.sketches.sketches();
-    if let Some(sketch) = planar.get(idx) {
-        let chains = planar_sweep_paths(sketch.geometry());
-        return select_chain(sketch.id(), chains, path_index, "planar");
+    match path_sketch(snapshot, path_sketch_index)? {
+        PathSketch::Planar(sketch) => {
+            let chains = planar_sweep_paths(sketch.geometry());
+            select_chain(sketch.id(), chains, path_index, "planar")
+        }
+        PathSketch::Spatial(sketch) => {
+            select_chain(sketch.id(), spatial_sweep_paths(sketch), path_index, "3D")
+        }
     }
-    let spatial_list = snapshot.sketches.spatial_sketches();
-    let spatial = spatial_list.get(idx - planar.len()).ok_or_else(|| {
-        SketchSweepError::Definition(format!(
-            "sweep path sketch index {path_sketch_index}: expected an index in 0..{}",
-            planar.len() + spatial_list.len()
-        ))
-    })?;
-    select_chain(spatial.id(), spatial_sweep_paths(spatial), path_index, "3D")
+}
+
+enum PathSketch<'a> {
+    Planar(&'a PlacedSketch),
+    Spatial(&'a SpatialSketch),
+}
+
+/// Find a 2D or 3D sketch by its saved ID, or else by its position; 3D sketches come last.
+fn path_sketch(
+    snapshot: &DocumentSnapshot,
+    index: i64,
+) -> Result<PathSketch<'_>, SketchSweepError> {
+    let planar = snapshot.sketches.sketches().iter();
+    let spatial = snapshot.sketches.spatial_sketches().iter();
+    let planar = planar.map(|sketch| (sketch.id(), PathSketch::Planar(sketch)));
+    let spatial = spatial.map(|sketch| (sketch.id(), PathSketch::Spatial(sketch)));
+    let mut all: Vec<_> = planar.chain(spatial).collect();
+    let saved = all
+        .iter()
+        .position(|(id, _)| i64::try_from(id.0) == Ok(index));
+    let position = saved.or_else(|| usize::try_from(index).ok());
+    if let Some(position) = position.filter(|position| *position < all.len()) {
+        return Ok(all.swap_remove(position).1);
+    }
+    let known: Vec<_> = all.iter().map(|(id, _)| id.0).collect();
+    Err(SketchSweepError::Definition(format!(
+        "pathSketchIndex {index}: expected one of {known:?} or a position below {}",
+        all.len()
+    )))
 }
 
 fn select_chain(
