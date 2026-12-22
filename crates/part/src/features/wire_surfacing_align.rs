@@ -14,8 +14,9 @@ use crate::{
         wire_surfacing_refs::{
             ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
             eval_scalar_expr_or, finalize_with_refs, parse_continuity_str,
-            resolve_canonical_surface, resolve_latest_surface_input, single_body_refs,
+            resolve_canonical_surface, single_body_refs,
         },
+        wire_surfacing_selected::resolve_latest_surface_input,
     },
     surfacing::{
         align_rebuild::{AlignModifyMode, AlignSurfaceOptions},

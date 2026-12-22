@@ -21,8 +21,9 @@ use crate::{
             AdjacentSurface, ResolvedSurfaceInput, collect_refs, eval_length_expr,
             finalize_with_eval_options, finalize_with_mesh_options, finalize_with_refs,
             locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
-            resolve_last_n_surfaces, resolve_latest_surface_input, single_body_refs,
+            single_body_refs,
         },
+        wire_surfacing_selected::selected_surfaces,
     },
     surfacing::{
         ContinuityOrder, NurbsCurve3D,
@@ -50,7 +51,7 @@ pub(crate) fn wire_add_fill_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FILL_SURFACE, e))?;
     let cont = parse_continuity_str(&args.continuity, "fillSurface.continuity")?;
     let n = validate_fill_sides(args.sides)?;
-    let surfaces = resolve_last_n_surfaces(doc, eval, n, KIND_FILL_SURFACE)?;
+    let surfaces = selected_surfaces(doc, eval, p, n, KIND_FILL_SURFACE)?;
     let (op, b_opts) = build_n_sided_fill_op(&surfaces, cont)?;
     let refs = fill_surface_refs(surfaces);
     let opts = SurfacingEvalOptions {
@@ -440,7 +441,7 @@ pub(crate) fn wire_add_bridge_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_BRIDGE_SURFACE, e))?;
     let cont_a = parse_continuity_str(&args.continuity_a, "bridgeSurface.continuityA")?;
     let cont_b = parse_continuity_str(&args.continuity_b, "bridgeSurface.continuityB")?;
-    let mut pair = resolve_last_n_surfaces(doc, eval, 2, KIND_BRIDGE_SURFACE)?;
+    let mut pair = selected_surfaces(doc, eval, p, 2, KIND_BRIDGE_SURFACE)?;
     let (b, a) = (pair.remove(1), pair.remove(0));
     let refs = SurfacingInputRefs {
         body_refs: collect_refs([a.geom_ref, b.geom_ref]),
@@ -481,7 +482,7 @@ pub(crate) fn wire_add_surface_offset(
     let args: SurfaceOffset =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
     let distance = eval_length_expr(doc, &args.distance, "surfaceOffset.distance")?;
-    let resolved = resolve_latest_surface_input(doc, eval, KIND_SURFACE_OFFSET)?;
+    let resolved = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?.remove(0);
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: resolved.patch,
         distance,

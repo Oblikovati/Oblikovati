@@ -166,6 +166,16 @@ impl PanelInput<'_> {
         keys.map_err(|cause| self.refuse(id, cause))
     }
 
+    /// The reference keys of surfaces; a surface is a face, or a body for its first face.
+    pub(crate) fn surfaces(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.required_picks(id)?;
+        let key = |item: &String| match item.starts_with("face:") || item.contains("/face/") {
+            true => self.face_key(id, item),
+            false => resolve_body_selector(self.part, item, id).map(|key| hex_key(&key)),
+        };
+        items.iter().map(key).collect()
+    }
+
     /// The reference keys of the selected bodies.
     pub(crate) fn bodies(&mut self, id: &'static str) -> Result<Vec<Vec<u8>>, DomainError> {
         let items = self.required_picks(id)?;

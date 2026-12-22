@@ -2,6 +2,7 @@
 //! Exhaustive vertical `FeatureSlice` specifications for all 23 contracted Advanced Surfacing
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
+mod between_panels;
 mod curves;
 mod edits;
 #[cfg(test)]
@@ -52,7 +53,7 @@ use oblikovati_api::types::ButtonStyle;
 pub(super) fn panel_request(
     kind: PartFeatureKind,
 ) -> Option<crate::features::panel_input::PanelRequestFn> {
-    freeform_panels::panel_request(kind)
+    freeform_panels::panel_request(kind).or_else(|| between_panels::panel_request(kind))
 }
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.

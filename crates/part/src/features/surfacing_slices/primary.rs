@@ -5,6 +5,10 @@
 
 use super::{
     SurfacingSliceConfig,
+    between_panels::{
+        BRIDGE_SECTIONS, FILL_SECTIONS, OFFSET_SECTIONS, hydrate_bridge, hydrate_fill,
+        hydrate_offset,
+    },
     edits::{
         boundary_patch_edit, boundary_patch_scalars, bridge_edit, bridge_scalars, fill_edit,
         fill_scalars, fit_edit, fit_scalars, network_edit, network_scalars, offset_edit,
@@ -95,34 +99,6 @@ const NETWORK_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-const FILL_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "fill_surface",
-    title: "Fill Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Boundary Surfaces",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: None,
-        },
-        FieldBlueprint::Quantity {
-            id: "crown",
-            label: "Crown",
-            dimension: Dimension::Length,
-            default_expr: "0.0 cm",
-        },
-        FieldBlueprint::Choice {
-            id: "continuity",
-            label: "Continuity",
-            options: CONTINUITY_OPTS,
-            default_selected: "G1",
-            radio: false,
-        },
-    ],
-}];
-
 const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "fit_surface",
     title: "Fit Surface",
@@ -144,55 +120,6 @@ const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-const BRIDGE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "bridge_surface",
-    title: "Bridge Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Surfaces",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: Some(2),
-        },
-        FieldBlueprint::Quantity {
-            id: "scaleA",
-            label: "Scale A",
-            dimension: Dimension::Unitless,
-            default_expr: "1.0",
-        },
-        FieldBlueprint::Choice {
-            id: "continuityA",
-            label: "Continuity A",
-            options: CONTINUITY_OPTS,
-            default_selected: "G2",
-            radio: false,
-        },
-    ],
-}];
-
-const OFFSET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "surface_offset",
-    title: "Surface Offset",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surface",
-            label: "Surface",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: Some(1),
-        },
-        FieldBlueprint::Quantity {
-            id: "distance",
-            label: "Distance",
-            dimension: Dimension::Length,
-            default_expr: "1.0 cm",
-        },
-    ],
-}];
-
 fn hydrate_boundary(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let p = doc.parameters();
     hydrate_single_scalar("edges", "weight", "", boundary_patch_scalars(def, p))
@@ -208,24 +135,9 @@ fn hydrate_network(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPa
     hydrate_single_scalar("curves", "crown", "cm", network_scalars(def, p))
 }
 
-fn hydrate_fill(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let p = doc.parameters();
-    hydrate_single_scalar("surfaces", "crown", "cm", fill_scalars(def, p))
-}
-
 fn hydrate_fit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let p = doc.parameters();
     hydrate_single_scalar("cloud", "degree", "", fit_scalars(def, p))
-}
-
-fn hydrate_bridge(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let p = doc.parameters();
-    hydrate_single_scalar("surfaces", "scaleA", "", bridge_scalars(def, p))
-}
-
-fn hydrate_offset(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let p = doc.parameters();
-    hydrate_single_scalar("surface", "distance", "cm", offset_scalars(def, p))
 }
 
 pub(crate) const BOUNDARY_PATCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -299,13 +211,13 @@ pub(crate) const FILL_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     alias: "FILS",
     primary_word: "FILLSURF",
     aliases: &["NFILL"],
-    syntax: "FILLSURF <surfaces> [G0|G1|G2]",
+    syntax: "FILLSURF (surfaces) [G0|G1|G2|G3]",
     prompt: "Select boundary surfaces to fill opening",
     options: CONTINUITY_OPTS,
     button_style: SMALL_ICON_BUTTON,
-    min_picks: 1,
+    min_picks: 3,
     sections: FILL_SECTIONS,
-    primary_quantity_id: Some("crown"),
+    primary_quantity_id: None,
     require_positive_primary: false,
     hydrate_edit: hydrate_fill,
     scalars: fill_scalars,
@@ -341,14 +253,14 @@ pub(crate) const BRIDGE_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     alias: "BRGS",
     primary_word: "BRIDGESURF",
     aliases: &["BRIDGE"],
-    syntax: "BRIDGESURF <surfaceA> <surfaceB> [G0|G1|G2]",
+    syntax: "BRIDGESURF (surfaces) [G0|G1|G2|G3]",
     prompt: "Select two surfaces to bridge",
     options: CONTINUITY_OPTS,
     button_style: LARGE_ICON_BUTTON,
-    min_picks: 1,
+    min_picks: 2,
     sections: BRIDGE_SECTIONS,
-    primary_quantity_id: Some("scaleA"),
-    require_positive_primary: true,
+    primary_quantity_id: None,
+    require_positive_primary: false,
     hydrate_edit: hydrate_bridge,
     scalars: bridge_scalars,
     apply_edit: bridge_edit,
@@ -364,7 +276,7 @@ pub(crate) const SURFACE_OFFSET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     aliases: &["OFFSETSURF"],
     syntax: "SURFOFFSET <surface> <distance>",
     prompt: "Select surface and offset distance",
-    options: &["Flip"],
+    options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 1,
     sections: OFFSET_SECTIONS,

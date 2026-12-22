@@ -18,8 +18,9 @@ use crate::{
         wire_surfacing_refs::{
             ResolvedSurfaceInput, collect_refs, eval_length_expr, finalize_with_refs,
             parse_vec3_slice, resolve_canonical_surface, resolve_curve_input,
-            resolve_latest_surface_input, resolve_sketch_curve_input, single_body_refs,
+            resolve_sketch_curve_input, single_body_refs,
         },
+        wire_surfacing_selected::resolve_latest_surface_input,
     },
     kernel::body_queries::hex_key,
     surfacing::{
