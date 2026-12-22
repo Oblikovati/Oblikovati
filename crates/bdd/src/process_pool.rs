@@ -2,15 +2,17 @@
 //! Thread-local live `AppProcess` reuse pool for high-throughput black-box BDD execution.
 //!
 //! Between scenarios, every open document is closed (`documents.close` with `force: true`)
-//! and any active interactive command is cancelled (`commandLine.submit("Cancel")`) over the
-//! public wire API so each scenario starts on a clean, already-mapped live native window.
+//! and any active interactive command is cancelled (`commands.execute("Tool.Cancel")`, the
+//! command that Escape runs) over the public wire API so each scenario starts on a clean, already-mapped live native window.
 
 use crate::{
     driver::{AppProcess, LaunchMode},
     input::OsWindowInfo,
 };
-use oblikovati_api::wire::{CloseDocumentArgs, METHOD_COMMAND_LINE_SUBMIT, SubmitCommandLineArgs};
+use oblikovati_api::wire::{CloseDocumentArgs, ExecuteCommandArgs};
 use std::cell::RefCell;
+
+const CANCEL_COMMAND_ID: &str = "Tool.Cancel";
 
 struct PooledApp {
     process: AppProcess,
@@ -61,11 +63,14 @@ fn reset_live_process(proc: &AppProcess) -> Result<(), String> {
         .application()
         .api_version()
         .map_err(|e| e.to_string())?;
-    let cancel_raw = serde_json::to_vec(&SubmitCommandLineArgs {
-        line: "Cancel".into(),
-    })
-    .map_err(|e| e.to_string())?;
-    let _ = proc.call_wire(METHOD_COMMAND_LINE_SUBMIT, &cancel_raw);
+    // Submitting "Cancel" as a command line left `unknown command "Cancel"` in the status text
+    // of the next scenario; a failed cancel must discard the process, not leak its state.
+    client
+        .commands()
+        .execute(&ExecuteCommandArgs {
+            id: CANCEL_COMMAND_ID.into(),
+        })
+        .map_err(|e| format!("cancel active command {CANCEL_COMMAND_ID:?}: {e}"))?;
     let listed = client.documents().list().map_err(|e| e.to_string())?;
     for doc in listed.documents.unwrap_or_default() {
         let _ = client.documents().close(&CloseDocumentArgs {

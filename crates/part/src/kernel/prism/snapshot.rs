@@ -5,7 +5,7 @@ use martensite_tkmath::gp::{Direction3, Line3, Point3};
 use martensite_tktopalgo::int_curves_face::IntCurvesFaceShapeIntersector;
 use std::{marker::PhantomData, rc::Rc};
 /// How near a face's boundary a line of sight still lands on the face.
-const PICK_TOLERANCE: f64 = 1e-7; // tol:pick
+pub(super) const PICK_TOLERANCE: f64 = 1e-7; // tol:pick
 pub(super) fn sight_line([x, y, z]: [f64; 3], [dx, dy, dz]: [f64; 3]) -> Result<Line3, String> {
     let direction = Direction3::new(dx, dy, dz).map_err(|cause| {
         format!(

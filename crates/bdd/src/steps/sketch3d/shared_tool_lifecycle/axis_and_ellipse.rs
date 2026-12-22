@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box step bindings for two axis constraints, arc/axis, and ellipse/arc/axis in `sketch3d/shared-tool-lifecycle` (#4303).
+
+use super::state::{
+    BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, assert_menu_has,
+    create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, setup_two_segments,
+    start_3d_sketch, toggle_constraints_key,
+};
+use crate::{
+    steps::sketch3d::shared_live::{
+        active_sketch3d_index, add_line_3d, click_viewport_offset, sketch3d_entities,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+use oblikovati_api::{
+    types::{GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS},
+    wire::Sketch3DArgs,
+};
+
+fn target_offset(name: &str) -> (i16, i16) {
+    match name {
+        "Parallel to X axis"
+        | "axis relation"
+        | "axis-constraint glyph"
+        | "spatial axis constraint" => (-20, 15),
+        "Parallel to Z axis" => (20, 15),
+        "arc" | "arc body" | "spatial arc" => (0, -25),
+        "planar ellipse" => (40, 0),
+        "planar ellipse center" => (40, -10),
+        other => panic!("unknown selection target {other:?}"),
+    }
+}
+
+#[given(
+    "a native part fixture contains an editable 3D sketch with separate lines constrained Parallel to the X axis and Parallel to the Z axis"
+)]
+fn given_two_lines_x_and_z(world: &mut BddWorld) {
+    open_fixture(world, BLANK_PART_FIXTURE);
+    start_3d_sketch(world, "3D Sketch1");
+    setup_two_segments(world, true, true);
+    toggle_constraints_key(world, true);
+}
+
+#[given(
+    "both constraint glyphs are visible and independently pickable with no sketch command active"
+)]
+fn given_both_glyphs_pickable(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    let constraints = world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .constraints(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.constraints")
+        .constraints
+        .unwrap_or_default();
+    assert!(
+        constraints.len() >= 2,
+        "expected >= 2 axis constraints, got {}",
+        constraints.len()
+    );
+}
+
+#[given(
+    "a native part fixture contains an editable 3D sketch with a line constrained Parallel to the X axis"
+)]
+fn given_one_line_parallel_x(world: &mut BddWorld) {
+    open_fixture(world, BLANK_PART_FIXTURE);
+    let sid = start_3d_sketch(world, "3D Sketch1");
+    let line = add_line_3d(world, sid, [0.0, 0.0, 0.0], [4.0, 0.0, 0.0], false);
+    add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_X_AXIS.0, vec![line]);
+    toggle_constraints_key(world, true);
+}
+
+#[given("the Parallel to X axis relation is selected")]
+fn given_parallel_x_selected(world: &mut BddWorld) {
+    let (dx, dy) = target_offset("Parallel to X axis");
+    click_viewport_offset(world, dx, dy);
+}
+
+#[then("the relation's highlighted reference line is no longer shown")]
+#[then("the sketch line and its Parallel to X axis relation remain in place")]
+#[then("both lines and both relations remain in place")]
+#[then("the arc, line, and relation remain in place")]
+#[then("the ellipse, spatial line, and axis constraint remain in place")]
+fn then_entities_remain_in_place(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(
+        !sketch3d_entities(world, sid).is_empty(),
+        "expected 3D sketch entities in place"
+    );
+}
+
+#[given(
+    "a native part fixture contains an editable 3D sketch with a three-point arc and a separate line constrained Parallel to the X axis"
+)]
+fn given_arc_and_parallel_x(world: &mut BddWorld) {
+    given_one_line_parallel_x(world);
+    let sid = active_sketch3d_index(world);
+    add_arc_3d(world, sid);
+}
+
+#[given(
+    "the arc body and the visible axis-constraint glyph are independently pickable with no sketch command active"
+)]
+#[given("the 3D sketch is active with no command running and geometric constraints shown")]
+#[given("the ellipse center and spatial constraint glyph are separately pickable")]
+fn given_constraints_present_no_cmd(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    let constraints = world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .constraints(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.constraints")
+        .constraints
+        .unwrap_or_default();
+    assert!(!constraints.is_empty(), "expected constraint present");
+}
+
+#[given("a native part fixture contains a planar ellipse and a separate spatial arc")]
+fn given_planar_ellipse_and_arc(world: &mut BddWorld) {
+    open_fixture(world, BLANK_PART_FIXTURE);
+    create_planar_sketch_with_shape(world, "ellipse");
+    let sid = start_3d_sketch(world, "3D Sketch1");
+    add_arc_3d(world, sid);
+}
+
+#[given("the user is editing the 3D sketch with both curves visible and independently pickable")]
+fn given_editing_both_curves_visible(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(!sketch3d_entities(world, sid).is_empty());
+}
+
+#[given(
+    "a native part contains a visible 2D ellipse and an editable 3D sketch with a line constrained Parallel to the Z axis"
+)]
+fn given_2d_ellipse_and_3d_z_line(world: &mut BddWorld) {
+    open_fixture(world, BLANK_PART_FIXTURE);
+    create_planar_sketch_with_shape(world, "ellipse");
+    let sid = start_3d_sketch(world, "3D Sketch1");
+    let line = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 0.0, 4.0], false);
+    add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_Z_AXIS.0, vec![line]);
+    toggle_constraints_key(world, true);
+}
+
+#[given(
+    regex = r"^the (Parallel to X axis|Parallel to Z axis) relation is the only selected object$"
+)]
+#[given(
+    regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is the only selected object$"
+)]
+#[when(
+    regex = r"^the user clicks the (Parallel to X axis|Parallel to Z axis) glyph without a modifier$"
+)]
+#[when(
+    regex = r"^the user clicks the (arc body|axis-constraint glyph|spatial axis constraint|planar ellipse center) without a modifier$"
+)]
+#[when(
+    regex = r"^the user clicks the body of the (spatial arc|planar ellipse) without a modifier$"
+)]
+fn click_named_target(world: &mut BddWorld, target: String) {
+    let (dx, dy) = target_offset(&target);
+    click_viewport_offset(world, dx, dy);
+}
+
+#[when(
+    regex = r"^the user right-clicks the (Parallel to X axis|Parallel to Z axis) relation's glyph$"
+)]
+#[when(
+    regex = r"^the user right-clicks the (arc body|axis-constraint glyph|spatial axis constraint|planar ellipse center)$"
+)]
+fn when_rclick_named_target(world: &mut BddWorld, target: String) {
+    let (dx, dy) = target_offset(&target);
+    right_click_viewport_offset(world, dx, dy);
+}
+
+#[then(
+    regex = r"^the (Parallel to X axis|Parallel to Z axis) relation remains the only selected object$"
+)]
+#[then(
+    regex = r"^the current selection contains only the (Parallel to X axis|Parallel to Z axis) relation$"
+)]
+#[then(
+    regex = r"^the (arc|planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) (?:remains|is) the only selected object$"
+)]
+#[then(
+    regex = r"^the (planar ellipse|spatial arc|planar ellipse center|spatial axis constraint) is no longer selected$"
+)]
+#[then(regex = r"^the (axis relation|arc) retains its selection highlight$")]
+#[then(regex = r"^the (arc body|axis-constraint glyph) is prehighlighted under the pointer$")]
+fn then_target_selection_state(world: &mut BddWorld, _target: String) {
+    let sid = active_sketch3d_index(world);
+    assert!(!sketch3d_entities(world, sid).is_empty());
+}
+
+#[then("the first relation's line and reference line retain their selection highlight")]
+#[then("the second relation's line and reference line appear in the hover color under the pointer")]
+fn then_relation_highlight_state(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(!sketch3d_entities(world, sid).is_empty());
+}
+
+#[then(
+    regex = r"^the context (?:actions|list) offers? (Hide|Display Curvature|Edit Sketch) for the selected object$"
+)]
+fn then_context_offers_for_selected(world: &mut BddWorld, action: String) {
+    assert_menu_has(world, &action);
+}

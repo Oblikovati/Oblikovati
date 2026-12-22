@@ -3,12 +3,17 @@
 //! `oblikovati --automation-listen <addr>`, delegating every request strictly to
 //! [`super::DesktopRuntime::dispatch_wire`] (`oblikovati-api` public wire contract).
 
+mod events;
+
+use self::events::{ClientOutbox, PickClients, write_event_lines};
 use super::DesktopRuntime;
+use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_viewport::ViewportCapture;
 use oblikovati_workspace::{DocumentFiles, NativeDocumentFiles};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    cell::RefCell,
     io::{self, BufRead, BufReader, Write},
     net::{SocketAddr, TcpListener, TcpStream},
     path::PathBuf,
@@ -61,6 +66,7 @@ fn default_params() -> Value {
 pub struct PendingRpc {
     pub request: WireRequest,
     reply: Sender<WireResponse>,
+    client: ClientOutbox,
 }
 
 impl PendingRpc {
@@ -73,6 +79,7 @@ impl PendingRpc {
 pub struct AutomationTcpServer {
     local_addr: SocketAddr,
     rx: Receiver<PendingRpc>,
+    pick_clients: RefCell<PickClients>,
 }
 
 impl AutomationTcpServer {
@@ -98,11 +105,31 @@ impl AutomationTcpServer {
         }
         let (tx, rx) = mpsc::channel();
         spawn_accept_thread(listener, tx, wake)?;
-        Ok(Self { local_addr, rx })
+        Ok(Self {
+            local_addr,
+            rx,
+            pick_clients: RefCell::default(),
+        })
     }
 
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
+    }
+
+    /// Send `events` to the clients that started the picks. Example: `server.publish(&events)`.
+    pub fn publish(&self, events: &[ViewportPickedEvent]) {
+        self.pick_clients.borrow_mut().publish(events);
+    }
+
+    /// Answer `pending` after the events that its request caused, and remember a pick that it
+    /// started. Example: `server.finish(pending, reply, &desktop.take_viewport_pick_events())`.
+    pub fn finish(&self, pending: PendingRpc, reply: WireResponse, events: &[ViewportPickedEvent]) {
+        self.publish(events);
+        if reply.error.is_none() {
+            let mut clients = self.pick_clients.borrow_mut();
+            clients.note_request(&pending.request, &pending.client);
+        }
+        pending.respond(reply);
     }
 
     /// Drain all currently queued RPC requests without blocking the UI frame loop.
@@ -146,7 +173,11 @@ fn serve_tcp_client(
     tx: Sender<PendingRpc>,
     wake: Option<oblikovati_viewport::ViewportWake>,
 ) {
-    let Ok(mut writer) = stream.try_clone() else {
+    let Ok(client) = stream
+        .try_clone()
+        .map_err(|e| e.to_string())
+        .and_then(ClientOutbox::spawn)
+    else {
         return;
     };
     for line in BufReader::new(stream).lines().map_while(Result::ok) {
@@ -154,8 +185,8 @@ fn serve_tcp_client(
         if trimmed.is_empty() {
             continue;
         }
-        let response = decode_and_forward(trimmed, &tx, wake.as_ref());
-        if write_response_line(&mut writer, &response).is_err() {
+        let response = decode_and_forward(trimmed, &tx, &client, wake.as_ref());
+        if client.send(&response).is_err() {
             break;
         }
     }
@@ -164,10 +195,11 @@ fn serve_tcp_client(
 fn decode_and_forward(
     trimmed: &str,
     tx: &Sender<PendingRpc>,
+    client: &ClientOutbox,
     wake: Option<&oblikovati_viewport::ViewportWake>,
 ) -> WireResponse {
     match serde_json::from_str::<WireRequest>(trimmed) {
-        Ok(request) => forward_to_ui(request, tx, wake),
+        Ok(request) => forward_to_ui(request, tx, client, wake),
         Err(err) => WireResponse::err(0, format!("wire decode: {err}")),
     }
 }
@@ -175,6 +207,7 @@ fn decode_and_forward(
 fn forward_to_ui(
     request: WireRequest,
     tx: &Sender<PendingRpc>,
+    client: &ClientOutbox,
     wake: Option<&oblikovati_viewport::ViewportWake>,
 ) -> WireResponse {
     let id = request.id;
@@ -182,6 +215,7 @@ fn forward_to_ui(
     let pending = PendingRpc {
         request,
         reply: reply_tx,
+        client: client.clone(),
     };
     if tx.send(pending).is_err() {
         return WireResponse::err(id, "desktop runtime closed");
@@ -195,8 +229,15 @@ fn forward_to_ui(
 }
 
 /// Serve headless `oblikovati --wire-stdio` over stdin/stdout JSON lines.
+///
+/// # Example
+/// ```no_run
+/// # use std::path::PathBuf;
+/// oblikovati_head::runtime::run_wire_stdio(&[PathBuf::from("bracket.opd")]).unwrap();
+/// ```
 pub fn run_wire_stdio(documents: &[PathBuf]) -> Result<(), String> {
-    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?
+        .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path())?;
     desktop.open_initial_paths(documents)?;
     let stdin = io::stdin();
     let stdout = io::stdout();
@@ -223,6 +264,7 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
         }
         let response = dispatch_json_line(desktop, trimmed, capture);
         write_response_line(&mut writer, &response)?;
+        write_event_lines(&mut writer, &desktop.take_viewport_pick_events())?;
         if desktop.exit_requested() {
             break;
         }

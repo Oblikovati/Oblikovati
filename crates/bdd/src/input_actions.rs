@@ -14,11 +14,23 @@ use std::{thread, time::Duration};
 pub const KEYSYM_RETURN: u32 = 0xFF0D;
 pub const KEYSYM_ESCAPE: u32 = 0xFF1B;
 pub const KEYSYM_TAB: u32 = 0xFF09;
+/// X11 encodes Latin-1 keysyms, Space included, as the character code.
+pub const KEYSYM_SPACE: u32 = 0x20;
 pub const KEYSYM_BACKSPACE: u32 = 0xFF08;
 pub const KEYSYM_DELETE: u32 = 0xFFFF;
+pub const KEYSYM_HOME: u32 = 0xFF50;
+pub const KEYSYM_LEFT: u32 = 0xFF51;
+pub const KEYSYM_UP: u32 = 0xFF52;
+pub const KEYSYM_RIGHT: u32 = 0xFF53;
+pub const KEYSYM_DOWN: u32 = 0xFF54;
+pub const KEYSYM_PAGE_UP: u32 = 0xFF55;
+pub const KEYSYM_PAGE_DOWN: u32 = 0xFF56;
+pub const KEYSYM_END: u32 = 0xFF57;
 pub const KEYSYM_SHIFT_L: u32 = 0xFFE1;
 pub const KEYSYM_CONTROL_L: u32 = 0xFFE3;
 pub const KEYSYM_ALT_L: u32 = 0xFFE9;
+/// `Super_L`; mapped to the Command modifier on macOS.
+pub const KEYSYM_SUPER_L: u32 = 0xFFEB;
 
 /// Linearly interpolate drag points from `from` to `to` across `steps >= 1` segments.
 ///
@@ -56,8 +68,42 @@ pub fn ascii_to_keysym(ch: char) -> Result<(u32, bool), String> {
     Ok((ch as u32, shifted))
 }
 
+const NAMED_KEYSYMS: &[(&str, u32)] = &[
+    ("return", KEYSYM_RETURN),
+    ("enter", KEYSYM_RETURN),
+    ("escape", KEYSYM_ESCAPE),
+    ("esc", KEYSYM_ESCAPE),
+    ("tab", KEYSYM_TAB),
+    ("space", KEYSYM_SPACE),
+    ("backspace", KEYSYM_BACKSPACE),
+    ("delete", KEYSYM_DELETE),
+    ("del", KEYSYM_DELETE),
+    ("home", KEYSYM_HOME),
+    ("end", KEYSYM_END),
+    ("left", KEYSYM_LEFT),
+    ("arrowleft", KEYSYM_LEFT),
+    ("up", KEYSYM_UP),
+    ("arrowup", KEYSYM_UP),
+    ("right", KEYSYM_RIGHT),
+    ("arrowright", KEYSYM_RIGHT),
+    ("down", KEYSYM_DOWN),
+    ("arrowdown", KEYSYM_DOWN),
+    ("pageup", KEYSYM_PAGE_UP),
+    ("pgup", KEYSYM_PAGE_UP),
+    ("pagedown", KEYSYM_PAGE_DOWN),
+    ("pgdn", KEYSYM_PAGE_DOWN),
+    ("shift", KEYSYM_SHIFT_L),
+    ("ctrl", KEYSYM_CONTROL_L),
+    ("control", KEYSYM_CONTROL_L),
+    ("alt", KEYSYM_ALT_L),
+    ("super", KEYSYM_SUPER_L),
+    ("cmd", KEYSYM_SUPER_L),
+    ("command", KEYSYM_SUPER_L),
+    ("meta", KEYSYM_SUPER_L),
+];
+
 /// Resolve a symbolic key name (`"Return"`, `"Escape"`, `"Tab"`, `"BackSpace"`, `"Delete"`,
-/// `"Ctrl"`, `"Shift"`, `"Alt"`, or single ASCII character) to an X11 keysym.
+/// `"Ctrl"`, `"Shift"`, `"Alt"`, `"Super"`, or single ASCII character) to an X11 keysym.
 ///
 /// # Example
 /// ```
@@ -65,27 +111,59 @@ pub fn ascii_to_keysym(ch: char) -> Result<(u32, bool), String> {
 /// assert_eq!(named_key_keysym("Return").unwrap(), KEYSYM_RETURN);
 /// ```
 pub fn named_key_keysym(name: &str) -> Result<u32, String> {
-    match name.trim().to_ascii_lowercase().as_str() {
-        "return" | "enter" => Ok(KEYSYM_RETURN),
-        "escape" | "esc" => Ok(KEYSYM_ESCAPE),
-        "tab" => Ok(KEYSYM_TAB),
-        "backspace" => Ok(KEYSYM_BACKSPACE),
-        "delete" | "del" => Ok(KEYSYM_DELETE),
-        "shift" => Ok(KEYSYM_SHIFT_L),
-        "ctrl" | "control" => Ok(KEYSYM_CONTROL_L),
-        "alt" => Ok(KEYSYM_ALT_L),
-        other if other.chars().count() == 1 => {
-            let ch = other
-                .chars()
-                .next()
-                .ok_or_else(|| format!("key name {other:?}: expected single character"))?;
-            Ok(ascii_to_keysym(ch)?.0)
-        }
-        other => Err(format!("unknown key name {other:?}")),
+    let lower = name.trim().to_ascii_lowercase();
+    if let Some(&(_, keysym)) = NAMED_KEYSYMS.iter().find(|&&(k, _)| k == lower) {
+        return Ok(keysym);
     }
+    if is_function_key_name(&lower) {
+        return function_key_keysym(&lower);
+    }
+    let mut chars = lower.chars();
+    if let (Some(ch), None) = (chars.next(), chars.next()) {
+        return Ok(ascii_to_keysym(ch)?.0);
+    }
+    Err(format!(
+        "unknown key name {name:?}: expected a named key, F1..F12, or single ASCII character"
+    ))
+}
+
+fn is_function_key_name(lower: &str) -> bool {
+    lower
+        .strip_prefix('f')
+        .and_then(|n| n.parse::<u32>().ok())
+        .is_some_and(|n| (1..=12).contains(&n))
+}
+
+fn function_key_keysym(lower: &str) -> Result<u32, String> {
+    let idx = lower
+        .strip_prefix('f')
+        .and_then(|n| n.parse::<u32>().ok())
+        .filter(|n| (1..=12).contains(n))
+        .ok_or_else(|| format!("function key {lower:?}: expected F1..F12"))?;
+    Ok(0xFFBE + (idx - 1))
 }
 
 impl NativeOsInput {
+    /// Move the OS pointer to screen coordinates `[x, y]` through X11 XTest without clicking.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_hover(&mut ledger, [100, 100]);
+    /// ```
+    #[cfg(target_os = "linux")]
+    pub fn x11_hover(ledger: &mut InputProvenanceLedger, position: [i16; 2]) -> Result<(), String> {
+        use x11rb::connection::Connection;
+        let (conn, screen) = x11_connect()?;
+        let root = conn.setup().roots[screen].root;
+        xtest_move(&conn, root, position)?;
+        ledger.record(
+            format!("x11_hover({},{})", position[0], position[1]),
+            InputChannelProvenance::NativeOsX11XTest,
+        )
+    }
+
     /// Send a real left double-click at screen coordinates `[x, y]` through X11 XTest.
     ///
     /// # Example
@@ -197,6 +275,7 @@ impl NativeOsInput {
         use x11rb::connection::Connection;
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
+        focus_x11_oblikovati(&conn, root)?;
         let mod_codes = resolve_keycodes(&conn, modifiers)?;
         let main_code = resolve_keycode(&conn, keysym)?;
         send_key_sequence(&conn, root, &mod_codes, main_code)?;
@@ -219,6 +298,7 @@ impl NativeOsInput {
         use x11rb::connection::Connection;
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
+        focus_x11_oblikovati(&conn, root)?;
         let shift_code = resolve_keycode(&conn, KEYSYM_SHIFT_L)?;
         for ch in text.chars() {
             let (sym, shifted) = ascii_to_keysym(ch)?;
@@ -231,6 +311,19 @@ impl NativeOsInput {
             InputChannelProvenance::NativeOsX11XTest,
         )
     }
+}
+
+#[cfg(target_os = "linux")]
+fn focus_x11_oblikovati(
+    conn: &x11rb::rust_connection::RustConnection,
+    root: u32,
+) -> Result<(), String> {
+    use x11rb::protocol::xproto::{ConnectionExt as _, InputFocus};
+    let atoms = crate::input::X11Atoms::intern(conn)?;
+    if let Some(win) = crate::input::find_matching_window(conn, root, u32::MAX, &atoms)? {
+        let _ = conn.set_input_focus(InputFocus::PARENT, win.window_id, 0_u32);
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -264,6 +357,11 @@ fn resolve_keycode(
     let (min, per, keysyms) = fetch_keyboard_mapping(conn)?;
     if per == 0 {
         return Err("X11 keyboard mapping returned 0 keysyms per keycode".into());
+    }
+    for (idx, chunk) in keysyms.chunks(per).enumerate() {
+        if chunk.first() == Some(&keysym) {
+            return Ok(min.saturating_add(idx as u8));
+        }
     }
     for (idx, chunk) in keysyms.chunks(per).enumerate() {
         if chunk.contains(&keysym) {
@@ -302,7 +400,11 @@ fn send_key_sequence(
     for &m in modifiers {
         send_xtest_key(conn, root, KEY_PRESS_EVENT, m, "mod press")?;
     }
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    std::thread::sleep(std::time::Duration::from_millis(60));
     send_xtest_key(conn, root, KEY_PRESS_EVENT, keycode, "key press")?;
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    std::thread::sleep(std::time::Duration::from_millis(80));
     send_xtest_key(conn, root, KEY_RELEASE_EVENT, keycode, "key release")?;
     for &m in modifiers.iter().rev() {
         send_xtest_key(conn, root, KEY_RELEASE_EVENT, m, "mod release")?;

@@ -66,21 +66,35 @@ pub(in crate::kernel::prism::named) fn evaluate_stitch_result(
     }
     let resolution = surfaces.first().and_then(|s| body_resolution(s));
     let shapes = collect_input_shapes(surfaces, history, document)?;
-    let (sewed, _) = perform_sewing(&shapes, input.maximum_tolerance_cm)?;
+    let (stitched, _) = stitch_shapes(
+        &shapes,
+        input.maximum_tolerance_cm,
+        input.maintain_as_surface,
+    )?;
+    let topology = if matches!(stitched.shape_type(), Ok(ShapeEnum::Solid)) {
+        BlendNamedTopology::from_derived(history, document, feature, stitched, resolution)?
+    } else {
+        BlendNamedTopology::from_stitch_shell(history, document, feature, stitched, resolution)?
+    };
+    Ok(NamedSolid::Derived(Box::new(topology)))
+}
 
-    if !input.maintain_as_surface
+/// Sew shapes into a closed solid, or into one shell when they stay open or must stay a surface.
+/// The Stitch feature and `brep.stitch` share this path so that both give the same topology.
+/// Example: `stitch_shapes(&[lateral, caps], 0.01, false)?`.
+pub(crate) fn stitch_shapes(
+    shapes: &[Shape],
+    tolerance_cm: f64,
+    maintain_as_surface: bool,
+) -> Result<(Shape, BRepBuilderAPISewing), String> {
+    let (sewed, sewing) = perform_sewing(shapes, tolerance_cm)?;
+    if !maintain_as_surface
         && is_closed_shell(&sewed)?
         && let Some(solid) = try_make_closed_solid(&sewed)
     {
-        let topology =
-            BlendNamedTopology::from_derived(history, document, feature, solid, resolution)?;
-        return Ok(NamedSolid::Derived(Box::new(topology)));
+        return Ok((solid, sewing));
     }
-
-    let shell_shape = normalize_to_shell(&sewed)?;
-    let topology =
-        BlendNamedTopology::from_stitch_shell(history, document, feature, shell_shape, resolution)?;
-    Ok(NamedSolid::Derived(Box::new(topology)))
+    Ok((normalize_to_shell(&sewed)?, sewing))
 }
 
 fn body_resolution(body: &NamedSolid) -> Option<PrismResolution> {

@@ -438,19 +438,19 @@ fn advanced_surfacing_p0_pick_filters_and_construction_planes_flow_through_owner
     for (gui_mode, expected) in [
         (
             oblikovati_gui::GuiDiagnosticShaderMode::Zebra,
-            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::Zebra,
+            oblikovati_viewport::DiagnosticShaderMode::Zebra,
         ),
         (
             oblikovati_gui::GuiDiagnosticShaderMode::GaussianCurvature,
-            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::GaussianCurvature,
+            oblikovati_viewport::DiagnosticShaderMode::GaussianCurvature,
         ),
         (
             oblikovati_gui::GuiDiagnosticShaderMode::DraftAngle,
-            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::DraftAngle,
+            oblikovati_viewport::DiagnosticShaderMode::DraftAngle,
         ),
         (
             oblikovati_gui::GuiDiagnosticShaderMode::ClayAo,
-            oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::ClayAo,
+            oblikovati_viewport::DiagnosticShaderMode::ClayAo,
         ),
     ] {
         assert!(

@@ -56,6 +56,12 @@ pub(crate) enum FieldBlueprint {
         dimension: Dimension,
         default_expr: &'static str,
     },
+    PositiveQuantity {
+        id: &'static str,
+        label: &'static str,
+        dimension: Dimension,
+        default_expr: &'static str,
+    },
     Choice {
         id: &'static str,
         label: &'static str,
@@ -237,6 +243,7 @@ impl FieldBlueprint {
         let (id, label) = match self {
             Self::Selector { id, label, .. }
             | Self::Quantity { id, label, .. }
+            | Self::PositiveQuantity { id, label, .. }
             | Self::Choice { id, label, .. }
             | Self::Toggle { id, label, .. } => (id, label),
         };
@@ -256,7 +263,9 @@ impl FieldBlueprint {
 
     fn default_str(self) -> &'static str {
         match self {
-            Self::Quantity { default_expr, .. } => default_expr,
+            Self::Quantity { default_expr, .. } | Self::PositiveQuantity { default_expr, .. } => {
+                default_expr
+            }
             Self::Choice {
                 default_selected, ..
             } => default_selected,
@@ -270,7 +279,9 @@ fn build_control(field: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> Pan
     let h = field.header();
     match field {
         Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
-        Quantity { dimension, .. } => quantity_control(h, dimension, field.default_str(), v),
+        Quantity { dimension, .. } | PositiveQuantity { dimension, .. } => {
+            quantity_control(h, dimension, field.default_str(), v)
+        }
         Choice { options, radio, .. } => choice_control(h, options, field.default_str(), radio, v),
         Toggle {
             default_checked, ..
@@ -306,6 +317,7 @@ fn quantity_control(
 ) -> PanelControlSpec {
     let expression = match values.get(h.id) {
         Some(PanelValue::Expression(expr)) => expr.clone(),
+        Some(PanelValue::Quantity(q)) => q.format_expr(),
         _ => default_expr.into(),
     };
     PanelControlSpec::QuantityInput {

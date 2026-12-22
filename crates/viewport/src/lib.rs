@@ -24,8 +24,12 @@ pub use input::{
 };
 pub use keyboard::ViewportPhysicalKey;
 pub use oblikovati_model::viewport_keyboard_keys;
+mod live_clipping;
 mod presentation;
 mod scene_placement;
+pub use live_clipping::clip_scene_with_planes;
+mod view_ray;
+pub use view_ray::{ViewClip, ViewRay, ViewSpan};
 mod section_clip;
 pub use presentation::{PartPresentation, PartPresentationDecline};
 pub use section_clip::{
@@ -39,7 +43,11 @@ mod extrude_arrow;
 mod render_normal;
 pub use datum_axis::ViewportDatumAxis;
 pub use datum_plane::ViewportDatumPlane;
-pub use diagnostic_shader::ViewportDiagnosticShader;
+pub use diagnostic_shader::{
+    ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig,
+    DraftClassification, IsophoteConfig, LightTunnelConfig, OrientationConfig,
+    ViewportDiagnosticShader, ZebraColorScheme, ZebraDirection, ZebraShaderConfig, zebra_band_rgba,
+};
 pub use extrude_arrow::{EXTRUDE_ARROW_COLOR, extrude_direction_arrow_triangles};
 mod types;
 pub use types::{

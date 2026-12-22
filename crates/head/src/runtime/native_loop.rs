@@ -33,26 +33,142 @@ pub fn run_desktop_documents_with_automation(
     documents: &[PathBuf],
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
-    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
+    let mut desktop = init_desktop_runtime(documents)?;
+    let (mut ctx, wake, _viewport_runtime) = NativeLoopContext::open(&desktop)?;
+    if let Ok(initial_extent) = ctx.view.drawable_extent() {
+        desktop.sync_window_extent(initial_extent);
+    }
+    if listen.is_some() {
+        ctx.settle_for_capture(&mut desktop)?;
+    }
+    let automation = bind_automation_server(listen, wake)?;
+    while should_continue(&desktop, options, ctx.state.summary) {
+        ctx.step_iteration(&mut desktop, automation.as_ref(), options)?;
+    }
+    ctx.view.close();
+    Ok(ctx.state.summary)
+}
+
+fn init_desktop_runtime(
+    documents: &[PathBuf],
+) -> Result<DesktopRuntime<NativeDocumentFiles>, String> {
+    let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?
+        .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path())?;
     desktop.open_initial_paths(documents)?;
     desktop.run_startup_update_check_if_enabled();
-    let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
-    let automation = bind_automation_server(listen)?;
-    let compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
-    let mut state = LoopState::new();
-    while should_continue(&desktop, options, state.summary) {
-        step_desktop_iteration(
-            &mut desktop,
-            &mut view,
-            &mut accessibility,
-            automation.as_ref(),
-            &compiler,
-            options,
-            &mut state,
-        )?;
+    Ok(desktop)
+}
+
+struct NativeLoopContext {
+    view: Viewport,
+    accessibility: PlatformAccessibility,
+    compiler: GuiFrameCompiler,
+    textures: oblikovati_gui::GuiTextureResources,
+    state: LoopState,
+}
+
+impl NativeLoopContext {
+    fn open(
+        desktop: &DesktopRuntime<NativeDocumentFiles>,
+    ) -> Result<(Self, ViewportWake, ViewportRuntime), String> {
+        let (view, accessibility, wake, runtime) = open_native_viewport()?;
+        let textures = desktop.shell().resources().clone();
+        let compiler = GuiFrameCompiler::with_resources(&textures)?;
+        let ctx = Self {
+            view,
+            accessibility,
+            compiler,
+            textures,
+            state: LoopState::new(),
+        };
+        Ok((ctx, wake, runtime))
     }
-    view.close();
-    Ok(state.summary)
+
+    fn step_iteration(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        automation: Option<&AutomationTcpServer>,
+        options: HeadOptions,
+    ) -> Result<(), String> {
+        sync_live_viewport_camera(desktop, &self.view);
+        self.drain_automation_rpc(desktop, automation);
+        pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
+        #[cfg(target_os = "macos")]
+        drain_macos_lifecycle(desktop);
+        if !desktop.exit_requested() {
+            self.render_frame_step(desktop)?;
+            if let Some(server) = automation {
+                server.publish(&desktop.take_viewport_pick_events());
+            }
+            sleep_if_interactive(options);
+        }
+        Ok(())
+    }
+
+    fn drain_automation_rpc(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        automation: Option<&AutomationTcpServer>,
+    ) {
+        let Some(server) = automation else {
+            return;
+        };
+        for pending in server.drain_pending() {
+            let settle_err = is_capture_method(&pending.request.method)
+                .then(|| self.settle_for_capture(desktop).err())
+                .flatten();
+            let view = &mut self.view;
+            let mut capture = || match &settle_err {
+                Some(err) => Err(err.clone()),
+                None => view.capture(),
+            };
+            let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
+            server.finish(pending, reply, &desktop.take_viewport_pick_events());
+        }
+    }
+
+    fn settle_for_capture(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    ) -> Result<(), String> {
+        for _ in 0..4 {
+            pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
+            let before = self.state.summary.completed;
+            self.render_frame_step(desktop)?;
+            if self.state.summary.completed > before {
+                return Ok(());
+            }
+        }
+        Err("viewport capture: failed to present a settled desktop frame within 4 attempts".into())
+    }
+
+    fn render_frame_step(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    ) -> Result<(), String> {
+        let extent = self.view.drawable_extent()?;
+        let scale = [self.view.backing_scale(), self.view.backing_scale()];
+        let gui_output = desktop.step_frame(extent, scale, self.state.elapsed_dt())?;
+        self.refresh_compiler_resources(&gui_output.draws.resources)?;
+        upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
+        update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
+        self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
+        if submit_and_present(&mut self.view, &self.compiler, &gui_output.draws)? {
+            self.state.summary.completed = self.state.summary.completed.saturating_add(1);
+        }
+        Ok(())
+    }
+
+    fn refresh_compiler_resources(
+        &mut self,
+        resources: &oblikovati_gui::GuiTextureResources,
+    ) -> Result<(), String> {
+        if &self.textures != resources {
+            self.compiler = self.compiler.with_updated_resources(resources)?;
+            self.textures = resources.clone();
+        }
+        Ok(())
+    }
 }
 
 struct LoopState {
@@ -81,36 +197,26 @@ impl LoopState {
     }
 }
 
-fn bind_automation_server(listen: Option<&str>) -> Result<Option<AutomationTcpServer>, String> {
+fn bind_automation_server(
+    listen: Option<&str>,
+    wake: ViewportWake,
+) -> Result<Option<AutomationTcpServer>, String> {
     let Some(addr) = listen else {
         return Ok(None);
     };
-    let server = AutomationTcpServer::bind(addr)?;
+    let server = AutomationTcpServer::bind_with_wake(addr, Some(wake))?;
     let mut stdout = std::io::stdout().lock();
     let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
     let _ = stdout.flush();
     Ok(Some(server))
 }
 
-fn step_desktop_iteration(
-    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-    view: &mut Viewport,
-    accessibility: &mut PlatformAccessibility,
-    automation: Option<&AutomationTcpServer>,
-    compiler: &GuiFrameCompiler,
-    options: HeadOptions,
-    state: &mut LoopState,
-) -> Result<(), String> {
-    sync_live_viewport_camera(desktop, view);
-    drain_automation_rpc(desktop, view, automation);
-    pump_window_events(desktop, view, accessibility)?;
-    #[cfg(target_os = "macos")]
-    drain_macos_lifecycle(desktop);
-    if !desktop.exit_requested() {
-        render_frame_step(desktop, view, accessibility, compiler, state)?;
-        sleep_if_interactive(options);
-    }
-    Ok(())
+fn is_capture_method(method: &str) -> bool {
+    matches!(
+        method,
+        oblikovati_api::wire::METHOD_VIEWPORT_CAPTURE
+            | oblikovati_api::wire::METHOD_VIEWPORT_CAPTURE_WINDOW
+    )
 }
 
 fn sleep_if_interactive(options: HeadOptions) {
@@ -125,21 +231,6 @@ fn sync_live_viewport_camera(desktop: &mut DesktopRuntime<NativeDocumentFiles>, 
     }
     if let Ok(camera) = view.camera_state() {
         desktop.sync_viewport_camera(camera);
-    }
-}
-
-fn drain_automation_rpc(
-    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-    view: &mut Viewport,
-    automation: Option<&AutomationTcpServer>,
-) {
-    let Some(server) = automation else {
-        return;
-    };
-    for pending in server.drain_pending() {
-        let mut capture = || view.capture();
-        let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
-        pending.respond(reply);
     }
 }
 
@@ -175,8 +266,8 @@ fn drain_accessibility_requests(
 pub(super) enum AccessibilityAction {
     Window(ViewportWindowAction),
     Exit,
+    Answer(oblikovati_gui::GuiClosePromptChoice),
     Focus,
-    Ignore,
 }
 
 pub(super) fn classify_accessibility_request(
@@ -191,7 +282,7 @@ pub(super) fn classify_accessibility_request(
             AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
         }
         FrameRequest::Click(FrameControl::Close) => AccessibilityAction::Exit,
-        FrameRequest::Click(FrameControl::Answer(_)) => AccessibilityAction::Ignore,
+        FrameRequest::Click(FrameControl::Answer(choice)) => AccessibilityAction::Answer(choice),
         FrameRequest::Focus(_) => AccessibilityAction::Focus,
     }
 }
@@ -204,11 +295,14 @@ fn apply_accessibility_request(
     match classify_accessibility_request(request) {
         AccessibilityAction::Window(action) => view.window_action(action),
         AccessibilityAction::Exit => {
-            desktop.request_exit();
+            desktop.handle_close_requested();
+            Ok(())
+        }
+        AccessibilityAction::Answer(choice) => {
+            desktop.answer_close_prompt(choice);
             Ok(())
         }
         AccessibilityAction::Focus => view.request_accessible_focus(),
-        AccessibilityAction::Ignore => Ok(()),
     }
 }
 
@@ -221,25 +315,6 @@ fn drain_macos_lifecycle(desktop: &mut DesktopRuntime<NativeDocumentFiles>) {
     for command_id in oblikovati_viewport::drain_macos_menu_commands() {
         let _ = desktop.start_command(&command_id);
     }
-}
-
-fn render_frame_step(
-    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-    view: &mut Viewport,
-    accessibility: &mut PlatformAccessibility,
-    compiler: &GuiFrameCompiler,
-    state: &mut LoopState,
-) -> Result<(), String> {
-    let extent = view.drawable_extent()?;
-    let scale = [view.backing_scale(), view.backing_scale()];
-    let gui_output = desktop.step_frame(extent, scale, state.elapsed_dt())?;
-    upload_viewport_state(view, desktop, &mut state.last_title)?;
-    update_accessibility(accessibility, view, desktop, extent)?;
-    state.summary.attempts = state.summary.attempts.saturating_add(1);
-    if submit_and_present(view, compiler, &gui_output.draws)? {
-        state.summary.completed = state.summary.completed.saturating_add(1);
-    }
-    Ok(())
 }
 
 fn should_continue(
@@ -302,8 +377,15 @@ type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameA
 #[cfg(target_os = "macos")]
 type PlatformAccessibility = Option<super::macos_accessibility::MacosFrameAccessibility>;
 
+type NativeViewportParts = (
+    Viewport,
+    PlatformAccessibility,
+    ViewportWake,
+    ViewportRuntime,
+);
+
 #[cfg(target_os = "linux")]
-fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: cfg!(debug_assertions)
             && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
@@ -312,15 +394,16 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
     };
     let runtime = ViewportRuntime::new(options)?;
     let wake = ViewportWake::new()?;
+    let a11y_wake = wake.clone();
     let view = runtime.open_window("Oblikovati", DEFAULT_WINDOW_EXTENT)?;
     let accessibility = crate::accessibility::unix::UnixFrameAccessibility::new(move || {
-        let _ = wake.wake();
+        let _ = a11y_wake.wake();
     });
-    Ok((view, accessibility, runtime))
+    Ok((view, accessibility, wake, runtime))
 }
 
 #[cfg(target_os = "windows")]
-fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),
@@ -337,11 +420,11 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
             }),
         );
     })?;
-    Ok((view, adapter, runtime))
+    Ok((view, adapter, wake, runtime))
 }
 
 #[cfg(target_os = "macos")]
-fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRuntime), String> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),
@@ -356,7 +439,7 @@ fn open_native_viewport() -> Result<(Viewport, PlatformAccessibility, ViewportRu
             let _ = signal.wake();
         });
     })?;
-    Ok((view, adapter, runtime))
+    Ok((view, adapter, wake, runtime))
 }
 
 #[cfg(target_os = "linux")]

@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assembly and Drawing wire routing for [`crate::WorkspaceHost`].
 
-use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use crate::{
+    session::OpenDocument, workspace::Workspace,
+    workspace_assembly_resolve::resolve_open_component_id, workspace_state::WorkspaceState,
+};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
+use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
-use std::sync::Arc;
+use oblikovati_storage::DocumentFiles;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_ASSEMBLY_OCCURRENCES,
@@ -19,6 +24,9 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_TITLE_BLOCK_FIELDS,
     METHOD_DRAWING_SET_SHEET_REVISION,
     METHOD_DRAWING_ADD_DEFAULT_BORDER,
+    METHOD_DRAWING_DEFINE_SHEET_FORMAT,
+    METHOD_DRAWING_ADD_SHEET_USING_FORMAT,
+    METHOD_DRAWING_EXPORT_DXF,
     METHOD_DRAWING_VIEWS_LIST,
     METHOD_DRAWING_VIEWS_ADD_AUXILIARY,
     METHOD_DRAWING_VIEWS_ADD_BREAK,
@@ -26,16 +34,21 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_VIEWS_ADD_CROP,
     METHOD_DRAWING_VIEWS_REMOVE_CROP,
     METHOD_DRAWING_VIEWS_ADD_SLICE,
+    METHOD_DRAWING_VIEWS_ADD_DRAFT,
     METHOD_DRAWING_VIEWS_ALIGN,
     METHOD_DRAWING_VIEWS_SET_DISPLAY,
     METHOD_DRAWING_VIEWS_CURVES,
     METHOD_DRAWING_SET_MODEL_REFERENCE,
     METHOD_DRAWING_DIMENSIONS_ADD_LINEAR,
     METHOD_DRAWING_DIMENSIONS_ADD_RADIAL,
+    METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR,
+    METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH,
     METHOD_DRAWING_DIMENSIONS_ADD_BASELINE,
     METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
     METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE,
     METHOD_DRAWING_DIMENSIONS_LIST,
+    METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
+    METHOD_DRAWING_DIMENSIONS_RETRIEVE,
     METHOD_DRAWING_DIMENSIONS_DELETE,
     METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE,
     METHOD_DRAWING_DIMENSIONS_SET_INSPECTION,
@@ -45,6 +58,13 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_STYLES_SET_STANDARD,
     METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
     METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CO_G,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS,
+    METHOD_DRAWING_ANNOTATIONS_ADD_BALLOON,
+    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE,
     METHOD_DRAWING_ANNOTATIONS_ADD_CUSTOM_TABLE,
     METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST,
     METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE,
@@ -60,6 +80,56 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_SKETCHES_ADD_HATCH,
     METHOD_DRAWING_SKETCHES_LIST,
 ];
+
+pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    match method {
+        METHOD_ASSEMBLY_PLACE => Some(dispatch_wire_place(ws, request)),
+        METHOD_ASSEMBLY_REPLACE => Some(dispatch_wire_replace(ws, request)),
+        _ => None,
+    }
+}
+
+fn dispatch_wire_place<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let asm_id = active_assembly_id(&ws.state)?;
+    let args: PlaceOccurrenceArgs = super::decode_wire_arguments(METHOD_ASSEMBLY_PLACE, request)?;
+    let comp = resolve_open_component_id(ws, asm_id, args.document, METHOD_ASSEMBLY_PLACE)
+        .map_err(|e| Error(e.to_string()))?;
+    let (reply, _) = ws
+        .state
+        .edit_assembly(asm_id, METHOD_ASSEMBLY_PLACE, |doc| {
+            let id =
+                doc.place_occurrence(args.name, comp.reference, args.transform.cells.to_vec())?;
+            AssemblyCommandSlice::encode_occurrence_result(doc, id)
+        })
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(reply.into_bytes())
+}
+
+fn dispatch_wire_replace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let asm_id = active_assembly_id(&ws.state)?;
+    let args: ReplaceOccurrenceArgs =
+        super::decode_wire_arguments(METHOD_ASSEMBLY_REPLACE, request)?;
+    let comp = resolve_open_component_id(ws, asm_id, args.document, METHOD_ASSEMBLY_REPLACE)
+        .map_err(|e| Error(e.to_string()))?;
+    let (reply, _) = ws
+        .state
+        .edit_assembly(asm_id, METHOD_ASSEMBLY_REPLACE, |doc| {
+            doc.replace_occurrence(args.id, comp.reference)?;
+            AssemblyCommandSlice::encode_occurrence_result(doc, args.id)
+        })
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(reply.into_bytes())
+}
 
 pub(super) fn try_dispatch(
     ws: &mut WorkspaceState,
@@ -87,24 +157,15 @@ fn is_drawing_read_only(method: &str) -> bool {
         method,
         METHOD_DRAWING_LIST_SHEETS
             | METHOD_DRAWING_TITLE_BLOCK_FIELDS
+            | METHOD_DRAWING_EXPORT_DXF
             | METHOD_DRAWING_VIEWS_LIST
             | METHOD_DRAWING_VIEWS_CURVES
             | METHOD_DRAWING_DIMENSIONS_LIST
+            | METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE
             | METHOD_DRAWING_ANNOTATIONS_LIST
             | METHOD_DRAWING_SKETCHES_LIST
             | METHOD_DRAWING_STYLES_LIST_STANDARDS
             | METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE
-    )
-}
-
-fn assembly_mutates_references(method: &str) -> bool {
-    matches!(
-        method,
-        METHOD_ASSEMBLY_PLACE
-            | METHOD_ASSEMBLY_PLACE_BY_DEFINITION
-            | METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH
-            | METHOD_ASSEMBLY_REPLACE
-            | METHOD_ASSEMBLY_REMOVE
     )
 }
 
@@ -118,7 +179,11 @@ fn is_assembly_read_only(method: &str) -> bool {
             | METHOD_ASSEMBLY_CONSTRAINTS_LIST
             | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
             | METHOD_ASSEMBLY_JOINTS_LIST
+            | METHOD_ASSEMBLY_DRIVE_PREVIEW
             | METHOD_ASSEMBLY_PATTERN_LIST
+            | METHOD_ASSEMBLY_DERIVE_STATUS
+            | METHOD_ASSEMBLY_FEATURES_LIST
+            | METHOD_ASSEMBLY_GET_END_OF_FEATURES
     )
 }
 
@@ -129,23 +194,32 @@ fn dispatch_assembly(
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
+    let sources = collect_assembly_revisions(ws);
     if is_assembly_read_only(method) {
-        return dispatch_assembly_query(ws, id, method, json);
+        return dispatch_assembly_query(ws, id, &sources, method, json);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
-            AssemblyCommandSlice::dispatch_wire(doc, method, json)
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, id.raw(), &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
-    if assembly_mutates_references(method) {
-        ws.relink_document_references(id);
-    }
     Ok(reply.into_bytes())
+}
+
+fn collect_assembly_revisions(ws: &WorkspaceState) -> BTreeMap<u64, String> {
+    ws.documents()
+        .iter()
+        .filter_map(|(doc_id, open)| {
+            open.as_assembly()
+                .map(|s| (doc_id.raw(), format!("rev-{}", s.document().generation())))
+        })
+        .collect()
 }
 
 fn dispatch_assembly_query(
     ws: &WorkspaceState,
     id: DocumentId,
+    sources: &BTreeMap<u64, String>,
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -154,7 +228,7 @@ fn dispatch_assembly_query(
         .and_then(OpenDocument::as_assembly)
         .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
         .document();
-    AssemblyCommandSlice::dispatch_query(doc, method, json)
+    AssemblyCommandSlice::dispatch_query_with_sources(doc, id.raw(), sources, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }
@@ -167,22 +241,37 @@ fn dispatch_drawing(
     let id = active_drawing_id(ws)?;
     let json = request_str(request)?;
     let source_part = resolve_drawing_source_part(ws, id)?;
+    let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
-        return dispatch_drawing_query(ws, id, source_part.as_deref(), method, json);
+        return dispatch_drawing_query(
+            ws,
+            id,
+            source_part.as_deref(),
+            &source_params,
+            method,
+            json,
+        );
     }
-    edit_drawing_wire(ws, id, source_part.as_deref(), method, json)
+    edit_drawing_wire(ws, id, source_part.as_deref(), &source_params, method, json)
 }
 
 fn edit_drawing_wire(
     ws: &mut WorkspaceState,
     id: DocumentId,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
     let (reply, _) = ws
         .edit_drawing(id, method, |doc| {
-            DrawingCommandSlice::dispatch_wire(doc, source_part, method, json)
+            DrawingCommandSlice::dispatch_wire_with_params(
+                doc,
+                source_part,
+                source_params,
+                method,
+                json,
+            )
         })
         .map_err(|e| Error(e.to_string()))?;
     if method == METHOD_DRAWING_SET_MODEL_REFERENCE {
@@ -195,6 +284,7 @@ fn dispatch_drawing_query(
     ws: &WorkspaceState,
     id: DocumentId,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -203,9 +293,58 @@ fn dispatch_drawing_query(
         .and_then(OpenDocument::as_drawing)
         .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
         .document();
-    DrawingCommandSlice::dispatch_query(doc, source_part, method, json)
+    DrawingCommandSlice::dispatch_query_with_params(doc, source_part, source_params, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
+}
+
+fn resolve_drawing_source_params(
+    ws: &WorkspaceState,
+    drawing_id: DocumentId,
+) -> Vec<(String, oblikovati_foundation::Quantity)> {
+    let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
+        return Vec::new();
+    };
+    ws.document(src)
+        .and_then(OpenDocument::parameters)
+        .map(scaled_source_params)
+        .unwrap_or_default()
+}
+
+/// Positive numeric source parameters, with `Length` values converted by the source sheet's
+/// `working_scale()` (centimetres per working unit) for drawing-view evaluation.
+pub(super) fn scaled_source_params(
+    params: &ParameterSheet,
+) -> Vec<(String, oblikovati_foundation::Quantity)> {
+    let scale = params.units().working_scale();
+    params
+        .ids()
+        .iter()
+        .filter_map(|id| params.get(*id))
+        .filter_map(|rec| {
+            let quantity = scaled_positive_quantity(rec.last_good_value.as_ref(), scale)?;
+            Some((rec.name.clone(), quantity))
+        })
+        .collect()
+}
+
+/// Positive finite numeric parameter value with `Length` converted by the source document's
+/// `working_scale()` so drawing views see centimetre-based kernel lengths.
+fn scaled_positive_quantity(
+    value: Option<&ParameterValue>,
+    scale: f64,
+) -> Option<oblikovati_foundation::Quantity> {
+    let Some(ParameterValue::Numeric(q)) = value else {
+        return None;
+    };
+    if !q.value.is_finite() || q.value <= 0.0 {
+        return None;
+    }
+    let mut scaled = *q;
+    if scaled.dimension == oblikovati_foundation::Dimension::Length {
+        scaled.value *= scale;
+    }
+    Some(scaled)
 }
 
 fn resolve_drawing_source_part(

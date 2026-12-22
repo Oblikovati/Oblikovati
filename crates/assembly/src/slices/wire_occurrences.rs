@@ -275,14 +275,17 @@ fn render_bom_csv(rows: &[BOMRowInfo], extra_cols: &[String]) -> String {
     out
 }
 
-fn resolve_source_ids(
+pub(super) fn resolve_source_ids(
     doc: &AssemblyDocument,
     raw: Option<&[u64]>,
     method: &str,
 ) -> Result<Vec<u64>, DomainError> {
     let ids = raw.unwrap_or_default();
     if ids.is_empty() {
-        return Err(wire_err(method, "at least one source occurrence id"));
+        return Err(wire_err(
+            method,
+            format!("at least one source occurrence id, got {} ids", ids.len()),
+        ));
     }
     for &id in ids {
         let _ = doc.find_occurrence(id)?;
@@ -347,11 +350,14 @@ pub(super) fn matrix_cells_or_identity(m: &Matrix) -> Vec<f64> {
 
 pub(super) fn normalize_vec3(arr: [f64; 3], label: &str) -> Result<[f64; 3], DomainError> {
     if arr.iter().any(|c| !c.is_finite()) {
-        return Err(wire_err(label, "finite 3D vector"));
+        return Err(wire_err(label, format!("finite 3D vector, got {arr:?}")));
     }
     let len = (arr[0] * arr[0] + arr[1] * arr[1] + arr[2] * arr[2]).sqrt();
     if len <= crate::tolerances::ZERO_NORM_TOL {
-        return Err(wire_err(label, "non-zero direction vector"));
+        return Err(wire_err(
+            label,
+            format!("non-zero direction vector, got {arr:?} (norm {len})"),
+        ));
     }
     Ok([arr[0] / len, arr[1] / len, arr[2] / len])
 }
@@ -366,7 +372,7 @@ pub(super) fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
     out
 }
 
-fn reflection_mat4(origin: [f64; 3], n: [f64; 3]) -> [f64; 16] {
+pub(super) fn reflection_mat4(origin: [f64; 3], n: [f64; 3]) -> [f64; 16] {
     let d = origin[0] * n[0] + origin[1] * n[1] + origin[2] * n[2];
     let mut m = [0.0; 16];
     for r in 0..3 {

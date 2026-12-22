@@ -5,10 +5,18 @@
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
+mod export;
+#[cfg(test)]
+mod export_tests;
 mod face_wire;
+mod mass;
+mod surface_pick;
+#[cfg(test)]
+mod surface_pick_tests;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
+pub(crate) use face_wire::to_wire_edge_geometry;
 
 use crate::{
     document::PartDocument,

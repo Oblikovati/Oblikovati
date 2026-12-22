@@ -41,6 +41,7 @@ mod constraint;
 mod construction;
 mod owned_relation;
 mod part_helpers;
+mod part_helpers_dim;
 mod wire_shapes;
 mod wire_shapes_helpers;
 pub use owned_relation::SketchOwnedRelation;

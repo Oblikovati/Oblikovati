@@ -12,6 +12,7 @@ mod raw_package;
 mod reader;
 mod saved_camera;
 mod stream_file;
+mod user_config;
 mod yaml_graph;
 mod yaml_write_guard;
 
@@ -19,6 +20,8 @@ mod yaml_write_guard;
 mod raw_package_tests;
 #[cfg(test)]
 mod saved_camera_tests;
+#[cfg(test)]
+mod user_config_tests;
 
 pub use atomic::{
     AtomicFiles, AtomicWriteError, NativeAtomicFiles, NativeStagedFile, StagedFile, create_file,
@@ -44,5 +47,6 @@ pub use saved_camera::{
     SavedDocumentCamera, decode_saved_camera_section, write_saved_camera_section,
 };
 pub use stream_file::{read_stream_file, write_stream_file};
+pub use user_config::user_config_directory;
 pub use yaml_graph::parse_package_root;
 pub use yaml_write_guard::{reject_ambiguous_merge_keys, reject_ambiguous_merge_value};

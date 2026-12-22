@@ -130,7 +130,7 @@ fn hidden_bodies_remain_in_analytic_queries_and_visibility_is_not_transactional(
     let document = open_prism(&mut owner, false);
     let request = MassPropertiesArgs {
         density_g_cm3: 1.,
-        accuracy: String::new(),
+        ..Default::default()
     };
     let before = Client::new(owner.document_host())
         .analysis()

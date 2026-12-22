@@ -119,7 +119,13 @@ impl_desktop_owner! {
                         self.command_window.append_info(line);
                     }
                 }
-                "tool.cancel" => self.command_window.request_focus(),
+                "tool.cancel" => {
+                    if self.create_features.assembly_free_move.active {
+                        self.end_assembly_free_move();
+                    } else if self.create_features.spatial_sketch.active.is_none() {
+                        self.command_window.request_focus();
+                    }
+                }
                 other => {
                     let word = self.keymap.canonical_word(other);
                     self.command_window.append_echo(&word);
@@ -169,8 +175,8 @@ impl_desktop_owner! {
         if !ch.is_ascii_alphanumeric() {
             return (false, None);
         }
-        // Do not steal keystrokes while a sketch placement tool's own HUD owns typing.
-        if self.sketch_tool.is_some() {
+        // Do not steal keystrokes while a 2D or 3D sketch owns typing/shortcuts.
+        if self.sketch_tool.is_some() || self.create_features.spatial_sketch.active.is_some() {
             return (false, None);
         }
         let ctx = self.active_keymap_context();
@@ -228,7 +234,9 @@ impl_desktop_owner! {
                     let _ = self.retire_sketch_tool();
                     self.command_window.append_info("Active tool cancelled.");
                 }
-                self.command_window.request_focus();
+                if self.create_features.spatial_sketch.active.is_none() {
+                    self.command_window.request_focus();
+                }
                 Ok(None)
             }
             GuiCommandBarAction::SelectOption(opt) => self.submit_command_line_input(opt),

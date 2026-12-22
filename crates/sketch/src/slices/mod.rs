@@ -3,6 +3,9 @@
 
 mod constraint_meta;
 mod constraint_slice;
+mod sketch3d_meta;
+mod sketch3d_slice;
+mod sketch3d_wire;
 mod tool_eval;
 mod tool_eval_ops;
 mod tool_meta;
@@ -10,10 +13,12 @@ mod tool_meta_ext;
 mod tool_panel;
 mod tool_session;
 mod tool_slice;
+mod wire;
 
 pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput, SketchToolRecipe};
 pub use tool_slice::SketchToolSlice;
+pub use wire::SketchWireSession;
 
 use oblikovati_command_core::{
     BindingError, CommandCatalog, CommandError, CommandRepl, CommandSlice, KeyboardRouter,
@@ -191,6 +196,34 @@ impl SketchToolSlice {
     pub fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
         register_sketch_bindings(router)
     }
+
+    /// Start an interactive 3D Sketch tool by canonical command ID or alias, if matched.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// assert!(SketchToolSlice::start_sketch3d_tool("LINE3D", ToolLaunchMode::Create).is_some());
+    /// ```
+    pub fn start_sketch3d_tool(
+        command_id: &str,
+        mode: ToolLaunchMode,
+    ) -> Option<Box<dyn oblikovati_command_core::InteractiveTool>> {
+        let trimmed = command_id.trim();
+        for &kind in sketch3d_slice::Sketch3DCommandKind::ALL {
+            let meta = sketch3d_meta::SKETCH3D_META[kind as usize];
+            let matched = meta.id.eq_ignore_ascii_case(trimmed)
+                || meta.alias.eq_ignore_ascii_case(trimmed)
+                || meta
+                    .keywords
+                    .iter()
+                    .any(|k| k.eq_ignore_ascii_case(trimmed));
+            if matched {
+                return Some(sketch3d_slice::Sketch3DCommandSlice::new_tool(kind, mode));
+            }
+        }
+        None
+    }
 }
 
 /// Register all 45 sketch tool slices and 13 constraint slices into a single [`CommandCatalog`].
@@ -206,6 +239,7 @@ pub fn register_sketch_slices(catalog: &mut CommandCatalog) -> Result<(), Comman
     for &kind in SketchConstraintKind::ALL {
         catalog.register_slice(&SketchConstraintSlice::new(kind))?;
     }
+    sketch3d_slice::Sketch3DCommandSlice::register_slices(catalog)?;
     Ok(())
 }
 
@@ -230,6 +264,7 @@ pub fn register_sketch_tool_factories(repl: &mut CommandRepl) {
             constraint_slice::create_constraint_tool(kind, ToolLaunchMode::Create)
         });
     }
+    sketch3d_slice::Sketch3DCommandSlice::register_tool_factories(repl);
 }
 
 /// Register all sketch tool and constraint bindable keyboard operations into [`KeyboardRouter`].
@@ -247,6 +282,7 @@ pub fn register_sketch_bindings(router: &mut KeyboardRouter) -> Result<(), Bindi
     for &kind in SketchConstraintKind::ALL {
         router.register_slice(&SketchConstraintSlice::new(kind))?;
     }
+    sketch3d_slice::Sketch3DCommandSlice::register_bindings(router)?;
     Ok(())
 }
 

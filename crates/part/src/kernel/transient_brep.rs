@@ -2,7 +2,7 @@
 //! Session-scoped transient B-Rep handle registry backed by Martensite (#4217).
 use crate::kernel::{
     NamedSolid,
-    body_queries::{collect_unique_shapes, count_unique_shapes, hex_key, require_finite_point},
+    body_queries::{count_unique_shapes, require_finite_point},
     checked_shape,
 };
 use crate::{
@@ -28,15 +28,21 @@ use std::collections::BTreeMap;
 mod bspline_shell;
 mod definition;
 mod definition_validate;
+mod face_split;
 mod identical;
 mod nurbs;
 #[cfg(test)]
 mod nurbs_tests;
 mod ops;
+mod stitch_split;
+#[cfg(test)]
+mod stitch_split_tests;
 mod surfacing;
 
 pub(crate) use definition::build_model_definition_shape;
+pub(crate) use face_split::{FaceSplitSpec, UvSplitCurve};
 pub(crate) use nurbs::certify_shape;
+pub(crate) use stitch_split::BrepOperand;
 pub use surfacing::SurfacingBodyMetrics;
 
 #[derive(Clone)]
@@ -101,23 +107,8 @@ impl TransientBrepRegistry {
         history: &DocumentEditHistory,
         document: DocumentGuid,
     ) -> Result<BrepHandleResult, String> {
-        let source = solid.native_shape(history, document)?;
-        let src_faces = collect_unique_shapes(source, ShapeEnum::Face, ShapeEnum::Shape)?;
-        let mut face_keys: Vec<String> =
-            (0..src_faces.len()).map(|i| format!("face:{i}")).collect();
-        if let Ok(named_keys) = solid.face_reference_keys(history, document) {
-            for key in named_keys {
-                if let Ok(native_face) = solid.native_face(history, document, &key)
-                    && let Some(pos) = src_faces.iter().position(|f| f.is_same(native_face))
-                {
-                    face_keys[pos] = hex_key(&key);
-                }
-            }
-        }
-        let mut copier =
-            checked_shape::copy_shape(source, "brep.copy").map_err(|cause| cause.to_string())?;
-        let copied = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        self.adopt_with_keys(copied, face_keys)
+        let operand = BrepOperand::from_named_solid(solid, history, document)?;
+        self.adopt_with_keys(operand.shape, operand.face_keys)
     }
 
     /// Apply a 4x4 row-major rigid/uniform-scale transform to a transient body in place.

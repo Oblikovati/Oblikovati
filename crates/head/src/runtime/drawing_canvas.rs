@@ -11,7 +11,10 @@ use oblikovati_api::types::{
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::FeatureId;
-use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
+use oblikovati_gui::{
+    DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingDimensionAction,
+    GuiDrawingSheetAction, GuiShellAction,
+};
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use std::time::{Duration, Instant};
 
@@ -46,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_drawing_panel(DrawingPanelKind::BaseView, ToolLaunchMode::Create);
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_drawing_panel_spec(kind, mode);
         self.shell.open_property_panel(spec);
         self.drawing_canvas.activate(kind);
@@ -61,14 +65,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Ok(spec) = self
             .workspace
             .start_command_in_repl(kind.command_id(), mode)
+            && !spec.sections.is_empty()
         {
             return spec;
         }
-        let title = match mode {
-            ToolLaunchMode::Create => kind.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", kind.title()),
-        };
-        PropertyPanelSpec::new(kind.command_id(), title)
+        kind.default_panel_spec(mode)
     }
 
     /// Replace the active sheet's view hitboxes for drawing canvas selection and double-click edit.
@@ -125,7 +126,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.popup_open || active_drawing_document(&self.workspace).is_err() {
+        if self.frame.popup_open || active_drawing_document(&self.workspace).is_err() {
             return false;
         }
         let double_click = self.record_drawing_click(position);
@@ -136,12 +137,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {
         let now = Instant::now();
-        let double = self.last_drawing_click.is_some_and(|(prev, ts)| {
+        let double = self.frame.last_drawing_click.is_some_and(|(prev, ts)| {
             now.saturating_duration_since(ts) <= DOUBLE_CLICK_WINDOW
                 && (prev[0] - position[0]).abs() <= DOUBLE_CLICK_RADIUS_PX
                 && (prev[1] - position[1]).abs() <= DOUBLE_CLICK_RADIUS_PX
         });
-        self.last_drawing_click = (!double).then_some((position, now));
+        self.frame.last_drawing_click = (!double).then_some((position, now));
         double
     }
 
@@ -333,4 +334,42 @@ fn build_drawing_accessibility_pair(
     prompt.set_value(kind.canvas_prompt());
     prompt.set_bounds(accesskit::Rect::new(8.0, 40.0, 312.0, 64.0));
     (dialog, prompt)
+}
+
+/// Map a GUI shell action that *creates* a drawing entity to the declarative panel that
+/// authors it. Navigation, edit, and delete actions return `None` so they keep their
+/// direct-dispatch behaviour instead of opening a Create-mode panel (#4301).
+pub(crate) fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
+    match action {
+        GuiShellAction::DrawingSheet(sheet) => sheet_create_panel_kind(sheet),
+        GuiShellAction::DrawingDimension(dim) => annotation_create_panel_kind(dim),
+        _ => view_create_panel_kind(action),
+    }
+}
+
+fn view_create_panel_kind(action: &GuiShellAction) -> Option<DrawingPanelKind> {
+    match action {
+        GuiShellAction::CreateDrawingBaseView(_) => Some(DrawingPanelKind::BaseView),
+        GuiShellAction::CreateDrawingProjectedViews(_) => Some(DrawingPanelKind::ProjectedView),
+        GuiShellAction::CreateDrawingAuxiliaryView(_) => Some(DrawingPanelKind::AuxiliaryView),
+        GuiShellAction::CreateDrawingDetailView(_) => Some(DrawingPanelKind::DetailView),
+        GuiShellAction::DrawingSection(_) => Some(DrawingPanelKind::SectionView),
+        GuiShellAction::DrawingBreak(_) => Some(DrawingPanelKind::BreakView),
+        GuiShellAction::DrawingBreakOut(_) => Some(DrawingPanelKind::BreakOutView),
+        GuiShellAction::DrawingSlice(_) => Some(DrawingPanelKind::SliceView),
+        GuiShellAction::DrawingOverlay(_) => Some(DrawingPanelKind::OverlayView),
+        _ => None,
+    }
+}
+
+fn sheet_create_panel_kind(action: &GuiDrawingSheetAction) -> Option<DrawingPanelKind> {
+    matches!(action, GuiDrawingSheetAction::NewSheet { .. }).then_some(DrawingPanelKind::Sheet)
+}
+
+fn annotation_create_panel_kind(action: &GuiDrawingDimensionAction) -> Option<DrawingPanelKind> {
+    match action {
+        GuiDrawingDimensionAction::Create { .. } => Some(DrawingPanelKind::Dimension),
+        GuiDrawingDimensionAction::CreateGeneralTable { .. } => Some(DrawingPanelKind::Table),
+        _ => None,
+    }
 }

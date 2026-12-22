@@ -23,6 +23,9 @@ pub const DISPLAY_WIRE_METHODS: &[&str] = &[
     METHOD_VIEWPORT_SCROLL,
     METHOD_VIEWPORT_SET_NORMAL_DEBUG,
     METHOD_VIEWPORT_SET_MESH_COLORS,
+    // `DesktopRuntime` answers the picks itself, because only it has the camera and the clicks.
+    METHOD_INTERACTION_BEGIN_PICK,
+    METHOD_INTERACTION_CANCEL_PICK,
 ];
 
 /// Display callbacks supplied by [`super::DesktopRuntime`] or a native viewport window.

@@ -12,10 +12,13 @@ pub mod decal;
 pub mod derive;
 pub mod emboss;
 pub mod evaluation_failure;
+pub mod export;
 pub mod fit_mesh_face;
 pub mod freeform;
 pub mod import;
 pub mod loft;
+pub mod mass_system;
+mod mass_wire;
 pub mod non_parametric_base;
 pub mod prism;
 pub mod prism_types;
@@ -50,6 +53,7 @@ pub use evaluation_failure::{
     EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
 };
 pub use loft::check_loft_guide_closure;
+pub use mass_wire::MassRollup;
 pub use oblikovati_sketch::{PlanarSplineDefinition, PlanarSplineSample};
 pub(crate) use prism::PreservedDerivedBody;
 pub use prism::named::CutEdgeCurve2D;
@@ -59,9 +63,9 @@ pub use prism::{
     CertifiedPrismEvidence, CertifiedPrismSnapshot, DisplayTriangle, DrawingBaseProjection,
     DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind, DrawingProjectionFrame,
     FaceProbe, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
-    NamedPrismSnapshot, NamedSolid, NamedVertexHit, PartEvalCounts, PartKernelEvaluator,
-    PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe, PrismFaceRole,
-    PrismFaceTopology, PrismHistoryRelation, PrismHistorySource, PrismMeshOptions,
+    NamedPrismSnapshot, NamedSolid, NamedSurfaceHit, NamedVertexHit, PartEvalCounts,
+    PartKernelEvaluator, PlanarProfileLoop, PrismAchievedTolerance, PrismFaceMesh, PrismFaceProbe,
+    PrismFaceRole, PrismFaceTopology, PrismHistoryRelation, PrismHistorySource, PrismMeshOptions,
     PrismPresentation, PrismPresentationSource, PrismProbeDefinition, PrismProbeLoop,
     PrismProbeReport, PrismProbeSnapshot, PrismResolution, PrismResolutionPolicy,
     PrismSubentityHistory, PrismSubentityProvenance, PrismSubentityRole, PrismSurfaceKind,

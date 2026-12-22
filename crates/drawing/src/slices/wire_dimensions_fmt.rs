@@ -12,22 +12,40 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::DomainError;
 
+pub(super) fn wire_kind_str(dim: &DrawingDimensionDefinition) -> &str {
+    dim.wire_type
+        .as_deref()
+        .unwrap_or_else(|| dim_kind_str(dim.kind))
+}
+
 pub(super) fn to_dim_info(
     doc: &DrawingDocument,
     dim: &DrawingDimensionDefinition,
 ) -> DrawingDimensionInfo {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
+    let kind_str = wire_kind_str(dim);
     let mut info = DrawingDimensionInfo {
         name: dim.name.clone(),
-        type_: dim_kind_str(dim.kind).into(),
+        type_: kind_str.into(),
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
-        text: dim.format(&style).primary_text,
-        curve_count: 3,
+        value_deg: dim.value_deg,
+        text: dim.format_wire_text(kind_str, &style),
+        curve_count: dim_curve_count(kind_str),
+        retrieved: dim.retrieved_from.is_some(),
+        retrieved_from: dim.retrieved_from.clone().unwrap_or_default(),
         ..DrawingDimensionInfo::default()
     };
     populate_dim_style_fields(&mut info, dim);
     info
+}
+
+fn dim_curve_count(kind_str: &str) -> i64 {
+    match kind_str {
+        "radius" | "diameter" => 2,
+        "ordinate" => 1,
+        _ => 3,
+    }
 }
 
 fn populate_dim_style_fields(info: &mut DrawingDimensionInfo, dim: &DrawingDimensionDefinition) {
@@ -36,6 +54,7 @@ fn populate_dim_style_fields(info: &mut DrawingDimensionInfo, dim: &DrawingDimen
     info.suffix = suffix.into();
     info.override_text = dim.displayed_value_override.clone();
     info.hide_value = dim.hide_dimension_value;
+    info.dual_unit = dim.dual_unit;
     info.tolerance = tolerance_dto(dim);
     info.inspection = inspection_dto(dim);
 }

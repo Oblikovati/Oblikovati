@@ -392,16 +392,17 @@ impl DrawingSheetInteraction {
                     can_break,
                 ),
             ] {
-                if ui.menu_item_config(label).enabled(enabled).build()
+                if crate::accessibility::menu_item_enabled(ui, label, enabled)
                     && let Some(name) = target.as_deref()
                 {
                     projected_view.start_alignment(state, name, mode, actions);
                 }
             }
         }
-        ui.menu_item("Rotate");
-        ui.menu_item("Show View Label");
-        if ui.menu_item("Edit View Label")
+        crate::accessibility::record_list_item(ui, "Alignment", true);
+        crate::accessibility::menu_item(ui, "Rotate");
+        crate::accessibility::menu_item(ui, "Show View Label");
+        if crate::accessibility::menu_item(ui, "Edit View Label")
             && let Some(name) = target.as_deref()
         {
             base_view.open_edit(state, name);
@@ -419,12 +420,12 @@ impl DrawingSheetInteraction {
             return;
         };
         let target = self.context_fence.clone();
-        if ui.menu_item("Edit Detail Properties")
+        if crate::accessibility::menu_item(ui, "Edit Detail Properties")
             && let Some(name) = target.as_deref()
         {
             detail_view.open_edit_properties(state, name);
         }
-        if ui.menu_item("Edit View")
+        if crate::accessibility::menu_item(ui, "Edit View")
             && let Some(name) = target.as_deref()
         {
             base_view.open_edit(state, name);
@@ -483,7 +484,7 @@ fn draw_marking_ring(ui: &Ui, mut on_click: impl FnMut(&str)) {
         } else if index > 0 {
             ui.same_line();
         }
-        if crate::widget_abi::button(ui, label, [110., 0.]) {
+        if crate::accessibility::button(ui, label, [110., 0.], true) {
             on_click(label);
         }
     }

@@ -280,6 +280,39 @@ impl DrawingDimensionDefinition {
     /// assert!(!dim.format(&DrawingDimensionStyle::default()).primary_text.is_empty());
     /// ```
     pub fn format(&self, style: &DrawingDimensionStyle) -> FormattedDrawingDimension {
+        let mut out = self.format_body(None, style);
+        if !self.hide_dimension_value {
+            out.primary_text = self.apply_text_template(out.primary_text);
+        }
+        out
+    }
+
+    /// Format a single-line wire representation of the dimension text.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle};
+    /// let dim = DrawingDimensionDefinition::new("D1", "V1", DrawingDimensionKind::LinearHorizontal, [0.0; 2], [10.0, 0.0], [5.0, 0.0], 10.0);
+    /// assert_eq!(dim.format_wire_text("horizontal", &DrawingDimensionStyle::default()), "10.00");
+    /// ```
+    pub fn format_wire_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
+        if self.hide_dimension_value {
+            return self
+                .format_hidden(self.effective_inspection_shape())
+                .primary_text;
+        }
+        let mut core = self.wire_core_text(type_str, style);
+        if self.dual_unit && type_str != "angular" {
+            core.push_str(&format!(" [{:.3} in]", self.model_value_mm / 25.4));
+        }
+        self.apply_text_template(core)
+    }
+
+    fn format_body(
+        &self,
+        type_str: Option<&str>,
+        style: &DrawingDimensionStyle,
+    ) -> FormattedDrawingDimension {
         let inspection_shape = self.effective_inspection_shape();
         if self.hide_dimension_value {
             return self.format_hidden(inspection_shape);
@@ -287,16 +320,50 @@ impl DrawingDimensionDefinition {
         let prec = self.effective_precision(style);
         let nominal_val = self.model_value_in_style_units(style);
         let ctx = super::dimension_tolerance::ToleranceFormatCtx {
-            nominal: self.format_nominal(style, nominal_val, prec),
+            nominal: self.format_nominal(style, nominal_val, prec, type_str),
+            symbol: self.dimension_symbol(type_str),
             nominal_val,
             prec,
             tol_prec: self.tolerance_precision.min(8) as usize,
             style,
             inspection_shape,
         };
-        let mut out = self.apply_tolerance(ctx);
-        out.primary_text = self.apply_text_template(out.primary_text);
-        out
+        self.apply_tolerance(ctx)
+    }
+
+    fn wire_core_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
+        if type_str == "angular" {
+            return self
+                .effective_override()
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("{:.2}°", self.value_deg));
+        }
+        let formatted = self.format_body(Some(type_str), style);
+        if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
+            && let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower)
+        {
+            return format!("{}{up} / {lo}", formatted.primary_text);
+        }
+        formatted.primary_text
+    }
+
+    fn is_diameter(&self, type_str: Option<&str>) -> bool {
+        type_str == Some("diameter") || self.wire_type.as_deref() == Some("diameter")
+    }
+
+    fn dimension_symbol(&self, type_str: Option<&str>) -> &'static str {
+        if self.is_diameter(type_str) {
+            "Ø"
+        } else if self.kind == DrawingDimensionKind::Radius || type_str == Some("radius") {
+            "R"
+        } else {
+            ""
+        }
+    }
+
+    pub(super) fn effective_override(&self) -> Option<&str> {
+        let text = self.displayed_value_override.trim();
+        (self.override_displayed_value && !text.is_empty()).then_some(text)
     }
 
     fn effective_inspection_shape(&self) -> DrawingInspectionShape {
@@ -308,18 +375,21 @@ impl DrawingDimensionDefinition {
     }
 
     fn apply_text_template(&self, primary_text: String) -> String {
-        if self.text_template == "<<>>" || self.text_template.is_empty() {
-            return primary_text;
-        }
-        self.text_template.replace("<<>>", &primary_text)
+        let body = if self.text_template == "<<>>" || self.text_template.is_empty() {
+            primary_text
+        } else {
+            self.text_template.replace("<<>>", &primary_text)
+        };
+        format!("{}{body}{}", self.prefix, self.suffix)
     }
 
     fn format_hidden(&self, inspection_shape: DrawingInspectionShape) -> FormattedDrawingDimension {
         let trimmed = self.text_template.replace("<<>>", "");
-        let text = if trimmed.trim().is_empty() {
+        let combined = format!("{}{trimmed}{}", self.prefix, self.suffix);
+        let text = if combined.trim().is_empty() {
             "<TEXT>".to_string()
         } else {
-            trimmed
+            combined
         };
         super::dimension_tolerance::plain_formatted(text, false, inspection_shape)
     }
@@ -329,24 +399,15 @@ impl DrawingDimensionDefinition {
         style: &DrawingDimensionStyle,
         nominal_val: f64,
         prec: usize,
+        type_str: Option<&str>,
     ) -> String {
-        let suffix = if style.unit_string {
-            format!(" {}", style.linear_unit.suffix())
-        } else {
-            String::new()
-        };
-        let radius_prefix = if self.kind == DrawingDimensionKind::Radius {
-            "R"
-        } else {
-            ""
-        };
-        let base_num =
-            if self.override_displayed_value && !self.displayed_value_override.trim().is_empty() {
-                self.displayed_value_override.trim().to_string()
-            } else {
-                format!("{nominal_val:.prec$}")
-            };
-        format!("{radius_prefix}{}{base_num}{suffix}", style.prefix)
+        let suffix = style.unit_string_suffix();
+        let symbol = self.dimension_symbol(type_str);
+        let base_num = self
+            .effective_override()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("{nominal_val:.prec$}"));
+        format!("{symbol}{}{base_num}{suffix}", style.prefix)
     }
 }
 

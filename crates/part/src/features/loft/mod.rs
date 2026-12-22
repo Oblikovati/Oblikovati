@@ -17,7 +17,7 @@ use crate::{
             panel_map, sel_val,
         },
         wire_helpers::{
-            json_bool, json_name, json_u64, scalar, scalar_f64_at, scalar_int, wire_err,
+            json_bool, json_name, json_u64, parse_leading_f64, scalar, scalar_int, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -59,17 +59,17 @@ const SECTION_FIELDS: &[FieldBlueprint] = &[
 ];
 
 const CONDITION_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Quantity {
-        id: "placed_position",
-        label: "Placed Section Position",
-        dimension: Dimension::Unitless,
-        default_expr: "0.5",
-    },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
         id: "takeoff_weight",
         label: "Takeoff Weight",
         dimension: Dimension::Unitless,
         default_expr: "1.0",
+    },
+    FieldBlueprint::PositiveQuantity {
+        id: "placed_position",
+        label: "Placed Section Position",
+        dimension: Dimension::Unitless,
+        default_expr: "0.5",
     },
     FieldBlueprint::Choice {
         id: "output",
@@ -192,7 +192,10 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
         return vec![scalar(0, "Takeoff Weight", "", takeoff.weight)];
     }
     if let Some(placed) = r.placed {
-        return vec![scalar(0, "Placed Scale", "", placed.area_scale)];
+        return vec![
+            scalar(0, "Placed Scale", "", placed.area_scale),
+            scalar(1, "Placed Position", "", placed.position),
+        ];
     }
     vec![scalar_int(
         0,
@@ -211,13 +214,15 @@ fn apply_edit(
         return Err(wire_err("edit loft", "SketchLoft definition"));
     };
     let mut recipe = d.recipe().clone();
-    let mut mutated = apply_loft_args(&mut recipe, req.args.0.as_ref())?;
-    mutated |= apply_loft_scalars(&mut recipe, req)?;
-    if !mutated {
-        return Err(wire_err("edit loft", "loft args or compatible scalar edit"));
+    let args = req.args.0.as_ref();
+    let has_panel = args.is_some_and(|v| json_bool(v, "panelEdit").unwrap_or(false));
+    let mutated = apply_loft_args(&mut recipe, args)?
+        | apply_loft_scalars(&mut recipe, req, args, has_panel)?;
+    if !mutated && !has_panel {
+        let got = format!("edit loft scalars={:?} args={args:?}", req.scalars);
+        return Err(wire_err(got, "loft args or compatible scalar edit"));
     }
-    let updated =
-        SketchLoftDefinition::from_recipe(recipe).map_err(|e| wire_err("edit loft", e))?;
+    let updated = SketchLoftDefinition::from_recipe(recipe).map_err(loft_err)?;
     Ok(PartFeatureDefinition::SketchLoft(Box::new(updated)))
 }
 
@@ -241,7 +246,13 @@ fn apply_loft_args(
 }
 
 fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {
-    let Some(surface) = json_bool(v, "surface") else {
+    let surface =
+        json_bool(v, "surface").or_else(|| match v.get("output").and_then(Value::as_str) {
+            Some("Surface") => Some(true),
+            Some("Solid") => Some(false),
+            _ => None,
+        });
+    let Some(surface) = surface else {
         return false;
     };
     recipe.output = loft_output(surface);
@@ -254,16 +265,103 @@ fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {
 fn apply_loft_scalars(
     recipe: &mut SketchLoftRecipe,
     req: &EditFeatureArgs,
+    args: Option<&Value>,
+    has_panel: bool,
 ) -> Result<bool, DomainError> {
-    let Some(weight) = scalar_f64_at(req, 0) else {
+    let s0 = strict_loft_scalar(req, 0, "scalar 0")?;
+    let s1 = strict_loft_scalar(req, 1, "scalar 1")?;
+    let takeoff_dirty = args.is_some_and(|v| json_bool(v, "takeoffDirty").unwrap_or(false));
+    let placed_dirty = args.is_some_and(|v| json_bool(v, "placedDirty").unwrap_or(false));
+    if recipe.center_line.is_some() {
+        return apply_centerline_scalars(recipe, s0, s1, takeoff_dirty, placed_dirty, has_panel);
+    }
+    if placed_dirty {
+        return Err(wire_err(
+            "edit loft placed_position without center line",
+            "centerline loft",
+        ));
+    }
+    apply_non_centerline_takeoff(recipe, s0, takeoff_dirty, has_panel)
+}
+
+fn apply_non_centerline_takeoff(
+    recipe: &mut SketchLoftRecipe,
+    weight: Option<f64>,
+    takeoff_dirty: bool,
+    has_panel: bool,
+) -> Result<bool, DomainError> {
+    if takeoff_dirty && recipe.output != SketchLoftOutput::Surface {
+        return Err(wire_err(
+            "edit loft takeoff_weight on Solid loft",
+            "Surface output required for takeoff weight",
+        ));
+    }
+    let Some(weight) = weight else {
         return Ok(false);
     };
-    if recipe.center_line.is_some() {
-        let pos = scalar_f64_at(req, 1).unwrap_or(0.5);
-        recipe.placed = Some(SketchLoftPlacedSection::new(pos, weight).map_err(loft_err)?);
-        return Ok(true);
+    let skip_panel =
+        !takeoff_dirty && (recipe.output != SketchLoftOutput::Surface || recipe.takeoff.is_none());
+    if has_panel && skip_panel {
+        return Ok(false);
     }
     apply_surface_takeoff(recipe, weight)
+}
+
+fn apply_centerline_scalars(
+    recipe: &mut SketchLoftRecipe,
+    s0: Option<f64>,
+    s1: Option<f64>,
+    takeoff_dirty: bool,
+    placed_dirty: bool,
+    has_panel: bool,
+) -> Result<bool, DomainError> {
+    if takeoff_dirty {
+        return Err(wire_err(
+            "edit loft takeoff_weight on centerline loft",
+            "surface loft without center line",
+        ));
+    }
+    if has_panel && recipe.placed.is_none() && !placed_dirty {
+        return Ok(false);
+    }
+    let Some((pos, scale)) = centerline_placed_pair(recipe.placed, s0, s1, has_panel) else {
+        return Ok(false);
+    };
+    recipe.placed = Some(SketchLoftPlacedSection::new(pos, scale).map_err(loft_err)?);
+    Ok(true)
+}
+
+fn centerline_placed_pair(
+    cur: Option<SketchLoftPlacedSection>,
+    s0: Option<f64>,
+    s1: Option<f64>,
+    has_panel: bool,
+) -> Option<(f64, f64)> {
+    if has_panel {
+        return s1.map(|p| (p, cur.map_or(1.0, |c| c.area_scale)));
+    }
+    s0.map(|s| (s1.unwrap_or_else(|| cur.map_or(0.5, |c| c.position)), s))
+}
+
+fn strict_loft_scalar(
+    req: &EditFeatureArgs,
+    idx: i64,
+    label: &str,
+) -> Result<Option<f64>, DomainError> {
+    let Some(entry) = req
+        .scalars
+        .as_deref()
+        .and_then(|s| s.iter().find(|e| e.index == idx))
+    else {
+        return Ok(None);
+    };
+    let val = parse_leading_f64(&entry.value).ok_or_else(|| {
+        wire_err(
+            format!("edit loft {label} {:?}", entry.value),
+            "finite numeric scalar",
+        )
+    })?;
+    Ok(Some(val))
 }
 
 fn apply_surface_takeoff(recipe: &mut SketchLoftRecipe, weight: f64) -> Result<bool, DomainError> {

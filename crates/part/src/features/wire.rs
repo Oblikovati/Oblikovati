@@ -10,6 +10,7 @@ use crate::{
         PartFeatureKind, chamfer, circular_pattern, combine, delete_body, delete_face, direct_edit,
         draft, extrude, fillet, hole, loft, mirror, move_body, rectangular_pattern, replace_face,
         revolve, sculpt, shell, spec_for, split, sweep, thicken_offset,
+        wire_ext::{decode_json, encode_json},
         wire_helpers::{require_non_empty_edit, wire_err},
         work_axis, work_plane, work_point,
     },
@@ -38,8 +39,22 @@ pub(crate) fn dispatch_wire(
         METHOD_FEATURES_GET => handle_get(doc, eval, request_json),
         METHOD_FEATURES_EDIT => handle_edit(doc, eval, request_json),
         METHOD_BODY_DELETE => handle_body_delete(doc, eval, request_json),
-        _ => dispatch_datum_wire(doc, eval, method, request_json),
+        _ => dispatch_non_core_wire(doc, eval, method, request_json),
     }
+}
+
+fn dispatch_non_core_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    if let Some(reply) =
+        crate::features::wire_lifecycle::try_dispatch_lifecycle(doc, eval, method, json)
+    {
+        return reply;
+    }
+    dispatch_datum_wire(doc, eval, method, json)
 }
 
 fn dispatch_datum_wire(
@@ -408,7 +423,7 @@ fn feature_def_clone(
         .map_err(|e| wire_err(METHOD_FEATURES_EDIT, e))
 }
 
-fn feature_detail_result(
+pub(super) fn feature_detail_result(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     id: FeatureId,
@@ -438,7 +453,7 @@ fn feature_scalars(
         .unwrap_or_default()
 }
 
-fn build_feature_info(
+pub(super) fn build_feature_info(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     id: FeatureId,
@@ -460,12 +475,4 @@ fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError
         .iter()
         .position(|f| f.id() == id)
         .ok_or_else(|| wire_err(METHOD_FEATURES_GET, "existing feature id"))
-}
-
-fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
-    serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
-}
-
-fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
-    serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
 }

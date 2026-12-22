@@ -5,7 +5,7 @@ fn total(owner: &mut TestOwner, density: f64) -> MassPropertiesResult {
         .analysis()
         .mass_properties(&MassPropertiesArgs {
             density_g_cm3: density,
-            accuracy: String::new(),
+            ..Default::default()
         })
         .unwrap()
 }

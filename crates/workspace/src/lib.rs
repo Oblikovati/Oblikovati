@@ -12,16 +12,24 @@ mod project;
 mod propagation;
 mod selection;
 mod session;
+mod shell_state;
+mod standalone_panel_tool;
 mod types;
 mod update_slice;
 mod workspace;
 mod workspace_accessors;
+mod workspace_assembly_commit;
+mod workspace_assembly_resolve;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
+mod workspace_pick;
+mod workspace_sketch3d_commit;
+mod workspace_sketch_commit;
+mod workspace_sketch_queries;
 mod workspace_state;
 mod workspace_tool_commit;
 
@@ -36,6 +44,12 @@ mod sketch_drag_unit_tests;
 #[cfg(test)]
 mod sketch_transform_unit_tests;
 #[cfg(test)]
+mod standalone_panel_tool_tests;
+#[cfg(test)]
+mod wave4_edit_commit_tests;
+#[cfg(test)]
+mod wave4_host_tests;
+#[cfg(test)]
 mod workspace_camera_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
@@ -43,7 +57,6 @@ mod workspace_unit_tests;
 pub use dispatch::{
     DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
 };
-
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{CertifiedMovePreview, WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};

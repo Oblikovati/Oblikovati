@@ -75,6 +75,10 @@ impl_desktop_owner! {
             );
         }
         let existing = self.all_relationships(document)?;
+        let max_existing = existing.iter().map(|r| r.id).max().unwrap_or(0);
+        if self.create_features.assembly_constraint.next_relationship_id < max_existing {
+            self.create_features.assembly_constraint.next_relationship_id = max_existing;
+        }
         let prior_inconsistent = match mode {
             GuiAssemblyConstraintMode::Edit(id) => existing
                 .iter()
@@ -271,6 +275,7 @@ impl_desktop_owner! {
                     }
                 }
                 apply_solved_transform(rows, &recipe);
+                sync_wire_constraint_name(snapshot, recipe.id, &recipe.name);
                 Ok::<(), String>(())
             })
             .map_err(|e| e.to_string())?;
@@ -410,4 +415,35 @@ pub(super) fn apply_solved_transform(
     let movable_name = rows[idx].name.clone();
     let solved = solver::solve_occurrence_transform_in_assembly(rows, &base, recipe, &movable_name);
     rows[idx].transform = solved.to_vec();
+}
+
+fn sync_wire_constraint_name(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    id: u64,
+    name: &str,
+) {
+    use oblikovati_model::resource::ResourceContents;
+    let Some(res) = snapshot
+        .resources
+        .get_mut("__oblikovati_assembly_api_state__")
+    else {
+        return;
+    };
+    let ResourceContents::Utf8(json) = &mut res.contents else {
+        return;
+    };
+    let Ok(mut root) = serde_json::from_str::<serde_json::Value>(json) else {
+        return;
+    };
+    let Some(items) = root.get_mut("constraints").and_then(|v| v.as_array_mut()) else {
+        return;
+    };
+    for item in items.iter_mut() {
+        if item.get("id").and_then(|v| v.as_u64()) == Some(id) {
+            item["name"] = serde_json::Value::String(name.to_owned());
+        }
+    }
+    if let Ok(updated) = serde_json::to_string(&root) {
+        *json = updated;
+    }
 }

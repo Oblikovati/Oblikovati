@@ -20,7 +20,7 @@ For a reproducible focused run, restore and verify the checkout explicitly:
 
 ```sh
 git clone -c core.autocrlf=false --branch snapshot \
-  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-03-7b3150a.bundle" \
+  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-16-e728d7e.bundle" \
   /absolute/path/to/scenario-checkout
 python3 tools/bdd/verify_snapshot.py /absolute/path/to/scenario-checkout
 export OBK_BDD_ROOT=/absolute/path/to/scenario-checkout
@@ -217,7 +217,7 @@ For nested Weston runs (`--compositor wayland-weston`), the harness starts a
 private Weston compositor with `--debug` inside Xvfb, sets
 `OBK_BDD_WESTON_DEBUG` and `OBK_BDD_WESTON_NESTED_X11=1`, and tears down all
 processes on exit or signal. For perimeter-resize cursor tests, run
-`python3 crates/head/tests/application/main-window-frame/cursor_theme.py "$XCURSOR_PATH"`
+`python3 tools/bdd/compositor/cursor_theme.py "$XCURSOR_PATH"`
 and set `XCURSOR_THEME=oblikovati-frame`. Stock Weston 13 ignores xdg-toplevel
 minimum size during desktop-shell resize; apply the
 [private Weston 13 test patch](receipts/2026-11-26-wayland-minimum-frame-4063/weston-13-min-size.patch)
@@ -273,8 +273,8 @@ that a fixture is missing; investigate fixture failures before classifying them.
 Diagnostic results are for sizing work. Run `cargo xtask bdd run` without
 `--diagnostic` to collect acceptance evidence.
 
-Use `--area <application|assembly|drawing|sketch|sketch3d|solid-model>` with
-optional `--feature` to select the target benchmark area.
+Use `--area <advanced-surfacing|application|assembly|drawing|sketch|sketch3d|solid-model>`
+with optional `--feature` to select the target benchmark area.
 
 ## Inventory scenario declarations
 

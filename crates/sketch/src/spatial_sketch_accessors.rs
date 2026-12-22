@@ -29,6 +29,90 @@ impl SpatialSketch {
         self
     }
 
+    /// Set whether this 3D sketch is currently in active edit mode.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_editing(true); }
+    /// ```
+    pub fn with_editing(mut self, editing: bool) -> Self {
+        self.extended.display.editing = editing;
+        self
+    }
+
+    /// Return `true` when this 3D sketch is currently in active edit mode.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> bool { s.editing() }
+    /// ```
+    pub fn editing(&self) -> bool {
+        self.extended.display.editing
+    }
+
+    /// Set dimension visibility without modifying geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_dimensions_visible(false); }
+    /// ```
+    pub fn with_dimensions_visible(mut self, visible: bool) -> Self {
+        self.extended.display.dimensions_visible = visible;
+        self
+    }
+
+    /// Return whether dimensions are visible for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> bool { s.dimensions_visible() }
+    /// ```
+    pub fn dimensions_visible(&self) -> bool {
+        self.extended.display.dimensions_visible
+    }
+
+    /// Set the display color override without modifying geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_color("#ff0000".into()); }
+    /// ```
+    pub fn with_color(mut self, color: String) -> Self {
+        self.extended.display.color = color;
+        self
+    }
+
+    /// Return the display color override string for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> &str { s.color() }
+    /// ```
+    pub fn color(&self) -> &str {
+        &self.extended.display.color
+    }
+
+    /// Set whether automatic solver updates are deferred for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_defer_updates(true); }
+    /// ```
+    pub fn with_defer_updates(mut self, defer: bool) -> Self {
+        self.extended.display.defer_updates = defer;
+        self
+    }
+
+    /// Return whether automatic solver updates are deferred for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> bool { s.defer_updates() }
+    /// ```
+    pub fn defer_updates(&self) -> bool {
+        self.extended.display.defer_updates
+    }
+
     /// Return the document-scoped sketch identifier.
     ///
     /// # Example

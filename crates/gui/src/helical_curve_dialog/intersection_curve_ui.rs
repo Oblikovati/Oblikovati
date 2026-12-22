@@ -43,6 +43,7 @@ fn draw_intersection_definition_dialog(
         .opened(&mut open)
         .flags(flags)
         .build(|| {
+            crate::accessibility::record_dialog(ui, INTERSECTION_CURVE_DIALOG_TITLE);
             ui.text("Define Intersecting Geometry");
             ui.separator();
 
@@ -148,7 +149,10 @@ fn draw_intersection_error_modal(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
     else {
         return;
     };
-    ui.text("Failed to create 3D intersection curve.");
+    let msg = "Failed to create 3D intersection curve.";
+    crate::accessibility::record_dialog(ui, INTERSECTION_CURVE_ERROR_TITLE);
+    ui.text(msg);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, msg, true);
     ui.separator();
     if crate::widget_abi::button(ui, "Edit##spatial-intersection-error-edit", [76., 26.]) {
         actions.push(GuiShellAction::SpatialSketch(

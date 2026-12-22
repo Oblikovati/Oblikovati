@@ -12,6 +12,7 @@ fn properties(
             body_index: index,
             density_g_cm3: density,
             accuracy: accuracy.into(),
+            ..Default::default()
         })
 }
 

@@ -12,24 +12,24 @@ pub use certified::{
     retain_certified_profile_prisms,
 };
 pub mod named;
-pub(crate) use named::PreservedDerivedBody;
 pub use named::{
     AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
     CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
     DrawingBaseProjection, DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind,
     DrawingProjectionFrame, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
-    NamedPrismSnapshot, NamedSolid, NamedVertexHit, PartEvalCounts, PartKernelEvaluator,
-    PrismFaceTopology, PrismSurfaceKind, RepairBodyDiagnostic, RepairFaceNormalArrow, RigidMotion,
-    RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex, SolidFilletEdgeGroups,
-    StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview, ThreadableFaceInfo,
-    analyze_stitch_surfaces, capture_full_named_candidate, check_mark_eligibility,
-    complete_named_candidate, complete_named_checkpoints, drawing_base_view_bodies,
-    drawing_base_view_solids, drawing_projection_bodies, drawing_projection_solids,
-    finish_appearance_rgb_u8, finish_appearance_rgba, named_part_properties,
-    named_solid_part_properties, prepare_dependent_named_publication,
+    NamedPrismSnapshot, NamedSolid, NamedSurfaceHit, NamedVertexHit, PartEvalCounts,
+    PartKernelEvaluator, PrismFaceTopology, PrismSurfaceKind, RepairBodyDiagnostic,
+    RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex,
+    SolidFilletEdgeGroups, StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview,
+    ThreadableFaceInfo, analyze_stitch_surfaces, capture_full_named_candidate,
+    check_mark_eligibility, complete_named_candidate, complete_named_checkpoints,
+    drawing_base_view_bodies, drawing_base_view_solids, drawing_projection_bodies,
+    drawing_projection_solids, finish_appearance_rgb_u8, finish_appearance_rgba,
+    named_part_properties, named_solid_part_properties, prepare_dependent_named_publication,
     prepare_full_named_publication, preview_sculpt_curves, retain_certified_named_sketch_prism,
     retain_named_sketch_prism, validate_full_named_snapshot,
 };
+pub(crate) use named::{PreservedDerivedBody, stitch_shapes};
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;

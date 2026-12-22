@@ -131,6 +131,7 @@ mod frame_origin;
 pub use face_mesh::NamedFaceMesh;
 mod captured;
 mod face_topology;
+mod sheet_mass;
 pub(crate) mod solid;
 pub use captured::{
     CapturedNamedSolid, capture_full_named_candidate, complete_named_candidate,
@@ -138,7 +139,9 @@ pub use captured::{
     prepare_full_named_publication, validate_full_named_snapshot,
 };
 pub use edge_pick::NamedEdgeHit;
+pub use surface_pick::NamedSurfaceHit;
 mod subentities;
+mod surface_pick;
 pub use blend::{
     BlendCandidate, BlendHistoryRecord, BlendNamedTopology, MarkEligibility, RepairBodyDiagnostic,
     RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex,
@@ -146,12 +149,13 @@ pub use blend::{
     ThreadableFaceInfo, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgb_u8,
     finish_appearance_rgba, preview_sculpt_curves,
 };
-pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody};
+pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody, stitch_shapes};
 pub use face_topology::{PrismFaceTopology, PrismSurfaceKind};
 pub use solid::{
     CertifiedNamedSolidEvaluator, NamedSolid, PartEvalCounts, PartKernelEvaluator,
     named_solid_part_properties, retain_certified_named_sketch_prism,
 };
+pub(crate) use subentities::analytic_edge_length;
 #[derive(Clone, Copy)]
 struct PrismOutputName {
     feature: FeatureId,

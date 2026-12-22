@@ -118,6 +118,7 @@ fn body_delete_changes_native_results_and_mass_with_one_undo_step() {
             body_index: 1,
             density_g_cm3: 1.,
             accuracy: String::new(),
+            ..Default::default()
         })
         .unwrap();
     let exact = retained_report(&owner, document, FeatureId(2));

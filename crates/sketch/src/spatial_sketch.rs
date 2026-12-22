@@ -110,6 +110,9 @@ pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersect
 #[path = "spatial_sketch_transform.rs"]
 mod transform;
 pub use transform::{SpatialTransformFrame, SpatialTransformSpec, transform_point_3d};
+#[path = "spatial_sketch_solve.rs"]
+pub(crate) mod solve;
+pub(crate) use solve::solve_spatial_recipe;
 #[path = "spatial_sketch_builders.rs"]
 mod builders;
 #[path = "spatial_sketch_validate.rs"]
@@ -225,6 +228,16 @@ pub struct SpatialSketchRecipe {
     pub radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dimensions: Vec<SpatialSketchDimension>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spline_handles: Vec<SpatialSplineHandle>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub editing: bool,
+    #[serde(default = "default_visible", skip_serializing_if = "is_true")]
+    pub dimensions_visible: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub defer_updates: bool,
     #[serde(default = "default_visible", skip_serializing_if = "is_true")]
     pub visible: bool,
 }
@@ -395,6 +408,11 @@ impl SpatialSketch {
         recipe.on_face_constraints = ext.on_face_constraints.clone();
         recipe.smooth_constraints = ext.smooth_constraints.clone();
         recipe.dimensions = ext.dimensions.clone();
+        recipe.spline_handles = ext.spline_handles.clone();
+        recipe.editing = ext.display.editing;
+        recipe.dimensions_visible = ext.display.dimensions_visible;
+        recipe.color = ext.display.color.clone();
+        recipe.defer_updates = ext.display.defer_updates;
     }
 
     /// Validate saved geometry and construct a [`SpatialSketch`].

@@ -2,7 +2,9 @@
 //! Certified Part `NonParametricBaseFeature` replay evaluation (ADR-0044, #4246).
 
 use crate::feature::{
-    FeatureId, non_parametric_base::ResolvedNonParametricBase, part::PartFeatureFailure,
+    FeatureId,
+    non_parametric_base::{NonParametricBaseOutputType, ResolvedNonParametricBase},
+    part::PartFeatureFailure,
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
@@ -15,11 +17,15 @@ impl CertifiedNamedSolidEvaluator<'_> {
     pub(crate) fn evaluate_named_non_parametric_base(
         &mut self,
         feature: FeatureId,
-        input: ResolvedNonParametricBase,
+        mut input: ResolvedNonParametricBase,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let failure = |kind, msg| {
             crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
+        // An explicit surface output wins over a closed solid definition; its faces stay a shell.
+        if input.output_type == NonParametricBaseOutputType::Surface {
+            input.definition.solid = false;
+        }
         let (shape, _face_keys, has_faces) = build_model_definition_shape(&input.definition)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         certify_shape(&shape, "nonParametricBaseFeature")

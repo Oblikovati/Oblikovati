@@ -188,8 +188,19 @@ impl<D: Document> DocumentSession<D> {
         self.history.generation()
     }
 
+    /// Return `true` when the document has uncommitted or unsaved edits relative to the last save.
+    ///
+    /// # Example
+    /// ```
+    /// # use oblikovati_foundation::{DocumentId, FileIdentity, SystemGuidSource};
+    /// # use oblikovati_workspace::{DocumentSession, PresentationDocument};
+    /// let doc = PresentationDocument::new(DocumentId::new(1).unwrap(), "Demo");
+    /// let id = FileIdentity::new("0.170.0", &mut SystemGuidSource).unwrap();
+    /// let session = DocumentSession::new(doc, None, id, 8, true);
+    /// assert!(!session.is_dirty());
+    /// ```
     pub fn is_dirty(&self) -> bool {
-        self.saved_generation != Some(self.history.generation())
+        self.saved_generation.unwrap_or(0) != self.history.generation()
     }
 
     pub fn requires_update(&self) -> bool {

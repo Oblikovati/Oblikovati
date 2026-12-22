@@ -144,3 +144,296 @@ fn free_axes(count: i64) -> Vec<Vector> {
     let n = usize::try_from(count.clamp(0, 3)).unwrap_or(0);
     basis[..n].to_vec()
 }
+
+pub(super) fn sync_relationships_to_occurrences(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    state: &super::state::AssemblyApiState,
+) {
+    let Some(occurrences) = snapshot.assembly.as_mut() else {
+        return;
+    };
+    clear_wire_relationships(occurrences, state);
+    for c in &state.constraints {
+        let recipe = constraint_recipe(c, occurrences);
+        attach_recipe(occurrences, c.a.occurrence, c.b.occurrence, recipe);
+    }
+    for j in &state.joints {
+        attach_recipe(occurrences, j.a.occurrence, j.b.occurrence, joint_recipe(j));
+    }
+}
+
+fn clear_wire_relationships(
+    occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    state: &super::state::AssemblyApiState,
+) {
+    let wire_ids: Vec<u64> = state
+        .constraints
+        .iter()
+        .map(|c| c.id)
+        .chain(state.joints.iter().map(|j| j.id.saturating_add(100_000)))
+        .collect();
+    for occ in occurrences.iter_mut() {
+        occ.relationships.retain(|r| !wire_ids.contains(&r.id));
+    }
+}
+
+/// Attaches `recipe` to the occurrences whose persistent session id is `occ_a` or
+/// `occ_b`. Wire geometry refs carry occurrence ids, never 1-based collection
+/// indices (ADR-0046), so a deleted or reordered occurrence cannot redirect the
+/// relationship. A ref with no matching occurrence (for example id 0, the
+/// assembly's own origin) attaches nothing rather than adopting another occurrence.
+fn attach_recipe(
+    occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    occ_a: u64,
+    occ_b: u64,
+    recipe: oblikovati_model::assembly::AssemblyRelationshipRecipe,
+) {
+    let targets = [occ_a, occ_b];
+    for occ in occurrences.iter_mut() {
+        if targets.contains(&occ.session_id) {
+            occ.relationships.push(recipe.clone());
+        }
+    }
+}
+
+fn constraint_recipe(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    let kind =
+        oblikovati_model::assembly::AssemblyRelationshipKind::from_constraint_type_name(&c.kind);
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        id: c.id,
+        name: c.name.clone(),
+        kind,
+        offset: c.value,
+        solution: kind.solution_index(&c.solution),
+        references: build_stored_constraint_refs(c, occurrences),
+        suppressed: c.suppressed,
+        inconsistent: is_inconsistent_health(&c.health),
+        limits: build_stored_constraint_limits(c.limits.as_ref()),
+        ..Default::default()
+    }
+}
+
+fn is_inconsistent_health(health: &str) -> bool {
+    matches!(
+        health.to_ascii_lowercase().as_str(),
+        "inconsistent" | "conflict" | "sick" | "overconstrained"
+    )
+}
+
+fn build_stored_constraint_limits(
+    limits: Option<&super::state::StoredConstraintLimits>,
+) -> oblikovati_model::assembly_constraint::AssemblyRelationshipLimits {
+    use oblikovati_model::assembly_constraint::AssemblyRelationshipLimits;
+    limits.map_or_else(AssemblyRelationshipLimits::default, |l| {
+        AssemblyRelationshipLimits {
+            use_resting: l.has_resting,
+            min_enabled: l.has_min,
+            min_value: l.min,
+            max_enabled: l.has_max,
+            max_value: l.max,
+        }
+    })
+}
+
+/// Resolves an occurrence id to its browser name by persistent session id
+/// (ADR-0046), not by collection position.
+fn stored_occ_name(
+    id: u64,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> String {
+    occurrences
+        .iter()
+        .find(|o| o.session_id == id)
+        .map(|o| o.name.clone())
+        .unwrap_or_else(|| format!("Component:{id}"))
+}
+
+fn build_stored_constraint_refs(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> Vec<oblikovati_model::assembly_constraint::AssemblyConstraintRef> {
+    [Some(&c.a), Some(&c.b), c.extra.as_ref()]
+        .into_iter()
+        .flatten()
+        .map(|picked| stored_geom_ref(picked, occurrences))
+        .collect()
+}
+
+fn stored_geom_ref(
+    picked: &super::state::StoredGeomRef,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> oblikovati_model::assembly_constraint::AssemblyConstraintRef {
+    let owner = (picked.occurrence != 0).then(|| stored_occ_name(picked.occurrence, occurrences));
+    oblikovati_model::assembly_constraint::AssemblyConstraintRef::from_entity(
+        owner.as_deref(),
+        &picked.entity,
+    )
+}
+
+fn parse_stored_joint_kind(
+    raw: &str,
+) -> Option<oblikovati_model::assembly::AssemblyRelationshipKind> {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    Some(match raw.to_ascii_lowercase().as_str() {
+        "rigid" => AssemblyRelationshipKind::Rigid,
+        "rotational" => AssemblyRelationshipKind::Rotational,
+        "slider" => AssemblyRelationshipKind::Slider,
+        "cylindrical" => AssemblyRelationshipKind::Cylindrical,
+        "planar" => AssemblyRelationshipKind::Planar,
+        "ball" => AssemblyRelationshipKind::Ball,
+        _ => return None,
+    })
+}
+
+fn joint_recipe(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    let kind = parse_stored_joint_kind(&j.kind);
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        id: j.id.saturating_add(100_000),
+        name: j.name.clone(),
+        // A kind that this version does not know must show as sick, not as a healthy rigid joint.
+        inconsistent: kind.is_none(),
+        kind: kind.unwrap_or(oblikovati_model::assembly::AssemblyRelationshipKind::Rigid),
+        offset: j.gap,
+        suppressed: j.suppressed,
+        joint: Some(oblikovati_model::assembly_joint::AssemblyJointRecipe {
+            connect_flip: j.flip,
+            locked: j.locked,
+            protected: j.protected,
+            limits: joint_limits_from_stored(j),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn joint_limits_from_stored(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly_joint::AssemblyJointLimits {
+    let mut limits = oblikovati_model::assembly_joint::AssemblyJointLimits {
+        angular_current_deg: j.angular_position,
+        linear_current_mm: j.linear_position,
+        ..Default::default()
+    };
+    if let Some(l) = &j.limits {
+        limits.angular_start_enabled = l.has_angular_min;
+        limits.angular_start_deg = l.angular_min;
+        limits.angular_end_enabled = l.has_angular_max;
+        limits.angular_end_deg = l.angular_max;
+        limits.linear_start_enabled = l.has_linear_min;
+        limits.linear_start_mm = l.linear_min;
+        limits.linear_end_enabled = l.has_linear_max;
+        limits.linear_end_mm = l.linear_max;
+    }
+    limits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::state::{StoredConstraint, StoredGeomRef, StoredJoint};
+    use super::{attach_recipe, build_stored_constraint_refs, joint_recipe, stored_occ_name};
+    use oblikovati_model::assembly::{
+        AssemblyOccurrenceRecipe, AssemblyRelationshipKind, AssemblyRelationshipRecipe,
+    };
+    use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
+
+    fn occurrence(session_id: u64, name: &str) -> AssemblyOccurrenceRecipe {
+        AssemblyOccurrenceRecipe {
+            session_id,
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    /// Ids 7 and 3 sit at positions 1 and 2: a 1-based index lookup would pick
+    /// the wrong rows, an id lookup must not.
+    fn reordered_occurrences() -> Vec<AssemblyOccurrenceRecipe> {
+        vec![
+            occurrence(3, "Bolt:1"),
+            occurrence(7, "Plate:1"),
+            occurrence(1, "Nut:1"),
+        ]
+    }
+
+    #[test]
+    fn relationships_attach_by_occurrence_id_not_position() {
+        let mut occurrences = reordered_occurrences();
+        let recipe = AssemblyRelationshipRecipe {
+            name: "Mate:1".into(),
+            ..Default::default()
+        };
+        attach_recipe(&mut occurrences, 7, 1, recipe);
+        let counts: Vec<usize> = occurrences.iter().map(|o| o.relationships.len()).collect();
+        assert_eq!(counts, vec![0, 1, 1]);
+    }
+
+    #[test]
+    fn unmatched_occurrence_ids_attach_nothing() {
+        let mut occurrences = reordered_occurrences();
+        attach_recipe(
+            &mut occurrences,
+            0,
+            42,
+            AssemblyRelationshipRecipe::default(),
+        );
+        assert!(occurrences.iter().all(|o| o.relationships.is_empty()));
+    }
+
+    #[test]
+    fn occurrence_names_resolve_by_id_with_explicit_fallback() {
+        let occurrences = reordered_occurrences();
+        assert_eq!(stored_occ_name(7, &occurrences), "Plate:1");
+        assert_eq!(stored_occ_name(1, &occurrences), "Nut:1");
+        assert_eq!(stored_occ_name(9, &occurrences), "Component:9");
+    }
+
+    fn picked(occurrence: u64, entity: &str) -> StoredGeomRef {
+        StoredGeomRef {
+            occurrence,
+            entity: entity.into(),
+        }
+    }
+
+    #[test]
+    fn constraint_references_keep_the_picked_entities() {
+        let constraint = StoredConstraint {
+            a: picked(7, "xz"),
+            b: picked(0, "z axis"),
+            extra: Some(picked(1, "origin")),
+            ..Default::default()
+        };
+        let refs = build_stored_constraint_refs(&constraint, &reordered_occurrences());
+        assert_eq!(
+            refs,
+            vec![
+                AssemblyConstraintRef::OccurrenceOriginPlane {
+                    occurrence: "Plate:1".into(),
+                    plane: "XZ Plane".into(),
+                },
+                AssemblyConstraintRef::AssemblyOriginAxis("Z Axis".into()),
+                AssemblyConstraintRef::OccurrenceOriginCenterPoint {
+                    occurrence: "Nut:1".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn only_an_unknown_joint_kind_is_inconsistent() {
+        let recipe_of = |kind: &str| {
+            joint_recipe(&StoredJoint {
+                kind: kind.into(),
+                ..Default::default()
+            })
+        };
+        let slider = recipe_of("slider");
+        assert_eq!(slider.kind, AssemblyRelationshipKind::Slider);
+        assert!(!slider.inconsistent);
+        assert!(!recipe_of("Rigid").inconsistent);
+        assert!(recipe_of("gearbox").inconsistent);
+    }
+}

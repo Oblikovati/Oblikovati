@@ -125,7 +125,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             ImportedFileKind::Step => read_step_shape(path)
                 .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?,
         };
-        let shape = scale_imported_shape(&raw, input.unit_scale)
+        let shape = scale_exchange_shape(&raw, input.unit_scale)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology =
             BlendNamedTopology::from_derived(self.history, self.document, feature, shape, None)
@@ -175,7 +175,8 @@ fn read_step_shape(path: &Path) -> Result<Shape, String> {
     Ok(shape)
 }
 
-fn scale_imported_shape(shape: &Shape, scale: f64) -> Result<Shape, String> {
+/// Scale a copy of `shape` between the model unit and the unit of an exchange file.
+pub(super) fn scale_exchange_shape(shape: &Shape, scale: f64) -> Result<Shape, String> {
     if (scale - 1.0).abs() <= SCALE_EPSILON {
         return Ok(shape.clone());
     }

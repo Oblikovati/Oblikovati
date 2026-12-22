@@ -1,30 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use std::path::{Path, PathBuf};
-
-/// Resolve the Go per-user root without I/O; example: `user_config_directory(None, Some(home), None, false)?`.
-pub fn user_config_directory(
-    explicit: Option<&Path>,
-    home: Option<&Path>,
-    roaming: Option<&Path>,
-    windows: bool,
-) -> Result<PathBuf, String> {
-    if let Some(root) = explicit.filter(|root| !root.as_os_str().is_empty()) {
-        return Ok(root.into());
-    }
-    let (root, suffix, variable) = if windows {
-        (roaming, "oblikovati", "APPDATA")
-    } else {
-        (home, ".oblikovati", "HOME")
-    };
-    root.filter(|root| !root.as_os_str().is_empty())
-        .map(|root| root.join(suffix))
-        .ok_or_else(|| {
-            format!("user config {variable}={root:?}: expected a nonempty platform directory")
-        })
-}
+pub use oblikovati_storage::user_config_directory;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     #[test]
     fn platform_roots_match_go_and_explicit_root_takes_precedence() {
         let home = Path::new("home");

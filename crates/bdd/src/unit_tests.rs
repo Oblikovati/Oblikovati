@@ -5,22 +5,44 @@ use crate::{
     areas::{BddArea, discover_features, resolve_feature_path},
     driver::{LaunchMode, await_automation_addr, effective_child_env},
     input::{InputChannelProvenance, InputProvenanceLedger},
-    snapshot::{resolve_root_with, validate_gate_filters, verify_required},
+    snapshot::{
+        pinned_fixture_path_with, resolve_root_with, validate_gate_filters, verify_required,
+    },
     wait::pump_until,
 };
 use std::{io::Cursor, path::Path, time::Duration};
 
 #[test]
-fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
-    assert_eq!(BddArea::ALL.len(), 6);
+fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing() {
+    assert_eq!(BddArea::ALL.len(), 7);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
-        assert!(
-            !area.ported_scenarios().is_empty(),
-            "area {} must have ported pinned scenarios",
-            area.as_str()
-        );
+        if matches!(
+            area,
+            BddArea::Application
+                | BddArea::Drawing
+                | BddArea::Assembly
+                | BddArea::Sketch
+                | BddArea::Sketch3d
+                | BddArea::SolidModel
+        ) {
+            assert!(
+                area.runs_full_area() && area.ported_scenarios().is_empty(),
+                "{} runs all pinned scenarios without a partial allowlist",
+                area.as_str()
+            );
+        } else {
+            assert!(
+                !area.ported_scenarios().is_empty(),
+                "area {} must have ported pinned scenarios",
+                area.as_str()
+            );
+        }
     }
+    assert!(
+        BddArea::SolidModel.ported_scenarios().is_empty(),
+        "solid-model runs full-area without a ported_scenarios gate"
+    );
     assert!(BddArea::parse("nonexistent").is_err());
 }
 
@@ -38,7 +60,7 @@ fn strict_pinned_gate_refuses_filters_and_unverified_roots() {
 }
 
 #[test]
-fn pinned_snapshot_restores_and_covers_all_six_areas() {
+fn pinned_snapshot_restores_and_covers_all_seven_bundled_areas() {
     let checkout = resolve_root_with(None, true).expect("restore pinned snapshot");
     for area in BddArea::ALL {
         let dir = resolve_feature_path(&checkout, area, None);
@@ -49,6 +71,8 @@ fn pinned_snapshot_restores_and_covers_all_six_areas() {
             area.as_str()
         );
     }
+    let missing = resolve_feature_path(Path::new("/tmp/obk-missing-root"), BddArea::Sketch, None);
+    assert_eq!(missing, Path::new("/tmp/obk-missing-root/features/sketch"));
 }
 
 #[test]
@@ -145,6 +169,7 @@ fn drag_interpolation_and_keyboard_keysym_mapping_handle_valid_and_invalid_input
     assert_eq!(named_key_keysym("Return").unwrap(), KEYSYM_RETURN);
     assert_eq!(named_key_keysym("esc").unwrap(), KEYSYM_ESCAPE);
     assert_eq!(named_key_keysym("Tab").unwrap(), KEYSYM_TAB);
+    assert_eq!(named_key_keysym("Space").unwrap(), b' ' as u32);
     assert_eq!(named_key_keysym("z").unwrap(), b'z' as u32);
     assert!(named_key_keysym("unknown_key").is_err());
 }
@@ -171,6 +196,8 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         name: "Hidden".into(),
         role: "panel".into(),
         bounds: Some([0, 0, 0, 10]),
+        enabled: true,
+        checked: false,
     };
     assert_eq!(empty_bounds.center(), None);
     assert_eq!(
@@ -178,6 +205,39 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         "Edit Sheet\nPortrait\nLandscape"
     );
     assert!(parse_a11y_tree_json("not json").is_err());
+    let platform_roles = parse_a11y_tree_json(
+        r#"[
+            {"name":"OK","role":"push button","bounds":[10,200,60,24]},
+            {"name":"Cancel","role":"ControlType.Button","bounds":[80,200,60,24]},
+            {"name":"Apply","role":"AXButton","bounds":[150,200,60,24]},
+            {"name":"Place Views","role":"ControlType.TabItem","bounds":[10,40,90,24]},
+            {"name":"Edit Sheet","role":"AXMenuItem","bounds":[40,120,90,22]},
+            {"name":"Sheet:1","role":"AXOutlineRow","bounds":[10,160,120,22]},
+            {"name":"Crop","role":"AXDialog","bounds":[200,200,240,140]},
+            {"name":"Ready","role":"AXApplicationStatus","bounds":[0,776,1280,24]}
+        ]"#,
+    )
+    .expect("parse platform roles");
+    let normalized: Vec<&str> = platform_roles.iter().map(|n| n.role.as_str()).collect();
+    assert_eq!(
+        normalized,
+        [
+            "button",
+            "button",
+            "button",
+            "tab",
+            "list item",
+            "tree item",
+            "dialog",
+            "status bar"
+        ]
+    );
+    let win_nodes = parse_a11y_tree_json(
+        r#"[{"name":"Oblikovati","role":"AXWindow","bounds":[120,120,1440,900]}]"#,
+    )
+    .expect("parse window role");
+    let info = crate::world_widgets::window_info_from_a11y_nodes(42, &win_nodes).expect("window");
+    assert_eq!(info.bounds, [120, 120, 1440, 900]);
 }
 
 #[test]
@@ -244,4 +304,123 @@ fn step_binding_diagnostic_verifies_real_compiled_cucumber_bindings() {
     let decoded: serde_json::Value = serde_json::from_str(&json_text).unwrap();
     assert_eq!(decoded["bound_steps"], 2);
     assert_eq!(decoded["unbound_steps"], 1);
+}
+
+#[test]
+fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
+    use crate::report::{CheckoutRevisionState, inspect_checkout_revision, write_source_revision};
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let run_git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .status()
+            .expect("spawn git");
+        assert!(status.success(), "git {args:?} failed");
+    };
+    run_git(&["init", "-q"]);
+    run_git(&["config", "user.email", "test@example.com"]);
+    run_git(&["config", "user.name", "Test User"]);
+    std::fs::write(repo.join("sample.feature"), "Feature: Sample\n").unwrap();
+    run_git(&["add", "sample.feature"]);
+    run_git(&["commit", "-q", "-m", "initial"]);
+
+    let before = inspect_checkout_revision(&repo);
+    assert_eq!(before.root, repo);
+    assert_eq!(before.commit.as_deref().map(str::len), Some(40));
+    assert_eq!(before.dirty, Some(false));
+
+    let clean_path = write_source_revision(tmp.path(), &before, &before, false).unwrap();
+    let clean_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(clean_path).unwrap()).unwrap();
+    assert_eq!(clean_json["source_changed"], false);
+    assert_eq!(
+        clean_json["before"]["commit"],
+        before.commit.as_deref().unwrap()
+    );
+    assert_eq!(clean_json["before"]["dirty"], false);
+    assert_eq!(
+        clean_json["after"]["commit"],
+        before.commit.as_deref().unwrap()
+    );
+    assert_eq!(clean_json["after"]["dirty"], false);
+    assert_eq!(
+        clean_json["before"]["root"],
+        repo.to_string_lossy().as_ref()
+    );
+    assert_eq!(clean_json["after"]["root"], clean_json["before"]["root"]);
+
+    std::fs::write(repo.join("untracked.txt"), "dirty").unwrap();
+    let after = inspect_checkout_revision(&repo);
+    assert_eq!(after.dirty, Some(true));
+    assert_ne!(before, after);
+    let dirty_path = write_source_revision(tmp.path(), &before, &after, true).unwrap();
+    let dirty_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dirty_path).unwrap()).unwrap();
+    assert_eq!(dirty_json["source_changed"], true);
+    assert_eq!(dirty_json["after"]["dirty"], true);
+
+    let unversioned = inspect_checkout_revision(tmp.path());
+    assert_eq!(
+        unversioned,
+        CheckoutRevisionState {
+            root: tmp.path().to_path_buf(),
+            commit: None,
+            dirty: None,
+        }
+    );
+}
+
+#[test]
+fn pinned_directory_fixtures_resolve_and_copy_with_their_content() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    let relative = "fixtures/preferences/ribbon-normal";
+    let source = root.path().join(relative);
+    std::fs::create_dir_all(&source).expect("create directory fixture");
+    std::fs::write(source.join("profile.xml"), "seed").expect("seed directory fixture");
+    assert_eq!(
+        pinned_fixture_path_with(root.path(), relative, true).unwrap(),
+        source
+    );
+    let mut world = crate::BddWorld::new();
+    world.checkout_root = root.path().to_path_buf();
+    let copy = world
+        .copy_pinned_fixture(relative)
+        .expect("copy directory fixture");
+    assert_ne!(copy, source);
+    assert_eq!(
+        std::fs::read_to_string(copy.join("profile.xml")).unwrap(),
+        "seed"
+    );
+}
+
+#[test]
+fn strict_pinned_runs_refuse_the_bundled_fixture_fallback() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    let relative = "features/sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd";
+    let bundled = pinned_fixture_path_with(root.path(), relative, false)
+        .expect("diagnostic runs may use the bundled fixture");
+    assert!(bundled.ends_with("sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd"));
+    let err = pinned_fixture_path_with(root.path(), relative, true)
+        .expect_err("strict pinned runs must not use the bundled fixture");
+    assert!(err.contains(relative), "{err}");
+}
+
+#[test]
+#[cfg(unix)]
+fn poll_child_exit_distinguishes_exited_from_still_running_children() {
+    use crate::driver::poll_child_exit;
+    use std::{process::Command, time::Duration};
+    let mut quick = Command::new("true").spawn().expect("spawn true");
+    let exited = poll_child_exit(&mut quick, Duration::from_secs(2)).expect("poll exited child");
+    assert!(exited.is_some_and(|s| s.success()));
+    let mut lingering = Command::new("sleep").arg("5").spawn().expect("spawn sleep");
+    let timed_out =
+        poll_child_exit(&mut lingering, Duration::from_millis(60)).expect("poll lingering child");
+    let _ = lingering.kill();
+    let _ = lingering.wait();
+    assert!(timed_out.is_none());
 }

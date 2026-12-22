@@ -10,7 +10,7 @@ use crate::{
         sketch_prism::SketchPrismSelection,
         work_axis::WorkAxisReference,
         work_geometry::{DatumLength, WorkPointReference},
-        work_plane::WorkPlaneReference,
+        work_plane::{WorkPlaneFaceReference, WorkPlaneReference},
     },
     kernel::PrismResolutionPolicy,
 };
@@ -349,28 +349,41 @@ pub(crate) fn resolve_body_and_edges(
     ))
 }
 
-fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
-    let Some(arr) = v.get(field).and_then(Value::as_array) else {
+pub(crate) fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
+    let Some(raw) = v.get(field).filter(|x| !x.is_null()) else {
         return Ok(Vec::new());
     };
+    let arr = raw
+        .as_array()
+        .ok_or_else(|| wire_err(field, format!("array of hex keys, got {raw}")))?;
     arr.iter()
         .map(|item| {
             let s = item
                 .as_str()
-                .ok_or_else(|| wire_err(field, "hex string"))?
-                .trim();
+                .ok_or_else(|| wire_err(field, format!("hex key string, got {item}")))?;
             decode_hex_bytes(field, s)
         })
         .collect()
 }
 
-pub(super) fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
-    if !s.len().is_multiple_of(2) {
-        return Err(wire_err(field, "even-length hex string"));
+pub(crate) fn decode_hex_bytes(field: &str, raw: &str) -> Result<Vec<u8>, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || !trimmed.is_ascii() || !trimmed.len().is_multiple_of(2) {
+        return Err(wire_err(
+            field,
+            format!("non-empty even-length ASCII hex string, got {raw:?}"),
+        ));
     }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| wire_err(field, e)))
+    trimmed
+        .as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| {
+            let pair_str = std::str::from_utf8(pair).map_err(|e| wire_err(field, e))?;
+            u8::from_str_radix(pair_str, 16)
+                .map_err(|_| wire_err(field, format!("valid hex string, got {raw:?}")))
+        })
         .collect()
 }
 
@@ -417,12 +430,26 @@ fn last_feature_id(doc: &PartDocument) -> u64 {
 }
 
 pub(crate) fn plane_ref(raw: &str) -> Result<WorkPlaneReference, DomainError> {
+    if let Some(hex) = raw.strip_prefix("face:") {
+        return parse_plane_face_ref(hex).map(WorkPlaneReference::Face);
+    }
+    if let Some(hex) = raw.strip_prefix("go-prism-face:") {
+        return parse_plane_face_ref(hex).map(WorkPlaneReference::GoPrismFace);
+    }
     match raw {
         WORK_REF_XY_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XY)),
         WORK_REF_XZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::XZ)),
         WORK_REF_YZ_PLANE => Ok(WorkPlaneReference::Origin(WorkPlaneOrigin::YZ)),
         other => parse_datum_id(other, "plane/").map(WorkPlaneReference::Feature),
     }
+}
+
+fn parse_plane_face_ref(hex: &str) -> Result<WorkPlaneFaceReference, DomainError> {
+    let bytes = decode_hex_bytes("face", hex)?;
+    WorkPlaneFaceReference::new(bytes).map_err(|e| {
+        let msg = format!("valid face reference key, got {hex:?} ({e})");
+        wire_err("plane face ref", msg)
+    })
 }
 
 pub(crate) fn axis_ref(raw: &str) -> Result<WorkAxisReference, DomainError> {
@@ -449,16 +476,7 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
         .map_err(|_| wire_err(prefix, format!("valid datum ref {raw:?}")))
 }
 
-pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {
-    let Some(slice) = raw else {
-        return Ok(default);
-    };
-    let arr = <[f64; 3]>::try_from(slice).map_err(|_| wire_err("vec3", "3 finite f64 values"))?;
-    if arr.iter().any(|v| !v.is_finite()) {
-        return Err(wire_err("vec3", "finite coordinates"));
-    }
-    Ok(arr)
-}
+pub(crate) use self::dto::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,

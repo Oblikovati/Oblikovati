@@ -16,6 +16,11 @@ impl NativeGui {
         self.parameter_changed = true;
         self.deadline = Some(Duration::ZERO);
     }
+    pub(in crate::native) fn open_shell_panel(&mut self, kind: oblikovati_gui::ShellPanelKind) {
+        self.engine.open_shell_panel(kind);
+        self.parameter_changed = true;
+        self.deadline = Some(Duration::ZERO);
+    }
     pub(in crate::native) fn clear_document_area(&mut self) {
         self.document_area = None;
     }
@@ -126,6 +131,33 @@ impl NativeHeadWindow {
         if let Some(gui) = self.gui.as_mut() {
             gui.open_software_update();
         }
+    }
+    pub(in crate::native) fn show_shell_panel(&mut self, kind: oblikovati_gui::ShellPanelKind) {
+        if let Some(gui) = self.gui.as_mut() {
+            gui.open_shell_panel(kind);
+        }
+    }
+    pub(in crate::native) fn show_sketch_panel(&mut self, kind: oblikovati_gui::SketchPanelKind) {
+        if let Some(gui) = self.gui.as_mut() {
+            gui.engine
+                .open_sketch_panel(kind, oblikovati_command_core::ToolLaunchMode::Create);
+        }
+    }
+    pub(in crate::native) fn poll_native_events(
+        &mut self,
+        limit: usize,
+    ) -> Result<Vec<ViewportEvent>, String> {
+        #[cfg(target_os = "linux")]
+        self.clipboard.service_pending(limit);
+        let queued = limit.min(self.injected_events.len());
+        let mut events: Vec<_> = self.injected_events.drain(..queued).collect();
+        if events.len() < limit {
+            events.extend(self.view.poll_events(limit - events.len())?);
+        }
+        if std::mem::take(&mut self.exit_requested) {
+            events.push(ViewportEvent::CloseRequested);
+        }
+        Ok(events)
     }
     pub(in crate::native) fn finish_native_window(&mut self) -> Result<(), String> {
         let profile_error = match (&mut self.gui, &self.ribbon_settings_directory) {

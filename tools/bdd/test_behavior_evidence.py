@@ -248,14 +248,16 @@ class EvidenceBoundaryTests(unittest.TestCase):
                 },
                 fixture.row,
             )
-        check_runner(
-            {
-                "runner": "application_scenarios_use_the_native_window",
-                "exit_code": 0,
-                "environment": {"os": "Linux", "renderer": "Vulkan"},
-            },
-            fixture.row,
-        )
+        for area in ("solid-model", "drawing"):
+            fixture.row["area"] = area
+            check_runner(
+                {
+                    "runner": "application_scenarios_use_the_native_window",
+                    "exit_code": 0,
+                    "environment": {"os": "Linux", "renderer": "Vulkan"},
+                },
+                fixture.row,
+            )
         with tempfile.TemporaryDirectory() as folder:
             fixture = EvidenceFixture(Path(folder))
             state = {"commit": "source", "dirty": True}

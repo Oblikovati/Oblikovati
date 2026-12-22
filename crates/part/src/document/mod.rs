@@ -31,6 +31,14 @@ use std::collections::BTreeMap;
 /// Authoritative ordered Part feature graph (real migrated `FeatureSequence`).
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
 
+/// Persisted control-cage edits (`setLevel`, `moveVertices`, `creaseEdges`) for one Freeform feature.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct FreeformCageEdits {
+    pub(crate) level: i64,
+    pub(crate) vertex_offsets: BTreeMap<usize, [f64; 3]>,
+    pub(crate) edge_creases: BTreeMap<[usize; 2], f64>,
+}
+
 /// Secondary Part sections owned privately by [`PartDocument`] and restored by `PartCodec`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PartExtras {
@@ -42,7 +50,9 @@ pub(crate) struct PartExtras {
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,
+    pub(crate) body_visibility: BTreeMap<String, bool>,
     pub(crate) surface_visibility: BTreeMap<String, bool>,
+    pub(crate) freeform_cages: BTreeMap<u64, FreeformCageEdits>,
     pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
@@ -117,6 +127,7 @@ impl PartDocument {
             let id = fields.base.id();
             fields.base.set_guid(default_guid_for_id(id));
         }
+        reserve_model_state_ids(&mut fields.base, &fields.extras.model_states);
         Self {
             base: fields.base,
             parameters: fields.parameters,
@@ -255,6 +266,12 @@ impl Document for PartDocument {
         self.bump_generation();
         Ok(())
     }
+}
+
+/// Seeded or restored model-state members share the document recipe namespace, so reserve them.
+fn reserve_model_state_ids(base: &mut DocumentBase, members: &ModelStateMembers) {
+    let highest = members.list().iter().map(|m| m.id).max().unwrap_or(0);
+    base.reservations_mut().reserve_through(highest);
 }
 
 fn default_guid_for_id(id: DocumentId) -> DocumentGuid {

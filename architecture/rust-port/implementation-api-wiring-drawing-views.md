@@ -49,6 +49,28 @@ The zero coordinate pair places the caption under the projected view.
 The operation is undoable and returns the updated active-sheet view
 list. Label settings are optional fields in the drawing recipe.
 
+## Wave 1 vertical drawing wire parity (`#4301`)
+
+`DrawingCommandSlice` (`crates/drawing/src/slices/`) and `WorkspaceHost`
+(`crates/workspace/src/host/assembly_drawing.rs`) wire the extended Wave 1
+`METHOD_DRAWING_*` endpoints directly against `DrawingDocument` and the live
+`EvaluatedPart` source snapshot:
+
+- **Views & geometry:** `drawingViews.addDraft`, `drawingViews.addAuxiliary`,
+  `drawingViews.addBreak`, `drawingViews.addBreakout`, `drawingViews.addCrop`,
+  `drawingViews.removeCrop`, `drawingViews.addSlice`, `drawingViews.align`,
+  `drawingViews.setDisplay`, and `drawingViews.curves`.
+- **Dimensions:** `drawingDimensions.addAngular`,
+  `drawingDimensions.addArcLength`, `drawingDimensions.listRetrievable`, and
+  `drawingDimensions.retrieve` (receiving typed `Quantity` parameters so only
+  `Dimension::Length` values are converted to `valueMm`).
+- **Markup, sheet formats, & export:** `drawingAnnotations.addCoG`,
+  `drawingAnnotations.addCenterMarks`, `drawingAnnotations.addBalloon`,
+  `drawingAnnotations.addHoleTable`, `drawingAnnotations.addHoleNotes`,
+  `drawingAnnotations.addChamferNote`, `drawingAnnotations.addBendNote`,
+  `drawing.defineSheetFormat`, `drawing.addSheetUsingFormat`, and read-only
+  `drawing.exportDXF`.
+
 The typed owner regression covers partial edits, unknown names, undo
 and redo, save and reopen, and restoration of default text and position.
 On native Wayland the MCP Bridge edited the Top view caption in a

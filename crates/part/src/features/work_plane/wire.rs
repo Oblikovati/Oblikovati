@@ -12,10 +12,7 @@ use crate::{
         },
         work_plane::WorkPlaneDistance,
     },
-    features::wire_helpers::{
-        axis_ref, first_scalar_f64, json_str_list, parse_leading_f64, plane_ref, point_ref, scalar,
-        wire_err,
-    },
+    features::wire_helpers::{axis_ref, parse_leading_f64, plane_ref, point_ref, scalar, wire_err},
 };
 use oblikovati_api::{
     types::{
@@ -24,9 +21,9 @@ use oblikovati_api::{
         WORK_PLANE_TWO_LINES, WORK_REF_XY_PLANE,
     },
     wire::{
-        CreateWorkPlaneArgs, CreateWorkPlaneResult, EditFeatureArgs, FeatureScalar,
-        FlipWorkPlaneArgs, FlipWorkPlaneResult, ListWorkPlanesResult, RedefineWorkPlaneArgs,
-        RedefineWorkPlaneResult, WorkPlaneInfo,
+        CreateWorkPlaneArgs, CreateWorkPlaneResult, FeatureScalar, FlipWorkPlaneArgs,
+        FlipWorkPlaneResult, ListWorkPlanesResult, RedefineWorkPlaneArgs, RedefineWorkPlaneResult,
+        WorkPlaneInfo,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -146,78 +143,10 @@ pub(crate) fn ref_plane_scalars(
     Vec::new()
 }
 
-pub(crate) fn edit_offset(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    apply_plane_scalar(def, first_scalar_f64(req)?)
-}
-
-pub(crate) fn edit_angle_axis(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    apply_plane_scalar(def, first_scalar_f64(req)?)
-}
-
-pub(crate) fn edit_parallel(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    parse_parallel(&edit_refs(req)?)
-}
-
-pub(crate) fn edit_three_points(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    parse_three_points(&edit_refs(req)?)
-}
-
-pub(crate) fn edit_line_point(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    parse_line_point(&edit_refs(req)?, false)
-}
-
-pub(crate) fn edit_normal_axis(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    parse_line_point(&edit_refs(req)?, true)
-}
-
-pub(crate) fn edit_two_axes(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    parse_two_axes(&edit_refs(req)?)
-}
-
-fn edit_refs(req: &EditFeatureArgs) -> Result<Vec<String>, DomainError> {
-    let args = req
-        .args
-        .0
-        .as_ref()
-        .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit workPlane", "args with refs array"))?;
-    json_str_list(args, "refs")
-}
+pub(crate) use super::wire_edit::{
+    edit_angle_axis, edit_line_point, edit_normal_axis, edit_offset, edit_parallel,
+    edit_three_points, edit_two_axes,
+};
 
 fn parse_plane_def(req: &CreateWorkPlaneArgs) -> Result<PartFeatureDefinition, DomainError> {
     let refs = req.refs.as_deref().unwrap_or_default();
@@ -286,7 +215,7 @@ fn parse_offset(refs: &[String], offset: &str) -> Result<PartFeatureDefinition, 
     })
 }
 
-fn parse_parallel(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+pub(super) fn parse_parallel(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
     let [p, pt] = refs else {
         return Err(wire_err("workPlane parallel", "2 refs [plane, point]"));
     };
@@ -298,7 +227,7 @@ fn parse_parallel(refs: &[String]) -> Result<PartFeatureDefinition, DomainError>
     ))
 }
 
-fn parse_three_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+pub(super) fn parse_three_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
     let [p1, p2, p3] = refs else {
         return Err(wire_err("workPlane threePoints", "3 point refs"));
     };
@@ -309,7 +238,10 @@ fn parse_three_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainEr
     ]))
 }
 
-fn parse_line_point(refs: &[String], normal: bool) -> Result<PartFeatureDefinition, DomainError> {
+pub(super) fn parse_line_point(
+    refs: &[String],
+    normal: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
     let [line, pt] = refs else {
         return Err(wire_err("workPlane linePoint", "2 refs [axis, point]"));
     };
@@ -339,7 +271,7 @@ fn parse_angle(refs: &[String], angle_str: &str) -> Result<PartFeatureDefinition
     ))
 }
 
-fn parse_two_axes(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+pub(super) fn parse_two_axes(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
     let [a1, a2] = refs else {
         return Err(wire_err("workPlane twoLines", "2 axis refs"));
     };
@@ -363,7 +295,7 @@ fn apply_plane_scalar(
     }
 }
 
-fn update_angle_plane(
+pub(super) fn update_angle_plane(
     a: &WorkPlaneLineAngle,
     deg: f64,
 ) -> Result<PartFeatureDefinition, DomainError> {

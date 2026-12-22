@@ -129,7 +129,12 @@ impl EvaluatedPart {
     }
 
     /// Read the evaluated datum `WorkAxisLine` for a `WorkAxis` feature.
-    pub(crate) fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn axis(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_axis(id); }
+    /// ```
+    pub fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
         self.evaluation
             .datum_evaluation()
             .axis(feature)
@@ -137,7 +142,12 @@ impl EvaluatedPart {
     }
 
     /// Read the evaluated 3D coordinates for a `WorkPoint` feature.
-    pub(crate) fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn pt(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_point(id); }
+    /// ```
+    pub fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
         self.evaluation
             .datum_evaluation()
             .point(feature)
@@ -188,19 +198,6 @@ impl EvaluatedPart {
         feature: FeatureId,
     ) -> Result<AnalyticBodyProperties, DomainError> {
         let body = self.require_body(feature)?;
-        let key = body
-            .body_reference_key(&self.scope, self.document)
-            .map_err(|e| eval_err("body_reference_key", e))?;
-        body.physical_properties(&self.scope, self.document, key)
-            .map_err(|e| eval_err("physical_properties", e))
-    }
-
-    /// Compute real OCCT analytic physical properties for solid body `index` (excluding surface bodies).
-    pub fn solid_body_properties(
-        &self,
-        index: usize,
-    ) -> Result<AnalyticBodyProperties, DomainError> {
-        let body = self.solid_body_at(index)?;
         let key = body
             .body_reference_key(&self.scope, self.document)
             .map_err(|e| eval_err("body_reference_key", e))?;
@@ -439,7 +436,7 @@ fn collect_transformed_shapes(
     Ok(shapes)
 }
 
-fn eval_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
+pub(super) fn eval_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {
         subject: subject.into(),
         expected: detail.to_string(),

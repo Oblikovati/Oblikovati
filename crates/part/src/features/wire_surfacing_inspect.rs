@@ -5,8 +5,8 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     features::{
-        wire_ext::{decode_hex_key, decode_json, encode_json},
-        wire_helpers::wire_err,
+        wire_ext::{decode_json, encode_json},
+        wire_helpers::{decode_hex_bytes, wire_err},
     },
     kernel::NamedSolid,
 };
@@ -207,7 +207,7 @@ fn find_body_by_key<'a>(
     evaluated: &EvaluatedPart,
     raw_key: &str,
 ) -> Result<&'a NamedSolid, DomainError> {
-    let target = decode_hex_key(raw_key)?;
+    let target = decode_hex_bytes("bodyKey", raw_key)?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     bodies
         .iter()

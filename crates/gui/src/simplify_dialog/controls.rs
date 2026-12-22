@@ -20,15 +20,17 @@ impl SimplifyDialog {
         ui.set_next_item_width(-1.0);
         if let Some(_combo) = ui.begin_combo("##simplify-preset", self.preset.label()) {
             for preset in SimplifyPreset::ALL {
-                if ui
+                let chosen = ui
                     .selectable_config(preset.label())
                     .selected(self.preset == preset)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, preset.label(), true);
+                if chosen {
                     self.apply_preset(preset);
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Preset", true);
     }
 
     pub(super) fn draw_bodies_section(
@@ -75,7 +77,7 @@ impl SimplifyDialog {
             )));
         }
         ui.same_line_with_spacing(0.0, 4.0);
-        if widget_abi::button(ui, "<->##simplify-body-mode", [toggle_w, 22.0]) {
+        if crate::accessibility::button(ui, "<->##simplify-body-mode", [toggle_w, 22.0], true) {
             self.body_mode = match self.body_mode {
                 SimplifyBodyMode::Exclude => SimplifyBodyMode::Include,
                 SimplifyBodyMode::Include => SimplifyBodyMode::Exclude,
@@ -86,20 +88,26 @@ impl SimplifyDialog {
         }
         if has_manual {
             ui.same_line_with_spacing(0.0, 4.0);
-            if widget_abi::button(ui, "X##simplify-body-clear", [clear_w, 22.0]) {
+            if crate::accessibility::button(ui, "X##simplify-body-clear", [clear_w, 22.0], true) {
                 self.selected_bodies.clear();
             }
         }
-        if ui.checkbox("Exclude Bodies by size", &mut self.exclude_by_size) {
+        if crate::accessibility::checkbox(
+            ui,
+            "Exclude Bodies by size",
+            &mut self.exclude_by_size,
+            true,
+        ) {
             self.preset = SimplifyPreset::Custom;
         }
         if self.exclude_by_size {
             row_label(ui, "Max. Diagonal");
             ui.set_next_item_width(-1.0);
-            if ui
+            let edited = ui
                 .input_text("##simplify-max-diagonal", &mut self.max_diagonal_text)
-                .build()
-            {
+                .build();
+            crate::accessibility::record_input(ui, "Max. Diagonal", true);
+            if edited {
                 self.preset = SimplifyPreset::Custom;
             }
         }
@@ -159,7 +167,8 @@ impl SimplifyDialog {
             }
             if has_env {
                 ui.same_line_with_spacing(0.0, 4.0);
-                if widget_abi::button(ui, "X##simplify-env-clear", [clear_w, 22.0]) {
+                if crate::accessibility::button(ui, "X##simplify-env-clear", [clear_w, 22.0], true)
+                {
                     self.envelope_bodies.clear();
                     self.pick_mode = GuiSimplifyPickMode::Envelopes;
                     actions.push(GuiShellAction::Simplify(GuiSimplifyAction::SetPickMode(
@@ -172,15 +181,17 @@ impl SimplifyDialog {
         ui.set_next_item_width(-1.0);
         if let Some(_combo) = ui.begin_combo("##simplify-env-type", self.envelope_type.label()) {
             for kind in SimplifyEnvelopeType::ALL {
-                if ui
+                let chosen = ui
                     .selectable_config(kind.label())
                     .selected(self.envelope_type == kind)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, kind.label(), true);
+                if chosen {
                     self.envelope_type = kind;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Envelope Type", true);
     }
 
     pub(super) fn draw_features_section(&mut self, ui: &Ui) {
@@ -233,10 +244,20 @@ impl SimplifyDialog {
 
     pub(super) fn draw_advanced_section(&mut self, ui: &Ui) {
         ui.text("Advanced Properties");
-        if ui.checkbox("Fill internal voids", &mut self.fill_internal_voids) {
+        if crate::accessibility::checkbox(
+            ui,
+            "Fill internal voids",
+            &mut self.fill_internal_voids,
+            true,
+        ) {
             self.preset = SimplifyPreset::Custom;
         }
-        if ui.checkbox("Remove internal bodies", &mut self.remove_internal_bodies) {
+        if crate::accessibility::checkbox(
+            ui,
+            "Remove internal bodies",
+            &mut self.remove_internal_bodies,
+            true,
+        ) {
             self.preset = SimplifyPreset::Custom;
         }
     }
@@ -263,7 +284,7 @@ impl SimplifyDialog {
         let half = ((ui.content_region_avail()[0] - 6.0) * 0.5).max(60.0);
         {
             let _disabled = ui.begin_disabled(!can_commit);
-            if widget_abi::button(ui, "OK##simplify-ok", [half, 24.0])
+            if crate::accessibility::button(ui, "OK##simplify-ok", [half, 24.0], can_commit)
                 && let Some(action) = commit_action
             {
                 if let GuiShellAction::Simplify(GuiSimplifyAction::Commit(ref request)) = action {
@@ -273,7 +294,7 @@ impl SimplifyDialog {
             }
         }
         ui.same_line_with_spacing(0.0, 6.0);
-        if widget_abi::button(ui, "Cancel##simplify-cancel", [half, 24.0]) {
+        if crate::accessibility::button(ui, "Cancel##simplify-cancel", [half, 24.0], true) {
             self.close(actions);
         }
     }
@@ -295,18 +316,23 @@ fn draw_mode_combo(
     let mut changed = false;
     row_label(ui, label);
     ui.set_next_item_width(-1.0);
-    if let Some(_combo) = ui.begin_combo(id, mode.label()) {
+    let preview = mode.label();
+    if let Some(_combo) = ui.begin_combo(id, preview) {
         for &option in options {
-            if ui
+            let chosen = ui
                 .selectable_config(option.label())
                 .selected(*mode == option)
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, option.label(), true);
+            if chosen {
                 *mode = option;
                 changed = true;
             }
         }
+    } else {
+        crate::accessibility::record_list_item(ui, preview, true);
     }
+    crate::accessibility::record_list_item(ui, label, true);
     changed
 }
 
@@ -326,6 +352,7 @@ pub(super) fn draw_removal_row(
         if ui.input_text(&range_id, text).build() {
             changed = true;
         }
+        crate::accessibility::record_input(ui, range_label, true);
     }
     changed
 }
@@ -348,9 +375,11 @@ fn selector_pill(ui: &Ui, label: &str, filled: bool, active: bool, size: [f32; 2
         ui.style_color(imgui::StyleColor::Button)
     };
     let _bg = ui.push_style_color(imgui::StyleColor::Button, bg);
-    widget_abi::button(ui, label, size)
+    crate::accessibility::button(ui, label, size, true)
 }
 
 fn toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> bool {
-    widget_abi::toggle_button(ui, label, size, selected)
+    let clicked = widget_abi::toggle_button(ui, label, size, selected);
+    crate::accessibility::record_button(ui, label, true);
+    clicked
 }

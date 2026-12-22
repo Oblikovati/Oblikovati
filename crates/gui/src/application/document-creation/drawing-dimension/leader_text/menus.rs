@@ -32,13 +32,13 @@ impl LeaderTextTool {
             LeaderTextStage::PickingPoints { points_mm, .. } if points_mm.len() >= 2
         );
         let disabled = ui.begin_disabled(!can_continue);
-        if crate::widget_abi::button(ui, "Continue", [110.0, 0.0]) {
+        if crate::accessibility::button(ui, "Continue", [110.0, 0.0], can_continue) {
             self.begin_format_text_for_new(state);
             ui.close_current_popup();
         }
         drop(disabled);
         ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [110.0, 0.0]) {
+        if crate::accessibility::button(ui, "Cancel", [110.0, 0.0], true) {
             self.cancel();
             ui.close_current_popup();
         }
@@ -47,20 +47,18 @@ impl LeaderTextTool {
             &self.stage,
             LeaderTextStage::PickingPoints { points_mm, .. } if points_mm.len() >= 2
         );
-        if ui.menu_item_config("Back").enabled(can_back).build()
+        if crate::accessibility::menu_item_enabled(ui, "Back", can_back)
             && let LeaderTextStage::PickingPoints { points_mm, .. } = &mut self.stage
             && points_mm.len() > 1
         {
             points_mm.pop();
         }
         // Single-segment Leader is shown disabled once an edge and leader point have been picked.
-        ui.menu_item_config("Single-segment Leader")
-            .enabled(false)
-            .build();
+        crate::accessibility::menu_item_enabled(ui, "Single-segment Leader", false);
         ui.separator();
-        ui.menu_item("Zoom Window");
-        ui.menu_item("Zoom All");
-        ui.menu_item("Pan");
+        crate::accessibility::menu_item(ui, "Zoom Window");
+        crate::accessibility::menu_item(ui, "Zoom All");
+        crate::accessibility::menu_item(ui, "Pan");
     }
 
     fn draw_placed_menu(
@@ -88,10 +86,10 @@ impl LeaderTextTool {
             return;
         };
 
-        if ui.menu_item("Edit Leader Text") {
+        if crate::accessibility::menu_item(ui, "Edit Leader Text") {
             self.open_edit_existing(doc_id, leader.clone());
         }
-        if ui.menu_item("Edit Unit Attributes") {
+        if crate::accessibility::menu_item(ui, "Edit Unit Attributes") {
             let std_name = state
                 .drawing_documents
                 .get(&doc_id)
@@ -100,17 +98,17 @@ impl LeaderTextTool {
             self.unit_attributes_dialog
                 .open_for(doc_id, &std_name, leader.clone());
         }
-        if ui.menu_item("Edit Arrowhead") {
+        if crate::accessibility::menu_item(ui, "Edit Arrowhead") {
             self.arrowhead_palette.open_for(doc_id, leader.clone());
         }
         ui.separator();
-        if ui.menu_item("Add Vertex / Leader") {
+        if crate::accessibility::menu_item(ui, "Add Vertex / Leader") {
             self.document = Some(doc_id);
             self.stage = LeaderTextStage::AddVertex {
                 leader_name: leader.name.clone(),
             };
         }
-        if ui.menu_item("Delete Leader") {
+        if crate::accessibility::menu_item(ui, "Delete Leader") {
             actions.push(GuiShellAction::DrawingDimension(
                 GuiDrawingDimensionAction::DeleteLeaderText {
                     drawing: doc_id,
@@ -119,12 +117,12 @@ impl LeaderTextTool {
             ));
             self.selected_leader = None;
         }
-        ui.menu_item("Pattern Symbols/Blocks");
-        if ui
-            .menu_item_config("Attach Text to Leader")
-            .selected(leader.attached_to_leader)
-            .build()
-        {
+        crate::accessibility::menu_item(ui, "Pattern Symbols/Blocks");
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Attach Text to Leader",
+            leader.attached_to_leader,
+        ) {
             let mut updated = leader.clone();
             updated.attached_to_leader = !updated.attached_to_leader;
             actions.push(GuiShellAction::DrawingDimension(
@@ -135,8 +133,8 @@ impl LeaderTextTool {
             ));
         }
         ui.separator();
-        ui.menu_item("Copy");
-        if ui.menu_item("Delete") {
+        crate::accessibility::menu_item(ui, "Copy");
+        if crate::accessibility::menu_item(ui, "Delete") {
             actions.push(GuiShellAction::DrawingDimension(
                 GuiDrawingDimensionAction::DeleteLeaderText {
                     drawing: doc_id,
@@ -146,7 +144,7 @@ impl LeaderTextTool {
             self.selected_leader = None;
         }
         ui.separator();
-        ui.menu_item("Edit Dimension Style");
-        ui.menu_item("New Dimension Style");
+        crate::accessibility::menu_item(ui, "Edit Dimension Style");
+        crate::accessibility::menu_item(ui, "New Dimension Style");
     }
 }

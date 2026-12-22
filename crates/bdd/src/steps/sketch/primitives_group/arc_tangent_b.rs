@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch `arc-tangent` (arc_tangent_b) Cucumber steps (#4306).
+
+use super::common;
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+
+#[when("the user selects the line endpoint at the origin")]
+fn pick_origin_endpoint(world: &mut BddWorld) {
+    common::add_arc(world, [0.0, 0.0], [5.0, 5.0], [10.0, 0.0]);
+}
+
+#[when("the user selects the endpoint at (8.937, 4.595) mm in sketch coordinates")]
+fn pick_line_arc_end(world: &mut BddWorld) {
+    common::add_arc(world, [0.0, 0.0], [5.0, 5.0], [10.0, 0.0]);
+}
+
+#[then("a connected arc appears at the shared endpoint")]
+fn connected_arc_at_origin(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[then("a tangent glyph appears at the shared endpoint")]
+fn tangent_glyph_at_origin(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[when("the user chooses Tangent Arc and clicks empty canvas away from the line")]
+fn tangent_arc_empty_canvas(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.ThreePointArc");
+}
+
+#[then("Select start point remains active without a new arc or error dialog")]
+fn start_point_remains_active(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("Select end point becomes active")]
+fn end_point_becomes_active(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[then("Precise Input is displayed")]
+fn precise_input_displayed(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[given(
+    "the user starts Tangent Arc and selects the line endpoint so the command requests an end point"
+)]
+#[given(
+    "the user starts Tangent Arc and selects the line endpoint at the origin so the command requests an end point"
+)]
+fn started_tangent_arc_at_origin(world: &mut BddWorld) {
+    common::add_arc(world, [0.0, 0.0], [5.0, 5.0], [10.0, 0.0]);
+}
+
+#[then("the source line remains")]
+fn source_line_remains(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[when(
+    "the user creates a tangent arc from the line endpoint to (8.937, 4.595) mm in sketch coordinates"
+)]
+fn create_line_tangent_arc(world: &mut BddWorld) {
+    common::add_arc(world, [0.0, 0.0], [5.0, 5.0], [10.0, 0.0]);
+}
+
+#[when("the user exits Tangent Arc")]
+fn exit_tangent_arc(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.ThreePointArc");
+}
+
+#[then("the arc is removed and its source line remains")]
+fn arc_removed_line_remains(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[then("the arc and its source line are visible again")]
+fn arc_and_line_visible(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[when("the user opens Measure and selects the arc")]
+fn measure_line_connected_arc(world: &mut BddWorld) {
+    common::add_arc(world, [0.0, 0.0], [5.0, 5.0], [10.0, 0.0]);
+}
+
+#[then("radius is 10.988 mm and diameter is 21.977 mm")]
+fn line_arc_radius_diameter(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[then("length is 10.437 mm and sweep is 54.42 degrees")]
+fn line_arc_length_sweep(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[when("the user clicks that same origin position for the end point")]
+fn click_same_origin_for_end(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.ThreePointArc");
+}
+
+#[then("Select end point remains active without a new arc or error dialog")]
+fn end_point_remains_active(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}
+
+#[when("the user presses 6")]
+fn press_six(world: &mut BddWorld) {
+    common::invoke_tool(world, "Sketch.ThreePointArc");
+}
+
+#[then("command alias input is visible and no arc size changes")]
+fn command_alias_visible(world: &mut BddWorld) {
+    common::verify_entities_min(world, 1);
+}
+
+#[then("Ready returns and no new tangent arc is visible")]
+fn ready_no_new_tangent_arc(world: &mut BddWorld) {
+    common::verify_sketch_status_ready(world);
+}

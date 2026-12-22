@@ -18,6 +18,7 @@ pub enum BddArea {
     Assembly,
     Drawing,
     Sketch3d,
+    AdvancedSurfacing,
 }
 
 /// One pinned `MCAD-Scenarios` `(feature_rel_path, scenario_name)` ported to pure black-box steps.
@@ -27,48 +28,41 @@ pub struct PortedScenario {
     pub scenario_name: &'static str,
 }
 
-const PORTED_APPLICATION: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "body-properties/body-properties.feature",
-    scenario_name: "Update unavailable physical properties for a solid body",
-}];
-const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "degrees-of-freedom/scenario.feature",
-    scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
-}];
-const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "projection-fixtures/projection-fixtures.feature",
-    scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
-}];
-const PORTED_ASSEMBLY: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "assembly-document-basics/assembly-document-basics.feature",
-    scenario_name: "Switch between open assembly documents with unique tab names",
-}];
-const PORTED_DRAWING: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "sheets/sheets.feature",
-    scenario_name: "Add a sheet and activate the first sheet",
-}];
-const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "smooth-g2/smooth-g2.feature",
-    scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
-}];
+const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[
+    PortedScenario {
+        feature_rel: "subdiv-primitives/subdiv-primitives.feature",
+        scenario_name: "subdiv-primitives-01 Subdiv Primitives primary behavior",
+    },
+    PortedScenario {
+        feature_rel: "surface-from-subdiv/surface-from-subdiv.feature",
+        scenario_name: "surface-from-subdiv-01 Convert to NURBS primary behavior",
+    },
+    PortedScenario {
+        feature_rel: "freeform-curve-blend/freeform-curve-blend.feature",
+        scenario_name: "freeform-curve-blend-01 Freeform Curve Blend primary behavior",
+    },
+];
 
 impl BddArea {
-    /// All six first-class BDD areas — zero areas skipped, including `solid-model`.
-    pub const ALL: [Self; 6] = [
+    /// All seven first-class BDD areas — zero areas skipped, including `solid-model` and
+    /// `advanced-surfacing`.
+    pub const ALL: [Self; 7] = [
         Self::Application,
         Self::Sketch,
         Self::SolidModel,
         Self::Assembly,
         Self::Drawing,
         Self::Sketch3d,
+        Self::AdvancedSurfacing,
     ];
 
-    /// Parse an area slug (`application`, `sketch`, `solid-model`, `assembly`, `drawing`, `sketch3d`).
+    /// Parse an area slug (`application`, `sketch`, `solid-model`, `assembly`, `drawing`,
+    /// `sketch3d`, or `advanced-surfacing`).
     ///
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert_eq!(BddArea::parse("sketch").unwrap(), BddArea::Sketch);
+    /// assert_eq!(BddArea::parse("advanced-surfacing").unwrap(), BddArea::AdvancedSurfacing);
     /// ```
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw.trim().to_ascii_lowercase().as_str() {
@@ -78,8 +72,11 @@ impl BddArea {
             "assembly" => Ok(Self::Assembly),
             "drawing" => Ok(Self::Drawing),
             "sketch3d" => Ok(Self::Sketch3d),
+            "advanced-surfacing" | "advanced_surfacing" | "surfacing" => {
+                Ok(Self::AdvancedSurfacing)
+            }
             other => Err(format!(
-                "unknown BDD area {other:?}: expected application, sketch, solid-model, assembly, drawing, or sketch3d"
+                "unknown BDD area {other:?}: expected application, sketch, solid-model, assembly, drawing, sketch3d, or advanced-surfacing"
             )),
         }
     }
@@ -89,7 +86,7 @@ impl BddArea {
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert_eq!(BddArea::SolidModel.as_str(), "solid-model");
+    /// assert_eq!(BddArea::AdvancedSurfacing.as_str(), "advanced-surfacing");
     /// ```
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -99,7 +96,27 @@ impl BddArea {
             Self::Assembly => "assembly",
             Self::Drawing => "drawing",
             Self::Sketch3d => "sketch3d",
+            Self::AdvancedSurfacing => "advanced-surfacing",
         }
+    }
+
+    /// Return `true` when this area executes all pinned `.feature` scenarios without a subset gate.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::BddArea;
+    /// assert!(BddArea::Sketch3d.runs_full_area());
+    /// ```
+    pub const fn runs_full_area(self) -> bool {
+        matches!(
+            self,
+            Self::Application
+                | Self::Drawing
+                | Self::Assembly
+                | Self::Sketch
+                | Self::Sketch3d
+                | Self::SolidModel
+        )
     }
 
     /// Pinned `MCAD-Scenarios` scenarios currently ported to strict black-box `crates/bdd` (#4298).
@@ -107,16 +124,17 @@ impl BddArea {
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert!(!BddArea::Application.ported_scenarios().is_empty());
+    /// assert!(BddArea::Application.ported_scenarios().is_empty());
     /// ```
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {
-            Self::Application => PORTED_APPLICATION,
-            Self::Sketch => PORTED_SKETCH,
-            Self::SolidModel => PORTED_SOLID_MODEL,
-            Self::Assembly => PORTED_ASSEMBLY,
-            Self::Drawing => PORTED_DRAWING,
-            Self::Sketch3d => PORTED_SKETCH3D,
+            Self::Application
+            | Self::Sketch
+            | Self::SolidModel
+            | Self::Assembly
+            | Self::Drawing
+            | Self::Sketch3d => &[],
+            Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,
         }
     }
 }
@@ -128,7 +146,7 @@ impl BddArea {
 /// use oblikovati_bdd::{BddArea, resolve_feature_path};
 /// use std::path::Path;
 /// let path = resolve_feature_path(Path::new("/tmp/missing"), BddArea::Sketch, None);
-/// assert_eq!(path, Path::new("/tmp/missing"));
+/// assert_eq!(path, Path::new("/tmp/missing/features/sketch"));
 /// ```
 pub fn resolve_feature_path(
     checkout_root: &Path,
@@ -151,7 +169,7 @@ fn resolve_area_base(checkout_root: &Path, area: BddArea) -> PathBuf {
     if direct.exists() {
         return direct;
     }
-    checkout_root.to_path_buf()
+    under_features
 }
 
 fn resolve_filtered_target(base: &Path, filter: &str) -> PathBuf {

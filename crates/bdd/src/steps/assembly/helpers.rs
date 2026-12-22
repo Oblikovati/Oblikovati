@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shared black-box helpers for all 32 Assembly BDD suites (`oblikovati-api` + AccessKit + native input).
+
+use crate::{
+    a11y::A11yNode,
+    input::InputChannelProvenance,
+    steps::shell::{
+        capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
+    },
+    world::BddWorld,
+};
+use cucumber::given;
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{ActivateDocumentArgs, OccurrenceInfo},
+};
+use std::time::{Duration, Instant};
+
+const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
+    world
+        .record_input(action, InputChannelProvenance::PublicWireApi)
+        .expect("record public wire provenance");
+}
+
+pub(crate) fn open_assembly_fixture(world: &mut BddWorld, relative: &str) -> u64 {
+    let id = open_pinned_in_live_window(world, relative);
+    refresh_assembly_state(world);
+    id
+}
+
+pub(crate) fn open_second_assembly_fixture(world: &mut BddWorld, relative: &str) -> u64 {
+    let path = world
+        .copy_pinned_fixture(relative)
+        .unwrap_or_else(|e| panic!("copy pinned fixture {relative}: {e}"));
+    let id = open_document_wire(world, &path);
+    refresh_assembly_state(world);
+    id
+}
+
+pub(crate) fn list_occurrences(world: &BddWorld) -> Vec<OccurrenceInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .occurrences(&EmptyObject::default())
+        .expect("assembly.occurrences should succeed")
+        .occurrences
+        .unwrap_or_default()
+}
+
+pub(crate) fn find_occ(world: &BddWorld, name: &str) -> OccurrenceInfo {
+    let occs = list_occurrences(world);
+    occs.iter()
+        .find(|o| o.name == name || o.name.starts_with(name))
+        .cloned()
+        .unwrap_or_else(|| panic!("occurrence {name:?} not found in {:?}", occs))
+}
+
+pub(crate) fn target_name(world: &BddWorld) -> String {
+    world
+        .assembly
+        .selected_occurrence
+        .clone()
+        .or_else(|| world.assembly.occurrence_names.first().cloned())
+        .unwrap_or_else(|| panic!("expected at least one assembly occurrence"))
+}
+
+pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        let last_err = match world.find_widget(query) {
+            Ok(node) => return node,
+            Err(err) => err,
+        };
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
+            world.query_widgets().map(|v| v
+                .into_iter()
+                .take(25)
+                .map(|n| format!("{}:{}", n.role, n.name))
+                .collect::<Vec<_>>())
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
+pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Ok(node) = world.find_widget(query)
+            && node.enabled == expected
+        {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
+            world.find_widget(query)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
+pub(crate) fn wait_for_widget_checked(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Ok(node) = world.find_widget(query)
+            && node.checked == expected
+        {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not reach checked={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
+            world.find_widget(query)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
+pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .click_widget(query)
+        .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn right_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .right_click_widget(query)
+        .unwrap_or_else(|e| panic!("right-click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .double_click_widget(query)
+        .unwrap_or_else(|e| panic!("double-click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn assert_widget_absent(world: &BddWorld, query: &str) {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    while Instant::now() < deadline {
+        if world.find_widget(query).is_err() {
+            return;
+        }
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+    panic!("expected accessible widget {query:?} to be absent");
+}
+
+pub(crate) fn refresh_assembly_state(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    world.assembly.occurrence_names = occs.iter().map(|o| o.name.clone()).collect();
+    world.assembly.grounded_occurrences = occs
+        .iter()
+        .filter(|o| o.grounded)
+        .map(|o| o.name.clone())
+        .collect();
+}
+
+pub(crate) fn ensure_assembly_document(world: &mut BddWorld) {
+    if world.process.is_some() && world.shell.active_document_id.is_some() {
+        return;
+    }
+    open_assembly_fixture(world, "fixtures/cad/assembly-one-occurrence.oad");
+}
+
+pub(crate) fn find_open_doc_id(world: &BddWorld, name: &str) -> u64 {
+    let needle = name.trim_end_matches(".oad");
+    world
+        .shell
+        .open_documents
+        .iter()
+        .find(|(doc_name, _)| doc_name == name || doc_name.contains(needle))
+        .map(|(_, id)| *id)
+        .unwrap_or_else(|| {
+            panic!(
+                "open document {name:?} not found in {:?}",
+                world.shell.open_documents
+            )
+        })
+}
+
+pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
+    record_wire(world, "documents.activate");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&ActivateDocumentArgs { id })
+        .expect("documents.activate should succeed");
+    world.shell.active_document_id = Some(id);
+    refresh_assembly_state(world);
+}
+
+/// Clicks the last (top-most, latest drawn) widget whose name equals `query`, or
+/// failing that contains it, case-insensitively. Modal buttons such as `OK` are
+/// drawn after the dialog beneath them, so the last match is the modal's own.
+pub(crate) fn click_last_widget(world: &mut BddWorld, query: &str) {
+    let _ = wait_for_widget(world, query);
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let target =
+        last_widget_named(&nodes, query).unwrap_or_else(|| panic!("widget {query:?} not found"));
+    let pt = target
+        .center()
+        .unwrap_or_else(|| panic!("widget {query:?} has no bounds"));
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click widget {query:?}: {e}"));
+}
+
+fn last_widget_named<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
+    let needle = query.trim().to_ascii_lowercase();
+    let exact = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().to_ascii_lowercase() == needle);
+    exact.or_else(|| {
+        nodes
+            .iter()
+            .rev()
+            .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+    })
+}
+
+pub(crate) fn capture_assembly_frame(world: &mut BddWorld, tag: &str) {
+    capture_and_verify_vulkan_frame(world, tag);
+}
+
+#[given("an assembly document is active in the MCAD Software")]
+async fn given_active_assembly_document(world: &mut BddWorld) {
+    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
+}
+
+#[given(regex = r#"^the saved empty assembly fixture "([^"]+)" is active in the MCAD Software$"#)]
+async fn given_saved_empty_assembly_fixture(world: &mut BddWorld, fixture: String) {
+    open_assembly_fixture(world, &fixture);
+}
+
+/// Closes every open document over the wire so the Given starts from Home.
+/// Fails closed: a document that the host refuses to close would leave the
+/// "no model document open" precondition false.
+fn close_all_open_documents(world: &BddWorld) {
+    let client = world
+        .client()
+        .unwrap_or_else(|e| panic!("wire client to close open documents: {e}"));
+    let args = oblikovati_api::wire::CloseAllDocumentsArgs { force: true };
+    client
+        .documents()
+        .close_all(&args)
+        .unwrap_or_else(|e| panic!("documents.closeAll (force): {e}"));
+}
+
+#[given("Home is active with no model document open in the MCAD Software")]
+async fn given_home_active_no_document(world: &mut BddWorld) {
+    if world.process.is_none() {
+        world
+            .launch_app(&[])
+            .unwrap_or_else(|e| panic!("launch live window at Home: {e}"));
+    } else {
+        close_all_open_documents(world);
+    }
+    world.shell.active_document_id = None;
+    world.shell.active_document_name = None;
+    world.shell.open_documents.clear();
+}
+
+#[given(regex = r#"^a fresh MCAD Software session loads `([^`]+)` as its active project$"#)]
+async fn given_fresh_session_loads_project(world: &mut BddWorld, project: String) {
+    let staged = world
+        .copy_pinned_fixture(&project)
+        .unwrap_or_else(|e| panic!("stage project fixture {project}: {e}"));
+    world
+        .launch_app(&[staged])
+        .unwrap_or_else(|e| panic!("launch live window with project {project}: {e}"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::last_widget_named;
+    use crate::A11yNode;
+
+    fn node(name: &str, x: i16) -> A11yNode {
+        A11yNode {
+            name: name.into(),
+            role: "button".into(),
+            bounds: Some([x, 0, 10, 10]),
+            enabled: true,
+            checked: false,
+        }
+    }
+
+    #[test]
+    fn last_widget_named_prefers_the_latest_exact_match_then_a_substring() {
+        let nodes = vec![
+            node("OK", 1),
+            node("Cancel", 2),
+            node(" ok ", 3),
+            node("OK All", 4),
+        ];
+        assert_eq!(
+            last_widget_named(&nodes, "OK").map(|n| n.bounds),
+            Some(Some([3, 0, 10, 10]))
+        );
+        assert_eq!(
+            last_widget_named(&nodes, "all").map(|n| n.name.as_str()),
+            Some("OK All")
+        );
+        assert!(last_widget_named(&nodes, "Help").is_none());
+    }
+}

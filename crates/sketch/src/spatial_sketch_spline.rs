@@ -31,6 +31,17 @@ impl SpatialSplineKind {
     }
 }
 
+/// A persisted tangent handle on a 3D spline fit point.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialSplineHandle {
+    pub id: SketchEntityId,
+    pub spline: SketchEntityId,
+    pub fit_point_index: usize,
+    pub tangent: [f64; 3],
+    pub weight: f64,
+}
+
 /// A 3D control-vertex or interpolation spline referencing an ordered sequence of points in the same sketch.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,6 +113,28 @@ impl SpatialSketch {
     /// Look up a 3D control-vertex spline by entity identity.
     pub fn spline(&self, id: SketchEntityId) -> Option<&SpatialSketchControlVertexSpline> {
         self.splines.iter().find(|spline| spline.id == id)
+    }
+
+    /// Return all persisted 3D spline tangent handles in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.spline_handles(); }
+    /// ```
+    pub fn spline_handles(&self) -> &[SpatialSplineHandle] {
+        &self.extended.spline_handles
+    }
+
+    pub(super) fn set_validated_spline_handles(
+        &mut self,
+        handles: Vec<SpatialSplineHandle>,
+    ) -> Result<(), String> {
+        let mut ids = BTreeSet::new();
+        for handle in &handles {
+            validate_spline_handle(handle, &self.splines, &mut ids)?;
+        }
+        self.extended.spline_handles = handles;
+        Ok(())
     }
 
     /// Resolve all control vertex positions for a spline in order.
@@ -279,4 +312,61 @@ fn evaluate_bspline(positions: &[[f64; 3]], degree: usize, knots: &[f64], t: f64
         }
     }
     d[degree]
+}
+
+fn validate_spline_handle(
+    handle: &SpatialSplineHandle,
+    splines: &[SpatialSketchControlVertexSpline],
+    ids: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if handle.id.0 == 0 || !ids.insert(handle.id) {
+        return Err(format!(
+            "spatial spline handle {:?}: expected a unique nonzero identity",
+            handle.id
+        ));
+    }
+    validate_spline_handle_target(handle, splines)?;
+    validate_spline_handle_vector(handle)
+}
+
+fn validate_spline_handle_target(
+    handle: &SpatialSplineHandle,
+    splines: &[SpatialSketchControlVertexSpline],
+) -> Result<(), String> {
+    let spline = splines
+        .iter()
+        .find(|s| s.id == handle.spline)
+        .ok_or_else(|| {
+            format!(
+                "spatial spline handle {:?} spline {:?}: expected an existing spline",
+                handle.id, handle.spline
+            )
+        })?;
+    if handle.fit_point_index >= spline.control_vertices.len() {
+        return Err(format!(
+            "spatial spline handle {:?} fit_point_index {}: expected < {}",
+            handle.id,
+            handle.fit_point_index,
+            spline.control_vertices.len()
+        ));
+    }
+    Ok(())
+}
+
+fn validate_spline_handle_vector(handle: &SpatialSplineHandle) -> Result<(), String> {
+    let t = handle.tangent;
+    let len = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
+    if !t.iter().all(|v| v.is_finite()) || len <= crate::tolerances::PARAMETRIC_TOL {
+        return Err(format!(
+            "spatial spline handle {:?} tangent {t:?}: expected finite nonzero vector",
+            handle.id
+        ));
+    }
+    if !handle.weight.is_finite() || handle.weight <= 0.0 {
+        return Err(format!(
+            "spatial spline handle {:?} weight {}: expected finite positive number",
+            handle.id, handle.weight
+        ));
+    }
+    Ok(())
 }

@@ -35,6 +35,7 @@ pub struct NativeGui {
     last_capture: oblikovati_gui::GuiInputCapture,
     window_controls: Option<oblikovati_gui::GuiWindowControls>,
     close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
+    pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     accessibility_popup_active: bool,
     accessibility_focus_frames: u8,
     clipboard: Option<GuiClipboard>,
@@ -236,6 +237,7 @@ impl NativeGui {
             extrude_profile_target: None,
             window_controls: None,
             close_prompt: None,
+            accessible_widgets: Vec::new(),
             accessibility_popup_active: false,
             accessibility_focus_frames: 0,
             clipboard,
@@ -273,6 +275,7 @@ impl NativeGui {
         self.extrude_profile_target = output.extrude_profile_target;
         self.window_controls = Some(output.window_controls);
         self.close_prompt = output.close_prompt;
+        self.accessible_widgets = output.accessible_widgets;
         self.accessibility_popup_active = output.accessibility_popup_active;
         self.accessibility_focus_frames = self.accessibility_focus_frames.saturating_sub(1);
         self.deadline = (self.activity.needs_frame() || self.accessibility_focus_frames > 0)
@@ -467,7 +470,6 @@ impl NativeHeadWindow {
         })
     }
 }
-
 fn publish_gui(
     view: &mut oblikovati_viewport::Viewport,
     gui: &mut NativeGui,
@@ -488,7 +490,6 @@ fn publish_gui(
     }
     Ok(())
 }
-
 #[cfg(all(test, target_os = "linux"))]
 mod clipboard_health_tests;
 #[cfg(all(test, not(target_os = "macos")))]

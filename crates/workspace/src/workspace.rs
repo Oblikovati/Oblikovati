@@ -34,6 +34,17 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
+    /// Inject a session-scoped [`GuidSource`] used when commands implicitly open component files.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.set_guid_source(oblikovati_foundation::SystemGuidSource);
+    /// ```
+    pub fn set_guid_source(&mut self, source: impl GuidSource + 'static) {
+        self.state.guid_source = Box::new(source);
+    }
+
     /// Create and activate a fresh document of `kind` with a stamped [`oblikovati_foundation::FileIdentity`].
     ///
     /// # Example
@@ -220,9 +231,61 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn preview_pending_sketch_move(&self, token: &str) -> Option<crate::CertifiedMovePreview> {
         self.state
+            .session_scalars
             .pending_sketch_moves
             .get(token)
             .map(crate::CertifiedMovePreview::from_plan)
+    }
+
+    /// Update live window frame dimensions reported by `windows.listFrames`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.set_window_frame(1440, 900);
+    /// ```
+    pub fn set_window_frame(&mut self, width: i64, height: i64) {
+        self.state.shell.update_window_frame(width, height);
+    }
+
+    /// Return the current shell status-bar text.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.status_text(), "Ready");
+    /// ```
+    pub fn status_text(&self) -> &str {
+        &self.state.shell.status_text
+    }
+
+    /// Update the shell status-bar text reported by `status.getText`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.set_status_text("Applied");
+    /// assert_eq!(ws.status_text(), "Applied");
+    /// ```
+    pub fn set_status_text(&mut self, text: impl Into<String>) {
+        self.state.shell.status_text = text.into();
+    }
+
+    pub(crate) fn open_document_with_session_guids(
+        &mut self,
+        path: &Path,
+        version: &str,
+    ) -> Result<DocumentId, WorkspaceError> {
+        let mut guids = std::mem::replace(
+            &mut self.state.guid_source,
+            Box::new(oblikovati_foundation::SystemGuidSource),
+        );
+        let result = self.open_document(path, version, guids.as_mut());
+        self.state.guid_source = guids;
+        result
     }
 
     pub(crate) fn read_canonical(

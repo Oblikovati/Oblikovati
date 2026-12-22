@@ -126,6 +126,7 @@ class CaptureTests(unittest.TestCase):
         for area, expected in (
             ("sketch", "sketch_scenarios_use_the_native_window"),
             ("solid-model", "application_scenarios_use_the_native_window"),
+            ("drawing", "application_scenarios_use_the_native_window"),
         ):
             self.assertIn(expected, native_command(area))
             self.check_area_filter(area)
@@ -150,7 +151,7 @@ class CaptureTests(unittest.TestCase):
                     "--locked",
                     "-p",
                     "oblikovati-bdd",
-                    "--tests",
+                    "--test=bdd_suite",
                     "sketch_scenarios_use_the_native_window",
                     "--",
                     "--nocapture",
@@ -169,7 +170,7 @@ class CaptureTests(unittest.TestCase):
             self.assertNotIn("OBK_BDD_DIAGNOSTIC", runner.environment)
             self.assertEqual(
                 runner.environment.get("OBK_BDD_AREA"),
-                "solid-model" if area == "solid-model" else None,
+                area if area in ("solid-model", "drawing") else None,
             )
 
     def test_failure_or_changed_inputs_never_publish_a_receipt(self) -> None:

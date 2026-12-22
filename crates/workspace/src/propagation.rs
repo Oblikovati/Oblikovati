@@ -145,6 +145,21 @@ impl WorkspaceDependencies {
         self.edges.iter().cloned().collect()
     }
 
+    /// Return the document that `consumer` loads for `reference`, if it is linked.
+    ///
+    /// # Example
+    /// ```
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::default();
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// assert!(deps.source_of(id, "Bracket.opd").is_none());
+    /// ```
+    pub fn source_of(&self, consumer: DocumentId, reference: &str) -> Option<DocumentId> {
+        let mut edges = self.edges.iter();
+        edges
+            .find(|edge| edge.consumer == consumer && edge.reference == reference)
+            .map(|edge| edge.source)
+    }
+
     /// Return all direct and transitive consumers of `source` in breadth-first topological order.
     ///
     /// # Example

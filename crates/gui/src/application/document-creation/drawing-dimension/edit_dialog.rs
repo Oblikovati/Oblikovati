@@ -137,6 +137,7 @@ impl EditDimensionDialog {
             )
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, EDIT_DIMENSION_WINDOW);
             self.draw_tab_strip(ui);
             ui.separator();
             match self.active_tab {
@@ -145,8 +146,13 @@ impl EditDimensionDialog {
                 EditDimensionTab::InspectionDimension => self.draw_inspection_tab(ui),
             }
             ui.separator();
-            ui.checkbox("Edit dimension when created", edit_when_created);
-            if ui.button("OK") {
+            crate::accessibility::checkbox(
+                ui,
+                "Edit dimension when created",
+                edit_when_created,
+                true,
+            );
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 if let Some(dim) = self.working.clone() {
                     let action = if self.is_new {
                         GuiDrawingDimensionAction::Create {
@@ -165,7 +171,7 @@ impl EditDimensionDialog {
                 outcome = Some(EditDimensionOutcome::Accepted);
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.close();
                 outcome = Some(EditDimensionOutcome::Cancelled);
             }
@@ -191,12 +197,9 @@ impl EditDimensionDialog {
             }
             let selected = self.active_tab == tab;
             let btn_id = format!("{}##dim-edit-tab-{idx}", tab.label());
-            if selected {
-                let _c = ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]);
-                if ui.button(&btn_id) {
-                    self.active_tab = tab;
-                }
-            } else if ui.button(&btn_id) {
+            let _c = selected
+                .then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
+            if crate::accessibility::button(ui, &btn_id, [0., 0.], true) {
                 self.active_tab = tab;
             }
         }
@@ -214,12 +217,11 @@ impl EditDimensionDialog {
             ("Right", DrawingTextAlignment::Right),
         ] {
             let active = dim.text_alignment == align;
-            if active {
-                let _c = ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]);
-                if ui.small_button(label) {
-                    dim.text_alignment = align;
-                }
-            } else if ui.small_button(label) {
+            let _c = active
+                .then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
+            let clicked = ui.small_button(label);
+            crate::accessibility::record_button(ui, label, true);
+            if clicked {
                 dim.text_alignment = align;
             }
             ui.same_line();
@@ -227,8 +229,12 @@ impl EditDimensionDialog {
         ui.new_line();
 
         let prev_hide = dim.hide_dimension_value;
-        if ui.checkbox("Hide Dimension Value", &mut dim.hide_dimension_value)
-            && dim.hide_dimension_value != prev_hide
+        if crate::accessibility::checkbox(
+            ui,
+            "Hide Dimension Value",
+            &mut dim.hide_dimension_value,
+            true,
+        ) && dim.hide_dimension_value != prev_hide
         {
             if dim.hide_dimension_value {
                 dim.text_template = dim.text_template.replace("<<>>", "");
@@ -240,7 +246,9 @@ impl EditDimensionDialog {
         ui.text("Symbols:");
         ui.same_line();
         for sym in ["\u{00D8}", "\u{00B1}", "\u{00B0}", "R", "\u{25A1}"] {
-            if ui.small_button(sym) {
+            let clicked = ui.small_button(sym);
+            crate::accessibility::record_button(ui, sym, true);
+            if clicked {
                 dim.text_template.push_str(sym);
             }
             ui.same_line();
@@ -249,6 +257,7 @@ impl EditDimensionDialog {
 
         ui.input_text_multiline("##dim-text-area", &mut dim.text_template, [356.0, 92.0])
             .build();
+        crate::accessibility::record_input(ui, "Dimension Text", true);
     }
 
     fn draw_precision_tab(&mut self, ui: &Ui, style: &DrawingDimensionStyle) {
@@ -256,17 +265,27 @@ impl EditDimensionDialog {
             return;
         };
         let model_val = dim.model_value_in_style_units(style);
-        ui.text(format!("Model Value: {model_val:.3}"));
+        let model_label = format!("Model Value: {model_val:.3}");
+        ui.text(&model_label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::accessibility::GuiAccessibleRole::StaticText,
+            &model_label,
+            true,
+        );
 
-        ui.checkbox(
+        crate::accessibility::checkbox(
+            ui,
             "Override Displayed Value",
             &mut dim.override_displayed_value,
+            true,
         );
         {
             let _dis = ui.begin_disabled(!dim.override_displayed_value);
             ui.set_next_item_width(140.0);
             ui.input_text("Displayed Value", &mut dim.displayed_value_override)
                 .build();
+            crate::accessibility::record_input(ui, "Displayed Value", dim.override_displayed_value);
         }
 
         ui.set_next_item_width(220.0);
@@ -277,15 +296,17 @@ impl EditDimensionDialog {
         ) {
             for method in DrawingToleranceMethod::ALL {
                 let selected = dim.tolerance_method == method;
-                if ui
+                let picked = ui
                     .selectable_config(method.label())
                     .selected(selected)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, method.label(), true);
+                if picked {
                     dim.tolerance_method = method;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Tolerance Method", true);
 
         let (upper_enabled, lower_enabled, show_na, hole_enabled, shaft_enabled, show_fit_calc) =
             tolerance_field_states(dim.tolerance_method);
@@ -296,9 +317,11 @@ impl EditDimensionDialog {
             let _dis = ui.begin_disabled(true);
             ui.set_next_item_width(110.0);
             ui.input_text("Upper", &mut na_up).read_only(true).build();
+            crate::accessibility::record_input(ui, "Upper", false);
             ui.same_line();
             ui.set_next_item_width(110.0);
             ui.input_text("Lower", &mut na_lo).read_only(true).build();
+            crate::accessibility::record_input(ui, "Lower", false);
         } else if show_fit_calc {
             let (up_mm, lo_mm) = iso_hole_fit_deviations_mm(&dim.hole_fit, dim.model_value_mm);
             let mut calc_up = format!("{:+.3}", style.linear_unit.from_mm(up_mm));
@@ -306,16 +329,18 @@ impl EditDimensionDialog {
             let _dis = ui.begin_disabled(true);
             ui.set_next_item_width(110.0);
             ui.input_text("Upper", &mut calc_up).read_only(true).build();
+            crate::accessibility::record_input(ui, "Upper", false);
             ui.same_line();
             ui.set_next_item_width(110.0);
             ui.input_text("Lower", &mut calc_lo).read_only(true).build();
+            crate::accessibility::record_input(ui, "Lower", false);
         } else {
             {
                 let _dis = ui.begin_disabled(!upper_enabled);
                 ui.set_next_item_width(110.0);
-                if ui.input_text("Upper", &mut self.upper_text).build()
-                    && let Ok(v) = self.upper_text.trim().parse::<f64>()
-                {
+                let changed = ui.input_text("Upper", &mut self.upper_text).build();
+                crate::accessibility::record_input(ui, "Upper", upper_enabled);
+                if changed && let Ok(v) = self.upper_text.trim().parse::<f64>() {
                     dim.upper_tolerance = v;
                 }
             }
@@ -323,9 +348,9 @@ impl EditDimensionDialog {
             {
                 let _dis = ui.begin_disabled(!lower_enabled);
                 ui.set_next_item_width(110.0);
-                if ui.input_text("Lower", &mut self.lower_text).build()
-                    && let Ok(v) = self.lower_text.trim().parse::<f64>()
-                {
+                let changed = ui.input_text("Lower", &mut self.lower_text).build();
+                crate::accessibility::record_input(ui, "Lower", lower_enabled);
+                if changed && let Ok(v) = self.lower_text.trim().parse::<f64>() {
                     dim.lower_tolerance = v;
                 }
             }
@@ -341,12 +366,17 @@ impl EditDimensionDialog {
                     imgui::ComboBoxFlags::HEIGHT_LARGEST,
                 ) {
                     for fit in HOLE_FITS {
-                        let sel = dim.hole_fit == fit;
-                        if ui.selectable_config(fit).selected(sel).build() {
+                        let picked = ui
+                            .selectable_config(fit)
+                            .selected(dim.hole_fit == fit)
+                            .build();
+                        crate::accessibility::record_list_item(ui, fit, true);
+                        if picked {
                             dim.hole_fit = fit.to_owned();
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, "Hole", hole_enabled);
             }
             ui.same_line();
             {
@@ -359,12 +389,17 @@ impl EditDimensionDialog {
                 ui.set_next_item_width(100.0);
                 if let Some(_c) = ui.begin_combo("Shaft", preview) {
                     for fit in SHAFT_FITS {
-                        let sel = dim.shaft_fit == fit;
-                        if ui.selectable_config(fit).selected(sel).build() {
+                        let picked = ui
+                            .selectable_config(fit)
+                            .selected(dim.shaft_fit == fit)
+                            .build();
+                        crate::accessibility::record_list_item(ui, fit, true);
+                        if picked {
                             dim.shaft_fit = fit.to_owned();
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, "Shaft", shaft_enabled);
             }
         }
 
@@ -376,39 +411,46 @@ impl EditDimensionDialog {
             imgui::ComboBoxFlags::HEIGHT_LARGEST,
         ) {
             for (idx, label) in PRECISION_LABELS.iter().enumerate() {
-                if ui
+                let picked = ui
                     .selectable_config(label)
                     .selected(current_prec == idx)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, label, true);
+                if picked {
                     dim.precision = Some(idx as u8);
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Primary Unit", true);
         let tol_prec = (dim.tolerance_precision as usize).min(8);
         ui.set_next_item_width(130.0);
         if let Some(_c) = ui.begin_combo("Primary Tolerance", PRECISION_LABELS[tol_prec]) {
             for (idx, label) in PRECISION_LABELS.iter().enumerate() {
-                if ui
+                let picked = ui
                     .selectable_config(label)
                     .selected(tol_prec == idx)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, label, true);
+                if picked {
                     dim.tolerance_precision = idx as u8;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Primary Tolerance", true);
     }
 
     fn draw_inspection_tab(&mut self, ui: &Ui) {
         let Some(dim) = self.working.as_mut() else {
             return;
         };
-        ui.checkbox(
+        crate::accessibility::checkbox(
+            ui,
             "Inspection Dimension##chk-inspection",
             &mut dim.inspection_enabled,
+            true,
         );
-        let _dis = ui.begin_disabled(!dim.inspection_enabled);
+        let enabled = dim.inspection_enabled;
+        let _dis = ui.begin_disabled(!enabled);
         ui.text("Shape:");
         for (label, shape) in [
             ("None", DrawingInspectionShape::None),
@@ -416,15 +458,22 @@ impl EditDimensionDialog {
             ("Angular", DrawingInspectionShape::Angular),
         ] {
             ui.same_line();
-            if ui.radio_button_bool(label, dim.inspection_shape == shape) {
+            if crate::accessibility::radio_button_bool(
+                ui,
+                label,
+                dim.inspection_shape == shape,
+                enabled,
+            ) {
                 dim.inspection_shape = shape;
             }
         }
         ui.set_next_item_width(180.0);
         ui.input_text("Label", &mut dim.inspection_label).build();
+        crate::accessibility::record_input(ui, "Label", enabled);
         ui.set_next_item_width(180.0);
         ui.input_text("Inspection Rate", &mut dim.inspection_rate)
             .build();
+        crate::accessibility::record_input(ui, "Inspection Rate", enabled);
     }
 }
 

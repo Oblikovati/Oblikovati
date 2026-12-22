@@ -49,9 +49,7 @@ fn one_array_preserves_each_triangles_winding_and_flat_normal() {
 
 #[test]
 fn diagnostic_shader_emits_calibrated_colors_across_all_modes() {
-    use oblikovati_model::surfacing::diagnostics::{
-        DiagnosticShaderMode, DraftClassification, ZebraColorScheme, zebra_band_rgba,
-    };
+    use crate::{DiagnosticShaderMode, DraftClassification, ZebraColorScheme, zebra_band_rgba};
 
     let camera = ViewportCamera {
         eye: [0.0, 0.0, 20.0],
@@ -132,7 +130,7 @@ fn diagnostic_shader_emits_calibrated_colors_across_all_modes() {
 
 #[test]
 fn diagnostic_shader_preserves_unshaded_overlay_colors() {
-    use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode;
+    use crate::DiagnosticShaderMode;
 
     let camera = ViewportCamera {
         eye: [0.0, 0.0, 20.0],

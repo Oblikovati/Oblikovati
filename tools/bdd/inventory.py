@@ -11,7 +11,7 @@ import re
 import tempfile
 
 DECLARATION = re.compile(r"^\s*(Scenario(?: Outline| Template)?):", re.MULTILINE)
-IGNORED_AREAS = frozenset({'advanced-surfacing'})
+IGNORED_AREAS = frozenset()
 
 
 def feature_record(path: Path) -> dict:

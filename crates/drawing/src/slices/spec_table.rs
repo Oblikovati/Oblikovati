@@ -86,12 +86,25 @@ pub(super) const PARENT_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint 
 const SHEET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "sheet",
     title: "Sheet",
-    fields: &[FieldBlueprint::choice(
-        "size",
-        "Paper Size",
-        &["A4", "A3", "A2", "A1", "A0"],
-        "A3",
-    )],
+    fields: &[
+        FieldBlueprint::text("name", "Name"),
+        PAPER_SIZE_FIELD,
+        FieldBlueprint::choice(
+            "orientation",
+            "Orientation",
+            &["Landscape", "Portrait"],
+            "Landscape",
+        ),
+    ],
+}];
+
+const PAPER_SIZE_FIELD: FieldBlueprint =
+    FieldBlueprint::choice("size", "Paper Size", &["A4", "A3", "A2", "A1", "A0"], "A3");
+
+const MODEL_REF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "sheet",
+    title: "Sheet",
+    fields: &[PAPER_SIZE_FIELD],
 }];
 
 const ANNOTATION_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -260,7 +273,7 @@ const MODEL_REF_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             "Set drawing referenced Part or Assembly",
         )],
     },
-    sections: SHEET_SECTIONS,
+    sections: MODEL_REF_SECTIONS,
     primary_quantity_id: None,
 };
 

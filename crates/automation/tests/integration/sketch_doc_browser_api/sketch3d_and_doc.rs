@@ -212,6 +212,7 @@ fn documents_files_work_surfaces_and_browser_panes() {
             path: stl_path.to_string_lossy().into_owned(),
             format: "stl".into(),
             resolution: "medium".into(),
+            ..Default::default()
         })
         .expect("documents.export");
     assert_eq!(exp.triangle_count, 0);

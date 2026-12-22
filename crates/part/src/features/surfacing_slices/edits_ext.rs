@@ -10,13 +10,15 @@ use crate::{
     feature::{
         FeatureId,
         freeform::{FreeformDefinition, FreeformPrimitive},
-        non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
         surfacing_feature::{
             CurveEditRecipe, CurveSnapRecipe, SurfacingFeatureDefinition, SurfacingMeshKind,
             SurfacingOperation,
         },
     },
-    features::spec::prelude::*,
+    features::{
+        spec::prelude::*,
+        wire_ext::{edit_base_output, edit_non_parametric},
+    },
     surfacing::ContinuityOrder,
 };
 
@@ -327,7 +329,7 @@ pub(super) fn convert_base_scalars(
                 0,
                 "Output Type",
                 "ul",
-                npb_output_code(npb.output_type()),
+                npb.output_type().scalar_code(),
             )]
         }
         PartFeatureDefinition::Surfacing(s) => subd_level_scalars(s.operation()),
@@ -342,49 +344,28 @@ fn subd_level_scalars(op: &SurfacingOperation) -> Vec<FeatureScalar> {
     vec![scalar(0, "Subdiv Levels", "ul", *subdiv_levels as f64)]
 }
 
-const fn npb_output_code(out: NonParametricBaseOutputType) -> f64 {
-    match out {
-        NonParametricBaseOutputType::Surface => 0.0,
-        NonParametricBaseOutputType::Solid => 1.0,
-        NonParametricBaseOutputType::Composite => 2.0,
-    }
-}
-
 pub(super) fn convert_base_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let patch = req.args.0.as_ref().filter(|patch| !patch.is_null());
+    if let (PartFeatureDefinition::NonParametricBase(npb), Some(patch)) = (current, patch) {
+        return edit_non_parametric(doc, eval, npb, patch);
+    }
     let raw = first_scalar_f64(req)?;
     match current {
-        PartFeatureDefinition::NonParametricBase(npb) => edit_npb_output(npb, raw),
+        PartFeatureDefinition::NonParametricBase(npb) => edit_base_output(
+            npb,
+            parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")?,
+        ),
         PartFeatureDefinition::Surfacing(s) => edit_subd_levels(s, raw),
         _ => Err(wire_err(
             "convertToBaseFeature.edit",
             "NonParametricBase or SubD",
         )),
     }
-}
-
-fn edit_npb_output(
-    npb: &NonParametricBaseDefinition,
-    raw: f64,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let out = match parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")? {
-        0 => NonParametricBaseOutputType::Surface,
-        1 => NonParametricBaseOutputType::Solid,
-        2 => NonParametricBaseOutputType::Composite,
-        other => {
-            return Err(wire_err(
-                "convertToBaseFeature.outputType",
-                format!("integer in 0..=2, got {other}"),
-            ));
-        }
-    };
-    let def = NonParametricBaseDefinition::new(npb.body_definition().clone(), out)
-        .map_err(|e| wire_err("convertToBaseFeature.edit", e))?;
-    Ok(PartFeatureDefinition::NonParametricBase(Box::new(def)))
 }
 
 fn edit_subd_levels(

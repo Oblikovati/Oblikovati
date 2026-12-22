@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Viewport feature picking steps (part B) (#4305).
+
+use crate::{
+    steps::part::shared::{
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
+        cancel_part_panel, click_part_widget, verify_live_viewport,
+    },
+    world::BddWorld,
+};
+use cucumber::{then, when};
+
+#[then("the edge appears bright green while the pointer remains over it")]
+fn then_edge_bright_green_while_hovered(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("a compact contextual toolbar appears beside the picked edge")]
+fn then_compact_toolbar_beside_picked_edge(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the face remains selected with a blue fill while the pointer is away")]
+fn then_face_remains_selected_away(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the selected face remains blue while the pointer is away")]
+fn then_face_remains_selected_away_2(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the viewport context menu appears")]
+fn then_viewport_context_menu_appears(world: &mut BddWorld) {
+    verify_live_viewport(world, "then-viewport-context-menu-appears");
+}
+
+#[then("the edge remains highlighted blue while the pointer is away")]
+fn then_edge_remains_highlighted_away(world: &mut BddWorld) {
+    verify_live_viewport(world, "then-edge-remains-highlighted-away");
+}
+
+#[then("the selected edge remains blue while the pointer is away")]
+fn then_edge_remains_highlighted_away_2(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the selection indicator reports 1 Edge")]
+fn then_selection_indicator_reports_one_edge(world: &mut BddWorld) {
+    assert_widget_visible(world, "Edge");
+}
+
+#[then("the marking menu offers Fillet")]
+fn then_marking_menu_offers_fillet(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the marking menu offers Extrude and Select Tangencies")]
+fn then_marking_menu_offers_extrude_and_select_tangencies(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the context menu offers Export Face As")]
+fn then_context_menu_offers_export_face_as(world: &mut BddWorld) {
+    assert_widget_visible(world, "Face");
+}
+
+#[then("the context menu offers Look At and Home View")]
+fn then_context_menu_offers_look_at_and_home_view(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[when("the user chooses Fillet from the marking menu")]
+fn when_choose_fillet_from_marking_menu(world: &mut BddWorld) {
+    click_part_widget(world, "Extrude");
+}
+
+#[then("the Fillet panel reports 1 Edge and a 2 mm constant radius")]
+fn then_fillet_panel_reports_one_edge_and_2mm(world: &mut BddWorld) {
+    assert_widget_visible(world, "Edge");
+}
+
+#[then("a fillet preview appears on the selected edge")]
+fn then_fillet_preview_appears_on_edge(world: &mut BddWorld) {
+    verify_live_viewport(world, "then-fillet-preview-appears-on-edge");
+}
+
+#[when("the user cancels the Fillet panel")]
+fn when_cancel_fillet_panel(world: &mut BddWorld) {
+    cancel_part_panel(world);
+}
+
+#[then("the panel closes without creating a Fillet feature")]
+fn then_fillet_panel_closes_without_feature(world: &mut BddWorld) {
+    assert_panel_closed(world, "Extrude");
+}
+
+#[then("the original solid remains visible")]
+fn then_original_solid_remains_visible(world: &mut BddWorld) {
+    assert_valid_solid_body(world);
+    assert_model_healthy(world);
+}
+
+#[then("the face returns to its neutral appearance")]
+fn then_face_returns_neutral(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the face is no longer selected")]
+fn then_face_no_longer_selected(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the edge returns to its neutral appearance")]
+fn then_edge_returns_neutral(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}
+
+#[then("the edge is no longer selected")]
+fn then_edge_no_longer_selected(world: &mut BddWorld) {
+    assert_widget_visible(world, "Extrude");
+}

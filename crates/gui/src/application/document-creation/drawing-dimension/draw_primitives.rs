@@ -5,83 +5,128 @@ use oblikovati_model::drawing::{
     DrawingArrowheadStyle, DrawingDimensionStyle, DrawingInspectionShape, FormattedDrawingDimension,
 };
 
-pub(super) fn draw_formatted_text(
+pub(crate) fn draw_recorded_text(
+    ui: &Ui,
+    list: &imgui::DrawListMut<'_>,
+    min: [f32; 2],
+    color: [f32; 4],
+    text: &str,
+) {
+    list.add_text(min, color, text);
+    if !text.is_empty() {
+        crate::accessibility::record_drawn_text(text, min, ui.calc_text_size(text));
+    }
+}
+
+fn stacked_text_size(ui: &Ui, formatted: &FormattedDrawingDimension) -> (f32, f32) {
+    let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) else {
+        return (0.0, 0.0);
+    };
+    let up_s = ui.calc_text_size(up);
+    let lo_s = ui.calc_text_size(lo);
+    let pad_w = if formatted.stacked_in_parens {
+        12.0
+    } else {
+        4.0
+    };
+    (up_s[0].max(lo_s[0]) + pad_w, up_s[1] + lo_s[1] + 2.0)
+}
+
+fn formatted_text_layout(
+    ui: &Ui,
+    formatted: &FormattedDrawingDimension,
+) -> ([f32; 2], f32, [f32; 2]) {
+    let primary = ui.calc_text_size(&formatted.primary_text);
+    let (stack_w, stack_h) = stacked_text_size(ui, formatted);
+    let gap = if stack_w > 0.0 && !formatted.primary_text.is_empty() {
+        6.0
+    } else {
+        0.0
+    };
+    let total = [
+        primary[0] + gap + stack_w,
+        primary[1].max(14.0).max(stack_h),
+    ];
+    (primary, stack_w, total)
+}
+
+fn draw_stacked_text(
+    ui: &Ui,
+    list: &imgui::DrawListMut<'_>,
+    geom: [f32; 4],
+    formatted: &FormattedDrawingDimension,
+    color: [f32; 4],
+) {
+    let [mut x, origin_y, center_y, stack_w] = geom;
+    let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) else {
+        return;
+    };
+    if formatted.stacked_in_parens {
+        draw_recorded_text(ui, list, [x, center_y - 7.0], color, "(");
+        x += 6.0;
+    }
+    draw_recorded_text(ui, list, [x, origin_y], color, up);
+    if formatted.stacked_divider {
+        list.add_line([x, center_y], [x + stack_w - 4.0, center_y], color)
+            .thickness(1.0)
+            .build();
+    }
+    draw_recorded_text(ui, list, [x, center_y + 1.0], color, lo);
+    if formatted.stacked_in_parens {
+        let close_pos = [x + stack_w - 10.0, center_y - 7.0];
+        draw_recorded_text(ui, list, close_pos, color, ")");
+    }
+}
+
+fn draw_formatted_frame(
+    list: &imgui::DrawListMut<'_>,
+    origin: [f32; 2],
+    size: [f32; 2],
+    formatted: &FormattedDrawingDimension,
+    color: [f32; 4],
+) {
+    let pad = 4.0;
+    let min = [origin[0] - pad, origin[1] - pad];
+    let max = [origin[0] + size[0] + pad, origin[1] + size[1] + pad];
+    if formatted.basic_frame {
+        list.add_rect(min, max, color).thickness(1.25).build();
+    }
+    let rounding = match formatted.inspection_shape {
+        DrawingInspectionShape::Rounded => (max[1] - min[1]) * 0.5,
+        DrawingInspectionShape::Angular => 0.0,
+        DrawingInspectionShape::None => return,
+    };
+    list.add_rect(min, max, color)
+        .rounding(rounding)
+        .thickness(1.4)
+        .build();
+}
+
+pub(crate) fn draw_formatted_text(
     ui: &Ui,
     list: &imgui::DrawListMut<'_>,
     center: [f32; 2],
     formatted: &FormattedDrawingDimension,
     color: [f32; 4],
 ) {
-    let primary_size = ui.calc_text_size(&formatted.primary_text);
-    let mut total_w = primary_size[0];
-    let mut total_h = primary_size[1].max(14.0);
-    let mut stack_w = 0.0f32;
-    if let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) {
-        let up_s = ui.calc_text_size(up);
-        let lo_s = ui.calc_text_size(lo);
-        stack_w = up_s[0].max(lo_s[0])
-            + if formatted.stacked_in_parens {
-                12.0
-            } else {
-                4.0
-            };
-        total_w += if formatted.primary_text.is_empty() {
-            stack_w
-        } else {
-            6.0 + stack_w
-        };
-        total_h = total_h.max(up_s[1] + lo_s[1] + 2.0);
-    }
-    let origin = [center[0] - total_w * 0.5, center[1] - total_h * 0.5];
+    let (primary_size, stack_w, size) = formatted_text_layout(ui, formatted);
+    let origin = [center[0] - size[0] * 0.5, center[1] - size[1] * 0.5];
     let mut cursor_x = origin[0];
     if !formatted.primary_text.is_empty() {
-        list.add_text(
-            [cursor_x, center[1] - primary_size[1] * 0.5],
-            color,
-            &formatted.primary_text,
-        );
+        let text_min = [cursor_x, center[1] - primary_size[1] * 0.5];
+        // Black-box tests read the drawn dimension text (placed or live Edit Dimension preview)
+        // from AccessKit, not from a separate document query (#4301).
+        draw_recorded_text(ui, list, text_min, color, &formatted.primary_text);
         cursor_x += primary_size[0] + 6.0;
     }
-    if let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) {
-        if formatted.stacked_in_parens {
-            list.add_text([cursor_x, center[1] - 7.0], color, "(");
-            cursor_x += 6.0;
-        }
-        list.add_text([cursor_x, origin[1]], color, up);
-        let mid_y = center[1];
-        if formatted.stacked_divider {
-            list.add_line([cursor_x, mid_y], [cursor_x + stack_w - 4.0, mid_y], color)
-                .thickness(1.0)
-                .build();
-        }
-        list.add_text([cursor_x, mid_y + 1.0], color, lo);
-        if formatted.stacked_in_parens {
-            list.add_text([cursor_x + stack_w - 10.0, center[1] - 7.0], color, ")");
-        }
-    }
-    let pad = 4.0;
-    let box_min = [origin[0] - pad, origin[1] - pad];
-    let box_max = [origin[0] + total_w + pad, origin[1] + total_h + pad];
-    if formatted.basic_frame {
-        list.add_rect(box_min, box_max, color)
-            .thickness(1.25)
-            .build();
-    }
-    match formatted.inspection_shape {
-        DrawingInspectionShape::Rounded => {
-            let rounding = (box_max[1] - box_min[1]) * 0.5;
-            list.add_rect(box_min, box_max, color)
-                .rounding(rounding)
-                .thickness(1.4)
-                .build();
-        }
-        DrawingInspectionShape::Angular => {
-            list.add_rect(box_min, box_max, color)
-                .thickness(1.4)
-                .build();
-        }
-        DrawingInspectionShape::None => {}
-    }
+    draw_stacked_text(
+        ui,
+        list,
+        [cursor_x, origin[1], center[1], stack_w],
+        formatted,
+        color,
+    );
+    draw_formatted_frame(list, origin, size, formatted, color);
 }
 
 pub(crate) fn resolve_arrow(

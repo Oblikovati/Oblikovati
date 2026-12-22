@@ -168,13 +168,8 @@ impl<F: DocumentFiles> Workspace<F> {
                 id.raw()
             ))
         })?;
-        let refs = session
-            .document()
-            .occurrences()
-            .iter()
-            .filter(|occ| !occ.suppressed && !occ.virtual_)
-            .map(|occ| occ.component.clone())
-            .collect();
+        let refs =
+            crate::workspace_assembly_resolve::assembly_component_refs(session.document(), false);
         let parent_dir = session.path().and_then(Path::parent).map(Path::to_path_buf);
         Ok((refs, parent_dir))
     }

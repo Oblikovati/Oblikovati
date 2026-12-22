@@ -234,7 +234,7 @@ fn surfacing_symmetry_accepts_origin_and_custom_work_planes_and_rejects_unknown(
 
 fn solid_volume(doc: &mut PartDocument, eval: &mut PartEvaluationService) -> f64 {
     let ev = eval.evaluate(doc).expect("evaluate drafted solid");
-    ev.solid_body_properties(0)
+    ev.body_mass_integrals(0, 0.0)
         .expect("solid properties")
         .geometry
         .volume
@@ -350,8 +350,9 @@ fn draft_pull_direction_without_neutral_plane_and_unmatched_faces_geom() {
 #[test]
 fn extrude_wire_add_uses_typed_dto_and_rejects_malformed_direction() {
     let (mut doc, mut eval, _, _, _) = sample_doc_with_box_and_plane();
+    let base_sketch = doc.sketches().sketches()[0].id().0 as i64;
     let dto = oblikovati_api::wire::featureargs::Extrude {
-        sketch_index: 1,
+        sketch_index: base_sketch,
         profile_index: 0,
         distance: "2 cm".into(),
         operation: "new".into(),

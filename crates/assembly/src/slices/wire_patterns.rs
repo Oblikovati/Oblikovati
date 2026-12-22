@@ -17,17 +17,14 @@ pub(super) fn try_dispatch_query(
     doc: &AssemblyDocument,
     method: &str,
 ) -> Option<Result<String, DomainError>> {
-    (method == METHOD_ASSEMBLY_PATTERN_LIST).then(|| {
-        encode_json(&PatternListResult {
-            patterns: Some(
-                doc.wire_state()
-                    .patterns
-                    .iter()
-                    .map(|p| p.info.clone())
-                    .collect(),
-            ),
-        })
-    })
+    (method == METHOD_ASSEMBLY_PATTERN_LIST).then(|| encode_json(&build_pattern_list(doc)))
+}
+
+fn build_pattern_list(doc: &AssemblyDocument) -> PatternListResult {
+    let patterns = doc.wire_state().patterns.iter().map(|p| p.info.clone());
+    PatternListResult {
+        patterns: Some(patterns.collect()),
+    }
 }
 
 /// Dispatch mutating pattern commands (`create`, `delete`, `setSuppressed`, `elementSuppress`).
@@ -41,6 +38,7 @@ pub(super) fn try_dispatch_command(
         METHOD_ASSEMBLY_PATTERN_DELETE => handle_pattern_delete(doc, json),
         METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED => handle_pattern_suppress(doc, json),
         METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS => handle_pattern_element_suppress(doc, json),
+        METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION => handle_pattern_element_reposition(doc, json),
         _ => return None,
     })
 }
@@ -222,6 +220,44 @@ fn handle_pattern_element_suppress(
     encode_json(&updated)
 }
 
+fn handle_pattern_element_reposition(
+    doc: &mut AssemblyDocument,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: RepositionPatternElementArgs =
+        decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, json)?;
+    let el_idx = parse_element_index(args.element)?;
+    let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
+    doc.set_occurrence_transform(occ_id, args.transform.cells.to_vec())?;
+    let updated = doc
+        .mutate_wire_state(|st| mark_element_repositioned(st, args.pattern, args.element))
+        .ok_or_else(|| {
+            wire_err(
+                METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
+                format!("pattern {}", args.pattern),
+            )
+        })?;
+    encode_json(&updated)
+}
+
+fn mark_element_repositioned(
+    st: &mut crate::document_ops::AssemblyWireState,
+    pattern_id: u64,
+    element: i64,
+) -> Option<PatternInfo> {
+    let pat = st.patterns.iter_mut().find(|p| p.info.id == pattern_id)?;
+    if let Some(el) = pat
+        .info
+        .elements
+        .iter_mut()
+        .flatten()
+        .find(|e| e.index == element)
+    {
+        el.repositioned = true;
+    }
+    Some(pat.info.clone())
+}
+
 fn update_element_suppressed_state(
     doc: &mut AssemblyDocument,
     args: &SetPatternElementSuppressedArgs,
@@ -309,7 +345,13 @@ fn rectangular_transforms(
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {
     if args.count1 < 1 || args.count2 < 1 {
-        return Err(wire_err("pattern count", "count1 >= 1 and count2 >= 1"));
+        return Err(wire_err(
+            "pattern count",
+            format!(
+                "count1 >= 1 and count2 >= 1, got ({}, {})",
+                args.count1, args.count2
+            ),
+        ));
     }
     let dir1 = normalize_vec3(args.direction1, "direction1")?;
     let dir2 = if args.count2 > 1 {
@@ -351,7 +393,10 @@ fn circular_transforms(
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {
     if args.count < 1 {
-        return Err(wire_err("pattern count", "count >= 1"));
+        return Err(wire_err(
+            "pattern count",
+            format!("count >= 1, got {}", args.count),
+        ));
     }
     let axis = normalize_vec3(args.axis, "axis")?;
     let mut out = Vec::new();

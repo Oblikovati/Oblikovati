@@ -178,6 +178,19 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self.state.dependencies
     }
 
+    /// Borrow the live clipping planes and their revision, which changes with each
+    /// `view.setClippingPlanes`.
+    ///
+    /// # Example
+    /// ```
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.live_clipping().0.planes.is_none());
+    /// ```
+    pub fn live_clipping(&self) -> (&oblikovati_api::wire::ClippingPlanesView, u64) {
+        let clipping = &self.state.live_clipping;
+        (&clipping.view, clipping.revision)
+    }
+
     /// Borrow the active viewport [`CameraState`].
     ///
     /// # Example

@@ -3,8 +3,8 @@
 use oblikovati_api::{
     Error,
     types::{
-        ANGULAR_ENDS_INSPECTION_BORDER, DEVIATION_TOLERANCE, DimensionTolerance, FITS_TOLERANCE,
-        InspectionDimension, LIMITS_TOLERANCE, NO_INSPECTION_BORDER, NO_TOLERANCE,
+        ANGULAR_ENDS_INSPECTION_BORDER, DEVIATION_TOLERANCE, DRAFTING_ISO, DimensionTolerance,
+        FITS_TOLERANCE, InspectionDimension, LIMITS_TOLERANCE, NO_INSPECTION_BORDER, NO_TOLERANCE,
         ROUNDED_ENDS_INSPECTION_BORDER, SYMMETRIC_TOLERANCE,
     },
     wire::{
@@ -13,8 +13,8 @@ use oblikovati_api::{
     },
 };
 use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument, DrawingInspectionShape,
-    DrawingToleranceMethod,
+    DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle, DrawingDocument,
+    DrawingInspectionShape, DrawingToleranceMethod,
 };
 
 pub(super) fn list_dimensions_result(drawing: &DrawingDocument) -> ListDrawingDimensionsResult {
@@ -23,11 +23,25 @@ pub(super) fn list_dimensions_result(drawing: &DrawingDocument) -> ListDrawingDi
         return ListDrawingDimensionsResult { dimensions: None };
     }
     ListDrawingDimensionsResult {
-        dimensions: Some(dims.into_iter().map(dimension_info).collect()),
+        dimensions: Some(
+            dims.into_iter()
+                .map(|dim| {
+                    let style = drawing.resolve_dimension_style(dim.style_name.as_deref());
+                    dimension_info_with_style(dim, Some(&style))
+                })
+                .collect(),
+        ),
     }
 }
 
 pub(super) fn dimension_info(dim: &DrawingDimensionDefinition) -> DrawingDimensionInfo {
+    dimension_info_with_style(dim, None)
+}
+
+fn dimension_info_with_style(
+    dim: &DrawingDimensionDefinition,
+    style: Option<&DrawingDimensionStyle>,
+) -> DrawingDimensionInfo {
     let type_str = dim
         .wire_type
         .as_deref()
@@ -43,7 +57,7 @@ pub(super) fn dimension_info(dim: &DrawingDimensionDefinition) -> DrawingDimensi
         "ordinate" => 1,
         _ => 3,
     };
-    let text = format_wire_text(dim, &type_str);
+    let text = format_wire_text(dim, &type_str, style);
     let tolerance = wire_tolerance(dim).map(Box::new);
     let inspection = wire_inspection(dim).map(Box::new);
     let retrieved_from = dim.retrieved_from.clone().unwrap_or_default();
@@ -71,27 +85,15 @@ pub(super) fn dimension_info(dim: &DrawingDimensionDefinition) -> DrawingDimensi
     }
 }
 
-fn format_wire_text(dim: &DrawingDimensionDefinition, type_str: &str) -> String {
-    if dim.override_displayed_value && !dim.displayed_value_override.is_empty() {
-        return dim.displayed_value_override.clone();
-    }
-    let mut out = String::new();
-    out.push_str(&dim.prefix);
-    if !dim.hide_dimension_value {
-        let base = match type_str {
-            "angular" => format!("{:.2}°", dim.value_deg),
-            "radius" => format!("R{:.2}", dim.model_value_mm),
-            "diameter" => format!("Ø{:.2}", dim.model_value_mm),
-            _ => format!("{:.2}", dim.model_value_mm),
-        };
-        out.push_str(&base);
-        if dim.dual_unit && type_str != "angular" {
-            let inches = dim.model_value_mm / 25.4;
-            out.push_str(&format!(" [{inches:.3} in]"));
-        }
-    }
-    out.push_str(&dim.suffix);
-    out
+fn format_wire_text(
+    dim: &DrawingDimensionDefinition,
+    type_str: &str,
+    style: Option<&DrawingDimensionStyle>,
+) -> String {
+    let resolved = style
+        .cloned()
+        .unwrap_or_else(|| DrawingDimensionStyle::for_standard(DRAFTING_ISO));
+    dim.format_wire_text(type_str, &resolved)
 }
 
 fn wire_tolerance(dim: &DrawingDimensionDefinition) -> Option<DimensionTolerance> {

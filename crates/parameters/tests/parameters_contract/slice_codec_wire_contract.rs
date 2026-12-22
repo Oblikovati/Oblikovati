@@ -38,6 +38,7 @@ fn manage_parameters_slice_registers_and_executes_tool_and_wire_endpoints() {
     // RequiresActiveDocument availability predicate enforced by CommandCatalog.
     catalog.set_catalog_state(CatalogState {
         has_active_document: false,
+        active_document_kind: None,
         active_environment: BASE_ENVIRONMENT,
         has_selection: false,
     });

@@ -263,11 +263,11 @@ impl ProjectedViewTool {
             return;
         };
         ui.text_disabled("Projected View");
-        if crate::widget_abi::button(ui, "Create", [100., 0.]) {
+        if crate::accessibility::button(ui, "Create", [100., 0.], true) {
             self.confirm_create(state, actions);
             ui.close_current_popup();
         }
-        if crate::widget_abi::button(ui, "Cancel", [100., 0.]) {
+        if crate::accessibility::button(ui, "Cancel", [100., 0.], true) {
             self.cancel(actions);
             ui.close_current_popup();
         }

@@ -8,6 +8,9 @@ mod edits;
 mod edits_boundary_tests;
 mod edits_ext;
 mod edits_modify;
+#[cfg(test)]
+mod edits_modify_tests;
+mod edits_stitch;
 mod freeform_mesh;
 mod modify;
 mod primary;
@@ -20,8 +23,8 @@ pub(crate) use freeform_mesh::{
     MESH_SPEC,
 };
 pub(crate) use modify::{
-    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, SURFACE_FILLET_SPEC,
-    TRIM_SPEC,
+    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, STITCH_SPEC,
+    SURFACE_FILLET_SPEC, TRIM_SPEC,
 };
 pub(crate) use primary::{
     BOUNDARY_PATCH_SPEC, BRIDGE_SURFACE_SPEC, FILL_SURFACE_SPEC, FIT_SURFACE_SPEC,
@@ -107,6 +110,7 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
         PartFeatureDefinition::RuledSurface(_) => Some(PartFeatureKind::RuledSurface),
         PartFeatureDefinition::SurfaceTrim(_) => Some(PartFeatureKind::Trim),
         PartFeatureDefinition::ExtendSurface(_) => Some(PartFeatureKind::Extend),
+        PartFeatureDefinition::Stitch(_) => Some(PartFeatureKind::Stitch),
         PartFeatureDefinition::FitMeshFace(_) => Some(PartFeatureKind::FitSurface),
         PartFeatureDefinition::NonParametricBase(_) => Some(PartFeatureKind::ConvertToBaseFeature),
         PartFeatureDefinition::Freeform(ff) => freeform_kind_from_def(ff),

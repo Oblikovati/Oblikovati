@@ -2,15 +2,36 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod accessibility_tests;
+mod assembly_constraint_request_tests;
+mod assembly_panel_helper_tests;
+mod assembly_panels_tests;
 mod camera_tests;
+mod close_prompt_tests;
 mod drawing_canvas_tests;
+mod drawing_shell_action_tests;
 mod express_producer_tests;
+mod hud_keys_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod live_clipping_tests;
 mod native_loop_tests;
+mod part_panels_tests;
+mod prompt_modals_tests;
+mod shell_panels_failure_tests;
+mod shell_panels_tests;
+mod sketch3d_panels_tests;
+mod sketch3d_selector_tests;
+mod sketch3d_sync_tests;
+mod sketch_panel_units_tests;
+mod sketch_panels_tests;
+mod surfacing_panel_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod viewport_pick_tests;
 mod wire_server_tests;
 mod workflow_tests;
+
+use oblikovati_viewport::ViewportEvent;
 
 #[test]
 fn resolve_runtime_paths_handles_macos_app_bundle_and_sibling_cli() {
@@ -213,7 +234,11 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert_eq!(rt.mesh_colors(), (true, true));
 
     let tree = rt.accessibility_tree([1024, 640]);
-    assert_eq!(tree.nodes.len(), 4);
+    assert!(
+        tree.nodes.len() >= 4,
+        "expected frame controls plus UI nodes, got {}",
+        tree.nodes.len()
+    );
 
     let project_path = Path::new("/mem/demo.opj");
     rt.workspace_mut()
@@ -395,8 +420,10 @@ fn runtime_events_input_routing_and_display_host_errors_achieve_full_branch_cove
     ));
     assert!(rt.start_command("Edit.Undo").is_ok());
     assert!(rt.start_command("Edit.Redo").is_ok());
-    assert!(rt.start_command("File.Save").is_err());
+    assert!(rt.start_command("File.Save").is_ok());
     assert!(rt.start_command("Cancel").is_ok());
+    assert!(rt.start_command("Tool.Cancel").is_ok());
+    assert_eq!(rt.status_message(), "Ready");
     assert!(rt.start_command("Unknown.Nonexistent").is_err());
 
     rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {

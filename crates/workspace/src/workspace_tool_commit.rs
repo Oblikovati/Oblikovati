@@ -2,12 +2,24 @@
 //! Single authoritative interactive-tool execution and transactional `Workspace` commit path
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
-use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
-use oblikovati_api::wire::{
-    CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-    PlaceOccurrenceArgs, ScalarEdit, SubmitCommandLineArgs, featureargs,
+pub(crate) use crate::standalone_panel_tool::scalar_create_arg;
+pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
+use crate::{
+    standalone_panel_tool::{
+        choice_value, control_id, expr_value, insert_selector_arg, text_value, toggle_value,
+    },
+    types::WorkspaceError,
+    workspace::Workspace,
+    workspace_assembly_commit::commit_assembly_tool,
+    workspace_state::WorkspaceState,
 };
-use oblikovati_assembly::AssemblyCommandSlice;
+use oblikovati_api::{
+    json::JsonValue,
+    wire::{
+        CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, ScalarEdit,
+        SubmitCommandLineArgs,
+    },
+};
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
     ToolStepOutcome,
@@ -54,14 +66,23 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
+    ///
+    /// # Example
+    /// ```
+    /// let mut ws = oblikovati_workspace::Workspace::new(
+    ///     oblikovati_workspace::MemoryDocumentFiles::default(),
+    /// );
+    /// let res = ws.submit_command_line("EXTRUDE");
+    /// assert!(res.awaiting || !res.error.is_empty());
+    /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
-        let mut res = self.state.repl.submit(&SubmitCommandLineArgs {
+        let mut res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
         let Some(tool) = self.state.repl.take_pending_commit() else {
             return res;
         };
-        match commit_tool_into_state(&mut self.state, tool.as_ref()) {
+        match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => {
                 self.state.repl.record_commit_message(&msg);
                 res
@@ -80,21 +101,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// Validate and transactionally commit the active `CommandRepl` tool into `Workspace`.
     /// When `keep_open` is `true` (`Apply`), the tool stays installed and re-hydrated.
     pub fn commit_active_tool(&mut self, keep_open: bool) -> Result<String, WorkspaceError> {
-        let mut tool =
-            self.state.repl.take_active_tool().ok_or_else(|| {
-                WorkspaceError::Invalid("commit: no active interactive tool".into())
-            })?;
-        let outcome = tool.on_enter();
-        if let ToolStepOutcome::Rejected { reason } = outcome {
-            self.state.repl.restore_active_tool(tool);
-            self.state.repl.record_rejection(&reason);
-            return Err(WorkspaceError::Invalid(reason));
+        let mut tool = self.take_active_tool_or_err()?;
+        if let ToolStepOutcome::Rejected { reason } = tool.on_enter() {
+            return Err(self.reject_tool_commit(tool, reason));
         }
-        let message = match commit_tool_into_state(&mut self.state, tool.as_ref()) {
+        let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,
             Err(err) => {
-                self.state.repl.restore_active_tool(tool);
-                self.state.repl.record_rejection(&err.to_string());
+                let _ = self.reject_tool_commit(tool, err.to_string());
                 return Err(err);
             }
         };
@@ -103,6 +117,23 @@ impl<F: DocumentFiles> Workspace<F> {
             restore_tool_for_apply(&mut self.state, tool);
         }
         Ok(message)
+    }
+
+    fn take_active_tool_or_err(&mut self) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
+        self.state
+            .repl
+            .take_active_tool()
+            .ok_or_else(|| WorkspaceError::Invalid("commit: no active interactive tool".into()))
+    }
+
+    fn reject_tool_commit(
+        &mut self,
+        tool: Box<dyn InteractiveTool>,
+        reason: String,
+    ) -> WorkspaceError {
+        self.state.repl.restore_active_tool(tool);
+        self.state.repl.record_rejection(&reason);
+        WorkspaceError::Invalid(reason)
     }
 }
 
@@ -117,23 +148,23 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
     state.repl.restore_active_tool(fallback);
 }
 
-fn commit_tool_into_state(
-    state: &mut WorkspaceState,
+fn commit_tool_into_workspace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     tool: &dyn InteractiveTool,
 ) -> Result<String, WorkspaceError> {
     if tool.command_id() == crate::update_slice::HELP_CHECK_FOR_UPDATES_ID {
         return Ok("Checked for software updates".into());
     }
-    let doc_id = state
-        .active_document_id()
-        .ok_or_else(|| WorkspaceError::Invalid("commit tool: no active document".into()))?;
-    let kind = state.require_document(doc_id)?.kind();
-    let spec = tool.panel_spec();
-    let values = tool.commit_values();
+    let err = || WorkspaceError::Invalid("commit tool: no active document".into());
+    let doc_id = ws.state.active_document_id().ok_or_else(err)?;
+    let kind = ws.state.require_document(doc_id)?.kind();
+    let (spec, values) = (tool.panel_spec(), tool.commit_values());
     match kind {
-        DocumentKind::Part => commit_part_tool(state, doc_id, tool, &spec, &values),
-        DocumentKind::Assembly => commit_assembly_tool(state, doc_id, tool.command_id(), &values),
-        DocumentKind::Drawing => commit_drawing_tool(state, doc_id, tool.command_id(), &values),
+        DocumentKind::Part => commit_part_tool(&mut ws.state, doc_id, tool, &spec, &values),
+        DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),
+        DocumentKind::Drawing => {
+            commit_drawing_tool(&mut ws.state, doc_id, tool.command_id(), &values)
+        }
         DocumentKind::Presentation => Ok(format!("Committed {}", tool.command_id())),
     }
 }
@@ -148,6 +179,22 @@ fn commit_part_tool(
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
         return commit_part_feature_edit(state, doc_id, target_id, spec, values);
     }
+    if tool.command_id().starts_with("Sketch3D.") {
+        return crate::workspace_sketch3d_commit::commit_sketch3d_repl_tool(
+            state,
+            doc_id,
+            tool.command_id(),
+            spec,
+            values,
+        );
+    }
+    if let Some(wire_kind) =
+        crate::workspace_sketch_commit::sketch_constraint_wire_kind(tool.command_id())
+    {
+        return crate::workspace_sketch_commit::commit_sketch_constraint_repl_tool(
+            state, doc_id, wire_kind, values,
+        );
+    }
     commit_part_feature_create(state, doc_id, tool.command_id(), spec, values)
 }
 
@@ -158,20 +205,40 @@ fn commit_part_feature_edit(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let scalars = build_scalar_edits(state, doc_id, spec, values)?;
-    let req = EditFeatureArgs {
-        id: target_id.raw(),
-        scalars: (!scalars.is_empty()).then_some(scalars),
-        ..EditFeatureArgs::default()
+    let Some(payload) = build_edit_payload(state, doc_id, target_id, spec, values)? else {
+        return Ok(format!("Updated {}", spec.title));
     };
-    let payload = encode_json(&req)?;
-    let label = format!("Edit {}", spec.title);
     let mut temp_eval = oblikovati_part::PartEvaluationService::new();
-    let (_, _) = state.edit_part(doc_id, label, |doc| {
+    let (_, _) = state.edit_part(doc_id, format!("Edit {}", spec.title), |doc| {
         PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_EDIT, &payload)
     })?;
     let _ = state.evaluate_part(doc_id)?;
     Ok(format!("Updated {}", spec.title))
+}
+
+fn build_edit_payload(
+    state: &WorkspaceState,
+    doc_id: DocumentId,
+    target_id: FeatureId,
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<Option<String>, WorkspaceError> {
+    let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
+    let scalars = build_scalar_edits(state, doc_id, spec, values)?;
+    let raw_args = build_edit_args(spec, values, &baseline);
+    if scalars.is_empty() && raw_args.0.is_none() {
+        return Ok(None);
+    }
+    let args = crate::standalone_panel_tool::loft_panel_edit_args(
+        &spec.command_id,
+        raw_args,
+        values,
+        &baseline,
+    );
+    let mut req = EditFeatureArgs::default();
+    (req.id, req.args) = (target_id.raw(), args);
+    req.scalars = (!scalars.is_empty()).then_some(scalars);
+    encode_json(&req).map(Some)
 }
 
 fn commit_part_feature_create(
@@ -198,43 +265,6 @@ fn commit_part_feature_create(
     Ok(format!("Created {}", spec.title))
 }
 
-fn commit_assembly_tool(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    command_id: &str,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    if command_id != "Assembly.Place" {
-        return Ok(format!("Committed {command_id}"));
-    }
-    let raw_target = text_value(values, "component").unwrap_or_default();
-    let target_doc = raw_target
-        .trim()
-        .trim_start_matches("doc:")
-        .parse::<u64>()
-        .map_err(|_| {
-            WorkspaceError::Invalid("Assembly.Place: numeric target document id is required".into())
-        })?;
-    let req = PlaceOccurrenceArgs {
-        document: target_doc,
-        name: format!("Component:{target_doc}"),
-        transform: oblikovati_api::types::Matrix {
-            cells: [
-                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-            ],
-        },
-    };
-    let payload = encode_json(&req)?;
-    let (_, _) = state.edit_assembly(doc_id, "Place Component", |doc| {
-        AssemblyCommandSlice::dispatch_wire(
-            doc,
-            oblikovati_api::wire::METHOD_ASSEMBLY_PLACE,
-            &payload,
-        )
-    })?;
-    Ok("Placed component".into())
-}
-
 fn commit_drawing_tool(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
@@ -242,18 +272,21 @@ fn commit_drawing_tool(
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
     if command_id != "Drawing.AddSheet" {
-        return Ok(format!("Committed {command_id}"));
+        return Err(WorkspaceError::Invalid(format!(
+            "commit {command_id:?}: expected Drawing.AddSheet; place this item on the sheet instead"
+        )));
     }
-    let name = text_value(values, "name").unwrap_or_else(|| "Sheet".into());
-    let payload = serde_json::to_string(&json!({ "name": name }))
-        .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    let name = text_value(values, "name").unwrap_or_default();
+    let size = choice_value(values, "size")
+        .unwrap_or("a3")
+        .to_ascii_lowercase();
+    let orientation = choice_value(values, "orientation")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let payload = encode_json(&json!({ "name": name, "size": size, "orientation": orientation }))?;
+    let method = oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET;
     let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
-        DrawingCommandSlice::dispatch_wire(
-            doc,
-            None,
-            oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET,
-            &payload,
-        )
+        DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)
     })?;
     Ok("Added drawing sheet".into())
 }
@@ -279,8 +312,8 @@ fn build_scalar_edits(
             ..
         } = control
         {
-            let raw = expr_value(values, id).unwrap_or(expression.as_str());
-            let model_val = eval_quantity_for_edit(doc, id, *dimension, raw)?;
+            let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
+            let model_val = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
             edits.push(ScalarEdit {
                 index: scalar_idx,
                 value: format!("{model_val:.6}"),
@@ -289,6 +322,45 @@ fn build_scalar_edits(
         }
     }
     Ok(edits)
+}
+
+pub(crate) fn build_edit_args(
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+    baseline: &BTreeMap<String, PanelValue>,
+) -> JsonValue {
+    let mut map = Map::new();
+    for control in spec.sections.iter().flat_map(|s| &s.controls) {
+        let dirty = control_id(control)
+            .is_some_and(|id| values.get(id).is_some_and(|v| baseline.get(id) != Some(v)));
+        if !dirty {
+            continue;
+        }
+        if let PanelControlSpec::Selector { id, max_count, .. } = control {
+            insert_selector_arg(id, *max_count, values, &mut map, true);
+        } else if let Some((id, val)) = explicit_edit_arg(control, values) {
+            map.insert(id.to_owned(), val);
+        }
+    }
+    JsonValue((!map.is_empty()).then_some(Value::Object(map)))
+}
+
+fn explicit_edit_arg<'a>(
+    c: &'a PanelControlSpec,
+    vals: &BTreeMap<String, PanelValue>,
+) -> Option<(&'a str, Value)> {
+    match c {
+        PanelControlSpec::EnumChoice { id, .. } => {
+            choice_value(vals, id).map(|v| (id.as_str(), json!(v)))
+        }
+        PanelControlSpec::Toggle { id, .. } => {
+            toggle_value(vals, id).map(|v| (id.as_str(), json!(v)))
+        }
+        PanelControlSpec::TextInput { id, .. } => {
+            text_value(vals, id).map(|v| (id.as_str(), json!(v)))
+        }
+        _ => None,
+    }
 }
 
 fn eval_quantity_for_edit(
@@ -385,77 +457,32 @@ fn insert_create_arg(
     values: &BTreeMap<String, PanelValue>,
     out: &mut Map<String, Value>,
 ) -> Result<(), WorkspaceError> {
-    match control {
-        PanelControlSpec::QuantityInput {
-            id,
-            dimension,
-            expression,
-            ..
-        } => {
-            let raw = expr_value(values, id).unwrap_or(expression.as_str());
-            let _ = eval_quantity_for_edit(doc, id, *dimension, raw)?;
-            out.insert(id.clone(), json!(raw));
-        }
-        PanelControlSpec::EnumChoice { id, selected, .. } => {
-            let chosen = choice_value(values, id).unwrap_or(selected.as_str());
-            out.insert(id.clone(), json!(chosen));
-        }
-        PanelControlSpec::Toggle { id, checked, .. } => {
-            let on = toggle_value(values, id).unwrap_or(*checked);
-            out.insert(id.clone(), json!(on));
-        }
-        PanelControlSpec::TextInput { id, value, .. } => {
-            let txt = text_value(values, id).unwrap_or_else(|| value.clone());
-            out.insert(id.clone(), json!(txt));
-        }
-        PanelControlSpec::Selector { .. } | PanelControlSpec::CustomView { .. } => {}
+    if let PanelControlSpec::QuantityInput {
+        id,
+        dimension,
+        expression,
+        ..
+    } = control
+    {
+        let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
+        let _validated = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
+        out.insert(id.clone(), json!(raw));
+        return Ok(());
     }
+    insert_non_quantity_create_arg(control, values, out);
     Ok(())
 }
 
-fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str> {
-    match command_id {
-        "Create.Extrude" => Some(featureargs::KIND_EXTRUDE),
-        "Create.Revolve" => Some(featureargs::KIND_REVOLVE),
-        "Create.Sweep" => Some(featureargs::KIND_SWEEP),
-        "Create.Loft" => Some(featureargs::KIND_LOFT),
-        "Modify.Fillet" => Some(featureargs::KIND_FILLET),
-        "Modify.Chamfer" => Some(featureargs::KIND_CHAMFER),
-        "Modify.Hole" => Some(featureargs::KIND_HOLE),
-        "Modify.Shell" => Some(featureargs::KIND_SHELL),
-        "Modify.MoveBodies" => Some(featureargs::KIND_MOVE_BODY),
-        "Pattern.Rectangular" => Some(featureargs::KIND_PATTERN_RECTANGULAR),
-        "Pattern.Circular" => Some(featureargs::KIND_PATTERN_CIRCULAR),
-        "Pattern.Mirror" => Some(featureargs::KIND_MIRROR),
-        _ => None,
+fn insert_non_quantity_create_arg(
+    control: &PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+    out: &mut Map<String, Value>,
+) {
+    if let PanelControlSpec::Selector { id, max_count, .. } = control {
+        return insert_selector_arg(id, *max_count, values, out, false);
     }
-}
-
-fn expr_value<'a>(values: &'a BTreeMap<String, PanelValue>, key: &str) -> Option<&'a str> {
-    match values.get(key) {
-        Some(PanelValue::Expression(s)) => Some(s.as_str()),
-        _ => None,
-    }
-}
-
-fn choice_value<'a>(values: &'a BTreeMap<String, PanelValue>, key: &str) -> Option<&'a str> {
-    match values.get(key) {
-        Some(PanelValue::Choice(s)) => Some(s.as_str()),
-        _ => None,
-    }
-}
-
-fn toggle_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<bool> {
-    match values.get(key) {
-        Some(PanelValue::Toggle(v)) => Some(*v),
-        _ => None,
-    }
-}
-
-fn text_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
-    match values.get(key) {
-        Some(PanelValue::Text(s)) => Some(s.clone()),
-        _ => None,
+    if let Some((id, value)) = scalar_create_arg(control, values) {
+        out.insert(id.to_owned(), value);
     }
 }
 
@@ -463,7 +490,7 @@ fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {
     serde_json::to_string(val).map_err(|e| WorkspaceError::Codec(e.to_string()))
 }
 
-fn domain_err(subject: &str, expected: impl Into<String>) -> DomainError {
+pub(crate) fn domain_err(subject: &str, expected: impl Into<String>) -> DomainError {
     DomainError::Validation {
         subject: subject.into(),
         expected: expected.into(),
