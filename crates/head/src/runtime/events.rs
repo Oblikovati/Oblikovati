@@ -30,6 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         self.try_route_key_event(event)
+            || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
             || self.try_route_sketch3d_pointer_event(event)
     }

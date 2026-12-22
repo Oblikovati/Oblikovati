@@ -13,12 +13,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = "Software Update".into();
     }
 
-    pub(super) fn reset_camera_to_home(&mut self) {
-        *self.workspace.camera_mut() = oblikovati_workspace::CameraState::default();
-        self.sync_camera_from_workspace();
-        self.status_message = "Home view".into();
-    }
-
     pub(super) fn try_builtin_workspace_command(
         &mut self,
         command_id: &str,
@@ -28,16 +22,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.open_software_update_modal();
                 return Ok(true);
             }
-            "View.Home" | "view.home" | "View.Orient.Iso" | "View.FitAll" | "view.fit_all" => {
-                self.reset_camera_to_home();
-                return Ok(true);
-            }
             // `Tool.Cancel` is the ID that `KeyboardRouter` binds to Escape.
             "Cancel" | "Command.Cancel" | "Tool.Cancel" => {
                 self.escape_active_interaction();
                 return Ok(true);
             }
             _ => {}
+        }
+        if self.try_view_command(command_id) {
+            return Ok(true);
         }
         self.try_active_document_builtin_command(command_id)
     }

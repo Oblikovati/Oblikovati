@@ -11,6 +11,7 @@ mod lifecycle;
 mod pattern_offset;
 mod projection_conics;
 mod projection_curves;
+pub(crate) mod queries;
 mod region_loops;
 mod silhouette;
 mod text_media;

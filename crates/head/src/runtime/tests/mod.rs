@@ -8,12 +8,14 @@ mod assembly_panel_helper_tests;
 mod assembly_panels_tests;
 mod camera_tests;
 mod close_prompt_tests;
+mod document_projection_tests;
 mod drawing_canvas_tests;
 mod express_producer_tests;
 mod hud_keys_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod live_clipping_tests;
 mod native_loop_tests;
+mod navigation_tests;
 mod part_panels_tests;
 mod prompt_modals_tests;
 mod shell_panels_failure_tests;

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Routing of all 60 extended 2D sketch and exchange wire endpoints on `WorkspaceHost`.
 
-use super::{sketch::active_part_id, sketch_brep_projection::prepare_brep_projection_state};
+use super::{
+    sketch::{active_part, active_part_id},
+    sketch_brep_projection::prepare_brep_projection_state,
+};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::SketchDependent};
 use oblikovati_foundation::{DomainError, FeatureReadKey};
@@ -29,11 +32,17 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
         .cloned()
         .unwrap_or_default();
     prepare_brep_projection_state(ws, doc_id, &mut session, method, request);
-    let (reply, _) = ws
-        .edit_part(doc_id, method, |doc| {
+    let reply = if SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&method) {
+        let mut copy = active_part(ws)?.clone();
+        run_with_document_context(&mut copy, &mut session, method, request)
+            .map_err(|e| Error(e.to_string()))?
+    } else {
+        ws.edit_part(doc_id, method, |doc| {
             run_with_document_context(doc, &mut session, method, request)
         })
-        .map_err(|e| Error(e.to_string()))?;
+        .map_err(|e| Error(e.to_string()))?
+        .0
+    };
     ws.session_scalars
         .sketch_wire_sessions
         .insert(doc_id, session);

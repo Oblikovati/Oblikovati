@@ -181,13 +181,12 @@ pub(super) fn build_body_info(
     let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
     let key = hex_key(raw_key);
     let default_name = format!("Body{}", fid.0);
-    Ok(build_body_info_entry(
-        doc,
-        index as i64,
-        default_name,
-        key,
-        &topo,
-    ))
+    let feature = doc.features().features().iter().find(|f| f.id() == fid);
+    Ok(BodyInfo {
+        feature_id: fid.0,
+        feature_name: feature.map_or_else(String::new, |f| f.name().to_owned()),
+        ..build_body_info_entry(doc, index as i64, default_name, key, &topo)
+    })
 }
 
 pub(super) fn build_body_info_entry(

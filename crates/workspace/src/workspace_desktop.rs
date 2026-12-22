@@ -44,7 +44,7 @@ pub struct WorkspaceFaceMesh {
 pub struct WorkspaceBrowserItem {
     pub id: FeatureId,
     pub name: String,
-    pub kind: String,
+    pub kind: &'static str,
     pub editable: bool,
     pub suppressed: bool,
     pub healthy: bool,

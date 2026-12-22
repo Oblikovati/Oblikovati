@@ -16,7 +16,7 @@ pub const DECLARATIVE_MODEL_BROWSER_TITLE: &str = "Model###declarative-model-bro
 pub struct BrowserFeatureRow {
     pub id: FeatureId,
     pub name: String,
-    pub kind: String,
+    pub kind: &'static str,
     pub editable: bool,
     pub suppressed: bool,
     pub healthy: bool,

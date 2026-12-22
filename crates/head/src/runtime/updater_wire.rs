@@ -262,7 +262,8 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
         if in_catalog {
             let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
-            let _ = self.start_command(command_id);
+            self.start_command(command_id)
+                .map_err(oblikovati_api::Error)?;
             return Ok(reply);
         }
         if self.start_command(command_id).is_ok() {

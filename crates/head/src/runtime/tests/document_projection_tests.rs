@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The GUI state of a frame shows the active document.
+
+use super::{author_extruded_part, call_wire, lock_gui_runtime};
+use crate::runtime::DesktopRuntime;
+use oblikovati_gui::{GuiBrowserKind, GuiCommandState};
+use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::{Value, json};
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+fn runtime() -> Runtime {
+    DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap()
+}
+
+fn create(rt: &mut Runtime, kind: &str) -> Value {
+    call_wire(rt, "documents.create", json!({"type": kind, "name": "Doc"}))
+}
+
+fn frame_state(rt: &mut Runtime) -> GuiCommandState {
+    rt.refresh_document_projection();
+    rt.build_frame_commands()
+}
+
+#[test]
+fn without_a_document_there_is_no_browser() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let state = frame_state(&mut runtime());
+    assert!(state.browser.is_none());
+    assert!(!state.extrude_available);
+}
+
+#[test]
+fn a_part_shows_its_sketch_below_the_feature_and_its_body() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    author_extruded_part(&mut rt, "Box", "2 cm");
+    rt.sync_display_from_workspace().unwrap();
+    let state = frame_state(&mut rt);
+    let browser = state.browser.expect("browser of an open part");
+    assert_eq!(
+        (browser.kind, browser.has_origin),
+        (GuiBrowserKind::Part, true)
+    );
+    assert_eq!(browser.features[0].kind, "Extrusion");
+    assert_eq!(
+        browser.sketches[0].consumed_by,
+        Some(browser.features[0].id)
+    );
+    assert_eq!(browser.bodies[0].feature, browser.features[0].id);
+    assert_eq!(browser.bodies[0].faces, 6);
+    assert!(state.undo_label.is_some() && state.redo_label.is_none());
+    assert!(state.document_units.is_some());
+}
+
+#[test]
+fn undo_moves_the_step_to_the_redo_label() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    create(&mut rt, "part");
+    let width = json!({"name": "width", "expression": "20 mm"});
+    call_wire(&mut rt, "parameters.add", width);
+    let before = frame_state(&mut rt);
+    assert!(before.parameters.iter().any(|row| row.name == "width"));
+    call_wire(&mut rt, "transaction.undo", json!({}));
+    let after = frame_state(&mut rt);
+    assert!(!after.parameters.iter().any(|row| row.name == "width"));
+    assert_eq!(after.redo_label, before.undo_label);
+}
+
+#[test]
+fn an_assembly_shows_its_occurrences() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    let part = create(&mut rt, "part");
+    create(&mut rt, "assembly");
+    let place = json!({"document": part["id"], "name": "Bolt:1"});
+    call_wire(&mut rt, "assembly.place", place);
+    let browser = frame_state(&mut rt).browser.unwrap();
+    assert_eq!(browser.kind, GuiBrowserKind::Assembly);
+    assert_eq!(browser.occurrences.len(), 1);
+    assert!(browser.features.is_empty());
+}
+
+#[test]
+fn a_drawing_and_a_presentation_name_their_own_tree() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    for (kind, tree) in [
+        ("drawing", GuiBrowserKind::Drawing),
+        ("presentation", GuiBrowserKind::Presentation),
+    ] {
+        create(&mut rt, kind);
+        let state = frame_state(&mut rt);
+        assert_eq!(state.browser.map(|browser| browser.kind), Some(tree));
+        assert_eq!(rt.status_message(), "Ready", "{kind}");
+    }
+}

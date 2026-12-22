@@ -10,7 +10,7 @@ use oblikovati_foundation::DocumentKind;
 use oblikovati_storage::{RawDocumentPackage, SavedDocumentCamera};
 
 const CAMERA_MIN_DISTANCE: f64 = 1.0e-3; // tol:camera minimum non-degenerate eye-target distance
-const CAMERA_MIN_SCALE: f64 = 1.0; // tol:camera minimum orthographic view height
+const CAMERA_MIN_SCALE: f64 = 1.0e-3; // tol:camera minimum orthographic view height
 const CAMERA_MIN_NEAR: f64 = 0.01; // tol:camera minimum positive near clip distance
 const CAMERA_MIN_FAR_SPAN: f64 = 100.0;
 const CAMERA_NEAR_RATIO: f64 = 0.01;

@@ -150,7 +150,7 @@ pub fn build_browser_rows(items: &[WorkspaceBrowserItem]) -> Vec<BrowserFeatureR
         .map(|item| BrowserFeatureRow {
             id: item.id,
             name: item.name.clone(),
-            kind: item.kind.clone(),
+            kind: item.kind,
             suppressed: item.suppressed,
             healthy: item.healthy,
             health_summary: item.health_summary.clone(),

@@ -46,6 +46,18 @@ impl SketchToolSlice {
     /// All 60 extended 2D sketch and exchange wire methods dispatched by [`Self::dispatch_extra_wire`].
     pub const EXTRA_WIRE_METHODS: &'static [&'static str] = super::wire::EXTRA_WIRE_METHODS;
 
+    /// The part of [`Self::EXTRA_WIRE_METHODS`] that leaves the document unchanged; a host must
+    /// not record an undo step for them.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// assert!(SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&"sketch.list"));
+    /// assert!(!SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&"sketch.delete"));
+    /// ```
+    pub const DOCUMENT_QUERY_METHODS: &'static [&'static str] =
+        super::wire::queries::DOCUMENT_QUERY_METHODS;
+
     /// Dispatch any of the 60 extended 2D sketch and exchange wire methods against `sketches`.
     ///
     /// # Example

@@ -42,7 +42,7 @@ pub(super) fn assembly_browser_items(doc: &AssemblyDocument) -> Vec<WorkspaceBro
             Some(WorkspaceBrowserItem {
                 id,
                 name: occ.name.clone(),
-                kind: "Occurrence".into(),
+                kind: "Occurrence",
                 editable: false,
                 suppressed: occ.suppressed,
                 healthy: true,
@@ -61,7 +61,7 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
             Some(WorkspaceBrowserItem {
                 id,
                 name: sheet.name.clone(),
-                kind: "Sheet".into(),
+                kind: "Sheet",
                 editable: false,
                 suppressed: false,
                 healthy: true,
@@ -163,7 +163,7 @@ pub(super) fn collect_part_browser_items(
 fn part_browser_item(
     raw_id: u64,
     name: &str,
-    kind: &str,
+    kind: &'static str,
     suppressed: bool,
     evaluated: &EvaluatedPart,
 ) -> Option<WorkspaceBrowserItem> {
@@ -172,7 +172,7 @@ fn part_browser_item(
     Some(WorkspaceBrowserItem {
         id,
         name: name.to_owned(),
-        kind: kind.to_owned(),
+        kind,
         editable: true,
         suppressed,
         healthy,

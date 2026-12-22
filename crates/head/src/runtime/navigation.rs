@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! View navigation of [`DesktopRuntime`]: mouse gestures, the orientation control, and the
+//! navigation bar all change the one camera of the workspace (#4308).
+
+mod camera_math;
+mod gestures;
+
+pub(super) use gestures::ViewGestures;
+
+use super::DesktopRuntime;
+use oblikovati_api::types::{
+    ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
+};
+use oblikovati_gui::{
+    GuiCubeFace, GuiOrientCommand, GuiShellAction, GuiViewAxes, GuiViewCommand, GuiViewProjection,
+};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportNavigation};
+use oblikovati_workspace::{CameraState, DocumentFiles};
+
+/// Part of the document area that the model fills after a fit.
+const FIT_FILL: f64 = 0.9;
+/// Number of views that View Previous can restore.
+const VIEW_HISTORY_LIMIT: usize = 32;
+/// Drawable size before the first frame.
+const DEFAULT_EXTENT: [u32; 2] = [1280, 800];
+
+/// Navigation state that is not part of a document.
+#[derive(Default)]
+pub(super) struct ViewNavigation {
+    gestures: ViewGestures,
+    history: Vec<CameraState>,
+    marked: Option<CameraState>,
+    /// Free part of the window for the model, as `[left, top, right, bottom]` in pixels.
+    pub(super) document_area: Option<[u32; 4]>,
+    /// The pointer is over a panel, thus the wheel belongs to the GUI.
+    pub(super) gui_has_pointer: bool,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Screen directions for the orientation control.
+    pub(super) fn view_axes(&self) -> Option<GuiViewAxes> {
+        camera_math::ViewFrame::of(self.workspace.camera()).map(|frame| frame.axes())
+    }
+
+    /// Apply a mouse gesture; `true` when the event must not go to other consumers.
+    pub(super) fn try_route_navigation_event(&mut self, event: &ViewportEvent) -> bool {
+        let navigation = &mut self.frame.navigation;
+        if navigation.gui_has_pointer
+            && !navigation.gestures.dragging()
+            && matches!(event, ViewportEvent::Input(input) if !is_key(input))
+        {
+            return false;
+        }
+        let was_dragging = navigation.gestures.dragging();
+        let command = navigation.gestures.command(event);
+        if !was_dragging && self.frame.navigation.gestures.dragging() {
+            self.remember_view();
+        }
+        let Some(command) = command else {
+            return self.try_route_navigation_key(event);
+        };
+        self.navigate_view(command);
+        true
+    }
+
+    /// Arrow keys turn the view when no command and no text field uses them.
+    fn try_route_navigation_key(&mut self, event: &ViewportEvent) -> bool {
+        let Some(command) = gestures::arrow_navigation(event) else {
+            return false;
+        };
+        if self.frame.want_text_input || self.workspace.repl().active_tool().is_some() {
+            return false;
+        }
+        self.navigate_view(command);
+        true
+    }
+
+    fn navigate_view(&mut self, command: ViewportNavigation) {
+        let extent = self.view_extent();
+        let camera = self.workspace.camera();
+        let next = match command {
+            ViewportNavigation::Pan(pixels) => camera_math::panned(camera, pixels, extent),
+            ViewportNavigation::Orbit { yaw, pitch } => camera_math::orbited(camera, yaw, pitch),
+            ViewportNavigation::Zoom { factor, anchor } => {
+                camera_math::zoomed(camera, factor, anchor, extent)
+            }
+            ViewportNavigation::Home { .. } => CameraState::default(),
+            ViewportNavigation::Fit { .. } | ViewportNavigation::FitDepth => return,
+        };
+        self.show_view(next);
+    }
+
+    /// Apply an action of the orientation control or the navigation bar.
+    pub(super) fn try_view_shell_action(&mut self, action: &GuiShellAction) -> bool {
+        match action {
+            GuiShellAction::Home => self.show_home_view(),
+            GuiShellAction::OrientView { command, fit, .. } => self.orient_view(*command, *fit),
+            GuiShellAction::SetViewProjection(mode) => self.set_view_projection(*mode),
+            GuiShellAction::ViewCommand(command) => self.run_view_command(command),
+            _ => return false,
+        }
+        true
+    }
+
+    pub(super) fn show_home_view(&mut self) {
+        self.remember_view();
+        let home = CameraState {
+            orthographic: self.workspace.camera().orthographic,
+            ..CameraState::default()
+        };
+        self.show_view(home);
+        self.fit_view();
+        self.status_message = "Home view".into();
+    }
+
+    pub(super) fn orient_view(&mut self, command: GuiOrientCommand, fit: bool) {
+        self.remember_view();
+        let next = camera_math::oriented(self.workspace.camera(), command);
+        self.show_view(next);
+        if fit {
+            self.fit_view();
+        }
+    }
+
+    /// Run a view command by its catalog ID.
+    pub(super) fn try_view_command(&mut self, command_id: &str) -> bool {
+        match command_id {
+            "View.Home" | "view.home" | "View.Orient.Iso" => self.show_home_view(),
+            "View.ZoomAll" | "View.FitAll" | "view.fit_all" => self.show_all(),
+            "View.Previous" => self.show_previous_view(),
+            _ => match cube_face(command_id) {
+                Some(face) => self.orient_view(GuiOrientCommand::Face(face), true),
+                None => return false,
+            },
+        }
+        true
+    }
+
+    fn set_view_projection(&mut self, mode: GuiViewProjection) {
+        self.workspace.set_camera_projection(match mode {
+            GuiViewProjection::Orthographic => ORTHOGRAPHIC_PROJECTION,
+            GuiViewProjection::Perspective => PERSPECTIVE_PROJECTION,
+            GuiViewProjection::PerspectiveWithOrthoFaces => PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
+        });
+        self.sync_camera_from_workspace();
+    }
+
+    fn run_view_command(&mut self, command: &GuiViewCommand) {
+        match command {
+            GuiViewCommand::Prompt(text) => {
+                self.status_message = text.unwrap_or("Ready").to_owned();
+            }
+            GuiViewCommand::Pan(pixels) => self.navigate_view(ViewportNavigation::Pan(*pixels)),
+            GuiViewCommand::Zoom(factor) => self.navigate_view(ViewportNavigation::Zoom {
+                factor: *factor,
+                anchor: None,
+            }),
+            GuiViewCommand::Orbit { yaw, pitch } => {
+                let (yaw, pitch) = (*yaw, *pitch);
+                self.navigate_view(ViewportNavigation::Orbit { yaw, pitch });
+            }
+            GuiViewCommand::Roll(angle) => {
+                self.show_view(camera_math::rolled(self.workspace.camera(), *angle));
+            }
+            GuiViewCommand::MarkView => {
+                self.frame.navigation.marked = Some(self.workspace.camera().clone());
+            }
+            other => self.run_framing_command(other),
+        }
+    }
+
+    fn run_framing_command(&mut self, command: &GuiViewCommand) {
+        match command {
+            GuiViewCommand::FitAll => self.show_all(),
+            GuiViewCommand::Previous => self.show_previous_view(),
+            GuiViewCommand::RestoreMarkedView => self.show_marked_view(),
+            GuiViewCommand::ZoomWindow { corners, extent } => self.zoom_window(*corners, *extent),
+            _ => {
+                self.status_message =
+                    "Zoom Selected and View Face are not available yet: use Zoom Window".into();
+            }
+        }
+    }
+
+    /// Fit the visible model, and keep the old view for View Previous.
+    pub(super) fn show_all(&mut self) {
+        self.remember_view();
+        self.fit_view();
+    }
+
+    fn fit_view(&mut self) {
+        let extent = self.view_extent();
+        let area = self.frame.navigation.document_area;
+        let area = area.unwrap_or([0, 0, extent[0], extent[1]]);
+        let triangles = self.current_scene.triangles.iter();
+        let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
+        let camera = self.workspace.camera();
+        if let Some(next) = camera_math::framed(camera, points, area, extent, FIT_FILL) {
+            self.show_view(next);
+        }
+    }
+
+    fn zoom_window(&mut self, corners: [[i32; 2]; 2], extent: [u32; 2]) {
+        let [a, b] = corners.map(|corner| corner.map(f64::from));
+        let share = [0, 1].map(|axis| (a[axis] - b[axis]).abs() / f64::from(extent[axis].max(1)));
+        let factor = share[0].max(share[1]);
+        if factor <= 0.0 {
+            self.status_message = "Zoom Window: drag a rectangle that has an area".into();
+            return;
+        }
+        self.remember_view();
+        let centre = [0, 1].map(|axis| ((a[axis] + b[axis]) / 2.0) as i32);
+        let middle = extent.map(|size| (size / 2) as i32);
+        let shift = [middle[0] - centre[0], middle[1] - centre[1]];
+        let centred = camera_math::panned(self.workspace.camera(), shift, extent);
+        self.show_view(camera_math::zoomed(&centred, factor, None, extent));
+    }
+
+    pub(super) fn show_previous_view(&mut self) {
+        match self.frame.navigation.history.pop() {
+            Some(camera) => self.show_view(camera),
+            None => self.status_message = "View Previous: there is no earlier view".into(),
+        }
+    }
+
+    fn show_marked_view(&mut self) {
+        match self.frame.navigation.marked.clone() {
+            Some(camera) => {
+                self.remember_view();
+                self.show_view(camera);
+            }
+            None => self.status_message = "Restore View: no view is marked".into(),
+        }
+    }
+
+    fn remember_view(&mut self) {
+        let camera = self.workspace.camera().clone();
+        let history = &mut self.frame.navigation.history;
+        if history.last() == Some(&camera) {
+            return;
+        }
+        if history.len() == VIEW_HISTORY_LIMIT {
+            history.remove(0);
+        }
+        history.push(camera);
+    }
+
+    fn show_view(&mut self, camera: CameraState) {
+        *self.workspace.camera_mut() = camera;
+        self.sync_camera_from_workspace();
+    }
+
+    fn view_extent(&self) -> [u32; 2] {
+        self.frame.pick.extent.unwrap_or(DEFAULT_EXTENT)
+    }
+}
+
+fn cube_face(command_id: &str) -> Option<GuiCubeFace> {
+    let name = command_id.strip_prefix("View.")?;
+    match name.strip_prefix("Orient.").unwrap_or(name) {
+        "Front" => Some(GuiCubeFace::Front),
+        "Back" => Some(GuiCubeFace::Back),
+        "Left" => Some(GuiCubeFace::Left),
+        "Right" => Some(GuiCubeFace::Right),
+        "Top" => Some(GuiCubeFace::Top),
+        "Bottom" => Some(GuiCubeFace::Bottom),
+        _ => None,
+    }
+}
+
+fn is_key(input: &ViewportInput) -> bool {
+    !matches!(
+        input,
+        ViewportInput::Button { .. } | ViewportInput::Motion { .. } | ViewportInput::Wheel { .. }
+    )
+}

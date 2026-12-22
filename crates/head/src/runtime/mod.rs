@@ -15,11 +15,13 @@ mod assembly_panels_helpers;
 mod builtin_commands;
 pub mod display_host;
 mod document_camera;
+mod document_projection;
 mod drawing_canvas;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
 mod express_producer;
 mod gui_documents;
+mod guid_source;
 pub mod input_routing;
 mod key_routing;
 mod live_clipping;
@@ -27,6 +29,7 @@ mod live_clipping;
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+mod navigation;
 mod panel_dispatch;
 mod part_panels;
 mod prompt_modals;
@@ -63,39 +66,15 @@ pub use updater_bridge::RuntimeUpdater;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
+use guid_source::DesktopGuidSource;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
 };
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::{
-    DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
-};
+use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_gui::{BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
-
-/// Deterministic offline GUID source for desktop document sessions.
-struct DesktopGuidSource {
-    counter: u64,
-}
-
-impl Default for DesktopGuidSource {
-    fn default() -> Self {
-        Self { counter: 1 }
-    }
-}
-
-impl GuidSource for DesktopGuidSource {
-    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
-        let n = self.counter;
-        self.counter = self.counter.wrapping_add(1);
-        format!("4f424c4b-5654-4000-8000-{n:012x}").parse().map_err(
-            |e: oblikovati_foundation::DocumentGuidError| {
-                IdentityTransitionError::Randomness(e.to_string())
-            },
-        )
-    }
-}
 
 /// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
 #[derive(Default)]
@@ -132,6 +111,10 @@ struct RuntimeFrameState {
     sketch_move_base: Option<[f64; 2]>,
     sketch_move_approved_geom: bool,
     pick: viewport_pick::ViewportPickState,
+    navigation: navigation::ViewNavigation,
+    projection: document_projection::DocumentProjection,
+    /// Number of wire calls; each call can change the document.
+    wire_calls: u64,
 }
 
 impl RuntimeFrameState {
@@ -390,6 +373,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         gui_events: &[oblikovati_gui::GuiInputEvent],
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
+        self.refresh_document_projection();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
@@ -420,6 +404,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
         self.frame.want_text_input = output.capture.text;
         self.frame.popup_open = output.capture.popup;
+        self.frame.navigation.gui_has_pointer = output.capture.pointer;
+        self.frame.navigation.document_area = output.document_area;
         self.frame
             .accessible_widgets
             .clone_from(&output.accessible_widgets);
@@ -446,6 +432,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        self.frame.wire_calls += 1;
         self.workspace.set_status_text(&self.status_message);
         if let Some(reply) = self.try_pick_wire(method, request) {
             return reply;
