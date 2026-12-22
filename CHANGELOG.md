@@ -4,6 +4,8 @@
 
 ### Added
 
+- Loaded C ABI add-ins in the window that `--automation-listen` opens. The add-ins call the live `WorkspaceHost`, thus they can use `brep.stitch`, `brep.splitFaces`, `interaction.beginPick`, and `view.setClippingPlanes`. A `viewport.picked` event goes to the add-ins when an add-in started the pick. The normal launch does not change (#4378).
+
 `documents.export` writes STEP, IGES, STL, and OBJ files from the live host, with `document`, `bodyKeys`, and `options` (`schema`, `representation`, `encoding`). Other formats are refused.
 `interaction.beginPick` and `interaction.cancelPick` let a client ask the user for a face. A `viewport.picked` event line on the same connection gives the exact point, normal, UV, and keys. Client graphics and point clouds are refused, because the live viewport does not draw them.
 - `analysis.massProperties` with `includeAssembly` gives the mass, centroid, and inertia of an assembly. `overrides` set the mass of virtual and lumped occurrences, and `shellThicknessCm` includes open surface bodies.

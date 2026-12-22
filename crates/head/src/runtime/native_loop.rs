@@ -2,19 +2,33 @@
 //! Thin native OS window + Vulkan + ImGui + AccessKit loop driving [`DesktopRuntime`]
 //! as the live entry point for `crates/head/src/main.rs` (`oblikovati` binary).
 
+// The add-in controls call foreign code, so each of them needs an unsafe block with its reason.
+#[allow(unsafe_code)]
+pub(super) mod addin_bridge;
+mod platform;
+
+use self::{
+    addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake, with_settled_capture},
+    platform::{
+        PlatformAccessibility, next_accessibility_request, open_native_viewport,
+        update_accessibility,
+    },
+};
 use super::{
     DesktopRuntime,
-    wire_server::{AutomationTcpServer, dispatch_wire_request},
+    wire_server::{
+        AutomationTcpServer, WireRequest, WireResponse, decode_wire_reply, dispatch_wire_request,
+    },
 };
 use crate::{HeadOptions, HeadSummary};
+use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_viewport::{
-    GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportOptions, ViewportPresentation,
-    ViewportRuntime, ViewportWake, ViewportWindowAction,
+    GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportPresentation, ViewportRuntime,
+    ViewportWake, ViewportWindowAction,
 };
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{io::Write, path::PathBuf, time::Instant};
 
-const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
 const EVENT_POLL_LIMIT: usize = 64;
 const IDLE_SLEEP_MS: u64 = 16;
 
@@ -41,13 +55,19 @@ pub fn run_desktop_documents_with_automation(
     if listen.is_some() {
         ctx.settle_for_capture(&mut desktop)?;
     }
-    let automation = bind_automation_server(listen, wake)?;
-    while should_continue(&desktop, options, ctx.state.summary) {
-        ctx.step_iteration(&mut desktop, automation.as_ref(), options)?;
-    }
+    let mut addins = NativeAddInBridge::start_from_environment(WindowWake(wake.clone()))?;
+    let outcome = bind_automation_server(listen, wake)
+        .and_then(|server| ctx.run(&mut desktop, server.as_ref(), &mut addins, options));
+    // An add-in must stop before its host window, also after a failed frame.
+    let retired = addins.finish(&mut desktop, &mut ctx);
     ctx.view.close();
-    Ok(ctx.state.summary)
+    match (outcome, retired) {
+        (Err(run), Err(stop)) => Err(format!("{run}; {stop}")),
+        (outcome, retired) => outcome.and(retired).map(|()| ctx.state.summary),
+    }
 }
+
+type AddIns = NativeAddInBridge<WindowWake>;
 
 fn init_desktop_runtime(
     documents: &[PathBuf],
@@ -84,22 +104,38 @@ impl NativeLoopContext {
         Ok((ctx, wake, runtime))
     }
 
+    fn run(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        automation: Option<&AutomationTcpServer>,
+        addins: &mut AddIns,
+        options: HeadOptions,
+    ) -> Result<(), String> {
+        while should_continue(desktop, options, self.state.summary, addins.starting()) {
+            self.step_iteration(desktop, automation, addins, options)?;
+        }
+        Ok(())
+    }
+
     fn step_iteration(
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
         automation: Option<&AutomationTcpServer>,
+        addins: &mut AddIns,
         options: HeadOptions,
     ) -> Result<(), String> {
         sync_live_viewport_camera(desktop, &self.view);
-        self.drain_automation_rpc(desktop, automation);
+        self.drain_automation_rpc(desktop, automation, addins);
+        publish(automation, &addins.poll(desktop, self)?);
         pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);
         if !desktop.exit_requested() {
             self.render_frame_step(desktop)?;
-            if let Some(server) = automation {
-                server.publish(&desktop.take_viewport_pick_events());
-            }
+            publish(
+                automation,
+                &addins.route(desktop.take_viewport_pick_events()),
+            );
             sleep_if_interactive(options);
         }
         Ok(())
@@ -109,22 +145,34 @@ impl NativeLoopContext {
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
         automation: Option<&AutomationTcpServer>,
+        addins: &mut AddIns,
     ) {
         let Some(server) = automation else {
             return;
         };
         for pending in server.drain_pending() {
-            let settle_err = is_capture_method(&pending.request.method)
-                .then(|| self.settle_for_capture(desktop).err())
-                .flatten();
-            let view = &mut self.view;
-            let mut capture = || match &settle_err {
-                Some(err) => Err(err.clone()),
-                None => view.capture(),
-            };
-            let reply = dispatch_wire_request(desktop, &pending.request, &mut capture);
-            server.finish(pending, reply, &desktop.take_viewport_pick_events());
+            let reply = self.answer_client(desktop, addins, &pending.request);
+            let events = addins.route(desktop.take_viewport_pick_events());
+            if reply.error.is_none() {
+                addins.note_other_client_call(&pending.request.method);
+            }
+            server.finish(pending, reply, &events);
         }
+    }
+
+    fn answer_client(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        addins: &AddIns,
+        request: &WireRequest,
+    ) -> WireResponse {
+        let params = request.params.to_string();
+        if let Some(reply) = addins.catalog_reply(&request.method, params.as_bytes()) {
+            return decode_wire_reply(request.id, reply);
+        }
+        with_settled_capture(desktop, self, &request.method, |desktop, capture| {
+            dispatch_wire_request(desktop, request, capture)
+        })
     }
 
     fn settle_for_capture(
@@ -171,6 +219,22 @@ impl NativeLoopContext {
     }
 }
 
+impl WindowSurface<NativeDocumentFiles> for NativeLoopContext {
+    fn settle(&mut self, desktop: &mut DesktopRuntime<NativeDocumentFiles>) -> Result<(), String> {
+        self.settle_for_capture(desktop)
+    }
+
+    fn capture(&mut self) -> Result<oblikovati_viewport::ViewportCapture, String> {
+        self.view.capture()
+    }
+}
+
+fn publish(automation: Option<&AutomationTcpServer>, events: &[ViewportPickedEvent]) {
+    if let Some(server) = automation {
+        server.publish(events);
+    }
+}
+
 struct LoopState {
     last_title: String,
     last_tick: Instant,
@@ -209,14 +273,6 @@ fn bind_automation_server(
     let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
     let _ = stdout.flush();
     Ok(Some(server))
-}
-
-fn is_capture_method(method: &str) -> bool {
-    matches!(
-        method,
-        oblikovati_api::wire::METHOD_VIEWPORT_CAPTURE
-            | oblikovati_api::wire::METHOD_VIEWPORT_CAPTURE_WINDOW
-    )
 }
 
 fn sleep_if_interactive(options: HeadOptions) {
@@ -321,11 +377,13 @@ fn should_continue(
     desktop: &DesktopRuntime<NativeDocumentFiles>,
     options: HeadOptions,
     summary: HeadSummary,
+    addins_starting: bool,
 ) -> bool {
     if desktop.exit_requested() {
         return false;
     }
-    options.frames.is_none_or(|limit| summary.attempts < limit)
+    // A limited run must still show if the add-ins start.
+    addins_starting || options.frames.is_none_or(|limit| summary.attempts < limit)
 }
 
 fn upload_viewport_state(
@@ -366,125 +424,4 @@ fn build_version_string() -> String {
     oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
         .map(|id| id.version)
         .unwrap_or_else(|_| "0.1.0".into())
-}
-
-#[cfg(target_os = "linux")]
-type PlatformAccessibility = crate::accessibility::unix::UnixFrameAccessibility;
-
-#[cfg(target_os = "windows")]
-type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameAccessibility>;
-
-#[cfg(target_os = "macos")]
-type PlatformAccessibility = Option<super::macos_accessibility::MacosFrameAccessibility>;
-
-type NativeViewportParts = (
-    Viewport,
-    PlatformAccessibility,
-    ViewportWake,
-    ViewportRuntime,
-);
-
-#[cfg(target_os = "linux")]
-fn open_native_viewport() -> Result<NativeViewportParts, String> {
-    let options = ViewportOptions {
-        validation: cfg!(debug_assertions)
-            && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-                != Some(std::ffi::OsStr::new("0")),
-        ..ViewportOptions::default()
-    };
-    let runtime = ViewportRuntime::new(options)?;
-    let wake = ViewportWake::new()?;
-    let a11y_wake = wake.clone();
-    let view = runtime.open_window("Oblikovati", DEFAULT_WINDOW_EXTENT)?;
-    let accessibility = crate::accessibility::unix::UnixFrameAccessibility::new(move || {
-        let _ = a11y_wake.wake();
-    });
-    Ok((view, accessibility, wake, runtime))
-}
-
-#[cfg(target_os = "windows")]
-fn open_native_viewport() -> Result<NativeViewportParts, String> {
-    let options = ViewportOptions {
-        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-            == Some(std::ffi::OsStr::new("1")),
-        ..ViewportOptions::default()
-    };
-    let runtime = ViewportRuntime::new(options)?;
-    let wake = ViewportWake::new()?;
-    let mut adapter = None;
-    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |hwnd| {
-        let signal = wake.clone();
-        adapter = Some(
-            crate::accessibility::windows::WindowsFrameAccessibility::new(hwnd, move || {
-                let _ = signal.wake();
-            }),
-        );
-    })?;
-    Ok((view, adapter, wake, runtime))
-}
-
-#[cfg(target_os = "macos")]
-fn open_native_viewport() -> Result<NativeViewportParts, String> {
-    let options = ViewportOptions {
-        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-            == Some(std::ffi::OsStr::new("1")),
-        ..ViewportOptions::default()
-    };
-    let runtime = ViewportRuntime::new(options)?;
-    let wake = ViewportWake::new()?;
-    let mut adapter = None;
-    let view = runtime.open_window_with_setup("Oblikovati", DEFAULT_WINDOW_EXTENT, |view_ptr| {
-        let signal = wake.clone();
-        adapter = super::macos_accessibility::MacosFrameAccessibility::new(view_ptr, move || {
-            let _ = signal.wake();
-        });
-    })?;
-    Ok((view, adapter, wake, runtime))
-}
-
-#[cfg(target_os = "linux")]
-fn update_accessibility(
-    accessibility: &mut PlatformAccessibility,
-    view: &Viewport,
-    desktop: &DesktopRuntime<NativeDocumentFiles>,
-    extent: [u32; 2],
-) -> Result<(), String> {
-    let bounds = view.window_screen_bounds()?;
-    let rect = accesskit::Rect::new(
-        f64::from(bounds[0]),
-        f64::from(bounds[1]),
-        f64::from(bounds[0] + bounds[2]),
-        f64::from(bounds[1] + bounds[3]),
-    );
-    accessibility.update(desktop.frame_semantics(extent), rect, true);
-    Ok(())
-}
-
-#[cfg(target_os = "linux")]
-fn next_accessibility_request(
-    accessibility: &PlatformAccessibility,
-) -> Option<crate::accessibility::actions::FrameRequest> {
-    accessibility.next_request()
-}
-
-#[cfg(any(target_os = "windows", target_os = "macos"))]
-fn next_accessibility_request(
-    accessibility: &PlatformAccessibility,
-) -> Option<crate::accessibility::actions::FrameRequest> {
-    accessibility
-        .as_ref()
-        .and_then(|adapter| adapter.next_request())
-}
-
-#[cfg(any(target_os = "windows", target_os = "macos"))]
-fn update_accessibility(
-    accessibility: &mut PlatformAccessibility,
-    _view: &Viewport,
-    desktop: &DesktopRuntime<NativeDocumentFiles>,
-    extent: [u32; 2],
-) -> Result<(), String> {
-    if let Some(adapter) = accessibility.as_mut() {
-        adapter.update(desktop.frame_semantics(extent));
-    }
-    Ok(())
 }
