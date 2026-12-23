@@ -82,16 +82,6 @@ fn then_closing_new_tab_gone(world: &mut BddWorld) {
     ops::assert_ui_absent(world, "New", "then_closing_new_tab_gone");
 }
 
-#[when("I choose Close")]
-fn when_closing_choose_close(world: &mut BddWorld) {
-    ops::click_control(world, "Close");
-}
-
-#[when("the user chooses Close")]
-fn when_closing_choose_close_2(world: &mut BddWorld) {
-    ops::click_control(world, "Close");
-}
-
 #[given("the drawing is active in the main document tab strip")]
 fn given_detached_drawing_in_main_strip(world: &mut BddWorld) {
     ops::ensure_open_document(world, "drawing", "Drawing1");

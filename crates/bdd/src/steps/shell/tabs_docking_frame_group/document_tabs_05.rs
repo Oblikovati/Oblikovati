@@ -112,20 +112,6 @@ fn given_mixed_documents_saved_drawing_and_empty_sketch(world: &mut BddWorld) {
 }
 
 #[given(
-    "`fixtures/cad/blank-drawing.odd` and `fixtures/cad/quick-access-toolbar/PartOne.opd` are open"
-)]
-fn given_mixed_documents_saved_drawing_and_part_one(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/blank-drawing.odd");
-}
-
-#[given(
-    "`fixtures/cad/quick-access-toolbar/PartOne.opd`, `fixtures/cad/quick-access-toolbar/PartTwo.opd` and `fixtures/cad/blank-drawing.odd` are open"
-)]
-fn given_mixed_documents_saved_parts_and_drawing(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given(
     "the user edits Sketch1 in the part, activates the drawing and collapses its drawing resources branch"
 )]
 fn given_mixed_documents_edit_saved_sketch_and_collapse_resources(world: &mut BddWorld) {
@@ -199,15 +185,6 @@ fn then_mixed_documents_drawing_shown(world: &mut BddWorld) {
     );
 }
 
-#[then("its sheet and drawing browser are displayed")]
-fn then_mixed_documents_drawing_shown_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Sheet"],
-        "then_mixed_documents_drawing_shown_2",
-    );
-}
-
 #[then("the drawing ribbon is active")]
 fn then_mixed_documents_drawing_ribbon_active(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
@@ -220,9 +197,4 @@ fn then_mixed_documents_drawing_ribbon_active(world: &mut BddWorld) {
 #[then("the part remains available as an open tab")]
 fn then_mixed_documents_part_tab_remains(world: &mut BddWorld) {
     ops::assert_tab_count_at_least(world, 1, "then_mixed_documents_part_tab_remains");
-}
-
-#[given("the part is active")]
-fn given_mixed_documents_part_active(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
 }

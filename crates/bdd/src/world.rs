@@ -380,7 +380,18 @@ fn copy_single_fixture(source: &Path, dest: &Path) -> Result<(), String> {
 
 fn ensure_copied_dir(src: &Path, dst: &Path) -> Result<(), String> {
     if !dst.exists() {
-        copy_dir_recursive(src, dst)?;
+        return copy_dir_recursive(src, dst);
+    }
+    // An earlier fixture can have staged a part of this folder; a changed file must stay.
+    let entries = std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("dir entry {}: {e}", src.display()))?;
+        let (from, to) = (entry.path(), dst.join(entry.file_name()));
+        if from.is_dir() {
+            ensure_copied_dir(&from, &to)?;
+        } else if !to.exists() {
+            copy_dir_entry(&from, &to)?;
+        }
     }
     Ok(())
 }

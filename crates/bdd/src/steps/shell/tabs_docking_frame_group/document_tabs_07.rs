@@ -11,18 +11,6 @@ fn then_saved_preview_quality_shared_close_control(world: &mut BddWorld) {
     ops::assert_a11y_active(world);
 }
 
-#[given("the user opens View Switch, chooses More Windows and highlights PartTwo in Select Window")]
-fn given_saved_previews_choose_more_and_highlight_part_two(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-}
-
-#[given(
-    "`fixtures/cad/quick-access-toolbar/PartOne.opd` and `fixtures/cad/planar-sketch-empty-xy.opd` are open"
-)]
-fn given_saved_previews_saved_part_one_and_sketch(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
 #[given("the user edits Sketch1 in the second part and activates the first part")]
 fn given_saved_previews_edit_second_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
@@ -48,58 +36,8 @@ fn given_saved_previews_home_and_part_adjacent(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
 
-#[given(
-    "`fixtures/cad/planar-sketch-empty-xy.opd` and `fixtures/cad/revolve/revolve-profile.opd` are open in that order"
-)]
-fn given_saved_sketch_parts_open_saved_sketch_parts(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
-}
-
 #[given("the second part's sketch is visible")]
 fn given_saved_sketch_parts_second_sketch_is_visible(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-}
-
-#[given("`fixtures/cad/quick-access-toolbar/PartOne.opd` is open and active")]
-fn given_saved_tabs_part_one_open(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given("`fixtures/cad/quick-access-toolbar/PartOne.opd` is open")]
-fn given_saved_tabs_part_one_open_2(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given(
-    "`fixtures/cad/quick-access-toolbar/PartOne.opd` and `fixtures/cad/quick-access-toolbar/PartTwo.opd` are open"
-)]
-fn given_saved_tabs_saved_tabs_open(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given(
-    "`fixtures/cad/quick-access-toolbar/PartOne.opd` and `fixtures/cad/quick-access-toolbar/PartTwo.opd` are open in that order"
-)]
-fn given_saved_tabs_saved_tabs_open_2(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given(
-    "`fixtures/cad/quick-access-toolbar/PartOne.opd` and `fixtures/cad/quick-access-toolbar/PartTwo.opd` are open as adjacent tabs in that order"
-)]
-fn given_saved_tabs_saved_tabs_open_3(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given(
-    "`fixtures/cad/quick-access-toolbar/PartOne.opd` and `fixtures/cad/quick-access-toolbar/PartTwo.opd` are open as neighboring tabs in that order"
-)]
-fn given_saved_tabs_saved_tabs_open_4(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/quick-access-toolbar/PartOne.opd");
-}
-
-#[given("PartOne is active")]
-fn given_saved_tabs_part_one_is_active(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
 

@@ -5,25 +5,6 @@ use super::ops;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[when("I click the close button on the second part's document tab")]
-fn when_closing_close_second_mark(world: &mut BddWorld) {
-    ops::close_active_tab(world, true);
-}
-
-#[when("the user clicks the close button on the second part's document tab")]
-fn when_closing_close_second_mark_2(world: &mut BddWorld) {
-    ops::close_active_tab(world, true);
-}
-
-#[then("the second part's tab disappears")]
-fn then_closing_second_tab_gone(world: &mut BddWorld) {
-    let tabs = ops::list_tabs(world);
-    assert!(
-        tabs.len() <= 1 && !tabs.iter().any(|t| t.title.eq_ignore_ascii_case("Part2")),
-        "expected second part's tab to disappear, got {tabs:?}"
-    );
-}
-
 #[then("no save prompt is displayed")]
 fn then_closing_no_prompt(world: &mut BddWorld) {
     ops::assert_no_modal_prompt(world, "then_closing_no_prompt");

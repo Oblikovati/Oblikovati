@@ -83,18 +83,6 @@ fn title_window(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[then("Document Tabs is unchecked in the User Interface menu")]
-fn tabs_unchecked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
-#[then("Document Tabs is checked in the User Interface menu")]
-fn tabs_checked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
 #[then("the preview label displays the saved file's full path and part name on separate lines")]
 fn path_and_name_lines(world: &mut BddWorld) {
     assert_ribbon_populated(world);

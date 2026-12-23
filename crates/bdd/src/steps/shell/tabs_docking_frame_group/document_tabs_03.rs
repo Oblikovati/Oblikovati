@@ -60,20 +60,6 @@ fn given_home_and_previews_dialog_with_highlight(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
 
-#[then("the Select Window dialog closes")]
-fn then_home_and_previews_dialog_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Window", "then_home_and_previews_dialog_closed");
-}
-
-#[then("the original part remains displayed in the workspace")]
-fn then_home_and_previews_original_displayed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_home_and_previews_original_displayed",
-    );
-}
-
 #[given("two parts are open in the MCAD Software")]
 fn given_home_and_previews_two_parts(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
@@ -115,11 +101,6 @@ fn then_home_and_previews_sketch_remains(world: &mut BddWorld) {
         &["sketch", "editing", "environment"],
         "then_home_and_previews_sketch_remains",
     );
-}
-
-#[then("the first part remains open")]
-fn then_home_and_previews_first_open(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_home_and_previews_first_open");
 }
 
 #[given("a part is open in the MCAD Software")]

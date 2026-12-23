@@ -70,15 +70,6 @@ fn then_home_and_previews_name_above(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Part"], "then_home_and_previews_name_above");
 }
 
-#[then("the first part remains active")]
-fn then_home_and_previews_first_active_still(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_home_and_previews_first_active_still",
-    );
-}
-
 #[when("I move the pointer away from the tab")]
 fn when_home_and_previews_move_away(world: &mut BddWorld) {
     ops::click_control(world, "Tab");
@@ -95,44 +86,6 @@ fn then_home_and_previews_thumbnail_gone(world: &mut BddWorld) {
         world,
         &["thumbnail", "name", "disappear"],
         "then_home_and_previews_thumbnail_gone",
-    );
-}
-
-#[given("the Home workspace is available in the document tab strip")]
-fn given_home_and_previews_home_in_strip(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-}
-
-#[when("I hover over the Home tab")]
-fn when_home_and_previews_hover_home(world: &mut BddWorld) {
-    ops::click_control(world, "Home");
-}
-
-#[when("the user hovers over the Home tab")]
-fn when_home_and_previews_hover_home_2(world: &mut BddWorld) {
-    ops::click_control(world, "Home");
-}
-
-#[then("a thumbnail of the Home workspace appears above the tab")]
-fn then_home_and_previews_thumbnail_home(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Home", "Tab"],
-        "then_home_and_previews_thumbnail_home",
-    );
-}
-
-#[then("a Home label appears above the thumbnail")]
-fn then_home_and_previews_home_label(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Home"], "then_home_and_previews_home_label");
-}
-
-#[then("the part remains active in the workspace")]
-fn then_home_and_previews_part_active_workspace(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_home_and_previews_part_active_workspace",
     );
 }
 

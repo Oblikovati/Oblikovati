@@ -22,12 +22,14 @@ fn wait_active_doc_change(world: &mut BddWorld, previous_id: u64) {
         let current = active_doc_id_wire(world);
         if current != previous_id {
             world.shell.active_document_id = Some(current);
-            refresh_assembly_state(world);
-            return;
+            break;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    refresh_assembly_state(world);
+    // The same keys switch parts and drawings, which have no occurrences.
+    if crate::steps::shell::live_shell::active_document_type(world).as_deref() == Some("assembly") {
+        refresh_assembly_state(world);
+    }
 }
 
 fn distinct_open_doc_ids(world: &BddWorld) -> Vec<u64> {

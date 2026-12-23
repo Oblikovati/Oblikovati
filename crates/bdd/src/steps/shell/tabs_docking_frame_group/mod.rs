@@ -33,3 +33,8 @@ mod quick_access_toolbar_01;
 mod quick_access_toolbar_02;
 mod quick_access_toolbar_03;
 mod quick_access_toolbar_04;
+mod tab_driver;
+mod tab_menu_steps;
+mod tab_order_steps;
+mod tab_switch_steps;
+mod tab_window_steps;

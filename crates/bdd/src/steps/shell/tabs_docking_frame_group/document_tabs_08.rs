@@ -174,13 +174,3 @@ fn given_steps_first_has_sketch(world: &mut BddWorld) {
 fn given_steps_second_has_rectangle(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
-
-#[given("the first part is active")]
-fn given_steps_first_active(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "part", "Part1");
-}
-
-#[when("I select the second part's document tab")]
-fn when_steps_select_second(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
-}

@@ -154,12 +154,6 @@ fn annotate_groups(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[then("the drawing remains active")]
-fn drawing_stays(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
 #[given("the Annotate ribbon is expanded")]
 fn annotate_expanded(world: &mut BddWorld) {
     ensure_live_part(world);
