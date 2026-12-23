@@ -4,6 +4,7 @@
 
 mod participants;
 mod references;
+mod sketch_tool;
 mod step;
 mod tool_part;
 
@@ -47,7 +48,7 @@ impl Machining {
             false => return Ok(failures),
         };
         for (feature, op) in doc.active_features() {
-            let work = self.tools.work_of(feature.id, op, &sources);
+            let work = self.tools.work_of(feature.id, op, (doc, &sources));
             let changed = work.and_then(|work| self.machine_all(feature, &work, placed, &mut last));
             if let Err(cause) = changed {
                 let _ = failures.insert(feature.id, cause);

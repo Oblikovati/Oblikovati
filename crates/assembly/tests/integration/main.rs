@@ -9,6 +9,7 @@ mod copies;
 mod joints;
 mod machining;
 mod machining_dress_up;
+mod machining_sketches;
 mod parts;
 mod positioning;
 mod replace_slice_tests;
