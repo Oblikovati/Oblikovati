@@ -135,10 +135,7 @@ pub(super) fn document_tab(
         *owner.pressed = Some(tab.row.id);
     }
     if !keep {
-        actions.push(GuiShellAction::CloseDocument(CloseDocumentArgs {
-            id: tab.row.id,
-            ..Default::default()
-        }));
+        actions.push(tab.close());
         return;
     }
     if clicked {

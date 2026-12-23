@@ -20,6 +20,7 @@ mod document_camera;
 mod document_projection;
 mod drawing_canvas;
 pub use drawing_canvas::DrawingViewEditTarget;
+mod document_windows;
 mod edited_sketch;
 mod events;
 mod express_producer;

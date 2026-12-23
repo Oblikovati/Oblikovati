@@ -232,7 +232,7 @@ impl WorkspaceState {
             return Ok(());
         }
         self.save_active_camera();
-        self.session_scalars.active_document = Some(id);
+        self.session_scalars.note_active(id);
         self.load_camera_for(id);
         self.sync_catalog_state();
         self.events.publish(DomainEvent::ActiveDocumentChanged {
@@ -353,7 +353,7 @@ impl WorkspaceState {
         self.save_active_camera();
         let previous = self.session_scalars.active_document;
         self.documents.insert(id, session);
-        self.session_scalars.active_document = Some(id);
+        self.session_scalars.note_active(id);
         self.apply_active_camera(id, initial_camera);
         self.sync_catalog_state();
         self.events
@@ -402,6 +402,7 @@ impl WorkspaceState {
         self.dependencies.remove_document(id);
         self.session_scalars.document_cameras.remove(&id);
         self.session_scalars.document_pictures.remove(&id);
+        self.shell.stores.document_views.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -412,12 +413,12 @@ impl WorkspaceState {
         if self.session_scalars.active_document == Some(id) {
             self.activate_after_close(id);
         }
+        self.session_scalars.activation_order.retain(|it| *it != id);
         self.sync_catalog_state();
     }
 
     fn activate_after_close(&mut self, closed: DocumentId) {
-        let next = self.documents.keys().next_back().copied();
-        self.session_scalars.active_document = next;
+        let next = self.session_scalars.next_after_close(closed);
         match next {
             Some(next_id) => self.load_camera_for(next_id),
             None => {

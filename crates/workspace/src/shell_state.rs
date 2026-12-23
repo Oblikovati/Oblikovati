@@ -22,6 +22,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug)]
 pub(crate) struct DocumentViewsState {
     pub(crate) views: Vec<ViewInfo>,
+    /// The window number of each view; it stays when another view closes.
+    pub(crate) numbers: Vec<u32>,
     pub(crate) active_index: usize,
     pub(crate) layout: ViewLayout,
     pub(crate) named: BTreeMap<String, CameraView>,
@@ -42,9 +44,18 @@ impl DocumentViewsState {
         };
         Self {
             views: vec![initial],
+            numbers: vec![1],
             active_index: 0,
             layout: LAYOUT_SINGLE,
             named: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn bring_to_front(&mut self, index: usize) {
+        self.active_index = index;
+        for (place, view) in self.views.iter_mut().enumerate() {
+            view.index = place as i64;
+            view.active = place == index;
         }
     }
 }

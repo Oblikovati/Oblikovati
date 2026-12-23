@@ -48,6 +48,8 @@ pub(crate) struct PendingSketchMovePlan {
 /// Scalar flags and auxiliary session maps held inside [`crate::workspace_state::WorkspaceState`].
 pub(crate) struct WorkspaceSessionScalars {
     pub(crate) active_document: Option<DocumentId>,
+    /// The documents in the order of their last activation; the last one is in front.
+    pub(crate) activation_order: Vec<DocumentId>,
     pub(crate) next_document_id: u64,
     pub(crate) camera_projection: ProjectionTypeEnum,
     pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
@@ -69,6 +71,7 @@ impl Default for WorkspaceSessionScalars {
     fn default() -> Self {
         Self {
             active_document: None,
+            activation_order: Vec::new(),
             next_document_id: 1,
             camera_projection: ORTHOGRAPHIC_PROJECTION,
             document_cameras: BTreeMap::new(),
@@ -84,6 +87,21 @@ impl Default for WorkspaceSessionScalars {
             sketch_wire_sessions: BTreeMap::new(),
             refused_dimension: None,
         }
+    }
+}
+
+impl WorkspaceSessionScalars {
+    pub(crate) fn note_active(&mut self, id: DocumentId) {
+        self.active_document = Some(id);
+        self.activation_order.retain(|known| *known != id);
+        self.activation_order.push(id);
+    }
+
+    /// The user goes back to the document that was in front before the closed one.
+    pub(crate) fn next_after_close(&mut self, closed: DocumentId) -> Option<DocumentId> {
+        self.activation_order.retain(|known| *known != closed);
+        self.active_document = self.activation_order.last().copied();
+        self.active_document
     }
 }
 

@@ -58,6 +58,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_sketch_annotations();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
+        self.name_front_window();
         self.frame.scene_dirty = true;
     }
 
@@ -131,16 +132,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// A document with several windows shows the one that was in front before.
     fn activate_document_shell_action(&mut self, req: &ActivateDocumentArgs) {
-        let Ok(doc_id) = DocumentId::new(req.id) else {
-            return;
-        };
-        if let Err(err) = self.workspace.set_active_document(doc_id) {
-            self.status_message = err.to_string();
-            return;
-        }
-        if let Err(err) = self.sync_display_from_workspace() {
-            self.status_message = err;
+        let windows = self.workspace.document_windows();
+        let mut own = windows.iter().filter(|it| it.document.raw() == req.id);
+        let front = own.find(|window| window.active);
+        let id = front.map_or(req.id, |window| window.id());
+        if let Err(cause) = self.activate_document_window(id) {
+            self.status_message = cause;
         }
     }
 
@@ -153,6 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.forget_closed_sketch();
+        self.forget_windows_of_closed_documents();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }

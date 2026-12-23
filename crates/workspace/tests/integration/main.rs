@@ -22,6 +22,7 @@ mod desktop_helpers;
 mod document_export_host;
 mod document_import_host;
 mod document_pictures;
+mod document_windows;
 mod documents_close_all;
 mod drawing_views_host;
 mod drawing_wire_parity;

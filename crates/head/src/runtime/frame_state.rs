@@ -35,6 +35,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
+    /// The window that was in front at the last look, to see a change of it.
+    pub(super) front_window: Option<u64>,
+    /// The sketch edits of the windows that are not in front.
+    pub(super) parked_sketches: std::collections::BTreeMap<u64, edited_sketch::EditedSketch>,
     /// The environment of the workspace is the sketch environment.
     pub(super) in_sketch: bool,
     pub(super) shown_once_prompts:

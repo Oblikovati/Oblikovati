@@ -301,11 +301,7 @@ fn close_window_key(
     else {
         return;
     };
-    actions.push(if tab.numbered {
-        GuiShellAction::CloseDocumentWindow(tab.window)
-    } else {
-        close(tab.row.id)
-    });
+    actions.push(tab.close());
 }
 /// Which way Control+Tab moves through the tabs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

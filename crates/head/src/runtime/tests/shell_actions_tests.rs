@@ -271,7 +271,7 @@ fn an_action_without_an_implementation_is_named() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
     for (action, name) in [
-        (GuiShellAction::NewDocumentWindow, "NewDocumentWindow"),
+        (GuiShellAction::OpenInferenceScope, "OpenInferenceScope"),
         (
             GuiShellAction::PlaceSketchTool(GuiSketchTool::GeometryText),
             "PlaceSketchTool",

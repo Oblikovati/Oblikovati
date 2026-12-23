@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Windows of a document and the document that comes forward after a close (#4308).
+
+use super::seq_guids::SeqGuids;
+use oblikovati_api::{client::Client, wire::*};
+use oblikovati_workspace::{MemoryDocumentFiles, Workspace, WorkspaceHost};
+
+type Files = Workspace<MemoryDocumentFiles>;
+
+fn create_part(files: &mut Files, name: &str) -> u64 {
+    let mut guids = SeqGuids::default();
+    let client = Client::new(WorkspaceHost::new(files, &mut guids, "test"));
+    let request = CreateDocumentArgs {
+        type_: "part".into(),
+        name: name.into(),
+        ..Default::default()
+    };
+    client.documents().create(&request).unwrap().id
+}
+
+fn top_view() -> SetOrientationArgs {
+    SetOrientationArgs {
+        orientation: oblikovati_api::types::TOP_VIEW_ORIENTATION,
+        ..Default::default()
+    }
+}
+
+fn active(files: &Files) -> Option<u64> {
+    files.active_document_id().map(|id| id.raw())
+}
+
+fn document(id: u64) -> oblikovati_foundation::DocumentId {
+    oblikovati_foundation::DocumentId::new(id).unwrap()
+}
+
+#[test]
+fn a_close_goes_back_to_the_document_used_before() {
+    let mut files = Files::new(MemoryDocumentFiles::default());
+    let first = create_part(&mut files, "First");
+    let second = create_part(&mut files, "Second");
+    files.set_active_document(document(first)).unwrap();
+    let third = create_part(&mut files, "Third");
+    files.close_document(document(third), true).unwrap();
+    assert_eq!(active(&files), Some(first));
+    files.close_document(document(first), true).unwrap();
+    assert_eq!(active(&files), Some(second));
+}
+
+#[test]
+fn a_window_keeps_its_number_when_another_one_closes() {
+    let mut files = Files::new(MemoryDocumentFiles::default());
+    let part = create_part(&mut files, "Bracket");
+    assert!(files.document_windows().is_empty());
+    let second = files.open_document_window().unwrap();
+    let third = files.open_document_window().unwrap();
+    files.close_document_window(second.id()).unwrap();
+    let numbers: Vec<u32> = files
+        .document_windows()
+        .iter()
+        .map(|it| it.number)
+        .collect();
+    assert_eq!(numbers, [1, 3]);
+    assert!(files.document_windows()[1].active);
+    files.close_document_window(part).unwrap();
+    assert_eq!(files.document_windows(), [third]);
+    let refused = files.close_document_window(third.id()).unwrap_err();
+    assert!(refused.to_string().contains("expected view count > 1"));
+}
+
+#[test]
+fn an_added_view_comes_forward_and_the_first_keeps_its_camera() {
+    let mut files = Files::new(MemoryDocumentFiles::default());
+    let part = create_part(&mut files, "Bracket");
+    files.camera_mut().eye = [0., 0., 40.];
+    let mut guids = SeqGuids::default();
+    let client = Client::new(WorkspaceHost::new(&mut files, &mut guids, "test"));
+    let add = AddViewArgs {
+        document: part,
+        copy_active_camera: true,
+        ..Default::default()
+    };
+    assert!(client.views().add(&add).unwrap().active);
+    client.view().set_orientation(&top_view()).unwrap();
+    let back = ActivateViewArgs {
+        document: part,
+        index: 0,
+    };
+    client.views().activate(&back).unwrap();
+    assert_eq!(files.camera().eye, [0., 0., 40.]);
+}

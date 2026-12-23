@@ -41,6 +41,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch_edit_call(METHOD_SKETCH_EXIT_EDIT, edited.index)
     }
 
+    /// The camera stays as the window has it.
+    pub(super) fn resume_sketch_edit(&mut self, sketch: EditedSketch) -> Result<(), String> {
+        self.sketch_edit_call(METHOD_SKETCH_EDIT, sketch.index)
+    }
+
     fn sketch_edit_call(&mut self, method: &str, sketch_index: i64) -> Result<(), String> {
         let request = serde_json::to_vec(&SketchArgs { sketch_index })
             .map_err(|cause| format!("{method} {sketch_index}: expected JSON: {cause}"))?;
@@ -52,6 +57,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Follow the API calls that open, leave, or use a sketch.
     pub(super) fn follow_sketch_edit(&mut self, method: &str, reply: &[u8]) {
+        if let Err(cause) = self.follow_front_window() {
+            self.status_message = cause;
+        }
         match method {
             METHOD_SKETCH_CREATE => {
                 let created = serde_json::from_slice::<CreateSketchResult>(reply);

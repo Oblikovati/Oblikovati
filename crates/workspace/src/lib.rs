@@ -45,6 +45,7 @@ mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_state;
 mod workspace_tool_commit;
+mod workspace_windows;
 mod workspace_work_overlay;
 
 #[cfg(test)]
@@ -89,3 +90,4 @@ pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
 pub use workspace_sample::WorkspaceParameterRow;
+pub use workspace_windows::DocumentWindow;

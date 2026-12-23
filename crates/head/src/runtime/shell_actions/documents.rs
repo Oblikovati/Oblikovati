@@ -6,8 +6,8 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     types::SUB_TYPE_SHEET_METAL_PART,
     wire::{
-        ActivateDocumentArgs, CloseDocumentArgs, CreateDocumentArgs, METHOD_DOCUMENTS_CREATE,
-        METHOD_DOCUMENTS_SET_UNITS, SetDocumentUnitsArgs,
+        CreateDocumentArgs, METHOD_DOCUMENTS_CREATE, METHOD_DOCUMENTS_SET_UNITS,
+        SetDocumentUnitsArgs,
     },
 };
 use oblikovati_foundation::DocumentId;
@@ -25,19 +25,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::CreateDocument(template) => self.create_from_template(template),
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
-            GuiShellAction::ActivateWindow(id) => {
-                let request = ActivateDocumentArgs { id: *id };
-                self.handle_shell_action(&GuiShellAction::ActivateDocument(request));
-                Ok(())
-            }
-            GuiShellAction::CloseDocumentWindow(id) => {
-                let request = CloseDocumentArgs {
-                    id: *id,
-                    ..Default::default()
-                };
-                self.handle_shell_action(&GuiShellAction::CloseDocument(request));
-                Ok(())
-            }
+            GuiShellAction::NewDocumentWindow => self.open_document_window(),
+            GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
+            GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),
             GuiShellAction::CommandBar(action) => self.run_command_bar(action),
             GuiShellAction::DrawingSheet(action) => self.run_sheet_action(action),
             GuiShellAction::Recent(action) => self.change_recent_files(action),

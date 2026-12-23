@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The views of a document as windows: each view has its own camera, and one of them is in front.
+
+use crate::{
+    CameraState, Workspace, WorkspaceError, shell_state::DocumentViewsState,
+    workspace_state::WorkspaceState,
+};
+use oblikovati_api::{
+    types::{GRAPHICS_VIEW_TYPE, Point, ProjectionTypeEnum, Vector},
+    wire::{CameraView, ViewInfo},
+};
+use oblikovati_foundation::DocumentId;
+use oblikovati_storage::DocumentFiles;
+
+/// The number of a window is above the bits of its document in the window identity.
+const NUMBER_SHIFT: u32 = 40;
+
+/// One window of an open document. The number stays with the window when another one closes.
+///
+/// # Example
+/// ```
+/// let document = oblikovati_foundation::DocumentId::new(4).unwrap();
+/// let first = oblikovati_workspace::DocumentWindow { document, number: 1, active: true };
+/// assert_eq!(first.id(), 4);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DocumentWindow {
+    pub document: DocumentId,
+    pub number: u32,
+    /// In front of the other windows of the same document.
+    pub active: bool,
+}
+
+impl DocumentWindow {
+    /// The first window has the identity of its document; each other window has its own.
+    ///
+    /// # Example
+    /// ```
+    /// let document = oblikovati_foundation::DocumentId::new(4).unwrap();
+    /// let second = oblikovati_workspace::DocumentWindow { document, number: 2, active: true };
+    /// assert_ne!(second.id(), document.raw());
+    /// ```
+    pub fn id(&self) -> u64 {
+        self.document.raw() | (u64::from(self.number.saturating_sub(1)) << NUMBER_SHIFT)
+    }
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The windows of all documents that ever had more than one, in the order of the documents.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).document_windows().is_empty());
+    /// ```
+    pub fn document_windows(&self) -> Vec<DocumentWindow> {
+        self.state.document_windows()
+    }
+
+    /// Open one more window on the active document, with the camera of the window in front.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).open_document_window().is_err());
+    /// ```
+    pub fn open_document_window(&mut self) -> Result<DocumentWindow, WorkspaceError> {
+        let document = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::NotFound("new window: expected an active document, got none".into())
+        })?;
+        self.state.add_view(document, String::new(), true);
+        let front = self.state.front_window(document);
+        front.ok_or_else(|| no_window(document.raw()))
+    }
+
+    /// Bring the window `id` and its document to the front, with the camera of that window.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).activate_document_window(7).is_err());
+    /// ```
+    pub fn activate_document_window(&mut self, id: u64) -> Result<(), WorkspaceError> {
+        let (document, index) = self.state.find_window(id)?;
+        self.set_active_document(document)?;
+        self.state.activate_view(document, index);
+        Ok(())
+    }
+
+    /// Close one of several windows; the document stays open.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).close_document_window(7).is_err());
+    /// ```
+    pub fn close_document_window(&mut self, id: u64) -> Result<(), WorkspaceError> {
+        let (document, index) = self.state.find_window(id)?;
+        self.state.close_view(document, index)
+    }
+}
+
+fn no_window(id: u64) -> WorkspaceError {
+    WorkspaceError::NotFound(format!(
+        "window {id}: expected a window of an open document"
+    ))
+}
+
+impl WorkspaceState {
+    fn document_windows(&self) -> Vec<DocumentWindow> {
+        let known = self.shell.stores.document_views.iter();
+        let several = known.filter(|(_, state)| state.numbers != [1]);
+        several
+            .flat_map(|(&document, state)| windows_of(document, state))
+            .collect()
+    }
+
+    fn front_window(&self, document: DocumentId) -> Option<DocumentWindow> {
+        let state = self.shell.stores.document_views.get(&document)?;
+        windows_of(document, state).find(|window| window.active)
+    }
+
+    fn find_window(&self, id: u64) -> Result<(DocumentId, usize), WorkspaceError> {
+        let known = self.shell.stores.document_views.iter();
+        let mut windows = known.flat_map(|(&document, state)| {
+            windows_of(document, state).enumerate().collect::<Vec<_>>()
+        });
+        let found = windows.find(|(_, window)| window.id() == id);
+        found
+            .map(|(index, window)| (window.document, index))
+            .ok_or_else(|| no_window(id))
+    }
+
+    pub(crate) fn document_views(&mut self, document: DocumentId) -> &mut DocumentViewsState {
+        let (camera, mode) = (self.document_camera_view(document), self.display_mode());
+        let views = &mut self.shell.stores.document_views;
+        views
+            .entry(document)
+            .or_insert_with(|| DocumentViewsState::new_with_camera(camera, mode))
+    }
+
+    /// Add a view and bring it to the front of its document.
+    pub(crate) fn add_view(
+        &mut self,
+        document: DocumentId,
+        name: String,
+        copy_camera: bool,
+    ) -> ViewInfo {
+        let camera = if copy_camera {
+            self.document_camera_view(document)
+        } else {
+            CameraView::default()
+        };
+        let display_mode = self.display_mode();
+        let state = self.document_views(document);
+        let index = state.views.len();
+        let number = state.numbers.iter().max().map_or(1, |highest| highest + 1);
+        state.numbers.push(number);
+        state.views.push(ViewInfo {
+            index: index as i64,
+            name: view_name(index, name),
+            active: false,
+            view_type: GRAPHICS_VIEW_TYPE,
+            camera,
+            display_mode,
+        });
+        self.activate_view(document, index);
+        self.document_views(document).views[index].clone()
+    }
+
+    /// The view that goes to the back keeps the camera that it has now.
+    pub(crate) fn activate_view(&mut self, document: DocumentId, index: usize) {
+        let camera = self.document_camera_view(document);
+        let state = self.document_views(document);
+        let front = state.active_index;
+        if front != index {
+            state.views[front].camera = camera;
+            state.bring_to_front(index);
+            let camera = state.views[index].camera.clone();
+            self.set_document_camera_view(document, &camera);
+        }
+    }
+
+    /// The view beside a closed front view comes forward with its camera.
+    pub(crate) fn close_view(
+        &mut self,
+        document: DocumentId,
+        index: usize,
+    ) -> Result<(), WorkspaceError> {
+        let state = self.document_views(document);
+        let (count, front) = (state.views.len(), state.active_index);
+        if count <= 1 {
+            let name = state.views.first().map_or("View 1", |view| &view.name);
+            return Err(WorkspaceError::Invalid(format!(
+                "views.close: view index {index} ({name:?}) with view count {count}: expected view count > 1"
+            )));
+        }
+        state.views.remove(index);
+        state.numbers.remove(index);
+        let next = if front >= index && front > 0 {
+            front - 1
+        } else {
+            front
+        };
+        state.bring_to_front(next);
+        if front == index {
+            let camera = state.views[next].camera.clone();
+            self.set_document_camera_view(document, &camera);
+        }
+        Ok(())
+    }
+
+    /// Only the active document has its camera in the viewport; the others keep a copy.
+    pub(crate) fn document_camera_view(&self, document: DocumentId) -> CameraView {
+        if self.active_document_id() == Some(document) {
+            return camera_view(self.camera(), self.camera_projection());
+        }
+        let (camera, projection) = self.camera_for_document(document);
+        camera_view(&camera, projection)
+    }
+
+    fn set_document_camera_view(&mut self, document: DocumentId, view: &CameraView) {
+        if self.active_document_id() == Some(document) {
+            apply_camera_view(self, view);
+            return;
+        }
+        let (mut camera, _) = self.camera_for_document(document);
+        point_camera(&mut camera, view);
+        let kept = (camera, view.projection);
+        self.session_scalars.document_cameras.insert(document, kept);
+    }
+}
+
+fn windows_of(
+    document: DocumentId,
+    state: &DocumentViewsState,
+) -> impl Iterator<Item = DocumentWindow> + '_ {
+    let numbered = state.numbers.iter().enumerate();
+    numbered.map(move |(index, &number)| DocumentWindow {
+        document,
+        number,
+        active: index == state.active_index,
+    })
+}
+
+fn view_name(index: usize, name: String) -> String {
+    if name.trim().is_empty() {
+        format!("View {}", index + 1)
+    } else {
+        name
+    }
+}
+
+pub(crate) fn camera_view(camera: &CameraState, projection: ProjectionTypeEnum) -> CameraView {
+    let point = |[x, y, z]: [f64; 3]| Point { x, y, z };
+    let [x, y, z] = camera.up;
+    CameraView {
+        eye: point(camera.eye),
+        target: point(camera.target),
+        up: Vector { x, y, z },
+        fov: camera.fov_degrees.to_radians(),
+        projection,
+    }
+}
+
+fn point_camera(camera: &mut CameraState, view: &CameraView) {
+    camera.eye = [view.eye.x, view.eye.y, view.eye.z];
+    camera.target = [view.target.x, view.target.y, view.target.z];
+    camera.up = [view.up.x, view.up.y, view.up.z];
+    camera.fov_degrees = view.fov.to_degrees();
+}
+
+pub(crate) fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
+    point_camera(ws.camera_mut(), view);
+    ws.set_camera_projection(view.projection);
+}

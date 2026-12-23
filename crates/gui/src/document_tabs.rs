@@ -9,7 +9,7 @@ mod tab_overflow;
 use crate::application::document_tabs::windows::{TabRow, activation, is_active_window, tab_rows};
 use crate::{GuiFrameRequest, GuiShellAction};
 use imgui::{Condition, TabItemFlags, Ui};
-use oblikovati_api::wire::{ActivateDocumentArgs, CloseDocumentArgs, DocumentInfo};
+use oblikovati_api::wire::{ActivateDocumentArgs, DocumentInfo};
 use strip_render::{active_tab_index, document_strip_window, document_tab, home_tab, tab_widths};
 use tab_order::{TabKey, TabOrder};
 use tab_overflow::{ARROWS_WIDTH, scroll_arrows, visible_tabs};

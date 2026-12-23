@@ -19,6 +19,15 @@ pub(crate) struct TabRow<'a> {
     pub name: String,
     pub numbered: bool,
 }
+impl TabRow<'_> {
+    /// One of several windows closes alone; the last window closes its document.
+    pub(crate) fn close(&self) -> GuiShellAction {
+        if self.numbered {
+            return GuiShellAction::CloseDocumentWindow(self.window);
+        }
+        super::close(self.row.id)
+    }
+}
 /// Every open window in strip order.
 pub(crate) fn tab_rows(state: &GuiCommandState) -> Vec<TabRow<'_>> {
     all_tab_rows(state)
