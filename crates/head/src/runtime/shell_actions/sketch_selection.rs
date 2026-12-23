@@ -130,7 +130,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.sketch_delete_available = idle && self.has_sketch_selection();
         commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch));
         commands.sketch_formats = self.workspace.sketch_format_modes();
+        commands.dimensions_needed = dimensions_needed(commands, DocumentSketchId(sketch));
     }
+}
+
+/// The free sizes and positions of a sketch, from its row in the browser of this frame.
+fn dimensions_needed(commands: &GuiCommandState, sketch: DocumentSketchId) -> Option<usize> {
+    let rows = &commands.browser.as_ref()?.sketches;
+    let row = rows.iter().find(|row| row.id == sketch)?;
+    usize::try_from(row.inspection.as_ref().ok()?.dof).ok()
 }
 
 /// Text such as "2 sketch entities and 1 sketch constraint".
