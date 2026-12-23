@@ -188,6 +188,49 @@ fn pick_the_mesh(window: &mut Window) {
     }
 }
 
+/// Each display mode, light, and shadow of the API changes the picture (#4423).
+#[test]
+fn the_window_shows_the_display_modes_and_the_shadows() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = std::env::var_os("OBK_LOOK_CAPTURE").map(std::path::PathBuf::from);
+    let folder = target.as_deref().unwrap_or(folder.path());
+    let mut window = Window::open();
+    let part = json!({"type": "part", "name": "Look"});
+    window.call("documents.create", part).unwrap();
+    for (min, max) in [([-5, -5, -1], [5, 5, 0]), ([-1, -1, 2], [1, 1, 4])] {
+        let block = json!({"kind": "block", "min": min, "max": max});
+        let handle = window.call("brep.createPrimitive", block).unwrap()["handle"].take();
+        let base = json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": handle}});
+        window.call("features.add", base).unwrap();
+    }
+    let view = json!({"eye": [14, -16, 18], "target": [0, 0, 1], "up": [0, 0, 1], "fov": 0.7});
+    window.call("view.setCamera", view).unwrap();
+    let modes = window.call("view.listDisplayModes", json!({})).unwrap();
+    let mut pictures = Vec::new();
+    for mode in modes["modes"].as_array().unwrap() {
+        let set = json!({"mode": mode["mode"]});
+        window.call("view.setDisplayMode", set).unwrap();
+        let name = mode["name"].as_str().unwrap().replace(' ', "_");
+        capture(&mut window, &folder.join("settle.png"));
+        pictures.push((
+            name.clone(),
+            capture(&mut window, &folder.join(name + ".png")),
+        ));
+    }
+    let sun = json!({"name": "Sun"});
+    window.call("lighting.setStyle", sun).unwrap();
+    capture(&mut window, &folder.join("settle.png"));
+    pictures.push(("Sun".into(), capture(&mut window, &folder.join("Sun.png"))));
+    for (at, (name, picture)) in pictures.iter().enumerate() {
+        let same = pictures[..at].iter().find(|(_, other)| other == picture);
+        assert!(
+            same.is_none(),
+            "{name} looks like {:?}",
+            same.map(|it| &it.0)
+        );
+    }
+}
+
 const ADDIN: &str = "typed-rust-fixture";
 /// The load and the activation save and open documents.
 const STARTUP_LIMIT: Duration = Duration::from_secs(60);

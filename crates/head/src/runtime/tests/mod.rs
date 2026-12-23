@@ -46,6 +46,7 @@ mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
 mod surface_shading_tests;
 mod updater_wire_tests;
+mod view_look_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
 mod window_chrome_tests;

@@ -44,28 +44,33 @@ fn shading_without_a_part_is_refused() {
 }
 
 #[test]
-fn the_options_of_the_api_reach_the_colors_or_are_named() {
+fn the_options_of_the_api_reach_the_colors_or_are_refused() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
     let mut shade = |args| {
         call_wire(&mut rt, METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, args);
-        rt.note_shading_limits();
-        (rt.surface_shader(), rt.status_message().to_owned())
+        rt.surface_shader()
     };
-    let (zebra, _) = shade(json!({"mode": "zebra", "stripeCount": 32}));
+    let zebra = shade(json!({"mode": "zebra", "stripeCount": 32}));
     assert_eq!(zebra.unwrap().zebra.repeats, 2.0);
-    let (draft, _) =
+    let draft =
         shade(json!({"mode": "draft", "pullDirection": [0.0, 1.0, 0.0], "draftAngleDeg": 3.0}));
     let draft = draft.unwrap().draft;
     assert_eq!(draft.pull_direction, [0.0, 1.0, 0.0]);
     assert_eq!(draft.negative_threshold_deg, -3.0);
-    let (_, status) = shade(json!({"mode": "zebra", "bodyKeys": ["b"], "minValue": 1.0}));
-    assert!(status.contains("bodyKeys, minValue"), "{status}");
-    let (radius, status) = shade(json!({"mode": "minRadius"}));
-    assert!(
-        radius.is_none() && status.contains("not available"),
-        "{status}"
-    );
+    for (args, name) in [
+        (
+            json!({"mode": "zebra", "bodyKeys": ["b"], "minValue": 1.0}),
+            "bodyKeys, minValue",
+        ),
+        (json!({"mode": "minRadius"}), "minRadius"),
+    ] {
+        let args = serde_json::to_vec(&args).unwrap();
+        let mut picture = || Err("no picture".to_owned());
+        let refused = rt.dispatch_wire(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args, &mut picture);
+        let cause = refused.unwrap_err().0;
+        assert!(cause.contains(name), "{cause}");
+    }
 }
 
 #[test]

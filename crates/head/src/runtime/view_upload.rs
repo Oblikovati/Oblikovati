@@ -13,9 +13,6 @@ pub(crate) fn upload_viewport_state<F: DocumentFiles>(
     last_title: &mut String,
 ) -> Result<(), String> {
     upload_scene(view, desktop)?;
-    if let Some(background) = desktop.viewport_background() {
-        view.set_background(background)?;
-    }
     if let Some(source) = desktop.take_sketch_overlay() {
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);
@@ -56,10 +53,28 @@ fn upload_scene<F: DocumentFiles>(
     }
     let shader = desktop.surface_shader();
     let recolored = view.set_diagnostic_shader(None, shader)?;
-    if desktop.take_scene_dirty() || recolored || (moved && shader.is_some()) {
+    let restyled = upload_look(view, desktop)?;
+    if desktop.take_scene_dirty() || recolored || restyled || (moved && shader.is_some()) {
         view.submit(desktop.current_scene())?;
     }
     Ok(())
+}
+
+/// The background comes first, because a mode without faces hides edges with its color.
+fn upload_look<F: DocumentFiles>(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<F>,
+) -> Result<bool, String> {
+    let background = desktop.viewport_background();
+    let mut changed = false;
+    if let Some(background) = background {
+        changed = view.set_background(background)?;
+    }
+    match view.set_look(None, &desktop.view_look()) {
+        Ok(restyled) => changed |= restyled,
+        Err(cause) => desktop.report_look_failure(&cause),
+    }
+    Ok(changed)
 }
 
 /// Strokes that cannot be sampled must not end the window; the user sees the reason.

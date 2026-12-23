@@ -68,8 +68,6 @@ pub(super) struct RuntimeFrameState {
     pub(super) pick_filter: super::pick_filter::PickFilter,
     /// The title bar shows Restore in place of Maximize.
     pub(super) window_maximized: bool,
-    /// The surface shading that the user knows about.
-    pub(super) shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
     /// The add-in panels that the window shows.
