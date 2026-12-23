@@ -57,7 +57,7 @@ fn host_cmd(
     method: &str,
     raw: &[u8],
 ) -> Result<serde_json::Value, oblikovati_api::Error> {
-    let context = (bodies, &[][..], &[][..], segments);
+    let context = (bodies, &[][..], &[][..], segments, &[][..]);
     let reply = Sketch3D::dispatch_wire_command_with_host(
         &mut fx.sketches,
         &fx.params,

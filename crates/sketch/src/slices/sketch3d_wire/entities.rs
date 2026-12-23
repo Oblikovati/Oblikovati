@@ -240,7 +240,7 @@ fn append_included_curves(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
 
 fn append_intersections_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.intersection_curves() {
-        let pts = collect_point_positions(emit.sketch, &c.endpoints);
+        let pts = emit.sketch.intersection_path(c).unwrap_or_default();
         emit.push(
             c.id,
             SKETCH3_D_ENTITY_INTERSECTION,

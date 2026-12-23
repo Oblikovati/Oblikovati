@@ -36,6 +36,7 @@ mod definition_readback;
 mod differential;
 mod entity_order;
 mod evaluate;
+pub(crate) mod face_curves;
 mod geometry_readback;
 pub(crate) mod nurbs_extract;
 mod range_box;

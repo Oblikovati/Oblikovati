@@ -5,6 +5,7 @@ use super::spatial::SpatialStrokes;
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     kernel::SketchKernelService,
+    spatial_sketch::SpatialSketch,
 };
 
 /// Chords this near to a curve are exact enough for a click of some pixels.
@@ -52,9 +53,7 @@ impl DocumentSketches {
     /// ```
     pub fn spatial_curve_path(&self, id: u64) -> Option<Vec<[f64; 3]>> {
         let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
-        let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
-        let curve = strokes.into_iter().find(|(entity, _)| entity.0 == id)?;
-        curve.1.ok()
+        sketch.curve_path(id, PICK_DEFLECTION)
     }
 
     /// The chords of each curve of the 3D sketch `id`; `None` when no 3D sketch has this identity.
@@ -98,4 +97,19 @@ impl DocumentSketches {
 fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
     let first = hits.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
     first.map(|(_, hit)| hit)
+}
+
+impl SpatialSketch {
+    /// The points of one curve, with a chord height of at most `deflection` cm on round curves;
+    /// `None` when the sketch has no such curve or the curve has no shape.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.curve_path(3, 1e-3); }
+    /// ```
+    pub fn curve_path(&self, id: u64, deflection: f64) -> Option<Vec<[f64; 3]>> {
+        let strokes = SpatialStrokes::capture(self).strokes(deflection);
+        let curve = strokes.into_iter().find(|(entity, _)| entity.0 == id)?;
+        curve.1.ok()
+    }
 }

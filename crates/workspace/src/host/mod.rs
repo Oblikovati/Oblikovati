@@ -33,6 +33,7 @@ mod shell_ui;
 mod shell_views;
 pub(crate) mod sketch;
 pub(crate) mod sketch3d;
+mod sketch3d_face_curves;
 mod sketch3d_refs;
 mod sketch_brep_projection;
 mod sketch_corners;
