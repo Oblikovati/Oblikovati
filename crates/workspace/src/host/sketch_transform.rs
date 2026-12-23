@@ -50,8 +50,18 @@ fn build_exact_op(
         )?)),
         "mirror" => Ok(ExactTransformOp::Mirror(SketchEntityId(args.mirror_line))),
         other => Err(Error(format!(
-            "sketch.transform op {other:?}: expected move, rotate, copy, or mirror"
+            "sketch.transform op {other:?}: expected move, rotate, copy, or mirror{}",
+            other_way(other)
         ))),
+    }
+}
+
+/// The API contract has no `scale` and no `stretch` (#4396), thus the refusal tells the way.
+fn other_way(op: &str) -> &'static str {
+    match op {
+        "scale" => "; select the entities and run the command Sketch.Scale",
+        "stretch" => "; use \"move\" with the identities of the points",
+        _ => "",
     }
 }
 
