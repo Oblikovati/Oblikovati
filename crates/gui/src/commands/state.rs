@@ -88,6 +88,8 @@ pub struct GuiCommandState {
     /// Every step that can be undone, oldest first.
     pub undo_labels: Vec<String>,
     pub transaction_open: bool,
+    /// Where Return can go from a component that is edited in its assembly.
+    pub in_place_returns: crate::declarative::GuiInPlaceReturns,
     /// The owner has a certified extrusion service.
     pub extrude_available: bool,
     /// The running Line command reads the keyboard before any GUI widget does.

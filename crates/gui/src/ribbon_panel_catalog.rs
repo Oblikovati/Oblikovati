@@ -304,8 +304,8 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     entries.into_iter().flatten()
 }
 
-fn in_place_editing(_state: &GuiCommandState) -> bool {
-    false
+fn in_place_editing(state: &GuiCommandState) -> bool {
+    state.in_place_returns.parent
 }
 
 /// Every panel a tab offers, hidden ones included.

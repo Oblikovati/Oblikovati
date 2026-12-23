@@ -135,6 +135,46 @@ fn a_component_row_selects_and_its_menu_changes_the_component() {
 }
 
 #[test]
+fn a_double_click_and_the_menu_edit_a_component_in_its_assembly() {
+    let _lease = crate::test_context::acquire();
+    let edit = GuiBrowserChoice::EditOccurrence(bolt().path);
+    let mut probe = assembly();
+    assert!(!asks(&probe.press("Bolt:1", GuiPointerButton::Left), &edit));
+    assert!(asks(&probe.press("Bolt:1", GuiPointerButton::Left), &edit));
+    assert!(asks(&probe.choose("Bolt:1", "Edit"), &edit));
+}
+
+#[test]
+fn the_return_panel_shows_only_the_targets_that_there_are() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.document_type = Some(oblikovati_api::types::DOCUMENT_ASSEMBLY);
+    let shown = |probe: &mut Probe| {
+        let widgets = probe.frame(Vec::new()).accessible_widgets;
+        widgets
+            .iter()
+            .any(|widget| widget.label == "Return Targets")
+    };
+    assert!(!shown(&mut probe));
+    probe.request.commands.in_place_returns = GuiInPlaceReturns {
+        parent: true,
+        top: false,
+    };
+    probe.press("Return Targets", GuiPointerButton::Left);
+    assert!(!probe.find("Return to Top").enabled);
+    let asked = probe.press("Return to Parent", GuiPointerButton::Left);
+    assert_eq!(
+        asked.last(),
+        Some(&GuiShellAction::Command("Assembly.ReturnToParent"))
+    );
+    let asked = probe.press("Return", GuiPointerButton::Left);
+    assert_eq!(
+        asked.last(),
+        Some(&GuiShellAction::Command("Assembly.Return"))
+    );
+}
+
+#[test]
 fn the_menu_waits_while_a_group_of_changes_is_open() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();

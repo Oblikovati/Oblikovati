@@ -104,7 +104,6 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
-    "Assembly.Return",
     "Create.Derive",
     "Create.Import",
     "Drawing.AlignView",

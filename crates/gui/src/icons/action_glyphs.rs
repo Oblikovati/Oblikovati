@@ -46,6 +46,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
 
 fn command_glyph(id: &str) -> Option<IconGlyph> {
     Some(match id {
+        "Assembly.Return" => IconGlyph::FinishSketch,
         "Create.Revolve" => IconGlyph::Revolve,
         "Create.Sweep" => IconGlyph::Sweep,
         "Create.Loft" => IconGlyph::Loft,

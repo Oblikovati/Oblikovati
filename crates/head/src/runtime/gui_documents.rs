@@ -56,6 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_sketch_annotations(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);
+        self.apply_in_place_edit(&mut commands);
         commands
     }
 

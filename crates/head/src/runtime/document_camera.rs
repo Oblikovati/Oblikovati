@@ -195,7 +195,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn finish_active_sketch_shell_action(&mut self) {
+    pub(super) fn finish_active_sketch_shell_action(&mut self) {
         let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();

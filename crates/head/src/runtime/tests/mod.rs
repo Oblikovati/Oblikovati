@@ -19,6 +19,7 @@ mod drawing_window_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
+mod in_place_edit_tests;
 mod keymap_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
