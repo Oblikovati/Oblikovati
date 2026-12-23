@@ -10,6 +10,11 @@ ImGuiID workspace_dockspace_id() {
     return ImHashStr("##workspace-dockspace", 0, ImHashStr("##workspace-docking-host"));
 }
 
+// A window that ImGui knows, from this session or from the saved layout, keeps its place.
+bool window_has_place(const char* title) {
+    return ImGui::FindWindowByName(title) || ImGui::FindWindowSettings(ImHashStr(title));
+}
+
 // Mirrors DockNodeCalcDropRectsAndTestMousePos in vendored Dear ImGui 1.89.2-docking (#4071).
 static_assert(IMGUI_VERSION_NUM == 18920,
               "Review outer dock target geometry for the new ImGui version (#4071)");
@@ -115,12 +120,45 @@ std::uint32_t oblikovati_gui_outer_dockspace(float width, float height, bool see
     return draw_outer_dockspace(id, ImVec2(width, height), *anchor);
 }
 
-void oblikovati_gui_ensure_tabbed_window(const char* title, const char* group) {
-    if (ImGui::FindWindowByName(title)) return;
-    if (ImGui::FindWindowSettings(ImHashStr(title))) return;
-    ImGuiWindow* group_window = ImGui::FindWindowByName(group);
-    if (!group_window || !group_window->DockNode) return;
+// The first placement of an add-in window (#4411). A saved or existing window keeps its place.
+// Sides: 1 left, 2 right, 3 bottom. The result is false until the outer dockspace exists.
+bool oblikovati_gui_dock_window_at(const char* title, int side, float size) {
+    if (window_has_place(title)) return true;
+    const ImGuiWindow* outer = ImGui::FindWindowByName("##workspace-outer-host");
+    if (!outer) return false;
+    const ImGuiID root = ImHashStr("##outer-dockspace", 0, outer->ID);
+    ImGuiDockNode* center = ImGui::DockBuilderGetCentralNode(root);
+    if (!center) return false;
+    const ImGuiAxis axis = side == 3 ? ImGuiAxis_Y : ImGuiAxis_X;
+    const int child = side == 1 ? 0 : 1;
+    for (ImGuiDockNode* node = center; node->ParentNode; node = node->ParentNode) {
+        ImGuiDockNode* there = node->ParentNode->ChildNodes[child];
+        if (node->ParentNode->SplitAxis != axis || there == node || !there) continue;
+        while (there->ChildNodes[0]) there = there->ChildNodes[0];
+        ImGui::DockBuilderDockWindow(title, there->ID);
+        return true;
+    }
+    const ImGuiDir direction =
+        side == 1 ? ImGuiDir_Left : side == 2 ? ImGuiDir_Right : ImGuiDir_Down;
+    const float extent = ImMax(1.0f, center->Size[axis]);
+    ImGuiID rest = center->ID;
+    const ImGuiID dock = ImGui::DockBuilderSplitNode(
+        center->ID, direction, ImClamp(size / extent, 0.1f, 0.45f), nullptr, &rest);
+    ImGui::DockBuilderDockWindow(title, dock);
+    ImGui::DockBuilderFinish(root);
+    return true;
+}
+
+bool oblikovati_gui_dock_window_beside(const char* title, const char* group) {
+    if (window_has_place(title)) return true;
+    const ImGuiWindow* group_window = ImGui::FindWindowByName(group);
+    if (!group_window || !group_window->DockNode) return false;
     ImGui::DockBuilderDockWindow(title, group_window->DockNode->ID);
+    return true;
+}
+
+void oblikovati_gui_ensure_tabbed_window(const char* title, const char* group) {
+    oblikovati_gui_dock_window_beside(title, group);
 }
 
 std::uint32_t oblikovati_gui_exchange_model_dock_tab(std::uint32_t selected) {

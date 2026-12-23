@@ -79,7 +79,17 @@ impl GuiFrameEngine {
             .properties
             .sync_before_docking(state);
     }
+    /// The add-in panels and the registry that must know their windows.
+    pub(crate) fn addin_panel_owners(
+        &mut self,
+    ) -> (
+        &mut crate::declarative::AddInPanels,
+        &mut crate::dockable_lifecycle::DockRegistry,
+    ) {
+        (&mut self.declarative.addin_panels, &mut self.dock_lifecycle)
+    }
     fn prepare_model_docks(&mut self, state: &GuiCommandState) {
+        self.declarative.addin_panels.sync_before_docking();
         self.declarative
             .operation_dialogs
             .sync_before_docking(state);

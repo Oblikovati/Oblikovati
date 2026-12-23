@@ -5,6 +5,7 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+mod addin_panels;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 pub(crate) mod browser_components;
@@ -36,6 +37,7 @@ mod sketch_options_panel;
 pub mod software_update;
 pub mod view_models;
 
+pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
@@ -109,6 +111,8 @@ pub enum DeclarativeGuiEvent {
     UpgradeViaPackageManager,
     /// Verify all open documents are clean and hand off to updater on restart.
     ApplyUpdateAndRestart,
+    /// What a person did in a panel of an add-in (#4411).
+    AddInPanel(oblikovati_command_core::AddInPanelEvent),
 }
 
 /// Active domain property panel kinds owned by `EngineDeclarativeDocks`.
@@ -138,6 +142,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
     pub(crate) operation_dialogs: operation_dialogs::OperationDialogs,
+    pub(crate) addin_panels: addin_panels::AddInPanels,
 }
 
 impl EngineDeclarativeDocks {

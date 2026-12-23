@@ -2,6 +2,7 @@
 //! Headless Oblikovati command, keyboard routing, Command Bar REPL, and vertical-slice spine.
 //! Zero `imgui`, `vulkan`, or OS windowing dependencies.
 
+mod addin_panels;
 mod application_options;
 mod application_prompts;
 mod catalog;
@@ -28,6 +29,7 @@ mod ui_scale;
 #[cfg(test)]
 use serde_json as _;
 
+pub use addin_panels::{AddInControlId, AddInModalAction, AddInPanelEvent, AddInPanelSpecs};
 pub use application_options::{
     PartApplicationOptions, PartPreferenceAccess, SketchApplicationOptions, SketchPreferenceAccess,
     default_sketch_settings,
@@ -37,12 +39,12 @@ pub use application_prompts::{
 };
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
-    CommandError, CommandExecution, MAX_INLINE_SVG_BYTES, validate_command_id,
+    CommandError, CommandExecution, validate_command_id,
 };
 pub use cmdline::{
     CommandCategory, CommandContext, CommandCoord, CommandLineEntry, CommandScrollback,
     CommandSeverity, CommandSpec, CommandSubmission, CommandToken, CommandVocabulary,
-    CommandWindowState, match_keyword, parse_coord, parse_distance, tokenize_line,
+    CommandWindowState, parse_coord, tokenize_line,
 };
 pub use color_scheme::{ColorScheme, ColorSchemeRegistry};
 pub use keymap::{
@@ -62,8 +64,7 @@ pub use panel::{
 pub use repl::{CommandRepl, REPL_WIRE_METHOD, ToolFactory};
 pub use router::{
     BindableOperation, BindingError, BindingScope, KeyInputEvent, KeyModifiers, KeyboardRouter,
-    RouteDecision, RouterContext, ShortcutChord, TriggerMode, is_dimension_input_key,
-    is_modifier_key, is_printable_key,
+    RouteDecision, RouterContext, ShortcutChord, TriggerMode,
 };
 pub use sketch_annotation::{SketchAnnotation, SketchDimensionLabel};
 pub use sketch_render::{

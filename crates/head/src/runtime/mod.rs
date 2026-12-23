@@ -8,6 +8,7 @@ pub(crate) mod accessibility_legacy;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod addin_panels;
 mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
@@ -349,6 +350,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_document_projection();
         self.refresh_theme();
         self.refresh_parameter_editor();
+        self.refresh_addin_panels();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,

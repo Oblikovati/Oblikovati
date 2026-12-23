@@ -26,10 +26,11 @@ pub(crate) trait WorkspaceWireDocAccess {
 pub(crate) struct WorkspaceWireExtensions {
     views_styles: views_styles::ViewsStylesState,
     messaging: shell_ui::messaging::MessagingState,
+    pub(crate) panels: shell_ui::panels::PanelStore,
     surfaces: shell_ui::surfaces::SurfacesState,
     browser_panes: shell_ui::browser_panes::BrowserPanesState,
     scene_gizmos: shell_ui::scene_gizmos::SceneGizmosState,
-    host_services: shell_ui::host_services::HostServicesState,
+    pub(crate) host_services: shell_ui::host_services::HostServicesState,
     sheet_metal: BTreeMap<u64, w3a::sheet_metal::SheetMetalRuleState>,
     point_clouds: BTreeMap<u64, Vec<w3a::point_clouds::PointCloudRecord>>,
 }
@@ -43,8 +44,9 @@ impl WorkspaceWireExtensions {
         &shell_ui::messaging::PROGRESS_METHODS,
         &shell_ui::messaging::BALLOON_TIP_METHODS,
         &shell_ui::messaging::PROMPT_METHODS,
-        &shell_ui::surfaces::DOCKABLE_WINDOW_METHODS,
-        &shell_ui::surfaces::TASK_PANEL_METHODS,
+        &shell_ui::panels::DOCKABLE_WINDOW_METHODS,
+        &shell_ui::panels::TASK_PANEL_METHODS,
+        &shell_ui::panels::MODAL_DIALOG_METHODS,
         &shell_ui::surfaces::MINI_TOOLBAR_METHODS,
         &shell_ui::surfaces::DIALOG_METHODS,
         &shell_ui::browser_panes::BROWSER_METHODS,
@@ -80,6 +82,7 @@ impl WorkspaceWireExtensions {
         self.dispatch_part_records(docs, method, request)
             .or_else(|| self.views_styles.dispatch(method, request))
             .or_else(|| self.messaging.dispatch(method, request))
+            .or_else(|| self.panels.dispatch(method, request))
             .or_else(|| self.surfaces.dispatch(method, request))
             .or_else(|| self.browser_panes.dispatch(method, request))
             .or_else(|| self.scene_gizmos.dispatch(method, request))

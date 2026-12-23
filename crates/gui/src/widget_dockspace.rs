@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Scalar ABI for workspace dockspace geometry and hit testing.
-use imgui::Ui;
+use imgui::{ImString, Ui};
 use std::num::NonZeroU32;
 
 unsafe extern "C" {
@@ -20,6 +20,11 @@ unsafe extern "C" {
         top: *mut f32,
         right: *mut f32,
         bottom: *mut f32,
+    ) -> bool;
+    fn oblikovati_gui_dock_window_at(title: *const std::ffi::c_char, side: i32, size: f32) -> bool;
+    fn oblikovati_gui_dock_window_beside(
+        title: *const std::ffi::c_char,
+        group: *const std::ffi::c_char,
     ) -> bool;
     fn oblikovati_gui_close_dock_tab(title: *const std::ffi::c_char);
     fn oblikovati_gui_dock_tab_is_selected(title: *const std::ffi::c_char) -> bool;
@@ -77,6 +82,31 @@ fn dockspace_center(id: u32) -> Option<[f32; 4]> {
 /// Compute the exact ImGui window identity, including `###` semantics (#4073).
 pub(crate) fn dock_window_identity(title: &std::ffi::CStr) -> u32 {
     unsafe { imgui::sys::igImHashStr(title.as_ptr(), 0, 0) }
+}
+
+/// The side of the workspace where a new window gets its first place.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DockSide {
+    Left = 1,
+    Right = 2,
+    Bottom = 3,
+}
+
+/// Give a new window its first place at a side of the workspace. A window that the user placed
+/// stays there. The result is false while the dock area does not exist.
+/// Example: `dock_window_at("Results", DockSide::Right, 320.)`.
+pub(crate) fn dock_window_at(title: &str, side: DockSide, size: f32) -> bool {
+    let title = ImString::new(title);
+    // SAFETY: the GUI thread owns the context, and C++ copies the title.
+    unsafe { oblikovati_gui_dock_window_at(title.as_ptr().cast(), side as i32, size) }
+}
+
+/// Give a new window its first place as a tab beside `group`; false while `group` has no dock.
+/// Example: `dock_window_beside("Results", "Model")`.
+pub(crate) fn dock_window_beside(title: &str, group: &str) -> bool {
+    let [title, group] = [title, group].map(ImString::new);
+    // SAFETY: the GUI thread owns the context, and C++ copies both titles.
+    unsafe { oblikovati_gui_dock_window_beside(title.as_ptr().cast(), group.as_ptr().cast()) }
 }
 
 /// Notify ImGui of a validated programmatic dock tab closure (#4073).

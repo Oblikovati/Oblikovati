@@ -71,6 +71,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
+    /// The add-in panels that the window shows.
+    pub(super) addin_panels: oblikovati_workspace::AddInPanelRevision,
     /// What the Open dialog asked about a closed file.
     pub(super) inspected_file: Option<oblikovati_gui::GuiInspectedFile>,
     pub(super) background_refusal: Option<String>,

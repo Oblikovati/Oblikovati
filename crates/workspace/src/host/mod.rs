@@ -208,7 +208,9 @@ fn dispatch_wire_extensions(
         active_document: ws.active_document_id(),
         sub_types: &ws.document_sub_types,
     };
-    ws.wire_extensions.dispatch_all(&docs, method, request)
+    let reply = ws.wire_extensions.dispatch_all(&docs, method, request);
+    ws.tell_panel_events();
+    reply
 }
 
 fn insert_domain_methods(methods: &mut BTreeSet<String>) {
