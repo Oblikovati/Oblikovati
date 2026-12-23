@@ -106,6 +106,7 @@ pub use geometry_text::{
 };
 mod inference;
 mod inspection;
+pub(crate) use inference::allows_type;
 pub use inference::{
     SketchDirectionInference, SketchEndpointInference, SketchInferenceCandidates,
     SketchInferencePolicy, SketchLinePlacementInference,

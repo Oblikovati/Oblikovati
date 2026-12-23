@@ -39,6 +39,7 @@ mod sketch3d_and_shapes_coverage;
 mod sketch3d_references;
 mod sketch_annotations;
 mod sketch_bench;
+mod sketch_curve_picks;
 mod sketch_entity_contract_host;
 mod sketch_line_inference;
 mod sketch_mouse_picks;
