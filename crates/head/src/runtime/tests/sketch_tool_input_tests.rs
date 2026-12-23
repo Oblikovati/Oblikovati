@@ -10,7 +10,7 @@ use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, Viewp
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
-pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(in crate::runtime) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 /// The window is wide, thus an open panel at the left does not cover the sketch.
 const EXTENT: [u32; 2] = [1920, 800];
 
@@ -60,7 +60,7 @@ fn hover(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-pub(super) fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
+pub(in crate::runtime) fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
     for &key in keys {
         for pressed in [true, false] {
             rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {

@@ -35,6 +35,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let on_other_button =
             widgets.any(|it| it.focused && ["Apply", "Cancel"].contains(&it.label.as_str()));
         let is_busy = self.frame.want_text_input || self.frame.popup_open || on_other_button;
+        if is_enter && !is_busy && self.finish_sheet_points() {
+            return true;
+        }
         let has_panel =
             self.shell.property_panel().is_open() && self.active_sketch_tool().is_none();
         if !is_enter || is_busy || !has_panel {

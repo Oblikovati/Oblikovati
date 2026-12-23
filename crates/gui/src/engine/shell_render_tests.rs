@@ -208,7 +208,7 @@ fn declarative_drawing_panels_build_specs_and_round_trip_command_ids() {
             let spec = kind.default_panel_spec(mode);
             assert!(!spec.title.is_empty());
             // The drawing slices own the controls of the view panels; the others have none there.
-            let has_fallback = matches!(kind, Kind::Sheet | Kind::Dimension | Kind::Table);
+            let has_fallback = kind == Kind::Sheet;
             assert_eq!(!spec.sections.is_empty(), has_fallback, "{kind:?}");
         }
     }

@@ -65,6 +65,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     /// The sheet of the drawing in front, as it was at the last change of the document.
     pub(super) sheet: Option<std::sync::Arc<oblikovati_foundation::SheetScene>>,
+    pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,

@@ -9,13 +9,13 @@ use serde_json::json;
 
 const EXTENT: [u32; 2] = [1920, 1000];
 
-pub(super) fn show(rt: &mut Runtime) {
+pub(in crate::runtime) fn show(rt: &mut Runtime) {
     rt.step_frame(EXTENT, [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
 /// A drawing with a front view of a block 40 x 30 x 20 mm; the view is 40 x 20 mm at (100, 150).
 /// Returns the documents of the part and of the drawing.
-pub(super) fn block_drawing() -> (Runtime, [u64; 2]) {
+pub(in crate::runtime) fn block_drawing() -> (Runtime, [u64; 2]) {
     let mut rt = Runtime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     let part = create(&mut rt, "part");
     let sketch = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
@@ -50,7 +50,7 @@ fn create(rt: &mut Runtime, kind: &str) -> u64 {
 }
 
 /// Press the left button at a point of the sheet, as a user does.
-pub(super) fn click_sheet(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn click_sheet(rt: &mut Runtime, at: [f64; 2]) {
     let place = rt.sheet_placement().expect("the sheet is in the window");
     let [x, y] = place.pixel(at).map(|value| value.round() as i32);
     let body = json!({"x": x, "y": y, "button": "left"});

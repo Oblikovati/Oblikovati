@@ -26,7 +26,7 @@ mod part_panel_picks_tests;
 mod part_panels_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
-mod sheet_view_tests;
+pub(super) mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
@@ -41,7 +41,7 @@ mod sketch_grid_tests;
 mod sketch_marks_tests;
 mod sketch_menu_tests;
 mod sketch_overlay_tests;
-mod sketch_tool_input_tests;
+pub(super) mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
 mod surface_shading_tests;
 mod updater_wire_tests;
@@ -85,7 +85,7 @@ pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     })
 }
 
-pub(super) fn call_wire(
+pub(in crate::runtime) fn call_wire(
     rt: &mut DesktopRuntime<MemoryDocumentFiles>,
     method: &str,
     args: Value,

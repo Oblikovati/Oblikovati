@@ -11,7 +11,7 @@ const SKETCH_MOVE: &str = "Sketch.Move";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
-        if self.try_open_doc_or_part_panel(command_id) {
+        if self.start_sheet_command(command_id)? || self.try_open_doc_or_part_panel(command_id) {
             return Ok(true);
         }
         self.try_sketch_or_shading_command(command_id)

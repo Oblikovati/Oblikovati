@@ -263,6 +263,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
+            || self.end_sheet_command()
             || self.clear_sketch_selection()
             || self.clear_model_selection()
         {
@@ -379,8 +380,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn commit_panel_tool(&mut self, keep_open: bool) {
-        if self.commit_owned_declarative_panel(keep_open) {
+    pub(super) fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.commit_owned_declarative_panel(keep_open) || self.ask_for_sheet_location() {
             return;
         }
         let is_sketch_tool = self
@@ -388,15 +389,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .repl()
             .active_tool()
             .is_some_and(|t| super::prompt_modals::is_sketch_command_id(t.command_id()));
-        let result = if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none()
-        {
-            self.commit_part_panel(keep_open)
-        } else {
-            self.workspace
-                .commit_active_tool(keep_open)
-                .map_err(|err| err.to_string())
-        };
-        match result {
+        match self.commit_open_tool(keep_open) {
             Ok(msg) => {
                 if !is_sketch_tool {
                     self.clear_active_sketch_for_part_feature();
@@ -405,6 +398,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Err(err) => self.on_panel_commit_err(err),
         }
+    }
+
+    fn commit_open_tool(&mut self, keep_open: bool) -> Result<String, String> {
+        if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
+            return self.commit_part_panel(keep_open);
+        }
+        let committed = self.workspace.commit_active_tool(keep_open);
+        committed.map_err(|err| err.to_string())
     }
 
     /// Commit the shell, assembly, sketch, or 3D sketch panel that owns OK/Apply, if one is open.

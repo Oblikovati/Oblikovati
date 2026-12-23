@@ -13,6 +13,7 @@ mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
+pub(in crate::runtime) mod sheet_tools;
 mod sketch_selection;
 mod themes;
 
