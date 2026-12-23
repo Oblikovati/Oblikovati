@@ -36,6 +36,7 @@ mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 mod navigation;
+mod origin_items;
 mod panel_dispatch;
 mod parameter_projection;
 mod part_panel_picks;
