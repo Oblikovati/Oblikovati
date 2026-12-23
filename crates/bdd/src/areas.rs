@@ -172,6 +172,15 @@ fn resolve_area_base(checkout_root: &Path, area: BddArea) -> PathBuf {
     under_features
 }
 
+/// A filter names a feature by its folder, by its path, or by its path without the extension.
+/// An empty filter selects each feature.
+pub(crate) fn selects(filter: &str, feature_rel: &str) -> bool {
+    let filter = filter.trim().trim_end_matches('/');
+    let below = feature_rel.strip_prefix(filter);
+    filter.is_empty()
+        || below.is_some_and(|rest| matches!(rest, "" | ".feature") || rest.starts_with('/'))
+}
+
 fn resolve_filtered_target(base: &Path, filter: &str) -> PathBuf {
     let direct = base.join(filter);
     if direct.exists() {

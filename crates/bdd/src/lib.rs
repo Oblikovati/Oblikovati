@@ -101,6 +101,10 @@ pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
     run_area_scenarios_for(area, feature_filter.as_deref(), None)
 }
 
+fn explicit_feature_mismatch(feature_rel: &str) -> bool {
+    std::env::var("OBK_BDD_FEATURE").is_ok_and(|filter| !areas::selects(&filter, feature_rel))
+}
+
 /// Run all scenarios in one pinned `feature_rel` file under `area` against the live `oblikovati` binary.
 ///
 /// # Example
@@ -108,12 +112,6 @@ pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
 /// use oblikovati_bdd::{BddArea, run_area_feature_scenarios};
 /// run_area_feature_scenarios(BddArea::Drawing, "sheets/sheets.feature").unwrap();
 /// ```
-fn explicit_feature_mismatch(feature_rel: &str) -> bool {
-    std::env::var("OBK_BDD_FEATURE")
-        .ok()
-        .is_some_and(|v| !v.trim().is_empty() && v.trim() != feature_rel)
-}
-
 pub fn run_area_feature_scenarios(area: BddArea, feature_rel: &str) -> Result<(), String> {
     if explicit_feature_mismatch(feature_rel) {
         return Ok(());

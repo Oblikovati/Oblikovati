@@ -16,6 +16,8 @@ use crate::{
 use std::{cell::RefCell, path::Path};
 
 struct BddRecorder {
+    /// The native test writes its report only when a scenario runs.
+    scenarios_run: bool,
     calls: RefCell<Vec<Vec<String>>>,
     envs: RefCell<Vec<Vec<(String, String)>>>,
 }
@@ -23,6 +25,7 @@ struct BddRecorder {
 impl BddRecorder {
     fn new() -> Self {
         Self {
+            scenarios_run: true,
             calls: RefCell::new(Vec::new()),
             envs: RefCell::new(Vec::new()),
         }
@@ -47,6 +50,10 @@ impl Runner for BddRecorder {
         arguments: &[&str],
         environment: &[(&str, &str)],
     ) -> BuildResult<String> {
+        let reports = environment.iter().find(|(k, _)| *k == "OBK_BDD_REPORTS");
+        if let Some((_, reports)) = reports.filter(|_| self.scenarios_run) {
+            std::fs::write(Path::new(reports).join("cucumber.json"), "[]").unwrap();
+        }
         self.envs.borrow_mut().push(
             environment
                 .iter()
@@ -277,6 +284,17 @@ fn one_live_test_runs_by_its_name_on_a_private_display() {
     let env = envs.last().unwrap();
     assert!(env.contains(&("OBK_BDD_USE_DESKTOP".into(), "1".into())));
     assert!(!env.iter().any(|(key, _)| key == "OBK_BDD_AREA"));
+}
+
+#[test]
+fn a_run_without_a_scenario_is_not_a_pass() {
+    let tree = FixtureTree::new();
+    let mut recorder = BddRecorder::new();
+    recorder.scenarios_run = false;
+    let options = parse_run(&["--area", "drawing", "--feature", "crop-veiw"]).unwrap();
+    let broker = managed_broker("lavapipe");
+    let refusal = run_native_with_plan(tree.root(), &recorder, &options, &broker).unwrap_err();
+    assert!(refusal.contains("crop-veiw"), "{refusal}");
 }
 
 #[test]

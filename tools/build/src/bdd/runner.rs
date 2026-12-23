@@ -63,7 +63,21 @@ pub(crate) fn run_native_with_plan(
         cargo_args: &cargo_args,
         env_pairs: &env_owned,
     };
-    run_under_compositor(runner, opts.compositor, &ctx)
+    run_under_compositor(runner, opts.compositor, &ctx)?;
+    require_a_run(&reports, opts)
+}
+
+/// A test function passes without work when the filter selects a different feature. Thus a filter
+/// that selects nothing must not look like a pass.
+fn require_a_run(reports: &Path, opts: &RunOptions) -> BuildResult<()> {
+    if opts.test.is_some() || reports.join("cucumber.json").is_file() {
+        return Ok(());
+    }
+    Err(format!(
+        "bdd run: --feature {:?} --scenario {:?} started no scenario: expected the folder or the \
+         path of a feature in the area",
+        opts.feature, opts.scenario
+    ))
 }
 
 /// Run sealed receipt capture + validation (`tools/bdd/live_capture_check.py`) under managed display.
