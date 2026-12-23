@@ -24,7 +24,7 @@ mod settle;
 mod snap;
 mod state;
 mod system;
-mod vector;
+pub(crate) mod vector;
 
 pub(crate) use constraint::{constraint_relation, directed_axis, mate_sense};
 pub(crate) use drive::{Drive, preview};

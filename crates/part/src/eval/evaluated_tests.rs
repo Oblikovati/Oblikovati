@@ -244,3 +244,10 @@ fn document_invariants_reject_dangling_sketch_and_feature_references() {
     part.delete_feature(fid).unwrap();
     part.delete_sketch(sk).unwrap();
 }
+
+/// The keys of all faces of all live bodies.
+pub(super) fn face_keys_of_all_bodies(part: &crate::EvaluatedPart) -> Vec<Vec<u8>> {
+    let slots = part.live_body_slots().into_iter();
+    let keys = slots.map(|(feature, _)| part.face_reference_keys(feature).unwrap());
+    keys.flatten().collect()
+}

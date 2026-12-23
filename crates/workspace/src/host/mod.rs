@@ -5,6 +5,7 @@
 mod assembly_drawing;
 #[cfg(test)]
 mod assembly_drawing_tests;
+mod assembly_features;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;

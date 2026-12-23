@@ -17,6 +17,7 @@ mod document;
 mod document_ops;
 mod eval;
 mod express;
+mod machining;
 mod occurrence_frame;
 #[cfg(test)]
 mod occurrence_frame_tests;

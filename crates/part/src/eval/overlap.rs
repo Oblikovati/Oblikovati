@@ -34,7 +34,7 @@ impl EvaluatedPart {
             .map_err(|cause| eval_err("solid_overlaps", cause))
     }
 
-    fn placed_solids(&self, pose: &[f64; 16]) -> Result<Vec<Shape>, DomainError> {
+    pub(super) fn placed_solids(&self, pose: &[f64; 16]) -> Result<Vec<Shape>, DomainError> {
         let bodies = self.evaluation().ordered_bodies();
         bodies
             .filter(|body| !body.is_surface())

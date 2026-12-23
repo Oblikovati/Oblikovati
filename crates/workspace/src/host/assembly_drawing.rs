@@ -219,14 +219,30 @@ fn dispatch_assembly(
     let json = request_str(request)?;
     let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
-        return dispatch_assembly_query(ws, id, &sources, method, json);
+        let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
+        return feature_reply(ws, id, method, reply);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
             AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
-    Ok(reply.into_bytes())
+    feature_reply(ws, id, method, reply.into_bytes())
+}
+
+/// Only the evaluated assembly knows if a feature could change its components.
+fn feature_reply(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    reply: Vec<u8>,
+) -> Result<Vec<u8>, Error> {
+    let has_features =
+        method.starts_with("assemblyFeatures.") || method == METHOD_ASSEMBLY_SET_END_OF_FEATURES;
+    match has_features {
+        true => super::assembly_features::with_health(ws, id, reply),
+        false => Ok(reply),
+    }
 }
 
 fn dispatch_assembly_query(
