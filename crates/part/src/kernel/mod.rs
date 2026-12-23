@@ -19,6 +19,7 @@ pub mod import;
 pub mod loft;
 pub mod mass_system;
 mod mass_wire;
+mod named_bytes;
 pub mod non_parametric_base;
 pub(crate) mod overlap;
 pub mod prism;

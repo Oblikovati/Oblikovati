@@ -5,6 +5,7 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
+        embedded_file::EmbeddedFile,
         imported_model::{
             ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
             StlImportUnits,
@@ -69,32 +70,62 @@ pub(crate) fn wire_add(
     _eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
+    let file = read_file(source_path(args, KIND_IMPORT)?)?;
+    Ok(("Import".into(), model(doc, args, Some(file))?))
+}
+
+/// Make the import again with changed arguments and the file that the part keeps.
+///
+/// A new `sourcePath` reads that file; without one, the file on the disk is not necessary.
+pub(super) fn edited(
+    doc: &PartDocument,
+    current: &ImportedModelDefinition,
+    args: &Value,
+    has_new_path: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
+    ARGS.require_known(KIND_IMPORT, args)?;
+    let file = match has_new_path {
+        true => Some(read_file(source_path(args, KIND_IMPORT)?)?),
+        false => current.recipe().source_file,
+    };
+    model(doc, args, file)
+}
+
+fn model(
+    doc: &PartDocument,
+    args: &Value,
+    file: Option<EmbeddedFile>,
+) -> Result<PartFeatureDefinition, DomainError> {
     named_arg(args, "importMode", &[("ConvertModel", ())], KIND_IMPORT)?;
     let path = source_path(args, KIND_IMPORT)?;
     let kind = file_kind(args, path)?;
     let name = source_name(args, path, KIND_IMPORT)?;
-    let model = definition(path, name, kind, unit_scale(doc, args, kind)?)?;
-    let model = PartFeatureDefinition::ImportedModel(Box::new(model));
-    Ok(("Import".into(), model))
+    let model = definition(path, name, file, kind, unit_scale(doc, args, kind)?)?;
+    Ok(PartFeatureDefinition::ImportedModel(Box::new(model)))
 }
 
-/// Make the definition of an import; the file must exist.
+/// Read the file into the part, because the part must open without it.
+pub(crate) fn read_file(path: &str) -> Result<EmbeddedFile, DomainError> {
+    let bytes = std::fs::read(path).map_err(|cause| {
+        let subject = format!("import sourcePath {path:?}");
+        wire_err(subject, format!("an existing file: {cause}"))
+    })?;
+    Ok(bytes.into())
+}
+
+/// Make the definition of an import from the bytes of its file.
 pub(crate) fn definition(
     path: &str,
     source_name: String,
+    source_file: Option<EmbeddedFile>,
     file_kind: ImportedFileKind,
     unit_scale: f64,
 ) -> Result<ImportedModelDefinition, DomainError> {
-    if !Path::new(path).is_file() {
-        return Err(wire_err(
-            format!("import sourcePath {path:?}"),
-            "an existing file",
-        ));
-    }
     ImportedModelDefinition::from_recipe(&ImportedModelRecipe {
         version: 1,
         source_path: path.to_owned(),
         source_name,
+        source_file,
         file_kind,
         import_mode: ImportMode::ConvertModel,
         body_names: Vec::new(),

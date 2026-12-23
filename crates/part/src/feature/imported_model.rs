@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored Imported Model feature inputs (STL mesh and STEP BRep, Part program v50).
-use crate::feature::FeatureReadFootprint;
+use crate::feature::{FeatureReadFootprint, embedded_file::EmbeddedFile};
 
 /// Exchange file format handled by Import.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -132,6 +132,10 @@ pub struct ImportedModelRecipe {
     pub version: u32,
     pub source_path: String,
     pub source_name: String,
+    /// The file as it was at the import. The part owns it, thus the file can move or change;
+    /// parts that were saved before #4417 have none and read `source_path`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_file: Option<EmbeddedFile>,
     pub file_kind: ImportedFileKind,
     pub import_mode: ImportMode,
     #[serde(default)]
@@ -158,6 +162,7 @@ pub struct ImportedModelDefinition {
 pub struct ResolvedImportedModel {
     pub source_path: String,
     pub source_name: String,
+    pub source_file: Option<EmbeddedFile>,
     pub file_kind: ImportedFileKind,
     pub import_mode: ImportMode,
     pub unit_scale: f64,
@@ -258,6 +263,7 @@ impl ImportedModelDefinition {
         ResolvedImportedModel {
             source_path: self.recipe.source_path.clone(),
             source_name: self.recipe.source_name.clone(),
+            source_file: self.recipe.source_file.clone(),
             file_kind: self.recipe.file_kind,
             import_mode: self.recipe.import_mode,
             unit_scale: self.recipe.unit_scale,
