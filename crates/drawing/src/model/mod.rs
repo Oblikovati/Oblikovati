@@ -44,7 +44,10 @@ pub use dimension::{
 };
 pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
 pub use dimension_style::DrawingDimensionStyle;
-pub use general_table::DrawingGeneralTableDefinition;
+pub use general_table::{
+    DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
+    TableHeadingPlacement, TableJustification, TableRowDefinition, TableWrapDirection,
+};
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,

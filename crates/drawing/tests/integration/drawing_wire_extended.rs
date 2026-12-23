@@ -140,8 +140,9 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
         json!({ "path": out_path.to_string_lossy(), "version": "R2010" }),
     );
     assert_eq!(res["path"], out_path.to_string_lossy().as_ref());
-    // 4 border lines + 4 draft lines + 1 circle + 2 dim entities + 1 note text = 12 entities.
-    assert_eq!(res["entities"].as_i64().unwrap(), 12);
+    // 4 border lines + 4 draft lines + 1 circle + 1 note text = 10 entities, and the dimension:
+    // 2 extension lines + 2 parts of its line + 2 arrows + 1 text = 7 entities.
+    assert_eq!(res["entities"].as_i64().unwrap(), 17);
 
     let dxf = std::fs::read_to_string(&out_path).expect("read exported DXF");
     let _ = std::fs::remove_file(&out_path);

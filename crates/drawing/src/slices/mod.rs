@@ -4,6 +4,7 @@
 mod followed_dimensions;
 #[cfg(test)]
 mod followed_dimensions_tests;
+mod sheet_drawing;
 mod spec;
 mod spec_table;
 mod spec_table_views;
@@ -38,7 +39,7 @@ use oblikovati_command_core::{
     BindableOperation, CommandBarGrammar, CommandDescriptor, CommandSlice, FeatureSlice,
     InteractiveTool, PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId, SheetScene};
 use oblikovati_part::EvaluatedPart;
 use spec::{build_bindings, build_descriptor, build_grammar, build_panel, drawing_recipe_codec};
 use spec_table::spec_for;
@@ -238,6 +239,23 @@ impl DrawingCommandSlice {
         request_json: &str,
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, source_part, source_params, method, request_json)
+    }
+
+    /// All that the active sheet shows now, in sheet millimetres. `projected` has the views of the
+    /// sheet in their order; `part` is the model that the dimensions follow.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let scene = DrawingCommandSlice::sheet_scene(&DrawingDocument::new(), &[], None).unwrap();
+    /// assert_eq!(scene.size_mm, [420.0, 297.0]);
+    /// ```
+    pub fn sheet_scene(
+        doc: &DrawingDocument,
+        projected: &[ProjectedDrawingView],
+        part: Option<&EvaluatedPart>,
+    ) -> Result<SheetScene, DomainError> {
+        sheet_drawing::sheet_scene(doc, projected, part)
     }
 
     /// Dispatch a read-only `drawing.*` wire query without mutating the document.

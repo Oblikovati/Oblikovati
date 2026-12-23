@@ -28,6 +28,7 @@ mod planar_region;
 mod property;
 mod quantity;
 mod resource;
+mod sheet_scene;
 mod tolerance_format;
 #[cfg(test)]
 mod tolerance_format_tests;
@@ -116,6 +117,7 @@ pub use property::{
 };
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
+pub use sheet_scene::{SheetInk, SheetScene, SheetText};
 pub use tolerance_format::{StandardToleranceRow, ToleranceFormat};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 pub use ui_scale::UiScaleOptions;

@@ -4,7 +4,7 @@
 use crate::{
     codec::SavedDrawingLine,
     model::{DrawingBaseViewDefinition, DrawingViewSketchEntity},
-    projection::{DrawingProjectionService, SheetCurve},
+    projection::{DrawingProjectionService, ProjectedDrawingView, SheetCurve},
     tolerances::{GEOM_EPS, NORM_EPS},
 };
 use oblikovati_foundation::{DomainError, PlanarArc, PlanarCurve};
@@ -109,18 +109,29 @@ pub(super) fn extract_view_geometry(
     view: &DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<ViewGeometry, DomainError> {
+    let part = source_part.filter(|_| view.draft_size_mm.is_none());
+    let projected = part
+        .map(|part| DrawingProjectionService::project_part_on_sheet(views, view, part))
+        .transpose()?;
+    Ok(view_geometry(view, projected.as_ref()))
+}
+
+/// The curves of a view that is already projected; a draft view has only its box and sketches.
+pub(super) fn view_geometry(
+    view: &DrawingBaseViewDefinition,
+    projected: Option<&ProjectedDrawingView>,
+) -> ViewGeometry {
     let mut geom = ViewGeometry::default();
     if let Some([w, h]) = view.draft_size_mm {
         push_rect_segments(&mut geom.segments, view.center_x_mm, view.center_y_mm, w, h);
-    } else if let Some(part) = source_part {
-        let projected = DrawingProjectionService::project_part_on_sheet(views, view, part)?;
-        geom.symbols = projected.symbols;
-        for placed in united_curves(projected.curves) {
+    } else if let Some(projected) = projected {
+        geom.symbols.clone_from(&projected.symbols);
+        for placed in united_curves(projected.curves.clone()) {
             append_curve(placed, &mut geom);
         }
     }
     append_view_sketches(view, &mut geom);
-    Ok(geom)
+    geom
 }
 
 /// Compute the length-weighted centroid of all curves in `geom`, falling back to vertex bounds.

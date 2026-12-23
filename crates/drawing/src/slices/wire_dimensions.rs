@@ -158,8 +158,31 @@ fn build_linear_dim(
     } else {
         args.offset_mm
     };
-    let text_pos = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + offset];
+    let text_pos = text_beside(kind, [a, b], a, offset);
     DrawingDimensionDefinition::new(name, view.name.clone(), kind, a, b, text_pos, value_mm)
+}
+
+/// The text is in the middle of the dimension line. The line is parallel to the measured direction
+/// at the distance `offset` from `level`: above a horizontal length and left of a vertical one, as
+/// in the reference application.
+fn text_beside(
+    kind: DrawingDimensionKind,
+    [a, b]: [[f64; 2]; 2],
+    level: [f64; 2],
+    offset: f64,
+) -> [f64; 2] {
+    let middle = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
+    let along = match kind {
+        DrawingDimensionKind::LinearVertical => [0.0, 1.0],
+        DrawingDimensionKind::LinearAligned if a != b => {
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+        }
+        _ => [1.0, 0.0],
+    };
+    let across = [-along[1], along[0]];
+    let to_level = (level[0] - middle[0]) * across[0] + (level[1] - middle[1]) * across[1];
+    [0, 1].map(|k| middle[k] + (to_level + offset) * across[k])
 }
 
 fn handle_add_radial(
@@ -228,10 +251,9 @@ fn dim_set(
         let b = points[index];
         let view = target.view;
         let value = measure_linear_mm(kind, a, b, view.scale);
-        let text = [
-            0.5 * (a[0] + b[0]),
-            0.5 * (a[1] + b[1]) + 8.0 * index as f64,
-        ];
+        // The lines of a chain are in one row; the lines of a baseline set are in steps.
+        let step = if baseline { index as f64 } else { 1.0 };
+        let text = text_beside(kind, [a, b], points[0], 8.0 * step);
         let mut dim =
             DrawingDimensionDefinition::new("", view.name.clone(), kind, a, b, text, value);
         target.tie_ends(&mut dim);
