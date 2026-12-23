@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tier-2 wire contract tests for 2D `SketchToolSlice` constraints, silhouette, and formatting.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, f64::consts::TAU};
 
 use crate::{
     DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchPlane, SketchToolSlice,
     SketchWireSession,
 };
 use oblikovati_api::{Error, types::*, wire::*};
-use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
+use oblikovati_foundation::{DocumentGuid, PlanarCurve, RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
@@ -254,53 +254,60 @@ fn constraints_glyphs_auto_and_drive_dimensions_contract() {
     assert!(d1.ok && d0.ok && err2d(&mut e, m_del, &bad).contains("-1"));
 }
 
-fn make_facets(vc: i64, fc: i64, coords: Vec<f64>, indices: Vec<i64>) -> FacetSetResult {
-    FacetSetResult {
-        vertex_count: vc,
-        facet_count: fc,
-        vertex_coordinates: Some(coords),
-        vertex_indices: Some(indices),
-        ..Default::default()
-    }
+fn arc(radii: [f64; 2], sweep: f64) -> PlanarCurve {
+    let v = [0.0, radii[1]];
+    PlanarCurve::from_conic([1.0, 2.0], [radii[0], 0.0], v, [0.0, sweep], 1e-7)
 }
 
 #[test]
-fn silhouette_projection_welds_merges_dedups_and_falls_back_to_surface_boundary() {
+fn a_silhouette_keeps_the_type_of_each_exact_curve() {
+    let mut e = new_env();
+    let (s, m) = (e.id, METHOD_SKETCH_PROJECT_SILHOUETTE);
+    let (start, end) = ([0.0, 0.0], [0.0, 4.0]);
+    let bent = vec![[0.0, 0.0], [1.0, 1.0], [2.0, 0.0], [1.0, -1.0], [0.0, 0.0]];
+    e.ses.set_host_silhouette(Ok(vec![
+        PlanarCurve::Segment { start, end },
+        arc([3.0, 3.0], TAU),
+        arc([3.0, 3.0], 1.0),
+        arc([3.0, 2.999], TAU),
+        arc([3.0, 1.0], 1.0),
+        PlanarCurve::Path(bent),
+    ]));
+    let request = json!({"sketchIndex": s, "faceRef": "all"});
+    let reply: ProjectGeometryResult = call2d(&mut e, m, &request);
+    let ids: Vec<_> = reply
+        .created
+        .unwrap()
+        .into_iter()
+        .map(SketchEntityId)
+        .collect();
+    let [line, circle, open, ellipse, elliptic, spline] = ids[..] else {
+        panic!("expected one entity for each curve, got {ids:?}");
+    };
+    let sketch = e.sk.at_wire_index(s).unwrap().geometry();
+    assert!(sketch.line(line).is_ok() && sketch.arc(open).is_ok());
+    assert_eq!(sketch.circle(circle).unwrap().radius, 3.0);
+    assert!(
+        sketch.ellipse(ellipse).is_ok(),
+        "a nearly round ellipse stays an ellipse"
+    );
+    assert!(!sketch.spline(elliptic).unwrap().closed());
+    assert!(sketch.spline(spline).unwrap().closed());
+}
+
+#[test]
+fn a_silhouette_without_curves_is_refused_with_its_reason() {
     let mut e = new_env();
     let (s, m) = (e.id, METHOD_SKETCH_PROJECT_SILHOUETTE);
     assert!(err2d(&mut e, m, &json!({"sketchIndex": s, "faceRef": " "})).contains("faceRef"));
-    let bad_p = json!({"sketchIndex": s, "faceRef": "B1", "proximityPoint": [1.0]});
-    assert!(err2d(&mut e, m, &bad_p).contains("proximityPoint"));
-    assert!(err2d(&mut e, m, &json!({"sketchIndex": s, "faceRef": "B1"})).contains("B1"));
-    let a = [
-        [0.0, 0.0, 0.0],
-        [2.0, 0.0, 0.0],
-        [1.0, 2.0, 1.0],
-        [1.0, 2.0, -1.0],
-    ];
-    let b = [
-        [2.0, 0.0, 0.0],
-        [4.0, 0.0, 0.0],
-        [3.0, 2.0, 1.0],
-        [3.0, 2.0, -1.0],
-    ];
-    let wc: Vec<f64> = a.into_iter().chain(b).flatten().collect();
-    let w = make_facets(8, 5, wc, vec![0, 1, 2, 0, 3, 1, 4, 5, 6, 4, 7, 5, 0, 0, 1]);
-    let f = make_facets(
-        3,
-        1,
-        vec![0.0, 5.0, 0.0, 3.0, 5.0, 0.0, 0.0, 8.0, 0.0],
-        vec![0, 1, 2],
-    );
-    e.ses.set_host_silhouette_facets(vec![
-        (FacetSetResult::default(), false),
-        (w.clone(), false),
-        (w, false),
-        (f, true),
-    ]);
-    let req = json!({"sketchIndex": s, "faceRef": "B1", "proximityPoint": [1.0, 2.0, 3.0]});
-    let res: ProjectGeometryResult = call2d(&mut e, m, &req);
-    assert!(res.healthy && res.created.as_deref().map(<[_]>::len) == Some(4));
+    let point = json!({"sketchIndex": s, "faceRef": "B1", "proximityPoint": [1.0]});
+    assert!(err2d(&mut e, m, &point).contains("proximityPoint"));
+    let request = json!({"sketchIndex": s, "faceRef": "B1"});
+    assert!(err2d(&mut e, m, &request).contains("expected a host"));
+    e.ses.set_host_silhouette(Ok(Vec::new()));
+    assert!(err2d(&mut e, m, &request).contains("with a silhouette"));
+    e.ses.set_host_silhouette(Err("face B1 is gone".into()));
+    assert!(err2d(&mut e, m, &request).contains("face B1 is gone"));
 }
 
 pub(super) fn override_color() -> Color {

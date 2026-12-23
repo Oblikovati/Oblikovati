@@ -114,14 +114,15 @@ impl SketchWireSession {
         self.transient.host_brep_polylines = polylines;
     }
 
-    /// Supply evaluated 3D B-Rep face/body facet meshes for `sketch.projectSilhouette`.
+    /// Supply the exact outline for `sketch.projectSilhouette` in sketch coordinates, or the
+    /// reason why the part has none. The next request takes it.
     ///
     /// # Example
-    /// ```no_run
-    /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// session.set_host_silhouette_facets(Vec::new());
     /// ```
-    pub fn set_host_silhouette_facets(&mut self, facets: Vec<(FacetSetResult, bool)>) {
-        self.transient.host_silhouette_facets = facets;
+    /// let mut session = oblikovati_sketch::SketchWireSession::default();
+    /// session.set_host_silhouette(Err("faceRef \"x\": expected a face of this part".into()));
+    /// ```
+    pub fn set_host_silhouette(&mut self, outline: Result<Vec<PlanarCurve>, String>) {
+        self.transient.host_silhouette = Some(outline);
     }
 }

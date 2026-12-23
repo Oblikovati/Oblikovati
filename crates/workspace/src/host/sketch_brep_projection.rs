@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pre-resolution of 3D B-Rep edge/face polylines and facet silhouette meshes on `WorkspaceState`
-//! for `sketch.project` and `sketch.projectSilhouette` (#4306).
+//! Pre-resolution of 3D B-Rep edge/face polylines and exact silhouettes on `WorkspaceState`
+//! for `sketch.project` and `sketch.projectSilhouette` (#4306, #4397).
 
 use super::decode_wire_arguments;
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::wire::*;
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, PlanarCurve};
 use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
 use oblikovati_sketch::SketchWireSession;
 use std::collections::BTreeMap;
@@ -24,8 +24,7 @@ pub(super) fn prepare_brep_projection_state(
         let map = collect_project_polylines(ws, doc_id, request);
         session.set_host_brep_polylines(map);
     } else if method == METHOD_SKETCH_PROJECT_SILHOUETTE {
-        let facets = collect_silhouette_facets(ws, doc_id, request);
-        session.set_host_silhouette_facets(facets);
+        session.set_host_silhouette(part_outline(ws, doc_id, request));
     }
 }
 
@@ -254,138 +253,21 @@ fn slice_polylines(verts: &[[f64; 3]], lengths: &[i64]) -> Vec<Vec<[f64; 3]>> {
     out
 }
 
-fn collect_silhouette_facets(
+/// The exact outline on the plane of the sketch; a refusal goes to the caller of the method.
+fn part_outline(
     ws: &mut WorkspaceState,
     doc_id: DocumentId,
     request: &[u8],
-) -> Vec<(FacetSetResult, bool)> {
-    let Ok(args) =
-        decode_wire_arguments::<ProjectSilhouetteArgs>(METHOD_SKETCH_PROJECT_SILHOUETTE, request)
-    else {
-        return Vec::new();
-    };
-    let Some(mut doc) = clone_part(ws, doc_id) else {
-        return Vec::new();
-    };
-    let svc = ws.part_service_mut(doc_id);
-    let bodies = list_body_topologies(&mut doc, svc);
-    let has_surfaces = !doc.features().features().is_empty() && has_work_surfaces(&mut doc, svc);
-    resolve_silhouette_targets(&mut doc, svc, &bodies, args.face_ref.trim(), has_surfaces)
-}
-
-fn resolve_silhouette_targets(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    bodies: &[BodyTopology],
-    target: &str,
-    surf: bool,
-) -> Vec<(FacetSetResult, bool)> {
-    if target == "all" {
-        return all_body_facets(doc, svc, bodies.len(), surf);
-    }
-    if let Some(bi) = parse_prefixed_i64(target, "body/") {
-        return query_body_facets(doc, svc, bi)
-            .map(|f| vec![(f, surf)])
-            .unwrap_or_default();
-    }
-    resolve_face_silhouette_target(doc, svc, bodies, target, surf)
-}
-
-fn all_body_facets(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    count: usize,
-    surf: bool,
-) -> Vec<(FacetSetResult, bool)> {
-    (0..count)
-        .filter_map(|bi| query_body_facets(doc, svc, bi as i64).map(|f| (f, surf)))
-        .collect()
-}
-
-fn parse_prefixed_i64(target: &str, prefix: &str) -> Option<i64> {
-    target.strip_prefix(prefix)?.parse::<i64>().ok()
-}
-
-fn resolve_face_silhouette_target(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    bodies: &[BodyTopology],
-    target: &str,
-    surf: bool,
-) -> Vec<(FacetSetResult, bool)> {
-    if let Some(fi) = parse_prefixed_usize(target, "face/") {
-        return global_face_facets(doc, svc, bodies, fi, surf);
-    }
-    let clean = target.strip_prefix("face:").unwrap_or(target);
-    find_named_face_facets(doc, svc, bodies, clean, surf)
-}
-
-fn parse_prefixed_usize(target: &str, prefix: &str) -> Option<usize> {
-    target.strip_prefix(prefix)?.parse::<usize>().ok()
-}
-
-fn find_named_face_facets(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    bodies: &[BodyTopology],
-    clean: &str,
-    surf: bool,
-) -> Vec<(FacetSetResult, bool)> {
-    for (bi, body) in bodies.iter().enumerate() {
-        if has_key(body.faces.as_deref(), clean)
-            && let Some(f) = query_face_facets(doc, svc, bi as i64, clean)
-        {
-            return vec![(f, surf)];
-        }
-    }
-    Vec::new()
-}
-
-fn global_face_facets(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    bodies: &[BodyTopology],
-    target: usize,
-    has_surfaces: bool,
-) -> Vec<(FacetSetResult, bool)> {
-    let mut offset = 0usize;
-    for (bi, body) in bodies.iter().enumerate() {
-        let faces = body.faces.as_deref().unwrap_or_default();
-        if target < offset + faces.len() {
-            return query_face_facets(doc, svc, bi as i64, &faces[target - offset].key)
-                .map(|f| vec![(f, has_surfaces)])
-                .unwrap_or_default();
-        }
-        offset += faces.len();
-    }
-    Vec::new()
-}
-
-fn query_body_facets(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    body_index: i64,
-) -> Option<FacetSetResult> {
-    let args = CalculateFacetsArgs {
-        body_index,
-        tolerance: BREP_PROJ_TOL_CM,
-        include_texture_map: false,
-    };
-    call_part(doc, svc, METHOD_BODY_CALCULATE_FACETS, &args)
-}
-
-fn query_face_facets(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    body_index: i64,
-    face_key: &str,
-) -> Option<FacetSetResult> {
-    let args = FaceFacetsArgs {
-        body_index,
-        face_key: face_key.to_owned(),
-        tolerance: BREP_PROJ_TOL_CM,
-    };
-    call_part(doc, svc, METHOD_FACE_CALCULATE_FACETS, &args)
+) -> Result<Vec<PlanarCurve>, String> {
+    let args: ProjectSilhouetteArgs =
+        decode_wire_arguments(METHOD_SKETCH_PROJECT_SILHOUETTE, request)
+            .map_err(|cause| cause.to_string())?;
+    let mut part = clone_part(ws, doc_id)
+        .ok_or_else(|| format!("document {doc_id:?}: expected an open part"))?;
+    let evaluated = ws.part_service_mut(doc_id).evaluate(&mut part);
+    evaluated
+        .and_then(|solid| solid.silhouette_curves(&part, &args))
+        .map_err(|cause| cause.to_string())
 }
 
 fn list_body_topologies(
@@ -400,17 +282,6 @@ fn list_body_topologies(
     )
     .and_then(|r| r.bodies)
     .unwrap_or_default()
-}
-
-fn has_work_surfaces(doc: &mut PartDocument, svc: &mut PartEvaluationService) -> bool {
-    call_part::<_, ListWorkSurfacesResult>(
-        doc,
-        svc,
-        METHOD_WORK_SURFACES_LIST,
-        &serde_json::json!({}),
-    )
-    .and_then(|r| r.surfaces)
-    .is_some_and(|s| !s.is_empty())
 }
 
 fn call_part<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(

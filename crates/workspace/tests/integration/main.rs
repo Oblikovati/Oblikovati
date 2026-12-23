@@ -29,6 +29,7 @@ mod documents_close_all;
 mod drawing_views_host;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
+mod exact_silhouette_host;
 mod host_caller;
 mod host_ownership_host;
 mod interference_host;
