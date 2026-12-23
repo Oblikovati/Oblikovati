@@ -7,8 +7,7 @@ use super::panel_parts::{
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn},
+        panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
     },
     surfacing::{
@@ -122,16 +121,6 @@ pub(super) const FAIR_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::SurfaceFillet => fillet_request,
-        PartFeatureKind::AlignSurface => align_request,
-        PartFeatureKind::RebuildSurface => rebuild_request,
-        PartFeatureKind::FairSurface => fair_request,
-        _ => return None,
-    })
-}
-
 /// Two different surfaces.
 fn surface_pair(input: &mut PanelInput<'_>) -> Result<[String; 2], DomainError> {
     match <[String; 2]>::try_from(input.surfaces("surfaces")?) {
@@ -147,7 +136,7 @@ fn one_surface(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
     }
 }
 
-fn fillet_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn fillet_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let [first, second] = surface_pair(input)?;
     let args = json!({
         "setA": [{ "referenceKey": first }],
@@ -162,7 +151,7 @@ fn fillet_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErro
     Ok(PanelRequest::feature(KIND_SURFACE_FILLET, args))
 }
 
-fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let [fixed, moved] = surface_pair(input)?;
     let args = json!({
         "masterFaceKey": fixed,
@@ -177,7 +166,7 @@ fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError
     Ok(PanelRequest::feature(KIND_ALIGN_SURFACE, args))
 }
 
-fn rebuild_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn rebuild_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = json!({
         "targetFaceKey": one_surface(input)?,
         "degreeU": input.count("degreeU")?,
@@ -192,7 +181,7 @@ fn rebuild_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErr
     Ok(PanelRequest::feature(KIND_REBUILD_SURFACE, args))
 }
 
-fn fair_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn fair_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "targetFaceKey": one_surface(input)?,
         "smoothingFactor": input.expression("smoothingFactor")?,

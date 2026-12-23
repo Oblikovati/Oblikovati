@@ -69,6 +69,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 });
 
 fn parse_keep_side(raw: &str) -> Result<SplitKeepSide, DomainError> {

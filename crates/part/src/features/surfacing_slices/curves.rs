@@ -36,6 +36,7 @@ pub(crate) const CV_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSl
     hydrate_edit: hydrate_curve,
     scalars: curve_scalars,
     apply_edit: curve_edit,
+    panel_request: super::curve_panels::cv_request,
 });
 
 pub(crate) const EDIT_POINT_CURVE_SPEC: PartSliceSpec =
@@ -58,6 +59,7 @@ pub(crate) const EDIT_POINT_CURVE_SPEC: PartSliceSpec =
         hydrate_edit: hydrate_curve,
         scalars: curve_scalars,
         apply_edit: curve_edit,
+        panel_request: super::curve_panels::edit_point_request,
     });
 
 pub(crate) const BLEND_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -79,6 +81,7 @@ pub(crate) const BLEND_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacin
     hydrate_edit: hydrate_blend,
     scalars: blend_curve_scalars,
     apply_edit: blend_curve_edit,
+    panel_request: super::curve_panels::blend_request,
 });
 
 pub(crate) const CV_SCULPT_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -100,6 +103,7 @@ pub(crate) const CV_SCULPT_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     hydrate_edit: hydrate_sculpt,
     scalars: cv_sculpt_scalars,
     apply_edit: cv_sculpt_edit,
+    panel_request: super::shape_panels::sculpt_request,
 });
 
 pub(crate) const DEFORM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -121,4 +125,5 @@ pub(crate) const DEFORM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     hydrate_edit: hydrate_deform,
     scalars: deform_scalars,
     apply_edit: deform_edit,
+    panel_request: super::shape_panels::deform_request,
 });

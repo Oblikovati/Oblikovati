@@ -85,6 +85,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
 fn loft_output(surface: bool) -> SketchLoftOutput {

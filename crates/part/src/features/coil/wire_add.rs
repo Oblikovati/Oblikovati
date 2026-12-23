@@ -14,8 +14,10 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        feature_args::{body_operation_target, contract_args, datum_angle, profile_args},
-        wire_helpers::{axis_ref, json_bool, json_datum_length, json_name, wire_err},
+        feature_args::{
+            body_operation_target, contract_args, datum_angle, flag_arg, profile_args, tilt_angle,
+        },
+        wire_helpers::{axis_ref, json_datum_length, json_name, wire_err},
     },
     sketch::SketchEntityId,
 };
@@ -49,7 +51,7 @@ pub(crate) fn wire_add(
         pitch: positive_length(doc, v, "pitch")?,
         revolutions: positive_turns(doc, &args.revolutions)?,
         height: positive_length(doc, v, "height")?,
-        taper: taper(doc, v)?,
+        taper: tilt_angle(doc, v, "taper", "coil")?,
         handedness: handedness(&args.handedness)?,
         start_end: end_treatment(doc, v, ["startFlatAngle", "startTransitionAngle"])?,
         end_end: end_treatment(doc, v, ["endFlatAngle", "endTransitionAngle"])?,
@@ -106,10 +108,6 @@ fn coil_axis(text: &str) -> Result<CoilAxisSource, DomainError> {
 
 /// Each of the three direction arguments turns the axis around one time.
 fn is_axis_reversed(v: &Value) -> Result<bool, DomainError> {
-    let flag = |key| match v.get(key) {
-        None | Some(Value::Null | Value::Bool(_)) => Ok(json_bool(v, key).unwrap_or(false)),
-        Some(other) => Err(wire_err(format!("coil {key} {other}"), "true or false")),
-    };
     let negative = match v.get("direction") {
         None | Some(Value::Null) => false,
         Some(raw) => match raw.as_str().map(str::trim) {
@@ -123,7 +121,7 @@ fn is_axis_reversed(v: &Value) -> Result<bool, DomainError> {
             }
         },
     };
-    Ok(flag("flipDirection")? ^ flag("axisReversed")? ^ negative)
+    Ok(flag_arg(v, "flipDirection", "coil")? ^ flag_arg(v, "axisReversed", "coil")? ^ negative)
 }
 
 fn positive_length(
@@ -166,17 +164,6 @@ fn positive_turns(doc: &PartDocument, text: &str) -> Result<Option<f64>, DomainE
         subject(),
         "a number of more than zero without a unit",
     ))
-}
-
-fn taper(doc: &PartDocument, v: &Value) -> Result<DatumAngle, DomainError> {
-    let none = DatumAngle::constant(0.0).map_err(|cause| wire_err("coil taper", cause))?;
-    let taper = datum_angle(doc, v, "taper")?.unwrap_or(none);
-    let radians = resolved(doc, taper, "taper")?;
-    if radians.cos() > crate::tolerances::DIRECTION_TOL && radians.abs() < std::f64::consts::PI {
-        return Ok(taper);
-    }
-    let subject = format!("coil taper {} deg", radians.to_degrees());
-    Err(wire_err(subject, "an angle between -90 deg and 90 deg"))
 }
 
 fn handedness(text: &str) -> Result<CoilHandedness, DomainError> {

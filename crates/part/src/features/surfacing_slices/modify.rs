@@ -40,6 +40,7 @@ pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_fillet,
     scalars: fillet_scalars,
     apply_edit: fillet_edit,
+    panel_request: super::refine_panels::fillet_request,
 });
 
 pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -61,6 +62,7 @@ pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceC
     hydrate_edit: hydrate_trim,
     scalars: trim_scalars,
     apply_edit: trim_edit,
+    panel_request: super::cut_panels::trim_request,
 });
 
 pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -82,6 +84,7 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     hydrate_edit: hydrate_extend,
     scalars: extend_scalars,
     apply_edit: extend_edit,
+    panel_request: super::cut_panels::extend_request,
 });
 
 pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -103,6 +106,7 @@ pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     hydrate_edit: hydrate_align,
     scalars: align_scalars,
     apply_edit: align_edit,
+    panel_request: super::refine_panels::align_request,
 });
 
 pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -124,6 +128,7 @@ pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     hydrate_edit: hydrate_rebuild,
     scalars: rebuild_scalars,
     apply_edit: rebuild_edit,
+    panel_request: super::refine_panels::rebuild_request,
 });
 
 pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -145,6 +150,7 @@ pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fair,
     scalars: fair_scalars,
     apply_edit: fair_edit,
+    panel_request: super::refine_panels::fair_request,
 });
 
 pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -166,4 +172,5 @@ pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     hydrate_edit: hydrate_stitch,
     scalars: stitch_scalars,
     apply_edit: stitch_edit,
+    panel_request: super::cut_panels::stitch_request,
 });

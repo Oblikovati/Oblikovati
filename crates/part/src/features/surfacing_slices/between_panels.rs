@@ -4,8 +4,7 @@ use super::panel_parts::{continuity, operation, shown_continuity, shown_surfaces
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn},
+        panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
     },
     surfacing::tool_contract::ContinuityOrder,
@@ -51,16 +50,7 @@ pub(super) const OFFSET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::FillSurface => fill_request,
-        PartFeatureKind::BridgeSurface => bridge_request,
-        PartFeatureKind::SurfaceOffset => offset_request,
-        _ => return None,
-    })
-}
-
-fn fill_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn fill_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let keys = input.surfaces("surfaces")?;
     if keys.len() < 3 {
         return Err(input.refuse("surfaces", "three or more surfaces around the opening"));
@@ -73,7 +63,7 @@ fn fill_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError>
     Ok(PanelRequest::feature(KIND_FILL_SURFACE, args))
 }
 
-fn bridge_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn bridge_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "surfaceKeys": input.surfaces("surfaces")?,
         "continuityA": input.choice("continuityA")?.to_lowercase(),
@@ -82,7 +72,7 @@ fn bridge_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErro
     Ok(PanelRequest::feature(KIND_BRIDGE_SURFACE, args))
 }
 
-fn offset_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn offset_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "surfaceKeys": input.surfaces("surfaces")?,
         "distance": input.expression("distance")?,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Contract integration test verifying vertical-slice completeness across all 24 `PartFeatureKind`
+//! Contract integration test verifying vertical-slice completeness across all `PartFeatureKind`
 //! variants: `ui.search`, `commands.execute`, `commandLine.submit`, typed wire round-trip
 //! (`features.add`/`workPlanes.create`/`workAxes.create`/`workPoints.create`/`body.delete`,
 //! `features.get`, `features.edit` with measurable mutation), Browser Edit (`edit_tool`),
@@ -7,6 +7,7 @@
 #![allow(unused_crate_dependencies)]
 
 mod dressup_fixture;
+mod part_kinds_fixture;
 mod slice_fixture;
 mod slice_sketches;
 mod surfacing_fixture;
@@ -54,7 +55,7 @@ fn setup_command_spine() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 #[test]
 fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
     let (catalog, mut repl, _) = setup_command_spine();
-    assert_eq!(PartFeatureKind::ALL.len(), 56);
+    assert_eq!(PartFeatureKind::ALL.len(), 60);
 
     for &kind in PartFeatureKind::ALL {
         let slice = PartFeatureSlice::new(kind);

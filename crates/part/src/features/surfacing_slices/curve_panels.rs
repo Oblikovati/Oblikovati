@@ -6,8 +6,7 @@ use super::panel_parts::{
 use crate::{
     feature::surfacing_feature::{CurveEditRecipe, SurfacingFeatureDefinition},
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn, point_text},
+        panel_input::{PanelInput, PanelRequest, point_text},
         spec::prelude::*,
     },
     surfacing::{KnotSpacing, blend_curve::CurveEnd, tool_contract::ContinuityOrder},
@@ -88,15 +87,6 @@ pub(super) const BLEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::CvCurve => cv_request,
-        PartFeatureKind::EditPointCurve => edit_point_request,
-        PartFeatureKind::BlendCurve => blend_request,
-        _ => return None,
-    })
-}
-
 fn curve_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     Ok(json!({
         "points": input.points("points")?,
@@ -106,18 +96,18 @@ fn curve_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     }))
 }
 
-fn cv_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn cv_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     Ok(PanelRequest::feature(KIND_CV_CURVE, curve_args(input)?))
 }
 
-fn edit_point_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn edit_point_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     Ok(PanelRequest::feature(
         KIND_EDIT_POINT_CURVE,
         curve_args(input)?,
     ))
 }
 
-fn blend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn blend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let curves = input.curves("curves")?;
     let [first, second] = curves.as_slice() else {
         return Err(input.refuse("curves", "two curves"));

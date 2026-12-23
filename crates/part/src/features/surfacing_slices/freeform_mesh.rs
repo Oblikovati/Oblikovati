@@ -36,6 +36,7 @@ pub(crate) const FREEFORM_BOX_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_box,
     scalars: freeform_scalars,
     apply_edit: freeform_edit,
+    panel_request: super::freeform_panels::box_request,
 });
 
 pub(crate) const FREEFORM_PLANE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -57,6 +58,7 @@ pub(crate) const FREEFORM_PLANE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_plane,
     scalars: freeform_scalars,
     apply_edit: freeform_edit,
+    panel_request: super::freeform_panels::plane_request,
 });
 
 pub(crate) const FREEFORM_QUAD_BALL_SPEC: PartSliceSpec =
@@ -79,6 +81,7 @@ pub(crate) const FREEFORM_QUAD_BALL_SPEC: PartSliceSpec =
         hydrate_edit: hydrate_ball,
         scalars: freeform_scalars,
         apply_edit: freeform_edit,
+        panel_request: super::freeform_panels::ball_request,
     });
 
 pub(crate) const CONVERT_TO_BASE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -100,6 +103,7 @@ pub(crate) const CONVERT_TO_BASE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     hydrate_edit: hydrate_convert,
     scalars: convert_base_scalars,
     apply_edit: convert_base_edit,
+    panel_request: super::base_panels::convert_request,
 });
 
 pub(crate) const MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -121,4 +125,5 @@ pub(crate) const MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceC
     hydrate_edit: hydrate_mesh,
     scalars: mesh_scalars,
     apply_edit: mesh_edit,
+    panel_request: super::base_panels::mesh_request,
 });

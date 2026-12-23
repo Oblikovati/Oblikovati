@@ -6,8 +6,7 @@ use super::panel_parts::{
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn},
+        panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
         wire_helpers::dto::body_selector_token,
     },
@@ -85,16 +84,7 @@ pub(super) const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::Trim => trim_request,
-        PartFeatureKind::Extend => extend_request,
-        PartFeatureKind::Stitch => stitch_request,
-        _ => return None,
-    })
-}
-
-fn trim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn trim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = cutting_tool(input)?;
     let targets = input.surfaces("surfaces")?;
     let [target] = targets.as_slice() else {
@@ -118,7 +108,7 @@ fn cutting_tool(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     Ok(json!({ "toolRef": input.edges("tool")?[0] }))
 }
 
-fn extend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn extend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let edges = input.edges("edges")?;
     let [edge] = edges.as_slice() else {
         return Err(input.refuse("edges", "one edge"));
@@ -132,7 +122,7 @@ fn extend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErro
     Ok(PanelRequest::feature(KIND_EXTEND, args))
 }
 
-fn stitch_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn stitch_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let bodies: Vec<String> = input
         .bodies("surfaces")?
         .iter()

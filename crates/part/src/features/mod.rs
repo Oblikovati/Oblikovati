@@ -2,6 +2,7 @@
 //! Exhaustive vertical `FeatureSlice` registry for every Part feature and Datum constructor.
 
 mod add_registry;
+mod arg_edit;
 mod chamfer;
 mod circular_pattern;
 mod coil;
@@ -10,6 +11,7 @@ mod delete_body;
 mod delete_face;
 mod direct_edit;
 mod draft;
+mod emboss;
 mod extrude;
 mod feature_args;
 mod field;
@@ -28,6 +30,7 @@ mod rectangular_pattern;
 mod registry;
 mod replace_face;
 mod revolve;
+mod rib;
 mod sculpt;
 mod selection;
 mod shell;
@@ -37,6 +40,7 @@ mod surfacing_slices;
 mod sweep;
 mod thicken_offset;
 mod tool;
+mod unwrap;
 mod wire;
 mod wire_body_analysis;
 mod wire_body_queries;
@@ -112,6 +116,8 @@ mod panel_surface_cut_tests;
 mod panel_surface_primary_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;
+#[cfg(test)]
+mod part_kinds_tests;
 #[cfg(test)]
 mod spatial_item_tests;
 #[cfg(test)]

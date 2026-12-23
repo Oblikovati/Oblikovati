@@ -82,16 +82,22 @@ impl PartFeatureSlice {
         id: FeatureId,
         values: &InitialPanelValues,
     ) -> Result<PartFeatureDefinition, DomainError> {
-        let features = doc.features().features();
-        let position = features.iter().position(|feature| feature.id() == id);
-        let mut before = doc.clone();
-        before.set_end_of_part(position)?;
+        let mut before = part_before(doc, id)?;
         self.create_from_panel(&mut before, eval, values)?;
         let mut made = before.features().features().iter();
         let made = made.find(|feature| doc.features().get(feature.id()).is_err());
         let made = made.ok_or_else(|| wire_err("panel edit", "a request that makes a feature"))?;
         Ok(made.definition().clone())
     }
+}
+
+/// A copy of the part that stops before the feature.
+pub(crate) fn part_before(doc: &PartDocument, id: FeatureId) -> Result<PartDocument, DomainError> {
+    let features = doc.features().features();
+    let position = features.iter().position(|feature| feature.id() == id);
+    let mut before = doc.clone();
+    before.set_end_of_part(position)?;
+    Ok(before)
 }
 
 /// The slice of a feature, and the values that its panel shows before the user changes them.

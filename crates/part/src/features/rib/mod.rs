@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-2.0-only//! Vertical `FeatureSlice` for `Create.Rib`: a wall from an open sketch line to the body.
+mod panel;
+mod wire_add;
+
+use crate::{
+    feature::sketch_rib::{RibDirection, RibThickenSide},
+    features::{
+        arg_edit::{ScalarArg, edit_with_args, scalar_list},
+        spec::{FEATURE_WIRE, PartSliceMeta, prelude::*},
+    },
+};
+pub(crate) use panel::panel_request;
+pub(crate) use wire_add::wire_add;
+
+const SCALARS: [ScalarArg; 2] = [
+    ScalarArg {
+        key: "thickness",
+        label: "Thickness",
+        unit: "cm",
+    },
+    ScalarArg {
+        key: "depth",
+        label: "Depth",
+        unit: "cm",
+    },
+];
+
+const META: PartSliceMeta = PartSliceMeta {
+    command_id: "Create.Rib",
+    label: "Rib",
+    tab: "3D Model",
+    category: "Create",
+    alias: "RB",
+    primary_word: "RIB",
+    aliases: &[],
+    syntax: "RIB (line) [thickness] [ToNext|Distance]",
+    prompt: "Select open sketch line for rib",
+    options: &["ToNext", "Distance"],
+    default_chord: None,
+    button_style: LARGE_ICON_BUTTON,
+    min_picks: 1,
+    supports_dim_input: true,
+    wire_endpoints: FEATURE_WIRE,
+};
+
+pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
+    meta: META,
+    sections: panel::SECTIONS,
+    primary_quantity_id: Some("thickness"),
+    require_positive_primary: true,
+    hydrate_edit,
+    scalars,
+    apply_edit,
+    panel_request,
+};
+
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let PartFeatureDefinition::SketchRib(rib) = def else {
+        return InitialPanelValues::new();
+    };
+    let sketch = rib.sketch().0;
+    let curves = rib.profile_curves().iter();
+    let curves = curves.map(|curve| format!("sketch:{sketch}/entity/{}", curve.0));
+    let direction = match rib.direction() {
+        RibDirection::ParallelToSketchPlane => "ParallelToSketchPlane",
+        RibDirection::NormalToSketchPlane => "NormalToSketchPlane",
+    };
+    let side = match rib.thicken_side() {
+        RibThickenSide::Symmetric => "Symmetric",
+        RibThickenSide::Side1 => "Side1",
+        RibThickenSide::Side2 => "Side2",
+    };
+    let extent = if rib.to_next() { "ToNext" } else { "Distance" };
+    let mut values = panel_map([
+        ("profile", sel_val(curves.collect())),
+        ("thickness", length_value(&rib.thickness(), doc)),
+        ("side", choice_value(side)),
+        ("direction", choice_value(direction)),
+        ("flip", PanelValue::Toggle(rib.flip_direction())),
+        ("extent", choice_value(extent)),
+        ("extend_profile", PanelValue::Toggle(rib.extend_profile())),
+    ]);
+    let depth = rib.depth().map(|depth| length_value(&depth, doc));
+    values.extend(depth.map(|depth| ("depth".to_owned(), depth)));
+    values
+}
+
+fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::SketchRib(rib) = def else {
+        return Vec::new();
+    };
+    let depth = rib.depth().and_then(|depth| depth.resolve(params).ok());
+    scalar_list(&SCALARS, [rib.thickness().resolve(params).ok(), depth])
+}
+
+fn apply_edit(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    _def: &PartFeatureDefinition,
+    request: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    edit_with_args(doc, eval, request, &SCALARS)
+}

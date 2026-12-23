@@ -4,9 +4,9 @@
 //! `features.add` selects from it, `features.list` publishes it, and the error for an unknown
 //! kind names its entries. Thus the three cannot disagree (#4213, #4308).
 use super::{
-    chamfer, circular_pattern, coil, combine, delete_face, direct_edit, draft, extrude, fillet,
-    hole, loft, mirror, move_body, rectangular_pattern, replace_face, revolve, sculpt, shell,
-    split, sweep, thicken_offset, wire_ext, wire_helpers::wire_err, wire_surfacing,
+    chamfer, circular_pattern, coil, combine, delete_face, direct_edit, draft, emboss, extrude,
+    fillet, hole, loft, mirror, move_body, rectangular_pattern, replace_face, revolve, rib, sculpt,
+    shell, split, sweep, thicken_offset, unwrap, wire_ext, wire_helpers::wire_err, wire_surfacing,
     wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform, wire_surfacing_fill,
     wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network, wire_surfacing_primary,
     wire_surfacing_ruled, wire_surfacing_subd, wire_surfacing_trim,
@@ -53,6 +53,21 @@ const KINDS: &[AddKind] = &[
         featureargs::KIND_COIL,
         "Sweep a sketch profile along a helix or a flat spiral.",
         coil::wire_add,
+    ),
+    kind(
+        featureargs::KIND_EMBOSS,
+        "Raise or engrave a sketch profile on a body.",
+        emboss::wire_add,
+    ),
+    kind(
+        featureargs::KIND_RIB,
+        "Make a thin wall from a sketch line to the body.",
+        rib::wire_add,
+    ),
+    kind(
+        featureargs::KIND_UNWRAP,
+        "Make the flat pattern of a planar or cylindrical face.",
+        unwrap::wire_add,
     ),
     kind(
         featureargs::KIND_LOFT,

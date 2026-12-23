@@ -8,8 +8,6 @@ use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
-        PartFeatureKind,
-        panel_input::PanelRequestFn,
         panel_values::length_value,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
@@ -103,6 +101,7 @@ pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_coordinates,
     scalars: wire::coord_scalars,
     apply_edit: wire::edit_coordinates,
+    panel_request: panel::coordinates,
 };
 
 pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
@@ -129,6 +128,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_at_reference,
     scalars: wire::ref_scalars,
     apply_edit: wire::edit_at_reference,
+    panel_request: panel::at_reference,
 };
 
 fn hydrate_coordinates(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
@@ -144,12 +144,4 @@ fn hydrate_at_reference(def: &PartFeatureDefinition, _doc: &PartDocument) -> Ini
         return InitialPanelValues::new();
     };
     panel_map([("reference", sel_val(vec![format_point_ref(*r)]))])
-}
-
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::WorkPointCoordinates => panel::coordinates,
-        PartFeatureKind::WorkPointAtReference => panel::at_reference,
-        _ => return None,
-    })
 }

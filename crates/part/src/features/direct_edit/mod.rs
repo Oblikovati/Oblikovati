@@ -45,6 +45,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 });
 
 pub(super) fn selection_filter(faces: &[Vec<u8>]) -> DirectEditSelectionFilter {
