@@ -214,4 +214,12 @@ impl OpenDocument {
     pub(crate) fn redo_labels(&self) -> &[HistoryLabel] {
         delegate_ref!(self, redo_labels)
     }
+
+    pub(crate) fn open_transaction_name(&self) -> Option<&str> {
+        delegate_ref!(self, open_transaction_name)
+    }
+
+    pub(crate) fn next_change(&self) -> u64 {
+        delegate_ref!(self, next_change)
+    }
 }

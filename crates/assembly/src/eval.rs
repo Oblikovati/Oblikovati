@@ -140,7 +140,7 @@ impl EvaluatedAssembly {
         }
         let mut out = Vec::new();
         for occ in self.occurrences.iter().filter(|occ| !occ.hidden) {
-            append_transformed_triangles(occ, options, &mut out)?;
+            out.extend(occ.triangles_placed_at(&occ.world_transform, options)?);
         }
         Ok(out)
     }
@@ -397,24 +397,6 @@ fn finalize_full(
         total_area,
         feature_failures,
     }
-}
-
-fn append_transformed_triangles(
-    occ: &EvaluatedOccurrence,
-    options: PrismMeshOptions,
-    out: &mut Vec<[[f64; 3]; 3]>,
-) -> Result<(), DomainError> {
-    let m = &occ.world_transform;
-    for body in occ.part.live_body_slots() {
-        for face in occ.part.tessellate_body(body, options)? {
-            out.extend(
-                face.triangles
-                    .into_iter()
-                    .map(|tri| tri.map(|p| transform_point(m, p))),
-            );
-        }
-    }
-    Ok(())
 }
 
 pub(crate) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {

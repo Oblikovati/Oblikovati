@@ -37,6 +37,7 @@ mod driven_rectangle_4436;
 mod host_caller;
 mod host_ownership_host;
 mod imported_body_is_owned;
+mod in_place_edit_4438;
 mod interference_host;
 mod keymap_store;
 mod loops_of_arcs_4436;

@@ -65,6 +65,8 @@ pub struct WorkspaceDisplaySnapshot {
     pub title: String,
     pub generation: u64,
     pub faces: Vec<WorkspaceFaceMesh>,
+    /// The other components of the assembly around a component that is edited in place.
+    pub surroundings: Vec<[[f64; 3]; 3]>,
     /// The visible 2D and 3D sketches; the viewport samples them for its zoom.
     pub sketches: Option<Arc<dyn SketchOverlaySampler>>,
     pub browser_features: Vec<WorkspaceBrowserItem>,
@@ -365,12 +367,14 @@ impl WorkspaceState {
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
         let (faces, sketches, browser_features) = self.display_data_for_kind(id, kind)?;
+        let surroundings = self.in_place_surroundings(display_mesh_options())?;
         Ok(Some(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
             generation,
             faces,
+            surroundings,
             sketches,
             browser_features,
             camera: self.camera().clone(),
