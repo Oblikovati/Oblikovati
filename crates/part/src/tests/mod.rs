@@ -27,6 +27,7 @@ mod connecting_rod_draft;
 mod connecting_rod_fillet;
 mod cut_split_multibody_4365;
 mod decal;
+mod definition_round_trip;
 mod derive;
 mod edit_round15_tests;
 mod edit_round16_tests;

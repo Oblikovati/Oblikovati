@@ -344,7 +344,10 @@ fn differential_nurbs_work_plane_cut_edges_and_face_match() {
         let m = shape_to_brep_model(sh, true, false).unwrap();
         assert!(m.faces.iter().any(|f| f.surface.kind == k));
     }
-    assert!(shape_to_brep_model(&sph, true, false).is_err());
+    assert_eq!(
+        shape_to_brep_model(&sph, true, false).unwrap().faces.len(),
+        1
+    );
     let cn = shape_to_brep_model(&cone, true, true).unwrap();
     assert!(cn.faces.iter().all(|f| f.surface.kind == "bspline"));
 

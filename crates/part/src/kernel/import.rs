@@ -152,7 +152,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn read_step_shape(path: &Path) -> Result<Shape, String> {
+/// Read all roots of a STEP file as one shape. Example: `read_step_shape(Path::new("part.step"))?`.
+pub(crate) fn read_step_shape(path: &Path) -> Result<Shape, String> {
     let path_str = path
         .to_str()
         .ok_or_else(|| format!("STEP path {path:?}: expected valid UTF-8"))?;
