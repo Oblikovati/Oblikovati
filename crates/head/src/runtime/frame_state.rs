@@ -33,6 +33,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
+    /// The window has a renderer that can draw a picture of the model.
+    pub(super) takes_pictures: bool,
+    pub(super) picture_requests: Vec<shell_actions::pictures::ModelPicture>,
     pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,

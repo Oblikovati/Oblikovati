@@ -6,6 +6,7 @@
 #[allow(unsafe_code)]
 pub(super) mod addin_bridge;
 mod clients;
+mod model_pictures;
 mod platform;
 pub(super) mod previews;
 
@@ -46,7 +47,8 @@ pub fn run_desktop_documents_with_automation(
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
     let mut desktop = init_desktop_runtime(documents)?;
-    let (mut ctx, wake, _viewport_runtime) = NativeLoopContext::open(&desktop)?;
+    let (mut ctx, wake) = NativeLoopContext::open(&desktop)?;
+    desktop.frame.takes_pictures = true;
     if let Ok(initial_extent) = ctx.view.drawable_extent() {
         desktop.sync_window_extent(initial_extent);
     }
@@ -84,13 +86,13 @@ struct NativeLoopContext {
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
     state: LoopState,
+    /// The last field: the views close before their renderer.
+    renderer: ViewportRuntime,
 }
 
 impl NativeLoopContext {
-    fn open(
-        desktop: &DesktopRuntime<NativeDocumentFiles>,
-    ) -> Result<(Self, ViewportWake, ViewportRuntime), String> {
-        let (view, accessibility, wake, runtime) = open_native_viewport()?;
+    fn open(desktop: &DesktopRuntime<NativeDocumentFiles>) -> Result<(Self, ViewportWake), String> {
+        let (view, accessibility, wake, renderer) = open_native_viewport()?;
         let textures = desktop.shell().resources().clone();
         let compiler = GuiFrameCompiler::with_resources(&textures)?;
         let ctx = Self {
@@ -99,8 +101,9 @@ impl NativeLoopContext {
             compiler,
             textures,
             state: LoopState::new(),
+            renderer,
         };
-        Ok((ctx, wake, runtime))
+        Ok((ctx, wake))
     }
 
     fn run(
@@ -167,6 +170,7 @@ impl NativeLoopContext {
             self.view.window_action(viewport_window_action(action))?;
         }
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
+        desktop.draw_requested_pictures(&self.renderer);
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);

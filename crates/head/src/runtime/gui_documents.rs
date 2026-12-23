@@ -28,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
         commands.prompts = self.effective_frame_prompts();
         commands.window_chrome = self.frame.window_chrome;
+        commands.document_pictures_available = self.frame.takes_pictures;
         self.apply_preferences(&mut commands);
         self.apply_pick_filter(&mut commands);
         self.apply_recent_files(&mut commands);

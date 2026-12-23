@@ -20,6 +20,7 @@ mod front_picture_tests;
 mod keymap_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
+mod model_pictures_tests;
 mod model_selection_tests;
 mod native_loop_tests;
 mod navigation_tests;

@@ -9,6 +9,7 @@ mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;
+pub(in crate::runtime) mod pictures;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
@@ -95,6 +96,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return done;
         }
         if let Some(done) = self.theme_action(action) {
+            return done;
+        }
+        if let Some(done) = self.picture_action(action) {
             return done;
         }
         match action {
