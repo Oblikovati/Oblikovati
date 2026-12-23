@@ -2,7 +2,7 @@
 //! Associative 3D Curve On Face geometry, interpolating spline evaluation, and validation.
 use std::collections::BTreeSet;
 
-use super::{SpatialSketch, SpatialSketchPoint, spline::catmull_rom};
+use super::{SpatialSketch, spline::catmull_rom};
 use crate::sketch::SketchEntityId;
 
 /// Chords between two fit points; the 3D splines of a sweep have the same number.
@@ -158,33 +158,11 @@ impl SpatialSketch {
         Ok(self)
     }
 
-    /// Replace points and Curves On Face while preserving all other sketch geometry.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_curves_on_face(vec![], vec![]); }
-    /// ```
-    pub fn with_points_and_curves_on_face(
-        mut self,
-        points: Vec<SpatialSketchPoint>,
-        curves_on_face: Vec<SpatialSketchCurveOnFace>,
-    ) -> Result<Self, String> {
-        self.points = points;
-        self.extended.curves_on_face = curves_on_face;
-        self.rebuild_validated()
-    }
-
     pub fn length_annotations(&self) -> &[super::SpatialSketchLengthAnnotation] {
         &self.length_annotations
     }
     pub fn radius_annotations(&self) -> &[super::SpatialSketchRadiusAnnotation] {
         &self.radius_annotations
-    }
-    pub fn radius_annotation(
-        &self,
-        id: SketchEntityId,
-    ) -> Option<&super::SpatialSketchRadiusAnnotation> {
-        self.radius_annotations.iter().find(|ann| ann.id == id)
     }
     pub fn helix(&self, id: SketchEntityId) -> Option<&super::SpatialSketchHelix> {
         self.helices.iter().find(|helix| helix.id == id)

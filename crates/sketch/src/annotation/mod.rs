@@ -9,6 +9,10 @@ mod relation_marks;
 
 #[cfg(test)]
 mod annotation_tests;
+#[cfg(test)]
+mod dimension_label_tests;
+#[cfg(test)]
+mod document_mark_tests;
 
 use crate::document_sketch::{DocumentSketches, PlacedSketch};
 use crate::presentation::ResolvedFrame;

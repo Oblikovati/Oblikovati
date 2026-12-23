@@ -85,22 +85,6 @@ impl Sketch2D {
         })
     }
 
-    /// Add an authored text entity by ID, anchor point, and style without exposing `SketchText2D`.
-    pub fn add_styled_text(
-        &mut self,
-        id: SketchEntityId,
-        anchor: SketchEntityId,
-        style: SketchTextStyle,
-    ) -> Result<(), SketchError> {
-        self.add_text(SketchText2D {
-            id,
-            anchor,
-            style,
-            parameter_bindings: Vec::new(),
-            geometry_path: None,
-        })
-    }
-
     /// Add an authored text entity after its anchor, for example `sketch.add_text(text)?`.
     pub fn add_text(&mut self, mut text: SketchText2D) -> Result<(), SketchError> {
         self.require_new_entity(text.id)?;
@@ -149,32 +133,6 @@ impl Sketch2D {
         normalize_bound_text_style(&mut style, &parameter_bindings)?;
         text.style = style;
         text.parameter_bindings = parameter_bindings;
-        Ok(())
-    }
-
-    pub fn set_geometry_text(
-        &mut self,
-        id: SketchEntityId,
-        mut style: SketchTextStyle,
-        parameter_bindings: Vec<SketchTextParameterBinding>,
-        layout: super::SketchGeometryTextLayout,
-    ) -> Result<(), SketchError> {
-        let anchor = super::geometry_text_path_anchor(self, layout.path)?;
-        normalize_bound_text_style(&mut style, &parameter_bindings)?;
-        super::geometry_text::validate_geometry_text_layout(self, &style.content, &layout)?;
-        let text = self
-            .texts
-            .iter_mut()
-            .find(|text| text.id == id)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "sketch text {id:?}: expected an existing text entity"
-                ))
-            })?;
-        text.anchor = anchor;
-        text.style = style;
-        text.parameter_bindings = parameter_bindings;
-        text.geometry_path = Some(layout);
         Ok(())
     }
 

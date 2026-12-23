@@ -2,7 +2,9 @@
 //! Exercise typed field values against the real document parameter collection.
 use super::*;
 use crate::units::UnitsOfMeasure;
-use oblikovati_api::types::{MODEL_PARAM, SKETCH_TEXT_FIELD_PLACEHOLDER};
+use oblikovati_api::types::{
+    MODEL_PARAM, SKETCH_TEXT_FIELD_MODEL_PARAMETER, SKETCH_TEXT_FIELD_PLACEHOLDER,
+};
 
 #[test]
 fn field_resolution_tracks_value_and_identity_through_a_rename() {

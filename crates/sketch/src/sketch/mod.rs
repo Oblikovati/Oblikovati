@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Application-owned planar geometry and constraints, independent from kernel topology.
 mod angle;
-mod available_targets;
 mod point_index;
 
 mod arc;
@@ -87,10 +86,7 @@ mod geometry;
 mod geometry_text;
 mod point_ownership;
 pub use geometry::require_position;
-pub use geometry_text::{
-    GeometryTextDirection, GeometryTextPosition, SketchGeometryTextLayout,
-    geometry_text_path_anchor,
-};
+pub use geometry_text::{GeometryTextDirection, GeometryTextPosition, SketchGeometryTextLayout};
 mod inference;
 mod inspection;
 pub(crate) use inference::allows_type;
@@ -306,28 +302,6 @@ impl Sketch2D {
             PlanarConstraint::PointOnCircularCurve { point, curve },
         )
     }
-    /// Add an aligned distance dimension driven by parameter `parameter_id`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_distance_parameter(1, oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2), 100);
-    /// ```
-    pub fn add_distance_parameter(
-        &mut self,
-        constraint_id: u64,
-        a: SketchEntityId,
-        b: SketchEntityId,
-        parameter_id: u64,
-    ) -> Result<(), SketchError> {
-        self.add_constraint(
-            SketchConstraintId(constraint_id),
-            PlanarConstraint::Distance {
-                points: [a, b],
-                parameter: parameter_id,
-                measure: DistanceMeasure::Aligned,
-            },
-        )
-    }
     /// Resolve a point by local identity; example: `sketch.point(SketchEntityId(7))`.
     pub fn point(&self, id: SketchEntityId) -> Result<&SketchPoint2D, SketchError> {
         self.points
@@ -409,7 +383,6 @@ mod parameter_stamp;
 pub use parameter_bound::{ConditionalParameterBound, conditional_parameter_bound};
 
 mod extend;
-mod projected_center;
 pub use extend::SketchExtendEdit;
 mod split;
 pub use split::SketchSplitEdit;

@@ -333,10 +333,22 @@ fn owned_relations_corner_component_and_spatial_splines() {
         assert!(samples.len() >= 16);
         assert!(sp.same_recipe(&sp));
 
-        let s3d = Sketch3D::new(DocumentSketchId(7), Some("S3D".into()), pts.clone(), vec![])
-            .unwrap()
-            .with_splines_and_points(pts.clone(), vec![sp.clone()])
-            .unwrap();
+        let s3d = Sketch3D::with_complete_spatial_geometry(
+            DocumentSketchId(7),
+            Some("S3D".into()),
+            pts.clone(),
+            vec![],
+            vec![],
+            vec![sp.clone()],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            true,
+        )
+        .unwrap();
         assert_eq!(s3d.splines().len(), 1);
         assert!(s3d.spline(sp.id).is_some());
         assert_eq!(s3d.spline_control_positions(&sp).unwrap().len(), 4);

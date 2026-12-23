@@ -2,36 +2,10 @@
 //! Public `u64`-keyed dimension inspection/reference and spline/ellipse helpers on [`Sketch2D`].
 
 use super::{
-    Sketch2D, SketchConstraintId, SketchEllipse2D, SketchEntityId, SketchError, SketchSpline2D,
-    SketchSplineKind,
+    Sketch2D, SketchEllipse2D, SketchEntityId, SketchError, SketchSpline2D, SketchSplineKind,
 };
 
 impl Sketch2D {
-    /// Mark or clear a dimensional constraint (`constraint_id`) as a read-only reference dimension.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.set_dimension_reference_raw(1, true);
-    /// ```
-    pub fn set_dimension_reference_raw(
-        &mut self,
-        constraint_id: u64,
-        reference: bool,
-    ) -> Result<(), SketchError> {
-        self.set_dimension_reference(SketchConstraintId(constraint_id), reference)
-    }
-
-    /// Return whether dimensional constraint `constraint_id` is a read-only reference dimension.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(!s.dimension_is_reference_raw(1));
-    /// ```
-    pub fn dimension_is_reference_raw(&self, constraint_id: u64) -> bool {
-        self.dimension_is_reference(SketchConstraintId(constraint_id))
-            .unwrap_or(false)
-    }
-
     /// Add an interpolation spline through `points`.
     ///
     /// # Example

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use super::super::SpatialSketchPoint;
 use super::*;
 use crate::document_sketch::DocumentSketchId;
 use crate::spatial_sketch::{SpatialSketchControlVertexSpline, SpatialSketchLine};

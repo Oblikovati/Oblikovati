@@ -6,12 +6,18 @@ mod constraint_meta;
 mod constraint_session;
 mod constraint_slice;
 mod curve_picks;
+#[cfg(test)]
+mod dimension_edit_tests;
 mod dimension_operands;
 mod line_inference;
 mod relation_edit;
+#[cfg(test)]
+mod relation_edit_tests;
 mod relation_operands;
 mod sketch3d_meta;
 mod sketch3d_slice;
+#[cfg(test)]
+mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod tool_eval;
 mod tool_fields;

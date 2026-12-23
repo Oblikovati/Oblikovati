@@ -9,7 +9,6 @@ mod block_definitions;
 mod block_instances;
 mod comparison;
 mod construction;
-mod corner_component;
 mod curve_format;
 mod diff;
 mod dimension_placement;

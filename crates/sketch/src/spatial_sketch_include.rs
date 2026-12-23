@@ -2,7 +2,7 @@
 //! Associative 3D Sketch Include Geometry curves, validation, and recipe preservation.
 use std::collections::BTreeSet;
 
-use super::{SpatialSketch, SpatialSketchPoint};
+use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
@@ -117,22 +117,6 @@ impl SpatialSketch {
     ) -> Result<Self, String> {
         self.set_validated_included_curves(included_curves)?;
         Ok(self)
-    }
-
-    /// Replace points and included curves while preserving all other sketch geometry.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_included_curves(vec![], vec![]); }
-    /// ```
-    pub fn with_points_and_included_curves(
-        mut self,
-        points: Vec<SpatialSketchPoint>,
-        included_curves: Vec<SpatialSketchIncludedCurve>,
-    ) -> Result<Self, String> {
-        self.points = points;
-        self.extended.included_curves = included_curves;
-        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_included_curves(

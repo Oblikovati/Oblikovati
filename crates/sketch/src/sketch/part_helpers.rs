@@ -160,22 +160,6 @@ impl Sketch2D {
             .collect()
     }
 
-    /// List `(constraint_id, parameter_id)` pairs for all radius dimensions on this sketch.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.radius_dimension_parameters().is_empty());
-    /// ```
-    pub fn radius_dimension_parameters(&self) -> Vec<(u64, u64)> {
-        self.constraints()
-            .iter()
-            .filter_map(|c| match c.relation {
-                PlanarConstraint::Radius { parameter, .. } => Some((c.id.0, parameter)),
-                _ => None,
-            })
-            .collect()
-    }
-
     /// Add a control-vertex spline through `points`.
     ///
     /// # Example

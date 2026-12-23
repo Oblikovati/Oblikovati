@@ -32,16 +32,6 @@ impl PlacedSketch {
     pub fn point_projections(&self) -> &[SketchPointProjection] {
         &self.point_projections
     }
-    /// Find the existing anchor before reserving another identity; example: `placed.projected_point_for_source(WorkPointReference::Origin)`.
-    pub fn projected_point_for_source(
-        &self,
-        reference: WorkPointReference,
-    ) -> Option<SketchEntityId> {
-        self.point_projections
-            .iter()
-            .find(|binding| binding.reference == reference)
-            .map(|binding| binding.anchor)
-    }
     /// Resolve point projections using a closure over `(reference, anchor)` pairs.
     pub fn resolve_point_projections_with(
         &self,

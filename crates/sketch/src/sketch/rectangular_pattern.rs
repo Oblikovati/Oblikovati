@@ -144,16 +144,6 @@ impl Sketch2D {
     ) -> Result<SketchRectangularPattern, SketchCopyError> {
         self.create_rectangular_pattern_inner(id, definition, parameters, reserve, false)
     }
-    /// Preview creating a rectangular pattern, honoring fractional fitted counts when set.
-    pub fn preview_create_rectangular_pattern_fractional(
-        &mut self,
-        id: SketchEntityId,
-        definition: SketchRectangularPatternDefinition,
-        parameters: &ParameterCollection<u64>,
-        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchRectangularPattern, SketchCopyError> {
-        self.create_rectangular_pattern_inner(id, definition, parameters, reserve, true)
-    }
     fn create_rectangular_pattern_inner(
         &mut self,
         id: SketchEntityId,
@@ -284,37 +274,6 @@ impl Sketch2D {
                 return Err(pattern.invalid("a radius link for every copied circle"));
             }
         }
-        Ok(())
-    }
-    /// Detach a pattern record and its associative links while keeping its copied entities intact.
-    pub fn detach_rectangular_pattern(&mut self, id: SketchEntityId) -> Result<(), SketchError> {
-        let index = self
-            .rectangular_patterns
-            .iter()
-            .position(|pattern| pattern.id == id)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "rectangular pattern {id:?}: expected an existing pattern"
-                ))
-            })?;
-        let pattern = self.rectangular_patterns.remove(index);
-        let member_entities: BTreeSet<SketchEntityId> = pattern
-            .members
-            .iter()
-            .flat_map(|member| member.entities.iter().copied())
-            .collect();
-        let shapes = super::entity_geometry::catalogue(self);
-        let member_points: BTreeSet<SketchEntityId> = member_entities
-            .iter()
-            .filter_map(|eid| shapes.get(eid))
-            .flat_map(|shape| shape.points())
-            .collect();
-        self.pattern_point_links
-            .retain(|link| !member_points.contains(&link.member));
-        self.pattern_offsets
-            .retain(|offset| !member_points.contains(&offset.member));
-        self.pattern_radius_links
-            .retain(|link| !member_entities.contains(&link.member));
         Ok(())
     }
     /// Remove a pattern and its copied geometry atomically, leaving its seed intact.

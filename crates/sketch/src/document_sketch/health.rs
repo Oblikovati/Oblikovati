@@ -84,13 +84,6 @@ impl PlacedSketch {
         }
         self.parameter_health(parameters)
     }
-    pub fn solve_frame_is_current(&self) -> bool {
-        self.evaluation.as_ref().is_some_and(|stamp| {
-            stamp.placement.same_recipe(&self.placement)
-                && super::orientation::same_orientation(stamp.orientation, self.orientation)
-                && super::frame_edit::same(stamp.frame_edit.as_ref(), self.frame_edit.as_ref())
-        })
-    }
     pub(super) fn record_evaluation(
         &mut self,
         parameters: &ParameterCollection<u64>,

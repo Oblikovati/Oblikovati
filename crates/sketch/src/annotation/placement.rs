@@ -69,10 +69,14 @@ fn outside_round(sketch: &Sketch2D, curve: SketchEntityId) -> Option<Point> {
     Some([center[0] + offset, center[1] + offset])
 }
 
-/// A spline has no closed position here, thus its first point holds the label.
+/// A spline has no closed position here, thus its first point holds the label. An offset spline has
+/// no points, thus the first point of its parent holds the label.
 fn on_curve(sketch: &Sketch2D, id: SketchEntityId) -> Option<Point> {
     on_entity(sketch, id).or_else(|| {
-        let spline = sketch.spline(id).ok()?;
+        let offset = sketch.offset_spline(id);
+        let spline = sketch
+            .spline(offset.map_or(id, |offset| offset.parent()))
+            .ok()?;
         point_at(sketch, *spline.points().first()?)
     })
 }

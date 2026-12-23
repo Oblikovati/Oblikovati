@@ -153,28 +153,6 @@ impl SpatialSketchHelix {
         Some(add3(axis_start, scale3(radial, (diameter * 0.5) / r_len)))
     }
 
-    /// 3D anchor position for the helix diameter annotation text.
-    pub fn diameter_annotation_position(&self) -> Option<[f64; 3]> {
-        let f = self.frame().ok()?;
-        let r = self.diameter * 0.5;
-        let mid_rise = self.pitch * self.revolutions * 0.5;
-        Some(add3(
-            add3(f.foot, scale3(f.axis, mid_rise)),
-            scale3(f.u, r + 0.45),
-        ))
-    }
-
-    /// Display label for the helix diameter annotation in millimeters.
-    pub fn diameter_display_label(&self) -> String {
-        let mm = self.diameter * 10.0;
-        let rounded = (mm * 1000.0).round() / 1000.0;
-        if (rounded - rounded.round()).abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-            format!("Ø{} mm", rounded.round() as i64)
-        } else {
-            format!("Ø{rounded:.3} mm")
-        }
-    }
-
     /// Compute the orthonormal cylindrical frame anchored at the projection of `start_point`.
     /// Example: `let frame = helix.frame()?;`.
     pub fn frame(&self) -> Result<HelixFrame, String> {

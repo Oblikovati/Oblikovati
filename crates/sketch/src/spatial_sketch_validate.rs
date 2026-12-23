@@ -3,11 +3,10 @@
 use std::collections::BTreeSet;
 
 use super::{
-    SpatialSketch, SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchColinearConstraint,
-    SpatialSketchEqualConstraint, SpatialSketchFixConstraint, SpatialSketchHelix,
-    SpatialSketchLine, SpatialSketchParallelConstraint, SpatialSketchPerpendicularConstraint,
-    SpatialSketchPoint, constraints, edit_helpers::SpatialSketchCoreInput, equal, parallel,
-    perpendicular, tangent,
+    SpatialSketch, SpatialSketchArc, SpatialSketchColinearConstraint, SpatialSketchEqualConstraint,
+    SpatialSketchFixConstraint, SpatialSketchHelix, SpatialSketchLine,
+    SpatialSketchParallelConstraint, SpatialSketchPerpendicularConstraint, SpatialSketchPoint,
+    constraints, edit_helpers::SpatialSketchCoreInput, equal, parallel, perpendicular, tangent,
 };
 use crate::sketch::SketchEntityId;
 
@@ -369,20 +368,6 @@ impl SpatialSketch {
     /// ```
     pub fn perpendicular_constraints(&self) -> &[SpatialSketchPerpendicularConstraint] {
         &self.extra_constraints.perpendicular_constraints
-    }
-
-    /// Replace the sketch's axis-alignment constraints while preserving all other geometry.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_axis_constraints(vec![]); }
-    /// ```
-    pub fn with_axis_constraints(
-        mut self,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-    ) -> Result<Self, String> {
-        self.axis_constraints = axis_constraints;
-        self.rebuild_validated()
     }
 
     /// Replace the sketch's helical curves after validating identities and parameters.

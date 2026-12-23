@@ -50,21 +50,6 @@ impl PlacedSketch {
         &self.geometry_projections
     }
 
-    /// Find the projected geometry record owning a curve or point entity.
-    pub fn geometry_projection_for(
-        &self,
-        entity: SketchEntityId,
-    ) -> Option<&SketchGeometryProjection> {
-        self.geometry_projections
-            .iter()
-            .find(|proj| proj.entity == entity || proj.points.contains(&entity))
-    }
-
-    /// Return whether a given entity or owned point belongs to a projected reference.
-    pub fn is_projected_entity(&self, entity: SketchEntityId) -> bool {
-        self.geometry_projection_for(entity).is_some()
-    }
-
     /// Whether this sketch explicitly owns any associative `CutEdge` projections.
     pub fn has_cut_edge_projections(&self) -> bool {
         self.geometry_projections

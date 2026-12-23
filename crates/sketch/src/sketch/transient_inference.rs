@@ -53,11 +53,6 @@ impl SketchInferenceFreeze {
         }
         Ok(())
     }
-    pub fn validate_preserved(&self, sketch: &Sketch2D) -> Result<(), SketchTransientSolveError> {
-        self.validate_points(sketch)?;
-        grounded::add_fixed_scalar_columns(sketch, &self.scalars, &mut BTreeSet::new())?;
-        Ok(())
-    }
     fn validate_structure(&self, sketch: &Sketch2D) -> Result<(), SketchTransientSolveError> {
         self.topology.validate(sketch)?;
         if !sketch.entity_ids().starts_with(&self.entities) {

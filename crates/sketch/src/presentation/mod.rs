@@ -14,7 +14,13 @@ mod spline_polygon;
 mod types;
 
 #[cfg(test)]
+mod document_stroke_tests;
+#[cfg(test)]
 mod presentation_tests;
+#[cfg(test)]
+mod spatial_stroke_tests;
+#[cfg(test)]
+mod spline_mark_tests;
 
 pub(crate) use committed::ResolvedFrame;
 

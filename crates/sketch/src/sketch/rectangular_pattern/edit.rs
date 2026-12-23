@@ -29,16 +29,6 @@ impl Sketch2D {
     ) -> Result<SketchRectangularPatternEdit, SketchCopyError> {
         self.edit_rectangular_pattern_inner(id, definition, parameters, reserve, false)
     }
-    /// Preview editing grid settings, honoring fractional fitted counts when set.
-    pub fn preview_edit_rectangular_pattern_fractional(
-        &mut self,
-        id: SketchEntityId,
-        definition: SketchRectangularPatternDefinition,
-        parameters: &ParameterCollection<u64>,
-        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
-    ) -> Result<SketchRectangularPatternEdit, SketchCopyError> {
-        self.edit_rectangular_pattern_inner(id, definition, parameters, reserve, true)
-    }
     fn edit_rectangular_pattern_inner(
         &mut self,
         id: SketchEntityId,

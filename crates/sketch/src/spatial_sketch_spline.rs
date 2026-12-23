@@ -2,7 +2,7 @@
 //! 3D spatial control-vertex spline geometry, B-spline evaluation, and validation.
 use std::collections::BTreeSet;
 
-use super::{SpatialSketch, SpatialSketchPoint};
+use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
@@ -173,40 +173,6 @@ impl SpatialSketch {
                 .any(|a| a.center == point_id || a.start == point_id || a.end == point_id)
             || self.center_points.contains(&point_id);
         !visible_elsewhere
-    }
-
-    /// Replace points and splines while preserving all other sketch entities.
-    pub fn with_splines_and_points(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-    ) -> Result<Self, String> {
-        let constraints = self.constraints.clone();
-        self.with_splines_points_and_constraints(points, splines, constraints)
-    }
-
-    /// Replace points, splines, and coincident constraints while preserving all other sketch entities.
-    pub fn with_splines_points_and_constraints(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-        constraints: Vec<super::SpatialSketchCoincident>,
-    ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            splines,
-            self.center_points,
-            self.helices,
-            constraints,
-            self.axis_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
     }
 }
 
