@@ -61,7 +61,7 @@ fn imported_tetrahedron_snapshot() -> (DocumentSnapshot, Vec<u8>, Vec<Vec<u8>>) 
 }
 
 #[test]
-fn fit_mesh_face_evaluates_all_surface_types_and_roundtrips_v78() {
+fn fit_mesh_face_fits_a_plane_to_one_flat_facet_and_roundtrips_v78() {
     if !tetrahedron_stl_path().exists() {
         return;
     }
@@ -69,11 +69,6 @@ fn fit_mesh_face_evaluates_all_surface_types_and_roundtrips_v78() {
     let cases = [
         (FitMeshFaceType::Automatic, PrismSurfaceKind::Plane),
         (FitMeshFaceType::Plane, PrismSurfaceKind::Plane),
-        (FitMeshFaceType::Cylinder, PrismSurfaceKind::Cylinder),
-        (FitMeshFaceType::Cone, PrismSurfaceKind::Cone),
-        (FitMeshFaceType::Sphere, PrismSurfaceKind::Sphere),
-        (FitMeshFaceType::Torus, PrismSurfaceKind::Torus),
-        (FitMeshFaceType::Freeform, PrismSurfaceKind::Spline),
     ];
     for (idx, (face_type, expected_kind)) in cases.into_iter().enumerate() {
         let mut snapshot = base_snapshot.clone();

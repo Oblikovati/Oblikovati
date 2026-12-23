@@ -3,10 +3,10 @@
 use super::{AddKind, kind};
 use crate::features::{
     arg_schema::solids as args, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
-    delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, imate, loft, mark,
-    mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve, rib, sculpt, shell,
-    simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset, thread, ucs, unwrap,
-    wire_ext,
+    delete_face, direct_edit, draft, emboss, extrude, fillet, finish, fit_mesh_face, hole, imate,
+    loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve, rib,
+    sculpt, shell, simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset, thread,
+    ucs, unwrap, wire_ext,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -220,6 +220,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Remove bodies, or replace them with boxes.",
         &simplify::ARGS,
         simplify::wire_add,
+    ),
+    kind(
+        fit_mesh_face::KIND_FIT_MESH_FACE,
+        "Fit a plane, cylinder, cone, or sphere to the facets of a mesh.",
+        &fit_mesh_face::ARGS,
+        fit_mesh_face::wire_add,
     ),
     kind(
         repair_body::KIND_REPAIR_BODIES,

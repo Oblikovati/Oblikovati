@@ -17,6 +17,14 @@ impl PartFixture {
                 self.keep_only_the_base_box();
                 ("repairBodies", json!({}))
             }
+            PartFeatureKind::FitMeshFace => {
+                self.keep_only_the_base_box();
+                let facet = self.top_face_hex();
+                (
+                    "fitMeshFace",
+                    json!({ "facetRefs": [facet], "tolerance": "0.1 mm" }),
+                )
+            }
             PartFeatureKind::CopyObject => {
                 self.keep_only_the_base_box();
                 ("copyObject", json!({ "bodyKeys": [self.last_body_key()] }))
@@ -46,6 +54,7 @@ impl PartFixture {
             PartFeatureKind::IMate => json!({ "offset": "2 mm" }),
             PartFeatureKind::Simplify => json!({ "envelope": "allInOne" }),
             PartFeatureKind::RepairBodies => json!({ "operation": "stitch" }),
+            PartFeatureKind::FitMeshFace => json!({ "tolerance": "0.2 mm" }),
             PartFeatureKind::CopyObject => json!({ "output": "composite" }),
             PartFeatureKind::DerivedPart => json!({ "scale": 2.0 }),
             PartFeatureKind::FreeformCylinder

@@ -22,6 +22,7 @@ mod feature_args;
 mod field;
 mod fillet;
 mod finish;
+mod fit_mesh_face;
 mod hole;
 mod imate;
 mod kind;
@@ -115,6 +116,8 @@ mod dressup_args_tests;
 mod edit_tests;
 #[cfg(test)]
 mod finish_mark_tests;
+#[cfg(test)]
+mod fit_mesh_face_tests;
 #[cfg(test)]
 mod imate_simplify_repair_tests;
 #[cfg(test)]

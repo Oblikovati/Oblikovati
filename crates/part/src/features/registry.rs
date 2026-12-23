@@ -9,9 +9,10 @@ use crate::{
     },
     features::{
         PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
-        delete_body, delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, imate,
-        loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve,
-        rib, sculpt, shell, simplify, sketch_driven_pattern, slot, source_files,
+        delete_body, delete_face, direct_edit, draft, emboss, extrude, fillet, finish,
+        fit_mesh_face, hole, imate, loft, mark, mirror, move_body, rectangular_pattern,
+        repair_body, replace_face, revolve, rib, sculpt, shell, simplify, sketch_driven_pattern,
+        slot, source_files,
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
@@ -74,6 +75,7 @@ const fn dressup_and_pattern_kind(def: &PartFeatureDefinition) -> Option<PartFea
         D::IMate(_) => Some(PartFeatureKind::IMate),
         D::Simplify(_) => Some(PartFeatureKind::Simplify),
         D::RepairBodies(_) => Some(PartFeatureKind::RepairBodies),
+        D::FitMeshFace(_) => Some(PartFeatureKind::FitMeshFace),
         D::CopyObject(_) => Some(PartFeatureKind::CopyObject),
         D::DerivedPart(_) => Some(PartFeatureKind::DerivedPart),
         _ => None,
@@ -296,6 +298,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::IMate, &imate::SPEC),
     (PartFeatureKind::Simplify, &simplify::SPEC),
     (PartFeatureKind::RepairBodies, &repair_body::SPEC),
+    (PartFeatureKind::FitMeshFace, &fit_mesh_face::SPEC),
     (PartFeatureKind::CopyObject, &copy_object::SPEC),
     (
         PartFeatureKind::DerivedPart,

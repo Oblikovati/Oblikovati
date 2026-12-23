@@ -133,7 +133,6 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
         PartFeatureDefinition::SurfaceTrim(_) => Some(PartFeatureKind::Trim),
         PartFeatureDefinition::ExtendSurface(_) => Some(PartFeatureKind::Extend),
         PartFeatureDefinition::Stitch(_) => Some(PartFeatureKind::Stitch),
-        PartFeatureDefinition::FitMeshFace(_) => Some(PartFeatureKind::FitSurface),
         PartFeatureDefinition::NonParametricBase(_) => Some(PartFeatureKind::ConvertToBaseFeature),
         PartFeatureDefinition::Freeform(ff) => freeform_kind_from_def(ff),
         // A boundary patch and a fill surface make the same operation.
