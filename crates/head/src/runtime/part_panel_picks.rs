@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Clicks in the viewport that select items for a Part panel (#4308).
+//! Clicks in the viewport that select items for a Part panel or an Assembly panel (#4308).
 //!
-//! The active tool owns the selected items. A click finds the item that the window shows at the
+//! The active tool owns the selected items. An Assembly panel without a tool keeps them itself. A click finds the item that the window shows at the
 //! cursor, and a click that finds nothing changes nothing.
 
 use super::{
@@ -10,6 +10,7 @@ use super::{
     viewport_pick::ViewLine,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_workspace::DocumentFiles;
 
 /// A click at most this far from an edge, a curve, or a point selects it.
@@ -37,25 +38,27 @@ impl SelectorField {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Give a click to the active selector of the Part panel; false when the click is not for it.
-    pub(super) fn try_route_part_viewport_click(&mut self, position: [i32; 2]) -> bool {
+    /// Give a click to the active selector of the open panel; false when the click is not for it.
+    pub(super) fn try_route_panel_click(&mut self, position: [i32; 2]) -> bool {
         let over_ui = self.frame.popup_open
             || point_hits_any_widget(&self.frame.accessible_widgets, position);
-        let Some(kind) = self.part_panel.active_panel().filter(|_| !over_ui) else {
+        if over_ui || !(self.part_panel.is_active() || self.assembly_panel_takes_items()) {
             return false;
-        };
-        if self.workspace.repl().active_tool().is_none() {
+        }
+        if let Some(kind) = self.part_panel.active_panel().filter(|_| !self.has_tool()) {
             self.status_message = sliceless_commit_refusal(kind);
             return true;
         }
         let Some(field) = self.selector_for_click() else {
-            self.status_message = format!("{} has no selection field", kind.title());
+            let spec = self.shell.property_panel().active_spec();
+            let title = spec.map_or("The panel", |spec| spec.title.as_str());
+            self.status_message = format!("{title} has no selection field");
             return true;
         };
         self.status_message = match self.item_at(field.kind, position) {
             Ok(Some(item)) => self.toggle_item(&field, item),
             Ok(None) => {
-                let wanted = kind_name(field.kind);
+                let wanted = self.wanted_item(field.kind);
                 format!(
                     "{}: no {wanted} at this point. Select a {wanted}.",
                     field.label
@@ -64,6 +67,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Err(reason) => reason,
         };
         true
+    }
+
+    fn has_tool(&self) -> bool {
+        self.workspace.repl().active_tool().is_some()
+    }
+
+    fn assembly_panel_takes_items(&self) -> bool {
+        let is_open = self.assembly_viewport.active_panel().is_some() || self.has_tool();
+        is_open && self.is_active_kind(DocumentKind::Assembly)
+    }
+
+    /// True when a click on an item puts it into the open panel.
+    pub(super) fn panel_takes_items(&self) -> bool {
+        (self.part_panel.is_active() && self.has_tool()) || self.assembly_panel_takes_items()
     }
 
     /// The selector that the user activated, or the first one that needs an item, or the first
@@ -105,7 +122,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .filter(|item| self.fill_first_field(item))
             .count();
         if used > 0 {
-            let prompt = self.active_part_prompt().unwrap_or_default();
+            let prompt = self.active_part_prompt();
+            let prompt = prompt.or_else(|| self.active_assembly_prompt());
+            let prompt = prompt.unwrap_or_default();
             self.status_message = format!("Selected items in the panel: {used}. {prompt}");
         }
     }
@@ -162,22 +181,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         };
         let count = items.len();
-        let edited = self
-            .workspace
-            .edit_active_tool_field(&field.id, PanelValue::Selection(items));
-        if !edited.error.is_empty() {
-            return edited.error;
+        if let Err(reason) = self.store_items(&field.id, items) {
+            return reason;
         }
-        self.show_tool_panel();
         self.activate_next_selector(&field.id);
-        let wanted = kind_name(field.kind);
+        let wanted = self.wanted_item(field.kind);
         format!("{}: {wanted} {verb}, {count} in the selection", field.label)
     }
 
+    fn store_items(&mut self, field: &str, items: Vec<String>) -> Result<(), String> {
+        let value = PanelValue::Selection(items.clone());
+        if !self.has_tool() {
+            self.assembly_viewport.set_items(field, items);
+            let shown = self.shell.property_panel_mut().edit_field(field, value);
+            let expected = || format!("field {field:?}: expected a field of the open panel");
+            return shown.map(|_| ()).ok_or_else(expected);
+        }
+        let edited = self.workspace.edit_active_tool_field(field, value);
+        if !edited.error.is_empty() {
+            return Err(edited.error);
+        }
+        self.show_tool_panel();
+        Ok(())
+    }
+
+    fn wanted_item(&self, kind: SelectorKind) -> &'static str {
+        let is_component =
+            kind == SelectorKind::Body && self.is_active_kind(DocumentKind::Assembly);
+        if is_component {
+            "component"
+        } else {
+            kind_name(kind)
+        }
+    }
+
     fn selected_items(&self, field: &str) -> Vec<String> {
-        let tool = self.workspace.repl().active_tool();
-        let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
-        match values.get(field) {
+        let Some(tool) = self.workspace.repl().active_tool() else {
+            return self.assembly_viewport.items(field).to_vec();
+        };
+        match tool.commit_values().get(field) {
             Some(PanelValue::Selection(items)) => items.clone(),
             _ => Vec::new(),
         }

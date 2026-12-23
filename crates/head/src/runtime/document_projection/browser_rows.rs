@@ -114,6 +114,18 @@ pub(super) fn occurrences(
     level(key, &Vec::new(), placed.unwrap_or_default())
 }
 
+/// Each component of the assembly as a selected item, with the path of its row.
+pub(super) fn component_items(
+    key: &ProjectionKey,
+    placed: Option<&OccurrencesResult>,
+) -> Vec<(String, GuiOccurrencePath)> {
+    let placed = placed.and_then(|result| result.occurrences.as_deref());
+    let rows = placed.unwrap_or_default().iter().enumerate();
+    let step = |ordinal| vec![(key.document.raw(), key.generation, ordinal)];
+    rows.map(|(ordinal, row)| (format!("occurrence/{}", row.id), step(ordinal)))
+        .collect()
+}
+
 /// The API does not tell the document of a nested component. Thus each step of the path names
 /// the open assembly, and the ordinals make the path unique.
 fn level(

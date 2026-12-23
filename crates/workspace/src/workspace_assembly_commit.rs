@@ -318,6 +318,7 @@ fn parse_id_field(
         .trim()
         .trim_start_matches("doc:")
         .trim_start_matches("occ:")
+        .trim_start_matches("occurrence/")
         .trim_start_matches("value:");
     let parsed = trimmed.parse::<u64>().ok().filter(|&v| v > 0);
     parsed.ok_or_else(|| {

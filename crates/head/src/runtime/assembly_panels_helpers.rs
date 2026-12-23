@@ -23,14 +23,51 @@ pub(super) fn identity_matrix() -> Matrix {
     }
 }
 
-/// Positive picked occurrence ids, or `None` so the host applies its own selection.
-pub(super) fn picked_occurrence_ids(picks: &[(u64, String)]) -> Option<Vec<u64>> {
-    let ids: Vec<u64> = picks
-        .iter()
-        .map(|(id, _)| *id)
-        .filter(|&id| id > 0)
-        .collect();
-    (!ids.is_empty()).then_some(ids)
+/// The matrix after a turn by `angle` (radians) about the Z direction of the assembly. The turn
+/// goes through the origin of the component, thus the component stays at its position.
+pub(super) fn turned_about_z(present: &Matrix, angle: f64) -> Matrix {
+    let (sin, cos) = angle.sin_cos();
+    let mut turned = *present;
+    for column in 0..3 {
+        let (x, y) = (present.cells[column], present.cells[4 + column]);
+        turned.cells[column] = cos * x - sin * y;
+        turned.cells[4 + column] = sin * x + cos * y;
+    }
+    turned
+}
+
+/// The number of a selected component, such as 2 for `occurrence/2`.
+pub(super) fn component_number(item: &str) -> Result<u64, String> {
+    let number = item.strip_prefix("occurrence/");
+    number
+        .and_then(|number| number.parse().ok())
+        .ok_or_else(|| format!("selected component {item:?}: expected \"occurrence/<number>\""))
+}
+
+/// The wire reference of a selected face, edge, or origin plane.
+pub(super) fn geometry_ref(item: &str) -> Result<ConstraintGeomRef, String> {
+    if let Some(plane) = item.strip_prefix("origin/plane/") {
+        let entity = format!("{} Plane", plane.to_uppercase());
+        return Ok(ConstraintGeomRef {
+            occurrence: 0,
+            entity,
+        });
+    }
+    let refusal = || {
+        format!(
+            "selected geometry {item:?}: expected a face or an edge of a component that is \
+             directly in this assembly, because the API has no path into a subassembly"
+        )
+    };
+    let place = item.strip_prefix("occurrence/").ok_or_else(refusal)?;
+    let (occurrence, geometry) = place.split_once('/').ok_or_else(refusal)?;
+    let (_, key) = geometry.split_once(':').ok_or_else(refusal)?;
+    let occurrence = occurrence.parse().map_err(|_| refusal())?;
+    let entity = key.to_owned();
+    if geometry.contains('/') {
+        return Err(refusal());
+    }
+    Ok(ConstraintGeomRef { occurrence, entity })
 }
 
 /// Shrinkwrap `style` choice to the wire envelope style.
@@ -98,36 +135,6 @@ pub(super) fn build_pattern_args(
         direction2: [0.0, 1.0, 0.0],
         ..CreatePatternArgs::default()
     }
-}
-
-pub(super) fn two_geom_refs(
-    picks: &[(u64, String)],
-    ctx: &str,
-) -> Result<(ConstraintGeomRef, ConstraintGeomRef), String> {
-    let Some((occ_a, ent_a)) = picks.first() else {
-        return Err(format!("{ctx}: expected 2 geometry picks, got 0"));
-    };
-    let Some((occ_b, ent_b)) = picks.get(1) else {
-        return Err(format!("{ctx}: expected 2 geometry picks, got 1"));
-    };
-    Ok((
-        ConstraintGeomRef {
-            occurrence: *occ_a,
-            entity: ent_a.clone(),
-        },
-        ConstraintGeomRef {
-            occurrence: *occ_b,
-            entity: ent_b.clone(),
-        },
-    ))
-}
-
-pub(super) fn first_pick_occurrence(picks: &[(u64, String)], ctx: &str) -> Result<u64, String> {
-    picks
-        .first()
-        .map(|(id, _)| *id)
-        .filter(|&id| id > 0)
-        .ok_or_else(|| format!("{ctx}: expected picked occurrence id > 0, got {picks:?}"))
 }
 
 fn find_control<'a>(spec: &'a PropertyPanelSpec, target: &str) -> Option<&'a PanelControlSpec> {

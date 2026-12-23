@@ -101,22 +101,15 @@ fn verify_constraint_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) 
 }
 
 fn pick_two_constraint_faces(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    assert_eq!(
-        rt.handle_assembly_occurrence_pick(1, "face:0"),
-        AssemblyViewportAction::PickGeometry {
-            kind: AssemblyPanelKind::Constraint,
-            occurrence_id: 1,
-            entity: "face:0".into(),
-        }
-    );
-    assert_eq!(
-        rt.handle_assembly_occurrence_pick(2, "face:1"),
-        AssemblyViewportAction::PickGeometry {
-            kind: AssemblyPanelKind::Constraint,
-            occurrence_id: 2,
-            entity: "face:1".into(),
-        }
-    );
+    give(rt, "first_ref", "occurrence/1/face:0a");
+    give(rt, "second_ref", "occurrence/2/face:0b");
+}
+
+/// Put an item into a selection field as a click does.
+fn give(rt: &mut DesktopRuntime<MemoryDocumentFiles>, field: &str, item: &str) {
+    let items = vec![item.to_owned()];
+    rt.assembly_viewport.set_items(field, items.clone());
+    edit_panel_field(rt, field, PanelValue::Selection(items));
 }
 
 fn verify_all_assembly_panel_specs_and_cancel(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
@@ -201,8 +194,8 @@ fn commit_joint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
         "Ball",
     ] {
         open_default_asm_panel(rt, AssemblyPanelKind::Joint);
-        let _ = rt.handle_assembly_occurrence_pick(1, "face:0");
-        let _ = rt.handle_assembly_occurrence_pick(2, "face:1");
+        give(rt, "origin_one", "occurrence/1/face:0a");
+        give(rt, "origin_two", "occurrence/2/face:0b");
         edit_panel_field(rt, "type", PanelValue::Choice(jtype.into()));
         assert!(
             rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Joint)
@@ -215,7 +208,7 @@ fn commit_joint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 fn commit_pattern_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     for mode in ["Rectangular", "Circular"] {
         open_default_asm_panel(rt, AssemblyPanelKind::Pattern);
-        let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
+        give(rt, "components", "occurrence/1");
         edit_panel_field(rt, "mode", PanelValue::Choice(mode.into()));
         assert!(
             rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Pattern)
@@ -243,7 +236,10 @@ fn commit_body_pick_panels(
     for &kind in BODY_PICK_PANELS {
         let _ = rt.workspace_mut().set_active_document(asm_doc_id);
         open_default_asm_panel(rt, kind);
-        let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
+        for field in ["components", "occurrence"] {
+            give(rt, field, "occurrence/1");
+        }
+        give(rt, "mirror_plane", "origin/plane/yz");
         rt.commit_assembly_panel_via_wire(kind)
             .unwrap_or_else(|e| panic!("{kind:?} wire commit failed: {e}"));
         let _ = rt.cancel_assembly_panel();
@@ -257,7 +253,7 @@ fn commit_replace_panel(
 ) {
     let _ = rt.workspace_mut().set_active_document(asm_doc_id);
     open_default_asm_panel(rt, AssemblyPanelKind::Replace);
-    let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
+    give(rt, "occurrence", "occurrence/1");
     edit_panel_field(rt, "replacement", PanelValue::Text(part_doc_id.to_string()));
     assert!(
         rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Replace)
@@ -454,7 +450,8 @@ fn start_command_assembly_replace_picks_occurrence_and_commits_ok() {
     let _guard = lock_gui_runtime();
     let (mut rt, part_id, _) = setup_assembly_panel_runtime();
     rt.start_command("Assembly.Replace").unwrap();
-    let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
+    let one = PanelValue::Selection(vec!["occurrence/1".into()]);
+    set_panel_field(&mut rt, "occurrence", one);
     set_panel_field(
         &mut rt,
         "replacement_path",

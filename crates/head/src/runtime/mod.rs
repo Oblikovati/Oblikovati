@@ -209,7 +209,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drop(self.drawing_canvas.cancel());
         }
         if self.assembly_viewport.active_panel().is_some() {
-            drop(self.assembly_viewport.cancel());
+            self.assembly_viewport.cancel();
         }
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();

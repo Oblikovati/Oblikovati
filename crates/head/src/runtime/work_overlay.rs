@@ -83,16 +83,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn outlined_items(&self) -> Vec<String> {
-        match self.part_panel.is_active() {
+        match self.part_panel.is_active() || self.panel_takes_items() {
             true => self.tool_selection(),
             false => self.selected_model_items().to_vec(),
         }
     }
 
-    /// The items in all selection fields of the open part panel.
+    /// The items in all selection fields of the open panel.
     fn tool_selection(&self) -> Vec<String> {
-        let tool = self.workspace.repl().active_tool();
-        let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
+        let Some(tool) = self.workspace.repl().active_tool() else {
+            return self.assembly_viewport.all_items().cloned().collect();
+        };
+        let values = tool.commit_values();
         let items = values.into_values().filter_map(|value| match value {
             PanelValue::Selection(items) => Some(items),
             _ => None,

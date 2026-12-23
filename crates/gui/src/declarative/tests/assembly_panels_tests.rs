@@ -27,52 +27,27 @@ fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
 }
 
 #[test]
-fn assembly_viewport_interaction_handles_picks_commit_apply_and_cancel() {
+fn the_fields_of_a_panel_keep_their_items_until_commit_or_cancel() {
     let mut vp = AssemblyViewportInteraction::default();
-    assert_eq!(
-        vp.handle_occurrence_pick(1, "face:0"),
-        AssemblyViewportAction::SelectOccurrence { occurrence_id: 1 }
-    );
-    assert_eq!(vp.selected_occurrence(), Some(1));
     assert_eq!(vp.commit(false), None);
-
-    vp.activate(AssemblyPanelKind::Constraint);
-    assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Constraint));
-    assert_eq!(
-        vp.active_prompt(),
-        Some("Select two component geometries to constrain")
-    );
-    assert_eq!(
-        vp.handle_occurrence_pick(1, "face:0"),
-        AssemblyViewportAction::PickGeometry {
-            kind: AssemblyPanelKind::Constraint,
-            occurrence_id: 1,
-            entity: "face:0".into(),
-        }
-    );
-    assert_eq!(
-        vp.handle_occurrence_pick(2, "face:1"),
-        AssemblyViewportAction::PickGeometry {
-            kind: AssemblyPanelKind::Constraint,
-            occurrence_id: 2,
-            entity: "face:1".into(),
-        }
-    );
-    assert_eq!(vp.picks().len(), 2);
+    let kind = AssemblyPanelKind::Constraint;
+    vp.activate(kind);
+    let prompt = "Select two component geometries to constrain";
+    assert_eq!(vp.active_prompt(), Some(prompt));
+    vp.set_items("first_ref", vec!["occurrence/1/face:0a".into()]);
+    vp.set_items("second_ref", vec!["occurrence/2/face:0b".into()]);
+    assert_eq!(vp.items("first_ref"), ["occurrence/1/face:0a"]);
+    assert_eq!(vp.all_items().count(), 2);
 
     assert_eq!(
         vp.commit(true),
-        Some(AssemblyViewportAction::Commit {
-            kind: AssemblyPanelKind::Constraint,
-            picks: vec![(1, "face:0".into()), (2, "face:1".into())],
-        })
+        Some(AssemblyViewportAction::Commit { kind })
     );
-    assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Constraint));
-    assert!(vp.picks().is_empty());
+    assert_eq!(vp.active_panel(), Some(kind));
+    assert!(vp.items("first_ref").is_empty());
 
     assert_eq!(vp.cancel(), AssemblyViewportAction::Cancel);
-    assert_eq!(vp.active_panel(), None);
-    assert_eq!(vp.active_prompt(), None);
+    assert_eq!((vp.active_panel(), vp.active_prompt()), (None, None));
 }
 
 fn constraint_offset(spec: &oblikovati_command_core::PropertyPanelSpec) -> (Dimension, String) {

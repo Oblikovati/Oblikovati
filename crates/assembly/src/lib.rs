@@ -17,6 +17,9 @@ mod document;
 mod document_ops;
 mod eval;
 mod express;
+mod occurrence_frame;
+#[cfg(test)]
+mod placement_tests;
 mod slices;
 #[cfg(test)]
 mod slices_tests;

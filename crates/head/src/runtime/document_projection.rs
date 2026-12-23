@@ -12,12 +12,12 @@ use oblikovati_api::{
         ListSketchesResult, METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST,
         METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
         METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_PARAMETERS_LIST, METHOD_SKETCH_LIST,
-        METHOD_TRANSACTION_HISTORY, ParameterInfo, PropertyInfo, SketchSettingsResult,
-        TransactionHistory,
+        METHOD_TRANSACTION_HISTORY, OccurrencesResult, ParameterInfo, PropertyInfo,
+        SketchSettingsResult, TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
-use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser};
+use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
 use serde::de::DeserializeOwned;
 
@@ -31,6 +31,8 @@ pub(super) struct DocumentProjection {
     properties: Vec<PropertyInfo>,
     sketch_settings: Option<SketchSettings>,
     history: Option<TransactionHistory>,
+    /// Each component as a selected item, with its row in the browser.
+    components: Vec<(String, GuiOccurrencePath)>,
 }
 
 /// The projection is read again when one of these values changes.
@@ -43,6 +45,10 @@ struct ProjectionKey {
 }
 
 impl DocumentProjection {
+    pub(super) fn components(&self) -> &[(String, GuiOccurrencePath)] {
+        &self.components
+    }
+
     pub(super) fn browser_features(&self) -> &[oblikovati_gui::GuiBrowserFeature] {
         let browser = self.browser.as_ref();
         browser.map_or(&[], |browser| &browser.features)
@@ -90,20 +96,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .is_active_part()
             .then(|| self.query(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, issues))
             .flatten();
+        let mut components = Vec::new();
         DocumentProjection {
             key: None,
-            browser: self.read_browser(key, issues),
+            browser: self.read_browser(key, &mut components, issues),
             units,
             parameters: parameters.and_then(|r| r.parameters).unwrap_or_default(),
             properties: properties.and_then(|r| r.properties).unwrap_or_default(),
             sketch_settings: sketch_settings.map(|reply| reply.settings),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
+            components,
         }
     }
 
     fn read_browser(
         &mut self,
         key: &ProjectionKey,
+        components: &mut Vec<(String, GuiOccurrencePath)>,
         issues: &mut Vec<String>,
     ) -> Option<GuiModelBrowser> {
         let document = self.workspace.active_document()?;
@@ -122,7 +131,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match kind {
             DocumentKind::Part => self.read_part_rows(&mut browser, issues),
             DocumentKind::Assembly => {
-                let placed = self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
+                let placed: Option<OccurrencesResult> =
+                    self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
+                *components = browser_rows::component_items(key, placed.as_ref());
                 browser.occurrences = browser_rows::occurrences(key, placed);
                 browser.features.clear();
             }
@@ -170,8 +181,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn is_active_part(&self) -> bool {
+        self.is_active_kind(DocumentKind::Part)
+    }
+
+    pub(super) fn is_active_kind(&self, kind: DocumentKind) -> bool {
         let document = self.workspace.active_document();
-        document.is_some_and(|document| document.kind() == DocumentKind::Part)
+        document.is_some_and(|document| document.kind() == kind)
     }
 }
 

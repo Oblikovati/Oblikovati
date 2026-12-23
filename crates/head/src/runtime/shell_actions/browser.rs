@@ -57,8 +57,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(())
             }
             GuiBrowserChoice::Occurrence(path) => {
-                self.select_component(path);
-                Ok(())
+                let item = format!("occurrence/{}", self.occurrence_id(path)?);
+                self.click_row(document, item, ClickMode::Replace)
             }
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();

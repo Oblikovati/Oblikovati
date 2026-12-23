@@ -12,6 +12,7 @@ mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
 mod coil_4359_4360;
 mod combine_and_thin_feature;
+mod component_picks;
 mod cross_document_propagation;
 mod cube_journey_host;
 mod cut_split_4365;
