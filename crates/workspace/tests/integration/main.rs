@@ -20,6 +20,7 @@ mod combine_kept_tool_keys;
 mod component_picks;
 mod cross_document_propagation;
 mod cube_journey_host;
+mod curvature_combs;
 mod cut_split_4365;
 mod dense_mesh_import_host;
 mod derived_part_host;

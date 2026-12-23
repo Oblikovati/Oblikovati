@@ -33,11 +33,12 @@ impl EvaluatedPart {
     ) -> Arc<dyn SketchOverlaySampler> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
-        snapshot
-            .sketches
-            .overlay_sampler(&snapshot.parameters, file_name, |sketch| {
-                self.sketch_frame(&snapshot, &datums, sketch.id())
-            })
+        snapshot.sketches.overlay_sampler(
+            &snapshot.parameters,
+            file_name,
+            part.curvature_combs(),
+            |sketch| self.sketch_frame(&snapshot, &datums, sketch.id()),
+        )
     }
 
     /// The dimension labels, relation marks, and freedom marks of the visible sketches of `part`.

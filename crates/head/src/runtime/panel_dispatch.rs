@@ -50,6 +50,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.toggle_surface_shading(mode)?;
             return Ok(true);
         }
+        if command_id == super::surface_shading::CURVATURE_COMB {
+            self.toggle_curvature_combs()?;
+            return Ok(true);
+        }
         Ok(false)
     }
 
