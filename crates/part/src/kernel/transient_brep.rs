@@ -43,6 +43,7 @@ mod stitch_split;
 #[cfg(test)]
 mod stitch_split_tests;
 mod surfacing;
+mod wire_chains;
 
 pub(crate) use definition::build_model_definition_shape;
 pub(crate) use definition_surfaces::canonical_frame;

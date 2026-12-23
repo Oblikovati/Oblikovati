@@ -65,6 +65,7 @@ mod repair_bodies;
 mod revolve_mirrored_circle_4353;
 mod revolve_stepped_cut_4355;
 mod rib;
+mod section_loops;
 mod sketch3d_curve_on_face_sweep;
 mod sketch3d_downstream_features;
 mod sketch3d_loft_extrude;
