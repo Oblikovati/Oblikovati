@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #![allow(unused_crate_dependencies)]
-//! Integration tests covering all 57 extended 2D sketch and exchange wire endpoints
+//! Integration tests covering all 54 extended 2D sketch and exchange wire endpoints
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
@@ -13,13 +13,13 @@ use wire_harness::{
 };
 
 #[test]
-fn extra_wire_catalog_contains_all_57_methods_with_no_duplicates() {
+fn extra_wire_catalog_contains_all_54_methods_with_no_duplicates() {
     let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
         .iter()
         .copied()
         .collect();
-    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 57);
-    assert_eq!(unique.len(), 57);
+    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 54);
+    assert_eq!(unique.len(), 54);
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     assert!(fill.entity_id > 0);
 
-    // Format, inference, reference key, coordinate frame, pattern, offset, profiles
+    // Format, inference, reference key, pattern, offset, profiles
     let _: InferenceOptionsView =
         h.call(METHOD_SKETCH_GET_INFERENCE_OPTIONS, &serde_json::json!({}));
     let _: SketchFormatModesView = h.call(METHOD_SKETCH_GET_FORMAT_MODES, &serde_json::json!({}));
@@ -171,15 +171,6 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     assert!(resolved.found);
     assert_eq!(resolved.sketch_index, sk);
-
-    let frame: SketchCoordinateFrameView = h.call(
-        METHOD_SKETCH_SET_COORDINATE_FRAME,
-        &SketchCoordinateFrameEdit {
-            sketch_index: sk,
-            ..SketchCoordinateFrameEdit::default()
-        },
-    );
-    assert_eq!(frame.generation, 1);
 
     let line_id = h
         .sketches

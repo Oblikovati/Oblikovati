@@ -63,6 +63,9 @@ pub(crate) fn dispatch_extended(
     if let Some(reply) = wire_analysis_surface::try_dispatch(doc, eval, method, json) {
         return reply;
     }
+    if let Some(reply) = crate::features::wire_sketch_frame::try_dispatch(doc, eval, method, json) {
+        return reply;
+    }
     match method {
         METHOD_BODY_LIST => handle_body_list(doc, eval),
         METHOD_DOCUMENTS_IMPORT => {

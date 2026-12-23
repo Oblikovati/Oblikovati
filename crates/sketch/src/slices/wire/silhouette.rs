@@ -2,8 +2,7 @@
 //! Real 3D B-Rep facet horizon/boundary silhouette projection onto 2D sketch planes (#4306).
 
 use super::{
-    SketchWireContext, alloc_entity, base_plane_for_sketch, decode_args, encode_reply,
-    resolve_sketch_id,
+    SketchWireContext, alloc_entity, current_plane, decode_args, encode_reply, resolve_sketch_id,
 };
 use crate::{
     document_sketch::DocumentSketchId,
@@ -32,7 +31,8 @@ pub(super) fn project_silhouette(
     let args: ProjectSilhouetteArgs = decode_args(METHOD_SKETCH_PROJECT_SILHOUETTE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     validate_silhouette_args(&args)?;
-    let plane = base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
+    let sketch = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
+    let plane = current_plane(ctx, sketch)?;
     let segments = collect_host_silhouette_segments(ctx, plane, &args)?;
     let created = insert_silhouette_segments(ctx, sk_id, &segments)?;
     // A face whose outline yields no silhouette run is reported unhealthy, not as success.
