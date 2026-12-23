@@ -30,7 +30,6 @@ pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
             | K::Offset
             | K::Move
             | K::Copy
-            | K::Rotate
             | K::Mirror
             | K::RectangularPattern
             | K::CircularPattern
@@ -71,11 +70,6 @@ pub(super) fn tool_request(
                 "copy"
             };
             transform(json!({"op": op, "entities": ids, "vector": vector}))
-        }
-        K::Rotate => {
-            let angle = format!("{} rad", recipe.value("primary", sheet)?);
-            let center = point(recipe, points, 0)?;
-            transform(json!({"op": "rotate", "entities": ids, "center": center, "angle": angle}))
         }
         K::Mirror => mirror(recipe, &ids),
         _ => pattern_or_block(recipe, points, &ids, sheet),

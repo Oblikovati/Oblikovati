@@ -13,7 +13,7 @@ use oblikovati_api::{
     },
     wire::{
         CommitSketchMoveArgs, METHOD_SKETCH_COMMIT_MOVE, METHOD_SKETCH_PLAN_MOVE,
-        PlanSketchMoveArgs, PlanSketchMoveResult,
+        METHOD_SKETCH_TRANSFORM, PlanSketchMoveArgs, PlanSketchMoveResult, TransformSketchArgs,
     },
 };
 use oblikovati_foundation::ApplicationPrompt;
@@ -109,7 +109,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
         self.frame.sketch_move_base = Some(point_cm);
-        if self.picked_entities_have_constraints() {
+        // A copy leaves the picked geometry and its constraints as they are.
+        if !self.moves_a_copy() && self.picked_entities_have_constraints() {
             self.request_sketch_move_constraint_removal();
         } else if let Some(status) = self.frame.sketch_move.as_mut() {
             status.stage = GuiSketchMoveStage::Target;
@@ -212,6 +213,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         approve_geom: bool,
     ) -> Result<(), String> {
         let entities = self.resolve_move_entities()?;
+        if self.moves_a_copy() {
+            return self.commit_sketch_move_copy(sk, entities, delta_cm);
+        }
         let (dim_policy, geom_policy) = self.move_wire_policies();
         let plan_args = PlanSketchMoveArgs {
             sketch_index: sk,
@@ -228,6 +232,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             approve_geometric: approve_geom,
         };
         let _ = self.call_move_method(METHOD_SKETCH_COMMIT_MOVE, &commit_args)?;
+        self.frame.scene_dirty = true;
+        Ok(())
+    }
+
+    fn moves_a_copy(&self) -> bool {
+        self.frame.sketch_move.is_some_and(|status| status.copy)
+    }
+
+    fn commit_sketch_move_copy(
+        &mut self,
+        sketch_index: i64,
+        entities: Vec<u64>,
+        delta_cm: [f64; 2],
+    ) -> Result<(), String> {
+        let request = TransformSketchArgs {
+            sketch_index,
+            op: "copy".into(),
+            entities: Some(entities),
+            vector: Some(delta_cm.to_vec()),
+            ..Default::default()
+        };
+        self.call_move_method(METHOD_SKETCH_TRANSFORM, &request)?;
         self.frame.scene_dirty = true;
         Ok(())
     }

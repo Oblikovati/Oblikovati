@@ -49,7 +49,7 @@ impl SketchModification<'_> {
             K::Split => self.split(),
             K::Fillet => self.fillet(),
             K::Chamfer => self.chamfer(),
-            K::Stretch | K::Scale => self.transform(),
+            K::Stretch | K::Scale | K::Rotate => self.transform(),
             K::Spline | K::SplineControlVertex => self.spline(),
             K::TangentArc => self.tangent_arc(),
             K::TangentCircle => self.tangent_circle(),
@@ -242,20 +242,39 @@ impl SketchModification<'_> {
     }
 
     fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
-        let entities = self.ids();
-        let base = self.point(0)?;
-        let transform = if self.recipe.kind == SketchToolKind::Scale {
-            let factor = self.recipe.value("primary", self.sheet)?;
-            SketchSelectionTransform::Scale { base, factor }
-        } else {
-            let target = self.point(1)?;
-            SketchSelectionTransform::Move([target[0] - base[0], target[1] - base[1]])
-        };
         self.entity(0)?;
-        self.sketch
+        let transform = self.selection_transform()?;
+        let mut candidate = self.sketch.clone();
+        let mut entities = self.ids();
+        if self.recipe.copy {
+            let ids = &mut *self.ids;
+            let copied = candidate.copy_entities(&entities, [0.0; 2], &mut || entity_id(ids));
+            let copied = copied.map_err(|cause| self.recipe.refused(&cause.to_string()))?;
+            entities = copied.copies;
+        }
+        candidate
             .transform_entities(&entities, transform)
-            .map(|_| entities)
-            .map_err(invalid)
+            .map_err(invalid)?;
+        *self.sketch = candidate;
+        Ok(entities)
+    }
+
+    fn selection_transform(&self) -> Result<SketchSelectionTransform, DomainError> {
+        let base = self.point(0)?;
+        Ok(match self.recipe.kind {
+            SketchToolKind::Scale => SketchSelectionTransform::Scale {
+                base,
+                factor: self.recipe.value("primary", self.sheet)?,
+            },
+            SketchToolKind::Rotate => SketchSelectionTransform::Rotate {
+                center: base,
+                radians: self.recipe.value("primary", self.sheet)?,
+            },
+            _ => {
+                let target = self.point(1)?;
+                SketchSelectionTransform::Move([target[0] - base[0], target[1] - base[1]])
+            }
+        })
     }
 
     fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {

@@ -8,7 +8,7 @@
 use super::{
     SketchToolKind,
     tool_fields::fields_for,
-    tool_recipe::{SketchToolRecipe, TYPED_LENGTH},
+    tool_recipe::{SketchToolRecipe, TANGENT_ARC, TYPED_LENGTH},
 };
 use crate::sketch::{PlacedShape, SketchEntityId, SketchPlacementBinding, SketchPlacementRecipe};
 use oblikovati_api::{types::*, wire::AddDimensionArgs};
@@ -57,7 +57,10 @@ fn typed<'a>(recipe: &'a SketchToolRecipe, id: &str) -> Option<&'a str> {
 }
 
 fn line_lengths(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensionArgs> {
-    let corners = placed.points.len();
+    // The centers of the tangent arcs come after the corners of the chain.
+    let arcs = recipe.points.iter();
+    let arcs = arcs.filter(|end| end.starts_with(TANGENT_ARC)).count();
+    let corners = placed.points.len() - arcs;
     let mut lengths = BTreeMap::new();
     for (end, raw) in recipe.points.iter().enumerate().skip(1) {
         if let Some((_, length)) = raw.split_once(TYPED_LENGTH) {

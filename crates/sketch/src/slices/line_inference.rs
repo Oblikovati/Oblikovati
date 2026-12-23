@@ -154,6 +154,10 @@ impl KnownLines {
     ) -> Result<Option<InferredRelation>, SketchError> {
         let end = self.points[line + 1];
         self.add_end(end)?;
+        // An arc has no direction; the curve before it and its end give its form.
+        if end.ends_arc {
+            return Ok(None);
+        }
         let ends = [self.ends[line], self.ends[line + 1]];
         let direction = self.direction(ends, inference, policy)?;
         let relation = direction

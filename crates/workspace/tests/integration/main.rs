@@ -46,6 +46,7 @@ mod sketch3d_references;
 mod sketch_annotations;
 mod sketch_associative_entity;
 mod sketch_bench;
+mod sketch_chain_and_copy;
 mod sketch_corners_host;
 mod sketch_curve_picks;
 mod sketch_entity_contract_host;

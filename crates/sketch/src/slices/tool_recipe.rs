@@ -15,6 +15,9 @@ pub(super) const TYPED_LENGTH: char = '~';
 /// Separates a picked position from the curve that it is on.
 pub(super) const ON_CURVE: char = '&';
 
+/// Marks the end of a tangent arc in a line chain; the pick after it is the end point.
+pub(super) const TANGENT_ARC: char = '^';
+
 /// Marks a mouse position, which the tool may align. A typed position stays exact.
 pub(super) const MOUSE_POSITION: char = '*';
 
@@ -23,7 +26,8 @@ pub(super) const MOUSE_POSITION: char = '*';
 /// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
 /// `"#id"` for a point of the sketch. `"*x,y"` is a mouse position, which the tool may align, and
 /// `"x,y&id"` is a position on the curve `id`. A line end can have a typed length, `"x,y~length"`: the pick
-/// then gives only the direction. An entity is `"id"`, or `"id@x,y"` with the picked position.
+/// then gives only the direction. `"^x,y"` is the end of an arc that continues the segment before
+/// it. An entity is `"id"`, or `"id@x,y"` with the picked position.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchToolRecipe {
     pub kind: SketchToolKind,
@@ -39,6 +43,12 @@ pub struct SketchToolRecipe {
     pub closed: bool,
     #[serde(default)]
     pub circumscribed: bool,
+    /// The tool works on a copy of the selection, and the selection stays.
+    #[serde(default)]
+    pub copy: bool,
+    /// The next pick of a line chain ends a tangent arc.
+    #[serde(default)]
+    pub arc: bool,
 }
 
 /// A position in the sketch, and the sketch point that the user selected there.
@@ -49,6 +59,8 @@ pub(super) struct ToolPoint {
     /// The curve that the user picked at this position.
     pub curve: Option<SketchEntityId>,
     pub freedom: Freedom,
+    /// The segment to this point is a tangent arc.
+    pub ends_arc: bool,
 }
 
 impl ToolPoint {
@@ -59,6 +71,7 @@ impl ToolPoint {
             owned: None,
             curve: None,
             freedom: Freedom::Exact,
+            ends_arc: false,
         }
     }
 }
@@ -94,6 +107,8 @@ impl SketchToolRecipe {
             construction: false,
             closed: false,
             circumscribed: false,
+            copy: false,
+            arc: false,
         }
     }
 
@@ -113,6 +128,8 @@ impl SketchToolRecipe {
             ("construction", PanelValue::Toggle(on)) => self.construction = *on,
             ("closed", PanelValue::Toggle(on)) => self.closed = *on,
             ("circumscribed", PanelValue::Toggle(on)) => self.circumscribed = *on,
+            ("copy", PanelValue::Toggle(on)) => self.copy = *on,
+            ("arc", PanelValue::Toggle(on)) => self.arc = *on,
             (_, PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
@@ -134,6 +151,8 @@ impl SketchToolRecipe {
             ("construction", self.construction),
             ("closed", self.closed),
             ("circumscribed", self.circumscribed),
+            ("copy", self.copy),
+            ("arc", self.arc),
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }
@@ -202,6 +221,12 @@ impl SketchToolRecipe {
         sketch: &Sketch2D,
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
+        if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
+            return Ok(ToolPoint {
+                ends_arc: true,
+                ..self.resolve_point(end, before, sketch, sheet)?
+            });
+        }
         if let Some((toward, length)) = raw.split_once(TYPED_LENGTH) {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
             return self.at_typed_length(picked, before, length, sheet);

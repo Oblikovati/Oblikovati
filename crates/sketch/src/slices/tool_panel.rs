@@ -67,6 +67,12 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
             recipe.circumscribed,
         ));
     }
+    if matches!(kind, SketchToolKind::Rotate | SketchToolKind::Scale) {
+        controls.push(toggle("copy", "Copy", recipe.copy));
+    }
+    if kind == SketchToolKind::Line {
+        controls.push(toggle("arc", "Next segment is a tangent arc", recipe.arc));
+    }
     if draws_curves(kind) {
         controls.push(toggle("construction", "Construction", recipe.construction));
     }
