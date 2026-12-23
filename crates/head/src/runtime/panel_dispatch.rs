@@ -57,12 +57,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_canvas_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             self.start_sketch_or_status(&plane);
+        } else if let GuiShellAction::StartSketchAt {
+            pixel,
+            origin_plane,
+            ..
+        } = action
+        {
+            self.start_sketch_at(*pixel, *origin_plane);
         } else if let Some(kind) = drawing_panel_from_shell_action(action) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
         } else {
             return false;
         }
         true
+    }
+
+    /// The face below the pointer hides an origin plane, thus the face has priority.
+    fn start_sketch_at(&mut self, pixel: [i32; 2], origin: Option<GuiOriginPlaneKind>) {
+        let face = match self.pick_surface_at(pixel) {
+            Ok(pick) => pick.map(|found| format!("face:{}", found.face_key)),
+            Err(error) => {
+                self.status_message = error;
+                return;
+            }
+        };
+        match face.or(origin.map(|kind| origin_plane_name(kind).to_owned())) {
+            Some(plane) => self.start_sketch_or_status(&plane),
+            None => {
+                self.status_message =
+                    "No face or plane at this point. Select a planar face.".into();
+            }
+        }
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -97,7 +122,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
             .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
         let _ = self.sync_display_from_workspace()?;
-        self.status_message = format!("Started sketch on {plane}");
+        let place = plane.split(':').next().unwrap_or(plane);
+        self.status_message = format!("Started sketch on {place}");
         self.face_opened_sketch();
         Ok(created.sketch_index)
     }
@@ -114,10 +140,6 @@ fn origin_plane_name(kind: GuiOriginPlaneKind) -> &'static str {
 fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     match action {
         GuiShellAction::StartSketchOn(origin) => Some(origin_plane_name(*origin).to_owned()),
-        GuiShellAction::StartSketchAt {
-            origin_plane: Some(origin),
-            ..
-        } => Some(origin_plane_name(*origin).to_owned()),
         _ => None,
     }
 }

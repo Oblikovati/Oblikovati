@@ -23,7 +23,7 @@ fn frame(rt: &mut Runtime) {
 }
 
 /// Look down on a 2 cm cube at the origin. The view is about 10 cm high.
-fn runtime_over_cube() -> Runtime {
+pub(super) fn runtime_over_cube() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     let part = json!({"type": "part", "name": "Pick"});
     call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, part);
