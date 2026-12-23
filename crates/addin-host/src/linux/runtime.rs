@@ -6,14 +6,16 @@ use std::{
     path::Path,
     sync::{
         Arc,
-        mpsc::{self, Receiver, Sender, SyncSender},
+        mpsc::{self, Receiver, Sender},
     },
     thread::{self, JoinHandle},
     time::Duration,
 };
 mod controls;
+mod peers;
 mod queries;
 mod worker;
+use peers::{PeerCaller, PeerRoutes};
 use queries::CatalogCaller;
 pub use queries::NativeCatalogCaller;
 use worker::{NativeAction, NativeReply, NativeRequest};
@@ -49,7 +51,7 @@ pub struct NativeAddInRuntime<W: DispatchWakeup> {
     owner: OwnerDispatch<RuntimeSignal<W>>,
     caller: QueuedCaller<RuntimeSignal<W>>,
     awake: Receiver<()>,
-    requests: SyncSender<NativeRequest>,
+    requests: Arc<Sender<NativeRequest>>,
     worker: Option<JoinHandle<()>>,
     pending: Option<Receiver<NativeReply>>,
     catalog: Vec<AddInInfo>,
@@ -61,9 +63,16 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
     pub fn new(capacity: usize, timeout: Duration, external: W) -> Result<Self, Error> {
         let (wakeup, awake) = runtime_signal(external);
         let (owner, queued) = owner_dispatch(capacity, timeout, wakeup.clone());
-        let binding = HostCallbackBinding::install(Arc::new(queued.clone()))?;
-        let (requests, incoming) = mpsc::sync_channel(1);
-        let worker = thread::spawn(move || worker::run(incoming, wakeup, binding));
+        let (requests, incoming) = mpsc::channel();
+        let requests = Arc::new(requests);
+        let routes = Arc::new(PeerRoutes::default());
+        let binding = HostCallbackBinding::install(Arc::new(PeerCaller {
+            queued: queued.clone(),
+            routes: Arc::clone(&routes),
+            requests: Arc::downgrade(&requests),
+            turn_limit: timeout,
+        }))?;
+        let worker = thread::spawn(move || worker::run(incoming, wakeup, binding, &routes));
         Ok(Self {
             owner,
             caller: queued,
@@ -125,14 +134,12 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
                 "native control {action:?}: expected an idle live worker"
             )));
         }
-        let (completed, reply) = mpsc::channel();
-        self.requests
-            .try_send(NativeRequest { action, completed })
-            .map_err(|error| {
-                Error(format!(
-                    "native control admission: expected a live empty worker queue: {error}"
-                ))
-            })?;
+        let (request, reply) = NativeRequest::new(action);
+        self.requests.send(request).map_err(|error| {
+            Error(format!(
+                "native control admission: expected a live worker queue: {error}"
+            ))
+        })?;
         self.pending = Some(reply);
         Ok(())
     }

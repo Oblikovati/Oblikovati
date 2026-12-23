@@ -6,6 +6,7 @@
 
 mod calls;
 mod controls;
+mod program_controls;
 mod startup;
 #[cfg(test)]
 mod tests;
@@ -15,6 +16,7 @@ pub(super) use calls::{WindowSurface, with_settled_capture};
 use self::{
     calls::{AddInCatalog, PickParts, SurfaceCaller},
     controls::{AddInControl, ClientControls, ControlAnswer},
+    program_controls::{BorrowedRuntime, Completed},
     startup::StartupQueue,
 };
 use crate::addin_discovery::{NativeAddInDirectoryReader, addin_directory, discover_addins};
@@ -55,6 +57,8 @@ pub(in crate::runtime) struct NativeAddInBridge<W: DispatchWakeup + 'static> {
     /// Events that wait for the add-in thread: the add-in ID and the JSON payload.
     events: VecDeque<(String, Vec<u8>)>,
     controls: ClientControls,
+    /// The end of a control that a program of a client had to wait for.
+    earlier: Option<Completed>,
 }
 
 impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
@@ -80,6 +84,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             pick: None,
             events: VecDeque::new(),
             controls: ClientControls::default(),
+            earlier: None,
         })
     }
 
@@ -100,8 +105,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         let parts = caller.into_parts();
         let others = self.keep_own_events(parts);
         let completed = outcome.map_err(|cause| cause.to_string())?;
-        if let Some(completed) = completed.and_then(|done| self.controls.complete(done)) {
-            self.startup.complete(&mut self.runtime, completed)?;
+        for completed in self.earlier.take().into_iter().chain(completed) {
+            self.accept(completed)?;
         }
         self.start_next_control()?;
         if let Some(problems) = self.startup.take_problems() {
@@ -165,9 +170,13 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         surface: &mut dyn WindowSurface<F>,
         request: &[u8],
     ) -> (Result<Vec<u8>, Error>, Vec<ViewportPickedEvent>) {
-        let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
+        let catalog = self.catalog();
+        let pick = self.pick.take();
+        let runtime = BorrowedRuntime::new(&mut self.runtime);
+        let caller = SurfaceCaller::new(desktop, surface, pick, catalog).with_controls(&runtime);
         let reply = caller.call(METHOD_SCRIPT_RUN, request);
         let parts = caller.into_parts();
+        self.earlier = runtime.into_earlier().or(self.earlier.take());
         (reply, self.keep_own_events(parts))
     }
 
@@ -201,6 +210,13 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             count => Err(format!(
                 "native host buffers {count}: expected zero outstanding replies after shutdown"
             )),
+        }
+    }
+
+    fn accept(&mut self, completed: Completed) -> Result<(), String> {
+        match self.controls.complete(completed) {
+            Some(completed) => self.startup.complete(&mut self.runtime, completed),
+            None => Ok(()),
         }
     }
 

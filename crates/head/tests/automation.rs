@@ -124,6 +124,16 @@ fn a_client_controls_a_native_addin() {
         "{report}"
     );
 
+    let source = format!(
+        r#"
+        local reply = oblikovati.call("addins.callAutomation", {{id = "{ADDIN}", method = "parameter"}})
+        print(reply.result ~= nil)
+        "#
+    );
+    let program = window.call("scripts.run", json!({"source": source}));
+    let program = program.unwrap();
+    assert_eq!(program["output"], "true\n", "{program}");
+
     assert_eq!(
         window.call("addins.deactivate", this()).unwrap()["ok"],
         true
@@ -147,13 +157,13 @@ fn refuse_wrong_controls(window: &mut Window) {
     let wrong = json!({"id": ADDIN, "loadBehavior": 99});
     let wrong = window.call("addins.setLoadBehavior", wrong).unwrap_err();
     assert!(wrong.contains("99"), "{wrong}");
-    let source = format!("oblikovati.call('addins.deactivate', {{id = '{ADDIN}'}})");
-    let nested = window
-        .call("scripts.run", json!({"source": source}))
-        .unwrap();
-    let nested = nested["error"].as_str().unwrap();
-    assert!(
-        nested.contains("cannot wait for an add-in control"),
-        "{nested}"
+    // A program sees the state after its own control, not the state at its start.
+    let source = format!(
+        r#"
+        oblikovati.call("addins.deactivate", {{id = "{ADDIN}"}})
+        print(oblikovati.call("addins.get", {{id = "{ADDIN}"}}).activated)
+        "#
     );
+    let program = window.call("scripts.run", json!({"source": source}));
+    assert_eq!(program.unwrap()["output"], "false\n");
 }

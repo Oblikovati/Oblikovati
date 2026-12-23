@@ -37,10 +37,13 @@ pub extern "C" fn ObkAddInNotify(_: *const u8, _: c_int) -> c_int { ffi::OBK_OK 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ObkFree(pointer: *mut u8) { REPLIES.lock().unwrap().remove(&(pointer as usize)); }
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ObkAddInAutomation(_: *const c_char, _: *const u8, _: c_int, reply: *mut *mut u8, length: *mut c_int) -> c_int {
+pub unsafe extern "C" fn ObkAddInAutomation(method: *const c_char, _: *const u8, _: c_int, reply: *mut *mut u8, length: *mut c_int) -> c_int {
     let stored = REPORT.lock().unwrap();
     let Some(report) = stored.as_ref() else { return ffi::OBK_ERR; };
     let bytes = serde_json::to_vec(&serde_json::json!({"created":report.created,"reopened":report.reopened,"radiusBits":report.radius_bits,"parameter":report.parameter})).unwrap();
+    // A Lua program cannot read the 64-bit number of the full report.
+    let short = unsafe { std::ffi::CStr::from_ptr(method) } == c"parameter";
+    let bytes = if short { serde_json::to_vec(&report.parameter).unwrap() } else { bytes };
     let mut bytes = bytes.into_boxed_slice();
     unsafe { *reply = bytes.as_mut_ptr(); *length = bytes.len() as c_int; }
     REPLIES.lock().unwrap().insert(bytes.as_mut_ptr() as usize, bytes);
