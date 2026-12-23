@@ -176,10 +176,6 @@ fn commands_enabled_covers_part_assembly_and_sketch_variants() {
             new_full_document_name: "/tmp/out.opd".into(),
         }),
         GuiShellAction::SetOrientationSelectionLock(true),
-        GuiShellAction::ClearSelectedBodyAppearance {
-            document: 1,
-            keys: vec!["solid:1".into()],
-        },
         GuiShellAction::OpenClearBodyAppearance { document: 1 },
         GuiShellAction::SetSketchLineStyle {
             document: 1,

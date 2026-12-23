@@ -15,12 +15,11 @@ pub(super) fn open_edit(
     state: &GuiCommandState,
     feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {
-    state.extrude_available
-        && state.document.is_some()
+    state.document.is_some()
         && state.authoring == GuiAuthoringContext::Part
         && !state.transaction_open
         && state
             .browser
             .as_ref()
-            .is_some_and(|browser| browser.extrusion_edits.contains_key(&feature))
+            .is_some_and(|browser| browser.features.iter().any(|row| row.id == feature))
 }

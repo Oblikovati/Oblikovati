@@ -2,18 +2,19 @@
 //! Projection of the active document into the GUI: browser tree, parameters, properties, units,
 //! and history (#4308). Every value comes from the same wire methods that add-ins read.
 
+mod asset_choices;
 mod browser_rows;
 
 use super::DesktopRuntime;
 use oblikovati_api::{
     types::SketchSettings,
     wire::{
-        BodyListResult, DocumentUnitsInfo, ListParametersResult, ListPropertiesResult,
-        ListSketchesResult, METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST,
-        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
-        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_PARAMETERS_LIST, METHOD_SKETCH_LIST,
-        METHOD_TRANSACTION_HISTORY, ParameterInfo, PropertyInfo, SketchSettingsResult,
-        TransactionHistory,
+        BodyListResult, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
+        ListParametersResult, ListPropertiesResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
+        METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
+        METHOD_PARAMETERS_LIST, METHOD_SKETCH_LIST, METHOD_TRANSACTION_HISTORY, ParameterInfo,
+        PropertyInfo, SketchSettingsResult, TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -138,6 +139,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies: Option<BodyListResult> = self.query(METHOD_BODY_LIST, issues);
         let bodies = bodies.and_then(|r| r.bodies).unwrap_or_default();
         browser_rows::sort_bodies(browser, bodies);
+        self.read_part_assets(browser, issues);
+    }
+
+    fn read_part_assets(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        let materials: Option<ListMaterialsResult> = self.query(METHOD_MATERIALS_LIST, issues);
+        let materials = materials.and_then(|r| r.materials).unwrap_or_default();
+        browser.materials = asset_choices::materials(materials);
+        let looks: Option<ListAppearancesResult> = self.query(METHOD_APPEARANCES_LIST, issues);
+        let looks = looks.and_then(|r| r.appearances).unwrap_or_default();
+        browser.appearances = asset_choices::appearances(looks);
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        if let Some(part) = part {
+            let assigned = &part.document().assets().assignments;
+            browser.part_material = assigned.part_material_id().map(str::to_owned);
+            browser.part_appearance = assigned.part_appearance_id().map(str::to_owned);
+            asset_choices::show_body_appearances(
+                browser,
+                assigned
+                    .body_appearances()
+                    .map(|(body, id)| (body.reference_key(), id)),
+            );
+        }
     }
 
     /// Read-only wire query; a failure is reported in `issues`, never hidden.
@@ -157,6 +180,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn apply_document_projection(&self, commands: &mut GuiCommandState) {
         let projection = &self.frame.projection;
         commands.browser = projection.browser.clone();
+        if let Some(browser) = commands.browser.as_mut() {
+            self.apply_body_measurement(browser);
+        }
         commands.document_units = projection.units.clone();
         commands.parameters = projection.parameters.clone();
         commands.document_properties = projection.properties.clone();

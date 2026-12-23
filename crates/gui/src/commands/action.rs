@@ -126,10 +126,6 @@ pub enum GuiShellAction {
     OpenClearBodyAppearance {
         document: u64,
     },
-    ClearSelectedBodyAppearance {
-        document: u64,
-        keys: Vec<String>,
-    },
     SetBodyAppearance {
         document: u64,
         key: String,
@@ -205,12 +201,10 @@ pub enum GuiShellAction {
     OpenMoveBody,
     OpenShellFeature,
     OpenChamfer,
-    OpenFilletEdit(oblikovati_foundation::DatumFeatureId),
-    OpenChamferEdit(oblikovati_foundation::DatumFeatureId),
+    /// Open the property panel of an existing feature.
+    OpenFeatureEdit(oblikovati_foundation::DatumFeatureId),
     /// Orient the view to the selected planar reference.
     LookAtSelection,
-    /// Reopen an existing extrusion's distance draft.
-    OpenExtrudeEdit(oblikovati_foundation::DatumFeatureId),
     DeleteSketchSelection,
     ToggleSketchFormat(GuiSketchCurveFormat),
     PlaceSketchTool(crate::GuiSketchTool),

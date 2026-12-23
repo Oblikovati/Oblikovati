@@ -57,21 +57,4 @@ mod tests {
         let open = action(&state).expect("Clear should open without preselection");
         assert!(open.enabled(&state));
     }
-    #[test]
-    fn clear_requires_the_exact_current_body_and_its_own_override() {
-        let mut state = selected_body();
-        let action = GuiShellAction::ClearSelectedBodyAppearance {
-            document: state.document.unwrap(),
-            keys: state.selected_body_keys.clone(),
-        };
-        assert!(action.enabled(&state));
-        state.selected_body_keys = vec!["another".into()];
-        assert!(!action.enabled(&state));
-        state.selected_body_keys = vec!["body-key".into()];
-        state.browser.as_mut().unwrap().bodies[0].appearance.clear();
-        assert!(!action.enabled(&state));
-        state.browser.as_mut().unwrap().bodies[0].appearance = "black".into();
-        state.transaction_open = true;
-        assert!(!action.enabled(&state));
-    }
 }

@@ -3,7 +3,7 @@
 
 use super::{
     document_projection, edited_sketch, model_selection, navigation, section_view_modals,
-    sketch_overlay, sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
+    shell_actions, sketch_overlay, sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::BrowserFeatureRow;
@@ -48,6 +48,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_approved_geom: bool,
     pub(super) pick: viewport_pick::ViewportPickState,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,
     pub(super) sketches: sketch_overlay::SketchOverlayState,

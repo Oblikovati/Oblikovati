@@ -109,21 +109,6 @@ impl GuiShellAction {
                     && state.authoring == GuiAuthoringContext::Part
                     && !state.transaction_open
             }
-            Self::ClearSelectedBodyAppearance { document, keys } => {
-                state.document == Some(*document)
-                    && state.authoring == GuiAuthoringContext::Part
-                    && !state.transaction_open
-                    && !keys.is_empty()
-                    && keys == &state.selected_body_keys
-                    && state.browser.as_ref().is_some_and(|browser| {
-                        keys.iter().any(|key| {
-                            browser
-                                .bodies
-                                .iter()
-                                .any(|body| body.key == *key && !body.appearance.is_empty())
-                        })
-                    })
-            }
             Self::SetBodyAppearance { document, .. } => {
                 state.document == Some(*document) && !state.transaction_open
             }
@@ -173,7 +158,7 @@ impl GuiShellAction {
                     && state.document.is_some()
             }
             Self::OpenExtrude => extrude_enabled::open(state),
-            Self::OpenExtrudeEdit(feature) => extrude_enabled::open_edit(state, *feature),
+            Self::OpenFeatureEdit(feature) => extrude_enabled::open_edit(state, *feature),
             Self::OpenIProperties => state.document.is_some(),
             Self::SetDocumentProperty(request) => {
                 state.document == Some(request.document) && !state.transaction_open
