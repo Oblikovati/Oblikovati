@@ -243,13 +243,14 @@ fn add_coincident(client: &Client<&WireCaller>, sketch_index: i64, a: u64, b: u6
 
 fn verify_xy_sketch_reentry_camera_and_pixels(world: &mut BddWorld) {
     let dir = tempfile::tempdir().expect("capture tempdir");
-    finish_sketch_to_base(world);
+    // Only an open sketch shows its grid and axes, thus both captures are of the open sketch.
     orient_camera(world, FRONT_VIEW_ORIENTATION);
     let before_cam = read_camera_pose(world);
-    let before_png = capture_vulkan_rgba(world, &dir.path().join("before-reentry.png"));
+    let before_png = capture_without_hover(world, &dir.path().join("before-reentry.png"));
+    finish_sketch_to_base(world);
     reenter_xy_sketch(world);
     let after_cam = read_camera_pose(world);
-    let after_png = capture_vulkan_rgba(world, &dir.path().join("after-reentry.png"));
+    let after_png = capture_without_hover(world, &dir.path().join("after-reentry.png"));
     assert_eq!(
         after_cam, before_cam,
         "XY sketch re-entry must preserve camera pose"
@@ -314,6 +315,15 @@ fn extrude_and_verify_solid_frame(world: &mut BddWorld, sketch_index: i64) {
     let solid_png = capture_vulkan_rgba(world, &dir.path().join("after-extrude.png"));
     assert!(solid_png.0 >= 640 && solid_png.1 >= 400 && !solid_png.2.is_empty());
     assert_extruded_volume(&client);
+}
+
+/// A pointer on a row of the browser highlights its sketch or plane in the view.
+fn capture_without_hover(world: &mut BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
+    world
+        .hover_widget("Home")
+        .unwrap_or_else(|e| panic!("move the pointer to the Home tab: {e}"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    capture_vulkan_rgba(world, path)
 }
 
 fn capture_vulkan_rgba(world: &BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
