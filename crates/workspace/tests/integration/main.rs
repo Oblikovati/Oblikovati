@@ -13,6 +13,7 @@ mod assembly_wave2_parity_ext;
 mod body_facets_and_keys;
 mod coil_4359_4360;
 mod combine_and_thin_feature;
+mod combine_kept_tool_keys;
 mod component_picks;
 mod cross_document_propagation;
 mod cube_journey_host;
