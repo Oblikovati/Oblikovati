@@ -23,6 +23,7 @@ mod ids;
 mod interest;
 mod metadata_value;
 mod named_view;
+mod planar_curve;
 mod property;
 mod quantity;
 mod resource;
@@ -50,6 +51,8 @@ mod document_tests;
 mod fits_tests;
 #[cfg(test)]
 mod ids_tests;
+#[cfg(test)]
+mod planar_curve_tests;
 #[cfg(test)]
 mod ui_scale_tests;
 #[cfg(test)]
@@ -98,6 +101,7 @@ pub use ids::{
 pub use interest::{DocumentInterests, InterestError};
 pub use metadata_value::{same as same_metadata_value, validate as validate_metadata_value};
 pub use named_view::{NamedViewCamera, NamedViews};
+pub use planar_curve::{PlanarArc, PlanarCurve};
 pub use property::{
     DESIGN_TRACKING, DOCUMENT_SUMMARY, DocumentProperties, DocumentProperty, DocumentPropertySet,
     PropertyError, SUMMARY_INFORMATION, USER_DEFINED,
