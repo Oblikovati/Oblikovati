@@ -17,7 +17,7 @@ use std::{
 
 /// Run fast step-binding diagnostics without opening an OS window, writing `step-bindings.json`.
 pub(crate) fn run_steps(root: &Path, runner: &dyn Runner, opts: &StepsOptions) -> BuildResult<()> {
-    let reports = allocate_fresh_report_dir(root, opts.area, opts.feature.as_deref())?;
+    let reports = allocate_fresh_report_dir(root, opts.area.as_str(), opts.feature.as_deref())?;
     let pkg = resolve_bdd_package(root);
     let test_name = diagnostic_test_name(opts.area);
     let env_owned = build_steps_env(&reports, opts);
@@ -37,7 +37,8 @@ pub(crate) fn run_steps(root: &Path, runner: &dyn Runner, opts: &StepsOptions) -
 
 /// Run focused native UI BDD scenarios under the selected compositor with fresh report allocation.
 pub(crate) fn run_native(root: &Path, runner: &dyn Runner, opts: &RunOptions) -> BuildResult<()> {
-    let force_headless = matches!(opts.compositor, Compositor::X11 | Compositor::WaylandWeston);
+    let nested = matches!(opts.compositor, Compositor::X11 | Compositor::WaylandWeston);
+    let force_headless = nested && !opts.desktop;
     let broker = display_broker::plan_single_display(root, force_headless, opts.software_vulkan)?;
     run_native_with_plan(root, runner, opts, &broker)
 }
@@ -49,9 +50,11 @@ pub(crate) fn run_native_with_plan(
     opts: &RunOptions,
     broker: &BrokerPlan,
 ) -> BuildResult<()> {
-    let reports = allocate_fresh_report_dir(root, opts.area, opts.feature.as_deref())?;
+    let folder = opts.area.map_or("selected-tests", BddArea::as_str);
+    let tag = opts.test.as_deref().or(opts.feature.as_deref());
+    let reports = allocate_fresh_report_dir(root, folder, tag)?;
     let pkg = resolve_bdd_package(root);
-    let cargo_args = cargo_test_args(pkg, native_test_name(pkg, opts.area));
+    let cargo_args = native_test_args(root, runner, pkg, opts)?;
     let env_owned = build_run_env(&reports, opts);
     println!("BDD reports directory: {}", reports.display());
     let ctx = CompositorRun {
@@ -108,17 +111,17 @@ fn build_capture_args(opts: &CaptureOptions, renderer_mode: &str) -> Vec<String>
     ]
 }
 
-/// Allocate a guaranteed-fresh, empty report directory under `target/benchmarks/<area>/`.
+/// Allocate a guaranteed-fresh, empty report directory under `target/benchmarks/<folder>/`.
 pub(crate) fn allocate_fresh_report_dir(
     root: &Path,
-    area: BddArea,
-    feature: Option<&str>,
+    folder: &str,
+    tag: Option<&str>,
 ) -> BuildResult<PathBuf> {
-    let parent = root.join("target/benchmarks").join(area.as_str());
+    let parent = root.join("target/benchmarks").join(folder);
     fs::create_dir_all(&parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
     let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S");
     let pid = std::process::id();
-    let tag = feature.map_or_else(|| area.as_str().to_owned(), sanitize_slug);
+    let tag = tag.map_or_else(|| folder.to_owned(), sanitize_slug);
     create_unique_dir(&parent, &format!("{tag}-{stamp}-p{pid}"))
 }
 
@@ -181,6 +184,36 @@ fn bdd_package_test_name(area: BddArea) -> &'static str {
     }
 }
 
+/// Nextest refuses a name that selects no test; `cargo test` passes with zero tests.
+fn native_test_args(
+    root: &Path,
+    runner: &dyn Runner,
+    pkg: &str,
+    opts: &RunOptions,
+) -> BuildResult<Vec<String>> {
+    let test = match (&opts.test, opts.area) {
+        (Some(test), _) => test,
+        (None, Some(area)) => return Ok(cargo_test_args(pkg, native_test_name(pkg, area))),
+        (None, None) => return Err("bdd run: expected --test <name> or --area <area>".into()),
+    };
+    if !crate::nextest::available(runner, root) {
+        return Err(format!(
+            "bdd run --test {test:?}: expected cargo-nextest; install it with `cargo xtask tools`"
+        ));
+    }
+    let fixed = [
+        "nextest",
+        "run",
+        "--locked",
+        "-p",
+        pkg,
+        "--tests",
+        "--no-capture",
+    ];
+    let args = fixed.into_iter().chain([test.as_str()]);
+    Ok(args.map(str::to_owned).collect())
+}
+
 fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {
     let target_flag = if pkg == "oblikovati-bdd" {
         "--tests"
@@ -201,7 +234,7 @@ fn cargo_test_args(pkg: &str, test_name: &str) -> Vec<String> {
 }
 
 fn build_steps_env(reports: &Path, opts: &StepsOptions) -> Vec<(String, String)> {
-    let mut env = base_bdd_env(reports, opts.area);
+    let mut env = base_bdd_env(reports, Some(opts.area));
     push_opt(&mut env, "OBK_BDD_FEATURE", opts.feature.as_deref());
     push_opt(&mut env, "OBK_BDD_ROOT", opts.root_override.as_deref());
     env
@@ -216,18 +249,21 @@ fn build_run_env(reports: &Path, opts: &RunOptions) -> Vec<(String, String)> {
     if opts.diagnostic {
         env.push(("OBK_BDD_DIAGNOSTIC".into(), "1".into()));
     }
+    if opts.desktop {
+        env.push(("OBK_BDD_USE_DESKTOP".into(), "1".into()));
+    }
     if opts.taskbar {
         env.push(("OBK_BDD_LABWC_TASKBAR".into(), "1".into()));
     }
     env
 }
 
-fn base_bdd_env(reports: &Path, area: BddArea) -> Vec<(String, String)> {
+fn base_bdd_env(reports: &Path, area: Option<BddArea>) -> Vec<(String, String)> {
     let mut env = vec![(
         "OBK_BDD_REPORTS".into(),
         reports.to_string_lossy().into_owned(),
     )];
-    if area != BddArea::Sketch {
+    if let Some(area) = area.filter(|area| *area != BddArea::Sketch) {
         env.push(("OBK_BDD_AREA".into(), area.as_str().to_owned()));
     }
     env

@@ -33,6 +33,9 @@ impl Runner for BddRecorder {
     fn output(&self, _root: &Path, program: &str, arguments: &[&str]) -> BuildResult<String> {
         let mut call = vec![program.to_owned()];
         call.extend(arguments.iter().map(|s| (*s).to_owned()));
+        if arguments == ["nextest", "--version"] {
+            return Ok("cargo-nextest 0.9.100\n".into());
+        }
         self.calls.borrow_mut().push(call);
         Ok(String::new())
     }
@@ -95,7 +98,7 @@ fn parses_bdd_args_and_rejects_invalid_areas_and_compositors() {
         "--software-vulkan",
     ])
     .unwrap();
-    assert_eq!(run_opts.area, BddArea::SolidModel);
+    assert_eq!(run_opts.area, Some(BddArea::SolidModel));
     assert_eq!(run_opts.compositor, Compositor::WaylandWeston);
     assert!(run_opts.diagnostic && run_opts.taskbar && run_opts.software_vulkan);
 
@@ -164,8 +167,8 @@ fn dispatches_ledger_progress_sync_and_step_diagnostic_commands() {
 #[test]
 fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_compositors() {
     let tree = FixtureTree::new();
-    let d1 = allocate_fresh_report_dir(tree.root(), BddArea::Application, Some("frame")).unwrap();
-    let d2 = allocate_fresh_report_dir(tree.root(), BddArea::Application, Some("frame")).unwrap();
+    let d1 = allocate_fresh_report_dir(tree.root(), "application", Some("frame")).unwrap();
+    let d2 = allocate_fresh_report_dir(tree.root(), "application", Some("frame")).unwrap();
     assert_ne!(d1, d2);
     assert!(d1.is_dir() && d2.is_dir());
 
@@ -253,6 +256,35 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
             .any(|(k, v)| k == "OBK_BDD_AREA" && v == "sketch3d")
     );
     assert!(envs[0].iter().any(|(k, _)| k == "OBK_BDD_REPORTS"));
+}
+
+#[test]
+fn one_live_test_runs_by_its_name_on_a_private_display() {
+    let tree = FixtureTree::new();
+    tree.put(
+        "crates/bdd/Cargo.toml",
+        "[package]\nname = \"oblikovati-bdd\"\n",
+    );
+    let rec = BddRecorder::new();
+    let opts = parse_run(&["--test", "live_new_part", "--desktop"]).unwrap();
+    run_native_with_plan(tree.root(), &rec, &opts, &managed_broker("hardware")).unwrap();
+    let calls = rec.calls.borrow();
+    let run = calls.last().unwrap();
+    assert!(run[0].ends_with("tools/with-xvfb.sh"), "{run:?}");
+    assert!(run.windows(2).any(|w| w == ["nextest", "run"]), "{run:?}");
+    assert_eq!(run.last().unwrap(), "live_new_part");
+    let envs = rec.envs.borrow();
+    let env = envs.last().unwrap();
+    assert!(env.contains(&("OBK_BDD_USE_DESKTOP".into(), "1".into())));
+    assert!(!env.iter().any(|(key, _)| key == "OBK_BDD_AREA"));
+}
+
+#[test]
+fn a_test_name_and_an_area_exclude_each_other() {
+    let both = parse_run(&["--test", "live_new_part", "--area", "sketch"]).unwrap_err();
+    assert!(both.contains("live_new_part"), "{both}");
+    let none = parse_run(&["--software-vulkan"]).unwrap_err();
+    assert!(none.contains("--test <name>"), "{none}");
 }
 
 #[test]
