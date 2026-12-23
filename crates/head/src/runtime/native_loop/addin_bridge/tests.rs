@@ -45,6 +45,10 @@ fn bridge(libraries: Vec<PathBuf>) -> NativeAddInBridge<SilentWake> {
     NativeAddInBridge::new(libraries, SilentWake).unwrap()
 }
 
+fn no_addins() -> AddInCatalog {
+    AddInCatalog::default()
+}
+
 fn call(caller: &impl Caller, method: &str, args: &Value) -> Result<Value, String> {
     let reply = caller.call(method, args.to_string().as_bytes());
     reply
@@ -63,7 +67,7 @@ fn picked(id: &str, cancelled: bool) -> ViewportPickedEvent {
 #[test]
 fn addin_calls_reach_the_methods_of_the_new_host() {
     let (mut desktop, mut window) = (desktop(), FakeWindow::default());
-    let caller = SurfaceCaller::new(&mut desktop, &mut window, None);
+    let caller = SurfaceCaller::new(&mut desktop, &mut window, None, no_addins());
     let part = json!({"type": "part", "name": "Bridge"});
     call(&caller, METHOD_DOCUMENTS_CREATE, &part).unwrap();
     let block = json!({"kind": "block", "min": [0, 0, 0], "max": [1, 1, 1]});
@@ -86,7 +90,7 @@ fn a_capture_draws_the_current_state_first() {
     let (mut desktop, mut window) = (desktop(), FakeWindow::default());
     let path = json!({"path": "/unused/capture.png"});
     let error = call(
-        &SurfaceCaller::new(&mut desktop, &mut window, None),
+        &SurfaceCaller::new(&mut desktop, &mut window, None, no_addins()),
         METHOD_VIEWPORT_CAPTURE_WINDOW,
         &path,
     )
@@ -95,7 +99,7 @@ fn a_capture_draws_the_current_state_first() {
     assert_eq!(window.log, ["settle", "capture"]);
     window.settle_error = Some("surface lost".into());
     let error = call(
-        &SurfaceCaller::new(&mut desktop, &mut window, None),
+        &SurfaceCaller::new(&mut desktop, &mut window, None, no_addins()),
         METHOD_VIEWPORT_CAPTURE_WINDOW,
         &path,
     )
@@ -109,10 +113,10 @@ fn a_new_addin_pick_cancels_the_pick_of_another_client() {
     let (mut desktop, mut window) = (desktop(), FakeWindow::default());
     let begin = |id: &str| json!({"pickId": id});
     // This caller stands for a client that is not an add-in: its pick is not an add-in pick.
-    let other = SurfaceCaller::new(&mut desktop, &mut window, None);
+    let other = SurfaceCaller::new(&mut desktop, &mut window, None, no_addins());
     call(&other, METHOD_INTERACTION_BEGIN_PICK, &begin("tcp")).unwrap();
     drop(other);
-    let caller = SurfaceCaller::new(&mut desktop, &mut window, None);
+    let caller = SurfaceCaller::new(&mut desktop, &mut window, None, no_addins());
     call(&caller, METHOD_INTERACTION_BEGIN_PICK, &begin("mine")).unwrap();
     let refused = call(&caller, METHOD_INTERACTION_BEGIN_PICK, &begin(" "));
     assert!(refused.is_err(), "{refused:?}");
@@ -125,7 +129,7 @@ fn a_new_addin_pick_cancels_the_pick_of_another_client() {
     assert!(own.is_empty(), "{own:?}");
     assert_eq!(others.len(), 1, "{others:?}");
     assert!(others[0].cancelled && others[0].pick_id == "tcp");
-    let caller = SurfaceCaller::new(&mut desktop, &mut window, pick);
+    let caller = SurfaceCaller::new(&mut desktop, &mut window, pick, no_addins());
     call(&caller, METHOD_INTERACTION_CANCEL_PICK, &begin("mine")).unwrap();
     let (pick, own, others) = caller.into_parts();
     assert!(pick.is_none() && others.is_empty(), "{pick:?} {others:?}");

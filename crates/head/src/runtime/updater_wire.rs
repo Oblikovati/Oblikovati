@@ -212,7 +212,7 @@ fn encode_ok_wire_reply() -> Result<Vec<u8>, oblikovati_api::Error> {
 type CaptureFn<'a> = dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String> + 'a;
 
 /// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
-struct RuntimeDisplayAdapter<'a> {
+pub(super) struct RuntimeDisplayAdapter<'a> {
     capture: &'a mut CaptureFn<'a>,
     pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
     normal_debug: &'a mut bool,

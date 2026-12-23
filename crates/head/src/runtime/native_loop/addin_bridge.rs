@@ -11,7 +11,10 @@ mod tests;
 
 pub(super) use calls::{WindowSurface, with_settled_capture};
 
-use self::{calls::SurfaceCaller, startup::StartupQueue};
+use self::{
+    calls::{AddInCatalog, PickParts, SurfaceCaller},
+    startup::StartupQueue,
+};
 use crate::addin_discovery::{NativeAddInDirectoryReader, addin_directory, discover_addins};
 use crate::runtime::DesktopRuntime;
 use oblikovati_addin_host::NativeAddInRuntime;
@@ -20,7 +23,9 @@ use oblikovati_api::{
     client::Caller,
     contract::AddInRegistry,
     wire::{BeginPickArgs, ViewportPickedEvent},
-    wire::{METHOD_ADD_INS_GET, METHOD_ADD_INS_LIST, METHOD_INTERACTION_BEGIN_PICK},
+    wire::{
+        METHOD_ADD_INS_GET, METHOD_ADD_INS_LIST, METHOD_INTERACTION_BEGIN_PICK, METHOD_SCRIPT_RUN,
+    },
 };
 use oblikovati_viewport::ViewportWake;
 use oblikovati_workspace::{DispatchWakeup, DocumentFiles};
@@ -86,11 +91,10 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         desktop: &mut DesktopRuntime<F>,
         surface: &mut dyn WindowSurface<F>,
     ) -> Result<Vec<ViewportPickedEvent>, String> {
-        let caller = SurfaceCaller::new(desktop, surface, self.pick.take());
+        let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
         let outcome = self.runtime.poll(CALLS_PER_FRAME, &caller);
-        let (pick, own, others) = caller.into_parts();
-        self.pick = pick;
-        own.iter().for_each(|event| self.queue_event(event));
+        let parts = caller.into_parts();
+        let others = self.keep_own_events(parts);
         if let Some(completed) = outcome.map_err(|cause| cause.to_string())? {
             self.startup.complete(&mut self.runtime, completed)?;
         }
@@ -125,7 +129,32 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
         matches!(method, METHOD_ADD_INS_LIST | METHOD_ADD_INS_GET)
-            .then(|| self.runtime.catalog_caller(NoModel).call(method, request))
+            .then(|| self.catalog().call(method, request))
+    }
+
+    fn catalog(&self) -> AddInCatalog {
+        self.runtime.catalog_caller(NoModel)
+    }
+
+    /// Run the program of a client that is not an add-in, with captures that show each change.
+    /// The result has the pick events that belong to other clients.
+    pub(in crate::runtime) fn run_client_program<F: DocumentFiles>(
+        &mut self,
+        desktop: &mut DesktopRuntime<F>,
+        surface: &mut dyn WindowSurface<F>,
+        request: &[u8],
+    ) -> (Result<Vec<u8>, Error>, Vec<ViewportPickedEvent>) {
+        let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
+        let reply = caller.call(METHOD_SCRIPT_RUN, request);
+        let parts = caller.into_parts();
+        (reply, self.keep_own_events(parts))
+    }
+
+    /// Queue the events of the add-ins and return the events of the other clients.
+    fn keep_own_events(&mut self, (pick, own, others): PickParts) -> Vec<ViewportPickedEvent> {
+        self.pick = pick;
+        own.iter().for_each(|event| self.queue_event(event));
+        others
     }
 
     /// Stop all add-ins while the desktop still answers their last calls.
@@ -134,7 +163,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         desktop: &mut DesktopRuntime<F>,
         surface: &mut dyn WindowSurface<F>,
     ) -> Result<(), String> {
-        let caller = SurfaceCaller::new(desktop, surface, None);
+        let caller = SurfaceCaller::new(desktop, surface, None, self.catalog());
         if self.runtime.control_pending()
             && let Err(cause) = self.runtime.wait(&caller)
         {
@@ -206,7 +235,8 @@ fn started_pick(method: &str, request: &[u8]) -> Option<String> {
 }
 
 /// The catalog answers before the model, so this caller only guards against a wrong method.
-struct NoModel;
+#[derive(Default)]
+pub(super) struct NoModel;
 
 impl Caller for NoModel {
     fn call(&self, method: &str, _: &[u8]) -> Result<Vec<u8>, Error> {
