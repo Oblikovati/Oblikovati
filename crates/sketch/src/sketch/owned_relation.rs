@@ -144,6 +144,14 @@ impl Sketch2D {
         &self,
         relation: &super::PlanarConstraint,
     ) -> Result<Vec<usize>, SketchError> {
+        if let Some(curves) = super::symmetric_residual::symmetric_curves(self, relation) {
+            let (_, mut columns) =
+                super::circular_compile::relation_projection(self, relation, None)?;
+            for curve in curves {
+                columns.extend(self.radius_columns(curve)?);
+            }
+            return Ok(columns);
+        }
         match relation {
             super::PlanarConstraint::Radius { curve, .. }
             | super::PlanarConstraint::Diameter { curve, .. } => self.radius_columns(*curve),

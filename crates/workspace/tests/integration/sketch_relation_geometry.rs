@@ -166,11 +166,27 @@ fn a_symmetry_stays_after_a_parameter_edit() {
     drawing.constrain("symmetry", &[c, d, axis]);
     drawing.drive("radius", &[c], "size");
     drawing.set_size("25 mm");
-    // The centers mirror. The radii are equal only with a relation of their own.
-    near("symmetry", drawing.radius(d), 1.5);
+    near("symmetry", drawing.radius(d), 2.5);
     let (first, second) = (drawing.point(c, 0), drawing.point(d, 0));
     near("symmetry", first[0] + second[0], 18.0);
     near("symmetry", first[1], second[1]);
+}
+
+#[test]
+fn a_symmetry_of_equal_circles_adds_no_redundant_equation() {
+    let freedoms = |equal: bool| {
+        let mut drawing = Drawing::new();
+        let (axis, [c, d]) = (drawing.axis, drawing.circles);
+        if equal {
+            drawing.constrain("equalRadius", &[c, d]);
+        }
+        drawing.constrain("symmetry", &[c, d, axis]);
+        let body = json!({"sketchIndex": drawing.bench.sketch});
+        let state = drawing.bench.ok(METHOD_SKETCH_CONSTRAINT_STATUS, body);
+        ["dof", "redundant"].map(|count| state[count].as_i64().expect("count"))
+    };
+    assert_eq!(freedoms(true), freedoms(false));
+    assert_eq!(freedoms(true)[1], 0);
 }
 
 #[test]
