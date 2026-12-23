@@ -4,6 +4,7 @@
 
 mod camera_math;
 mod gestures;
+mod selection_view;
 
 pub(super) use gestures::ViewGestures;
 
@@ -30,6 +31,8 @@ pub(super) struct ViewNavigation {
     gestures: ViewGestures,
     history: Vec<CameraState>,
     marked: Option<CameraState>,
+    /// The items that the orientation control keeps in the view; empty without a lock.
+    locked: Vec<String>,
     /// Free part of the window for the model, as `[left, top, right, bottom]` in pixels.
     pub(super) document_area: Option<[u32; 4]>,
     /// The pointer is over a panel, thus the wheel belongs to the GUI.
@@ -117,7 +120,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.remember_view();
         let next = camera_math::oriented(self.workspace.camera(), command);
         self.show_view(next);
-        if fit {
+        if !self.show_locked_items() && fit {
             self.fit_view();
         }
     }
@@ -175,10 +178,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiViewCommand::Previous => self.show_previous_view(),
             GuiViewCommand::RestoreMarkedView => self.show_marked_view(),
             GuiViewCommand::ZoomWindow { corners, extent } => self.zoom_window(*corners, *extent),
-            _ => {
-                self.status_message =
-                    "Zoom Selected and View Face are not available yet: use Zoom Window".into();
+            GuiViewCommand::ZoomSelected { .. } => {
+                let zoomed = self.zoom_selected();
+                self.report_view(zoomed);
             }
+            GuiViewCommand::ZoomFaceAt { pixel, .. } => {
+                let zoomed = self.zoom_face_at(*pixel);
+                self.report_view(zoomed);
+            }
+            _ => {}
+        }
+    }
+
+    fn report_view(&mut self, shown: Result<(), String>) {
+        if let Err(cause) = shown {
+            self.status_message = cause;
         }
     }
 
@@ -189,14 +203,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn fit_view(&mut self) {
+        let triangles = self.current_scene.triangles.iter();
+        let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
+        let points = points.chain(self.frame.sketches.model_points()).collect();
+        self.fit_points(points);
+    }
+
+    fn fit_points(&mut self, points: Vec<[f64; 3]>) {
         let extent = self.view_extent();
         let area = self.frame.navigation.document_area;
         let area = area.unwrap_or([0, 0, extent[0], extent[1]]);
-        let triangles = self.current_scene.triangles.iter();
-        let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
-        let points = points.chain(self.frame.sketches.model_points());
         let camera = self.workspace.camera();
-        if let Some(next) = camera_math::framed(camera, points, area, extent, FIT_FILL) {
+        let framed = camera_math::framed(camera, points.into_iter(), area, extent, FIT_FILL);
+        if let Some(next) = framed {
             self.show_view(next);
         }
     }

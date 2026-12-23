@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::tests::martensite_compat::planar_curve::sketch::{pick_sketch_text, sample_sketch_text};
+use crate::tests::martensite_compat::planar_curve::sketch::sample_sketch_text;
 use crate::tests::model_compat::sketch::SketchText2D;
 use oblikovati_api::types::{
     SketchTextFraction, SketchTextLineSpacing, SketchTextRun, SketchTextStyle, TEXT_ALIGN_UPPER,
@@ -128,7 +128,7 @@ fn invalid_or_empty_text_does_not_yield_fake_outline_geometry() {
 }
 
 #[test]
-fn width_scales_the_native_outline_horizontally_and_picking_uses_the_same_shape() {
+fn width_scales_the_native_outline_horizontally() {
     let mut style = SketchTextStyle {
         height: 0.8,
         content: "O".into(),
@@ -144,11 +144,6 @@ fn width_scales_the_native_outline_horizontally_and_picking_uses_the_same_shape(
     }]);
     let after = sample_sketch_text(&style, [0.; 2], options).unwrap();
     assert_scaled_width(&before, &after, options.deflection);
-    let point = after[0][0];
-    let picked = pick_sketch_text(&style, [0.; 2], options.working_scale, point)
-        .unwrap()
-        .unwrap();
-    assert!((picked[0] - point[0]).hypot(picked[1] - point[1]) <= options.deflection);
 }
 
 fn assert_scaled_width(before: &[Vec<[f64; 2]>], after: &[Vec<[f64; 2]>], tolerance: f64) {
@@ -202,7 +197,7 @@ fn native_fraction_outlines_include_a_separator_between_the_two_terms() {
     let fraction = sample_sketch_text(&style, [0.; 2], metrics).unwrap();
     let height = |paths: &[Vec<[f64; 2]>]| outline_height(paths);
     assert!(height(&fraction) > height(&inline));
-    let [a, b] = widest_horizontal_edge(&fraction).unwrap();
+    let [a, _] = widest_horizontal_edge(&fraction).unwrap();
     assert!(fraction.iter().flatten().any(|point| point[1] < a[1]));
     assert!(fraction.iter().flatten().any(|point| point[1] > a[1]));
     let sketch = authored_text(style, [0.; 2]);
@@ -212,16 +207,6 @@ fn native_fraction_outlines_include_a_separator_between_the_two_terms() {
         report.entities[0].primitive,
         SketchDisplayPrimitive::GlyphEdges(fraction)
     );
-    let center = [a[0].midpoint(b[0]), a[1]];
-    let hit = pick_sketch_text(
-        &sketch.texts()[0].style,
-        [0.; 2],
-        metrics.working_scale,
-        center,
-    )
-    .unwrap()
-    .unwrap();
-    assert!((hit[0] - center[0]).hypot(hit[1] - center[1]) < 1e-6);
 }
 
 fn widest_horizontal_edge(paths: &[Vec<[f64; 2]>]) -> Option<[[f64; 2]; 2]> {

@@ -14,8 +14,6 @@ mod feature_requests;
 mod line_style;
 #[path = "commands/misc.rs"]
 mod misc;
-#[path = "commands/parameter_mutation.rs"]
-mod parameter_mutation;
 #[path = "commands/presentation.rs"]
 mod presentation;
 #[path = "commands/reexports.rs"]

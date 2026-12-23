@@ -17,6 +17,8 @@ use oblikovati_workspace::DocumentFiles;
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
+/// The field for a text, a name, or an equation; the other fields are sizes and counts.
+const TEXT_FIELD: &str = "text";
 
 /// The sketch, and the document state in which its plane was resolved.
 type PlaneKey = (DocumentId, i64, u64);
@@ -50,18 +52,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_input.cursor = Some(position);
     }
 
+    pub(super) fn sketch_cursor(&self) -> Option<[i32; 2]> {
+        self.frame.sketch_input.cursor
+    }
+
     /// The cursor, when no panel or menu is under it.
     pub(super) fn cursor_over_model(&self) -> Option<[i32; 2]> {
         let cursor = self.frame.sketch_input.cursor?;
         (!self.pixel_is_over_ui(cursor)).then_some(cursor)
     }
 
-    fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
+    pub(super) fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
         self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
     }
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
         let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
+        if let Some(taken) = self.press_sketch_mark(position, extend) {
+            self.note_cursor(position);
+            return taken;
+        }
         if self.pixel_is_over_ui(position) {
             return false;
         }
@@ -245,15 +255,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 input.typed.pop();
                 self.show_typed_size();
             }
+            PhysicalKey::Comma => {
+                let character = self.typed_comma();
+                self.type_character(character);
+            }
             _ => {
-                let Some(character) = typed_character(event) else {
-                    return true;
-                };
-                input.typed.push(character);
-                self.show_typed_size();
+                if let Some(character) = typed_character(event) {
+                    self.type_character(character);
+                }
             }
         }
         true
+    }
+
+    fn type_character(&mut self, character: char) {
+        self.frame.sketch_input.typed.push(character);
+        self.show_typed_size();
+    }
+
+    /// Many keyboards and countries use a decimal comma, but the expressions of the application
+    /// have a decimal point. A text keeps its comma.
+    fn typed_comma(&self) -> char {
+        let tool = self.workspace.repl().active_tool();
+        let fields = size_fields(tool.map(|tool| tool.panel_spec()));
+        let field = fields.get(self.frame.sketch_input.field % fields.len().max(1));
+        let is_text = field.is_some_and(|(id, _)| id == TEXT_FIELD);
+        if is_text { ',' } else { '.' }
     }
 
     fn show_typed_size(&mut self) {

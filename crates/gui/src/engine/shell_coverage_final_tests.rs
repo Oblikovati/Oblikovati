@@ -19,7 +19,6 @@ fn sketch3d_ribbon_and_additional_panel_expansions_render_headlessly() {
             authoring: crate::GuiAuthoringContext::Part,
             active_spatial_sketch: Some(DocumentSketchId(1)),
             extrude_available: true,
-            fillet_available: true,
             sketch_delete_available: true,
             sketch_format_available: true,
             sketch_at_ready: true,

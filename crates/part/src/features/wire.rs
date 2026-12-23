@@ -9,7 +9,7 @@ use crate::{
     features::{
         PartFeatureKind,
         add_registry::add_feature_definition,
-        delete_body, spec_for,
+        delete_body, source_files, spec_for,
         wire_ext::{decode_json, encode_json},
         wire_helpers::{require_non_empty_edit, wire_err},
         work_axis, work_plane, work_point,
@@ -149,8 +149,8 @@ fn handle_add(
     let given = args.args.0.as_ref().unwrap_or(&Value::Null);
     let (name, def) = add_feature_definition(doc, eval, &args.kind, given)?;
     let name = match given.get("name").and_then(Value::as_str) {
-        Some(_) => name,
-        None => next_feature_name(doc, &name),
+        Some(given) if !given.trim().is_empty() => given.to_owned(),
+        _ => next_feature_name(doc, &name),
     };
     let is_wrapped = is_wrapped_cylinder_prism(doc, &def);
     let kind = def.kind().to_owned();
@@ -248,12 +248,24 @@ fn handle_edit(
     require_non_empty_edit(&req)?;
     let id = FeatureId(req.id);
     let current = feature_def_clone(doc, id)?;
-    let kind = PartFeatureKind::from_definition(&current)
-        .ok_or_else(|| wire_err(METHOD_FEATURES_EDIT, "supported PartFeatureKind"))?;
-    let updated = (spec_for(kind).apply_edit)(doc, eval, &current, &req)?;
+    let updated = match source_files::edit(doc, eval, &current, &req) {
+        Some(updated) => updated?,
+        None => edit_with_slice(doc, eval, &current, &req)?,
+    };
     doc.replace_feature(id, updated)?;
     let evaluated = eval.evaluate(doc)?;
     encode_json(&feature_detail_result(doc, &evaluated, id)?)
+}
+
+fn edit_with_slice(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    current: &PartFeatureDefinition,
+    request: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let kind = PartFeatureKind::from_definition(current)
+        .ok_or_else(|| wire_err(METHOD_FEATURES_EDIT, "supported PartFeatureKind"))?;
+    (spec_for(kind).apply_edit)(doc, eval, current, request)
 }
 
 fn feature_def_clone(

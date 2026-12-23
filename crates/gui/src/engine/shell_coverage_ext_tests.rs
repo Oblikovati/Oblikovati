@@ -157,7 +157,6 @@ fn template_previews_and_shell_action_enablement_cover_active_variants() {
         undo_label: Some("Undo".into()),
         redo_label: Some("Redo".into()),
         extrude_available: true,
-        fillet_available: true,
         sketch_delete_available: true,
         sketch_format_available: true,
         sketch_at_ready: true,

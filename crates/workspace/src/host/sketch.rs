@@ -3,12 +3,15 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
-    sketch_entity_input::{apply_reference_flags, extract_points, resolve_sketch_id},
+    sketch_entity_input::{
+        apply_reference_flags, extract_points, points_to_centimetres, refers_to_parameter,
+        require_kept_parameters, resolve_sketch_id, size_cm,
+    },
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_foundation::{DatumFeatureId, Dimension, Document, DocumentId, DomainError};
+use oblikovati_foundation::{DatumFeatureId, Document, DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId, SketchPlane};
 
@@ -24,6 +27,7 @@ pub(super) const SKETCH_SOLVE_TOL_CM: f64 = 1.0e-9;
 pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_CREATE,
     METHOD_SKETCH_ADD_ENTITY,
+    METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_ENTITIES,
     METHOD_SKETCH_DIMENSIONS,
     METHOD_SKETCH_CONSTRAINT_STATUS,
@@ -42,7 +46,9 @@ pub(crate) fn try_dispatch(
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
         METHOD_SKETCH_CREATE => sketch_create(ws, request),
-        METHOD_SKETCH_ADD_ENTITY => sketch_add_entity(ws, request),
+        METHOD_SKETCH_ADD_ENTITY | METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY => {
+            sketch_add_entity(ws, method, request)
+        }
         METHOD_SKETCH_ENTITIES => sketch_entities(ws, request),
         METHOD_SKETCH_DIMENSIONS => sketch_dimensions(ws, request),
         METHOD_SKETCH_CONSTRAINT_STATUS => sketch_constraint_status(ws, request),
@@ -175,11 +181,20 @@ fn find_work_plane_by_id(
         })
 }
 
-pub(super) fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: AddSketchEntityArgs = decode_wire_arguments(METHOD_SKETCH_ADD_ENTITY, request)?;
+/// The two methods make the same entities. Only the unit of plain point numbers is different.
+fn sketch_add_entity(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let mut args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws
         .edit_part(id, "Add Sketch Entity", |doc| {
+            if method == METHOD_SKETCH_ADD_ENTITY {
+                points_to_centimetres(doc, &mut args);
+            }
+            require_kept_parameters(doc, &args)?;
             add_entity_to_part(doc, &args)
         })
         .map_err(|e| Error(e.to_string()))?;
@@ -361,36 +376,12 @@ fn entity_reply(id: SketchEntityId, kind: &str, pts: Vec<u64>) -> AddSketchEntit
 }
 
 fn resolve_radius(doc: &mut PartDocument, raw: &str) -> Result<(f64, Option<u64>), DomainError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok((1.0, None));
+    let radius = size_cm(doc, "radius", raw)?;
+    if !refers_to_parameter(doc, raw) {
+        return Ok((radius, None));
     }
-    let parsed = oblikovati_parameters::Expression::parse(trimmed, doc.parameters().units())
-        .map_err(|e| sketch_err(format!("invalid circle radius {trimmed:?}: {e}")))?;
-    let val = evaluate_radius_cm(doc, trimmed)?;
-    if !parsed.references().is_empty() {
-        let (pid, _, bound_val) = doc.add_model_parameter(trimmed)?;
-        return Ok((bound_val, Some(pid)));
-    }
-    Ok((val, None))
-}
-
-fn evaluate_radius_cm(doc: &PartDocument, trimmed: &str) -> Result<f64, DomainError> {
-    let qty = doc
-        .parameters()
-        .evaluate_expression(trimmed)
-        .map_err(|e| sketch_err(format!("invalid circle radius {trimmed:?}: {e}")))?;
-    match qty.dimension {
-        Dimension::Length => Ok(qty.value),
-        Dimension::Unitless => Ok(doc
-            .parameters()
-            .units()
-            .from_preferred(qty.value, Dimension::Length)
-            .value),
-        other => Err(sketch_err(format!(
-            "circle radius {trimmed:?} evaluated to {other:?}, expected Length"
-        ))),
-    }
+    let (parameter, _, value) = doc.add_model_parameter(raw.trim())?;
+    Ok((value, Some(parameter)))
 }
 
 fn circumcircle_cm(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<([f64; 2], f64), DomainError> {

@@ -77,8 +77,7 @@ pub(crate) fn commit_sketch3d_repl_tool(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let mut points = parse_repl_points(command_id, values)?;
-    apply_repl_triad_delta(&mut points, values);
+    let points = parse_repl_points(command_id, values)?;
     let flags = repl_entity_flags(values);
     let label = format!("Create {}", spec.title);
     if command_id == "Sketch3D.Circle" {
@@ -158,20 +157,6 @@ fn repl_plane_axis(values: &BTreeMap<String, PanelValue>) -> Option<Vec<f64>> {
         "XZ" => Some(vec![0.0, 1.0, 0.0]),
         "XY" => Some(vec![0.0, 0.0, 1.0]),
         _ => None,
-    }
-}
-
-fn apply_repl_triad_delta(points: &mut [[f64; 3]], values: &BTreeMap<String, PanelValue>) {
-    let Some(PanelValue::Text(raw)) = values.get("triad_delta") else {
-        return;
-    };
-    let Ok(delta) = parse_repl_point("triad_delta", raw) else {
-        return;
-    };
-    if let Some(last) = points.last_mut() {
-        last[0] += delta[0];
-        last[1] += delta[1];
-        last[2] += delta[2];
     }
 }
 

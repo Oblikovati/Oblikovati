@@ -323,22 +323,8 @@ fn three_point_and_center_point_spatial_arcs_validate_and_round_trip() {
 fn corner_bend_geometry_radius_annotations_and_axis_constraints_round_trip() {
     use crate::tests::model_compat::spatial_sketch::{
         SpatialAxis, SpatialSketchArc, SpatialSketchAxisConstraint, SpatialSketchRadiusAnnotation,
-        compute_corner_bend, infer_line_axis,
+        compute_corner_bend,
     };
-    assert_eq!(
-        infer_line_axis([3., 0., 0.], [6., 0., 0.]),
-        Some(SpatialAxis::X)
-    );
-    assert_eq!(
-        infer_line_axis([6., 0., 0.], [6., 3., 0.]),
-        Some(SpatialAxis::Y)
-    );
-    assert_eq!(
-        infer_line_axis([0., 0., 0.], [0., 0., 4.]),
-        Some(SpatialAxis::Z)
-    );
-    assert_eq!(infer_line_axis([0., 0., 0.], [1., 1., 0.]), None);
-
     let bend = compute_corner_bend([6., 0., 0.], [3., 0., 0.], [6., 3., 0.], 0.5).unwrap();
     assert!((bend.tangent_a[0] - 5.5).abs() < 1e-9 && bend.tangent_a[1].abs() < 1e-9);
     assert!((bend.tangent_b[0] - 6.0).abs() < 1e-9 && (bend.tangent_b[1] - 0.5).abs() < 1e-9);

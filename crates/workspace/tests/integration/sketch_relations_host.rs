@@ -38,8 +38,7 @@ impl Shapes {
             "arc",
             json!({"points": [[10.0, 8.0], [12.0, 8.0], [10.0, 10.0]]}),
         );
-        let axis =
-            json!({"points": [[0.0, 10.0], [3.0, 10.5]], "radius": "3 mm", "minorRadius": "1 mm"});
+        let axis = json!({"points": [[0.0, 10.0], [3.0, 10.5]], "majorRadius": "20 mm", "minorRadius": "1 mm"});
         let ellipse = bench.add("ellipse", axis);
         Self {
             bench,

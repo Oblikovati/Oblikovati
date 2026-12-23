@@ -3,7 +3,7 @@ use super::*;
 use crate::model::DrawingSheetRecipe;
 
 #[test]
-fn text_note_crud_rotation_tokens_and_partial_formatting() {
+fn text_note_crud_rotation_and_tokens() {
     let mut doc = DrawingDocument::new();
     doc.add_sheet(DrawingSheetRecipe::a3_landscape("Sheet:2"))
         .expect("add second sheet");
@@ -14,11 +14,6 @@ fn text_note_crud_rotation_tokens_and_partial_formatting() {
     assert_eq!(note.resolved_text(&doc, sheet), "2");
 
     note.text = "Hull inspection note - revised".into();
-    note.runs = apply_style_to_char_range(&note.text, &[], 0, 4, false, true, false);
-    assert_eq!(note.runs.len(), 2);
-    assert_eq!(note.runs[0].text, "Hull");
-    assert!(note.runs[0].italic);
-    assert!(!note.runs[1].italic);
 
     note.rotate_cw();
     assert_eq!(note.rotation_deg, 90);

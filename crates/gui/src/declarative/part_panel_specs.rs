@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Declarative `PropertyPanelSpec` definitions for Part panels without an `oblikovati-part`
-//! vertical slice yet (`Coil`, `Slot`, `SketchDrivenPattern`, `Rib`, `Emboss`, `Decal`,
-//! `Thread`, `BendPart`, `Mark`, `Finish`, `Unwrap`, `Ucs`) and fallback controls (#4305).
+//! vertical slice yet (`Slot`, `SketchDrivenPattern`, `Decal`, `Thread`, `BendPart`, `Mark`,
+//! `Finish`, `Ucs`) and fallback controls (#4305).
 
 use super::part_panels::PartPanelKind;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
@@ -20,30 +20,16 @@ pub(crate) fn build_declarative_part_panel_spec(
 
 fn controls_for_kind(kind: PartPanelKind) -> Vec<PanelControlSpec> {
     match kind {
-        PartPanelKind::Coil => coil_controls(),
         PartPanelKind::Slot => slot_controls(),
         PartPanelKind::SketchDrivenPattern => sketch_pattern_controls(),
-        PartPanelKind::Rib => rib_controls(),
-        PartPanelKind::Emboss => emboss_controls(),
         PartPanelKind::Decal => decal_controls(),
         PartPanelKind::Thread => thread_controls(),
         PartPanelKind::BendPart => bend_part_controls(),
         PartPanelKind::Mark => mark_controls(),
         PartPanelKind::Finish => finish_controls(),
-        PartPanelKind::Unwrap => unwrap_controls(),
         PartPanelKind::Ucs => ucs_controls(),
         _ => vec![selector("target", "Geometry", SelectorKind::AnyEntity, 1)],
     }
-}
-
-fn coil_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("profile", "Profile", SelectorKind::Profile, 1),
-        selector("axis", "Axis", SelectorKind::Axis, 1),
-        qty("pitch", "Pitch", Dimension::Length, "10 mm"),
-        qty("revolutions", "Revolutions", Dimension::Unitless, "3"),
-        qty("taper", "Taper", Dimension::Angle, "0 deg"),
-    ]
 }
 
 fn slot_controls() -> Vec<PanelControlSpec> {
@@ -65,34 +51,6 @@ fn sketch_pattern_controls() -> Vec<PanelControlSpec> {
         selector("features", "Features", SelectorKind::AnyEntity, 1),
         selector("points", "Sketch Points", SelectorKind::SketchEntity, 1),
         toggle("use_base_point", "Use Base Point", false),
-    ]
-}
-
-fn rib_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("profile", "Profile", SelectorKind::Profile, 1),
-        qty("thickness", "Thickness", Dimension::Length, "2 mm"),
-        choice(
-            "direction",
-            "Direction",
-            &["Parallel to Sketch Plane", "Normal to Sketch Plane"],
-            "Parallel to Sketch Plane",
-        ),
-        qty("draft", "Draft Angle", Dimension::Angle, "0 deg"),
-    ]
-}
-
-fn emboss_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("profile", "Profile", SelectorKind::Profile, 1),
-        qty("depth", "Depth", Dimension::Length, "1 mm"),
-        choice(
-            "mode",
-            "Mode",
-            &["Emboss from Face", "Engrave from Face"],
-            "Emboss from Face",
-        ),
-        toggle("wrap_to_face", "Wrap to Face", false),
     ]
 }
 
@@ -153,19 +111,6 @@ fn finish_controls() -> Vec<PanelControlSpec> {
             "Appearance",
         ),
         text_input("description", "Description", "", false),
-    ]
-}
-
-fn unwrap_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("faces", "Faces", SelectorKind::Face, 1),
-        choice(
-            "alignment",
-            "Result Alignment",
-            &["Origin", "Plane"],
-            "Origin",
-        ),
-        selector("rigid_edges", "Rigid Edges", SelectorKind::Edge, 0),
     ]
 }
 
@@ -240,24 +185,20 @@ mod tests {
     use super::*;
     use crate::PartPanelInteraction;
 
-    const SLICELESS_TWELVE: [PartPanelKind; 12] = [
-        PartPanelKind::Coil,
+    const SLICELESS_PANELS: [PartPanelKind; 8] = [
         PartPanelKind::Slot,
         PartPanelKind::SketchDrivenPattern,
-        PartPanelKind::Rib,
-        PartPanelKind::Emboss,
         PartPanelKind::Decal,
         PartPanelKind::Thread,
         PartPanelKind::BendPart,
         PartPanelKind::Mark,
         PartPanelKind::Finish,
-        PartPanelKind::Unwrap,
         PartPanelKind::Ucs,
     ];
 
     #[test]
-    fn all_twelve_sliceless_part_panels_have_controls() {
-        for kind in SLICELESS_TWELVE {
+    fn all_sliceless_part_panels_have_controls() {
+        for kind in SLICELESS_PANELS {
             assert!(kind.slice_command_id().is_none());
             let spec = kind.declarative_panel_spec(kind.title().to_owned());
             let total_controls: usize = spec.sections.iter().map(|s| s.controls.len()).sum();

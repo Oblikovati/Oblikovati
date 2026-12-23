@@ -66,25 +66,6 @@ fn normalize3(v: [f64; 3], label: &str) -> Result<[f64; 3], String> {
     Ok([v[0] / len, v[1] / len, v[2] / len])
 }
 
-/// Compute the outward unit tangent vector of a clamped open-uniform control-vertex B-spline
-/// at its start (`at_end == false`) or end (`at_end == true`) endpoint.
-/// Example: `spline_endpoint_tangent(&positions, true)?`.
-pub fn spline_endpoint_tangent(positions: &[[f64; 3]], at_end: bool) -> Result<[f64; 3], String> {
-    if positions.len() < 2 {
-        return Err("3D tangent: spline requires at least two control vertices".into());
-    }
-    let dir = if at_end {
-        let last = positions[positions.len() - 1];
-        let prev = positions[positions.len() - 2];
-        [last[0] - prev[0], last[1] - prev[1], last[2] - prev[2]]
-    } else {
-        let first = positions[0];
-        let next = positions[1];
-        [first[0] - next[0], first[1] - next[1], first[2] - next[2]]
-    };
-    normalize3(dir, "spline endpoint tangent")
-}
-
 /// Rotate the free endpoint of a connected line around `shared` so it is tangent to `tangent_dir`,
 /// preserving the shared connection point, line length, and closest half-line direction.
 /// Example: `align_line_tangent_to_spline_endpoint(shared, free_end, tangent_dir)?`.

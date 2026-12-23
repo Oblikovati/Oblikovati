@@ -7,27 +7,21 @@ mod certified;
 mod certified_placement;
 pub(crate) use certified::{retain_certified_tapered_prism, retain_certified_tapered_prisms};
 pub(crate) mod input;
-pub use certified::{
-    CertifiedPrismSnapshot, PrismAchievedTolerance, retain_certified_profile_prism,
-    retain_certified_profile_prisms,
-};
+pub use certified::{CertifiedPrismSnapshot, PrismAchievedTolerance};
+#[cfg(test)]
+pub use certified::{retain_certified_profile_prism, retain_certified_profile_prisms};
 pub mod named;
+#[cfg(test)]
 pub use named::{
-    AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
-    CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
-    DrawingBaseProjection, DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind,
-    DrawingProjectionFrame, MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedKeyedVertexHit,
-    NamedPrismSnapshot, NamedSolid, NamedSurfaceHit, PartEvalCounts, PartKernelEvaluator,
-    PrismFaceTopology, PrismSurfaceKind, RepairBodyDiagnostic, RepairFaceNormalArrow, RigidMotion,
-    RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex, SolidFilletEdgeGroups,
-    StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview, ThreadableFaceInfo,
-    analyze_stitch_surfaces, capture_full_named_candidate, check_mark_eligibility,
-    complete_named_candidate, complete_named_checkpoints, drawing_base_view_bodies,
-    drawing_base_view_solids, drawing_projection_bodies, drawing_projection_solids,
-    finish_appearance_rgb_u8, finish_appearance_rgba, named_part_properties,
-    named_solid_part_properties, prepare_dependent_named_publication,
-    prepare_full_named_publication, preview_sculpt_curves, retain_certified_named_sketch_prism,
-    retain_named_sketch_prism, validate_full_named_snapshot,
+    AnalyticEdgeAxisKind, MarkEligibility, NamedPrismSnapshot, analyze_stitch_surfaces,
+    check_mark_eligibility, finish_appearance_rgba, named_part_properties,
+    named_solid_part_properties, preview_sculpt_curves, retain_certified_named_sketch_prism,
+};
+pub use named::{
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectedCurve, DrawingProjection,
+    DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit,
+    PartKernelEvaluator, PrismSurfaceKind, RigidMotion, drawing_projection_solids,
+    retain_named_sketch_prism,
 };
 pub(crate) use named::{PreservedDerivedBody, stitch_shapes};
 pub(crate) mod mesh;
@@ -35,8 +29,7 @@ pub(crate) mod placement;
 pub(crate) mod profile;
 mod provenance;
 pub use provenance::{
-    PrismHistoryRelation, PrismHistorySource, PrismSubentityHistory, PrismSubentityProvenance,
-    PrismSubentityRole,
+    PrismHistorySource, PrismSubentityHistory, PrismSubentityProvenance, PrismSubentityRole,
 };
 pub(crate) mod report;
 mod resolution;
@@ -51,15 +44,24 @@ mod types;
 use crate::sketch::SketchPlane;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
-pub use mesh::{DisplayTriangle, PrismFaceMesh, PrismMeshOptions, PrismPresentation};
-pub use snapshot::{PrismProbeSnapshot, retain_planar_prism, retain_prism_on_plane};
+pub use mesh::{DisplayTriangle, PrismMeshOptions, PrismPresentation};
+#[cfg(test)]
+pub use snapshot::retain_prism_on_plane;
+pub use snapshot::{PrismProbeSnapshot, retain_planar_prism};
 pub(crate) use taper::PrismTaper;
 pub use types::{
-    FaceProbe, PlanarProfileLoop, PrismFaceProbe, PrismFaceRole, PrismProbeDefinition,
-    PrismProbeLoop, PrismProbeReport, PrismTopologySummary, TopologySummary,
+    PrismFaceProbe, PrismFaceRole, PrismProbeDefinition, PrismProbeLoop, PrismProbeReport,
+    PrismTopologySummary, TopologySummary,
 };
 /// Check the released planar profile/prism path and generated-face lineage in working units.
 /// Example: `probe_planar_prism(&definition)?` reports analytic geometry without publishing a feature result.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn probe_planar_prism(definition: &PrismProbeDefinition) -> Result<PrismProbeReport, String> {
     Ok(retain_planar_prism(definition)?.report().clone())
 }
@@ -115,6 +117,13 @@ pub trait PrismPresentationSource {
 }
 
 /// Display-only triangles for a current solid body.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub trait BodyPresentationSource {
     /// Tessellate the body for display; example: `body.body_triangles(options)?`.
     fn body_triangles(&self, options: PrismMeshOptions) -> Result<Vec<[[f64; 3]; 3]>, String> {

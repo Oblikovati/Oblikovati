@@ -6,7 +6,7 @@ use super::{
     state::{StoredContactSet, StoredDsDof, StoredDsJoint, StoredGeomRef},
 };
 use crate::assembly::AssemblyOccurrenceRecipe;
-use oblikovati_api::{types::Matrix, wire::*};
+use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
 
 pub(super) fn contact_list(ctx: &RepsReadContext<'_>) -> Result<String, DomainError> {

@@ -5,7 +5,6 @@
     reason = "shared by several test binaries; each binary uses a subset of the helpers"
 )]
 
-use oblikovati_api::wire::*;
 use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_sketch::{
     DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchPlane, SketchToolSlice,
@@ -77,22 +76,40 @@ pub fn add_empty_test_sketch(h: &mut Harness, name: &str, plane: SketchPlane) ->
     id.0 as i64
 }
 
+/// Draw in a sketch with four new identities; the reply is the identity of the curve.
+pub fn draw(
+    h: &mut Harness,
+    sk: i64,
+    build: impl FnOnce(&mut Sketch2D, [SketchEntityId; 4]) -> SketchEntityId,
+) -> u64 {
+    let ids = std::array::from_fn(|_| SketchEntityId(h.alloc.allocate().expect("id")));
+    let sketch = DocumentSketchId(sk as u64);
+    let mut geometry = h.sketches.get(sketch).expect("sketch").geometry().clone();
+    let curve = build(&mut geometry, ids);
+    h.sketches
+        .replace_geometry(sketch, geometry)
+        .expect("drawn geometry");
+    curve.0
+}
+
+pub fn seed_circle_entity(h: &mut Harness, sk: i64, center: [f64; 2], radius: f64) -> u64 {
+    draw(h, sk, |geometry, [point, circle, ..]| {
+        geometry.add_defining_point(point, center).expect("center");
+        geometry.add_circle(circle, point, radius).expect("circle");
+        circle
+    })
+}
+
 pub fn seed_arc_entity(h: &mut Harness, sk: i64) -> u64 {
-    let res: AddSketchEntityResult = h.call(
-        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "arc".into(),
-            points: Some(vec![
-                Some(vec![0.0, 0.0]),
-                Some(vec![2.0, 0.0]),
-                Some(vec![0.0, 2.0]),
-            ]),
-            ccw: true,
-            ..Default::default()
-        },
-    );
-    res.entity_id
+    draw(h, sk, |geometry, [center, start, end, arc]| {
+        for (id, at) in [(center, [0.0, 0.0]), (start, [2.0, 0.0]), (end, [0.0, 2.0])] {
+            geometry.add_defining_point(id, at).expect("arc point");
+        }
+        geometry
+            .add_arc(arc, center, [start, end], true)
+            .expect("arc");
+        arc
+    })
 }
 
 pub fn call_raw_err<Req: serde::Serialize>(h: &mut Harness, method: &str, req: &Req) -> String {

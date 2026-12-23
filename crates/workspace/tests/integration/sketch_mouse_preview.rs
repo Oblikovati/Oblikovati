@@ -21,7 +21,7 @@ fn start(bench: &mut SketchBench, command: &str) {
 fn hover(bench: &SketchBench, at: [f64; 2]) -> [Option<[f64; 4]>; 2] {
     let strokes = bench
         .workspace
-        .preview_sketch_click(Some((at, RADIUS_CM)), SketchRenderPlane::XY)
+        .preview_sketch_click(Some((at, RADIUS_CM)), SketchRenderPlane::XY, &[])
         .expect("an open sketch");
     let mut palette = SketchOverlayPalette::default();
     // The default theme uses one colour for both.

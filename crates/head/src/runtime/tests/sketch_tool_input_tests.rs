@@ -60,7 +60,7 @@ fn hover(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
+pub(super) fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
     for &key in keys {
         for pressed in [true, false] {
             rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
@@ -127,6 +127,23 @@ fn a_typed_length_uses_the_direction_of_the_cursor() {
     assert_eq!(lines.len(), 1, "Escape keeps the line");
     let ends = &lines[0]["points"];
     assert_near(&ends[1][0], ends[0][0].as_f64().unwrap() + 1.2);
+}
+
+#[test]
+fn a_comma_is_the_decimal_sign_of_a_size_and_the_status_names_the_next_pick() {
+    use ViewportPhysicalKey::{Alpha1, Alpha2, Comma, Enter, Escape};
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("line tool");
+    click(&mut rt, [0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Specify the end of the line");
+    press(&mut rt, &[Alpha1, Alpha2, Comma, Alpha1]);
+    assert_eq!(rt.status_message(), "Length: 12.1");
+    hover(&mut rt, [3.0, 0.0]);
+    press(&mut rt, &[Enter, Escape]);
+    let lines = entities(&mut rt, "line");
+    let ends = &lines[0]["points"];
+    assert_near(&ends[1][0], ends[0][0].as_f64().unwrap() + 1.21);
 }
 
 #[test]

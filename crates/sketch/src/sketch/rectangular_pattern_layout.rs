@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{SketchCopyOperation, SketchError, axis_factor, require_position};
+use super::{SketchError, axis_factor, require_position};
 use std::collections::BTreeSet;
-
-/// One non-seed grid occurrence index and its translation offset in sketch coordinates.
-pub type GridOffset = ([u32; 2], [f64; 2]);
 
 /// Grid counts include the seed. Vectors are signed spacing or fitted spans.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,11 +13,10 @@ pub struct SketchRectangularPatternLayout {
     pub boundary_excluded: BTreeSet<[u32; 2]>,
     pub preview_counts: Option<[f64; 2]>,
 }
-/// A non-seed grid occurrence and its transform from the original selection.
+/// A non-seed grid occurrence of the grid.
 #[derive(Clone, Copy, Debug)]
 pub struct SketchRectangularOccurrence {
     pub index: [u32; 2],
-    pub operation: SketchCopyOperation,
 }
 impl SketchRectangularPatternLayout {
     /// Calculate visible copies in Go's column-first order, excluding the original seed.
@@ -49,20 +45,7 @@ impl SketchRectangularPatternLayout {
         }
         Ok(result)
     }
-    /// Calculate all non-seed grid offsets before boundary filtering.
-    pub fn all_grid_offsets(&self) -> Result<Vec<GridOffset>, SketchError> {
-        self.validate()?;
-        let mut result = Vec::new();
-        for column in 0..self.counts[0] {
-            for row in 0..self.counts[1] {
-                let index = [column, row];
-                if index != [0, 0] {
-                    result.push((index, self.offset_for(index)?));
-                }
-            }
-        }
-        Ok(result)
-    }
+
     fn validate(&self) -> Result<(), SketchError> {
         if self.counts.contains(&0) {
             return Err(self.invalid("positive counts in both directions"));
@@ -99,11 +82,9 @@ impl SketchRectangularPatternLayout {
         Ok(offset)
     }
     fn occurrence(&self, index: [u32; 2]) -> Result<SketchRectangularOccurrence, SketchError> {
-        let offset = self.offset_for(index)?;
-        Ok(SketchRectangularOccurrence {
-            index,
-            operation: SketchCopyOperation::Translate(offset),
-        })
+        // An offset that is not finite must refuse the full pattern.
+        self.offset_for(index)?;
+        Ok(SketchRectangularOccurrence { index })
     }
     fn invalid(&self, expected: &str) -> SketchError {
         SketchError::Definition(format!("rectangular pattern {self:?}: expected {expected}"))

@@ -96,6 +96,14 @@ impl BrowserTree<'_> {
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        crate::declarative::browser_representations::RepresentationRows {
+            ui: self.ui,
+            state: self.state,
+            expansion: self.expansion,
+            views_open: view.design_view_expansion(),
+            name: &mut view.representation_name,
+        }
+        .draw(self.browser, actions);
         self.bodies(view, actions);
         for (title, bodies) in [
             ("Surface Bodies", &self.browser.surface_bodies),
@@ -113,6 +121,13 @@ impl BrowserTree<'_> {
         self.parameters();
         self.sketches(view, actions);
         self.features(view, actions);
+        crate::declarative::browser_components::ComponentRows {
+            ui: self.ui,
+            state: self.state,
+            browser: self.browser,
+            expansion: self.expansion,
+        }
+        .draw(&self.browser.occurrences, actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }

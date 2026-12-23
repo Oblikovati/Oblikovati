@@ -51,31 +51,12 @@ fn document_request(action: &GuiShellAction) -> Option<Result<WireRequest, Strin
         GuiShellAction::SetDocumentProperty(args) => {
             WireRequest::new(METHOD_DOCUMENTS_SET_PROPERTY, args)
         }
-        GuiShellAction::PlaceComponent { request, .. } => {
-            WireRequest::new(METHOD_ASSEMBLY_PLACE, request)
-        }
         _ => return None,
     })
 }
 
 fn sketch_request(action: &GuiShellAction) -> Option<Result<WireRequest, String>> {
     Some(match action {
-        GuiShellAction::CreateSketchBlock(name) => WireRequest::new(
-            METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
-            &CreateBlockDefinitionArgs {
-                name: name.clone(),
-                ..Default::default()
-            },
-        ),
-        GuiShellAction::ExplodeSketchBlock {
-            sketch, instance, ..
-        } => WireRequest::new(
-            METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
-            &ExplodeSketchBlockArgs {
-                sketch_index: wire_index(sketch.0),
-                instance_id: instance.0,
-            },
-        ),
         GuiShellAction::SetInferenceScope(view) => {
             WireRequest::new(METHOD_SKETCH_SET_INFERENCE_SCOPE, view)
         }

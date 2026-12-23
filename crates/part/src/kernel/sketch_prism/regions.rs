@@ -88,6 +88,13 @@ fn line_uses(
 }
 /// Resolve a current converged sketch to all bounded analytic regions.
 /// Example: `certified_sketch_regions(&document, sketch_id, resolution)?` before choosing a profile.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn certified_sketch_regions<S: crate::eval_source::PartEvalSource + ?Sized>(
     document: &S,
     sketch_id: DocumentSketchId,
@@ -110,18 +117,6 @@ pub fn certified_sketch_regions_with_policy<S: crate::eval_source::PartEvalSourc
     canonical_region_boundaries(resolve_sketch(&document, sketch_id, None)?, policy)
 }
 
-/// Discover profiles on a sketch supported by current named Part geometry.
-/// Example: `certified_sketch_regions_with_datums(document, id, policy, datums)?`.
-pub fn certified_sketch_regions_with_datums<S: crate::eval_source::PartEvalSource + ?Sized>(
-    document: &S,
-    sketch_id: DocumentSketchId,
-    policy: crate::kernel::PrismResolutionPolicy,
-    datums: &WorkGeometryEvaluation,
-) -> Result<Vec<SketchRegionBoundary>, EvaluationFailure> {
-    let document = document.to_part_eval_snapshot();
-    canonical_region_boundaries(resolve_sketch(&document, sketch_id, Some(datums))?, policy)
-}
-
 fn canonical_region_boundaries(
     mut sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
@@ -141,6 +136,13 @@ pub(crate) fn region_boundary(region: &PlanarRegion) -> SketchRegionBoundary {
 
 /// Pick an unambiguous analytic profile, including its boundary.
 /// Example: `pick_sketch_region(sketch, resolution, view_line)?` while selecting a profile.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn pick_sketch_region(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
@@ -229,6 +231,13 @@ pub struct SketchRegionMeasure {
 
 /// Measure the regions in the order used by certified extrusion selection.
 /// Example: `certified_sketch_region_measures(&document, sketch_id, policy)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn certified_sketch_region_measures<S: crate::eval_source::PartEvalSource + ?Sized>(
     document: &S,
     sketch_id: DocumentSketchId,

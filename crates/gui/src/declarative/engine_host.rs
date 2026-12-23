@@ -7,7 +7,7 @@ use super::{
     DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess,
     DeclarativeRibbon, DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel,
     PartPanelKind, PropertyPanelEvent, ShellPanelInteraction, SoftwareUpdateSnapshot,
-    SurfacingPanelKind, assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
+    assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -283,23 +283,6 @@ impl GuiFrameEngine {
     pub fn close_property_panel(&mut self) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.close();
-    }
-
-    /// Open a declarative Surfacing or diagnostic panel inside `GuiFrameEngine`.
-    pub fn open_surfacing_panel(&mut self, kind: SurfacingPanelKind, spec: PropertyPanelSpec) {
-        self.clear_active_domain_panels();
-        self.declarative.active_panels.surfacing = Some(kind);
-        self.declarative.property_panel.open(spec);
-    }
-
-    /// Return the currently open declarative Surfacing or diagnostic panel kind, if any.
-    pub fn active_surfacing_panel(&self) -> Option<SurfacingPanelKind> {
-        self.declarative.active_panels.surfacing
-    }
-
-    /// Close any active declarative Surfacing or diagnostic panel.
-    pub fn close_surfacing_panel(&mut self) {
-        self.close_property_panel();
     }
 
     pub fn property_panel(&self) -> &GenericPropertyPanel {

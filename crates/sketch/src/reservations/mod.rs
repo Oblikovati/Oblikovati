@@ -6,7 +6,5 @@ pub(crate) mod sketch_constraints;
 pub(crate) mod sketch_ids;
 
 pub use dimension_names::SketchDimensionNameReservations;
-pub use sketch_constraints::{
-    SketchConstraintReservationError, SketchConstraintReservations, require_sketch_namespace,
-};
+pub use sketch_constraints::SketchConstraintReservations;
 pub use sketch_ids::SketchReservationMarks;

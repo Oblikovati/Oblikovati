@@ -103,12 +103,7 @@ fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_righ
         .viewport_zoom_percent
         .map(|percent| format!("{percent}%"));
     let selection_or_constraint = commands.dimensions_needed.map_or_else(
-        || {
-            selected_entities_text(
-                commands.selected_face_appearances.len(),
-                commands.selected_edge_count,
-            )
-        },
+        || selected_entities_text(commands.selected_face_count, commands.selected_edge_count),
         |needed| Some(dimensions_needed_text(needed)),
     );
     let dof = commands

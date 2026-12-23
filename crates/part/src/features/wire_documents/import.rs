@@ -2,6 +2,7 @@
 //! `documents.import`: add the bodies of an exchange file to the part as an Imported Model feature.
 
 use crate::features::{
+    source_files::import::{self, MILLIMETRES_TO_CENTIMETRES},
     wire_ext::{decode_json, encode_json},
     wire_helpers::wire_err,
 };
@@ -10,9 +11,7 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         FeatureId,
-        imported_model::{
-            ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
-        },
+        imported_model::{ImportedFileKind, ImportedModelDefinition},
         part::PartFeatureDefinition,
     },
 };
@@ -21,9 +20,6 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::DomainError;
 use std::path::Path;
-
-/// Exchange readers convert file units to millimetres; the part stores centimetres.
-const MILLIMETRES_TO_CENTIMETRES: f64 = 0.1;
 
 /// Add the file as one feature, and remove that feature again when the file gives no valid body.
 pub(in crate::features) fn handle_import(
@@ -47,29 +43,11 @@ pub(in crate::features) fn handle_import(
 }
 
 fn imported_definition(args: &ImportRequest) -> Result<ImportedModelDefinition, DomainError> {
-    let path = Path::new(args.path.trim());
-    if !path.is_file() {
-        return Err(import_err(format!(
-            "path {:?}: expected an existing file",
-            args.path
-        )));
-    }
+    let path = args.path.trim();
     let file_kind = imported_file_kind(&args.format)?;
-    let source_name = path.file_name().unwrap_or_default().to_string_lossy();
-    ImportedModelDefinition::from_recipe(&ImportedModelRecipe {
-        version: 1,
-        source_path: path.to_string_lossy().into_owned(),
-        source_name: source_name.into_owned(),
-        file_kind,
-        import_mode: ImportMode::ConvertModel,
-        body_names: Vec::new(),
-        link_suppressed: false,
-        link_broken: false,
-        unit_scale: MILLIMETRES_TO_CENTIMETRES,
-        stl_options: None,
-        step_options: None,
-    })
-    .map_err(import_err)
+    let source_name = Path::new(path).file_name().unwrap_or_default();
+    let source_name = source_name.to_string_lossy().into_owned();
+    import::definition(path, source_name, file_kind, MILLIMETRES_TO_CENTIMETRES)
 }
 
 fn imported_file_kind(format: &str) -> Result<ImportedFileKind, DomainError> {

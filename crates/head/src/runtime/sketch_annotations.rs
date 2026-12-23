@@ -42,7 +42,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             extent: self.frame.pick.extent.unwrap_or_default(),
             open: open.and_then(|id| u64::try_from(id).ok()),
             selected: self.marks_of_selection(),
+            chosen: self.workspace.selected_sketch_constraints(),
+            hovered: self.hovered_mark(),
+            dragged: self.dragged_label(),
         };
+        let chosen = marks.chosen.iter();
+        commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {
+            chosen.map(|constraint| (sketch, *constraint)).collect()
+        });
         let rows = &self.frame.annotations;
         commands.dimension_labels = rows.iter().filter_map(|row| marks.label(row)).collect();
         commands.constraint_glyphs = rows.iter().filter_map(|row| marks.glyph(row)).collect();
@@ -113,6 +120,10 @@ struct MarkProjection {
     extent: [u32; 2],
     open: Option<u64>,
     selected: Vec<u64>,
+    /// The selected dimensions and relations.
+    chosen: Vec<u64>,
+    hovered: Option<u64>,
+    dragged: Option<(u64, [i32; 2])>,
 }
 
 impl MarkProjection {
@@ -129,9 +140,23 @@ impl MarkProjection {
         let SketchAnnotation::Dimension(label) = row else {
             return None;
         };
+        let mut line = self.segment(label.line);
+        let mut pixel = self.pixel(label.at)?;
+        if let Some((_, offset)) = self.dragged.filter(|(id, _)| self.owns(label, *id)) {
+            pixel = add(pixel, offset);
+            // The line of a radius ends at the curve, thus only a line with witnesses moves.
+            let moves = label.witnesses.is_some();
+            line = line.map(|line| {
+                if moves {
+                    shifted_line(line, offset)
+                } else {
+                    line
+                }
+            });
+        }
         Some(GuiDimensionLabel {
-            pixel: self.pixel(label.at)?,
-            line: self.segment(label.line),
+            pixel,
+            line,
             witnesses: self.segment(label.witnesses),
             unit: Some(label.unit.clone()).filter(|unit| !unit.is_empty()),
             text: label.text.clone(),
@@ -143,6 +168,10 @@ impl MarkProjection {
             },
             edit: self.editor(label),
         })
+    }
+
+    fn owns(&self, label: &SketchDimensionLabel, dimension: u64) -> bool {
+        self.open == Some(label.sketch) && label.constraint == dimension
     }
 
     /// Only a dimension of the open sketch opens its editor.
@@ -178,7 +207,8 @@ impl MarkProjection {
             related: related.iter().copied().map(SketchLocalEntityId).collect(),
             pixel: self.pixel(*at)?,
             text: (*text).to_owned(),
-            selected: false,
+            selected: self.chosen.contains(constraint),
+            hovered: self.hovered == Some(*constraint),
         })
     }
 
@@ -207,6 +237,20 @@ impl MarkProjection {
             axes: tips.filter_map(|tip| screen_axis(pixel, tip)).collect(),
         })
     }
+}
+
+fn add(point: [i32; 2], offset: [i32; 2]) -> [i32; 2] {
+    [0, 1].map(|axis| point[axis] + offset[axis])
+}
+
+/// A dimension line follows its label only across its own direction.
+fn shifted_line(line: [[i32; 2]; 2], offset: [i32; 2]) -> [[i32; 2]; 2] {
+    let Some([x, y]) = screen_axis(line[0], line[1]) else {
+        return line;
+    };
+    let across = offset[1] as f32 * x - offset[0] as f32 * y;
+    let shift = [-y * across, x * across].map(|side| side.round() as i32);
+    line.map(|end| add(end, shift))
 }
 
 /// An axis that points at the user has no direction in the window.

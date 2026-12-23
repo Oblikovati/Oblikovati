@@ -10,7 +10,7 @@ use crate::tests::legacy::sketch::{
     SketchGeometryTextLayout, evaluate_sketch_equation_curve,
 };
 use crate::tests::martensite_compat::planar_curve::sketch::{
-    SketchSamplingOptionsV1, pick_geometry_text, sample_geometry_text,
+    SketchSamplingOptionsV1, sample_geometry_text,
 };
 use crate::{DocumentSketches, Sketch2D, SketchPlane};
 use oblikovati_api::types::{
@@ -121,11 +121,10 @@ fn equation_curves_evaluate_all_modes_expressions_and_roundtrip() {
     };
     let bad_eval = evaluate_sketch_equation_curve(&bad, &sheet);
     assert!(!bad_eval.can_accept);
-    assert!(bad_eval.unit_warning().is_some() || bad_eval.max_error);
 }
 
 #[test]
-fn geometry_text_samples_and_picks_along_lines_and_arcs() {
+fn geometry_text_samples_along_lines_and_arcs() {
     let mut sketch = Sketch2D::default();
     let (p0, p1, c, a0, a1) = (
         SketchEntityId(1),
@@ -206,9 +205,6 @@ fn geometry_text_samples_and_picks_along_lines_and_arcs() {
         };
         let sampled = sample_geometry_text(&index, &style, &layout, opts).unwrap();
         assert!(!sampled.is_empty());
-        let first_pt = sampled[0][0];
-        let picked = pick_geometry_text(&sketch, &style, &layout, 1.0, first_pt).unwrap();
-        assert!(picked.is_some());
     }
     let empty_style = SketchTextStyle {
         content: "   ".into(),

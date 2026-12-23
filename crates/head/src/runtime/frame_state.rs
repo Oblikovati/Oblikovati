@@ -3,7 +3,8 @@
 
 use super::{
     document_projection, edited_sketch, model_selection, navigation, section_view_modals,
-    sketch_overlay, sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
+    shell_actions, sketch_marks, sketch_menu, sketch_overlay, sketch_preview, sketch_tool_input,
+    viewport_pick, work_overlay,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::BrowserFeatureRow;
@@ -48,13 +49,25 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_approved_geom: bool,
     pub(super) pick: viewport_pick::ViewportPickState,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,
     pub(super) sketches: sketch_overlay::SketchOverlayState,
+    pub(super) marks: sketch_marks::SketchMarkState,
+    pub(super) sketch_menu: sketch_menu::SketchMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,
+    pub(super) pick_filter: super::pick_filter::PickFilter,
+    /// The title bar shows Restore in place of Maximize.
+    pub(super) window_maximized: bool,
+    /// The surface shading that the user knows about.
+    pub(super) shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
+    pub(super) recent: super::recent_documents::RecentFiles,
+    pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
+    /// What the Open dialog asked about a closed file.
+    pub(super) inspected_file: Option<oblikovati_gui::GuiInspectedFile>,
     pub(super) background_refusal: Option<String>,
     pub(super) parameter_rows_key: Option<(DocumentId, u64, u64)>,
     /// Number of wire calls; each call can change the document.

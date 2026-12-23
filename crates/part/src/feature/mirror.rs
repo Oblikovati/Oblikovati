@@ -246,12 +246,10 @@ pub enum ResolvedMirrorFeatureKind<'a> {
     },
     Chamfer {
         source: FeatureId,
-        edges: Vec<Vec<u8>>,
         chamfer: ResolvedChamfer,
     },
     Fillet {
         source: FeatureId,
-        edges: Vec<Vec<u8>>,
         fillet: ResolvedFillet,
     },
     Draft {

@@ -4,9 +4,16 @@
 //! A tool always works on the sketch that the user edits and on the entities that the user
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
-use crate::{types::WorkspaceError, workspace_state::WorkspaceState};
-use oblikovati_api::wire::{
-    AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION,
+use crate::{
+    types::WorkspaceError, workspace_sketch_choice::RefusedDimension,
+    workspace_state::WorkspaceState,
+};
+use oblikovati_api::{
+    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior},
+    wire::{
+        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
+        METHOD_SKETCH_ADD_DIMENSION,
+    },
 };
 use oblikovati_command_core::{CommandSlice, PanelValue};
 use oblikovati_foundation::{DocumentId, DomainError};
@@ -17,7 +24,7 @@ use oblikovati_sketch::{
 };
 use std::collections::BTreeMap;
 
-type PanelValues = BTreeMap<String, PanelValue>;
+pub(crate) type PanelValues = BTreeMap<String, PanelValue>;
 
 /// Commit `command_id` when it is a 2D sketch tool or constraint.
 pub(crate) fn try_commit(
@@ -26,15 +33,44 @@ pub(crate) fn try_commit(
     command_id: &str,
     values: &PanelValues,
 ) -> Option<Result<String, WorkspaceError>> {
+    let part = state.require_part(document).ok();
+    let usual = part.map(|part| part.document().sketch_settings().over_constrained_behavior);
+    let usual = usual.unwrap_or(OVER_CONSTRAINED_PROMPT);
+    let committed = commit_with(state, document, (command_id, values), usual)?;
+    let choice = committed.as_ref().is_err_and(|cause| {
+        usual == OVER_CONSTRAINED_PROMPT
+            && PartDocument::refuses_over_constraint(&cause.to_string())
+    });
+    state.session_scalars.refused_dimension = choice.then(|| RefusedDimension {
+        document,
+        command: command_id.to_owned(),
+        values: values.clone(),
+    });
+    Some(committed)
+}
+
+/// Commit a tool or constraint. `over_constrained` says what a dimension becomes that
+/// over-constrains the sketch.
+pub(crate) fn commit_with(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+    (command_id, values): (&str, &PanelValues),
+    over_constrained: OverConstrainedDimensionBehavior,
+) -> Option<Result<String, WorkspaceError>> {
     if let Some(tool) = tool_of(command_id) {
-        return Some(commit_tool(state, document, tool, values));
+        return Some(commit_tool(
+            state,
+            document,
+            (tool, values),
+            over_constrained,
+        ));
     }
     let mut constraints = SketchConstraintKind::ALL
         .iter()
         .map(|kind| SketchConstraintSlice::new(*kind));
     constraints
         .find(|slice| has_id(slice, command_id))
-        .map(|slice| commit_constraint(state, document, slice, values))
+        .map(|slice| commit_constraint(state, document, (slice, values), over_constrained))
 }
 
 /// The 2D sketch tool with this command.
@@ -77,15 +113,15 @@ pub(crate) fn tool_session(
     Ok(session)
 }
 
-fn sketch_error(cause: oblikovati_sketch::SketchError) -> DomainError {
+pub(crate) fn sketch_error(cause: oblikovati_sketch::SketchError) -> DomainError {
     crate::workspace_tool_commit::domain_err("edited sketch", cause.to_string())
 }
 
 fn commit_tool(
     state: &mut WorkspaceState,
     document: DocumentId,
-    tool: SketchToolSlice,
-    values: &PanelValues,
+    (tool, values): (SketchToolSlice, &PanelValues),
+    over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
     let label = tool_label(&tool);
@@ -106,7 +142,7 @@ fn commit_tool(
     state.edit_part(document, label.clone(), |part| {
         let sizes = draw(part, sketch, tool, values, &session)?;
         for size in sizes.iter().filter(|_| keeps_sizes) {
-            part.add_tool_sketch_dimension(sketch, size)?;
+            part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
         }
         Ok(())
     })?;
@@ -156,13 +192,13 @@ fn dispatch(
 fn commit_constraint(
     state: &mut WorkspaceState,
     document: DocumentId,
-    slice: SketchConstraintSlice,
-    values: &PanelValues,
+    (slice, values): (SketchConstraintSlice, &PanelValues),
+    over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
     let label = format!("Add {:?}", slice.kind());
     state.edit_part(document, label.clone(), |part| {
-        add_new_relation(part, sketch, slice, values)
+        add_new_relation(part, sketch, (slice, values), over_constrained)
     })?;
     Ok(label)
 }
@@ -171,8 +207,8 @@ fn commit_constraint(
 fn add_new_relation(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
-    slice: SketchConstraintSlice,
-    values: &PanelValues,
+    (slice, values): (SketchConstraintSlice, &PanelValues),
+    over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<(), DomainError> {
     let geometry = part
         .sketches()
@@ -187,7 +223,7 @@ fn add_new_relation(
         }
         METHOD_SKETCH_ADD_DIMENSION => {
             let request: AddDimensionArgs = decode(method, &body)?;
-            part.add_tool_sketch_dimension(sketch, &request)?;
+            part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
         }
         other => return Err(unknown_relation(other)),
     }

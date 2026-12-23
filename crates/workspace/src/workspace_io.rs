@@ -2,6 +2,7 @@
 //! Atomic document load, save, identity stamping, and drawing-view persistence helpers.
 
 use crate::{
+    derived_sources::attach_derived_sources,
     session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning},
     types::CameraState,
     workspace::WorkspaceError,
@@ -271,12 +272,13 @@ fn resolve_drawing_part<F: DocumentFiles>(
         .read(&ref_path)
         .map_err(|e| WorkspaceError::Io(format!("referenced model {model_ref:?}: {e}")))?;
     let mut part = PartCodec::load_opd(&bytes).map_err(codec_err)?;
+    attach_derived_sources(&mut part, &ref_path, files);
     let mut svc = PartEvaluationService::new();
     svc.evaluate(&mut part)
         .map_err(|e| WorkspaceError::Domain(e.to_string()))
 }
 
-fn resolve_referenced_model_path(
+pub(crate) fn resolve_referenced_model_path(
     model_ref: &str,
     source_path: Option<&Path>,
     destination: &Path,
@@ -391,7 +393,7 @@ fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceErro
     Ok(RecipeDigest::of_recipe(encoded.as_bytes()))
 }
 
-fn codec_err(e: impl std::fmt::Display) -> WorkspaceError {
+pub(crate) fn codec_err(e: impl std::fmt::Display) -> WorkspaceError {
     WorkspaceError::Codec(e.to_string())
 }
 

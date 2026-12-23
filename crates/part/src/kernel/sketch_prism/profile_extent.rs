@@ -13,6 +13,13 @@ pub struct SketchProfileExtent {
     pub diagonal: f64,
 }
 /// Measure the current profile without a mesh; example: `sketch_profile_extent(&document, sketch)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn sketch_profile_extent<S: crate::eval_source::PartEvalSource + ?Sized>(
     document: &S,
     sketch_id: DocumentSketchId,

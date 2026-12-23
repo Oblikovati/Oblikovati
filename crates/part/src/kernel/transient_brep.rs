@@ -43,7 +43,6 @@ pub(crate) use definition::build_model_definition_shape;
 pub(crate) use face_split::{FaceSplitSpec, UvSplitCurve};
 pub(crate) use nurbs::certify_shape;
 pub(crate) use stitch_split::BrepOperand;
-pub use surfacing::SurfacingBodyMetrics;
 
 #[derive(Clone)]
 pub(crate) struct TransientBodyEntry {
@@ -232,6 +231,13 @@ impl TransientBrepRegistry {
     }
 
     /// Return the originating `BrepBodyModel` for a handle created via `create_from_model_definition`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn definition_for_handle(&self, handle: i64) -> Result<&BrepBodyModel, String> {
         let entry = self.entry(handle)?;
         entry.definition.as_ref().ok_or_else(|| {
@@ -244,6 +250,13 @@ impl TransientBrepRegistry {
     /// Return the underlying Martensite `Shape` for a transient body handle.
     ///
     /// Example: `let shape = registry.shape_for_handle(res.handle)?;`
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn shape_for_handle(&self, handle: i64) -> Result<&Shape, String> {
         self.shape(handle)
     }

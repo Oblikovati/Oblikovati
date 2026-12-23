@@ -3,8 +3,6 @@
 //! validated `SketchPlane`, direct Martensite Shared Kernel curve/profile/spline/projection ops,
 //! canonical `.opd` sketch codecs (`model.planarSketches`, `sketchSettings`, legacy import),
 //! and exhaustive vertical `FeatureSlice` registrations for all 45 tools and 13 constraints.
-// Modules that only the deleted legacy UI used stay until the parity check of #4308 decides them.
-#![allow(dead_code, unused_imports)]
 
 mod annotation;
 mod codec;

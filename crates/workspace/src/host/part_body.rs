@@ -181,9 +181,20 @@ fn dispatch_part_slice(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    dispatch_prepared(ws, method, request, |_| ())
+}
+
+/// Dispatch to a copy of the part that `prepare` changed; a refusal leaves the part as it was.
+pub(super) fn dispatch_prepared(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+    prepare: impl FnOnce(&mut oblikovati_part::PartDocument),
+) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
     let json = request_str(request)?;
     let mut candidate = clone_active_part(ws, id)?;
+    prepare(&mut candidate);
     let svc = ws.part_service_mut(id);
     let reply = PartFeatureSlice::dispatch_wire(&mut candidate, svc, method, json)
         .map_err(|e| Error(e.to_string()))?;
@@ -280,7 +291,7 @@ pub(super) fn active_part_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     Ok(id)
 }
 
-fn request_str(request: &[u8]) -> Result<&str, Error> {
+pub(super) fn request_str(request: &[u8]) -> Result<&str, Error> {
     if request.is_empty() {
         return Ok("{}");
     }

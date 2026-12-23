@@ -8,7 +8,7 @@ use crate::feature::non_parametric_base::{
 };
 use oblikovati_api::types::{
     BrepBodyDefinition, BrepEdgeDef, BrepFaceDef, BrepLumpDef, BrepShellDef, BrepVertexDef,
-    BrepWireDef, Point,
+    BrepWireDef,
 };
 
 pub(crate) fn body_to_wire(src: &BrepBodyModel) -> BrepBodyDefinition {

@@ -11,27 +11,19 @@ pub use box_spec::{
     DEFAULT_BOX_FACES, DEFAULT_BOX_HEIGHT_CM, DEFAULT_BOX_LENGTH_CM, DEFAULT_BOX_WIDTH_CM,
     FreeformBoxDirection, FreeformBoxSpec, MAX_BOX_FACES, ResolvedFreeformBox,
 };
-pub use cylinder::{
-    DEFAULT_CYLINDER_DIAMETER_FACES, DEFAULT_CYLINDER_HEIGHT_CM, DEFAULT_CYLINDER_HEIGHT_FACES,
-    DEFAULT_CYLINDER_RADIUS_CM, FreeformCylinderDirection, FreeformCylinderSpec,
-    MAX_CYLINDER_FACES, MIN_CYLINDER_DIAMETER_FACES, ResolvedFreeformCylinder,
-};
+pub use cylinder::{FreeformCylinderDirection, FreeformCylinderSpec, ResolvedFreeformCylinder};
 pub use plane::{
     DEFAULT_PLANE_FACES, DEFAULT_PLANE_LENGTH_CM, DEFAULT_PLANE_WIDTH_CM, FreeformPlaneSpec,
     ResolvedFreeformPlane,
 };
 pub use quadball::{
-    DEFAULT_QUADBALL_FACES, DEFAULT_QUADBALL_RADIUS_CM, FreeformQuadballSpec, MAX_QUADBALL_FACES,
-    MIN_QUADBALL_FACES, ResolvedFreeformQuadball,
+    DEFAULT_QUADBALL_FACES, DEFAULT_QUADBALL_RADIUS_CM, FreeformQuadballSpec,
+    ResolvedFreeformQuadball,
 };
-pub use sphere::{
-    DEFAULT_SPHERE_LATITUDE, DEFAULT_SPHERE_LONGITUDE, DEFAULT_SPHERE_RADIUS_CM,
-    FreeformSphereSpec, MAX_SPHERE_SUBDIVISIONS, ResolvedFreeformSphere,
-};
-pub use thicken::{
-    DEFAULT_THICKEN_THICKNESS_CM, FreeformThickenDirection, FreeformThickenOp, FreeformThickenType,
-    ResolvedFreeformThicken,
-};
+pub use sphere::{FreeformSphereSpec, ResolvedFreeformSphere};
+#[cfg(test)]
+pub use thicken::{DEFAULT_THICKEN_THICKNESS_CM, FreeformThickenType};
+pub use thicken::{FreeformThickenDirection, FreeformThickenOp, ResolvedFreeformThicken};
 
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
@@ -41,11 +33,7 @@ use super::{
 use crate::sketch::SketchPlane;
 
 mod torus;
-pub use torus::{
-    DEFAULT_TORUS_RADIUS_CM, DEFAULT_TORUS_RADIUS_FACES, DEFAULT_TORUS_RING_CM,
-    DEFAULT_TORUS_RING_FACES, FreeformTorusSpec, MAX_TORUS_FACES, MIN_TORUS_FACES,
-    ResolvedFreeformTorus,
-};
+pub use torus::{FreeformTorusSpec, ResolvedFreeformTorus};
 
 /// Extensible Freeform primitive union inside a Form feature.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

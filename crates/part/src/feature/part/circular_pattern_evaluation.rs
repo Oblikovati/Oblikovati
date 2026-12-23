@@ -9,8 +9,8 @@ use crate::{
     feature::{
         FeatureId,
         circular_pattern::{
-            CircularPatternAxisRef, CircularPatternDefinition, CircularPatternPointRef,
-            ResolvedCircularAxis, ResolvedCircularPatternFeature,
+            CircularPatternAxisRef, CircularPatternDefinition, CircularPatternOrientation,
+            CircularPatternPointRef, ResolvedCircularAxis, ResolvedCircularPatternFeature,
             ResolvedCircularPatternFeatureKind,
         },
         extrusion_pattern::{ExtrusionPatternOccurrence, PatternPrismSource},
@@ -19,6 +19,18 @@ use crate::{
     },
     history::DocumentSnapshot,
 };
+
+/// Only the emboss engine keeps the direction of each occurrence; a tool body turns with the axis.
+fn require_rotational(
+    orientation: CircularPatternOrientation,
+) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+    match orientation {
+        CircularPatternOrientation::Rotational => Ok(()),
+        other => Err(PartFeatureFailure::Unsupported(format!(
+            "circular pattern orientation {other:?}: expected Rotational for a source with a tool body"
+        ))),
+    }
+}
 
 type PatternPrismSources<'a> = (BodySlot, Vec<&'a [u8]>, Vec<PatternPrismSource<'a>>);
 
@@ -35,6 +47,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .occurrences_on_axis(&snapshot.parameters, axis)
             .map_err(PartFeatureFailure::Unsupported)?;
         let recipe = definition.recipe();
+        let base_point = self.resolve_circular_point(recipe.base_point)?;
         let first_id = *recipe.sources.first().ok_or_else(|| {
             PartFeatureFailure::Unsupported(
                 "circular pattern: expected at least one source feature".into(),
@@ -47,6 +60,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         if all_sources_match(snapshot, &recipe.sources, |d| {
             matches!(d, PartFeatureDefinition::SketchPrism(_))
         }) {
+            require_rotational(recipe.orientation)?;
             return self.evaluate_circular_prisms(
                 snapshot,
                 backend,
@@ -60,6 +74,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             &recipe.sources,
             super::pattern_tool_sources::is_tool_pattern_source,
         ) {
+            require_rotational(recipe.orientation)?;
             return self.evaluate_tool_pattern_sources(
                 snapshot,
                 backend,
@@ -77,7 +92,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 "circular pattern non-extrusion features: expected a single source feature".into(),
             ));
         }
-        let base_point = self.resolve_circular_point(recipe.base_point)?;
         let (slot, target_key, kind) = match first.definition() {
             PartFeatureDefinition::SketchEmboss(emboss) => {
                 let (key, source) = emboss.target_body();
@@ -96,55 +110,9 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                     },
                 )
             }
-            PartFeatureDefinition::Chamfer(chamfer) => {
-                let key = chamfer.body();
-                let slot = resolve_body_slot(
-                    &self.bodies,
-                    &self.body_lineage,
-                    backend,
-                    chamfer.body_source(),
-                    key,
-                )
-                .map_err(PartFeatureFailure::BodyReference)?;
-                let resolved = chamfer
-                    .resolve(&snapshot.parameters)
-                    .map_err(PartFeatureFailure::ChamferInput)?;
-                (
-                    slot,
-                    key,
-                    ResolvedCircularPatternFeatureKind::Chamfer {
-                        source: first_id,
-                        edges: chamfer.edges().to_vec(),
-                        chamfer: resolved,
-                    },
-                )
-            }
-            PartFeatureDefinition::Fillet(fillet) => {
-                let key = fillet.body();
-                let slot = resolve_body_slot(
-                    &self.bodies,
-                    &self.body_lineage,
-                    backend,
-                    fillet.body_source(),
-                    key,
-                )
-                .map_err(PartFeatureFailure::BodyReference)?;
-                let resolved = fillet
-                    .resolve(&snapshot.parameters)
-                    .map_err(PartFeatureFailure::FilletInput)?;
-                (
-                    slot,
-                    key,
-                    ResolvedCircularPatternFeatureKind::Fillet {
-                        source: first_id,
-                        edges: fillet.edges().to_vec(),
-                        fillet: resolved,
-                    },
-                )
-            }
             other => {
                 return Err(PartFeatureFailure::Unsupported(format!(
-                    "circular pattern source {first_id:?} ({}): expected an extrusion, emboss, chamfer, or fillet",
+                    "circular pattern source {first_id:?} ({}): expected an extrusion or an emboss",
                     other.kind()
                 )));
             }

@@ -3,11 +3,13 @@
 #[path = "circular_pattern_options.rs"]
 mod options;
 
+#[cfg(test)]
+pub use options::CircularPatternOriginAxis;
 pub use options::{
     CircularPatternAxisRef, CircularPatternComputeMethod, CircularPatternExtents,
     CircularPatternInclusion, CircularPatternIrregularMember, CircularPatternOrientation,
-    CircularPatternOriginAxis, CircularPatternPointRef, CircularPatternSpacing,
-    ResolvedCircularAxis, ResolvedCircularPatternFeature, ResolvedCircularPatternFeatureKind,
+    CircularPatternPointRef, CircularPatternSpacing, ResolvedCircularAxis,
+    ResolvedCircularPatternFeature, ResolvedCircularPatternFeatureKind,
 };
 
 use super::{

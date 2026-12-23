@@ -2,6 +2,8 @@
 //! Exhaustive vertical `FeatureSlice` registry for every Part feature and Datum constructor.
 
 mod add_registry;
+mod arg_edit;
+mod arg_schema;
 mod chamfer;
 mod circular_pattern;
 mod coil;
@@ -10,6 +12,7 @@ mod delete_body;
 mod delete_face;
 mod direct_edit;
 mod draft;
+mod emboss;
 mod extrude;
 mod feature_args;
 mod field;
@@ -28,15 +31,20 @@ mod rectangular_pattern;
 mod registry;
 mod replace_face;
 mod revolve;
+mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod source_files;
+#[cfg(test)]
+mod source_files_tests;
 mod spec;
 mod split;
 mod surfacing_slices;
 mod sweep;
 mod thicken_offset;
 mod tool;
+mod unwrap;
 mod wire;
 mod wire_body_analysis;
 mod wire_body_queries;
@@ -81,6 +89,8 @@ mod work_point;
 #[cfg(test)]
 mod add_registry_tests;
 #[cfg(test)]
+mod arg_schema_tests;
+#[cfg(test)]
 mod args_fixture;
 #[cfg(test)]
 mod dressup_args_tests;
@@ -112,6 +122,8 @@ mod panel_surface_cut_tests;
 mod panel_surface_primary_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;
+#[cfg(test)]
+mod part_kinds_tests;
 #[cfg(test)]
 mod spatial_item_tests;
 #[cfg(test)]
@@ -148,9 +160,9 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
+use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
-use registry::{datum_kind_from_def, evaluate_part_slice, solid_kind_from_def};
-use serde::{Deserialize, Serialize};
+
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
     part_recipe_codec,

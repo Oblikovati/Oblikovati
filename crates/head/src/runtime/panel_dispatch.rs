@@ -14,7 +14,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_open_doc_or_part_panel(command_id) {
             return Ok(true);
         }
-        self.try_open_sketch_or_surface_panel(command_id)
+        self.try_sketch_or_shading_command(command_id)
     }
 
     fn try_open_doc_or_part_panel(&mut self, command_id: &str) -> bool {
@@ -37,7 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
-    fn try_open_sketch_or_surface_panel(&mut self, command_id: &str) -> Result<bool, String> {
+    fn try_sketch_or_shading_command(&mut self, command_id: &str) -> Result<bool, String> {
         if command_id == SKETCH_MOVE {
             self.begin_sketch_move();
             return Ok(true);
@@ -46,8 +46,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_sketch3d_panel_from_command(kind);
             return Ok(true);
         }
-        if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
-            self.open_surfacing_panel(kind, ToolLaunchMode::Create)?;
+        if let Some(mode) = super::surface_shading::shading_mode(command_id) {
+            self.toggle_surface_shading(mode)?;
             return Ok(true);
         }
         Ok(false)
@@ -57,20 +57,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_canvas_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             self.start_sketch_or_status(&plane);
-        } else if let GuiShellAction::EditDrawingDetailProperties(req) = action {
-            self.edit_drawing_view_or_status(&req.view_name);
         } else if let Some(kind) = drawing_panel_from_shell_action(action) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
         } else {
             return false;
         }
         true
-    }
-
-    fn edit_drawing_view_or_status(&mut self, view_name: &str) {
-        if let Err(err) = self.edit_drawing_view(view_name) {
-            self.status_message = err;
-        }
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -122,8 +114,6 @@ fn origin_plane_name(kind: GuiOriginPlaneKind) -> &'static str {
 fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     match action {
         GuiShellAction::StartSketchOn(origin) => Some(origin_plane_name(*origin).to_owned()),
-        GuiShellAction::StartSketchOnWorkPlane(id) => Some(format!("plane/{}", id.0)),
-        GuiShellAction::StartSketchOnSelectedFace { key, .. } => Some(format!("face:{key}")),
         GuiShellAction::StartSketchAt {
             origin_plane: Some(origin),
             ..

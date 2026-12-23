@@ -2,7 +2,6 @@
 //! Canonical feature lifecycle, model tree, end-of-part, sketch settings, and datum visibility handlers.
 
 use crate::{
-    FeatureEvaluationStatus,
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{FeatureId, FeatureReadKey},
@@ -20,8 +19,8 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_foundation::{Document, DomainError};
-use serde::{Deserialize, Serialize};
+use oblikovati_foundation::DomainError;
+
 use std::collections::BTreeSet;
 
 /// Wire method name for per-feature runtime timing telemetry.

@@ -249,9 +249,8 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
         .unwrap()
         .parse()
         .unwrap();
-    rt.handle_shell_action(&GuiShellAction::StartSketchOnWorkPlane(
-        oblikovati_foundation::DatumFeatureId(wp_num),
-    ));
+    rt.start_sketch_on_plane(&format!("plane/{wp_num}"))
+        .unwrap();
     assert!(rt.status_message().contains("Started sketch on plane/"));
 
     // 2. Drawing document: ExecuteCommand, EditFeature, Viewport clicks, and Drawing shell actions.

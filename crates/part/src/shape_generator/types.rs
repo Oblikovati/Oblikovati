@@ -284,6 +284,13 @@ pub struct StudyReadiness {
 
 /// Result of running Shape Generator optimization.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub enum StudyRunOutcome {
     Solved(ShapeGeneratorResult),
     NoResults { summary: String, warning: String },
@@ -294,40 +301,46 @@ pub enum StudyRunOutcome {
 pub enum ReportScope {
     #[default]
     Complete,
-    Custom,
 }
 
 /// Export format for Shape Generator reports.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub enum ReportFormat {
     #[default]
     WebPageSingleFile,
-    Html,
-    Rtf,
     Pdf,
-    WordDocument,
 }
 
 impl ReportFormat {
-    /// Human-readable label shown in the Format selector.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::WebPageSingleFile => "Web Page (single file)",
-            Self::Html => "HTML",
-            Self::Rtf => "RTF",
-            Self::Pdf => "PDF",
-            Self::WordDocument => "Word Document",
-        }
-    }
-
     /// Returns whether dynamic interactive content is supported for this format.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn supports_dynamic_content(self) -> bool {
-        matches!(self, Self::WebPageSingleFile | Self::Html)
+        matches!(self, Self::WebPageSingleFile)
     }
 }
 
 /// Options for report generation.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub struct ReportOptions {
     pub scope: ReportScope,
     pub format: ReportFormat,
@@ -358,12 +371,4 @@ impl Default for ReportOptions {
             title: "Shape Generator Report".into(),
         }
     }
-}
-
-/// Target destination for Promote Shape.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PromoteDestination {
-    #[default]
-    CurrentPartFile,
-    StlFile,
 }

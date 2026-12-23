@@ -2,78 +2,10 @@
 //! Admission for sketch authoring actions (#4050).
 use super::*;
 
-pub(super) fn explode_context(
-    _state: &GuiCommandState,
-    _token: u64,
-    _instance: oblikovati_foundation::SketchLocalEntityId,
-) -> bool {
-    false
-}
-
-pub(super) fn selected_face(state: &GuiCommandState, document: u64, key: &str) -> bool {
-    state.document == Some(document)
-        && state.authoring == GuiAuthoringContext::Part
-        && !state.transaction_open
-        && !state.active_express()
-        && state.model_face_chosen
-        && state.selected_edge_count == 0
-        && state.selected_body_keys.is_empty()
-        && matches!(state.selected_face_appearances.as_slice(), [(selected, _)] if selected == key)
-}
-
 pub(super) fn delete_selection(state: &GuiCommandState) -> bool {
     state.authoring == GuiAuthoringContext::Sketch
         && state.sketch_delete_available
         && !state.transaction_open
-}
-
-pub(super) fn create_block(state: &GuiCommandState, name: &str) -> bool {
-    state.sketch_at_ready
-        && !state.transaction_open
-        && !name.contains('\0')
-        && !state.sketch_selection.entities.is_empty()
-}
-
-pub(super) fn select_browser_block(
-    state: &GuiCommandState,
-    document: u64,
-    sketch: oblikovati_foundation::DocumentSketchId,
-    instance: oblikovati_foundation::SketchLocalEntityId,
-) -> bool {
-    state.document == Some(document)
-        && state.authoring == GuiAuthoringContext::Sketch
-        && state.sketch_at_ready
-        && !state.transaction_open
-        && state.browser.as_ref().is_some_and(|browser| {
-            browser
-                .block_instances
-                .iter()
-                .any(|row| row.sketch == sketch && row.id == instance)
-        })
-}
-
-pub(super) fn glyph_context(
-    _state: &GuiCommandState,
-    _token: u64,
-    _expected: Option<oblikovati_foundation::SketchConstraintId>,
-) -> bool {
-    false
-}
-
-pub(super) fn context_candidate(
-    _state: &GuiCommandState,
-    _token: u64,
-    _entity: oblikovati_foundation::SketchLocalEntityId,
-) -> bool {
-    false
-}
-
-pub(super) fn context_dimension(
-    _state: &GuiCommandState,
-    _token: u64,
-    _dimension: oblikovati_foundation::SketchConstraintId,
-) -> bool {
-    false
 }
 
 pub(super) fn dimension_action(
@@ -141,55 +73,12 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SketchMove(action) => {
             crate::declarative::operation_dialogs::sketch_move::sketch_move_enabled(state, *action)
         }
-        GuiShellAction::SelectContextConstraintGlyph { token, glyph }
-        | GuiShellAction::HideContextConstraintGlyph { token, glyph }
-        | GuiShellAction::DeleteContextConstraintGlyph { token, glyph } => {
-            glyph_context(state, *token, Some(*glyph))
-        }
-        GuiShellAction::SetContextConstraintGlyphs { token, .. } => {
-            glyph_context(state, *token, None)
-        }
-        GuiShellAction::ExplodeSketchContext { token, instance } => {
-            explode_context(state, *token, *instance)
-        }
-        GuiShellAction::SelectSketchContextCandidate { token, entity } => {
-            context_candidate(state, *token, *entity)
-        }
-        GuiShellAction::SelectSketchContextDimension { token, dimension } => {
-            context_dimension(state, *token, *dimension)
-        }
-        GuiShellAction::DismissSketchPlacementFailure | GuiShellAction::SelectSketchHudField(_) => {
-            false
-        }
-        GuiShellAction::PlaceSketchBlock(name) => {
-            state.authoring == GuiAuthoringContext::Sketch
-                && !state.transaction_open
-                && state.sketch_block_names.contains(name)
-        }
-        GuiShellAction::SelectBrowserBlock {
-            document,
-            sketch,
-            instance,
-            ..
-        }
-        | GuiShellAction::ExplodeSketchBlock {
-            document,
-            sketch,
-            instance,
-        } => select_browser_block(state, *document, *sketch, *instance),
         GuiShellAction::OpenInferenceScope => {
             state.sketch_at_ready
                 && state.sketch_inference_scope.is_some()
                 && !state.transaction_open
         }
-        GuiShellAction::SelectInferenceGeometry(None)
-        | GuiShellAction::SelectBlockGeometry(false) => true,
-        GuiShellAction::SelectInferenceGeometry(Some(_))
-        | GuiShellAction::SetInferenceScope(_)
-        | GuiShellAction::SelectBlockGeometry(true) => {
-            state.sketch_at_ready && !state.transaction_open
-        }
-        GuiShellAction::CreateSketchBlock(name) => create_block(state, name),
+        GuiShellAction::SetInferenceScope(_) => state.sketch_at_ready && !state.transaction_open,
         _ => return None,
     })
 }

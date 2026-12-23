@@ -42,6 +42,7 @@ pub(crate) const BOUNDARY_PATCH_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_boundary,
     scalars: boundary_patch_scalars,
     apply_edit: boundary_patch_edit,
+    panel_request: super::primary_panels::boundary_request,
 });
 
 pub(crate) const RULED_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -63,6 +64,7 @@ pub(crate) const RULED_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     hydrate_edit: hydrate_ruled,
     scalars: ruled_scalars,
     apply_edit: ruled_edit,
+    panel_request: super::primary_panels::ruled_request,
 });
 
 pub(crate) const NETWORK_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -84,6 +86,7 @@ pub(crate) const NETWORK_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     hydrate_edit: hydrate_network,
     scalars: network_scalars,
     apply_edit: network_edit,
+    panel_request: super::primary_panels::network_request,
 });
 
 pub(crate) const FILL_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -105,6 +108,7 @@ pub(crate) const FILL_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fill,
     scalars: fill_scalars,
     apply_edit: fill_edit,
+    panel_request: super::between_panels::fill_request,
 });
 
 pub(crate) const FIT_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -126,6 +130,7 @@ pub(crate) const FIT_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacin
     hydrate_edit: hydrate_fit,
     scalars: fit_scalars,
     apply_edit: fit_edit,
+    panel_request: super::primary_panels::fit_request,
 });
 
 pub(crate) const BRIDGE_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -147,6 +152,7 @@ pub(crate) const BRIDGE_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_bridge,
     scalars: bridge_scalars,
     apply_edit: bridge_edit,
+    panel_request: super::between_panels::bridge_request,
 });
 
 pub(crate) const SURFACE_OFFSET_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -168,4 +174,5 @@ pub(crate) const SURFACE_OFFSET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_offset,
     scalars: offset_scalars,
     apply_edit: offset_edit,
+    panel_request: super::between_panels::offset_request,
 });

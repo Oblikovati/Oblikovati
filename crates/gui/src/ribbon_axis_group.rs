@@ -65,8 +65,11 @@ fn draw_mode_row(
     cmd: &'static str,
 ) {
     let action = GuiShellAction::Command(cmd);
-    let _disabled = ui.begin_disabled(!action.dispatchable(state));
-    if popup_choice(ui, icons, label) {
+    let disabled = ui.begin_disabled(!action.dispatchable(state));
+    let chosen = popup_choice(ui, icons, label);
+    drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
+    if chosen {
         actions.push(action);
         ui.close_current_popup();
     }

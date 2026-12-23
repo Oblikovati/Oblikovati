@@ -3,12 +3,11 @@
 
 use crate::assembly::{AssemblyRelationshipKind as K, AssemblyRelationshipRecipe as Rel, *};
 use crate::assembly_constraint::{
-    self as ac, AssemblyConstraintRef as R, AssemblyConstraintUnit as U, solver as cs, *,
+    AssemblyConstraintRef as R, AssemblyConstraintUnit as U, solver as cs, *,
 };
-use crate::assembly_joint::{solver as js, *};
+use crate::assembly_joint::*;
 use crate::assembly_pattern::*;
 use crate::slices::{AssemblyCommandKind as Cmd, AssemblyCommandSlice as Slice};
-use oblikovati_api::types::Matrix;
 use oblikovati_command_core::{
     CommandCoord, CommandSlice, CommandToken as Tok, InteractiveTool, PanelValue as PV,
     ToolLaunchMode as Mode, ToolPick as Pick, ToolStepOutcome as Out,
@@ -25,20 +24,6 @@ fn rel(id: u64, kind: K, offset: f64) -> Rel {
     (r.id, r.kind, r.offset) = (id, kind, offset);
     r.name = format!("{}:{id}", kind.name_prefix());
     r
-}
-
-fn jrel(id: u64, kind: K, a: &str, pa: [f64; 3], b: &str, pb: [f64; 3]) -> Rel {
-    let first_origin = Some(JointOriginRef::corner(a, pa));
-    let second_origin = Some(JointOriginRef::corner(b, pb));
-    let jr = AssemblyJointRecipe {
-        first_origin,
-        second_origin,
-        ..Default::default()
-    };
-    Rel {
-        joint: Some(jr),
-        ..rel(id, kind, 0.0)
-    }
 }
 
 fn start(kind: Cmd, mode: Mode) -> Box<dyn InteractiveTool> {
@@ -133,20 +118,9 @@ fn constraint_solver_all_modes_and_conflicts() {
 
 #[test]
 fn joint_domain_limits_labels_expressions_and_solver() {
-    use AssemblyJointType::{self as JT, *};
-    use JointDriveParameter::*;
-    for jt in JT::ALL {
-        let exp = if jt == Automatic { Rigid } else { jt };
-        assert!(jt.icon_name().starts_with("joint-"));
-        assert_eq!(JT::from_label(&format!(" {} ", jt.label())), Some(jt));
-        assert_eq!(jt.supports_modify(), !matches!(jt, Ball | Automatic));
-        assert_eq!(jt.supports_lock_protect(), !matches!(jt, Rigid | Automatic));
-        assert_eq!(JT::from_kind(jt.resolved_kind()), Some(exp));
-    }
-    assert!(JT::from_label("?").is_none() && JT::from_kind(K::Mate).is_none());
-    assert!(Angular.label() == "Angular" && Linear.label() == "Linear");
-    assert!(Angular.unit() == U::Degrees && Linear.unit() == U::Millimeters);
-
+    use AssemblyJointType::{self as JT, Ball};
+    assert!(JT::from_kind(K::Mate).is_none());
+    assert_eq!(JT::from_kind(K::Ball), Some(Ball));
     let mut lim = AssemblyJointLimits::default();
     assert!(!lim.any_enabled() && lim.is_angular_within_limits(999.0));
     (lim.angular_start_enabled, lim.linear_start_enabled) = (true, true);
@@ -176,60 +150,16 @@ fn joint_domain_limits_labels_expressions_and_solver() {
     r.offset = 0.0;
     assert_eq!(fl(&r), "Rotational:1 (+/-)");
     assert_eq!(format_joint_mm(-1e-12), "0.000 mm");
-    assert_eq!(format_joint_deg(-1e-12), "0.00 deg");
-    assert_eq!(format_joint_deg(12.345), "12.35 deg");
-    let pj = |s| parse_joint_expression(s, U::Millimeters);
-    assert_eq!(pj("10 mm - 3 mm"), Ok(7.0));
-    assert!([" ", "bad + 1", "mm", "NaN"].iter().all(|s| pj(s).is_err()));
-
-    let empty = rel(1, K::Rigid, 0.0);
-    let no_orig = Rel {
-        joint: Some(Default::default()),
-        ..empty.clone()
-    };
-    assert_eq!(js::solve_joint_transform(&empty, ID16, ID16, false), ID16);
-    assert_eq!(js::solve_joint_transform(&no_orig, ID16, ID16, true), ID16);
-    assert!(js::joint_occurrences(&empty).is_none());
-    assert!(!js::same_occurrence_pair(&empty, &empty));
-
-    let (pa, pb) = ([1., 0., 2.], [5., 0., 2.]);
-    let mut j1 = jrel(10, K::Rotational, "A:1", pa, "B:1", pb);
-    j1.offset = 3.0;
-    let jr = j1.joint.as_mut().unwrap();
-    (jr.align_flip, jr.connect_flip, jr.limits.linear_current_mm) = (true, true, 1.0);
-    let m1 = js::solve_joint_transform(&j1, ID16, ID16, true);
-    assert!(m1[0].abs() < 1e-9 && (m1[4] - 1.0).abs() < 1e-9 && (m1[10] + 1.0).abs() < 1e-9);
-
-    let j2 = jrel(11, K::Slider, "B:1", pb, "A:1", pa);
-    let j3 = jrel(12, K::Rigid, "B:1", pb, "C:1", [0.; 3]);
-    let s1 = from_ref(&j1);
-    assert!(js::same_occurrence_pair(&j1, &j2));
-    assert!(js::has_existing_joint_between(s1, "B:1", "A:1", None));
-    assert!(!js::has_existing_joint_between(s1, "B:1", "A:1", Some(10)));
-    assert!(js::detect_joint_conflict(&[j1.clone(), j3.clone(), empty.clone()], &j2).is_none());
-    let mut j2r = j2;
-    j2r.kind = K::Rigid;
-    assert!(js::detect_joint_conflict(s1, &j2r).is_some());
-    j2r.suppressed = true;
-    assert!(js::detect_joint_conflict(s1, &j2r).is_none());
-    assert!(js::detect_joint_conflict(&[j3], &empty).is_none());
 }
 
 #[test]
 fn assembly_recipes_and_patterns() {
-    use AssemblyCircularOrientation as COri;
-    use AssemblyCircularPositioning as CPos;
     use AssemblyPatternAxis as Ax;
     use K::*;
     let chk = |ks: &[K]| {
         for &k in ks {
-            let (t, i) = k.dialog_tab_and_type();
-            let exp = if k.is_joint() {
-                U::None
-            } else {
-                constraint_unit(t, i)
-            };
-            assert!(!k.name_prefix().is_empty() && k.unit() == exp);
+            assert!(!k.name_prefix().is_empty());
+            assert!(!k.is_joint() || k.unit() == U::None);
         }
     };
     chk(&[Mate, Flush, Angle, Tangent, Insert, Symmetry, Rotation]);
@@ -252,7 +182,6 @@ fn assembly_recipes_and_patterns() {
     recs.push(mk("V:1", "v.opd", vec![], true));
     assign_open_occurrence_ids(&mut recs).unwrap();
     assert!(assign_open_occurrence_ids(&mut recs).is_err());
-    assert_eq!(component_references(&recs), vec!["a.opd"]);
     assert_eq!(recs[0].placement().unwrap().cells, ID16);
     assert_eq!(recs[1].placement().unwrap().cells, ID16);
 
@@ -272,29 +201,10 @@ fn assembly_recipes_and_patterns() {
     assert!([Ax::X, Ax::Y, Ax::Z].map(Ax::label) == ["X Axis", "Y Axis", "Z Axis"]);
     assert_eq!([Ax::X, Ax::Y, Ax::Z].map(Ax::origin_row_index), [3, 4, 5]);
     assert_eq!(Ax::Z.unit_vector(), [0., 0., 1.]);
-    let names = ["X", "Component Pattern bad:1", "Component Pattern 3:1"];
-    assert_eq!(next_pattern_name(&names), "Component Pattern 4:1");
-    let mut seed = Matrix { cells: ID16 };
-    (seed.cells[3], seed.cells[11]) = (10., 5.);
-    let rev = rectangular_instance_transform(&seed, Ax::Z, 2, 4., true, Some(Ax::Y), 1, 3., true);
-    assert_eq!((rev.cells[7], rev.cells[11]), (-3.0, -3.0));
-    let rt = |n, row, rn| rectangular_transforms(&seed, Ax::X, n, 2., false, row, rn, 3., false);
-    assert_eq!((rt(0, None, 0).len(), rt(2, Some(Ax::Y), 2).len()), (1, 4));
-    assert_eq!(circular_step_angle_deg(1, 90., CPos::Fitted), 0.0);
-    assert_eq!(circular_step_angle_deg(4, 45., CPos::Incremental), 45.0);
-    let ctf = |ax, r, o| circular_instance_transform(&seed, ax, 1, 4, 90., r, CPos::Incremental, o);
-    let fx = ctf(Ax::X, true, COri::Fixed);
-    let ry = ctf(Ax::Y, false, COri::Rotational);
-    assert!((fx.cells[0] - 1.0).abs() < 1e-9 && (fx.cells[7] - 5.0).abs() < 1e-9);
-    assert!((ry.cells[11] + 10.0).abs() < 1e-9);
-    let ct = circular_transforms(&seed, Ax::Z, 0, 90., false, CPos::Fitted, COri::Fixed);
-    assert_eq!(ct.len(), 1);
 }
 
 #[test]
 fn constraint_refs_limits_and_interactive_tool() {
-    use AssemblyConstraintTab::*;
-    use LimitViolationField as LVF;
     let (o, x, y, z) = ([0.; 3], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]);
     let (a, b) = (String::from("A"), String::from("B"));
     let ua = R::AssemblyUcs {
@@ -343,7 +253,7 @@ fn constraint_refs_limits_and_interactive_tool() {
         center: o,
         radius: 5.,
     };
-    let (cfa, cfb) = (cf(a.clone()), cf(b.clone()));
+    let cfa = cf(a.clone());
     let cea = R::OccurrenceCircularEdge {
         occurrence: a,
         edge_id: "E".into(),
@@ -365,47 +275,14 @@ fn constraint_refs_limits_and_interactive_tool() {
     assert!(pa.ucs_info().is_none() && ca.occurrence_name().is_none());
     assert_eq!(co.occurrence_name(), Some("A"));
 
-    let ok = is_reference_accepted;
-    assert!(!ok(Assembly, 0, 0, 0, None, &aa, false));
-    assert!(ok(Assembly, 1, 2, 0, None, &pa, false));
-    assert!(ok(Assembly, 1, 2, 1, Some(&pa), &fo, false));
-    assert!(ok(Assembly, 1, 2, 2, Some(&pa), &seb, false));
-    assert!(!ok(Assembly, 1, 2, 3, None, &seb, false));
-    assert!(ok(Assembly, 2, 0, 0, None, &cfa, false));
-    assert!(!ok(Assembly, 2, 0, 1, None, &cfb, false));
-    assert!(!ok(Assembly, 2, 0, 1, Some(&cfa), &po, false));
-    assert!(ok(Assembly, 2, 0, 1, Some(&cfa), &fo, false));
-    assert!(ok(Assembly, 2, 0, 1, Some(&cfa), &cfb, false));
-    assert!(!ok(Assembly, 2, 0, 2, Some(&cfa), &cfb, false));
-    assert!(ok(Assembly, 3, 0, 1, Some(&cea), &ao, false));
-    assert!(!ok(Assembly, 3, 0, 1, Some(&cea), &cea, false));
-    assert!(ok(Assembly, 4, 0, 0, None, &wp, false));
-    assert!(ok(Motion, 0, 0, 1, Some(&cfa), &ao, false));
-    assert!(!ok(Motion, 1, 0, 0, None, &fo, false));
-    assert!(!ok(Motion, 1, 0, 1, Some(&cfa), &cfa, false));
-    assert!(ok(Transitional, 0, 0, 0, None, &cea, false));
-    assert!(ok(Transitional, 0, 0, 1, Some(&cea), &fo, true));
-    assert!(!ok(Transitional, 0, 0, 1, Some(&cea), &fo, false));
-    assert!(!ok(Transitional, 0, 0, 2, None, &cea, false));
-    assert!(!ok(ConstraintSet, 0, 0, 2, None, &ua, false));
-    assert!(!ok(Assembly, 9, 0, 0, None, &pa, false));
-
     let drv = AssemblyDriveSettings::for_value(5.0);
     assert_eq!((drv.start, drv.end), (5.0, 15.0));
     let mut inv = AssemblyRelationshipLimits::default();
     (inv.min_enabled, inv.min_value) = (true, 20.0);
     (inv.max_enabled, inv.max_value) = (true, 10.0);
-    assert!(!inv.is_default() && validate_limits(15., &inv) == Err(LVF::Minimum));
-    let vf = validate_limits_with_focus;
-    assert_eq!(vf(15., &inv, None), Err(LVF::Minimum));
-    assert_eq!(vf(15., &Default::default(), None), Ok(()));
-    assert!(ac::parse_constraint_expression("", U::None).is_err());
-    assert!(ac::parse_constraint_expression("NaN", U::None).is_err());
-    assert_eq!(ac::parse_constraint_expression("45°", U::Degrees), Ok(45.0));
-    assert_eq!(ac::parse_constraint_expression("3.5", U::None), Ok(3.5));
+    assert!(!inv.is_default() && inv.any_enabled());
     assert_eq!(format_constraint_value(-1e-12, U::Millimeters), "0.000 mm");
     assert_eq!(format_constraint_value(1., U::None), "");
-    assert_eq!(constraint_unit(ConstraintSet, 0), U::None);
 
     let rej = |o| matches!(o, Out::Rejected { .. });
     let cont = |o| matches!(o, Out::Continue { .. });

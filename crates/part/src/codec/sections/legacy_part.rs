@@ -3,7 +3,7 @@
 mod cap_binding;
 pub use cap_binding::LegacyCapBindingVerifier;
 mod face_producer;
-pub use face_producer::{LegacyExtrusionFaceProducer, LegacyExtrusionFaceRole};
+pub use face_producer::LegacyExtrusionFaceRole;
 mod side_binding;
 pub use side_binding::LegacySideLineageWitness;
 mod source;
@@ -20,6 +20,13 @@ use source::{LegacyExtrude, LegacyFeature};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Resolve a Go profile index to its exact authored boundaries, refusing ambiguity.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub trait LegacyProfileResolver {
     /// Resolve the saved index using verified Go-compatible profile semantics.
     /// Example: `resolver.resolve(&candidate, sketch, 0)?`.
@@ -32,6 +39,13 @@ pub trait LegacyProfileResolver {
 }
 /// One source feature and its validated native prism definition, without a new feature identity.
 #[derive(Debug)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub struct LegacyExtrusionCandidate {
     pub name: String,
     pub creation_sequence: u64,
@@ -40,6 +54,13 @@ pub struct LegacyExtrusionCandidate {
 }
 /// An isolated candidate; it is not a migrated or open document.
 #[derive(Debug)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub struct LegacyPartCandidate {
     pub sketches: LegacySketchCandidate,
     pub extrusions: Vec<LegacyExtrusionCandidate>,
@@ -72,6 +93,13 @@ impl LegacyPartCandidate {
 impl DocumentPackage {
     /// Prepare supported sketches and extrusions without adopting or modifying the package.
     /// Example: `let candidate = package.prepare_legacy_part_candidate(&resolver)?;`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn prepare_legacy_part_candidate(
         &self,
         resolver: &dyn LegacyProfileResolver,
@@ -171,6 +199,13 @@ fn require_supported_model(model: Option<&serde_yaml_ng::Value>) -> Result<(), P
     }
     Ok(())
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn failure(error: impl std::fmt::Display) -> PackageCodecError {
     PackageCodecError(format!(
         "legacy model.features: expected a supported, lossless extrusion recipe: {error}"
@@ -241,6 +276,13 @@ fn validate_boundary_ownership(
     }
     Ok(())
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn profile_index(extrude: &LegacyExtrude) -> Result<usize, PackageCodecError> {
     match (extrude.profile, extrude.profiles.as_slice()) {
         (None, []) => Ok(0),
@@ -251,6 +293,13 @@ fn profile_index(extrude: &LegacyExtrude) -> Result<usize, PackageCodecError> {
         ))),
     }
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn distance(extrude: &LegacyExtrude) -> Result<f64, PackageCodecError> {
     if extrude.operation != "newBody"
         || !matches!(extrude.extent.as_str(), "" | "distance")

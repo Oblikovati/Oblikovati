@@ -15,6 +15,13 @@ struct SketchSegment2D {
 /// Detect whether `candidate` is an interior diagonal/chord strictly crossing inside
 /// a closed boundary loop formed by other non-construction curves in `geometry`.
 /// Example: `is_interior_diagonal_curve(sketch.geometry(), line_id)`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn is_interior_diagonal_curve(geometry: &Sketch2D, candidate: SketchEntityId) -> bool {
     let Some(line) = geometry.lines().iter().find(|l| l.id == candidate) else {
         return false;
@@ -47,6 +54,13 @@ pub fn is_interior_diagonal_curve(geometry: &Sketch2D, candidate: SketchEntityId
 /// Walk connected non-construction boundary curves starting at `seed` when
 /// Automatic Edge Chain is enabled, skipping interior diagonal chords.
 /// Example: `chain_sketch_boundary_loop(sketch.geometry(), clicked_curve)`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn chain_sketch_boundary_loop(
     geometry: &Sketch2D,
     seed: SketchEntityId,

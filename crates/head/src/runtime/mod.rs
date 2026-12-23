@@ -14,6 +14,7 @@ mod assembly_panels_commit;
 mod assembly_panels_helpers;
 mod builtin_commands;
 mod command_words;
+mod desktop_open;
 pub mod display_host;
 mod document_camera;
 mod document_projection;
@@ -38,9 +39,12 @@ mod panel_dispatch;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
+mod pick_filter;
 mod prompt_modals;
 mod prompt_preferences;
+mod recent_documents;
 pub mod scene_upload;
+mod script_run;
 mod section_view_modals;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
@@ -52,11 +56,13 @@ mod sketch3d_panels_helpers;
 mod sketch3d_picks;
 mod sketch_annotations;
 mod sketch_grid;
+mod sketch_marks;
+mod sketch_menu;
 mod sketch_move_modals;
 mod sketch_overlay;
 mod sketch_preview;
 mod sketch_tool_input;
-mod surfacing_panel;
+mod surface_shading;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -64,6 +70,7 @@ pub mod updater_bridge;
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
 mod viewport_pick;
+mod window_state;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 mod work_overlay;
@@ -102,6 +109,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     frame: RuntimeFrameState,
     producer_digest: express_producer::SharedProducerDigest,
+    script_engine: script_run::ScriptEngine,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -150,6 +158,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch3d_panels: Default::default(),
             frame: RuntimeFrameState::from_env(),
             producer_digest,
+            script_engine: script_run::own_engine(),
         }
     }
 
@@ -206,7 +215,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drop(self.drawing_canvas.cancel());
         }
         if self.assembly_viewport.active_panel().is_some() {
-            drop(self.assembly_viewport.cancel());
+            self.assembly_viewport.cancel();
         }
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
@@ -309,6 +318,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let raw_events = std::mem::take(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
+        self.note_open_files();
+        self.note_shading_limits();
         let _ = self.sync_display_from_workspace()?;
         self.refresh_sketch_preview();
         Ok(gui_events)
@@ -370,6 +381,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .accessible_widgets
             .clone_from(&output.accessible_widgets);
+        self.frame.marks.shown.clone_from(&output.sketch_marks);
         self.frame.close_prompt.clone_from(&output.close_prompt);
         self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
@@ -396,6 +408,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method == oblikovati_api::wire::METHOD_SCRIPT_RUN {
+            return self.dispatch_script_run(request, capture);
+        }
         self.frame.wire_calls += 1;
         let before = self.status_message.clone();
         self.workspace.set_status_text(&before);

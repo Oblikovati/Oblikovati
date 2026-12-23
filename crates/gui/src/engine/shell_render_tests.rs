@@ -39,7 +39,6 @@ fn base_request(
             undo_label: Some("Edit".into()),
             redo_label: Some("Edit".into()),
             extrude_available: true,
-            fillet_available: true,
             sketch_delete_available: true,
             sketch_format_available: true,
             look_at_available: true,
@@ -133,9 +132,6 @@ fn ribbon_renders_every_active_tab_appearance_and_placement() {
         let mut req = base_request(doc_type, authoring);
         if sketch3d {
             req.commands.active_spatial_sketch = Some(oblikovati_foundation::DocumentSketchId(1));
-        }
-        if doc_type == DOCUMENT_PART {
-            req.commands.active_freeform_feature = Some(oblikovati_foundation::DatumFeatureId(1));
         }
         for &tab in tabs {
             engine.ribbon.select_tab(tab);

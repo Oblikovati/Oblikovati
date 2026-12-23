@@ -263,7 +263,7 @@ fn save_asm_with_ref(
     let id = save_asm(ws, guids, path);
     let _ = ws
         .edit_assembly(id, "Seed", |doc| {
-            doc.place_occurrence("C:1", child_ref, vec![1.0; 16])
+            doc.place_occurrence("C:1", child_ref, oblikovati_assembly::identity_transform())
         })
         .unwrap();
     ws.save_document(id, "0.170.0", guids).unwrap();

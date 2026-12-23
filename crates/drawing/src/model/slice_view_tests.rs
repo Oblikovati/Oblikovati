@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::model::{DrawingViewSketchEntity, DrawingViewSketchSpec};
 use oblikovati_api::types::{BASE_VIEW_FRONT, BASE_VIEW_TOP};
 
 fn sample_related_views_with_line_sketch() -> (DrawingDocument, String) {

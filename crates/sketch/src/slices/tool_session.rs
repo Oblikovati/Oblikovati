@@ -7,7 +7,8 @@ use super::{
     tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
-    tool_recipe::{MOUSE_POSITION, SketchToolRecipe, TYPED_LENGTH},
+    tool_prompts::next_prompt,
+    tool_recipe::{MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TYPED_LENGTH},
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -104,7 +105,7 @@ impl SketchInteractiveTool {
                 "expected a picked position, got entity {id:?}"
             ));
         }
-        self.add_point(position.into())
+        self.add_point(format!("{position}{ON_CURVE}{entity}"))
     }
 
     /// What the tool still needs, or `None` when it can finish.
@@ -216,7 +217,7 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn prompt(&self) -> &str {
-        meta_for(self.kind()).prompt
+        next_prompt(&self.recipe)
     }
 
     fn options(&self) -> &[&str] {

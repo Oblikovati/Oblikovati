@@ -6,8 +6,7 @@ use super::panel_parts::{
 use crate::{
     feature::surfacing_feature::{SurfacingDeformKind, SurfacingOperation},
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn, point_text},
+        panel_input::{PanelInput, PanelRequest, point_text},
         spec::prelude::*,
     },
 };
@@ -63,14 +62,6 @@ pub(super) const DEFORM_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::CvSculpt => sculpt_request,
-        PartFeatureKind::Deform => deform_request,
-        _ => return None,
-    })
-}
-
 fn target(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
     match <[String; 1]>::try_from(input.surfaces("surfaces")?) {
         Ok([only]) => Ok(only),
@@ -87,7 +78,7 @@ fn vertex(input: &mut PanelInput<'_>, id: &'static str) -> Result<i64, DomainErr
     }
 }
 
-fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let moved = json!({
         "u": vertex(input, "u")?,
         "v": vertex(input, "v")?,
@@ -102,7 +93,7 @@ fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErro
     Ok(PanelRequest::feature(KIND_CV_SCULPT, args))
 }
 
-fn deform_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn deform_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mode = input.choice_as("mode", MODES)?;
     let axis = input.choice("axis")?;
     let axis = AXES.iter().position(|name| *name == axis);

@@ -21,6 +21,8 @@ struct PreviewKey {
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
     selected: Vec<u64>,
+    /// The entities of the marks that the user points at or selected.
+    marked: Vec<u64>,
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -76,7 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if key == self.frame.sketch_preview.key {
             return;
         }
-        let strokes = key.as_ref().and_then(|key| self.strokes_at(key.cursor));
+        let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
         self.frame.sketch_preview.key = key;
         self.frame.sketch_preview.show(strokes);
     }
@@ -87,19 +89,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {
-            cursor: self.cursor_over_model(),
+            cursor: self
+                .cursor_over_model()
+                .filter(|_| self.hovered_mark().is_none()),
             camera: self.current_camera,
             document: document.map(|document| (document.id(), document.generation())),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
             selected: self.workspace.selected_sketch_entities(),
+            marked: self.entities_of_marks(),
         })
     }
 
-    fn strokes_at(&mut self, cursor: Option<[i32; 2]>) -> Option<Arc<dyn SketchOverlaySampler>> {
+    fn strokes_at(&mut self, key: &PreviewKey) -> Option<Arc<dyn SketchOverlaySampler>> {
         // A view that cannot take a click has no preview; the click tells the reason.
-        let cursor = cursor.and_then(|cursor| self.sketch_position(cursor).ok());
+        let cursor = key
+            .cursor
+            .and_then(|cursor| self.sketch_position(cursor).ok());
         let plane = render_plane(self.edited_sketch_plane().ok()?);
-        self.workspace.preview_sketch_click(cursor, plane)
+        self.workspace
+            .preview_sketch_click(cursor, plane, &key.marked)
     }
 
     /// Take the strokes at the cursor that the window does not show yet.
@@ -128,16 +136,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.workspace.looks_at_sketch_plane() {
             return;
         }
-        let facing = self
-            .edited_sketch_plane()
-            .and_then(|plane| self.current_camera.facing_sketch(plane));
-        match facing {
-            Ok(camera) => {
-                self.remember_view();
-                self.show_view(scene_upload::camera_state_from_viewport(&camera));
-            }
-            Err(cause) => self.status_message = cause,
+        let plane = self.edited_sketch_plane();
+        if let Err(cause) = plane.and_then(|plane| self.face_plane(plane)) {
+            self.status_message = cause;
         }
+    }
+
+    /// Turn the camera to a plane, and keep the old view for View Previous.
+    pub(super) fn face_plane(&mut self, plane: ViewportPlaneFrame) -> Result<(), String> {
+        let camera = self.current_camera.facing_sketch(plane)?;
+        self.remember_view();
+        self.show_view(scene_upload::camera_state_from_viewport(&camera));
+        Ok(())
     }
 }
 

@@ -25,6 +25,13 @@ const MARK_SURFACE_LIFT_CM: f64 = 0.004;
 
 /// Mark command eligibility evaluated against the active part's live B-rep bodies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub enum MarkEligibility {
     /// Exactly one positive-volume solid body exists.
     Eligible,
@@ -36,6 +43,13 @@ pub enum MarkEligibility {
 
 /// Evaluate Mark eligibility from exact B-rep solid counts and analytic volumes.
 /// Example: `check_mark_eligibility(history, document, evaluation.ordered_bodies())`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn check_mark_eligibility<'a>(
     history: &DocumentEditHistory,
     document: DocumentGuid,

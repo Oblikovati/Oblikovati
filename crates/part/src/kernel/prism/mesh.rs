@@ -37,6 +37,13 @@ pub struct PrismFaceMesh {
 impl PrismFaceMesh {
     /// The face's outline, for display: facet sides only one of this face's facets uses.
     /// Example: `face.boundary_segments()` gives a square's four sides for its two triangles.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn boundary_segments(&self) -> Vec<[[f64; 3]; 2]> {
         boundary_segments(&self.triangles)
     }

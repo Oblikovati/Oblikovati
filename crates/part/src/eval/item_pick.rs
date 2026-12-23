@@ -25,6 +25,9 @@ use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
 /// The kind number of a vertex in a reference key.
 const VERTEX_KEY: u32 = 3;
 
+/// The reference of an edge, and a position on it.
+type EdgeHit = (String, [f64; 3]);
+
 /// The view line through the cursor, its visible parts, and the pick radius around it.
 pub(super) struct Sight<'a> {
     pub(super) part: &'a PartDocument,
@@ -116,7 +119,7 @@ impl EvaluatedPart {
             SelectorKind::WorkPlane => self.plane_item(&sight),
             SelectorKind::Body => self.body_item(&sight),
             SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
-            SelectorKind::Edge => self.edge_item(&sight),
+            SelectorKind::Edge => Ok(self.edge_hit(&sight)?.map(|(edge, _)| edge)),
             SelectorKind::Vertex => self.point_item(&snapshot, &sight),
             SelectorKind::Profile => self.profile_item(&snapshot, &sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(&snapshot, &sight, false)),
@@ -157,8 +160,8 @@ impl EvaluatedPart {
         if let Some(curve) = self.curve_item(snapshot, sight, false) {
             return Ok(Some(curve));
         }
-        match self.edge_item(sight)? {
-            Some(edge) => Ok(Some(edge)),
+        match self.edge_hit(sight)? {
+            Some((edge, _)) => Ok(Some(edge)),
             None => self.plane_item(sight),
         }
     }
@@ -175,7 +178,30 @@ impl EvaluatedPart {
         Ok(index.map(|index| format!("body/{index}")))
     }
 
-    fn edge_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+    /// The visible edge under a view line as `edge:<key>`, and the exact position on it that is
+    /// nearest to the line. The arguments are as in [`Self::pick_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let edge = evaluated.pick_edge_item(&part, line, &[([0.0, 100.0], false)], [0.1, 0.0]);
+    /// assert_eq!(edge.unwrap(), None);
+    /// ```
+    pub fn pick_edge_item(
+        &self,
+        part: &PartDocument,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<EdgeHit>, DomainError> {
+        self.edge_hit(&Sight::new(part, line, spans, aperture))
+    }
+
+    fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         // The pick radius at the far side of the model, thus no edge at the border is lost.
         let reaches = self
@@ -183,7 +209,7 @@ impl EvaluatedPart {
             .into_iter()
             .map(|at| sight.measure(at).0);
         let widest = sight.radius(reaches.fold(0.0, f64::max));
-        let mut nearest: Option<(f64, String)> = None;
+        let mut nearest: Option<(f64, EdgeHit)> = None;
         let bodies = self.evaluation().ordered_bodies();
         for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
             // The hits are in the order of their distance from the eye.
@@ -194,7 +220,8 @@ impl EvaluatedPart {
                     .is_none_or(|(best, _)| hit.distance < *best);
                 let near = hit.distance <= sight.radius(hit.reach);
                 if near && closer && self.is_seen(sight, hit.point)? {
-                    nearest = Some((hit.distance, format!("edge:{}", hex_key(&hit.key))));
+                    let edge = format!("edge:{}", hex_key(&hit.key));
+                    nearest = Some((hit.distance, (edge, hit.point)));
                 }
             }
         }

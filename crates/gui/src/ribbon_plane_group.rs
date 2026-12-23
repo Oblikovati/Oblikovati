@@ -151,11 +151,13 @@ fn draw_popup_action(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if popup_choice(ui, icons, name) {
+    let chosen = popup_choice(ui, icons, name);
+    drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
+    if chosen {
         actions.push(action);
         ui.close_current_popup();
     }
-    drop(disabled);
 }
 
 fn popup_choice(ui: &Ui, icons: &GuiRibbonIcons, name: &str) -> bool {

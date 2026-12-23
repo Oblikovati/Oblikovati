@@ -3,9 +3,9 @@
 //! with rename-resilient `(FeatureId, DocumentSketchId, ParameterId)` bindings
 //! (Section 1 / S14; #4248, #4251, #4252, #4253, #4261).
 
-pub use super::inputs_resolve::{
-    resolve_curve_ref, resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
-};
+#[cfg(test)]
+pub use super::inputs_resolve::resolve_surface_body_ref;
+pub use super::inputs_resolve::{resolve_curve_ref, resolve_surface_ref, resolve_work_plane_ref};
 pub(crate) use super::inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 
 use crate::document_sketch::DocumentSketchId;

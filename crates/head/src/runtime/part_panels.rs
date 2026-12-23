@@ -147,11 +147,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 pub(super) fn point_hits_any_widget(widgets: &[GuiAccessibleWidget], pos: [i32; 2]) -> bool {
+    widgets.iter().any(|w| bounds_contain(w.bounds, pos))
+}
+
+pub(super) fn bounds_contain([x0, y0, x1, y1]: [f32; 4], pos: [i32; 2]) -> bool {
     let (px, py) = (pos[0] as f32, pos[1] as f32);
-    widgets.iter().any(|w| {
-        let [x0, y0, x1, y1] = w.bounds;
-        px >= x0 && px <= x1 && py >= y0 && py <= y1
-    })
+    px >= x0 && px <= x1 && py >= y0 && py <= y1
 }
 
 /// The 12 slice-less Part panels have no `FeatureSlice` yet (#4305 review); a commit would

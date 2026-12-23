@@ -13,11 +13,10 @@ use crate::sketch::{
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH_ENVIRONMENT};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    CommandSlice, CommandToken, FeatureSlice, InteractiveTool, PanelControlSpec, PanelSection,
-    PanelValue, PropertyPanelSpec, RecipeCodec, SelectorKind, ShortcutChord, Surface,
-    ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode, WireEndpoint,
+    CommandSlice, FeatureSlice, InteractiveTool, PropertyPanelSpec, RecipeCodec, ShortcutChord,
+    Surface, ToolLaunchMode, TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{Dimension, DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId};
 use serde::{Deserialize, Serialize};
 
 /// Typed recipe for applying one [`SketchConstraintKind`] vertical slice to [`crate::Sketch2D`].

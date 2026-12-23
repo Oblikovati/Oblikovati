@@ -21,37 +21,34 @@ mod images;
 mod spatial;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
 pub use block_instances::SketchBlockInstance;
-pub use images::{SketchImage, SketchImageOrientation};
+pub use images::SketchImage;
 mod translation;
 mod version;
 mod visibility;
-pub use construction::SketchConstructionReport;
+
 mod frame_edit;
 mod frame_topology;
-pub use frame_edit::{SketchFrameAxisEdit, SketchFrameEditDefinition, SketchFrameOrigin};
+pub use frame_edit::{SketchFrameEditDefinition, SketchFrameOrigin};
 pub use frame_topology::SketchFrameTopologyOrigin;
 mod orientation;
-pub use orientation::UnavailableSketchAxes;
+
 pub use orientation::{SketchAxisReference, SketchAxisResolver, SketchOrientationDefinition};
 mod placement;
 pub use placement::{
     SketchPlacement, SketchPlaneLookupError, SketchPlaneResolver, WorkPlaneOrigin,
-    WrappedCylinderPlacement, unavailable_face,
+    WrappedCylinderPlacement,
 };
 mod point_projection;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
-pub use geometry_projection::{CutEdgeCurve2D, SketchGeometryProjection, SketchProjectionSource};
+pub use geometry_projection::SketchGeometryProjection;
 mod readiness;
 mod references;
 pub use references::{DocumentSketchReferenceIndex, SketchReferenceTarget};
 mod recompute;
 pub use health::{PlacedSketchHealth, SketchEvaluation, SketchSolveDiagnostics};
-pub use readiness::{SketchReadinessCause, SketchReadinessError};
-pub use recompute::SketchSolveScope;
-pub use recompute::{
-    DocumentSketchRecompute, DocumentSketchSolveOutcome, DocumentSketchSolveReport,
-};
+pub use readiness::SketchReadinessError;
+
 /// How a sketch's lines are drawn; a part left unset draws as the application's default.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -477,3 +474,11 @@ fn missing_sketch(id: DocumentSketchId) -> SketchError {
         "document sketch ID {id:?}: expected an existing sketch"
     ))
 }
+
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use images::SketchImageOrientation;
+#[cfg(test)]
+pub(crate) use readiness::SketchReadinessCause;
+#[cfg(test)]
+pub(crate) use recompute::DocumentSketchSolveOutcome;

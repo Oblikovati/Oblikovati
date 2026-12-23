@@ -78,7 +78,7 @@ fn options_filter_dimensions_and_constraints_independently() {
         &units,
     )
     .unwrap();
-    assert!(constraints_only.is_empty());
+    assert!(constraints_only.constraints.is_empty() && constraints_only.dimensions.is_empty());
     let neither = plan_auto_dimension(
         &sketch,
         &AutoDimensionOptions {
@@ -89,5 +89,5 @@ fn options_filter_dimensions_and_constraints_independently() {
         &units,
     )
     .unwrap();
-    assert!(neither.is_empty());
+    assert!(neither.constraints.is_empty() && neither.dimensions.is_empty());
 }

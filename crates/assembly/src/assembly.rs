@@ -315,15 +315,6 @@ impl AssemblyOccurrenceRecipe {
     }
 }
 
-/// Return each external component once, in placement order; example: `component_references(&occurrences)`.
-pub fn component_references(records: &[AssemblyOccurrenceRecipe]) -> Vec<&str> {
-    let mut seen = std::collections::BTreeSet::new();
-    records
-        .iter()
-        .filter_map(AssemblyOccurrenceRecipe::component_reference)
-        .filter(|name| seen.insert(*name))
-        .collect()
-}
 fn validate_cells(
     name: &str,
     field: &str,

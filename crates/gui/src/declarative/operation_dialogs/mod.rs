@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, and the
-//! Create Constraint notice (#4308).
+//! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
+//! Create Constraint notice, and the sketch context menu (#4308).
 pub mod constraint_dialog;
+pub(crate) mod inference_scope;
 pub mod section_view;
+pub mod sketch_context_menu;
 pub mod sketch_move;
+#[cfg(test)]
+mod tests;
 
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
@@ -15,15 +19,23 @@ pub(crate) struct OperationDialogs {
     section_view: section_view::SectionViewUi,
     constraint: constraint_dialog::ConstraintDialogUi,
     sketch_move: sketch_move::SketchMoveUi,
+    context_menu: sketch_context_menu::SketchContextMenuUi,
+    inference_scope: inference_scope::InferenceScopeUi,
 }
 
 impl OperationDialogs {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        self.sketch_move.register_dockable(registry)
+        self.sketch_move.register_dockable(registry)?;
+        self.inference_scope.register_dockable(registry)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
         self.sketch_move.sync_before_docking(state);
+        self.inference_scope.sync_before_docking(state);
+    }
+
+    pub(crate) fn open_inference_scope(&self) {
+        self.inference_scope.open();
     }
 
     pub(crate) fn draw(
@@ -37,6 +49,8 @@ impl OperationDialogs {
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);
+        self.context_menu.draw(ui, state, actions);
+        self.inference_scope.draw(ui, state, actions);
     }
 }
 

@@ -167,29 +167,6 @@ pub fn project_point_onto_plane_along_vector(
     ])
 }
 
-/// Project straight segment `[a, b]` onto `face` according to `mode` and optional `direction`.
-pub fn project_segment_onto_plane(
-    a: [f64; 3],
-    b: [f64; 3],
-    face: &SpatialProjectFacePlane,
-    mode: SpatialProjectOutputMode,
-    direction: Option<SpatialProjectDirection>,
-) -> Result<Vec<[f64; 3]>, String> {
-    let dir = match mode {
-        SpatialProjectOutputMode::AlongVector => direction
-            .ok_or_else(|| "project to surface: AlongVector mode requires a direction".to_owned())?
-            .unit_vector(),
-        SpatialProjectOutputMode::ClosestPoint | SpatialProjectOutputMode::WrapToSurface => {
-            face.normal
-        }
-    };
-    let pa = project_point_onto_plane_along_vector(a, face.origin, face.normal, dir)
-        .ok_or_else(|| "project to surface: direction is parallel to target face".to_owned())?;
-    let pb = project_point_onto_plane_along_vector(b, face.origin, face.normal, dir)
-        .ok_or_else(|| "project to surface: direction is parallel to target face".to_owned())?;
-    Ok(vec![pa, pb])
-}
-
 use crate::vec3::dot as dot3;
 
 fn same_vec3(a: [f64; 3], b: [f64; 3]) -> bool {

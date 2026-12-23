@@ -16,7 +16,7 @@ use crate::{
 use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING, DOCUMENT_PART};
 use oblikovati_api::wire::{
     ActivateDocumentArgs, CloseDocumentArgs, DocumentInfo, ParameterDetail, ParameterInfo,
-    PlaceOccurrenceArgs, SaveDocumentAsArgs, SetColorSchemeArgs,
+    SaveDocumentAsArgs, SetColorSchemeArgs,
 };
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 
@@ -153,35 +153,12 @@ fn commands_enabled_covers_part_assembly_and_sketch_variants() {
         GuiShellAction::OpenTeamWebInBrowser("https://example.com"),
         GuiShellAction::OpenDocumentFolder(1),
         GuiShellAction::DismissConstraintDialog,
-        GuiShellAction::PreviewDrawingBaseView(None),
-        GuiShellAction::PreviewDrawingAuxiliaryView(None),
-        GuiShellAction::PlaceComponent {
-            assembly: 2,
-            request: PlaceOccurrenceArgs {
-                document: 1,
-                name: "Part1:1".into(),
-                ..Default::default()
-            },
-        },
-        GuiShellAction::PlaceComponentFile {
-            assembly: 2,
-            path: "/tmp/Part1.opd".into(),
-            name: "Part1:2".into(),
-        },
         GuiShellAction::OpenAssemblyBom,
-        GuiShellAction::PreviewComponent(None),
-        GuiShellAction::PreviewComponent(Some((2, 1))),
-        GuiShellAction::PreviewComponentFile {
-            assembly: 2,
-            path: "/tmp/Part1.opd".into(),
-        },
         GuiShellAction::SetUiScale(oblikovati_command_core::UiScaleOptions::default()),
         GuiShellAction::ShowHome,
         GuiShellAction::ActivateWindow(1),
         GuiShellAction::CloseDocumentWindow(1),
         GuiShellAction::NewDocumentWindow,
-        GuiShellAction::SetSketchIsolation(true),
-        GuiShellAction::SetSketchIsolation(false),
         GuiShellAction::ToggleCenterPointFormat,
         GuiShellAction::CaptureIsometricPreview { document: 1 },
         GuiShellAction::ActivateDocument(ActivateDocumentArgs { id: 1 }),
@@ -199,10 +176,6 @@ fn commands_enabled_covers_part_assembly_and_sketch_variants() {
             new_full_document_name: "/tmp/out.opd".into(),
         }),
         GuiShellAction::SetOrientationSelectionLock(true),
-        GuiShellAction::ClearSelectedBodyAppearance {
-            document: 1,
-            keys: vec!["solid:1".into()],
-        },
         GuiShellAction::OpenClearBodyAppearance { document: 1 },
         GuiShellAction::SetSketchLineStyle {
             document: 1,

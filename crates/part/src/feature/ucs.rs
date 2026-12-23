@@ -5,20 +5,6 @@ use crate::{
     sketch::{SketchPlane, SketchPlaneOptions},
 };
 
-/// Default browser prefix for newly created User Coordinate Systems.
-pub const DEFAULT_UCS_PREFIX: &str = "UCS";
-
-/// The seven standard child work-feature names listed under every UCS node.
-pub const UCS_CHILD_NAMES: [&str; 7] = [
-    "YZ Plane",
-    "XZ Plane",
-    "XY Plane",
-    "X Axis",
-    "Y Axis",
-    "Z Axis",
-    "Center Point",
-];
-
 const BASIS_EPSILON: f64 = 1e-12;
 
 fn default_visible() -> bool {

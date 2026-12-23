@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored drawing Slice operations defined by a view sketch in a related view.
 use super::{
-    DrawingBaseViewDefinition, DrawingDocument, DrawingError, DrawingViewSketchEntity,
-    DrawingViewSketchSpec, break_view::view_index, validation::require_label,
+    DrawingBaseViewDefinition, DrawingDocument, DrawingError, break_view::view_index,
+    validation::require_label,
 };
 use serde::{Deserialize, Serialize};
 
@@ -64,17 +64,6 @@ pub fn next_slice_name(view: &DrawingBaseViewDefinition) -> String {
         }
         index += 1;
     }
-}
-
-/// Extract the first non-degenerate slice-line segment from a view-owned sketch.
-pub fn extract_slice_line(sketch: &DrawingViewSketchSpec) -> Option<[[f64; 2]; 2]> {
-    sketch.entities.iter().find_map(|entity| match *entity {
-        DrawingViewSketchEntity::Line { start_mm, end_mm } => {
-            let len = (end_mm[0] - start_mm[0]).hypot(end_mm[1] - start_mm[1]);
-            (len >= MIN_SLICE_LINE_MM).then_some([start_mm, end_mm])
-        }
-        _ => None,
-    })
 }
 
 /// Return true when `candidate` is a related view of `target` (parent, child, or sibling under a shared parent).

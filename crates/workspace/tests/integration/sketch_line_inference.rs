@@ -137,7 +137,7 @@ fn the_preview_shows_the_aligned_line() {
     let cursor = Some(([7.0, 1.1], RADIUS_CM));
     let strokes = bench
         .workspace
-        .preview_sketch_click(cursor, SketchRenderPlane::XY)
+        .preview_sketch_click(cursor, SketchRenderPlane::XY, &[])
         .expect("an open sketch");
     let batch = strokes.sample(0.01, &SketchOverlayPalette::default());
     let picture = format!("{:?}", batch.expect("samples").items);

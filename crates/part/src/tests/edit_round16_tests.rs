@@ -16,10 +16,6 @@ use crate::{
         },
         mirror::{MirrorDefinition, MirrorOriginPlane, MirrorPlaneRef, MirrorRecipe},
         part::PartFeatureDefinition,
-        sketch_loft::{
-            SketchLoftCenterLine, SketchLoftDefinition, SketchLoftOutput, SketchLoftRecipe,
-            SketchLoftSection,
-        },
         work_geometry::DatumLength,
     },
 };
@@ -30,7 +26,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{
     CommandSlice, CommandToken, PanelControlSpec, PanelValue, ToolLaunchMode, ToolStepOutcome,
 };
-use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+use oblikovati_sketch::SketchPlane;
 use serde_json::{Value, json};
 
 fn dispatch_edit(
@@ -56,20 +52,6 @@ fn sc(index: i64, value: &str) -> ScalarEdit {
         index,
         value: owned,
     }
-}
-
-fn circle_sketch(base: u64, radius: f64) -> Sketch2D {
-    let raw = json!({
-        "version": 5,
-        "points": [{"id": base + 1, "position": [0.0, 0.0]}],
-        "lines": [],
-        "circles": [{"id": base + 2, "center": base + 1, "radius": radius}],
-        "arcs": [], "constraints": [],
-        "entity_order": [base + 1, base + 2],
-        "construction_curves": [], "centerlines": [], "dimension_placements": []
-    });
-    let recipe = serde_json::from_value(raw).unwrap();
-    Sketch2D::from_recipe(&recipe).unwrap()
 }
 
 fn box_with_plane() -> (PartDocument, PartEvaluationService, FeatureId, FeatureId) {
@@ -211,52 +193,6 @@ fn sweep_panel_boolean_choices_exclude_intersect() {
         opts,
         &vec!["NewBody".to_string(), "Join".into(), "Cut".into()]
     );
-}
-
-fn loft_sections(doc: &mut PartDocument) -> ([SketchLoftSection; 2], SketchLoftCenterLine) {
-    let s1 = doc
-        .add_sketch("S1", xy_at_z(0.0), circle_sketch(10, 1.0))
-        .unwrap();
-    let s2 = doc
-        .add_sketch("S2", xy_at_z(3.0), circle_sketch(20, 1.5))
-        .unwrap();
-    let s3 = doc
-        .add_sketch("CL", xy_at_z(1.0), circle_sketch(30, 1.0))
-        .unwrap();
-    let sec = |sketch, id| SketchLoftSection {
-        sketch,
-        circle: SketchEntityId(id),
-    };
-    let cl = SketchLoftCenterLine {
-        sketch: s3,
-        line: SketchEntityId(32),
-    };
-    ([sec(s1, 12), sec(s2, 22)], cl)
-}
-
-fn plain_loft_doc(
-    with_centerline: bool,
-    surface: bool,
-) -> (PartDocument, PartEvaluationService, FeatureId) {
-    let mut doc = part_doc(963, "LoftR16");
-    let (sections, cl) = loft_sections(&mut doc);
-    let output = if surface {
-        SketchLoftOutput::Surface
-    } else {
-        SketchLoftOutput::Solid
-    };
-    let recipe = SketchLoftRecipe {
-        sections,
-        output,
-        center_line: with_centerline.then_some(cl),
-        placed: None,
-        takeoff: None,
-    };
-    let def = PartFeatureDefinition::SketchLoft(Box::new(
-        SketchLoftDefinition::from_recipe(recipe).unwrap(),
-    ));
-    let fid = doc.append_feature("L1", def).unwrap();
-    (doc, PartEvaluationService::new(), fid)
 }
 
 fn mirror_recipe(doc: &PartDocument, fid: FeatureId) -> MirrorRecipe {

@@ -36,7 +36,11 @@ fn arrow(key: ViewportPhysicalKey, control: bool) -> ViewportEvent {
 #[test]
 fn middle_drag_pans_and_shift_orbits() {
     let mut gestures = ViewGestures::default();
-    assert_eq!(gestures.command(&motion([1, 1], false)), None);
+    for position in [[1, 1], [5, 5], [9, 9]] {
+        let moved = gestures.command(&motion(position, false));
+        assert_eq!(moved, None, "no button is down");
+        assert!(!gestures.dragging());
+    }
     assert_eq!(gestures.command(&middle(true, [10, 10])), None);
     assert!(gestures.dragging());
     assert_eq!(

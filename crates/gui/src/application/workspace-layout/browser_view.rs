@@ -120,6 +120,8 @@ pub(crate) struct BrowserView {
     /// Explicit non-automatic datum displays, scoped to each open document.
     origin_fixed_size: std::collections::BTreeSet<(u64, usize)>,
     design_view_expansion: bool,
+    /// The text in the Rename field of a model state or a design view.
+    pub representation_name: String,
     auto_expand_representations: AutoExpandRepresentations,
     pub find: FindDialog,
     pub relationships: RelationshipsDialog,
@@ -229,6 +231,10 @@ impl BrowserView {
             ui.menu_item_config("Design View Expansion")
                 .build_with_ref(&mut self.design_view_expansion);
         });
+    }
+    /// The View branch of a part opens with the document.
+    pub(crate) fn design_view_expansion(&self) -> bool {
+        self.design_view_expansion
     }
     /// Read the initial representation-tree preference; example: `view.auto_expand_representations()`.
     pub(crate) fn auto_expand_representations(&self) -> bool {

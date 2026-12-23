@@ -16,6 +16,13 @@ use crate::{
 };
 
 /// Independent Go source lineage and current named-body verification.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub trait LegacySideLineageWitness {
     /// Certify the Go side ordinal's source curve; refuse absent or ambiguous evidence.
     /// Example: `witness.source_curve(&key, 1, source)?`.
@@ -33,6 +40,13 @@ pub trait LegacySideLineageWitness {
 impl LegacyPartCandidate {
     /// Convert one saved side-offset plane after verifying both source and target lineage.
     /// Example: `candidate.migrate_side_offset(sequence, document, feature, witness)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn migrate_side_offset(
         &self,
         sequence: u64,
@@ -56,6 +70,13 @@ impl LegacyPartCandidate {
     }
     /// Migrate a Go side only with independent source lineage and a current verified target.
     /// Example: `candidate.migrate_side_face(&key, document, feature, witness)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn migrate_side_face(
         &self,
         legacy_key: &[u8],

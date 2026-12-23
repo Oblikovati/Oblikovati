@@ -5,18 +5,16 @@
 use crate::tests::legacy::document_sketch::DocumentSketchId;
 use crate::tests::legacy::sketch::{
     DistanceMeasure, LineContactSide, PlanarConstraint, SketchCircularPatternDefinition,
-    SketchConstraintId, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryInclusion,
-    SketchPatternBoundaryMode, SketchPatternBoundaryRegion, SketchPlacementRecipe,
-    SketchRectangularPatternBoundary, SketchSpline2D, SketchSplineKind, compute_boundary_excluded,
-    detect_boundary_region,
+    SketchConstraintId, SketchEntityId, SketchPatternBoundary, SketchPatternBoundaryMode,
+    SketchPatternBoundaryRegion, SketchPlacementRecipe, SketchSpline2D, SketchSplineKind,
 };
 use crate::tests::legacy::spatial_sketch::{
     SpatialSketchControlVertexSpline, SpatialSketchPoint, SpatialSplineKind,
 };
 use crate::tests::martensite_compat::{
-    planar_curve::sketch::{SketchSamplingOptionsV1, sample_placement_preview},
-    sketch_region::sketch_region_pick_near_excluding,
+    planar_curve::sketch::SketchSamplingOptionsV1, sketch_region::sketch_region_pick_near_excluding,
 };
+use crate::tests::placement_sampling::sample_placement_preview;
 use crate::{Sketch2D, Sketch3D, SketchCodec};
 use oblikovati_api::types::SPLINE_FIT_SMOOTH;
 use oblikovati_foundation::UnitsOfMeasure;
@@ -39,46 +37,6 @@ fn circular_and_rectangular_patterns_with_boundaries_and_slot_recipes() {
     sketch.add_point(p1, [7.0, 0.0]).unwrap();
     sketch.add_line(l_id, [p0, p1]).unwrap();
     sketch.add_circle(c_id, p0, 1.0).unwrap();
-
-    // Boundary square + circle for rectangular boundary tests.
-    let (b0, b1, b2, b3) = (
-        SketchEntityId(10),
-        SketchEntityId(11),
-        SketchEntityId(12),
-        SketchEntityId(13),
-    );
-    sketch.add_point(b0, [-20.0, -20.0]).unwrap();
-    sketch.add_point(b1, [20.0, -20.0]).unwrap();
-    sketch.add_point(b2, [20.0, 20.0]).unwrap();
-    sketch.add_point(b3, [-20.0, 20.0]).unwrap();
-    sketch.add_line(SketchEntityId(14), [b0, b1]).unwrap();
-    sketch.add_line(SketchEntityId(15), [b1, b2]).unwrap();
-    sketch.add_line(SketchEntityId(16), [b2, b3]).unwrap();
-    sketch.add_line(SketchEntityId(17), [b3, b0]).unwrap();
-    let region = detect_boundary_region(&sketch, SketchEntityId(14)).unwrap();
-    assert_eq!(region.len(), 4);
-    assert!(detect_boundary_region(&sketch, c_id).is_some());
-
-    for inc in [
-        SketchPatternBoundaryInclusion::Geometry,
-        SketchPatternBoundaryInclusion::Centroids,
-        SketchPatternBoundaryInclusion::OccurrenceBasePoints,
-    ] {
-        let rect_b = SketchRectangularPatternBoundary {
-            regions: vec![region.clone()],
-            inclusion: inc,
-            base_point: Some([5.0, 0.0]),
-            base_point_entity: None,
-        };
-        let excluded = compute_boundary_excluded(
-            &sketch,
-            &[l_id],
-            &rect_b,
-            &[([0, 0], [0.0, 0.0]), ([1, 0], [50.0, 0.0])],
-        );
-        assert!(excluded.contains(&[1, 0]));
-        assert!(!excluded.contains(&[0, 0]));
-    }
 
     let mut next_id = 100u64;
     let mut alloc = || {

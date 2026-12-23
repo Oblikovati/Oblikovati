@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compile-time exhaustive dispatch table and definition-to-kind classification for all 55
+//! Compile-time exhaustive dispatch table and definition-to-kind classification for all 60
 //! [`PartFeatureKind`] vertical slices.
 
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
-        PartFeatureKind, chamfer, circular_pattern, combine, delete_body, delete_face, direct_edit,
-        draft, extrude, fillet, hole, loft, mirror, move_body, rectangular_pattern, replace_face,
-        revolve, sculpt, shell, spec::PartSliceSpec, split, surfacing_slices, sweep,
-        thicken_offset, work_axis, work_plane, work_point,
+        PartFeatureKind, chamfer, circular_pattern, coil, combine, delete_body, delete_face,
+        direct_edit, draft, emboss, extrude, fillet, hole, loft, mirror, move_body,
+        rectangular_pattern, replace_face, revolve, rib, sculpt, shell, spec::PartSliceSpec, split,
+        surfacing_slices, sweep, thicken_offset, unwrap, work_axis, work_plane, work_point,
     },
 };
 use oblikovati_api::wire::featureargs;
@@ -27,6 +27,10 @@ const fn sketch_solid_kind(def: &PartFeatureDefinition) -> Option<PartFeatureKin
         D::SketchRevolve(_) => Some(PartFeatureKind::Revolve),
         D::SketchSweep(_) => Some(PartFeatureKind::Sweep),
         D::SketchLoft(_) => Some(PartFeatureKind::Loft),
+        D::SketchCoil(_) => Some(PartFeatureKind::Coil),
+        D::SketchEmboss(_) => Some(PartFeatureKind::Emboss),
+        D::SketchRib(_) => Some(PartFeatureKind::Rib),
+        D::Unwrap(_) => Some(PartFeatureKind::Unwrap),
         D::Fillet(_) => Some(PartFeatureKind::Fillet),
         D::Chamfer(_) => Some(PartFeatureKind::Chamfer),
         D::Draft(_) => Some(PartFeatureKind::Draft),
@@ -211,6 +215,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     ),
     (PartFeatureKind::Mesh, &surfacing_slices::MESH_SPEC),
     (PartFeatureKind::Stitch, &surfacing_slices::STITCH_SPEC),
+    (PartFeatureKind::Coil, &coil::SPEC),
+    (PartFeatureKind::Emboss, &emboss::SPEC),
+    (PartFeatureKind::Rib, &rib::SPEC),
+    (PartFeatureKind::Unwrap, &unwrap::SPEC),
 ];
 
 const _: () = {
@@ -352,6 +360,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     ),
     (PartFeatureKind::Mesh, featureargs::KIND_MESH),
     (PartFeatureKind::Stitch, featureargs::KIND_STITCH),
+    (PartFeatureKind::Coil, featureargs::KIND_COIL),
+    (PartFeatureKind::Emboss, featureargs::KIND_EMBOSS),
+    (PartFeatureKind::Rib, featureargs::KIND_RIB),
+    (PartFeatureKind::Unwrap, featureargs::KIND_UNWRAP),
 ];
 
 const _: () = {

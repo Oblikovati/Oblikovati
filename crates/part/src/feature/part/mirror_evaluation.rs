@@ -306,7 +306,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                     .map_err(PartFeatureFailure::ChamferInput)?;
                 Ok(ResolvedMirrorFeatureKind::Chamfer {
                     source: source_id,
-                    edges: chamfer.edges().to_vec(),
                     chamfer: resolved,
                 })
             }
@@ -316,7 +315,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                     .map_err(PartFeatureFailure::FilletInput)?;
                 Ok(ResolvedMirrorFeatureKind::Fillet {
                     source: source_id,
-                    edges: fillet.edges().to_vec(),
                     fillet: resolved,
                 })
             }

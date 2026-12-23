@@ -16,11 +16,3 @@ pub struct GuiSketchEntityFormatState {
     pub line_weight: Option<f64>,
     pub color: Option<[u8; 3]>,
 }
-
-/// One entity-format property update dispatched from the expanded Format panel.
-#[derive(Clone, Debug, PartialEq)]
-pub enum GuiSketchEntityFormatPatch {
-    LineType(String),
-    LineWeight(f64),
-    Color(Option<[u8; 3]>),
-}

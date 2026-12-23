@@ -6,7 +6,7 @@ use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportEvent, ViewportInput};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -49,6 +49,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             self.note_cursor(*position);
+            self.drag_sketch_label(*position);
+        }
+        match input_routing::released_button(event) {
+            Some((ViewportButton::Left, position)) => self.release_sketch_label(position),
+            Some((ViewportButton::Right, position)) => self.open_sketch_menu(position),
+            _ => {}
         }
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
@@ -59,7 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return true;
         }
-        self.try_route_part_viewport_click(position)
+        self.try_route_panel_click(position)
     }
 
     fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {
@@ -190,7 +196,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None if self.shell.property_panel().is_open()
                 && !self.has_non_repl_declarative_panel() =>
             {
-                self.close_surfacing_panel();
+                self.shell.close_property_panel();
             }
             _ => {}
         }
@@ -204,9 +210,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.active_assembly_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
             || self.shell.active_sketch3d_panel().is_some()
-            || self
-                .active_surfacing_panel()
-                .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
     pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
@@ -256,7 +259,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.cancel_viewport_pick()
+        if self.close_sketch_menu()
+            || self.cancel_viewport_pick()
+            || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
             || self.clear_sketch_selection()
             || self.clear_model_selection()
@@ -264,7 +269,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let res = self.workspace.escape_command_line();
-        self.close_surfacing_panel();
+        self.shell.close_property_panel();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()
         } else {
@@ -441,7 +446,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         } else {
             let _ = self.part_panel.cancel();
-            self.close_surfacing_panel();
+            self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;

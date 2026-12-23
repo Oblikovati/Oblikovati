@@ -418,13 +418,28 @@ fn build_on_face_args(
             pt_picks.len()
         ));
     }
-    let uv = pt_picks.iter().flat_map(|(p, _)| [p[0], p[1]]).collect();
+    let uv: Result<Vec<[f64; 2]>, String> = pt_picks
+        .iter()
+        .map(|(_, item)| face_parameters(item))
+        .collect();
+    let uv = uv?.concat();
     Ok(AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "onFace".into(),
         face_refs: Some(faces),
         uv: Some(uv),
         ..Default::default()
+    })
+}
+
+/// Read the `uv:<u>,<v>` of a click on the target face.
+fn face_parameters(item: &str) -> Result<[f64; 2], String> {
+    let text = item
+        .strip_prefix("uv:")
+        .and_then(|pair| pair.split_once(','));
+    let numbers = text.and_then(|(u, v)| Some([u.parse().ok()?, v.parse().ok()?]));
+    numbers.ok_or_else(|| {
+        format!("Curve on Face: invalid fit point {item:?} (expected \"uv:<u>,<v>\")")
     })
 }
 

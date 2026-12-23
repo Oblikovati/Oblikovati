@@ -16,6 +16,7 @@ pub enum ShellPanelKind {
     ModelStateTable,
     CommandSearch,
     WindowLayoutDocking,
+    SketchOptions,
 }
 
 const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
@@ -85,6 +86,12 @@ const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
         "Window Layout & Docking",
         "Arrange dockable panels, viewport splits, and window tabs",
     ),
+    (
+        ShellPanelKind::SketchOptions,
+        "Shell.SketchOptions",
+        "Sketch Options",
+        "Configure the grid, the snap, and the constraints of sketches",
+    ),
 ];
 
 const _: () = assert!(SHELL_PANEL_META.len() == ShellPanelKind::ALL.len());
@@ -103,6 +110,7 @@ impl ShellPanelKind {
         Self::ModelStateTable,
         Self::CommandSearch,
         Self::WindowLayoutDocking,
+        Self::SketchOptions,
     ];
 
     /// Canonical command ID for this application shell panel.

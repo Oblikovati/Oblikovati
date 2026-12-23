@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The feature kinds that read another file: an exchange file or another Part (#4308).
+//!
+//! They have no panel. Thus an edit takes the present arguments from the definition itself.
+pub(crate) mod derive;
+pub(crate) mod import;
+
+use super::{
+    PartFeatureSlice, add_registry::add_feature_definition, arg_edit::replace_args,
+    arg_schema::ArgTable, wire_helpers::wire_err,
+};
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{FeatureId, part::PartFeatureDefinition},
+};
+use oblikovati_api::wire::{EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+use std::path::Path;
+
+/// The contract has no name for these kinds; the names are those of the previous host.
+pub(crate) const KIND_DERIVE: &str = "derive";
+pub(crate) const KIND_IMPORT: &str = "import";
+pub(crate) const SOURCE_PATH: &str = "sourcePath";
+
+/// The kind and the arguments that make a feature with a source file.
+fn args_of(definition: &PartFeatureDefinition) -> Option<(&'static str, Value)> {
+    match definition {
+        PartFeatureDefinition::DerivedPart(derived) => {
+            Some((KIND_DERIVE, derive::args(&derived.recipe())))
+        }
+        PartFeatureDefinition::ImportedModel(model) => {
+            Some((KIND_IMPORT, import::args(&model.recipe())))
+        }
+        _ => None,
+    }
+}
+
+/// Edit a feature with a source file; `None` is for all other features.
+pub(crate) fn edit(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    current: &PartFeatureDefinition,
+    request: &EditFeatureArgs,
+) -> Option<Result<PartFeatureDefinition, DomainError>> {
+    let (kind, args) = args_of(current)?;
+    Some(edited(doc, eval, (kind, args), request))
+}
+
+fn edited(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    (kind, mut args): (&str, Value),
+    request: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let scalars = request.scalars.iter().flatten().count();
+    let repicks = request.repick.iter().flatten().count();
+    if scalars + repicks > 0 {
+        let subject = format!("edit {kind} with {scalars} scalars and {repicks} repicks");
+        return Err(wire_err(
+            subject,
+            "only args; the feature has no scalars and no picks",
+        ));
+    }
+    replace_args(&mut args, request.args.0.as_ref())?;
+    add_feature_definition(&mut doc.clone(), eval, kind, &args).map(|(_, definition)| definition)
+}
+
+impl PartFeatureSlice {
+    /// The Part file that a `features.add` or `features.edit` request derives from.
+    ///
+    /// The workspace loads that file before the dispatch, because a Part has no access to files.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartFeatureSlice};
+    /// let part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let request = r#"{"kind":"derive","args":{"sourcePath":"/base.opd"}}"#;
+    /// let path = PartFeatureSlice::derived_source_request(&part, "features.add", request);
+    /// assert_eq!(path.as_deref(), Some("/base.opd"));
+    /// ```
+    pub fn derived_source_request(
+        doc: &PartDocument,
+        method: &str,
+        request_json: &str,
+    ) -> Option<String> {
+        let request: Value = serde_json::from_str(request_json).ok()?;
+        let is_derive = match method {
+            METHOD_FEATURES_ADD => request["kind"] == KIND_DERIVE,
+            METHOD_FEATURES_EDIT => {
+                let feature = doc
+                    .features()
+                    .get(FeatureId(request["id"].as_u64()?))
+                    .ok()?;
+                matches!(feature.definition(), PartFeatureDefinition::DerivedPart(_))
+            }
+            _ => false,
+        };
+        let path = request["args"][SOURCE_PATH].as_str().map(str::trim);
+        let path = path.filter(|path| is_derive && !path.is_empty());
+        path.map(str::to_owned)
+    }
+}
+
+/// The text of an argument without the spaces around it; an absent argument is empty.
+fn text<'a>(args: &'a Value, key: &str, kind: &str) -> Result<&'a str, DomainError> {
+    match args.get(key).filter(|value| !value.is_null()) {
+        None => Ok(""),
+        Some(value) => {
+            let refusal = || wire_err(format!("{kind} {key} {value}"), "a text");
+            value.as_str().map(str::trim).ok_or_else(refusal)
+        }
+    }
+}
+
+fn source_path<'a>(args: &'a Value, kind: &str) -> Result<&'a str, DomainError> {
+    match text(args, SOURCE_PATH, kind)? {
+        "" => Err(wire_err(
+            format!("{kind} {SOURCE_PATH} {}", args[SOURCE_PATH]),
+            "the path of a file",
+        )),
+        path => Ok(path),
+    }
+}
+
+/// The name that the feature shows for its file.
+fn source_name(args: &Value, path: &str, kind: &str) -> Result<String, DomainError> {
+    let given = text(args, "sourceName", kind)?;
+    let file_name = Path::new(path).file_name().unwrap_or_default();
+    Ok(match given {
+        "" => file_name.to_string_lossy().into_owned(),
+        given => given.to_owned(),
+    })
+}
+
+const fn source_table(rest: ArgTable) -> ArgTable {
+    ArgTable {
+        text: &[SOURCE_PATH, "sourceName"],
+        ..rest
+    }
+}

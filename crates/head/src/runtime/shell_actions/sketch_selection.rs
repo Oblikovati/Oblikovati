@@ -34,19 +34,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn report_sketch_selection(&mut self) {
-        self.status_message = match self.workspace.selected_sketch_entities().len() {
+    pub(in crate::runtime) fn report_sketch_selection(&mut self) {
+        let entities = self.workspace.selected_sketch_entities().len();
+        let constraints = self.workspace.selected_sketch_constraints().len();
+        self.status_message = match entities + constraints {
             0 => "Ready".into(),
-            1 => "1 sketch entity selected".into(),
-            count => format!("{count} sketch entities selected"),
+            _ => format!("{} selected", counted(entities, constraints)),
         };
+    }
+
+    pub(in crate::runtime) fn has_sketch_selection(&self) -> bool {
+        !self.workspace.selected_sketch_entities().is_empty()
+            || !self.workspace.selected_sketch_constraints().is_empty()
     }
 
     /// Escape without a tool clears the selection of the open sketch; false when there is none.
     pub(in crate::runtime) fn clear_sketch_selection(&mut self) -> bool {
         let idle = self.workspace.repl().active_tool().is_none();
-        idle && !self.workspace.selected_sketch_entities().is_empty()
-            && self.workspace.clear_selection()
+        idle && self.has_sketch_selection() && self.workspace.clear_selection()
     }
 
     /// The actions on selected sketch geometry; `None` for each other action.
@@ -62,10 +67,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn delete_sketch_selection(&mut self) -> Result<(), String> {
-        let deleted = self.workspace.delete_selected_sketch_entities();
-        let count = deleted.map_err(|cause| cause.to_string())?;
+        let deleted = self.workspace.delete_sketch_selection();
+        let [entities, constraints] = deleted.map_err(|cause| cause.to_string())?;
         self.sync_display_from_workspace()?;
-        self.status_message = format!("Deleted {count} sketch entities");
+        self.status_message = format!("Deleted {}", counted(entities, constraints));
         Ok(())
     }
 
@@ -122,7 +127,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.sketch_selection.entities = selected
             .map(|entity| (DocumentSketchId(sketch), SketchLocalEntityId(entity)))
             .collect();
-        commands.sketch_delete_available = idle && !commands.sketch_selection.entities.is_empty();
+        commands.sketch_delete_available = idle && self.has_sketch_selection();
+        commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch));
         commands.sketch_formats = self.workspace.sketch_format_modes();
     }
+}
+
+/// Text such as "2 sketch entities and 1 sketch constraint".
+fn counted(entities: usize, constraints: usize) -> String {
+    let part = |count: usize, one: &str, many: &str| match count {
+        0 => None,
+        1 => Some(format!("1 {one}")),
+        _ => Some(format!("{count} {many}")),
+    };
+    let parts = [
+        part(entities, "sketch entity", "sketch entities"),
+        part(constraints, "sketch constraint", "sketch constraints"),
+    ];
+    parts
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" and ")
 }

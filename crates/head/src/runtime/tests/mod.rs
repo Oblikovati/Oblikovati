@@ -5,6 +5,7 @@
 mod accessibility_tests;
 mod assembly_constraint_request_tests;
 mod assembly_panel_helper_tests;
+mod assembly_panel_picks_tests;
 mod assembly_panels_tests;
 mod camera_tests;
 mod close_prompt_tests;
@@ -26,6 +27,7 @@ mod ribbon_command_guard_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
+mod shell_properties;
 mod sketch3d_equation_tests;
 mod sketch3d_panels_tests;
 mod sketch3d_picks_tests;
@@ -33,9 +35,11 @@ mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
 mod sketch_grid_tests;
+mod sketch_marks_tests;
+mod sketch_menu_tests;
 mod sketch_overlay_tests;
 mod sketch_tool_input_tests;
-mod surfacing_panel_tests;
+mod surface_shading_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
@@ -43,35 +47,6 @@ mod wire_server_tests;
 mod workflow_tests;
 
 use oblikovati_viewport::ViewportEvent;
-
-#[test]
-fn resolve_runtime_paths_handles_macos_app_bundle_and_sibling_cli() {
-    use super::updater_bridge::resolve_runtime_paths;
-    use std::path::PathBuf;
-
-    let (act, bak, cli) = resolve_runtime_paths(Path::new(
-        "/Applications/Oblikovati.app/Contents/MacOS/oblikovati",
-    ));
-    assert_eq!(act, PathBuf::from("/Applications/Oblikovati.app"));
-    assert_eq!(bak, PathBuf::from("/Applications/Oblikovati.Backup.app"));
-    assert_eq!(
-        cli,
-        PathBuf::from("/Applications/Oblikovati.app/Contents/MacOS/oblikovati-cli")
-    );
-
-    let (l_act, l_bak, l_cli) = resolve_runtime_paths(Path::new("/opt/oblikovati/bin/oblikovati"));
-    assert_eq!(l_act, PathBuf::from("/opt/oblikovati/bin/oblikovati"));
-    assert_eq!(l_bak, PathBuf::from("/opt/oblikovati/bin/oblikovati.bak"));
-    assert_eq!(l_cli, PathBuf::from("/opt/oblikovati/bin/oblikovati-cli"));
-
-    let (w_act, _w_bak, w_cli) =
-        resolve_runtime_paths(Path::new(r"C:\Program Files\Oblikovati\bin\oblikovati.exe"));
-    assert_eq!(
-        w_act,
-        PathBuf::from(r"C:\Program Files\Oblikovati\bin\oblikovati.exe")
-    );
-    assert!(w_cli.to_string_lossy().ends_with("oblikovati-cli.exe"));
-}
 
 use super::*;
 use oblikovati_api::wire::{

@@ -67,33 +67,6 @@ fn literal_text_stays_borrowed_and_never_calls_the_field_resolver() {
 }
 
 #[test]
-fn editor_projection_uses_utf8_bytes_for_literal_and_field_text() {
-    let authored = linked_style();
-    let editor = project_sketch_text_fields(&authored, |field| {
-        Ok(if field.at == 1 {
-            "10.000"
-        } else {
-            "部品.opd"
-        }
-        .into())
-    })
-    .unwrap();
-    let [first, second] = editor.fields.as_slice() else {
-        panic!("expected two editable field ranges");
-    };
-    assert_eq!(
-        &authored.content[first.authored.clone()],
-        SKETCH_TEXT_FIELD_PLACEHOLDER
-    );
-    assert_eq!(
-        &authored.content[second.authored.clone()],
-        SKETCH_TEXT_FIELD_PLACEHOLDER
-    );
-    assert_eq!(first.display, 3..9);
-    assert_eq!(&editor.content[second.display.clone()], "部品.opd");
-}
-
-#[test]
 fn invalid_field_content_or_location_cannot_publish_a_display_style() {
     let mut style = linked_style();
     let reason = resolve_sketch_text_display(&style, |_| Ok("\0".into())).unwrap_err();

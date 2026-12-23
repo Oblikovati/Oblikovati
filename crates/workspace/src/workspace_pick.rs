@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pick what the active Part shows under a view line.
 
-use crate::{DocumentFiles, Workspace, WorkspaceError};
+use crate::{DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight};
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
@@ -31,7 +31,8 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
-    /// panel selector takes. `aperture` is the pick radius at the start of `line` and its growth
+    /// panel selector takes. An Assembly gives `occurrence/<number>` for a component, with
+    /// `/face:<key>` or `/edge:<key>` after it for the geometry of its part. `aperture` is the pick radius at the start of `line` and its growth
     /// per centimeter; `line` and `spans` are as in [`Self::pick_active_surface`].
     ///
     /// # Example
@@ -49,6 +50,17 @@ impl<F: DocumentFiles> Workspace<F> {
         spans: &[([f64; 2], bool)],
         aperture: [f64; 2],
     ) -> Result<Option<String>, WorkspaceError> {
+        if self.active_assembly().is_some() {
+            let spans = spans.to_vec();
+            return self.pick_component_item(
+                kind,
+                &ViewSight {
+                    line,
+                    spans,
+                    aperture,
+                },
+            );
+        }
         let id = self.picked_part()?;
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
@@ -90,6 +102,9 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.row_item(SelectorKind::Axis, "origin/axis/x").is_err(), "no part is open");
     /// ```
     pub fn row_item(&mut self, kind: SelectorKind, row: &str) -> Result<String, WorkspaceError> {
+        if self.active_assembly().is_some() {
+            return self.component_row_item(kind, row);
+        }
         let id = self.picked_part()?;
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.row_item(part, kind, row)?)

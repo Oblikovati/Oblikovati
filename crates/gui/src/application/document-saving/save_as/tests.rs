@@ -112,6 +112,19 @@ fn isometric_preview_is_document_scoped_and_saved_only_when_selected() {
     assert!(kept_picture(draft).is_none());
 }
 #[test]
+fn a_host_without_pictures_gets_no_picture_and_the_dialog_says_so() {
+    let mut dialog = requested(false);
+    let image = crate::GuiPreviewImage {
+        extent: [1, 1],
+        rgb: std::sync::Arc::new(vec![[1, 2, 3]]),
+    };
+    dialog.receive_isometric_preview(7, image);
+    let draft = dialog.draft.as_mut().unwrap();
+    draft.pictures = false;
+    assert!(kept_picture(draft).is_none());
+    assert_eq!(preview_text(draft), NO_PICTURES);
+}
+#[test]
 fn preview_failure_is_visible_only_for_the_matching_document() {
     let mut dialog = requested(false);
     dialog.reject_isometric_preview(8, "other document failed".into());
@@ -167,10 +180,4 @@ fn the_close_after_a_save_is_never_forced() {
             force: false
         })
     );
-}
-#[test]
-fn preview_draw_grid_bounds_hidpi_images_for_imgui_vertices() {
-    assert_eq!(preview_draw_grid(64, 36), [64, 36]);
-    assert_eq!(preview_draw_grid(256, 144), [64, 36]);
-    assert_eq!(preview_draw_grid(2048, 2048), [64, 64]);
 }

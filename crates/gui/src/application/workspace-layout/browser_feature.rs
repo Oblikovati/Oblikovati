@@ -13,7 +13,6 @@ pub(crate) mod edit;
 mod face_toolbar_placement;
 #[path = "browser_feature_states.rs"]
 mod states;
-use edit::feature_edit_action;
 const FEATURE_MENU: &str = "##feature-menu";
 const BODIES_MENU: &str = "##bodies-menu";
 const BODY_MENU: &str = "##body-menu";
@@ -98,7 +97,7 @@ pub(crate) fn feature_row<'ui>(
     choose_on_press(
         ui,
         state,
-        (browser, feature),
+        feature,
         view,
         actions,
         row_hovered && !indicator_hovered,
@@ -111,7 +110,7 @@ pub(crate) fn feature_row<'ui>(
 fn choose_on_press(
     ui: &Ui,
     state: &GuiCommandState,
-    (browser, feature): (&GuiModelBrowser, &GuiBrowserFeature),
+    feature: &GuiBrowserFeature,
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
     hovered: bool,
@@ -140,10 +139,9 @@ fn choose_on_press(
     }
     if clicked
         && ui.is_mouse_double_clicked(MouseButton::Left)
-        && let Some(action) = edit::feature_double_click_action(browser, feature)
-        && action.enabled(state)
+        && GuiShellAction::OpenFeatureEdit(feature.id).enabled(state)
     {
-        actions.push(action);
+        actions.push(GuiShellAction::OpenFeatureEdit(feature.id));
     }
 }
 fn feature_menu(
@@ -158,9 +156,9 @@ fn feature_menu(
         return;
     };
     edit_sketch_row(ui, state, browser, feature, actions);
-    let edit = feature_edit_action(browser, feature);
+    let edit = GuiShellAction::OpenFeatureEdit(feature.id);
     if ui
-        .menu_item_config(edit::feature_edit_label(browser, feature))
+        .menu_item_config("Edit Feature")
         .enabled(edit.enabled(state))
         .build()
     {
@@ -351,7 +349,7 @@ pub(crate) fn selection_toolbar(
     selection_toolbar_window(ui, corner, || {
         edit_sketch_row_button(ui, commands, browser, feature, actions);
         ui.same_line();
-        let edit = feature_edit_action(browser, feature);
+        let edit = GuiShellAction::OpenFeatureEdit(feature.id);
         let _muted = ui.begin_disabled(!edit.enabled(commands));
         if crate::widget_abi::button(ui, "Edit Feature", [0.; 2]) && edit.enabled(commands) {
             actions.push(edit);

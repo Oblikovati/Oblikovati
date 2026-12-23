@@ -2,8 +2,6 @@
 //! Drawing Bounded Context: encapsulated `DrawingDocument` aggregate root, sheets, views,
 //! annotations, styles, exact `martensite-tkhlr` HLR projection over `EvaluatedPart` and
 //! `EvaluatedAssembly`, `.opd` `DrawingCodec`, and `DrawingCommandSlice` registry.
-// Modules that only the deleted legacy UI used stay until the parity check of #4308 decides them.
-#![allow(dead_code, unused_imports)]
 
 #[cfg(test)]
 use base64 as _;
@@ -25,7 +23,6 @@ mod shaded;
 mod slice_view;
 mod slices;
 mod tolerances;
-#[cfg(test)]
 // --- Narrow Public Bounded-Context Facade (29 items <= 30 ceiling) ---
 pub use break_out::{BreakOutBoundaryGeometry, build_break_out_boundaries};
 pub use break_view::{BreakBoundaryLines, apply_view_breaks, build_break_boundary_polyline};

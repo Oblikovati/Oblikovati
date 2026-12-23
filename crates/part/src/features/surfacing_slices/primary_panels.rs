@@ -7,8 +7,7 @@ use super::{
 use crate::{
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn},
+        panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
     },
     kernel::body_queries::hex_key,
@@ -111,17 +110,7 @@ pub(super) const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::BoundaryPatch => boundary_request,
-        PartFeatureKind::RuledSurface => ruled_request,
-        PartFeatureKind::NetworkSurface => network_request,
-        PartFeatureKind::FitSurface => fit_request,
-        _ => return None,
-    })
-}
-
-fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = match input.sketch_profile("edges")? {
         Some(profile) if profile.get("curve").is_some() => {
             return Err(input.refuse("edges", "edges, or a closed profile of a sketch"));
@@ -144,7 +133,7 @@ fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainEr
     Ok(PanelRequest::feature(KIND_BOUNDARY_PATCH, args))
 }
 
-fn ruled_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn ruled_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = match input.sketch_profile("edges")? {
         Some(profile) => profile,
         None => json!({
@@ -165,7 +154,7 @@ fn ruled_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError
     Ok(PanelRequest::feature(KIND_RULED_SURFACE, args))
 }
 
-fn network_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn network_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let across = match input.picks("vCurves")?.is_empty() {
         true => Vec::new(),
         false => input.curves("vCurves")?,
@@ -179,7 +168,7 @@ fn network_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErr
     Ok(PanelRequest::feature(KIND_NETWORK_SURFACE, args))
 }
 
-fn fit_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn fit_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "cloud": hex_key(&input.single_body("body")?),
         "degree": input.count("degree")?,

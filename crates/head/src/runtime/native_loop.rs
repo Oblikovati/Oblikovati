@@ -5,30 +5,26 @@
 // The add-in controls call foreign code, so each of them needs an unsafe block with its reason.
 #[allow(unsafe_code)]
 pub(super) mod addin_bridge;
+mod clients;
 mod platform;
 
 use self::{
-    addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake, with_settled_capture},
+    addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake},
+    clients::AutomationClients,
     platform::{
         PlatformAccessibility, next_accessibility_request, open_native_viewport,
         update_accessibility,
     },
 };
-use super::{
-    DesktopRuntime,
-    sketch_preview::SketchPreviewUpdate,
-    wire_server::{
-        AutomationTcpServer, WireRequest, WireResponse, decode_wire_reply, dispatch_wire_request,
-    },
-};
+use super::{DesktopRuntime, sketch_preview::SketchPreviewUpdate};
 use crate::{HeadOptions, HeadSummary};
-use oblikovati_api::wire::ViewportPickedEvent;
+use oblikovati_gui::GuiWindowAction;
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportPresentation, ViewportRuntime,
     ViewportWake, ViewportWindowAction,
 };
 use oblikovati_workspace::NativeDocumentFiles;
-use std::{io::Write, path::PathBuf, time::Instant};
+use std::{path::PathBuf, time::Instant};
 
 const EVENT_POLL_LIMIT: usize = 64;
 const IDLE_SLEEP_MS: u64 = 16;
@@ -57,8 +53,8 @@ pub fn run_desktop_documents_with_automation(
         ctx.settle_for_capture(&mut desktop)?;
     }
     let mut addins = NativeAddInBridge::start_from_environment(WindowWake(wake.clone()))?;
-    let outcome = bind_automation_server(listen, wake)
-        .and_then(|server| ctx.run(&mut desktop, server.as_ref(), &mut addins, options));
+    let outcome = AutomationClients::listen(listen, wake)
+        .and_then(|mut clients| ctx.run(&mut desktop, &mut clients, &mut addins, options));
     // An add-in must stop before its host window, also after a failed frame.
     let retired = addins.finish(&mut desktop, &mut ctx);
     ctx.view.close();
@@ -109,12 +105,12 @@ impl NativeLoopContext {
     fn run(
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-        automation: Option<&AutomationTcpServer>,
+        clients: &mut AutomationClients,
         addins: &mut AddIns,
         options: HeadOptions,
     ) -> Result<(), String> {
         while should_continue(desktop, options, self.state.summary, addins.starting()) {
-            self.step_iteration(desktop, automation, addins, options)?;
+            self.step_iteration(desktop, clients, addins, options)?;
         }
         Ok(())
     }
@@ -122,59 +118,22 @@ impl NativeLoopContext {
     fn step_iteration(
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-        automation: Option<&AutomationTcpServer>,
+        clients: &mut AutomationClients,
         addins: &mut AddIns,
         options: HeadOptions,
     ) -> Result<(), String> {
         sync_live_viewport_camera(desktop, &self.view);
-        self.drain_automation_rpc(desktop, automation, addins);
-        publish(automation, &addins.poll(desktop, self)?);
+        clients.answer(self, desktop, addins);
+        clients.publish(&addins.poll(desktop, self)?);
         pump_window_events(desktop, &mut self.view, &mut self.accessibility)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);
         if !desktop.exit_requested() {
             self.render_frame_step(desktop)?;
-            publish(
-                automation,
-                &addins.route(desktop.take_viewport_pick_events()),
-            );
+            clients.publish(&addins.route(desktop.take_viewport_pick_events()));
             sleep_if_interactive(options);
         }
         Ok(())
-    }
-
-    fn drain_automation_rpc(
-        &mut self,
-        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-        automation: Option<&AutomationTcpServer>,
-        addins: &mut AddIns,
-    ) {
-        let Some(server) = automation else {
-            return;
-        };
-        for pending in server.drain_pending() {
-            let reply = self.answer_client(desktop, addins, &pending.request);
-            let events = addins.route(desktop.take_viewport_pick_events());
-            if reply.error.is_none() {
-                addins.note_other_client_call(&pending.request.method);
-            }
-            server.finish(pending, reply, &events);
-        }
-    }
-
-    fn answer_client(
-        &mut self,
-        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
-        addins: &AddIns,
-        request: &WireRequest,
-    ) -> WireResponse {
-        let params = request.params.to_string();
-        if let Some(reply) = addins.catalog_reply(&request.method, params.as_bytes()) {
-            return decode_wire_reply(request.id, reply);
-        }
-        with_settled_capture(desktop, self, &request.method, |desktop, capture| {
-            dispatch_wire_request(desktop, request, capture)
-        })
     }
 
     fn settle_for_capture(
@@ -198,7 +157,11 @@ impl NativeLoopContext {
     ) -> Result<(), String> {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
+        desktop.frame.window_maximized = self.view.window_maximized()?;
         let gui_output = desktop.step_frame(extent, scale, self.state.elapsed_dt())?;
+        if let Some(action) = gui_output.window_action {
+            self.view.window_action(viewport_window_action(action))?;
+        }
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
@@ -231,12 +194,6 @@ impl WindowSurface<NativeDocumentFiles> for NativeLoopContext {
     }
 }
 
-fn publish(automation: Option<&AutomationTcpServer>, events: &[ViewportPickedEvent]) {
-    if let Some(server) = automation {
-        server.publish(events);
-    }
-}
-
 struct LoopState {
     last_title: String,
     last_tick: Instant,
@@ -261,20 +218,6 @@ impl LoopState {
         self.last_tick = Instant::now();
         dt
     }
-}
-
-fn bind_automation_server(
-    listen: Option<&str>,
-    wake: ViewportWake,
-) -> Result<Option<AutomationTcpServer>, String> {
-    let Some(addr) = listen else {
-        return Ok(None);
-    };
-    let server = AutomationTcpServer::bind_with_wake(addr, Some(wake))?;
-    let mut stdout = std::io::stdout().lock();
-    let _ = writeln!(stdout, "OBK_AUTOMATION_ADDR={}", server.local_addr());
-    let _ = stdout.flush();
-    Ok(Some(server))
 }
 
 fn sleep_if_interactive(options: HeadOptions) {
@@ -345,6 +288,15 @@ pub(super) fn classify_accessibility_request(
     }
 }
 
+/// The GUI draws the title bar, but only the native window can move or change its size.
+fn viewport_window_action(action: GuiWindowAction) -> ViewportWindowAction {
+    match action {
+        GuiWindowAction::Minimize => ViewportWindowAction::Minimize,
+        GuiWindowAction::ToggleMaximize => ViewportWindowAction::ToggleMaximize,
+        GuiWindowAction::Move => ViewportWindowAction::Move,
+    }
+}
+
 fn apply_accessibility_request(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
@@ -393,12 +345,7 @@ fn upload_viewport_state(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     last_title: &mut String,
 ) -> Result<(), String> {
-    if desktop.take_scene_dirty() {
-        view.submit(desktop.current_scene())?;
-    }
-    if desktop.take_camera_dirty() {
-        view.set_camera(desktop.current_camera())?;
-    }
+    upload_scene(view, desktop)?;
     if let Some(background) = desktop.viewport_background() {
         view.set_background(background)?;
     }
@@ -421,6 +368,23 @@ fn upload_viewport_state(
         view.set_title(title)?;
         last_title.clear();
         last_title.push_str(title);
+    }
+    Ok(())
+}
+
+/// The stripes of a zebra follow the camera, thus a move colors the faces again.
+fn upload_scene(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+) -> Result<(), String> {
+    let moved = desktop.take_camera_dirty();
+    if moved {
+        view.set_camera(desktop.current_camera())?;
+    }
+    let shader = desktop.surface_shader();
+    let recolored = view.set_diagnostic_shader(None, shader)?;
+    if desktop.take_scene_dirty() || recolored || (moved && shader.is_some()) {
+        view.submit(desktop.current_scene())?;
     }
     Ok(())
 }

@@ -116,7 +116,11 @@ pub(super) fn collect_part_browser_items(
         .filter_map(|feat| {
             let kind = PartFeatureKind::from_definition(feat.definition())
                 .map_or("Feature", PartFeatureKind::label);
-            part_browser_item(feat.id().0, feat.name(), kind, feat.suppressed(), evaluated)
+            // A model state can suppress a feature that its definition does not.
+            let suppressed = part
+                .feature_suppressed(feat.id())
+                .unwrap_or(feat.suppressed());
+            part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)
         })
         .collect()
 }

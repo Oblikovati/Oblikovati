@@ -233,3 +233,83 @@ fn linked_tables_are_refused_by_name() {
     let status = rt.status_message();
     assert_eq!(status, "DeleteLinkedTable is not available in this version");
 }
+
+#[test]
+fn a_value_list_a_tolerance_and_a_group_change_the_row() {
+    use oblikovati_api::types::{MODEL_VALUE_UPPER, TOLERANCE_SYMMETRIC, Tolerance};
+    use oblikovati_gui::{
+        GuiParameterChoiceEdit, GuiParameterGroupEdit, GuiParameterToleranceEdit,
+    };
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let id = add_width(&mut rt).parameter;
+    let target = |field| GuiParameterTextTarget {
+        document: document(&rt),
+        parameter: id,
+        field,
+    };
+    let equation = target(GuiParameterTextField::Equation);
+    let name = target(GuiParameterTextField::Name);
+    let choices = ExpressionListInfo {
+        expressions: Some(vec!["20 mm".into(), "30 mm".into()]),
+        ..Default::default()
+    };
+    rt.handle_parameter_action(&GuiParameterAction::Choices(GuiParameterChoiceEdit {
+        target: equation,
+        request: 1,
+        choices,
+    }));
+    let info = row(&rt, "width").detail;
+    assert!(
+        serde_json::to_string(&info).unwrap().contains("30 mm"),
+        "{}",
+        rt.status_message()
+    );
+    rt.handle_parameter_action(&GuiParameterAction::Tolerance(GuiParameterToleranceEdit {
+        target: equation,
+        request: 1,
+        tolerance: Tolerance {
+            type_: TOLERANCE_SYMMETRIC,
+            upper: 0.01,
+            lower: -0.01,
+            ..Default::default()
+        },
+        selection: MODEL_VALUE_UPPER,
+        precision: Some(3),
+    }));
+    let shown = row(&rt, "width");
+    assert!(shown.detail.tolerance.is_some(), "{}", rt.status_message());
+    assert!((shown.detail.model_value - 2.01).abs() < 1e-12);
+    rt.handle_parameter_action(&GuiParameterAction::Group(GuiParameterGroupEdit {
+        target: name,
+        request: 1,
+        key: oblikovati_api::types::ParameterGroupKey("frame".into()),
+    }));
+    assert!(row(&rt, "width").has_groups, "{}", rt.status_message());
+    let document = document(&rt);
+    for edit in [
+        GuiParameterGroupAction::Rename {
+            document,
+            internal_name: "frame".into(),
+            display_name: "Outer".into(),
+        },
+        GuiParameterGroupAction::RemoveMember {
+            document,
+            internal_name: "frame".into(),
+            parameter: id,
+        },
+        GuiParameterGroupAction::Delete {
+            document,
+            internal_name: "frame".into(),
+            delete_parameters: false,
+        },
+    ] {
+        rt.handle_parameter_action(&GuiParameterAction::GroupManagement(edit));
+    }
+    let left = rt.parameter_snapshot().unwrap().unwrap();
+    assert!(
+        left.groups.is_empty() && left.rows.len() == 1,
+        "{}",
+        rt.status_message()
+    );
+}

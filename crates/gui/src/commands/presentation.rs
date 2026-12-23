@@ -25,30 +25,6 @@ pub struct GuiProjectSettings {
     pub templates: String,
     pub design_data: String,
 }
-/// One project file request from Projects.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum GuiProjectAction {
-    Create {
-        request: u64,
-        workspace: std::path::PathBuf,
-        name: String,
-        library_roots: Vec<std::path::PathBuf>,
-    },
-    Open {
-        request: u64,
-        path: std::path::PathBuf,
-    },
-    Activate {
-        request: u64,
-        path: std::path::PathBuf,
-    },
-    Save {
-        request: u64,
-        path: std::path::PathBuf,
-        name: String,
-        settings: GuiProjectSettings,
-    },
-}
 /// One foldable branch of a project's settings.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiProjectGroup {

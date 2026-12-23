@@ -7,14 +7,8 @@ use super::{
     SketchRectangularPatternLayout,
 };
 use crate::{identity::RecipeIdError, parameter::ParameterCollection};
-pub use boundary::{
-    compute_boundary_excluded, detect_boundary_region, occurrence_included, point_in_any_region,
-};
-pub use edit::SketchRectangularPatternEdit;
-pub use options::{
-    SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
-    SketchRectangularPatternOptions, axis_factor, axis_step_index,
-};
+
+pub use options::{SketchRectangularPatternOptions, axis_factor};
 use std::collections::BTreeSet;
 type PatternOccurrence = ([u32; 2], Vec<SketchPatternOffsetTerm>);
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Complete 2D sketch wire dispatch for all 60 extended 2D sketch & exchange endpoints.
+//! Complete 2D sketch wire dispatch for all 59 extended 2D sketch & exchange endpoints.
 
 mod blocks;
 mod constraints_dims;
@@ -34,14 +34,13 @@ use oblikovati_parameters::ParameterCollection;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// All 60 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
+/// All 59 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
 pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
     METHOD_EXPORT_DXF,
     METHOD_IMPORT_DWG,
     METHOD_IMPORT_DXF,
-    METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_ADD_BLOCK_INSTANCE,
     METHOD_SKETCH_ADD_FILL_REGION,
     METHOD_SKETCH_ADD_IMAGE,
@@ -188,7 +187,7 @@ pub(super) struct SketchWireContext<'a> {
     pub(super) host: &'a mut SketchWireHostContext,
 }
 
-/// Dispatch any of the 60 extended 2D sketch and exchange wire methods.
+/// Dispatch any of the 59 extended 2D sketch and exchange wire methods.
 pub(super) fn dispatch_extra_wire(
     sketches: &mut DocumentSketches,
     allocator: &mut RecipeIdAllocator,

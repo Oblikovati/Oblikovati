@@ -218,4 +218,9 @@ impl PartDocument {
     pub const fn generation(&self) -> u64 {
         self.generation
     }
+
+    /// The identity of the content. Two copies that changed apart can have one generation.
+    pub(crate) const fn revision(&self) -> &std::sync::Arc<()> {
+        &self.revision
+    }
 }

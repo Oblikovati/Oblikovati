@@ -217,7 +217,7 @@ fn empty_report(endpoints: [[f64; 2]; 2]) -> SketchLinePlacementInference {
     }
 }
 
-fn allows_type(
+pub(crate) fn allows_type(
     settings: &SketchSettings,
     kind: oblikovati_api::types::SketchInferenceTypes,
 ) -> bool {

@@ -5,9 +5,8 @@
 //! keeps the items here and draws their outlines.
 
 use super::DesktopRuntime;
-use oblikovati_command_core::SelectorKind;
-use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentSketchId};
-use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiOccurrencePath, GuiShellAction};
+use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
+use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
 /// Selected items of one document, in the text that a panel selector takes.
@@ -16,7 +15,6 @@ pub(super) struct ModelSelection {
     document: Option<DocumentId>,
     items: Vec<String>,
     whole_document: bool,
-    component: Option<GuiOccurrencePath>,
 }
 
 /// How a click changes the items that are selected already.
@@ -40,7 +38,6 @@ impl ModelSelection {
             _ => self.items = vec![item],
         }
         self.whole_document = false;
-        self.component = None;
     }
 
     fn numbers(&self, prefix: &str) -> impl Iterator<Item = u64> {
@@ -98,7 +95,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// A click on the model without a panel selects the curve, the edge, or the face there.
+    /// A click on the model without a panel selects the curve, the edge, or the face there, and in
+    /// an assembly the component.
     fn click_model(
         &mut self,
         document: u64,
@@ -106,20 +104,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if self.panel_takes_items() || !self.is_active_part() {
+        let shows_items = self.is_active_part() || self.is_active_kind(DocumentKind::Assembly);
+        if self.panel_takes_items() || !shows_items {
             return Ok(());
         }
-        match self.item_at(SelectorKind::AnyEntity, pixel)? {
+        match self.filtered_item_at(pixel)? {
             Some(item) => self.model_selection().click(item, mode),
             None if mode == ClickMode::Replace => self.clear_model_items(),
             None => {}
         }
         self.report_model_selection();
         Ok(())
-    }
-
-    fn panel_takes_items(&self) -> bool {
-        self.part_panel.is_active() && self.workspace.repl().active_tool().is_some()
     }
 
     /// The selection of the active document; another document starts with nothing selected.
@@ -140,11 +135,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.model_selection().whole_document = true;
     }
 
-    pub(super) fn select_component(&mut self, path: &GuiOccurrencePath) {
-        self.clear_model_items();
-        self.model_selection().component = Some(path.clone());
-    }
-
     pub(super) fn clear_model_items(&mut self) {
         self.frame.selection = ModelSelection::default();
     }
@@ -152,9 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Escape without a panel; false when nothing was selected.
     pub(super) fn clear_model_selection(&mut self) -> bool {
         let selection = &self.frame.selection;
-        let empty = selection.items.is_empty()
-            && !selection.whole_document
-            && selection.component.is_none();
+        let empty = selection.items.is_empty() && !selection.whole_document;
         self.clear_model_items();
         !empty
     }
@@ -182,6 +170,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         mark_rows(browser, selection);
+        let mut components = self.frame.projection.components().iter();
+        let chosen = components.find(|(item, _)| selection.items.contains(item));
+        browser.selected_occurrence = chosen.map(|(_, path)| path.clone());
+        browser
+            .focused_occurrence
+            .clone_from(&browser.selected_occurrence);
         let is_body = |index: i64| selection.items.contains(&format!("body/{index}"));
         let bodies = browser.bodies.iter().chain(&browser.surface_bodies);
         let bodies = bodies.chain(&browser.curve_bodies);
@@ -214,6 +208,4 @@ fn mark_rows(browser: &mut GuiModelBrowser, selection: &ModelSelection) {
     let listed = |id: &DocumentSketchId| browser.sketches.iter().any(|row| row.id == *id);
     browser.selected_sketches = sketches.filter(listed).collect();
     browser.root_selected = selection.whole_document;
-    browser.selected_occurrence.clone_from(&selection.component);
-    browser.focused_occurrence.clone_from(&selection.component);
 }

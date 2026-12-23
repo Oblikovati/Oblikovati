@@ -8,8 +8,7 @@ use crate::{
     feature::{
         FeatureId,
         direct_edit::{
-            DirectEditDefinition, DirectEditMode, DirectEditOperation, DirectEditOperationKind,
-            DirectEditScaleMode,
+            DirectEditDefinition, DirectEditOperation, DirectEditOperationKind, DirectEditScaleMode,
         },
         hole::{
             HoleDefinition, HoleExtent, HoleOptions, HoleOriginPlane, HolePosition, HoleRecipe,
@@ -19,10 +18,6 @@ use crate::{
         part::PartFeatureDefinition,
         rectangular_pattern::{
             RectangularPatternDefinition, RectangularPatternOptions, RectangularPatternRecipe,
-        },
-        sketch_loft::{
-            SketchLoftCenterLine, SketchLoftDefinition, SketchLoftOutput, SketchLoftPlacedSection,
-            SketchLoftRecipe, SketchLoftSection,
         },
         sketch_prism::PrismBoolean,
         sketch_sweep::SketchSweepDefinition,
@@ -97,45 +92,6 @@ fn box_doc() -> (
         .unwrap()
         .unwrap();
     (doc, eval, fid, body, hit.face_key)
-}
-
-fn loft_sections(doc: &mut PartDocument) -> ([SketchLoftSection; 2], SketchLoftCenterLine) {
-    let s1 = doc
-        .add_sketch("S1", xy_at_z(0.0), circle_sketch(10, 1.0))
-        .unwrap();
-    let s2 = doc
-        .add_sketch("S2", xy_at_z(3.0), circle_sketch(20, 1.5))
-        .unwrap();
-    let s3 = doc
-        .add_sketch("CL", xy_at_z(1.0), circle_sketch(30, 1.0))
-        .unwrap();
-    let sec = |sketch, id| SketchLoftSection {
-        sketch,
-        circle: SketchEntityId(id),
-    };
-    let cl = SketchLoftCenterLine {
-        sketch: s3,
-        line: SketchEntityId(32),
-    };
-    ([sec(s1, 12), sec(s2, 22)], cl)
-}
-
-fn loft_doc(with_centerline: bool) -> (PartDocument, PartEvaluationService, FeatureId) {
-    let mut doc = part_doc(960, "LoftR15");
-    let eval = PartEvaluationService::new();
-    let (sections, cl) = loft_sections(&mut doc);
-    let recipe = SketchLoftRecipe {
-        sections,
-        output: SketchLoftOutput::Solid,
-        center_line: with_centerline.then_some(cl),
-        placed: with_centerline.then(|| SketchLoftPlacedSection::new(0.5, 1.4).unwrap()),
-        takeoff: None,
-    };
-    let def = PartFeatureDefinition::SketchLoft(Box::new(
-        SketchLoftDefinition::from_recipe(recipe).unwrap(),
-    ));
-    let fid = doc.append_feature("L1", def).unwrap();
-    (doc, eval, fid)
 }
 
 #[test]

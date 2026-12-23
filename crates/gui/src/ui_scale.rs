@@ -311,17 +311,17 @@ impl GuiScalePreferences {
                         &mut self.scale_200_bounds,
                     );
                     self.part_draft.draw(ui, state.part_options);
-                    self.prompts_draft.draw(ui, &state.prompt_rows);
+                    self.prompts_draft.draw(ui, state.prompts);
                 }
                 drop(body);
                 ui.separator();
                 ui.dummy([0., 2.]);
                 let dirty = self.part_draft.has_changes(state.part_options)
-                    || self.prompts_draft.has_changes(&state.prompt_rows);
+                    || self.prompts_draft.has_changes(state.prompts);
                 let conflict = self.part_draft.has_conflict(state.part_options);
                 if crate::theme::property_accept(ui, !conflict) {
                     self.part_draft.apply(state.part_options, actions);
-                    self.prompts_draft.apply(&state.prompt_rows, actions);
+                    self.prompts_draft.apply(state.prompts, actions);
                     close_requested = true;
                 }
                 ui.same_line_with_spacing(0., 6.);
@@ -329,7 +329,7 @@ impl GuiScalePreferences {
                     let _disabled = ui.begin_disabled(!dirty || conflict);
                     if crate::theme::secondary_button(ui, "Apply", [68., 28.]) {
                         self.part_draft.apply(state.part_options, actions);
-                        self.prompts_draft.apply(&state.prompt_rows, actions);
+                        self.prompts_draft.apply(state.prompts, actions);
                     }
                 }
                 ui.same_line_with_spacing(0., 6.);

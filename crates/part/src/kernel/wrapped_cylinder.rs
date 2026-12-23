@@ -16,14 +16,11 @@ use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Face, Shape},
 };
-use martensite_tkg3d::{
-    adaptor3d::Adaptor3dSurface,
-    top_abs::{Orientation, State},
-};
+use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::Orientation};
 use martensite_tkmath::geom_abs::SurfaceType;
 use martensite_tksketch::surface_sketch::{
     CylinderFeatureKind, WrappedNormalRequest,
-    attachment::{CylinderFaceAttachment, FaceAttachmentId, OutOfSupportPolicy, SupportRevision},
+    attachment::{CylinderFaceAttachment, FaceAttachmentId, SupportRevision},
 };
 
 #[path = "wrapped_cylinder_certified.rs"]
@@ -204,35 +201,6 @@ fn cylinder_outward_normal_forward(face: &Face, reflected: bool) -> Result<bool,
             "wrapped cylinder face orientation {other:?}: expected Forward or Reversed"
         )),
     }
-}
-
-/// Map native `(u, v)` on a captured `CylinderFaceAttachment` into developed `(s, z)` with revision checks.
-///
-/// # Example
-/// ```ignore
-/// # use martensite_tksketch::surface_sketch::attachment::CylinderFaceAttachment;
-/// # use oblikovati_part::kernel::develop_cylinder_uv;
-/// # fn demo(att: &CylinderFaceAttachment) -> Result<([f64; 2], bool), String> {
-/// let (_sz, _inside) = develop_cylinder_uv(att, 1, 0.0, [0.5, 1.0], false)?;
-/// # Ok((_sz, _inside)) }
-/// ```
-pub fn develop_cylinder_uv(
-    att: &CylinderFaceAttachment,
-    revision: u64,
-    seam_angle: f64,
-    uv: [f64; 2],
-    refuse_outside: bool,
-) -> Result<([f64; 2], bool), String> {
-    let pol = [OutOfSupportPolicy::Report, OutOfSupportPolicy::Refuse][usize::from(refuse_outside)];
-    let rev = SupportRevision(revision);
-    let chart = att
-        .authoring_chart(rev, seam_angle)
-        .map_err(|c| format!("chart: {c}"))?;
-    let hit = chart
-        .develop_parameters(rev, uv, pol)
-        .map_err(|c| format!("develop: {c}"))?;
-    let [s, z] = [hit.coordinates[0].value, hit.coordinates[1].value];
-    Ok(([s, z], hit.trim_state != State::Out))
 }
 
 /// Build a preview mesh for a wrapped cylindrical Boss or Pocket without modifying the document.

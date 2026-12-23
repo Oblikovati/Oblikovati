@@ -3,11 +3,10 @@
 
 use crate::document_sketch::{DocumentSketchId, SketchBlockInstance};
 use crate::sketch::{
-    Sketch2D, SketchEntityConstraintState, SketchEntityId, SketchPlacementRecipe, SketchPlane,
-    SketchTextDisplayDecline,
+    Sketch2D, SketchEntityConstraintState, SketchEntityId, SketchPlane, SketchTextDisplayDecline,
 };
-use oblikovati_api::types::{Color, Rgba, SketchTextStyle};
-use oblikovati_solve::nonlinear::SolveOptions;
+use oblikovati_api::types::{Color, Rgba};
+
 use std::collections::BTreeMap;
 
 /// Owned committed geometry. The document keeps identity; sampled strokes remain disposable.
@@ -67,27 +66,4 @@ impl From<SketchPlane> for SketchRenderPlane {
             y_axis: frame.y_axis,
         }
     }
-}
-
-/// Transient candidate entities; example: a hovered parallel-constraint glyph.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ViewportSketchHover {
-    pub sketch: DocumentSketchId,
-    pub entities: Vec<SketchEntityId>,
-}
-
-/// Transient feedback for authored entities or a derived point, such as a midpoint.
-#[derive(Clone, Debug, PartialEq)]
-pub enum ViewportSketchFeedback {
-    Entities(ViewportSketchHover),
-    /// One definition member in one placed instance, independently highlighted.
-    BlockMember {
-        sketch: DocumentSketchId,
-        instance: SketchEntityId,
-        member: SketchEntityId,
-    },
-    Point {
-        sketch: DocumentSketchId,
-        position: [f64; 2],
-    },
 }

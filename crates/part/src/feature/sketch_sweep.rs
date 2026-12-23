@@ -19,7 +19,7 @@ use crate::{
 };
 pub use boolean::SweepBooleanRecipe;
 use boolean::target_version;
-pub use paths::{planar_sweep_paths, resolve_sweep_path_by_index, spatial_sweep_paths};
+pub use paths::{planar_sweep_paths, resolve_sweep_path_by_index};
 use std::{collections::BTreeSet, fmt};
 
 const VERSION: u32 = 1;

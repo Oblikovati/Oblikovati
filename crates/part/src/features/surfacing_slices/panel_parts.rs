@@ -6,48 +6,9 @@ use crate::{
     surfacing::tool_contract::ContinuityOrder,
 };
 
+pub(super) use crate::features::field::{choice, quantity, toggle};
+
 const CONTINUITY: &[&str] = &["G0", "G1", "G2", "G3"];
-
-pub(super) const fn quantity(
-    id: &'static str,
-    label: &'static str,
-    dimension: Dimension,
-    default_expr: &'static str,
-) -> FieldBlueprint {
-    FieldBlueprint::Quantity {
-        id,
-        label,
-        dimension,
-        default_expr,
-    }
-}
-
-pub(super) const fn toggle(
-    id: &'static str,
-    label: &'static str,
-    default_checked: bool,
-) -> FieldBlueprint {
-    FieldBlueprint::Toggle {
-        id,
-        label,
-        default_checked,
-    }
-}
-
-pub(super) const fn choice(
-    id: &'static str,
-    label: &'static str,
-    options: &'static [&'static str],
-    default_selected: &'static str,
-) -> FieldBlueprint {
-    FieldBlueprint::Choice {
-        id,
-        label,
-        options,
-        default_selected,
-        radio: false,
-    }
-}
 
 pub(super) const fn surfaces(
     label: &'static str,

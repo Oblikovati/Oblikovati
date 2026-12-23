@@ -5,7 +5,7 @@ use crate::tests::model_compat::{
     spatial_sketch::{
         SpatialSketch, SpatialSketchControlVertexSpline, SpatialSketchLine, SpatialSketchPoint,
         SpatialSketchTangentConstraint, align_line_tangent_to_spline_endpoint,
-        align_spline_cv_tangent_to_line, spline_endpoint_tangent,
+        align_spline_cv_tangent_to_line,
     },
 };
 
@@ -43,13 +43,11 @@ fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 #[test]
-fn spline_endpoint_tangent_and_line_alignment_preserve_connection_and_length() {
+fn line_alignment_preserve_connection_and_length() {
     let cvs = [[-5.0, 0.0, 0.0], [-4.0, 1.5, 0.5], [-3.0, 0.0, 0.0]];
-    let end_tan = spline_endpoint_tangent(&cvs, true).unwrap();
-    let start_tan = spline_endpoint_tangent(&cvs, false).unwrap();
-    assert!((dot3(end_tan, end_tan) - 1.0).abs() < 1e-9);
-    assert!((dot3(start_tan, start_tan) - 1.0).abs() < 1e-9);
-    assert!(end_tan[0] > 0.0 && end_tan[1] < 0.0 && end_tan[2] < 0.0);
+    let chord = [1.0, -1.5, -0.5];
+    let length = dot3(chord, chord).sqrt();
+    let end_tan = chord.map(|part| part / length);
 
     let shared = [-3.0, 0.0, 0.0];
     let free_end = [-1.0, -1.0, 0.5];
@@ -71,8 +69,6 @@ fn spline_endpoint_tangent_and_line_alignment_preserve_connection_and_length() {
 
 #[test]
 fn tangent_alignment_rejects_degenerate_and_nonfinite_inputs() {
-    assert!(spline_endpoint_tangent(&[[0.0, 0.0, 0.0]], true).is_err());
-    assert!(spline_endpoint_tangent(&[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]], true).is_err());
     assert!(
         align_line_tangent_to_spline_endpoint([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0])
             .is_err()

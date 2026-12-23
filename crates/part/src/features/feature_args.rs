@@ -114,6 +114,73 @@ fn is_empty_value(value: &Value) -> bool {
     }
 }
 
+/// Refuse arguments that the host cannot do, and tell the reason for each.
+pub(crate) fn refuse_unavailable(
+    args: &Value,
+    reasons: &[(&str, &str)],
+    subject: &str,
+) -> Result<(), DomainError> {
+    let is_set = |key: &str| args.get(key).is_some_and(|value| !is_empty_value(value));
+    match reasons.iter().find(|(key, _)| is_set(key)) {
+        None => Ok(()),
+        Some((key, reason)) => Err(wire_err(
+            format!("{subject} {key} {}", args[*key]),
+            format!("no value: {reason}"),
+        )),
+    }
+}
+
+/// Read an angle that tilts a wall: it is less than 90 deg to each side; no value is zero.
+pub(crate) fn tilt_angle(
+    doc: &PartDocument,
+    args: &Value,
+    key: &str,
+    subject: &str,
+) -> Result<DatumAngle, DomainError> {
+    let refuse = |cause: String| wire_err(format!("{subject} {key}"), cause);
+    let none = DatumAngle::constant(0.0).map_err(|cause| refuse(cause.to_string()))?;
+    let angle = datum_angle(doc, args, key)?.unwrap_or(none);
+    let radians = angle.resolve(doc.parameters());
+    let radians = radians.map_err(|cause| refuse(cause.to_string()))?;
+    if radians.cos() > crate::tolerances::DIRECTION_TOL && radians.abs() < std::f64::consts::PI {
+        return Ok(angle);
+    }
+    let subject = format!("{subject} {key} {} deg", radians.to_degrees());
+    Err(wire_err(subject, "an angle between -90 deg and 90 deg"))
+}
+
+/// Read an optional flag; a value that is not true or false is refused.
+pub(crate) fn flag_arg(args: &Value, key: &str, subject: &str) -> Result<bool, DomainError> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(flag)) => Ok(*flag),
+        Some(other) => Err(wire_err(
+            format!("{subject} {key} {other}"),
+            "true or false",
+        )),
+    }
+}
+
+/// Read a word that has one of these names; the first one is the default.
+pub(crate) fn named_arg<T: Copy>(
+    args: &Value,
+    key: &str,
+    names: &[(&str, T)],
+    subject: &str,
+) -> Result<T, DomainError> {
+    let given = args.get(key).filter(|value| !is_empty_value(value));
+    let word = given.map(|value| value.as_str().unwrap_or_default().trim());
+    let mut found = names.iter();
+    let found = found.find(|(name, _)| word.is_none_or(|word| word.eq_ignore_ascii_case(name)));
+    found.map(|(_, value)| *value).ok_or_else(|| {
+        let names: Vec<_> = names.iter().map(|(name, _)| *name).collect();
+        wire_err(
+            format!("{subject} {key} {}", args[key]),
+            format!("one of {names:?}"),
+        )
+    })
+}
+
 /// Refuse a choice that is not the only one that the engine has.
 pub(crate) fn require_choice(
     args: &Value,
@@ -164,7 +231,8 @@ pub(crate) fn body_operation_target(
     sole_solid_key(doc, eval, subject).map(|key| Some((operation, key)))
 }
 
-fn sole_solid_key(
+/// The key of the only solid body; with more bodies the choice would be a guess.
+pub(crate) fn sole_solid_key(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     subject: &str,

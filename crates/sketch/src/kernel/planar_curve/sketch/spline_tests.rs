@@ -212,7 +212,7 @@ fn native_construction_failures_keep_typed_causes_and_source_identity() {
     )
     .unwrap_err();
     assert_eq!(failure.entity, SketchEntityId(1));
-    let super::super::SketchCurveFailureCause::Curve(cause) = failure.cause else {
+    let super::super::failure::SketchCurveFailureCause::Curve(cause) = failure.cause else {
         panic!("expected native curve cause")
     };
     assert_eq!(

@@ -3,13 +3,13 @@
 //! Deletion of sketch geometry with everything that only this geometry used (#4308).
 
 use super::{PartDocument, invariants, model_states, validation_err};
-use oblikovati_foundation::DomainError;
-use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId, SketchError};
+use oblikovati_foundation::{DomainError, SketchConstraintId};
+use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchError};
 use std::collections::BTreeSet;
 
 impl PartDocument {
-    /// Delete entities of a sketch, the relations that need them, and the parameters of the
-    /// deleted dimensions. Returns the number of deleted entities.
+    /// Delete entities and relations of a sketch, the relations that need them, and the parameters
+    /// of the deleted dimensions. Returns the number of deleted entities.
     ///
     /// A parameter stays when an expression or a feature still uses it.
     ///
@@ -18,28 +18,50 @@ impl PartDocument {
     /// use oblikovati_part::PartDocument;
     /// use oblikovati_sketch::{DocumentSketchId, SketchEntityId};
     /// fn delete_one(part: &mut PartDocument, sketch: DocumentSketchId) {
-    ///     assert!(part.delete_sketch_entities(sketch, &[SketchEntityId(3)]).unwrap() >= 1);
+    ///     assert!(part.delete_sketch_items(sketch, &[SketchEntityId(3)], &[]).unwrap() >= 1);
     /// }
     /// ```
-    pub fn delete_sketch_entities(
+    pub fn delete_sketch_items(
         &mut self,
         sketch: DocumentSketchId,
         entities: &[SketchEntityId],
+        relations: &[SketchConstraintId],
     ) -> Result<usize, DomainError> {
         let mut geometry = self.sketch_geometry(sketch)?.clone();
-        let before = dimension_parameters(&geometry);
         let deleted = geometry
-            .delete_entities(entities)
+            .delete_items(entities, relations)
             .map_err(SketchError::into_domain_error)?;
-        let after = dimension_parameters(&geometry);
+        let before = self.dimension_parameters();
         self.replace_sketch_geometry(sketch, geometry)?;
-        for parameter in before.difference(&after) {
-            self.remove_unused_dimension_parameter(*parameter)?;
-        }
+        self.remove_parameters_of_deleted_dimensions(&before)?;
         Ok(deleted.entities.len())
     }
 
+    /// The parameters of all sketch dimensions.
+    pub(super) fn dimension_parameters(&self) -> BTreeSet<u64> {
+        let sketches = self.sketches.sketches().iter();
+        let dimensions = sketches.flat_map(|placed| placed.geometry().dimension_parameters());
+        dimensions.map(|(_, parameter)| parameter).collect()
+    }
+
+    /// Remove each parameter in `before` that no sketch, feature, or expression uses now.
+    pub(super) fn remove_parameters_of_deleted_dimensions(
+        &mut self,
+        before: &BTreeSet<u64>,
+    ) -> Result<(), DomainError> {
+        let mut used = self.dimension_parameters();
+        let sketches = self.sketches.sketches().iter();
+        used.extend(sketches.flat_map(|placed| placed.geometry().parameter_dependencies()));
+        for parameter in before.difference(&used) {
+            self.remove_unused_dimension_parameter(*parameter)?;
+        }
+        Ok(())
+    }
+
     fn remove_unused_dimension_parameter(&mut self, parameter: u64) -> Result<(), DomainError> {
+        if self.parameters.get(parameter).is_none() {
+            return Ok(());
+        }
         let used_by_feature =
             invariants::require_parameter_unreferenced(parameter, &self.features).is_err();
         let readers = self.parameters.authored_readers(parameter);
@@ -52,9 +74,4 @@ impl PartDocument {
             .map_err(|cause| validation_err("deleted sketch dimension", cause))?;
         model_states::sync_changed_parameters(&mut self.extras.model_states, &self.parameters, &[])
     }
-}
-
-fn dimension_parameters(sketch: &Sketch2D) -> BTreeSet<u64> {
-    let dimensions = sketch.dimension_parameters().into_iter();
-    dimensions.map(|(_, parameter)| parameter).collect()
 }

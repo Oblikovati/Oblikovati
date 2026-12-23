@@ -5,7 +5,7 @@
 use crate::{
     ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, DomainEventBus, OpenDocument,
     PollingDispatchWakeup, PresentationDocument, SelectionEngine, SelectionItem, SelectionKind,
-    UiScale, Workspace, WorkspacePreferences, owner_dispatch,
+    Workspace, WorkspacePreferences, owner_dispatch,
 };
 use oblikovati_api::{Error, client::Caller};
 use oblikovati_command_core::SelectorKind;
@@ -69,11 +69,7 @@ fn workspace_preferences_validate_themes_ui_scale_and_defaults() {
     assert_eq!(prefs.themes.active().name(), "Solar");
     assert!(!prefs.themes.set_active("missing"));
 
-    assert_eq!(UiScale::default().factor(), 1.0);
-    assert_eq!(UiScale::new(1.5).unwrap().factor(), 1.5);
-    assert!(UiScale::new(0.1).is_err());
-    assert!(UiScale::new(9.0).is_err());
-    assert!(UiScale::new(f64::NAN).is_err());
+    assert_eq!(prefs.ui_scale.font(), 1.0);
     assert_eq!(ApplicationOptions::default().undo_depth, 128);
     assert!(prefs.builtin_assets.materials().ordered().next().is_some());
 }

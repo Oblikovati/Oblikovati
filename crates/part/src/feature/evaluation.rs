@@ -57,6 +57,13 @@ pub struct FeatureReplayController<'a, Definition, Failure> {
 
 impl<'a, Definition, Failure> FeatureReplayController<'a, Definition, Failure> {
     /// Seed health for the unchanged prefix; example: `FeatureReplayController::<_, KernelError>::new(&sequence, range, prefix)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn new(
         sequence: &'a FeatureSequence<Definition>,
         range: FeatureReplayRange,

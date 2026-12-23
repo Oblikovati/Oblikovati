@@ -250,7 +250,13 @@ pub fn sample_interpolation_spline(positions: &[[f64; 3]], segments: usize) -> V
     out
 }
 
-fn catmull_rom(p0: [f64; 3], p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], t: f64) -> [f64; 3] {
+pub(super) fn catmull_rom(
+    p0: [f64; 3],
+    p1: [f64; 3],
+    p2: [f64; 3],
+    p3: [f64; 3],
+    t: f64,
+) -> [f64; 3] {
     let t2 = t * t;
     let t3 = t2 * t;
     let mut out = [0.0; 3];
