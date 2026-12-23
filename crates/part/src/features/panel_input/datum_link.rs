@@ -20,6 +20,13 @@ fn is_datum(item: &str, kind: &str) -> bool {
         .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// What a panel uses as a reference point.
+pub(crate) enum VertexOrPoint {
+    /// The reference key of a vertex, thus the point follows the body.
+    Vertex(String),
+    Point([f64; 3]),
+}
+
 impl PanelInput<'_> {
     pub(crate) fn plane_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
@@ -53,6 +60,29 @@ impl PanelInput<'_> {
     pub(crate) fn point_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
         items.iter().map(|item| self.point_link(id, item)).collect()
+    }
+
+    /// An optional point: a vertex keeps its name, and other points give their coordinates.
+    pub(crate) fn vertex_or_point(
+        &mut self,
+        id: &'static str,
+    ) -> Result<Option<VertexOrPoint>, DomainError> {
+        let Some(item) = self.optional_pick(id)? else {
+            return Ok(None);
+        };
+        if item.starts_with("vertex:") {
+            let key = self.entity_key(id, &item, "vertex")?;
+            return Ok(Some(VertexOrPoint::Vertex(key)));
+        }
+        let at = self.point(id, &item)?;
+        let vertex = match is_datum(&item, "point") {
+            true => None,
+            false => self.vertex_at(id, at)?,
+        };
+        Ok(Some(match vertex {
+            Some(key) => VertexOrPoint::Vertex(hex_key(&key)),
+            None => VertexOrPoint::Point(at),
+        }))
     }
 
     /// A click on a vertex gives its coordinates, and a datum needs the name of the vertex.

@@ -5,7 +5,10 @@ use super::{
     args_fixture::{Fixture, ON, fixture, selected, typed},
     modify_fixture::{add_lines, block},
 };
-use crate::feature::{part::PartFeatureDefinition, ucs::UcsDefinition};
+use crate::feature::{
+    part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,
+    ucs::UcsDefinition,
+};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
@@ -170,6 +173,46 @@ fn the_sketch_pattern_panel_makes_and_edits_the_feature() {
     part.edit_last(json!({ "args": { "pointEntities": [500] } }))
         .unwrap();
     part.assert_volume(2.0 + 2.0 * PIN);
+}
+
+/// The center of the pin is [1.2, 0.2], and one of its corners is [1.1, 0.1].
+#[test]
+fn the_base_point_of_a_sketch_pattern_goes_to_each_sketch_point() {
+    for (base, corner) in [(None, false), (Some("1.1,0.1,2.5"), true)] {
+        let (mut part, source, sketch) = pinned(&[[1.5, 0.5]]);
+        let values = [
+            ("sources", selected([&format!("feature:{source}")])),
+            ("points", selected([&format!("sketch:{sketch}")])),
+            ("base_point", base.map_or(selected([]), |at| selected([at]))),
+        ];
+        part.panel(Kind::SketchDrivenPattern, &values);
+        // The corner is at the top of the pin, thus the full copy is below the sketch plane.
+        let (volume, end, normal) = match corner {
+            true => (2.0 + 6.0 * PIN, [1.6, 0.6, -2.5], [0.0, 0.0, -1.0]),
+            false => (2.0 + 2.0 * PIN, [1.5, 0.5, 2.5], [0.0, 0.0, 1.0]),
+        };
+        part.assert_volume(volume);
+        part.face(end, normal);
+        let uses_vertex = matches!(
+            part.last(),
+            PartFeatureDefinition::SketchDrivenPattern(pattern)
+                if matches!(pattern.recipe().base_point, Some(SketchDrivenPatternBasePoint::Vertex(_)))
+        );
+        assert_eq!(uses_vertex, corner);
+    }
+    let (mut part, source, sketch) = pinned(&[[1.5, 0.5]]);
+    let top = part.face([1.9, 0.9, 2.0], [0.0, 0.0, 1.0]);
+    let values = [
+        ("sources", selected([&format!("feature:{source}")])),
+        ("points", selected([&format!("sketch:{sketch}")])),
+        ("reference_face", selected([&top])),
+    ];
+    part.panel(Kind::SketchDrivenPattern, &values);
+    part.assert_volume(2.0 + 2.0 * PIN);
+    let (mut part, source, sketch) = pinned(&[[1.5, 0.5]]);
+    let base = json!({ "sourceFeatures": [source], "sketchIndex": sketch });
+    let short = json!([1.0, 2.0]);
+    part.assert_refused("patternSketchDriven", &base, "basePoint", short);
 }
 
 fn ucs(part: &Fixture) -> &UcsDefinition {

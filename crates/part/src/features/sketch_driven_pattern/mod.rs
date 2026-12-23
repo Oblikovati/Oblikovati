@@ -4,11 +4,14 @@ mod panel;
 mod points;
 mod wire_add;
 
+use crate::feature::sketch_driven_pattern::SketchDrivenPatternBasePoint;
 use crate::features::{
     arg_edit::edit_with_args,
-    panel_values::feature_values,
+    panel_input::point_text,
+    panel_values::{face_values, feature_values},
     spec::{FEATURE_WIRE, PartSliceMeta, prelude::*},
 };
+use crate::kernel::body_queries::hex_key;
 pub(crate) use wire_add::{ARGS, wire_add};
 
 const META: PartSliceMeta = PartSliceMeta {
@@ -51,7 +54,20 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     panel_map([
         ("sources", feature_values(&recipe.sources)),
         ("points", sel_val(points.collect())),
+        (
+            "reference_face",
+            face_values(recipe.reference_face.as_slice()),
+        ),
+        ("base_point", shown_base_point(recipe.base_point.as_ref())),
     ])
+}
+
+fn shown_base_point(base: Option<&SketchDrivenPatternBasePoint>) -> PanelValue {
+    let item = base.map(|base| match base {
+        SketchDrivenPatternBasePoint::Vertex(key) => format!("vertex:{}", hex_key(key)),
+        SketchDrivenPatternBasePoint::Coordinates(at) => point_text(*at),
+    });
+    sel_val(item.into_iter().collect())
 }
 
 fn apply_edit(

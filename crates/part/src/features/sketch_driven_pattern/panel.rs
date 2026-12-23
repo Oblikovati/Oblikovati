@@ -2,7 +2,7 @@
 //! The fields of the Sketch Driven Pattern panel, and its `features.add` request.
 use crate::features::{
     field::picks,
-    panel_input::{PanelInput, PanelRequest},
+    panel_input::{PanelInput, PanelRequest, VertexOrPoint},
     spec::{open_section, prelude::*},
 };
 use serde_json::json;
@@ -18,6 +18,14 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             SelectorKind::SketchEntity,
             1,
             None,
+        ),
+        picks("base_point", "Base Point", SelectorKind::Vertex, 0, Some(1)),
+        picks(
+            "reference_face",
+            "Reference Face",
+            SelectorKind::Face,
+            0,
+            Some(1),
         ),
     ],
 )];
@@ -37,11 +45,20 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
             _ => return Err(refuse()),
         }
     }
-    let args = json!({
+    let base = input.vertex_or_point("base_point")?;
+    let mut args = json!({
         "sourceFeatures": input.source_features("sources")?,
         "sketchIndex": sketch,
         "pointEntities": entities,
     });
+    if !input.picks("reference_face")?.is_empty() {
+        args["referenceFaceRef"] = json!(input.faces("reference_face")?[0]);
+    }
+    match base {
+        None => {}
+        Some(VertexOrPoint::Vertex(key)) => args["baseVertexRef"] = json!(key),
+        Some(VertexOrPoint::Point(at)) => args["basePoint"] = json!(at),
+    }
     Ok(PanelRequest::feature(
         featureargs::KIND_PATTERN_SKETCH_DRIVEN,
         args,

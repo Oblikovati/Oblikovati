@@ -158,6 +158,31 @@ fn the_draft_panel_uses_the_fixed_side_the_angle_and_the_flip() {
     part.assert_panel_refused(Kind::Draft, &incomplete, "neutral_plane");
 }
 
+#[test]
+fn the_draft_panel_turns_a_side_about_the_parting_plane() {
+    let wedge = 0.087_488_663_525_924;
+    let side_at = |part: &mut Fixture| part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let mut changes = Vec::new();
+    for flip in [OFF, ON] {
+        let (mut part, plane) = box_with_plane();
+        let side = side_at(&mut part);
+        let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+        let values = [
+            ("faces", selected([&side])),
+            ("neutral_plane", selected([&top])),
+            ("parting_plane", selected([&plane])),
+            ("flip", flip),
+        ];
+        part.panel(Kind::Draft, &values);
+        changes.push(part.volume() - 2.0);
+    }
+    // The plane at 0.5 cm divides the height into 0.5 and 1.5 cm: (1.5^2 - 0.5^2) / 2 = 1.
+    for change in &changes {
+        assert!((change.abs() - wedge).abs() < 1e-4, "{changes:?}");
+    }
+    assert!(changes[0] * changes[1] < 0.0, "{changes:?}");
+}
+
 /// The box, and a work plane at z = 0.5 cm.
 fn box_with_plane() -> (Fixture, String) {
     let mut part = box_part();

@@ -4,8 +4,8 @@
 use crate::{
     eval::EvaluatedPart,
     feature::draft::{DraftAngleMode, DraftDefinition, DraftMode, DraftPartingTool, DraftRecipe},
-    features::wire_helpers::origin_plane_ref,
     features::{
+        field::picks,
         selection::{face_selection, find_body_by_key, parse_opt_unit_vec},
         spec::prelude::*,
     },
@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod panel;
+mod parting;
 pub(crate) use panel::panel_request;
 
 const NORMAL_DOT_MIN: f64 = crate::tolerances::DRAFT_NORMAL_ALIGN_DOT_MIN;
@@ -32,6 +33,14 @@ struct DraftEvalCtx<'a> {
     ev: &'a EvaluatedPart,
     body: &'a [u8],
     faces: &'a [Vec<u8>],
+}
+
+impl DraftEvalCtx<'_> {
+    fn face_normal(&self, face: &[u8], key: &str) -> Result<[f64; 3], DomainError> {
+        let body = find_body_by_key(self.ev, self.body, key)?;
+        let plane = body.face_plane(self.ev.scope(), self.ev.document_guid(), face);
+        Ok(plane.map_err(|cause| wire_err(key, cause))?.normal())
+    }
 }
 
 const FIELDS: &[FieldBlueprint] = &[
@@ -55,6 +64,13 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: Some(1),
     },
+    picks(
+        "parting_plane",
+        "Parting Plane",
+        SelectorKind::WorkPlane,
+        0,
+        Some(1),
+    ),
     FieldBlueprint::Toggle {
         id: "flip",
         label: "Flip Pull Direction",
@@ -102,7 +118,7 @@ pub(crate) fn wire_add(
         "draft",
     )?;
     let (body, faces) = (picked.body, picked.keys);
-    let recipe = build_draft_recipe(doc, &evaluated, body, faces, &args)?;
+    let recipe = build_draft_recipe(doc, &evaluated, (body, faces), &args, v)?;
     let def = DraftDefinition::from_recipe(recipe).map_err(|e| wire_err("draft", e))?;
     Ok((
         json_name(v, "Draft"),
@@ -113,9 +129,9 @@ pub(crate) fn wire_add(
 fn build_draft_recipe(
     doc: &PartDocument,
     ev: &EvaluatedPart,
-    body: Vec<u8>,
-    faces: Vec<Vec<u8>>,
+    (body, faces): (Vec<u8>, Vec<Vec<u8>>),
     args: &featureargs::Draft,
+    v: &Value,
 ) -> Result<DraftRecipe, DomainError> {
     let pull = parse_opt_unit_vec(args.pull_direction.as_deref(), "pullDirection")?;
     let ctx = DraftEvalCtx {
@@ -124,6 +140,7 @@ fn build_draft_recipe(
         faces: &faces,
     };
     let neutral = resolve_neutral_and_pull(doc, &ctx, &args.neutral_plane, pull)?;
+    let neutral = parting::with_parting_plane(doc, &ctx, v, neutral)?;
     let angle_deg = eval_angle_expr_rad(doc, &args.angle, "angle", 5.0)?.to_degrees();
     Ok(assemble_draft_recipe(body, faces, neutral, angle_deg))
 }
@@ -189,11 +206,7 @@ fn align_face_neutral(
     face: Vec<u8>,
     pull: Option<[f64; 3]>,
 ) -> Result<ResolvedNeutral, DomainError> {
-    let body = find_body_by_key(ctx.ev, ctx.body, "neutralPlane")?;
-    let normal = body
-        .face_plane(ctx.ev.scope(), ctx.ev.document_guid(), &face)
-        .map_err(|e| wire_err("neutralPlane", e))?
-        .normal();
+    let normal = ctx.face_normal(&face, "neutralPlane")?;
     align_with_pull(ctx, face, None, normal, pull)
 }
 
@@ -275,17 +288,14 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let fixed = match &r.parting_tool {
-        None | Some(DraftPartingTool::Face(_)) => format!("face:{}", hex_key(&r.pull_direction)),
-        Some(DraftPartingTool::OriginPlane(plane)) => origin_plane_ref(*plane).to_owned(),
-        Some(DraftPartingTool::WorkPlane(id)) => format!("plane/{}", id.0),
-    };
+    let [fixed, parting] = parting::shown_planes(&r);
     let faces = r.faces.iter();
     let faces = faces.map(|key| format!("face:{}", hex_key(key))).collect();
     panel_map([
         ("faces", sel_val(faces)),
         ("angle", expr_val(r.angle_deg, "deg")),
-        ("neutral_plane", sel_val(vec![fixed])),
+        ("neutral_plane", fixed),
+        ("parting_plane", parting),
         ("flip", PanelValue::Toggle(r.direction_flipped)),
     ])
 }
