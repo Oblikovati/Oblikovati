@@ -13,6 +13,15 @@ fn choosing_an_origin_row_moves_its_retained_focus() {
     choose_origin_row(&state, &mut view, 6, &mut actions);
     assert_eq!(view.selected_origin_row, Some(6));
     assert_eq!(view.focused_origin_row, Some(6));
+    let chosen = |action: &GuiShellAction| match action {
+        GuiShellAction::BrowserChoice { choice, .. } => choice.clone(),
+        other => panic!("expected a browser choice: {other:?}"),
+    };
+    use crate::GuiBrowserChoice::{Nothing, Origin};
+    use oblikovati_command_core::OriginItem::{CenterPoint, YAxis};
+    let choices: Vec<_> = actions.iter().map(chosen).collect();
+    assert_eq!(choices, [Origin(YAxis), Origin(CenterPoint)]);
+    assert_eq!(chosen(&origin_choice(&state, None)), Nothing);
 }
 
 #[test]

@@ -113,10 +113,15 @@ fn choose_origin_row(
     view.selected_origin_row = Some(row);
     view.focused_origin_row = Some(row);
     view.origin_folder_chosen = false;
-    actions.push(GuiShellAction::BrowserChoice {
+    actions.push(origin_choice(state, Some(row)));
+}
+fn origin_choice(state: &GuiCommandState, row: Option<usize>) -> GuiShellAction {
+    let item = row.and_then(|row| oblikovati_command_core::OriginItem::ALL.get(row));
+    let origin = item.copied().map(crate::GuiBrowserChoice::Origin);
+    GuiShellAction::BrowserChoice {
         document: state.document.unwrap_or(0),
-        choice: crate::GuiBrowserChoice::Nothing,
-    });
+        choice: origin.unwrap_or(crate::GuiBrowserChoice::Nothing),
+    }
 }
 fn origin_row_commands(
     ui: &Ui,
@@ -193,10 +198,7 @@ pub(crate) fn follow_keys(
     view.origin_folder_chosen = step.cursor.folder;
     view.set_origin_open(step.set_open);
     if step.cursor.row != cursor.row {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::Nothing,
-        });
+        actions.push(origin_choice(state, step.cursor.row));
     }
 }
 /// Auto-sized datums follow the visible scene; fixed datums keep the standard display extent.

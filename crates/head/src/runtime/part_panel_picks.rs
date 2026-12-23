@@ -83,7 +83,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .cloned()
     }
 
-    fn item_at(&mut self, kind: SelectorKind, at: [i32; 2]) -> Result<Option<String>, String> {
+    /// Put a browser row into the active selection field of the open panel.
+    pub(super) fn offer_row_to_panel(&mut self, row: &str) -> Result<(), String> {
+        let field = self
+            .selector_for_click()
+            .ok_or("the open panel has no selection field")?;
+        let item = self.workspace.row_item(field.kind, row);
+        let item = item.map_err(|cause| cause.to_string())?;
+        self.status_message = self.toggle_item(&field, item);
+        Ok(())
+    }
+
+    /// A new panel starts with the items that were selected before the command. Each item goes to
+    /// the first field that takes it and has room.
+    pub(super) fn use_selection_in_panel(&mut self) {
+        let items = self.selected_model_items().to_vec();
+        self.clear_model_items();
+        let used = items
+            .iter()
+            .filter(|item| self.fill_first_field(item))
+            .count();
+        if used > 0 {
+            let prompt = self.active_part_prompt().unwrap_or_default();
+            self.status_message = format!("Selected items in the panel: {used}. {prompt}");
+        }
+    }
+
+    fn fill_first_field(&mut self, item: &str) -> bool {
+        let spec = self.shell.property_panel().active_spec();
+        let fields = spec.map(selector_fields).unwrap_or_default();
+        for field in fields.iter().filter(|field| !field.is_full()) {
+            if let Ok(item) = self.workspace.row_item(field.kind, item) {
+                self.toggle_item(field, item);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(super) fn item_at(
+        &mut self,
+        kind: SelectorKind,
+        at: [i32; 2],
+    ) -> Result<Option<String>, String> {
         let (ray, spans) = self.view_line_at(at)?;
         let (beside, _) = self.view_line_at([at[0] + PICK_RADIUS_PIXELS, at[1]])?;
         let aperture = [
@@ -185,8 +227,8 @@ const fn kind_name(kind: SelectorKind) -> &'static str {
         SelectorKind::Body => "body",
         SelectorKind::Profile => "closed profile",
         SelectorKind::SketchEntity => "sketch curve",
-        SelectorKind::Axis => "sketch line",
-        SelectorKind::WorkPlane => "planar face",
+        SelectorKind::Axis => "work axis or sketch line",
+        SelectorKind::WorkPlane => "work plane or planar face",
         SelectorKind::AnyEntity => "curve, edge, or face",
     }
 }

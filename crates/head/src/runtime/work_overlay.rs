@@ -75,17 +75,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let crosses = self.frame.work_overlay.has_crosses;
         OverlayKey {
             document: document.map(|document| (document.id(), document.generation())),
-            selected: self.tool_selection(),
+            selected: self.outlined_items(),
             theme: self.frame.theme_revision,
             in_sketch: self.frame.in_sketch,
             view_height: crosses.then(|| self.current_camera.scale.to_bits()),
         }
     }
 
+    fn outlined_items(&self) -> Vec<String> {
+        match self.part_panel.is_active() {
+            true => self.tool_selection(),
+            false => self.selected_model_items().to_vec(),
+        }
+    }
+
     /// The items in all selection fields of the open part panel.
     fn tool_selection(&self) -> Vec<String> {
         let tool = self.workspace.repl().active_tool();
-        let tool = tool.filter(|_| self.part_panel.is_active());
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let items = values.into_values().filter_map(|value| match value {
             PanelValue::Selection(items) => Some(items),

@@ -15,6 +15,7 @@ mod drawing_canvas_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod live_clipping_tests;
+mod model_selection_tests;
 mod native_loop_tests;
 mod navigation_tests;
 mod parameter_editor_tests;

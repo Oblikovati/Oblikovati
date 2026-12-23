@@ -2,7 +2,7 @@
 //! Choices in the Model browser: design views, model states, visibility, and deletion.
 
 use super::{WireRequest, requests, unavailable};
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::{
     types::{
         PART_ANNOTATION_SCALE_AUTO, PART_ANNOTATION_SCALE_CUSTOM, PartAnnotationScale,
@@ -43,8 +43,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::DeleteItems { sketches, features } => {
                 self.delete_browser_items(sketches, features)
             }
-            // The pointer leaves or crosses a row; there is no command to refuse.
-            GuiBrowserChoice::Nothing | GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
+            GuiBrowserChoice::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
+            GuiBrowserChoice::Origin(item) => {
+                self.click_row(document, origin_reference(*item).into(), ClickMode::Replace)
+            }
+            GuiBrowserChoice::ToggleFeatureSelection(feature) => self.click_row(
+                document,
+                format!("feature:{}", feature.0),
+                ClickMode::Toggle,
+            ),
+            GuiBrowserChoice::Root => {
+                self.select_whole_document();
+                Ok(())
+            }
+            GuiBrowserChoice::Occurrence(path) => {
+                self.select_component(path);
+                Ok(())
+            }
+            GuiBrowserChoice::Nothing => {
+                self.clear_model_items();
+                Ok(())
+            }
+            // The pointer crosses a row; there is no command to refuse.
+            GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
     }
@@ -69,14 +90,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_request(&WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args)?)
     }
 
-    fn show_body(&mut self, key: &str, visible: bool) -> Result<(), String> {
+    /// Panels and the selection know a body by its number.
+    fn choose_body(&mut self, document: u64, key: &str, toggle: bool) -> Result<(), String> {
+        let index = self.body_index(key)?;
+        let mode = if toggle {
+            ClickMode::Toggle
+        } else {
+            ClickMode::Replace
+        };
+        self.click_row(document, format!("body/{index}"), mode)
+    }
+
+    fn body_index(&mut self, key: &str) -> Result<i64, String> {
         let list = WireRequest::without_arguments(METHOD_BODY_LIST);
         let reply: BodyListResult = decode(METHOD_BODY_LIST, &self.request_reply(&list)?)?;
         let bodies = reply.bodies.unwrap_or_default();
         let body = bodies.iter().find(|body| body.key == key);
         let body = body.ok_or_else(|| format!("body {key:?}: expected a body of this part"))?;
+        Ok(body.index)
+    }
+
+    fn show_body(&mut self, key: &str, visible: bool) -> Result<(), String> {
         let args = BodySetVisibleArgs {
-            body_index: body.index,
+            body_index: self.body_index(key)?,
             visible,
         };
         self.run_request(&WireRequest::new(METHOD_BODY_SET_VISIBLE, &args)?)

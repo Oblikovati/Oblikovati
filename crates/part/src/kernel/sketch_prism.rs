@@ -10,7 +10,7 @@ mod profile_pick;
 mod region_cache;
 mod region_outline;
 pub mod regions;
-pub(crate) use region_outline::sketch_region_outline;
+pub(crate) use region_outline::{sketch_region_count, sketch_region_outline};
 pub(crate) mod thin_profile;
 mod thin_profile_emit;
 mod thin_profile_geom;

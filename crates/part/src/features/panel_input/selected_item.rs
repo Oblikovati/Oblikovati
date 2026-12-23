@@ -19,6 +19,7 @@ pub(crate) enum SelectedItem {
     Edge(Vec<u8>),
     Face(Vec<u8>),
     Body(Vec<u8>),
+    Sketch(DocumentSketchId),
     Curve(DocumentSketchId, SketchEntityId),
     Profile(DocumentSketchId, usize),
 }
@@ -57,9 +58,8 @@ fn sketch_item(input: &PanelInput<'_>, item: &str) -> Result<SelectedItem, Domai
         Some((kind, number)) if kind == "entity" => {
             Ok(SelectedItem::Curve(sketch, SketchEntityId(number)))
         }
-        // A sketch without an item stands for its first profile.
-        item => {
-            let number = item.map_or(0, |(_, number)| number);
+        None => Ok(SelectedItem::Sketch(sketch)),
+        Some((_, number)) => {
             let number = usize::try_from(number).map_err(|_| input.refuse(FIELD, "a profile"))?;
             Ok(SelectedItem::Profile(sketch, number))
         }

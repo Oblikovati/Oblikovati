@@ -169,7 +169,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn is_active_part(&self) -> bool {
+    pub(super) fn is_active_part(&self) -> bool {
         let document = self.workspace.active_document();
         document.is_some_and(|document| document.kind() == DocumentKind::Part)
     }

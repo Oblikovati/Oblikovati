@@ -99,15 +99,8 @@ impl SketchKernelService {
         curve: SketchEntityId,
         deflection: f64,
     ) -> Result<Vec<[f64; 2]>, String> {
-        use planar_curve::sketch::{
-            SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_sketch_entity,
-        };
-        let options = SketchSamplingOptionsV1 {
-            working_scale: 1.0,
-            deflection,
-            maximum_curve_points: MAXIMUM_CURVE_POINTS,
-        };
-        match sample_sketch_entity(sketch, curve, options)?.primitive {
+        use planar_curve::sketch::{SketchDisplayPrimitive, sample_sketch_entity};
+        match sample_sketch_entity(sketch, curve, display_sampling(deflection))?.primitive {
             SketchDisplayPrimitive::Curve(points) => Ok(points),
             SketchDisplayPrimitive::Point(point) => Ok(vec![point, point]),
             SketchDisplayPrimitive::GlyphEdges(_) => Err(format!(
@@ -115,6 +108,18 @@ impl SketchKernelService {
                 curve.0
             )),
         }
+    }
+
+    /// Sample all curves and text of a sketch for display, one polyline for each path.
+    pub fn sample_curves(sketch: &Sketch2D, deflection: f64) -> Result<Vec<Vec<[f64; 2]>>, String> {
+        use planar_curve::sketch::{SketchDisplayPrimitive, sample_sketch_display};
+        let report = sample_sketch_display(sketch, display_sampling(deflection))?;
+        let paths = report.entities.into_iter().map(|it| match it.primitive {
+            SketchDisplayPrimitive::Curve(points) => vec![points],
+            SketchDisplayPrimitive::GlyphEdges(paths) => paths,
+            SketchDisplayPrimitive::Point(_) => Vec::new(),
+        });
+        Ok(paths.flatten().collect())
     }
 
     /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.
@@ -204,4 +209,12 @@ fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchP
         .filter_map(|id| pick.candidate(*id).ok())
         .filter(|found| found.distance <= radius)
         .collect()
+}
+
+fn display_sampling(deflection: f64) -> planar_curve::sketch::SketchSamplingOptionsV1 {
+    planar_curve::sketch::SketchSamplingOptionsV1 {
+        working_scale: 1.0,
+        deflection,
+        maximum_curve_points: MAXIMUM_CURVE_POINTS,
+    }
 }

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What the window keeps from one frame to the next.
+
+use super::{
+    document_projection, edited_sketch, model_selection, navigation, section_view_modals,
+    sketch_overlay, sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
+};
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::BrowserFeatureRow;
+use oblikovati_viewport::ViewportEvent;
+
+/// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
+#[derive(Default)]
+pub(super) struct RuntimeFrameState {
+    pub(super) last_scene_stamp: Option<(DocumentId, u64, u64)>,
+    pub(super) scene_dirty: bool,
+    pub(super) camera_dirty: bool,
+    pub(super) browser_rows: Vec<BrowserFeatureRow>,
+    pub(super) pending_events: Vec<ViewportEvent>,
+    pub(super) window_title: String,
+    pub(super) normal_debug: bool,
+    pub(super) mesh_colors: (bool, bool),
+    pub(super) want_text_input: bool,
+    pub(super) popup_open: bool,
+    pub(super) frames_rendered: u64,
+    pub(super) exit_requested: bool,
+    pub(super) auto_update_check: bool,
+    pub(super) startup_update_checked: bool,
+    pub(super) last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
+    pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
+    pub(super) sketch3d_selector_explicit: bool,
+    pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
+    pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
+    pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
+    /// The environment of the workspace is the sketch environment.
+    pub(super) in_sketch: bool,
+    pub(super) shown_once_prompts:
+        std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
+    pub(super) sketch_input: sketch_tool_input::SketchToolInput,
+    pub(super) sketch_preview: sketch_preview::SketchPreviewState,
+    pub(super) section_view: oblikovati_gui::GuiSectionViewState,
+    pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
+    pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
+    pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
+    pub(super) sketch_move_picked: Vec<u64>,
+    pub(super) sketch_move_base: Option<[f64; 2]>,
+    pub(super) sketch_move_approved_geom: bool,
+    pub(super) pick: viewport_pick::ViewportPickState,
+    pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) selection: model_selection::ModelSelection,
+    pub(super) navigation: navigation::ViewNavigation,
+    pub(super) sketches: sketch_overlay::SketchOverlayState,
+    pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
+    pub(super) projection: document_projection::DocumentProjection,
+    pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
+    pub(super) theme_revision: Option<u64>,
+    pub(super) background_refusal: Option<String>,
+    pub(super) parameter_rows_key: Option<(DocumentId, u64, u64)>,
+    /// Number of wire calls; each call can change the document.
+    pub(super) wire_calls: u64,
+}
+
+impl RuntimeFrameState {
+    pub(super) fn from_env() -> Self {
+        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+            .map(|v| v != "1")
+            .unwrap_or(true);
+        Self {
+            scene_dirty: true,
+            camera_dirty: true,
+            window_title: "Oblikovati".into(),
+            auto_update_check,
+            ..Self::default()
+        }
+    }
+}

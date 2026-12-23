@@ -9,11 +9,10 @@ use crate::{
     document::PartDocument,
     features::panel_input::{SelectedItem, selected_item},
     kernel::{NamedSolid, sketch_prism::sketch_region_outline},
-    sketch::SketchEntityId,
     tolerances::DEFAULT_DISPLAY_CHORDAL_TOL_CM as DEFLECTION,
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_sketch::{DocumentSketchId, SketchKernelService};
+use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
 
 type Segments = Vec<[[f64; 3]; 2]>;
 
@@ -39,7 +38,12 @@ impl EvaluatedPart {
             SelectedItem::Edge(key) => self.first_of_body(item, |body| self.edge_lines(body, &key)),
             SelectedItem::Face(key) => self.first_of_body(item, |body| self.face_lines(body, &key)),
             SelectedItem::Body(key) => self.first_of_body(item, |body| self.body_lines(body, &key)),
-            SelectedItem::Curve(sketch, curve) => self.curve_lines(part, sketch, curve),
+            SelectedItem::Sketch(sketch) => self.sketch_lines(part, sketch, |it| {
+                SketchKernelService::sample_curves(it, DEFLECTION)
+            }),
+            SelectedItem::Curve(sketch, curve) => self.sketch_lines(part, sketch, |it| {
+                SketchKernelService::sample_curve(it, curve, DEFLECTION).map(|path| vec![path])
+            }),
             SelectedItem::Profile(sketch, index) => self.profile_lines(part, sketch, index),
         }
     }
@@ -92,28 +96,32 @@ impl EvaluatedPart {
         Ok(lines)
     }
 
-    fn curve_lines(
+    /// Paths in a sketch as segments in the model.
+    fn sketch_lines(
         &self,
         part: &PartDocument,
         sketch: DocumentSketchId,
-        curve: SketchEntityId,
+        paths: impl Fn(&Sketch2D) -> Result<Vec<Vec<[f64; 2]>>, String>,
     ) -> Result<Segments, DomainError> {
-        let failed = |cause: String| eval_err(format!("sketch {} curve", sketch.0), cause);
+        let failed = |cause: String| eval_err(format!("sketch {} curves", sketch.0), cause);
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
         let plane = snapshot.resolve_sketch_plane_with_replay_datums(sketch, &datums);
         let plane = plane.map_err(|cause| failed(cause.to_string()))?;
         let placed = snapshot.sketches.get(sketch);
         let placed = placed.map_err(|cause| failed(cause.to_string()))?;
-        let points = SketchKernelService::sample_curve(placed.geometry(), curve, DEFLECTION);
         let place = |at| {
             plane
                 .to_model(at)
                 .map_err(|cause| failed(cause.to_string()))
         };
-        let points = points.map_err(failed)?.into_iter().map(place);
-        let points: Vec<[f64; 3]> = points.collect::<Result<_, _>>()?;
-        Ok(points.windows(2).map(|pair| [pair[0], pair[1]]).collect())
+        let mut lines = Vec::new();
+        for path in paths(placed.geometry()).map_err(failed)? {
+            for pair in path.windows(2) {
+                lines.push([place(pair[0])?, place(pair[1])?]);
+            }
+        }
+        Ok(lines)
     }
 
     fn profile_lines(

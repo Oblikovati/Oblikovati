@@ -30,6 +30,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);
         self.status_message = kind.viewport_prompt().to_owned();
+        if mode == ToolLaunchMode::Create && self.workspace.repl().active_tool().is_some() {
+            self.use_selection_in_panel();
+        }
     }
 
     fn resolve_part_panel_spec(

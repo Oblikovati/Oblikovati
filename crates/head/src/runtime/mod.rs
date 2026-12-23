@@ -22,6 +22,7 @@ pub use drawing_canvas::DrawingViewEditTarget;
 mod edited_sketch;
 mod events;
 mod express_producer;
+mod frame_state;
 mod gui_documents;
 mod guid_source;
 pub mod input_routing;
@@ -29,6 +30,7 @@ mod key_routing;
 mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
+mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 mod navigation;
@@ -72,80 +74,16 @@ pub use updater_bridge::RuntimeUpdater;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
+use frame_state::RuntimeFrameState;
 use guid_source::DesktopGuidSource;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
 };
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
-use oblikovati_gui::{BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
-use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
+use oblikovati_foundation::{DocumentKind, FeatureId};
+use oblikovati_gui::{DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
+use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
-
-/// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
-#[derive(Default)]
-struct RuntimeFrameState {
-    last_scene_stamp: Option<(DocumentId, u64, u64)>,
-    scene_dirty: bool,
-    camera_dirty: bool,
-    browser_rows: Vec<BrowserFeatureRow>,
-    pending_events: Vec<ViewportEvent>,
-    window_title: String,
-    normal_debug: bool,
-    mesh_colors: (bool, bool),
-    want_text_input: bool,
-    popup_open: bool,
-    frames_rendered: u64,
-    exit_requested: bool,
-    auto_update_check: bool,
-    startup_update_checked: bool,
-    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
-    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
-    close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
-    sketch3d_selector_explicit: bool,
-    prompt_prefs_path: Option<std::path::PathBuf>,
-    prompt_preferences: oblikovati_foundation::PromptPreferences,
-    edited_sketch: Option<edited_sketch::EditedSketch>,
-    /// The environment of the workspace is the sketch environment.
-    in_sketch: bool,
-    shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
-    sketch_input: sketch_tool_input::SketchToolInput,
-    sketch_preview: sketch_preview::SketchPreviewState,
-    section_view: oblikovati_gui::GuiSectionViewState,
-    section_planes: [section_view_modals::SectionPlaneDraft; 2],
-    constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
-    sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
-    sketch_move_picked: Vec<u64>,
-    sketch_move_base: Option<[f64; 2]>,
-    sketch_move_approved_geom: bool,
-    pick: viewport_pick::ViewportPickState,
-    work_overlay: work_overlay::WorkOverlayState,
-    navigation: navigation::ViewNavigation,
-    sketches: sketch_overlay::SketchOverlayState,
-    annotations: Vec<oblikovati_command_core::SketchAnnotation>,
-    projection: document_projection::DocumentProjection,
-    theme: Option<oblikovati_gui::GuiThemeState>,
-    theme_revision: Option<u64>,
-    background_refusal: Option<String>,
-    parameter_rows_key: Option<(DocumentId, u64, u64)>,
-    /// Number of wire calls; each call can change the document.
-    wire_calls: u64,
-}
-
-impl RuntimeFrameState {
-    fn from_env() -> Self {
-        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
-            .map(|v| v != "1")
-            .unwrap_or(true);
-        Self {
-            scene_dirty: true,
-            camera_dirty: true,
-            window_title: "Oblikovati".into(),
-            auto_update_check,
-            ..Self::default()
-        }
-    }
-}
 
 /// Live `Workspace`-backed desktop runtime powering the `oblikovati` binary.
 pub struct DesktopRuntime<F: DocumentFiles> {

@@ -36,6 +36,16 @@ pub(crate) fn sketch_region_outline(
     flat.into_iter().map(place_both).collect()
 }
 
+/// The number of closed profiles that an extrusion of this sketch can use.
+pub(crate) fn sketch_region_count(
+    mut sketch: ResolvedDocumentSketch<'_>,
+    policy: PrismResolutionPolicy,
+) -> Result<usize, EvaluationFailure> {
+    sketch.plane = SketchPlane::xy();
+    let list = resolved_region_list(sketch, policy)?;
+    Ok(list.map_or(0, |list| list.iter_regions().len()))
+}
+
 fn border_segments(face: &Shape, deflection: f64) -> Result<Vec<[[f64; 3]; 2]>, String> {
     let mut edges = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(face, ShapeEnum::Edge, &mut edges).map_err(|e| e.to_string())?;

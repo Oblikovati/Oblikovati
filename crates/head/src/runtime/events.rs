@@ -259,6 +259,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.cancel_viewport_pick()
             || self.dismiss_active_domain_panel()
             || self.clear_sketch_selection()
+            || self.clear_model_selection()
         {
             return;
         }

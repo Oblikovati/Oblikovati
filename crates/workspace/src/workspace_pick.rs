@@ -54,6 +54,22 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
     }
 
+    /// Change a Model Browser row of the active Part into the item that a selector of `kind`
+    /// takes. The rows are as in [`EvaluatedPart::row_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.row_item(SelectorKind::Axis, "origin/axis/x").is_err(), "no part is open");
+    /// ```
+    pub fn row_item(&mut self, kind: SelectorKind, row: &str) -> Result<String, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.row_item(part, kind, row)?)
+    }
+
     pub(crate) fn part_with_result(
         &mut self,
         id: DocumentId,

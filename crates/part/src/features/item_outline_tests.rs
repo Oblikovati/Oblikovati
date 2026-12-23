@@ -131,3 +131,39 @@ fn a_visible_axis_and_a_visible_center_point_are_selected() {
         "the axis is longer than the empty model: {ends:?}"
     );
 }
+
+#[test]
+fn a_browser_row_becomes_the_item_that_a_field_takes() {
+    let mut part = fixture();
+    part.add_box();
+    let values = [("base_plane", selected(["origin/plane/xy"]))];
+    part.panel(Kind::WorkPlaneOffset, &values);
+    let plane = part.doc.features().features().last().unwrap().id().0;
+    let evaluated = part.eval.evaluate(&mut part.doc).expect("part");
+    let item = |kind, row: &str| {
+        let item = evaluated.row_item(&part.doc, kind, row);
+        item.map_err(|cause| cause.to_string())
+    };
+    let row = format!("feature:{plane}");
+    assert_eq!(item(S::WorkPlane, &row).unwrap(), format!("plane/{plane}"));
+    assert!(
+        item(S::Body, &row)
+            .unwrap_err()
+            .contains("a body or a feature")
+    );
+    assert_eq!(
+        item(S::Vertex, "origin/point/center").unwrap(),
+        "origin/point/center"
+    );
+    assert_eq!(item(S::Body, "body/0").unwrap(), "body/0");
+    let sketches = part.doc.sketches().sketches();
+    let row = format!("sketch:{}", sketches[0].id().0);
+    assert_eq!(item(S::Profile, &row).unwrap(), format!("{row}/profile/0"));
+    assert_eq!(item(S::SketchEntity, &row).unwrap(), row);
+    assert!(item(S::Edge, &row).unwrap_err().contains("an edge"));
+    let lines = evaluated
+        .item_outline(&part.doc, &row)
+        .expect("whole sketch");
+    // The square and the construction line beside it.
+    near(length(&lines), 5.0);
+}

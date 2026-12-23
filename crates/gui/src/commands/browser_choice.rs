@@ -67,6 +67,8 @@ pub enum GuiBrowserChoice {
         shown: bool,
     },
     Root,
+    /// Choose a plane, an axis, or the center point of the origin.
+    Origin(oblikovati_command_core::OriginItem),
     /// Choose a placed component by its generation-scoped owner path.
     Occurrence(crate::GuiOccurrencePath),
     /// Change the suppression state of an assembly-owned occurrence.
