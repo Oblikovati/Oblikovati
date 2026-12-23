@@ -44,10 +44,14 @@ impl PlacedSketch {
             geometry_projections: self.geometry_projections.clone(),
             block_instances: self.block_instances.clone(),
             images: self.images.clone(),
+            drafting: self.drafting.clone(),
             geometry: self.geometry.recipe(),
         }
     }
     pub(super) fn recipe_version(&self) -> u32 {
+        if let Some(version) = self.drafting.version() {
+            return version;
+        }
         if matches!(self.placement, SketchPlacement::WrappedCylinder(_)) {
             return 21;
         }
@@ -95,6 +99,10 @@ impl PlacedSketch {
 }
 impl DocumentSketches {
     pub(super) fn placement_recipe_version(&self) -> u32 {
+        let mut drafting = self.sketches.iter().map(|sketch| &sketch.drafting);
+        if let Some(version) = drafting.find_map(SketchDrafting::version) {
+            return version;
+        }
         if self
             .sketches
             .iter()

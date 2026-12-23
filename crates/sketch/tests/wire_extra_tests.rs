@@ -4,7 +4,7 @@
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
-use oblikovati_sketch::{SketchPlane, SketchToolSlice};
+use oblikovati_sketch::{DocumentSketches, SketchPlane, SketchToolSlice};
 
 mod wire_harness;
 
@@ -154,6 +154,22 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         },
     );
     assert!(fill.entity_id > 0);
+    let recipe = h.sketches.recipe();
+    let restored = DocumentSketches::from_recipe(&recipe).expect("saved sketches");
+    let regions = &restored
+        .get(h.sketch_id)
+        .expect("sketch")
+        .drafting()
+        .fill_regions;
+    assert_eq!((recipe.version, regions.len()), (22, 1));
+    assert_eq!(
+        (regions[0].id.0, regions[0].seed),
+        (fill.entity_id, [1.0, 1.0])
+    );
+    let mut old = recipe;
+    old.version = 21;
+    let refused = DocumentSketches::from_recipe(&old).unwrap_err().to_string();
+    assert!(refused.contains("expected version 22"), "{refused}");
 
     // Format, inference, reference key, pattern, offset, profiles
     let _: InferenceOptionsView =

@@ -13,6 +13,7 @@ mod curve_format;
 mod diff;
 mod dimension_placement;
 mod dimension_settings;
+mod drafting;
 mod entity_format;
 mod entity_infos;
 mod health;
@@ -20,6 +21,7 @@ mod images;
 mod spatial;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
 pub use block_instances::SketchBlockInstance;
+pub use drafting::{SketchCustomLineType, SketchDrafting, SketchFillRegion};
 pub use images::SketchImage;
 mod translation;
 mod version;
@@ -88,6 +90,7 @@ pub struct PlacedSketch {
     geometry_projections: Vec<SketchGeometryProjection>,
     block_instances: Vec<SketchBlockInstance>,
     images: Vec<SketchImage>,
+    drafting: SketchDrafting,
     geometry: Sketch2D,
     evaluation: Option<health::SketchEvaluationStamp>,
 }
@@ -147,6 +150,9 @@ pub struct PlacedSketchRecipe {
     /// Version 18 stores inserted raster images in authored order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<SketchImage>,
+    /// Version 22 stores fill regions and the loaded line type.
+    #[serde(default, skip_serializing_if = "SketchDrafting::is_empty")]
+    pub drafting: SketchDrafting,
     pub geometry: SketchRecipe,
 }
 /// Collection schema and records; the enclosing document owns reservation marks.
@@ -182,6 +188,7 @@ impl PlacedSketch {
             geometry_projections: Vec::new(),
             block_instances: Vec::new(),
             images: Vec::new(),
+            drafting: SketchDrafting::default(),
             geometry,
             evaluation: None,
         }
@@ -233,6 +240,7 @@ impl DocumentSketches {
                             &second.block_instances,
                         )
                         && first.images == second.images
+                        && first.drafting == second.drafting
                         && first.geometry.same_recipe(&second.geometry)
                 })
     }
@@ -356,9 +364,9 @@ impl DocumentSketches {
     }
     /// Restore a complete collection before replacing a document owner; example: `DocumentSketches::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &DocumentSketchRecipe) -> Result<Self, SketchError> {
-        if !matches!(recipe.version, 1..=21) {
+        if !matches!(recipe.version, 1..=22) {
             return Err(SketchError::Definition(format!(
-                "document sketch recipe version {}: expected 1 through 21",
+                "document sketch recipe version {}: expected 1 through 22",
                 recipe.version
             )));
         }
@@ -384,6 +392,7 @@ impl DocumentSketches {
             visibility::restore_line_style(&mut restored, sketch, recipe.version)?;
             restored.restore_block_instances(sketch, recipe.version)?;
             restored.restore_images(sketch, recipe.version)?;
+            restored.restore_drafting(sketch, recipe.version)?;
         }
         restored.restore_spatial_sketches(&recipe.spatial_sketches)?;
         Ok(restored)
@@ -411,6 +420,13 @@ impl DocumentSketches {
                             .map(|instance| instance.id().0),
                     )
                     .chain(sketch.images.iter().map(|image| image.id.0))
+                    .chain(
+                        sketch
+                            .drafting
+                            .fill_regions
+                            .iter()
+                            .map(|region| region.id.0),
+                    )
             })
             .chain(self.spatial_entity_ids())
             .collect()

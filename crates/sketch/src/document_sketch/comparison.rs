@@ -19,6 +19,7 @@ impl PartialEq for PlacedSketch {
             && self.geometry_projections == other.geometry_projections
             && self.block_instances == other.block_instances
             && self.images == other.images
+            && self.drafting == other.drafting
             && self.geometry == other.geometry
     }
 }

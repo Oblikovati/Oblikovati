@@ -343,16 +343,23 @@ fn assert_custom_linetypes(e: &mut WireEnv2D) {
         "PHANTOM",
         "DOT",
         "DASHDOT",
-        "OTHER",
     ] {
         let r: SketchCustomLineTypeResult =
             call2d(e, m_set, &json!({"sketchIndex": s, "lineTypeName": name}));
         assert!(r.loaded && !r.pattern.unwrap_or_default().is_empty());
     }
+    let same = json!({"sketchIndex": s, "lineTypeName": "DASHDOT"});
+    assert!(err2d(e, m_set, &same).contains("replaceExisting"));
+    let other = json!({"sketchIndex": s, "lineTypeName": "OTHER"});
+    assert!(err2d(e, m_set, &other).contains("PHANTOM"));
+    let no_file = json!({"sketchIndex": s, "fullFileName": "/no/x.lin", "lineTypeName": "DOT"});
+    assert!(err2d(e, m_set, &no_file).contains("/no/x.lin"));
     let path = std::env::temp_dir().join(format!("obk_lt_{}.lin", std::process::id()));
     std::fs::write(&path, "*MYDASH,Dash\nA,1.5,-0.5,0.25,-0.5\n").expect("write lin");
     let f_req = json!({"sketchIndex": s, "fullFileName": path, "lineTypeName": "mydash"});
     let fr: SketchCustomLineTypeResult = call2d(e, m_set, &f_req);
+    let absent = json!({"sketchIndex": s, "fullFileName": path, "lineTypeName": "DOT"});
+    assert!(err2d(e, m_set, &absent).contains("a definition in"));
     let c1: SketchCustomLineTypeResult = call2d(e, METHOD_SKETCH_GET_CUSTOM_LINE_TYPE, &sk_arg);
     std::fs::remove_file(&path).expect("clean lin");
     assert!(fr.loaded && c1.pattern == Some(vec![1.5, -0.5, 0.25, -0.5]));

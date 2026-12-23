@@ -2,12 +2,11 @@
 //! Sketch text, font, placed image, and fill region wire handlers.
 
 use super::{
-    FillRegionRecord, SketchWireContext, alloc_entity, clone_geom, decode_args, encode_reply,
-    extract_vec2_or_origin, get_sketch, parse_angle_rad, parse_length_cm, resolve_sketch_id,
-    text_content,
+    SketchWireContext, alloc_entity, clone_geom, decode_args, encode_reply, extract_vec2_or_origin,
+    get_sketch, parse_angle_rad, parse_length_cm, resolve_sketch_id, text_content,
 };
 use crate::{
-    document_sketch::{DocumentSketchId, SketchImage},
+    document_sketch::{DocumentSketchId, SketchFillRegion, SketchImage},
     sketch::{SketchEntityId, SketchText2D},
 };
 use oblikovati_api::{Error, types::SketchTextStyle, wire::*};
@@ -184,14 +183,13 @@ fn add_fill_region(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Ve
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let id = alloc_entity(ctx.allocator)?;
     let seed = extract_vec2_or_origin(args.seed.as_deref());
-    ctx.session
-        .fill_regions
-        .entry(sk_id.0)
-        .or_default()
-        .push(FillRegionRecord {
-            entity_id: id.0,
-            seed,
-            style: args.style,
-        });
+    let region = SketchFillRegion {
+        id,
+        seed,
+        style: args.style,
+    };
+    ctx.sketches
+        .add_fill_region(sk_id, region)
+        .map_err(|cause| Error(cause.to_string()))?;
     encode_reply(&AddEntityIDResult { entity_id: id.0 })
 }
