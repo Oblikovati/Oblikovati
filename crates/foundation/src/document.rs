@@ -109,6 +109,19 @@ impl DocumentBase {
         self.id
     }
 
+    /// Give the document the identifier under which its owner keeps it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DocumentBase, DocumentId};
+    /// let mut base = DocumentBase::new(DocumentId::new(1).unwrap(), "Part1");
+    /// base.set_id(DocumentId::new(2).unwrap());
+    /// assert_eq!(base.id().raw(), 2);
+    /// ```
+    pub const fn set_id(&mut self, id: DocumentId) {
+        self.id = id;
+    }
+
     pub const fn guid(&self) -> Option<DocumentGuid> {
         self.guid
     }

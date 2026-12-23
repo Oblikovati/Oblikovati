@@ -410,3 +410,28 @@ fn untouched_new_document_is_clean_until_edited() {
         .set_display_name("EditedPart".to_owned());
     assert!(ws.document(id).unwrap().is_dirty());
 }
+
+/// The part codec gave every opened part the identifier 1. A second part then answered with the
+/// identifier of another document, and its panels and its work features were refused.
+#[test]
+fn an_opened_document_has_the_identifier_of_its_workspace_entry() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let kinds = [
+        (DocumentKind::Part, "/first.opd"),
+        (DocumentKind::Part, "/second.opd"),
+        (DocumentKind::Assembly, "/third.oad"),
+        (DocumentKind::Drawing, "/fourth.odd"),
+        (DocumentKind::Presentation, "/fifth.ord"),
+    ];
+    for (kind, path) in kinds {
+        let id = ws.create_document(kind, "D", "1.0", &mut guids).unwrap();
+        ws.save_document_as(id, Path::new(path), "1.0", &mut guids)
+            .unwrap();
+        ws.close_document(id, true).unwrap();
+        let reopened = ws
+            .open_document(Path::new(path), "1.0", &mut guids)
+            .unwrap();
+        assert_eq!(ws.document(reopened).unwrap().id(), reopened, "{path}");
+    }
+}

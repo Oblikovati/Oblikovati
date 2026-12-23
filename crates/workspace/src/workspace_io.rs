@@ -83,7 +83,7 @@ fn build_open_session(
     undo_depth: usize,
 ) -> Result<OpenDocument, WorkspaceError> {
     match kind {
-        DocumentKind::Part => open_part(bytes, pkg, path, version, guids, undo_depth),
+        DocumentKind::Part => open_part(id, bytes, pkg, path, version, guids, undo_depth),
         DocumentKind::Assembly => open_assembly(id, pkg, path, version, guids, undo_depth),
         DocumentKind::Drawing => open_drawing(id, pkg, path, version, guids, undo_depth),
         DocumentKind::Presentation => open_presentation(id, pkg, path, version, guids, undo_depth),
@@ -91,6 +91,7 @@ fn build_open_session(
 }
 
 fn open_part(
+    document: DocumentId,
     bytes: &[u8],
     pkg: &RawDocumentPackage,
     path: PathBuf,
@@ -100,6 +101,8 @@ fn open_part(
 ) -> Result<OpenDocument, WorkspaceError> {
     let mut doc = PartCodec::load_opd(bytes).map_err(codec_err)?;
     let id = restore_identity(pkg, version, guids)?;
+    // The codec gives each part the same identifier; the workspace keeps this one under `document`.
+    doc.base_mut().set_id(document);
     doc.base_mut().set_guid(id.internal_name);
     let _ = doc.on_parameters_changed(&[]);
     doc.base_mut().mark_clean();
