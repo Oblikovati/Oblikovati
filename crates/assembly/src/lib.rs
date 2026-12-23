@@ -19,6 +19,8 @@ mod eval;
 mod express;
 mod occurrence_frame;
 #[cfg(test)]
+mod occurrence_frame_tests;
+#[cfg(test)]
 mod placement_tests;
 mod slices;
 #[cfg(test)]

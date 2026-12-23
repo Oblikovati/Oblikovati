@@ -7,8 +7,11 @@
 mod codec_express_roundtrip;
 mod replace_slice_tests;
 mod wire_components;
+mod wire_derives;
+mod wire_features;
 mod wire_fixture;
 mod wire_patterns;
+mod wire_relationships;
 
 use oblikovati_api::{
     types::Matrix,
