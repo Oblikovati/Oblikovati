@@ -52,8 +52,6 @@ pub struct GuiCommandState {
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
-    /// Exact stable key of the selected body in the active document.
-    pub selected_body_key: Option<String>,
     /// Exact keys of all selected bodies, in selection order.
     pub selected_body_keys: Vec<String>,
     /// Number of selected faces of the active document.
