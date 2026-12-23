@@ -18,6 +18,13 @@ pub struct WrappedCylinderSupportInfo {
 impl WrappedCylinderSupportInfo {
     /// Evaluate a developed `(s, z)` point onto `(world_point, outward_normal)`.
     /// Example: `let (pt, normal) = info.evaluate_developed(1.5, 2.0);`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn evaluate_developed(&self, s: f64, z: f64) -> ([f64; 3], [f64; 3]) {
         let tangent = cross(self.axis, self.radial);
         let angle = self.seam_angle + s / self.radius;
@@ -42,6 +49,13 @@ impl WrappedCylinderSupportInfo {
 
     /// Intersect a 3D view ray `[origin, direction]` with this cylinder in developed `(s, z)`.
     /// When `reference_s` is provided, the angular coordinate is unwrapped continuously across the seam.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn ray_hit_developed(
         &self,
         ray: [[f64; 3]; 2],
@@ -109,9 +123,23 @@ impl WrappedCylinderSupportInfo {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
@@ -119,15 +147,43 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
         a[0] * b[1] - a[1] * b[0],
     ]
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
     [a[0] * s, a[1] * s, a[2] * s]
 }
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn norm(a: [f64; 3]) -> f64 {
     dot(a, a).sqrt()
 }

@@ -16,36 +16,30 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::{SketchPrismDefinition, SketchPrismDirection, SketchPrismSelection},
+        sketch_prism::SketchPrismDefinition,
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map, sel_val,
         },
-        wire_helpers::{
-            dto::{
-                deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm,
-                parse_thin_feature_value, resolve_open_or_closed_profile,
-            },
-            first_scalar_f64, json_name, scalar, scalar_f64_at, sketch_at_index, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, scalar_f64_at, wire_err},
     },
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-        METHOD_FEATURES_GET, featureargs,
+        METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+#[cfg(test)]
 use oblikovati_sketch::DocumentSketchId;
 pub(crate) use panel::panel_request;
-use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add an Extrude feature"),
@@ -157,13 +151,6 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
         ("boolean", boolean_value(operation)),
     ])
-}
-
-fn resolved_taper_deg(d: &SketchPrismDefinition, params: &ParameterSheet) -> f64 {
-    d.taper()
-        .and_then(|a| a.resolve(params).ok())
-        .unwrap_or(0.0)
-        .to_degrees()
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

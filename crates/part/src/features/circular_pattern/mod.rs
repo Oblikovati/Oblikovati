@@ -22,7 +22,7 @@ use crate::{
         },
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
         wire_helpers::{json_name, scalar, scalar_f64_at, scalar_int, wire_err},
     },
@@ -182,19 +182,6 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("spacing", choice_value(spacing_label(r.spacing))),
         ("mid_plane", PanelValue::Toggle(r.mid_plane)),
     ])
-}
-
-fn source_tags(sources: &[FeatureId]) -> Vec<String> {
-    sources
-        .iter()
-        .map(|id| format!("feature:{}", id.0))
-        .collect()
-}
-
-fn axis_tag(r: &CircularPatternRecipe) -> String {
-    r.axis_ref
-        .as_ref()
-        .map_or_else(|| format!("dir:{:?}", r.direction), |a| format!("{a:?}"))
 }
 
 fn spacing_label(spacing: CircularPatternSpacing) -> &'static str {

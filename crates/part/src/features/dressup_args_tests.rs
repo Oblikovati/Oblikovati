@@ -211,3 +211,21 @@ fn a_body_moves_by_the_operations_in_their_sequence() {
         assert!(error.contains(named), "{error}");
     }
 }
+
+/// The pattern gave the body back without a change, and the feature stayed healthy (#4308).
+#[test]
+fn a_circular_pattern_of_a_blend_is_a_sick_feature() {
+    for (kind, size) in [("chamfer", "distance"), ("fillet", "radius")] {
+        let mut part = box_part();
+        let edges = json!([vertical(1.0, 0.0)]);
+        let blend = part.add(kind, json!({ "edgesGeom": edges, size: "1 mm" }));
+        let args = json!({ "sourceFeatures": [blend["name"]], "count": 4 });
+        let reply = part.try_add("patternCircular", args).unwrap();
+        assert_eq!(reply["healthy"], false, "{kind}: {reply}");
+        let reason = reply["reason"].as_str().unwrap();
+        assert!(
+            reason.contains("expected an extrusion or an emboss"),
+            "{reason}"
+        );
+    }
+}

@@ -49,16 +49,37 @@ pub struct SweepCandidate {
 
 impl SweepCandidate {
     /// Integrate the current solid in working units. Example: `candidate.properties()?.volume`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn properties(&self) -> Result<ReleaseProbeProperties, EvaluationFailure> {
         crate::kernel::checked_shape::analytic_properties(&self.shape, "sweep result")
     }
 
     /// List the validated construction roles. Example: `candidate.face_roles().count()`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn face_roles(&self) -> impl Iterator<Item = SweepFaceRole> + '_ {
         self.faces.iter().map(|(role, _)| *role)
     }
 
     /// Report the kernel's surface approximation estimate. Example: `candidate.reported_surface_error()`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn reported_surface_error(&self) -> f64 {
         self.surface_error
     }

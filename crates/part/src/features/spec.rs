@@ -322,8 +322,8 @@ pub(crate) mod prelude {
         expr_val, modify_slice_spec, panel_map, sel_val,
     };
     pub(crate) use crate::features::panel_values::{
-        angle_value, axis_values, body_values, boolean_value, choice_value, edge_values,
-        face_values, feature_values, length_value, optional_angle_value, profile_tag, step_values,
+        angle_value, axis_values, body_values, boolean_value, choice_value, face_values,
+        length_value, profile_tag, step_values,
     };
     pub(crate) use crate::{
         document::PartDocument,
@@ -334,10 +334,10 @@ pub(crate) mod prelude {
             dto::{
                 body_key_in_evaluated, decode_wire_ref, decode_wire_refs, deserialize_dto,
                 eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
-                primary_solid_body_key, resolve_solid_target_body,
+                resolve_solid_target_body,
             },
             first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
-            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, vec3_from, wire_err,
+            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{

@@ -10,6 +10,13 @@ use crate::kernel::PrismProbeSnapshot;
 /// fn require_send<T: Send>() {}
 /// require_send::<CompletedPartEvaluation<PrismProbeSnapshot, crate::kernel::EvaluationFailure>>();
 /// ```ignore
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_stored_sketch_prism<S: crate::eval_source::PartEvalSource + ?Sized>(
     snapshot: &S,
     document: crate::identity::DocumentGuid,

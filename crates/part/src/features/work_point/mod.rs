@@ -25,7 +25,6 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
-use oblikovati_parameters::ParameterSheet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_WORK_POINTS_CREATE, "Create a Work Point"),

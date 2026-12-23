@@ -193,21 +193,6 @@ fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &
     (m, o)
 }
 
-fn mirror_source_tags(d: &MirrorDefinition) -> Vec<String> {
-    let r = d.recipe();
-    if r.sources.is_empty() {
-        let sources = d.solid_body_sources();
-        if sources.is_empty() {
-            return vec!["body/0".into()];
-        }
-        return sources.iter().map(|id| format!("body:{}", id.0)).collect();
-    }
-    r.sources
-        .iter()
-        .map(|id| format!("feature:{}", id.0))
-        .collect()
-}
-
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
     let PartFeatureDefinition::Mirror(d) = def else {
         return Vec::new();

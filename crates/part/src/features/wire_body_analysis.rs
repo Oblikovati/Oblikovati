@@ -18,10 +18,10 @@ use crate::{
     kernel::{EvaluationFailure, NamedSolid},
 };
 use oblikovati_api::wire::{
-    BodyEdgeGeometryArgs, BodyRangeBoxArgs, CalculateStrokesArgs, FeatureHealth, FeatureInfo,
-    FindUsingRayArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE,
-    METHOD_ANALYSIS_MODEL_HEALTH, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY,
-    METHOD_BODY_RANGE_BOX, METHOD_MODEL_TREE, ModelHealthResult, ModelTreeResult,
+    BodyEdgeGeometryArgs, BodyRangeBoxArgs, FeatureHealth, FeatureInfo, FindUsingRayArgs,
+    METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE, METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY, METHOD_BODY_RANGE_BOX,
+    METHOD_MODEL_TREE, ModelHealthResult, ModelTreeResult,
 };
 use oblikovati_foundation::DomainError;
 

@@ -38,6 +38,13 @@ pub struct StepInspection {
 }
 
 /// Inspect an ASCII or binary STL file via Martensite `RwStl`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn inspect_stl(path: &Path) -> Result<StlInspection, String> {
     let path_str = path
         .to_str()
@@ -81,6 +88,13 @@ pub fn inspect_stl(path: &Path) -> Result<StlInspection, String> {
 }
 
 /// Inspect a STEP file via Martensite `StepControlReader` and extract its solid names.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn inspect_step(path: &Path) -> Result<StepInspection, String> {
     let shape = read_step_shape(path)?;
     let mut count = 0usize;

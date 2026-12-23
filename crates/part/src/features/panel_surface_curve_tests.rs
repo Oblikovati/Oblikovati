@@ -14,7 +14,6 @@ use crate::{
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
-use serde_json::json;
 
 fn surfacing(part: &Fixture) -> &SurfacingFeatureDefinition {
     match part.last() {

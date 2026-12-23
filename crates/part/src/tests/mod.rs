@@ -61,7 +61,6 @@ mod prism;
 mod profile_regions;
 mod release_probe;
 mod repair_bodies;
-mod revolve;
 mod revolve_mirrored_circle_4353;
 mod revolve_stepped_cut_4355;
 mod rib;

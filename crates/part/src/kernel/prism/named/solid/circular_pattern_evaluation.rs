@@ -44,10 +44,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     input.base_point,
                     &input.occurrences,
                 ),
-            ResolvedCircularPatternFeatureKind::Chamfer { .. }
-            | ResolvedCircularPatternFeatureKind::Fillet { .. } => {
-                self.preserve_body_identity(feature, body)
-            }
         }
     }
 

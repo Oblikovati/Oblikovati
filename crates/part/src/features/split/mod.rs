@@ -2,9 +2,7 @@
 //! Vertical `FeatureSlice` for `Modify.Split` (alias `"SPL"`) (#3918).
 
 use crate::{
-    feature::split::{
-        SplitDefinition, SplitKeepSide, SplitMode, SplitRecipe, SplitTarget, SplitTool,
-    },
+    feature::split::{SplitDefinition, SplitKeepSide, SplitMode, SplitTarget, SplitTool},
     features::spec::prelude::*,
     features::wire_helpers::origin_plane_ref,
     kernel::body_queries::hex_key,

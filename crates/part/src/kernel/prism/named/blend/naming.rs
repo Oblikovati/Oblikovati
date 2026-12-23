@@ -43,7 +43,6 @@ impl std::ops::Deref for BlendNamedTopology {
 }
 
 mod boolean_split;
-mod capture;
 mod coil;
 mod derived;
 mod direct_edit;
@@ -60,7 +59,6 @@ mod sheet;
 mod shell;
 mod source;
 mod sweep;
-pub(in crate::kernel::prism::named) use capture::CapturedBlendTopology;
 pub(crate) use derived::PreservedDerivedBody;
 pub(crate) use mirror::MirrorTopologySpec;
 

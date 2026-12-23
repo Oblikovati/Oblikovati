@@ -18,7 +18,7 @@ use crate::{
         },
     },
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
+
 use oblikovati_api::{
     json::JsonValue,
     wire::{

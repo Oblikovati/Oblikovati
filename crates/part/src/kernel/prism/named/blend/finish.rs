@@ -25,17 +25,6 @@ pub fn finish_appearance_rgba(appearance: &str) -> [f32; 4] {
     }
 }
 
-/// Map a Finish appearance name to 8-bit RGB channels for live preview face tinting.
-/// Example: `finish_appearance_rgb_u8("Turquoise")`.
-pub fn finish_appearance_rgb_u8(appearance: &str) -> [u8; 3] {
-    let [r, g, b, _] = finish_appearance_rgba(appearance);
-    [
-        (r.clamp(0.0, 1.0) * 255.0).round() as u8,
-        (g.clamp(0.0, 1.0) * 255.0).round() as u8,
-        (b.clamp(0.0, 1.0) * 255.0).round() as u8,
-    ]
-}
-
 /// Compute exact analytic total surface area in `mm²` for `included \ excluded` faces using `BRepGProp`.
 /// Example: `compute_finish_area_mm2(&solid, &history, doc, &included, &excluded)?`.
 pub fn compute_finish_area_mm2(

@@ -160,9 +160,9 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
+use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
-use registry::{datum_kind_from_def, evaluate_part_slice, solid_kind_from_def};
-use serde::{Deserialize, Serialize};
+
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
     part_recipe_codec,

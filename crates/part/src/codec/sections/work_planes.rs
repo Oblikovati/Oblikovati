@@ -22,18 +22,6 @@ struct StoredWorkPlanes {
     feature_high_water: u64,
 }
 impl DocumentPackage {
-    /// Restore the mixed datum owner through the legacy entry point; example: `package.restore_work_planes()?`.
-    pub fn restore_work_planes(&self) -> Result<RestoredWorkGeometry, PackageCodecError> {
-        self.restore_work_geometry()
-    }
-    /// Preserve legacy call sites without a second storage path; example: `package.with_work_planes(&program, mark)?`.
-    pub fn with_work_planes(
-        &self,
-        program: &FeatureSequence<WorkPlaneDefinition>,
-        mark: u64,
-    ) -> Result<Self, PackageCodecError> {
-        self.with_work_geometry(program, mark)
-    }
     /// Restore validated recipes without cached frames; example: `package.restore_work_geometry()?`.
     pub fn restore_work_geometry(&self) -> Result<RestoredWorkGeometry, PackageCodecError> {
         require_legacy_features(self)?;

@@ -9,24 +9,17 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::{PrismBoolean, SketchDirectedCurve},
-        sketch_sweep::{SketchSweepDefinition, SketchSweepOrientation, SketchSweepRecipe},
+        sketch_prism::PrismBoolean,
+        sketch_sweep::{SketchSweepDefinition, SketchSweepOrientation},
         work_geometry::DatumAngle,
     },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map, sel_val,
         },
-        wire_helpers::{
-            dto::{
-                parse_thin_feature_value, resolve_open_or_closed_profile, resolve_solid_target_body,
-            },
-            json_bool, json_name, json_opt_angle_rad, json_u64, scalar, scalar_f64_at,
-            sketch_at_index, wire_err,
-        },
+        wire_helpers::{dto::resolve_solid_target_body, scalar, scalar_f64_at, wire_err},
     },
-    sketch::SketchEntityId,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
@@ -35,10 +28,10 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_sketch::DocumentSketchId;
+
 use serde_json::Value;
 
 mod panel;
@@ -162,25 +155,12 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     ])
 }
 
-fn sweep_boolean_label(def: &SketchSweepDefinition) -> &'static str {
-    match def.boolean_target().map(|(op, _, _)| op) {
-        Some(PrismBoolean::Join) => "Join",
-        Some(PrismBoolean::Cut) => "Cut",
-        Some(PrismBoolean::Intersect) => "Intersect",
-        None => "NewBody",
-    }
-}
-
 fn sweep_orientation_label(orient: SketchSweepOrientation) -> &'static str {
     if orient == SketchSweepOrientation::Fixed {
         "Fixed"
     } else {
         "FollowPath"
     }
-}
-
-fn sweep_path_tags(path: &[SketchDirectedCurve]) -> Vec<String> {
-    path.iter().map(|c| format!("path:{}", c.curve.0)).collect()
 }
 
 fn angle_deg_or_zero(angle: Option<DatumAngle>, params: &ParameterSheet) -> f64 {

@@ -3,6 +3,7 @@
 #[path = "boundary_patch_chain.rs"]
 mod chain;
 
+#[cfg(test)]
 pub use chain::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
 
 use crate::feature::{

@@ -17,11 +17,9 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
-        wire_helpers::{
-            json_datum_length, json_name, resolve_body_key, scalar, scalar_f64_at, wire_err,
-        },
+        wire_helpers::{scalar, scalar_f64_at, wire_err},
     },
 };
 use oblikovati_api::{
@@ -31,11 +29,10 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 pub(crate) use panel::panel_request;
-use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Move Bodies feature"),

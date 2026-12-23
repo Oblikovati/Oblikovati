@@ -184,6 +184,13 @@ fn certify_orthogonal(axes: [[f64; 3]; 3]) -> Result<(), String> {
 #[path = "analytic_body_tests.rs"]
 mod tests;
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn integrate_system<'a>(
     shapes: impl IntoIterator<Item = &'a Shape>,
 ) -> Result<Option<AnalyticBodyProperties>, String> {

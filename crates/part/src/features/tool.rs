@@ -6,8 +6,8 @@ use crate::features::{
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
 };
 use oblikovati_command_core::{
-    CommandToken, InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
-    ToolPick, ToolStepOutcome, collect_selected_tags,
+    CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
+    ToolStepOutcome, collect_selected_tags,
 };
 use oblikovati_foundation::{Diagnostic, Dimension, Quantity, Severity};
 use oblikovati_parameters::ParameterSheet;

@@ -27,26 +27,12 @@ fn target() -> Fixture {
     part
 }
 
-fn volume(part: &mut Fixture) -> f64 {
-    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
-    let volumes = evaluated.all_body_volumes().unwrap();
-    volumes.iter().map(|(_, _, volume)| volume).sum()
-}
-
 fn edit(part: &mut Fixture, args: Value) -> Result<String, String> {
     let id = part.doc.features().features().last().unwrap().id().0;
     let request = json!({ "id": id, "args": args }).to_string();
     let (doc, eval) = (&mut part.doc, &mut part.eval);
     PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_EDIT, &request)
         .map_err(|cause| cause.to_string())
-}
-
-fn assert_volume(part: &mut Fixture, expected: f64) {
-    let actual = volume(part);
-    assert!(
-        (actual - expected).abs() < 1e-6,
-        "{actual}, expected {expected}"
-    );
 }
 
 #[test]
@@ -57,13 +43,13 @@ fn a_derived_part_has_the_scaled_body_of_its_source() {
         (&reply["name"], &reply["healthy"]),
         (&json!("Derive1"), &json!(true))
     );
-    assert_volume(&mut part, 16.0);
+    part.assert_volume(16.0);
     edit(
         &mut part,
         json!({ "scale": null, "mirror": true, "mirrorPlane": "YZ" }),
     )
     .unwrap();
-    assert_volume(&mut part, 2.0);
+    part.assert_volume(2.0);
     let PartFeatureDefinition::DerivedPart(derived) = part.last() else {
         panic!("{:?}", part.last());
     };
@@ -76,10 +62,10 @@ fn a_derived_part_has_the_scaled_body_of_its_source() {
 fn a_changed_source_changes_the_derived_body() {
     let mut part = target();
     part.add("derive", json!({ "sourcePath": BASE }));
-    assert_volume(&mut part, 2.0);
+    part.assert_volume(2.0);
     part.doc
         .register_derived_source(BASE, &box_part("30 mm").doc);
-    assert_volume(&mut part, 3.0);
+    part.assert_volume(3.0);
     assert_eq!(part.doc.derived_source_paths(), [BASE]);
 }
 

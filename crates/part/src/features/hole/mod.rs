@@ -11,28 +11,20 @@ use crate::features::panel_values::{face_values, length_value};
 pub(crate) use panel::panel_request;
 pub(crate) use wire_add::wire_add;
 
-use self::edit::{apply_edit, apply_hole_seat, hole_seat_label};
+use self::edit::apply_edit;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        hole::{
-            HoleDefinition, HoleExtent, HoleOptions, HoleOriginPlane, HolePosition, HoleRecipe,
-            HoleTerminationSurface,
-        },
+        hole::{HoleExtent, HoleTerminationSurface},
         part::PartFeatureDefinition,
-        work_geometry::DatumLength,
     },
     features::{
-        spec::{
-            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
-        },
+        spec::{InitialPanelValues, PartSliceMeta, PartSliceSpec, panel_map, sel_val},
         wire_helpers::{
             ResolvedPlaneRef,
             dto::{decode_wire_ref, json_selector_str, owner_body_for_face},
-            json_datum_length, json_name, json_opt_length_cm, origin_plane_ref,
-            resolve_body_and_face, resolve_origin_or_work_plane, scalar, wire_err,
+            origin_plane_ref, resolve_origin_or_work_plane, scalar, wire_err,
         },
     },
     kernel::body_queries::hex_key,
@@ -41,8 +33,8 @@ use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_command_core::WireEndpoint;
+use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
 
@@ -108,14 +100,6 @@ fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
         HoleTerminationSurface::Face(key) => format!("face:{}", hex_key(key)),
     };
     vec![tag]
-}
-
-fn hole_termination(extent: &HoleExtent, params: &ParameterSheet) -> (&'static str, f64) {
-    match extent {
-        HoleExtent::ThroughAll => ("ThroughAll", 1.0),
-        HoleExtent::Distance(len) => ("Distance", len.resolve(params).unwrap_or(1.0)),
-        HoleExtent::ToSurface(_) => ("ToSurface", 1.0),
-    }
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

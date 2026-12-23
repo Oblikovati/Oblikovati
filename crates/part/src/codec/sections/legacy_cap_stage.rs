@@ -15,12 +15,26 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Explicit target identity selected by the document's permanent allocator.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub struct LegacyStagedFeatureIdentity {
     pub id: FeatureId,
     pub name: String,
 }
 
 /// Solve staged sketches and verify named faces in the current prefix.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub trait LegacyPartStageVerifier {
     /// Solve current sketches without replacing authored input; example: `verifier.solve(&mut snapshot)?`.
     fn solve(&self, snapshot: &mut DocumentSnapshot) -> Result<(), String>;
@@ -107,6 +121,13 @@ impl LegacySideLineageWitness for PrefixVerifier<'_> {
 impl LegacyPartCandidate {
     /// Compatibility alias for `stage_part_program`.
     /// Example: `candidate.stage_cap_program(&base, document, &identities, verifier)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn stage_cap_program(
         &self,
         base: &DocumentSnapshot,
@@ -119,6 +140,13 @@ impl LegacyPartCandidate {
 
     /// Build an isolated ordered program with qualified sketches and verified face bindings.
     /// Example: `candidate.stage_part_program(&base, document, &identities, verifier)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn stage_part_program(
         &self,
         base: &DocumentSnapshot,
@@ -230,35 +258,6 @@ impl LegacyPartCandidate {
             .work_geometry
             .set_datum_visible(identity.id, visible)
             .map_err(failure)
-    }
-}
-
-/// Extension qualifying a [`LegacySketchCandidate`] profile against a [`DocumentSnapshot`].
-pub trait LegacySketchCandidateExt {
-    /// Solve and qualify one legacy sketch in an isolated snapshot.
-    /// Example: `candidate.prepare_qualified_profile(&base, sketch, verifier)?`.
-    fn prepare_qualified_profile(
-        &self,
-        base: &DocumentSnapshot,
-        sketch: DocumentSketchId,
-        verifier: &dyn LegacyPartStageVerifier,
-    ) -> Result<DocumentSnapshot, PackageCodecError>;
-}
-
-impl LegacySketchCandidateExt for LegacySketchCandidate {
-    fn prepare_qualified_profile(
-        &self,
-        base: &DocumentSnapshot,
-        sketch: DocumentSketchId,
-        verifier: &dyn LegacyPartStageVerifier,
-    ) -> Result<DocumentSnapshot, PackageCodecError> {
-        validate_base(self, base)?;
-        let mut solved = base.clone();
-        verifier.solve(&mut solved).map_err(failure)?;
-        validate_solved_sources(base, &solved)?;
-        solved.require_resolved_sketch(sketch).map_err(failure)?;
-        verifier.qualify_sketch(&solved, sketch).map_err(failure)?;
-        Ok(solved)
     }
 }
 
@@ -431,6 +430,13 @@ fn validate_sketch_order(candidate: &LegacyPartCandidate) -> Result<(), PackageC
     Ok(())
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn failure(error: impl std::fmt::Display) -> PackageCodecError {
     PackageCodecError(format!(
         "legacy staged program: expected a complete verified source conversion: {error}"

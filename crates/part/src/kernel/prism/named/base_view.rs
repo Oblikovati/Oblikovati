@@ -126,6 +126,13 @@ pub fn drawing_base_view_bodies(
     })
 }
 /// Project current named solids in a standard view; example: `drawing_base_view_solids(history, guid, &bodies, view)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn drawing_base_view_solids(
     history: &DocumentEditHistory,
     document: DocumentGuid,

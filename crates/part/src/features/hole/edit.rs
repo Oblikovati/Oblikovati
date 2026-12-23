@@ -21,15 +21,6 @@ use oblikovati_api::wire::EditFeatureArgs;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-pub(super) fn hole_seat_label(seat: &HoleSeat) -> &'static str {
-    match seat {
-        HoleSeat::None => "None",
-        HoleSeat::Counterbore { .. } => "Counterbore",
-        HoleSeat::Countersink { .. } => "Countersink",
-        HoleSeat::Spotface { .. } => "Spotface",
-    }
-}
-
 /// A new seat needs its sizes; a seat of the same type keeps the sizes that are not given.
 pub(super) fn apply_hole_seat(
     doc: &PartDocument,

@@ -12,7 +12,7 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map, sel_val,
+            panel_map,
         },
         wire_helpers::{
             dto::{json_selector_str, reject_unsupported_choice, resolve_body_selector},
@@ -27,7 +27,7 @@ use oblikovati_api::{
         METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 pub(crate) use panel::panel_request;

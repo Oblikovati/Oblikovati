@@ -9,8 +9,8 @@ use crate::{
         feature_args::{contract_args, require_unused},
         spec::prelude::*,
         wire_helpers::dto::{
-            body_selector_token, evaluate_before_feature, resolve_body_selector,
-            solid_body_key_in_evaluated, unique_body_source_index,
+            evaluate_before_feature, resolve_body_selector, solid_body_key_in_evaluated,
+            unique_body_source_index,
         },
     },
 };

@@ -17,13 +17,8 @@ use crate::{
         },
     },
     features::{
-        spec::{
-            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map, sel_val,
-        },
-        wire_helpers::{
-            json_bool, json_name, json_u64, parse_leading_f64, scalar, scalar_int, wire_err,
-        },
+        spec::{InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint},
+        wire_helpers::{json_bool, json_u64, parse_leading_f64, scalar, scalar_int, wire_err},
     },
     sketch::SketchEntityId,
 };
@@ -34,8 +29,8 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_command_core::WireEndpoint;
+use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketchId;
 use serde_json::Value;
@@ -107,13 +102,6 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     panel::shown_values(d.recipe(), doc)
-}
-
-fn loft_section_tags(r: &SketchLoftRecipe) -> Vec<String> {
-    r.sections
-        .iter()
-        .map(|s| format!("sketch:{}:circle:{}", s.sketch.0, s.circle.0))
-        .collect()
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {

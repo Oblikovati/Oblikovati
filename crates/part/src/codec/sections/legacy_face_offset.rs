@@ -6,6 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// A source work plane awaiting an explicit face-key migration and adoption.
 #[derive(Debug, PartialEq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub struct LegacyFaceOffsetCandidate {
     pub creation_sequence: u64,
     pub face_key: Vec<u8>,
@@ -28,6 +35,13 @@ struct StoredFaceOffset {
 impl DocumentPackage {
     /// Prepare face-offset records without changing the package.
     /// Example: `let planes = package.prepare_legacy_face_offsets()?;`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn prepare_legacy_face_offsets(
         &self,
     ) -> Result<Vec<LegacyFaceOffsetCandidate>, PackageCodecError> {
@@ -115,6 +129,13 @@ fn decode_face_reference(reference: &str) -> Result<Vec<u8>, PackageCodecError> 
     Ok(key)
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn failure(error: impl std::fmt::Display) -> PackageCodecError {
     PackageCodecError(format!(
         "legacy model.workFeatures: expected supported face-offset records: {error}"

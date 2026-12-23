@@ -3,6 +3,7 @@
 pub mod solver;
 pub mod types;
 
+#[cfg(test)]
 pub use solver::{evaluate_readiness, render_html_report, run_study, write_ascii_stl};
 pub use types::*;
 
