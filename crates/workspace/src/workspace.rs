@@ -10,6 +10,7 @@ use crate::{
     workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
     workspace_state::{WorkspaceState, save_as_display_name},
 };
+use oblikovati_api::types::NewFileMetadata;
 use oblikovati_foundation::{DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_storage::DocumentFiles;
 use std::path::{Path, PathBuf};
@@ -136,7 +137,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<Vec<SaveWarning>, WorkspaceError> {
         let name = save_as_display_name(self.state.require_document(id)?, destination);
         let target = (destination, name.as_deref(), version);
-        let (identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let (identity, bytes, warnings) = self.encode_document_for_save(id, target, None, guids)?;
         let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
         self.state.finalize_save(id, resolved, identity, name);
         Ok(warnings)
@@ -146,6 +147,7 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         id: DocumentId,
         (destination, display_name_override, version): (&Path, Option<&str>, &str),
+        copy: Option<&NewFileMetadata>,
         guids: &mut dyn GuidSource,
     ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
         let snap = self.state.linked_part_snapshot(id);
@@ -153,6 +155,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let ctx = SaveEncodeContext {
             destination,
             display_name_override,
+            copy,
             version,
             guids,
             files: &mut self.files,
@@ -164,16 +167,19 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Save a copy of an open document to `destination` without changing its live path or identity.
+    /// The copy is a new file, thus it has an identity of its own.
     pub(crate) fn save_document_copy(
         &mut self,
         id: DocumentId,
-        destination: &Path,
+        (destination, metadata): (&Path, &NewFileMetadata),
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<SaveWarning>, WorkspaceError> {
         let name = save_as_display_name(self.state.require_document(id)?, destination);
-        let target = (destination, name.as_deref(), version);
-        let (_identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let given = Some(metadata.display_name.as_str()).filter(|name| !name.is_empty());
+        let target = (destination, given.or(name.as_deref()), version);
+        let (_identity, bytes, warnings) =
+            self.encode_document_for_save(id, target, Some(metadata), guids)?;
         let _ = commit_bytes(&mut self.files, destination, &bytes)?;
         Ok(warnings)
     }

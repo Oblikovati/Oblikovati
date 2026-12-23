@@ -8,7 +8,7 @@ use crate::{
     workspace::WorkspaceError,
     workspace_camera::{extract_opened_camera, kind_persists_camera, to_saved_camera},
 };
-use oblikovati_api::types::ProjectionTypeEnum;
+use oblikovati_api::types::{NewFileMetadata, ProjectionTypeEnum};
 use oblikovati_assembly::AssemblyCodec;
 use oblikovati_drawing::{
     DrawingCodec, DrawingDocument, DrawingProjectionService, SavedDrawingView, SavedDrawingViews,
@@ -109,7 +109,9 @@ fn open_part(
     let id = restore_identity(pkg, version, guids)?;
     // The codec gives each part the same identifier; the workspace keeps this one under `document`.
     doc.base_mut().set_id(document);
-    doc.base_mut().set_guid(id.internal_name);
+    if pkg.section(PartCodec::NAMING_GUID).is_none() {
+        doc.base_mut().set_guid(id.internal_name);
+    }
     let _ = doc.on_parameters_changed(&[]);
     doc.base_mut().mark_clean();
     Ok(OpenDocument::Part(Box::new(DocumentSession::new(
@@ -182,6 +184,8 @@ fn open_presentation(
 pub(crate) struct SaveEncodeContext<'a, F: DocumentFiles> {
     pub(crate) destination: &'a Path,
     pub(crate) display_name_override: Option<&'a str>,
+    /// The bytes are for a new file beside the open document, with these changes.
+    pub(crate) copy: Option<&'a NewFileMetadata>,
     pub(crate) version: &'a str,
     pub(crate) guids: &'a mut dyn GuidSource,
     pub(crate) files: &'a mut F,
@@ -203,12 +207,18 @@ pub(crate) fn encode_for_save<F: DocumentFiles>(
     {
         pkg = pkg.with_saved_camera(Some(&saved)).map_err(codec_err)?;
     }
-    let digest = recipe_digest(&pkg)?;
-    let next = doc
-        .identity()
-        .prepare_save(Some(digest), ctx.version, ctx.guids)
-        .map_err(id_err)?;
+    if let Some(copy) = ctx.copy {
+        apply_sub_type(&mut pkg, &copy.sub_type);
+    }
+    let digest = Some(recipe_digest(&pkg)?);
+    let identity = doc.identity();
+    let next = match ctx.copy {
+        Some(_) => identity.prepare_copy_for_recipe(digest, ctx.version, ctx.guids),
+        None => identity.prepare_save(digest, ctx.version, ctx.guids),
+    };
+    let next = next.map_err(id_err)?;
     stamp_identity(&mut pkg, &next)?;
+    stamp_naming_guid(&mut pkg, doc, &next);
     apply_picture(&mut pkg, ctx.picture);
     Ok((next, pkg.encode().map_err(codec_err)?, warnings))
 }
@@ -391,6 +401,24 @@ fn apply_picture(pkg: &mut RawDocumentPackage, picture: Option<&Option<SavedPict
     }
 }
 
+fn apply_sub_type(pkg: &mut RawDocumentPackage, sub_type: &str) {
+    if sub_type.is_empty() {
+        return;
+    }
+    pkg.manifest_mut().sub_type = sub_type.to_owned();
+    pkg.root_mut().insert("subType".into(), sub_type.into());
+}
+
+/// The recipe of a copy names faces and edges with the GUID of its source, thus the file keeps it.
+fn stamp_naming_guid(pkg: &mut RawDocumentPackage, doc: &OpenDocument, identity: &FileIdentity) {
+    let part = doc.as_part().map(|session| session.document().guid());
+    let names = part.filter(|guid| *guid != identity.internal_name);
+    if let Some(guid) = names {
+        let section = PartCodec::NAMING_GUID.into();
+        pkg.root_mut().insert(section, guid.to_string().into());
+    }
+}
+
 fn stamp_identity(
     pkg: &mut RawDocumentPackage,
     identity: &FileIdentity,
@@ -405,6 +433,7 @@ fn stamp_identity(
 fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceError> {
     let mut normalized = pkg.clone();
     normalized.root_mut().remove("identity");
+    normalized.root_mut().remove(PartCodec::NAMING_GUID);
     normalized.root_mut().remove("displayName");
     normalized.root_mut().remove("displaySettings");
     normalized.root_mut().remove(PREVIEW_PICTURE);

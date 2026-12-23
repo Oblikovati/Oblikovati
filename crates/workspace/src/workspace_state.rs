@@ -399,6 +399,9 @@ impl WorkspaceState {
             }
             doc.adopt_saved(resolved, identity);
         }
+        self.host_ext
+            .replaced_refs
+            .retain(|(owner, _)| *owner != id);
     }
 
     pub(crate) fn linked_part_snapshot(&self, id: DocumentId) -> Option<Arc<EvaluatedPart>> {

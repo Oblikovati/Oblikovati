@@ -264,6 +264,15 @@ fn dispatch_drawing(
     edit_drawing_wire(ws, id, source_part.as_deref(), &source_params, method, json)
 }
 
+/// Point the drawing at another model; `json` is a `SetModelReferenceArgs`.
+pub(super) fn set_drawing_model(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    json: &str,
+) -> Result<(), Error> {
+    edit_drawing_wire(ws, id, None, &[], METHOD_DRAWING_SET_MODEL_REFERENCE, json).map(|_| ())
+}
+
 fn edit_drawing_wire(
     ws: &mut WorkspaceState,
     id: DocumentId,
