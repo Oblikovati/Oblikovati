@@ -12,10 +12,13 @@ use std::collections::BTreeMap;
 /// Separates a picked line end from the length that the user typed for that line.
 pub(super) const TYPED_LENGTH: char = '~';
 
+/// Marks a mouse position, which the tool may align. A typed position stays exact.
+pub(super) const MOUSE_POSITION: char = '*';
+
 /// The picks and typed values of one [`SketchToolKind`].
 ///
 /// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
-/// `"#id"` for a point of the sketch. A line end can have a typed length, `"x,y~length"`: the pick
+/// `"#id"` for a point of the sketch. `"*x,y"` is a mouse position, which the tool may align. A line end can have a typed length, `"x,y~length"`: the pick
 /// then gives only the direction. An entity is `"id"`, or `"id@x,y"` with the picked position.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchToolRecipe {
@@ -39,6 +42,18 @@ pub struct SketchToolRecipe {
 pub(super) struct ToolPoint {
     pub at: [f64; 2],
     pub owned: Option<SketchEntityId>,
+    pub freedom: Freedom,
+}
+
+/// How a line tool may move a position to align the line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Freedom {
+    /// The user typed the position or selected a point.
+    Exact,
+    /// The user typed the length, and the mouse gives the direction.
+    AtLength,
+    /// The mouse gives the position.
+    Free,
 }
 
 /// A selected entity, and where the user selected it.
@@ -175,7 +190,22 @@ impl SketchToolRecipe {
             let length = evaluate(sheet, length, Dimension::Length, &subject)?;
             let start = before.unwrap_or([0.0, 0.0]);
             let at = self.at_length(start, picked.at, length)?;
-            return Ok(ToolPoint { at, owned: None });
+            let freedom = match picked.freedom {
+                Freedom::Free => Freedom::AtLength,
+                other => other,
+            };
+            return Ok(ToolPoint {
+                at,
+                owned: None,
+                freedom,
+            });
+        }
+        if let Some(position) = raw.strip_prefix(MOUSE_POSITION) {
+            return Ok(ToolPoint {
+                at: self.position(position, sheet)?,
+                owned: None,
+                freedom: Freedom::Free,
+            });
         }
         if let Some(id) = raw.strip_prefix('#') {
             let id = self.entity_id(id)?;
@@ -186,6 +216,7 @@ impl SketchToolRecipe {
             return Ok(ToolPoint {
                 at,
                 owned: Some(id),
+                freedom: Freedom::Exact,
             });
         }
         let at = match raw.strip_prefix('@') {
@@ -196,7 +227,11 @@ impl SketchToolRecipe {
             }
             None => self.position(raw, sheet)?,
         };
-        Ok(ToolPoint { at, owned: None })
+        Ok(ToolPoint {
+            at,
+            owned: None,
+            freedom: Freedom::Exact,
+        })
     }
 
     /// The point at `length` from `start` in the direction of `toward`.

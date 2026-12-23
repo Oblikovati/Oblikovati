@@ -38,6 +38,7 @@ mod shell_and_assembly_coverage;
 mod sketch3d_and_shapes_coverage;
 mod sketch_bench;
 mod sketch_entity_contract_host;
+mod sketch_line_inference;
 mod sketch_mouse_picks;
 mod sketch_mouse_preview;
 mod sketch_overlay_host;

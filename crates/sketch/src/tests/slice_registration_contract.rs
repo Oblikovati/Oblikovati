@@ -278,6 +278,7 @@ fn sketch_text_rich_view_closed_slot_and_all_45_tool_codecs_roundtrip() {
         sketch: &mut scratch,
         parameters: &sheet,
         ids: &mut ids,
+        inference: None,
     };
     assert!(
         wrong_tool

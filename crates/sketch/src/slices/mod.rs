@@ -6,6 +6,7 @@ mod constraint_meta;
 mod constraint_session;
 mod constraint_slice;
 mod dimension_operands;
+mod line_inference;
 mod relation_edit;
 mod relation_operands;
 mod sketch3d_meta;

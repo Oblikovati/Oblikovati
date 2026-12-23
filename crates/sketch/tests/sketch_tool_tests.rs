@@ -46,7 +46,7 @@ impl Default for Bench {
 impl Bench {
     fn run(&mut self, kind: K, values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, String> {
         SketchToolSlice::new(kind)
-            .edit_sketch(values, &mut self.sketch, &self.sheet, &mut self.ids)
+            .edit_sketch(values, &mut self.sketch, &self.sheet, &mut self.ids, None)
             .map_err(|cause| cause.to_string())
     }
 

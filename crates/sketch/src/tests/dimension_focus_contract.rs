@@ -93,7 +93,7 @@ fn a_line_takes_points_until_enter_and_undo_removes_the_last_one() {
     }
     line.on_command_token(&CommandToken::Keyword("Undo".into()));
     assert!(matches!(line.on_enter(), ToolStepOutcome::Committed { .. }));
-    let points = PanelValue::Selection(vec!["0 cm,0 cm".into(), "1 cm,0 cm".into()]);
+    let points = PanelValue::Selection(vec!["*0 cm,0 cm".into(), "*1 cm,0 cm".into()]);
     assert_eq!(line.commit_values()["points"], points);
 }
 

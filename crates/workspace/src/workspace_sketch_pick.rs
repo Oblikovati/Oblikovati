@@ -5,7 +5,11 @@
 //! The viewport gives a position on the sketch plane. A position near an entity selects that entity,
 //! and each other position is a free point.
 
-use crate::{types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::edited_sketch};
+use crate::{
+    types::WorkspaceError,
+    workspace::Workspace,
+    workspace_sketch_commit::{edited_sketch, tool_session},
+};
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
@@ -97,7 +101,10 @@ impl<F: DocumentFiles> Workspace<F> {
         plane: SketchRenderPlane,
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
         let sketch = self.edited_geometry()?;
-        let part = self.state.require_part(self.state.active_document_id()?);
+        let document = self.state.active_document_id()?;
+        let sketch_id = edited_sketch(&self.state, document).ok()?;
+        let session = tool_session(&self.state, document).ok()?;
+        let part = self.state.require_part(document);
         let parameters = part.ok()?.document().parameters();
         let tool = self.state.repl.active_tool();
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
@@ -109,6 +116,7 @@ impl<F: DocumentFiles> Workspace<F> {
             &self.selected_sketch_entities(),
             (sketch, plane),
             parameters,
+            (&session, sketch_id.0),
         ))
     }
 

@@ -3,8 +3,9 @@
 //! What the next click of a 2D sketch command does, before the user clicks (#4308).
 
 use super::{
-    SketchToolKind, SketchToolSlice,
-    tool_eval::{SketchEvalContext, draws_shape, edit_sketch},
+    SketchToolKind, SketchToolSlice, SketchWireSession,
+    line_inference::LineInference,
+    tool_eval::{SketchEvalContext, draws_lines, draws_shape, edit_sketch},
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
@@ -41,6 +42,7 @@ impl SketchKernelService {
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
     /// let strokes = SketchKernelService::preview_click(
     ///     None, None, &[], (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
+    ///     (&Default::default(), 1),
     /// );
     /// assert!(strokes.sample(0.1, &Default::default()).unwrap().items.is_empty());
     /// ```
@@ -50,11 +52,15 @@ impl SketchKernelService {
         selected: &[u64],
         (sketch, plane): (&Sketch2D, SketchRenderPlane),
         parameters: &ParameterSheet,
+        (session, sketch_id): (&SketchWireSession, u64),
     ) -> Arc<dyn SketchOverlaySampler> {
         let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
         let result = tool.zip(pick).and_then(|((kind, values), pick)| {
             let recipe = recipe_after(kind, values, pick);
-            shape_of(&recipe, sketch, parameters).ok().flatten()
+            let inference = LineInference::of(session, sketch_id).ok()?;
+            shape_of(&recipe, sketch, parameters, inference)
+                .ok()
+                .flatten()
         });
         let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
         if let Some(ToolPick::Entity { id, .. }) = pick {
@@ -94,14 +100,19 @@ fn shape_of(
     recipe: &SketchToolRecipe,
     sketch: &Sketch2D,
     parameters: &ParameterSheet,
+    inference: Option<LineInference>,
 ) -> Result<Option<Shape>, DomainError> {
-    let points = recipe.resolve_points(sketch, parameters)?;
+    let mut points = recipe.resolve_points(sketch, parameters)?;
     let complete = SketchInteractiveTool::missing_in(recipe).is_none();
     if !complete {
         return guide_line(recipe, &points);
     }
     if uses_contract(recipe.kind) {
         return Ok(None);
+    }
+    if let Some(inference) = inference.filter(|_| draws_lines(recipe)) {
+        let aligned = inference.align(sketch, points, parameters.units());
+        points = aligned.map_err(|cause| cause.into_domain_error())?.points;
     }
     if draws_shape(recipe) {
         let mut shape = placement(recipe, points, parameters)?;
@@ -146,6 +157,7 @@ fn changed_copy(
         sketch: &mut copy,
         parameters,
         ids: &mut ids,
+        inference: None,
     };
     let changed = edit_sketch(recipe, &mut context)?;
     Ok((copy, changed))

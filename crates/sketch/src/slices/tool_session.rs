@@ -7,7 +7,7 @@ use super::{
     tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
-    tool_recipe::{SketchToolRecipe, TYPED_LENGTH},
+    tool_recipe::{MOUSE_POSITION, SketchToolRecipe, TYPED_LENGTH},
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -242,7 +242,7 @@ impl InteractiveTool for SketchInteractiveTool {
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         match pick {
             // The viewport gives sketch coordinates in centimetres.
-            ToolPick::Point2D([x, y]) => self.add_point(format!("{x} cm,{y} cm")),
+            ToolPick::Point2D([x, y]) => self.add_point(format!("{MOUSE_POSITION}{x} cm,{y} cm")),
             ToolPick::Point3D(point) => self.reject(format_args!(
                 "expected a point on the sketch plane, got 3D point {point:?}"
             )),

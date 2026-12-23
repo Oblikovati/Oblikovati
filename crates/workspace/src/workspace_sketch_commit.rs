@@ -13,6 +13,7 @@ use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{
     DocumentSketchId, SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
+    SketchWireSession,
 };
 use std::collections::BTreeMap;
 
@@ -65,6 +66,17 @@ pub(crate) fn edited_sketch(
     })
 }
 
+/// The session of the document with the sketch settings that the document keeps.
+pub(crate) fn tool_session(
+    state: &WorkspaceState,
+    document: DocumentId,
+) -> Result<SketchWireSession, WorkspaceError> {
+    let sessions = &state.session_scalars.sketch_wire_sessions;
+    let mut session = sessions.get(&document).cloned().unwrap_or_default();
+    session.set_settings(state.require_part(document)?.document().sketch_settings());
+    Ok(session)
+}
+
 fn sketch_error(cause: oblikovati_sketch::SketchError) -> DomainError {
     crate::workspace_tool_commit::domain_err("edited sketch", cause.to_string())
 }
@@ -89,11 +101,13 @@ fn commit_tool(
         dispatch(state, method, &body)?;
         return Ok(label);
     }
+    let session = tool_session(state, document)?;
     state.edit_part(document, label.clone(), |part| {
         part.edit_sketches_and_parameters(|sketches, parameters, ids, _| {
             let placed = sketches.get(sketch).map_err(sketch_error)?;
             let mut geometry = placed.geometry().clone();
-            tool.edit_sketch(values, &mut geometry, parameters, ids)?;
+            let session = Some((&session, sketch.0));
+            tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
             sketches
                 .replace_geometry(sketch, geometry)
                 .map_err(sketch_error)
