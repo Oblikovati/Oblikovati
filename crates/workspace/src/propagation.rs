@@ -370,7 +370,10 @@ impl WorkspaceDependencies {
         Ok((Vec::new(), 0))
     }
 
-    fn build_component_registry(&self, consumer: DocumentId) -> ComponentSnapshotRegistry {
+    pub(crate) fn build_component_registry(
+        &self,
+        consumer: DocumentId,
+    ) -> ComponentSnapshotRegistry {
         let mut registry = ComponentSnapshotRegistry::new();
         for edge in self.edges.iter().filter(|e| e.consumer == consumer) {
             self.insert_component_snapshot(&mut registry, edge);

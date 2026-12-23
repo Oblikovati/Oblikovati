@@ -83,7 +83,8 @@ fn write_model_fields(model: &mut YamlMapping, doc: &AssemblyDocument) -> Result
     write_asset_overrides(model, doc.occurrence_asset_overrides())?;
     write_optional_vec(model, "patterns", doc.patterns())?;
     write_optional_vec(model, "relationships", doc.relationships())?;
-    write_optional_vec(model, "joints", doc.joints())
+    write_optional_vec(model, "joints", doc.joints())?;
+    crate::wire_state_codec::write(model, doc.wire_state())
 }
 
 fn require_assembly_type(pkg: &RawDocumentPackage) -> Result<(), DomainError> {
@@ -110,6 +111,7 @@ struct DecodedModel {
     patterns: Vec<crate::assembly_pattern::AssemblyPatternRecipe>,
     relationships: Vec<crate::assembly::AssemblyRelationshipRecipe>,
     joints: Vec<crate::assembly_joint::AssemblyJointRecipe>,
+    wire_state: crate::document_ops::AssemblyWireState,
     occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
 }
 
@@ -139,6 +141,7 @@ fn decode_model_sections(model: &YamlMapping) -> Result<DecodedModel, DomainErro
         patterns: read_optional_vec(model, "patterns")?,
         relationships: read_optional_vec(model, "relationships")?,
         joints: read_optional_vec(model, "joints")?,
+        wire_state: read_wire_state(model)?,
         occurrence_assets: read_asset_overrides(model)?,
     })
 }
@@ -156,6 +159,7 @@ fn build_restored_fields(
         patterns: m.patterns,
         relationships: m.relationships,
         joints: m.joints,
+        wire_state: m.wire_state,
         parameters: s.parameters,
         sketches: s.sketches,
         next_sketch_id: s.next_sketch_id,
@@ -315,6 +319,15 @@ fn read_ground_first(model: &YamlMapping) -> Result<bool, DomainError> {
     };
     flag.as_bool()
         .ok_or_else(|| codec_err("groundFirst", "boolean"))
+}
+
+/// The option for the first component has its own key, which the Go application also reads.
+fn read_wire_state(
+    model: &YamlMapping,
+) -> Result<crate::document_ops::AssemblyWireState, DomainError> {
+    let mut state = crate::wire_state_codec::read(model)?;
+    state.options.place_and_ground_first_component_at_origin = read_ground_first(model)?;
+    Ok(state)
 }
 
 fn read_asset_overrides(

@@ -206,7 +206,7 @@ impl NamedSolid {
         inputs: &[f64],
     ) -> Result<FaceDifferentialOutput, String> {
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+        let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
         let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
         let reversed = face_shape.orientation() == Orientation::Reversed;
         let u_min = clamp_domain(surf.first_u_parameter().map_err(|c| c.to_string())?);

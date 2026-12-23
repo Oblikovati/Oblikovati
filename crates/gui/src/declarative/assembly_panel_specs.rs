@@ -222,7 +222,7 @@ fn mirror_sections() -> Vec<PanelSection> {
                 1,
                 Some(1),
             ),
-            toggle("reuse_standard", "Reuse Standard Content", true),
+            toggle("opposite_hand", "Make Opposite-Hand Parts", false),
         ],
     )]
 }

@@ -123,19 +123,20 @@ fn handle_options_set(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
 fn handle_copy(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: CopyComponentsArgs = decode_json(METHOD_ASSEMBLY_COPY, json)?;
     let sources = resolve_source_ids(doc, args.sources.as_deref(), METHOD_ASSEMBLY_COPY)?;
-    let mut created = Vec::with_capacity(sources.len());
-    for src_id in sources {
-        let cells = doc
-            .find_occurrence(src_id)?
-            .placement()
-            .map_err(|e| wire_err("copy", e))?
-            .cells;
-        let new_id = doc.clone_occurrence_with_transform(src_id, cells.to_vec())?;
-        created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
-    }
+    let copies = super::wire_copy::copy_components(doc, &sources, "", false)?;
+    let created = created_rows(doc, &copies)?;
     encode_json(&NewOccurrencesResult {
         created: Some(created),
     })
+}
+
+pub(super) fn created_rows(
+    doc: &AssemblyDocument,
+    ids: &[u64],
+) -> Result<Vec<OccurrenceInfo>, DomainError> {
+    ids.iter()
+        .map(|id| to_occurrence_info(doc.find_occurrence(*id)?))
+        .collect()
 }
 
 fn handle_mirror(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {

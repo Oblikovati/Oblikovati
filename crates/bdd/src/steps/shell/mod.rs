@@ -4,9 +4,10 @@
 pub(crate) mod live_shell;
 pub(super) mod shared;
 
-pub(crate) use live_shell::{active_document_type, write_scenario_final_capture};
+pub(crate) use live_shell::write_scenario_final_capture;
 pub use live_shell::{
-    capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
+    active_document_type, capture_and_verify_vulkan_frame, open_document_wire,
+    open_pinned_in_live_window,
 };
 
 mod documents_file_group;

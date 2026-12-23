@@ -6,7 +6,7 @@
 use crate::{
     document::PartDocument,
     feature::{
-        FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
+        FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
         work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
@@ -84,6 +84,15 @@ impl EvaluatedPart {
         copy
     }
 
+    pub(super) fn with_evaluation(
+        &self,
+        evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    ) -> Self {
+        let mut copy = self.clone();
+        copy.evaluation = evaluation;
+        copy
+    }
+
     pub const fn generation(&self) -> u64 {
         self.generation
     }
@@ -154,28 +163,6 @@ impl EvaluatedPart {
             .datum_evaluation()
             .point(feature)
             .map_err(|e| eval_err("work_point", e))
-    }
-
-    /// Format the live evaluation health string for `feature` (empty when healthy or suppressed).
-    pub(crate) fn feature_health_summary(&self, feature: FeatureId) -> String {
-        let Some(rec) = self.health().iter().find(|r| r.feature == feature) else {
-            return String::new();
-        };
-        match &rec.status {
-            FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => String::new(),
-            FeatureEvaluationStatus::Failed(err) => err.to_string(),
-            FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
-            FeatureEvaluationStatus::Blocked { drivers } => format!("blocked by {drivers:?}"),
-        }
-    }
-
-    /// Why a datum has no geometry: the cause of its failure, or else `missing`.
-    pub(crate) fn datum_reason(&self, feature: FeatureId, missing: &DomainError) -> String {
-        let cause = self.feature_health_summary(feature);
-        match cause.is_empty() {
-            true => missing.to_string(),
-            false => cause,
-        }
     }
 
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.

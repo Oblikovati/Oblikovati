@@ -178,3 +178,7 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   batch PR; do not treat a skipped check as a pass.
 - Keep unfinished work and its history. Delete only merged branches and stale
   worktrees after checking commits, local changes, and active processes.
+
+## Priority Rules
+
+- When Performance bottlenecks or degradation are detected they must be addressed as part of the current job to eliminate those as fast as possible, since slow computing compounds in slower tests and general slow development process.

@@ -3,6 +3,7 @@
 //! user preferences, typed `DomainEvent` bus, cross-document evaluation propagation,
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
+mod body_rows;
 mod derived_sources;
 mod dispatch;
 mod drawing_views;
@@ -27,6 +28,7 @@ mod workspace_assembly_resolve;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_component_pick;
+mod workspace_components;
 mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
@@ -34,6 +36,7 @@ mod workspace_face_mesh;
 mod workspace_io;
 mod workspace_parameters;
 mod workspace_pick;
+mod workspace_relationships;
 mod workspace_sample;
 mod workspace_shell_options;
 mod workspace_sketch3d_commit;

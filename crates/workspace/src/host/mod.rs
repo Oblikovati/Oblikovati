@@ -5,6 +5,7 @@
 mod assembly_drawing;
 #[cfg(test)]
 mod assembly_drawing_tests;
+mod assembly_features;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
@@ -20,6 +21,8 @@ mod lighting_presets;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
+mod occurrence_tree;
+mod opposite_hand;
 mod params_assets;
 mod part_body;
 mod pdf_import;
@@ -193,7 +196,7 @@ fn dispatch_documents<F: DocumentFiles>(
         .or_else(|| documents_lifecycle::try_dispatch(ws, guids, version, method, request))
         .or_else(|| clients_and_exchange::try_dispatch(&mut ws.state, method, request))
         .or_else(|| shell_documents::try_dispatch(ws, guids, version, method, request))
-        .or_else(|| assembly_drawing::try_dispatch_workspace(ws, method, request))
+        .or_else(|| assembly_drawing::try_dispatch_workspace(ws, guids, version, method, request))
         .or_else(|| commands_camera::try_dispatch_workspace(ws, method, request))
 }
 

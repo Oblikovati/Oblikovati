@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for flexible sub-occurrences, substitute, mirror-into-part,
+//! Wire handlers for flexible sub-occurrences, substitute,
 //! shrinkwrap, and associative derive links (#4302).
 
 use crate::{
     document::AssemblyDocument,
     document_ops::StoredWireDerive,
     slices::{
-        wire::{decode_json, encode_json, encode_occurrence_result, to_occurrence_info, wire_err},
-        wire_occurrences::{
-            matrix_cells_or_identity, mul_mat4, normalize_vec3, reflection_mat4, resolve_source_ids,
-        },
+        wire::{decode_json, encode_json, encode_occurrence_result, wire_err},
+        wire_occurrences::{matrix_cells_or_identity, resolve_source_ids},
     },
 };
 use oblikovati_api::{
@@ -46,7 +44,7 @@ pub(super) fn try_dispatch_query_with_sources(
         .then(|| handle_derive_status(doc, active_doc_id, sources, json))
 }
 
-/// Dispatch mutating flexible-child, substitute, mirror-into-part, shrinkwrap, and derive commands.
+/// Dispatch mutating flexible-child, substitute, shrinkwrap, and derive commands.
 pub(super) fn try_dispatch_command_with_sources(
     doc: &mut AssemblyDocument,
     active_doc_id: Option<u64>,
@@ -57,7 +55,6 @@ pub(super) fn try_dispatch_command_with_sources(
     Some(match method {
         METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD => handle_set_flexible_child(doc, json),
         METHOD_ASSEMBLY_SUBSTITUTE => handle_substitute(doc, json),
-        METHOD_ASSEMBLY_MIRROR_INTO_PART => handle_mirror_into_part(doc, json),
         METHOD_ASSEMBLY_SHRINKWRAP_CREATE => {
             handle_shrinkwrap_create(doc, active_doc_id, sources, json)
         }
@@ -110,40 +107,6 @@ fn handle_substitute(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
     let id = doc.place_occurrence(name.to_owned(), format!("doc:{}", args.document), cells)?;
     doc.edit_occurrence_by_id(id, |row| row.substitute = true)?;
     encode_occurrence_result(doc, id)
-}
-
-fn handle_mirror_into_part(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: MirrorIntoPartArgs = decode_json(METHOD_ASSEMBLY_MIRROR_INTO_PART, json)?;
-    let sources = resolve_source_ids(
-        doc,
-        args.sources.as_deref(),
-        METHOD_ASSEMBLY_MIRROR_INTO_PART,
-    )?;
-    let normal = normalize_vec3(args.normal, "mirrorIntoPart normal")?;
-    let reflect = reflection_mat4(args.origin, normal);
-    let created = mirror_source_occurrences(doc, &sources, &reflect)?;
-    encode_json(&NewOccurrencesResult {
-        created: Some(created),
-    })
-}
-
-fn mirror_source_occurrences(
-    doc: &mut AssemblyDocument,
-    sources: &[u64],
-    reflect: &[f64; 16],
-) -> Result<Vec<OccurrenceInfo>, DomainError> {
-    let mut created = Vec::with_capacity(sources.len());
-    for &src_id in sources {
-        let base = doc
-            .find_occurrence(src_id)?
-            .placement()
-            .map_err(|e| wire_err(METHOD_ASSEMBLY_MIRROR_INTO_PART, e))?
-            .cells;
-        let mirrored = mul_mat4(reflect, &base);
-        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec())?;
-        created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
-    }
-    Ok(created)
 }
 
 fn handle_shrinkwrap_create(

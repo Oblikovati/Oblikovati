@@ -25,6 +25,7 @@ oblikovati-foundation = { path = "../foundation" }
 oblikovati-parameters = { path = "../parameters" }
 oblikovati-part = { path = "../part" }
 oblikovati-sketch = { path = "../sketch" }
+oblikovati-solve = { path = "../solve" }
 oblikovati-storage = { path = "../storage" }
 martensite-tkmath.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }

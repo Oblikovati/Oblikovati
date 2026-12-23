@@ -126,3 +126,6 @@ pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = SINGULARITY_TOL * SINGULARITY_TOL
 
 /// Smallest common volume that is an interference and not a contact.
 pub(crate) const MIN_OVERLAP_VOLUME_CM3: f64 = 1.0e-12; // tol:volume — cube of the 1e-4 cm sew length
+
+/// Largest error of the axes of a placement that is a rotation, with or without a mirror image.
+pub(crate) const PLACEMENT_AXES_TOL: f64 = 1.0e-9; // tol:placement-axes — noise of matrix products
