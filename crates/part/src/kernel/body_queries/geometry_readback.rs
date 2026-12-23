@@ -107,10 +107,10 @@ impl NamedSolid {
         as_nurbs: bool,
     ) -> Result<BodyFaceGeometryOutput, String> {
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+        let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
         let surface = extract_face_surface(&face, as_nurbs)?;
-        let face_edges = collect_unique_shapes(face_shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-        let loops = extract_face_loops(face_shape, &face, &face_edges)?;
+        let face_edges = collect_unique_shapes(&face_shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
+        let loops = extract_face_loops(&face_shape, &face, &face_edges)?;
         let trimmed = is_face_trimmed(&face, &loops);
         Ok(BodyFaceGeometryOutput {
             surface,

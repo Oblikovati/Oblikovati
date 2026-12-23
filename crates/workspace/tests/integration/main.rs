@@ -10,6 +10,7 @@ mod assembly_move_panel;
 mod assembly_replace_commit;
 mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
+mod body_facets_and_keys;
 mod coil_4359_4360;
 mod combine_and_thin_feature;
 mod component_picks;
