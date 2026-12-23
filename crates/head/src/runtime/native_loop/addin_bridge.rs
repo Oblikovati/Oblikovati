@@ -5,13 +5,18 @@
 //! `--automation-listen`, and its state stays in the one live workspace.
 
 mod calls;
+mod controls;
 mod startup;
 #[cfg(test)]
 mod tests;
 
 pub(super) use calls::{WindowSurface, with_settled_capture};
 
-use self::{calls::SurfaceCaller, startup::StartupQueue};
+use self::{
+    calls::{AddInCatalog, PickParts, SurfaceCaller},
+    controls::{AddInControl, ClientControls, ControlAnswer},
+    startup::StartupQueue,
+};
 use crate::addin_discovery::{NativeAddInDirectoryReader, addin_directory, discover_addins};
 use crate::runtime::DesktopRuntime;
 use oblikovati_addin_host::NativeAddInRuntime;
@@ -20,7 +25,9 @@ use oblikovati_api::{
     client::Caller,
     contract::AddInRegistry,
     wire::{BeginPickArgs, ViewportPickedEvent},
-    wire::{METHOD_ADD_INS_GET, METHOD_ADD_INS_LIST, METHOD_INTERACTION_BEGIN_PICK},
+    wire::{
+        METHOD_ADD_INS_GET, METHOD_ADD_INS_LIST, METHOD_INTERACTION_BEGIN_PICK, METHOD_SCRIPT_RUN,
+    },
 };
 use oblikovati_viewport::ViewportWake;
 use oblikovati_workspace::{DispatchWakeup, DocumentFiles};
@@ -47,6 +54,7 @@ pub(in crate::runtime) struct NativeAddInBridge<W: DispatchWakeup + 'static> {
     pick: Option<String>,
     /// Events that wait for the add-in thread: the add-in ID and the JSON payload.
     events: VecDeque<(String, Vec<u8>)>,
+    controls: ClientControls,
 }
 
 impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
@@ -71,6 +79,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             startup: StartupQueue::new(libraries),
             pick: None,
             events: VecDeque::new(),
+            controls: ClientControls::default(),
         })
     }
 
@@ -86,12 +95,12 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         desktop: &mut DesktopRuntime<F>,
         surface: &mut dyn WindowSurface<F>,
     ) -> Result<Vec<ViewportPickedEvent>, String> {
-        let caller = SurfaceCaller::new(desktop, surface, self.pick.take());
+        let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
         let outcome = self.runtime.poll(CALLS_PER_FRAME, &caller);
-        let (pick, own, others) = caller.into_parts();
-        self.pick = pick;
-        own.iter().for_each(|event| self.queue_event(event));
-        if let Some(completed) = outcome.map_err(|cause| cause.to_string())? {
+        let parts = caller.into_parts();
+        let others = self.keep_own_events(parts);
+        let completed = outcome.map_err(|cause| cause.to_string())?;
+        if let Some(completed) = completed.and_then(|done| self.controls.complete(done)) {
             self.startup.complete(&mut self.runtime, completed)?;
         }
         self.start_next_control()?;
@@ -125,7 +134,48 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
         matches!(method, METHOD_ADD_INS_LIST | METHOD_ADD_INS_GET)
-            .then(|| self.runtime.catalog_caller(NoModel).call(method, request))
+            .then(|| self.catalog().call(method, request))
+    }
+
+    /// Queue an add-in control of a client that is not an add-in. The result is the number of the
+    /// answer, or `None` when `method` does not control an add-in.
+    pub(in crate::runtime) fn queue_control(
+        &mut self,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<u64, Error>> {
+        let control = AddInControl::decode(method, request)?;
+        Some(control.map(|control| self.controls.queue(control)))
+    }
+
+    /// The answers of the controls that are complete.
+    pub(in crate::runtime) fn take_control_answers(&mut self) -> Vec<ControlAnswer> {
+        self.controls.take_answers()
+    }
+
+    fn catalog(&self) -> AddInCatalog {
+        self.runtime.catalog_caller(NoModel)
+    }
+
+    /// Run the program of a client that is not an add-in, with captures that show each change.
+    /// The result has the pick events that belong to other clients.
+    pub(in crate::runtime) fn run_client_program<F: DocumentFiles>(
+        &mut self,
+        desktop: &mut DesktopRuntime<F>,
+        surface: &mut dyn WindowSurface<F>,
+        request: &[u8],
+    ) -> (Result<Vec<u8>, Error>, Vec<ViewportPickedEvent>) {
+        let caller = SurfaceCaller::new(desktop, surface, self.pick.take(), self.catalog());
+        let reply = caller.call(METHOD_SCRIPT_RUN, request);
+        let parts = caller.into_parts();
+        (reply, self.keep_own_events(parts))
+    }
+
+    /// Queue the events of the add-ins and return the events of the other clients.
+    fn keep_own_events(&mut self, (pick, own, others): PickParts) -> Vec<ViewportPickedEvent> {
+        self.pick = pick;
+        own.iter().for_each(|event| self.queue_event(event));
+        others
     }
 
     /// Stop all add-ins while the desktop still answers their last calls.
@@ -134,7 +184,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         desktop: &mut DesktopRuntime<F>,
         surface: &mut dyn WindowSurface<F>,
     ) -> Result<(), String> {
-        let caller = SurfaceCaller::new(desktop, surface, None);
+        let caller = SurfaceCaller::new(desktop, surface, None, self.catalog());
         if self.runtime.control_pending()
             && let Err(cause) = self.runtime.wait(&caller)
         {
@@ -162,6 +212,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             return self.startup.load_next(&mut self.runtime);
         }
         let Some((id, payload)) = self.events.pop_front() else {
+            // An event is older than a control that waits, thus the events are first.
+            self.controls.start_next(&mut self.runtime);
             return Ok(());
         };
         // SAFETY: startup admitted this active library, and one worker keeps the event order.
@@ -206,7 +258,8 @@ fn started_pick(method: &str, request: &[u8]) -> Option<String> {
 }
 
 /// The catalog answers before the model, so this caller only guards against a wrong method.
-struct NoModel;
+#[derive(Default)]
+pub(super) struct NoModel;
 
 impl Caller for NoModel {
     fn call(&self, method: &str, _: &[u8]) -> Result<Vec<u8>, Error> {

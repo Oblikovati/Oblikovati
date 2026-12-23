@@ -6,6 +6,9 @@ use oblikovati_addin_host::test_workflow_compiler as compiler;
 mod addin_startup;
 mod arguments;
 #[cfg(target_os = "linux")]
+mod automation;
+#[cfg(target_os = "linux")]
 mod native;
+mod script_run;
 #[cfg(windows)]
 mod windows_subsystem;

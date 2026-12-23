@@ -118,3 +118,17 @@ fn local_words_write_only_to_the_command_window() {
     assert!(output("HISTORY").contains("PARAMETERS"));
     assert_eq!(output("CLEAR"), "");
 }
+
+#[test]
+fn the_update_word_opens_the_dialog_and_an_assembly_sketch_is_refused() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("assembly");
+    assert_eq!(rt.submit_repl_line("UPD").error, "");
+    assert!(rt.shell().software_update().is_open());
+    assert!(active_tool(&rt).is_none());
+    let refused = rt.submit_repl_line("ASMSKETCH").error;
+    assert_eq!(
+        refused,
+        "Assembly.CreateSketch is not available in this version"
+    );
+}

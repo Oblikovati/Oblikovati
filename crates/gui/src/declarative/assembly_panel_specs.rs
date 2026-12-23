@@ -122,16 +122,26 @@ fn constraint_sections() -> Vec<PanelSection> {
 
 /// Constraint panel sections whose `type` choice is `constraint_type`.
 pub(super) fn constraint_sections_for_type(constraint_type: &str) -> Vec<PanelSection> {
+    let geometry = constraint_geometry(constraint_type);
     vec![section(
         "constraint",
         "Constraint",
         vec![
             choice("type", "Type", CONSTRAINT_TYPE_OPTIONS, constraint_type),
-            selector("first_ref", "Selection 1", SelectorKind::Face, 1, Some(1)),
-            selector("second_ref", "Selection 2", SelectorKind::Face, 1, Some(1)),
+            selector("first_ref", "Selection 1", geometry, 1, Some(1)),
+            selector("second_ref", "Selection 2", geometry, 1, Some(1)),
             constraint_offset_control(constraint_type),
         ],
     )]
+}
+
+/// What a constraint connects: an insert goes from edge to edge, and each other type uses faces.
+pub(super) fn constraint_geometry(constraint_type: &str) -> SelectorKind {
+    if constraint_type == "Insert" {
+        SelectorKind::Edge
+    } else {
+        SelectorKind::Face
+    }
 }
 
 /// Default `(label, dimension, expression)` for the Constraint panel `offset` control.
@@ -185,7 +195,8 @@ fn pattern_sections() -> Vec<PanelSection> {
         "pattern",
         "Pattern",
         vec![
-            selector("components", "Components", SelectorKind::Body, 1, None),
+            // The API takes one seed for a pattern.
+            selector("components", "Component", SelectorKind::Body, 1, Some(1)),
             choice(
                 "mode",
                 "Mode",

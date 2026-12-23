@@ -81,6 +81,9 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_SKETCHES_LIST,
 ];
 
+/// The methods that place an open document, which only the workspace can look up.
+pub(super) const PLACEMENT_METHODS: &[&str] = &[METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE];
+
 pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
     ws: &mut Workspace<F>,
     method: &str,

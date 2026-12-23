@@ -2,15 +2,11 @@
 //! Assembly Bounded Context: encapsulated `AssemblyDocument` aggregate root, immutable
 //! `EvaluatedPart` / `EvaluatedAssembly` evaluation, Express cached-mesh validation,
 //! backward-compatible `.opd` `AssemblyCodec`, and `FeatureSlice` command registry.
-// Modules that only the deleted legacy UI used stay until the parity check of #4308 decides them.
-#![allow(dead_code, unused_imports)]
 
 mod assembly;
 mod assembly_constraint;
-mod assembly_copy;
 mod assembly_in_place;
 mod assembly_joint;
-mod assembly_mirror;
 mod assembly_pattern;
 #[cfg(test)]
 mod bc_tests;
@@ -21,6 +17,9 @@ mod document;
 mod document_ops;
 mod eval;
 mod express;
+mod occurrence_frame;
+#[cfg(test)]
+mod placement_tests;
 mod slices;
 #[cfg(test)]
 mod slices_tests;

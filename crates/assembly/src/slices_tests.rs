@@ -230,10 +230,10 @@ fn command_slice_place_by_definition_tool_commits_after_value_and_pick() {
 
 fn seed_wire_occurrences() -> AssemblyDocument {
     let mut wdoc = AssemblyDocument::new(DocumentId::new(63).unwrap(), "WireUnit");
-    let p = serde_json::json!({"document": 1, "name": "W:1", "transform": identity_transform()});
     let d = serde_json::json!({"source": 1, "name": "W:2", "transform": shift_x(1.0)});
     let b = serde_json::json!({"source": 1, "placements": [{"name": "W:3", "transform": shift_x(2.0)}]});
-    dispatch_ok(&mut wdoc, METHOD_ASSEMBLY_PLACE, &p.to_string());
+    wdoc.place_occurrence("W:1", "doc:1", identity_transform())
+        .unwrap();
     dispatch_ok(&mut wdoc, METHOD_ASSEMBLY_OCCURRENCES, "{}");
     dispatch_ok(
         &mut wdoc,
@@ -256,13 +256,18 @@ fn command_slice_wire_dispatch_handles_occurrence_edits_and_errors() {
         (METHOD_ASSEMBLY_SUPPRESS, r#"{"id":2,"suppressed":true}"#),
         (METHOD_ASSEMBLY_GROUND, r#"{"id":2,"grounded":true}"#),
         (METHOD_ASSEMBLY_TRANSFORM, xf.as_str()),
-        (METHOD_ASSEMBLY_REPLACE, r#"{"id":2,"document":9}"#),
         (METHOD_ASSEMBLY_REMOVE, r#"{"id":2}"#),
     ] {
         dispatch_ok(&mut wdoc, m, j);
     }
     assert!(AssemblyCommandSlice::dispatch_wire(&mut wdoc, "assembly.unknown", "{}").is_err());
-    assert!(AssemblyCommandSlice::dispatch_wire(&mut wdoc, METHOD_ASSEMBLY_PLACE, "bad").is_err());
+    for method in [METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE] {
+        let request = r#"{"id":1,"document":9}"#;
+        let refused = AssemblyCommandSlice::dispatch_wire(&mut wdoc, method, request);
+        assert!(refused.unwrap_err().to_string().contains(method));
+    }
+    let bad = AssemblyCommandSlice::dispatch_wire(&mut wdoc, METHOD_ASSEMBLY_REMOVE, "bad");
+    assert!(bad.is_err());
 }
 
 #[test]

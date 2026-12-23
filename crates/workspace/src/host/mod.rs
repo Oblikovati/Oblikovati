@@ -232,6 +232,7 @@ fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     );
     insert_all(methods, sketch3d::METHODS);
     insert_all(methods, part_body::METHODS);
+    insert_all(methods, assembly_drawing::PLACEMENT_METHODS);
     insert_all(methods, &ASSEMBLY_COMMAND_METHODS);
     insert_all(methods, &ASSEMBLY_EXTRA_METHODS);
     insert_all(methods, &DRAWING_COMMAND_METHODS);

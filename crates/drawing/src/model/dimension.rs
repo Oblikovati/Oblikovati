@@ -411,8 +411,6 @@ impl DrawingDimensionDefinition {
     }
 }
 
-pub use super::dimension_tolerance::iso_hole_fit_deviations_mm;
-
 fn default_text_template() -> String {
     "<<>>".into()
 }

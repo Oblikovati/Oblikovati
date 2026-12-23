@@ -4,8 +4,9 @@
 
 use crate::{
     document::{AssemblyDocument, OccurrenceAssetOverride},
+    document_ops::is_singular,
     express::{AssemblyLoadMode, SavedAssemblyTriangle, SavedAssemblyView},
-    tolerances::{MAX_ASSEMBLY_DEPTH, TRANSFORM_DET_TOL},
+    tolerances::MAX_ASSEMBLY_DEPTH,
 };
 use martensite_tkmath::gp::Point3;
 use oblikovati_foundation::DomainError;
@@ -58,6 +59,8 @@ pub struct EvaluatedOccurrence {
     pub part: Arc<EvaluatedPart>,
     pub bodies: Vec<AssemblyBodySummary>,
     pub asset_override: Option<OccurrenceAssetOverride>,
+    /// The user hid this component, or the assembly that contains it; it keeps its mass.
+    pub hidden: bool,
 }
 
 /// Immutable generation-stamped assembly evaluation snapshot.
@@ -105,7 +108,7 @@ impl EvaluatedAssembly {
             return Ok(express_triangles_f64(&self.express_triangles));
         }
         let mut out = Vec::new();
-        for occ in &self.occurrences {
+        for occ in self.occurrences.iter().filter(|occ| !occ.hidden) {
             append_transformed_triangles(occ, options, &mut out)?;
         }
         Ok(out)
@@ -260,7 +263,11 @@ fn push_snapshot_occurrences(
             out.push(build_leaf_occurrence(ids, names, row, world, part, asset)?);
         }
         ComponentSnapshot::SubAssembly(sub) => {
+            let first = out.len();
             append_sub_assembly(sub, &ids, &names, &world, asset, out);
+            out[first..]
+                .iter_mut()
+                .for_each(|occ| occ.hidden |= row.hidden);
         }
     }
     Ok(())
@@ -288,6 +295,7 @@ fn build_leaf_occurrence(
         bodies: part.assembly_body_summaries()?,
         part: Arc::clone(part),
         asset_override,
+        hidden: row.hidden,
     })
 }
 
@@ -323,6 +331,7 @@ fn rebase_child(
         component: child.component.clone(),
         world_transform: mul_mat4(world, &child.world_transform),
         part: Arc::clone(&child.part),
+        hidden: child.hidden,
         bodies: child.bodies.clone(),
         asset_override: override_asset
             .clone()
@@ -369,7 +378,7 @@ fn append_transformed_triangles(
     Ok(())
 }
 
-fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
+pub(crate) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
     let q = Point3::new(
         m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
         m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
@@ -393,19 +402,13 @@ fn parse_transform(raw: &[f64]) -> Result<[f64; 16], DomainError> {
     }
     let m = <[f64; 16]>::try_from(raw)
         .map_err(|_| eval_err("transform", "16 finite row-major floats"))?;
-    let det = det3(&m);
-    if !det.is_finite() || det.abs() < TRANSFORM_DET_TOL {
+    if is_singular(&m) {
         return Err(eval_err(
             "transform",
             "non-singular 3x3 rotation/scale submatrix",
         ));
     }
     Ok(m)
-}
-
-fn det3(m: &[f64; 16]) -> f64 {
-    m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8])
-        + m[2] * (m[4] * m[9] - m[5] * m[8])
 }
 
 fn identity_array() -> [f64; 16] {

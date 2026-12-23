@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Behavioral unit tests for general table layout/types/CRUD, custom tables, parts lists, and revisions.
 use super::general_table::{
-    DrawingGeneralTableDefinition, TableColumnUnitFormat, TableDataSource, TableDecimalMarker,
-    TableDirection, TableHeadingPlacement, TableJustification, TableLengthUnit, TableNumberFormat,
-    TableRowDefinition, TableSortKey, TableUnitType, TableWrapDirection,
+    DrawingGeneralTableDefinition, TableColumnUnitFormat, TableDataSource, TableDirection,
+    TableHeadingPlacement, TableJustification, TableRowDefinition, TableSortKey,
+    TableWrapDirection,
 };
+use super::general_table_types::{
+    TableDecimalMarker, TableLengthUnit, TableNumberFormat, TableUnitType,
+};
+use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingRevisionRow};
 use super::{
-    DrawingAnnotationDefinition, DrawingDocument, DrawingPartsListRow, DrawingPartsListSource,
-    DrawingRevisionRow, DrawingTableLabel,
+    parts_list::{DrawingPartsListRow, DrawingPartsListSource},
+    table::DrawingTableLabel,
 };
 
 fn assert_pt_near(actual: [f64; 2], expected: [f64; 2]) {

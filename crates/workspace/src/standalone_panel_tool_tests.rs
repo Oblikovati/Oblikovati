@@ -55,7 +55,10 @@ fn standalone_tool_on_enter_reports_offending_diagnostics_until_valid() {
         role: "body".into(),
     };
     let _ = tool.on_viewport_pick(pick);
-    assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
+    let ToolStepOutcome::Rejected { reason } = tool.on_enter() else {
+        panic!("no analysis is drawn, thus no commit is correct");
+    };
+    assert!(reason.contains("not available in this version"), "{reason}");
 }
 
 #[test]

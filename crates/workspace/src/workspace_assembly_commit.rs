@@ -10,11 +10,10 @@ use crate::{
 use oblikovati_api::{
     types::Matrix,
     wire::{
-        GroundOccurrenceArgs, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES,
-        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_SUPPRESS,
-        METHOD_ASSEMBLY_TRANSFORM, OccurrenceResult, PlaceByDefinitionArgs, RemoveOccurrenceArgs,
-        SetAssemblyOptionsArgs, SuppressOccurrenceArgs, TransformOccurrenceArgs,
+        GroundOccurrenceArgs, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
+        METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM,
+        OccurrenceResult, PlaceByDefinitionArgs, RemoveOccurrenceArgs, SuppressOccurrenceArgs,
+        TransformOccurrenceArgs,
     },
 };
 use oblikovati_assembly::AssemblyCommandSlice;
@@ -47,6 +46,9 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
+/// Row 0, column 3 of a row-major 4 by 4 matrix.
+const X_TRANSLATION_CELL: usize = 3;
+
 struct PlaceOp<'a> {
     label: &'a str,
     method: &'a str,
@@ -62,6 +64,7 @@ pub(super) fn commit_assembly_tool<F: DocumentFiles>(
     match command_id {
         "Assembly.Place" => commit_place(ws, doc_id, values),
         "Assembly.Replace" => commit_replace(ws, doc_id, values),
+        "Assembly.LoadFull" => commit_load_full(ws, doc_id, values),
         _ => commit_state_only_assembly_tool(&mut ws.state, doc_id, command_id, values),
     }
 }
@@ -78,8 +81,6 @@ fn commit_state_only_assembly_tool(
         "Assembly.Remove" => commit_remove(state, doc_id, values),
         "Assembly.Ground" => commit_ground(state, doc_id, values),
         "Assembly.Transform" => commit_transform(state, doc_id, values),
-        "Assembly.LoadFull" => commit_load_full(state, doc_id, values),
-        "Assembly.CreateSketch" => commit_create_sketch(state, doc_id),
         other => Err(WorkspaceError::Invalid(format!(
             "commit_assembly_tool: unsupported assembly command {other:?}, expected Assembly.*"
         ))),
@@ -233,8 +234,9 @@ fn commit_transform(
 ) -> Result<String, WorkspaceError> {
     let id = parse_id_field(values, &["occurrence"], "Assembly.Transform")?;
     let offset = scalar_cm_field(values, "offset")?;
-    let mut transform = identity_matrix();
-    transform.cells[3] = offset;
+    // The offset moves the component from its position and keeps its rotation.
+    let mut transform = occurrence_transform(state, doc_id, id)?;
+    transform.cells[X_TRANSLATION_CELL] += offset;
     let args = TransformOccurrenceArgs { id, transform };
     let _ = dispatch_assembly_edit(
         state,
@@ -243,42 +245,42 @@ fn commit_transform(
         METHOD_ASSEMBLY_TRANSFORM,
         &args,
     )?;
-    Ok(format!("Transformed occurrence {id}"))
+    Ok(format!("Moved occurrence {id} by {offset} cm along X"))
 }
 
-fn commit_load_full(
-    state: &mut WorkspaceState,
+fn occurrence_transform(
+    state: &WorkspaceState,
+    doc_id: DocumentId,
+    id: u64,
+) -> Result<Matrix, WorkspaceError> {
+    let document = state.require_document(doc_id)?;
+    let session = document.as_assembly().ok_or_else(|| {
+        WorkspaceError::Invalid(format!(
+            "Assembly.Transform: document {doc_id}: expected an assembly"
+        ))
+    })?;
+    let raw = AssemblyCommandSlice::encode_occurrence_result(session.document(), id)?;
+    let found: OccurrenceResult =
+        serde_json::from_str(&raw).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    Ok(found.occurrence.transform)
+}
+
+/// Load each component of the assembly. The panel cannot go back, because Express reads the saved
+/// triangles only when it opens a file.
+fn commit_load_full<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     doc_id: DocumentId,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let load_full = bool_field(values, "load_full", true);
-    let current = state.edit_assembly(doc_id, "Load Full Mode", |doc| {
-        let raw = AssemblyCommandSlice::dispatch_query(doc, METHOD_ASSEMBLY_OPTIONS_GET, "{}")?;
-        let mut opts: oblikovati_api::wire::AssemblyOptionsResult = serde_json::from_str(&raw)
-            .map_err(|e| crate::workspace_tool_commit::domain_err("options", e.to_string()))?;
-        opts.options.default_level_of_detail = if load_full {
-            "Master".into()
-        } else {
-            "Express".into()
-        };
-        let payload = serde_json::to_string(&SetAssemblyOptionsArgs {
-            options: opts.options,
-        })
-        .map_err(|e| crate::workspace_tool_commit::domain_err("options", e.to_string()))?;
-        AssemblyCommandSlice::dispatch_wire(doc, METHOD_ASSEMBLY_OPTIONS_SET, &payload)
-    })?;
-    let _ = current;
-    Ok("Updated assembly loading mode".into())
-}
-
-fn commit_create_sketch(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-) -> Result<String, WorkspaceError> {
-    let _ = state.edit_assembly(doc_id, "Start Assembly Sketch", |doc| {
-        AssemblyCommandSlice::dispatch_query(doc, METHOD_ASSEMBLY_OCCURRENCES, "{}")
-    })?;
-    Ok("Started assembly sketch".into())
+    if !bool_field(values, "load_full", true) {
+        return Err(WorkspaceError::Invalid(
+            "Assembly.LoadFull: Load Full Geometry is off, expected on; open the file with Express to load less"
+                .into(),
+        ));
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    ws.with_session_guids(|ws, guids| ws.load_full_document(doc_id, version, guids))?;
+    Ok("Loaded each component of the assembly".into())
 }
 
 fn dispatch_assembly_edit<T: serde::Serialize>(
@@ -316,6 +318,7 @@ fn parse_id_field(
         .trim()
         .trim_start_matches("doc:")
         .trim_start_matches("occ:")
+        .trim_start_matches("occurrence/")
         .trim_start_matches("value:");
     let parsed = trimmed.parse::<u64>().ok().filter(|&v| v > 0);
     parsed.ok_or_else(|| {

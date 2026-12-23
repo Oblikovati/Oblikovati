@@ -6,6 +6,8 @@ use oblikovati_api::{
 };
 use oblikovati_workspace::{decode_wire_arguments, encode_wire_reply};
 /// A completed catalog snapshot over an injected model caller; it contains no native exports.
+/// The default has no add-in.
+#[derive(Default)]
 pub struct NativeCatalogCaller<C> {
     catalog: Vec<AddInInfo>,
     model: C,

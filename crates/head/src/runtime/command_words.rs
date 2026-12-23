@@ -9,6 +9,8 @@ use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::CommandVocabulary;
 use oblikovati_workspace::DocumentFiles;
 
+/// The tool of the workspace only refuses these commands, because the work is in this window.
+const WINDOW_COMMANDS: [&str; 1] = ["Help.CheckForUpdates"];
 const LOCAL_WORDS: [&str; 3] = ["HELP", "CLEAR", "HISTORY"];
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -42,7 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let window = self.workspace.repl_mut().window_mut();
         window.append_echo(if line.is_empty() { &word } else { line });
         window.scrollback_mut().record_command(&word);
-        let done = self.start_command_with(command, arguments.trim());
+        let done = self.start_command_with(&command, arguments.trim());
         let error = done.err().unwrap_or_default();
         self.report_command_word(&error);
         Some(self.command_word_reply(shown, error))
@@ -74,14 +76,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The command of `word` when no tool of the workspace is for the same environment.
-    fn command_without_tool(&self, word: &str) -> Option<&'static str> {
-        let command = CommandVocabulary::default_vocabulary().resolve(word)?;
+    fn command_without_tool(&self, word: &str) -> Option<String> {
         let tool = self.workspace.repl().catalog().resolve_id_or_alias(word);
+        if tool.is_some_and(|tool| WINDOW_COMMANDS.contains(&tool.id.as_str())) {
+            return tool.map(|tool| tool.id.clone());
+        }
+        let command = CommandVocabulary::default_vocabulary().resolve(word)?;
         let has_tool = tool.is_some_and(|tool| {
             environment_of(&tool.id) == environment_of(command.action_id)
                 && self.workspace.repl().has_tool(&tool.id)
         });
-        (!has_tool).then_some(command.action_id)
+        (!has_tool).then(|| command.action_id.to_owned())
     }
 
     fn start_command_with(&mut self, command: &str, arguments: &str) -> Result<(), String> {

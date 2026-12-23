@@ -59,7 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return true;
         }
-        self.try_route_part_viewport_click(position)
+        self.try_route_panel_click(position)
     }
 
     fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {

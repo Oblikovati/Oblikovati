@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Persisted drawing general table definition, sorting, column reordering, and document CRUD.
 pub use super::general_table_types::{
-    TableAutoWrapMode, TableColumnUnitFormat, TableDecimalMarker, TableDirection,
-    TableHeadingPlacement, TableJustification, TableLengthUnit, TableNumberFormat, TableUnitType,
-    TableWrapDirection,
+    TableAutoWrapMode, TableColumnUnitFormat, TableDirection, TableHeadingPlacement,
+    TableJustification, TableWrapDirection,
 };
 use super::{
     DrawingAnnotationDefinition, DrawingDocument, DrawingError, validation::require_label,

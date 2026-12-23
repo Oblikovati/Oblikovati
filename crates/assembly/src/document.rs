@@ -9,7 +9,7 @@ use crate::{
     assembly_pattern::AssemblyPatternRecipe,
     document_ops::{
         default_guid, doc_err, ensure_base_guid, ensure_occurrence_ids, init_base,
-        next_sketch_after, normalize_transform,
+        next_sketch_after,
     },
     express::SavedAssemblyView,
 };
@@ -405,7 +405,7 @@ impl AssemblyDocument {
         &mut self,
         recipe: AssemblyOccurrenceRecipe,
     ) -> Result<(), DomainError> {
-        recipe.validate().map_err(|e| doc_err("occurrence", e))?;
+        crate::document_ops::require_placement(&recipe)?;
         self.occurrences.push(recipe);
         self.touch();
         Ok(())

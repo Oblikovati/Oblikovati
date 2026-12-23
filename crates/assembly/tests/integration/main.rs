@@ -11,11 +11,10 @@ use oblikovati_api::{
     types::Matrix,
     wire::{
         BatchPlacement, GroundOccurrenceArgs, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES,
-        METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
-        METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE,
-        METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM, OccurrenceResult, OccurrencesResult,
-        PlaceByDefinitionArgs, PlaceByDefinitionBatchArgs, PlaceByDefinitionBatchResult,
-        PlaceOccurrenceArgs, RemoveOccurrenceArgs, ReplaceOccurrenceArgs, SuppressOccurrenceArgs,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
+        METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM,
+        OccurrenceResult, OccurrencesResult, PlaceByDefinitionArgs, PlaceByDefinitionBatchArgs,
+        PlaceByDefinitionBatchResult, RemoveOccurrenceArgs, SuppressOccurrenceArgs,
         TransformOccurrenceArgs,
     },
 };
@@ -347,13 +346,8 @@ fn dispatch_typed<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(
 }
 
 fn place_first_bolt(doc: &mut AssemblyDocument) -> u64 {
-    let args = PlaceOccurrenceArgs {
-        document: 101,
-        name: "Bolt:1".into(),
-        transform: identity_matrix(),
-    };
-    let placed: OccurrenceResult = dispatch_typed(doc, METHOD_ASSEMBLY_PLACE, &args);
-    placed.occurrence.id
+    doc.place_occurrence("Bolt:1", "doc:101", identity_transform())
+        .unwrap()
 }
 
 fn seed_three_bolt_occurrences() -> (AssemblyDocument, u64) {
@@ -408,7 +402,7 @@ fn verify_slice_surfaces(kind: AssemblyCommandKind, ids: &mut BTreeSet<String>) 
 
 #[test]
 fn assembly_command_slices_expose_all_surfaces_and_commit() {
-    assert_eq!(ASSEMBLY_COMMAND_METHODS.len(), 8);
+    assert_eq!(ASSEMBLY_COMMAND_METHODS.len(), 6);
     let mut ids = BTreeSet::new();
     for kind in AssemblyCommandKind::ALL {
         verify_slice_surfaces(*kind, &mut ids);
@@ -447,11 +441,7 @@ fn assembly_wire_method_transform_updates_occurrence_translation() {
 #[test]
 fn assembly_wire_methods_replace_remove_and_list_occurrences() {
     let (mut doc, id2) = seed_three_bolt_occurrences();
-    let rep_args = ReplaceOccurrenceArgs {
-        id: id2,
-        document: 202,
-    };
-    let _: OccurrenceResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_REPLACE, &rep_args);
+    doc.replace_occurrence(id2, "doc:202").unwrap();
     let rem_args = RemoveOccurrenceArgs { id: id2 };
     let remaining: OccurrencesResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_REMOVE, &rem_args);
     assert_eq!(remaining.occurrences.unwrap().len(), 2);

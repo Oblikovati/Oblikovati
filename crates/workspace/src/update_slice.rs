@@ -11,9 +11,8 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    CommandSlice, CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue,
-    PropertyPanelSpec, ShortcutChord, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome,
-    TriggerMode, WireEndpoint,
+    CommandSlice, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ShortcutChord,
+    Surface, ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode, WireEndpoint,
 };
 
 /// Canonical command ID for checking and managing software updates.
@@ -59,22 +58,17 @@ impl CommandSlice for CheckForUpdatesSlice {
         Surface::Provided(CommandBarGrammar {
             primary_word: "CHECKFORUPDATES".into(),
             aliases: vec!["UPDATE".into(), "UPD".into()],
-            syntax: "CHECKFORUPDATES [Check | Stable | Nightly | Done]".into(),
-            prompt_options: vec![
-                "Check".into(),
-                "Stable".into(),
-                "Nightly".into(),
-                "Done".into(),
-            ],
+            syntax: "CHECKFORUPDATES".into(),
+            prompt_options: Vec::new(),
         })
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        Surface::Provided(update_panel_spec("stable"))
+        Surface::Provided(update_panel_spec())
     }
 
     fn start_tool(&self, _mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(CheckForUpdatesTool::default()))
+        Surface::Provided(Box::new(CheckForUpdatesTool))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
@@ -88,34 +82,14 @@ impl CommandSlice for CheckForUpdatesSlice {
     }
 }
 
-fn update_panel_spec(channel: &str) -> PropertyPanelSpec {
-    let mut spec = PropertyPanelSpec::new(HELP_CHECK_FOR_UPDATES_ID, "Software Update");
-    spec.sections.push(PanelSection {
-        id: "channel".into(),
-        title: "Release Channel".into(),
-        collapsed: false,
-        controls: vec![PanelControlSpec::EnumChoice {
-            id: "channel".into(),
-            label: "Channel".into(),
-            options: vec!["stable".into(), "nightly".into()],
-            selected: channel.into(),
-            radio: false,
-        }],
-    });
-    spec
+/// The desktop window shows its own dialog; this panel has no fields of its own.
+fn update_panel_spec() -> PropertyPanelSpec {
+    PropertyPanelSpec::new(HELP_CHECK_FOR_UPDATES_ID, "Software Update")
 }
 
-struct CheckForUpdatesTool {
-    channel: String,
-}
-
-impl Default for CheckForUpdatesTool {
-    fn default() -> Self {
-        Self {
-            channel: "stable".into(),
-        }
-    }
-}
+/// The desktop window owns the updater and opens its dialog before this tool can start. A host
+/// without a window gets a refusal, because a report of a check would be false (#4308).
+struct CheckForUpdatesTool;
 
 impl InteractiveTool for CheckForUpdatesTool {
     fn command_id(&self) -> &str {
@@ -123,68 +97,31 @@ impl InteractiveTool for CheckForUpdatesTool {
     }
 
     fn prompt(&self) -> &str {
-        "Software Update [Check/Stable/Nightly/Done]:"
+        "Software Update needs the desktop window; press Escape"
     }
 
     fn options(&self) -> &[&str] {
-        &["Check", "Stable", "Nightly", "Done"]
+        &[]
     }
 
     fn panel_spec(&self) -> PropertyPanelSpec {
-        update_panel_spec(&self.channel)
+        update_panel_spec()
     }
 
     fn on_viewport_pick(&mut self, _pick: ToolPick) -> ToolStepOutcome {
-        ToolStepOutcome::Rejected {
-            reason: "Software Update does not accept viewport picks".into(),
-        }
+        no_updater()
     }
 
-    fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        if field_id == "channel"
-            && let PanelValue::Choice(choice) = value
-        {
-            self.channel = if choice.eq_ignore_ascii_case("nightly") {
-                "nightly"
-            } else {
-                "stable"
-            }
-            .into();
-            return ToolStepOutcome::Continue {
-                prompt: self.prompt().into(),
-                message: Some(format!("Update channel set to {}", self.channel)),
-            };
-        }
-        ToolStepOutcome::Rejected {
-            reason: format!("unsupported field {field_id:?}"),
-        }
+    fn on_panel_edit(&mut self, _field_id: &str, _value: PanelValue) -> ToolStepOutcome {
+        no_updater()
     }
 
-    fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
-        let CommandToken::Keyword(word) = token else {
-            return invalid_update_token();
-        };
-        if word.eq_ignore_ascii_case("Done") {
-            return self.on_enter();
-        }
-        if word.eq_ignore_ascii_case("Nightly") {
-            return self.switch_channel("nightly");
-        }
-        if word.eq_ignore_ascii_case("Stable") {
-            return self.switch_channel("stable");
-        }
-        if word.eq_ignore_ascii_case("Check") {
-            return ToolStepOutcome::Committed {
-                message: format!("Checked {} channel for updates", self.channel),
-            };
-        }
-        invalid_update_token()
+    fn on_command_token(&mut self, _token: &CommandToken) -> ToolStepOutcome {
+        no_updater()
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        ToolStepOutcome::Committed {
-            message: format!("Software Update channel: {}", self.channel),
-        }
+        no_updater()
     }
 
     fn on_escape(&mut self) -> ToolStepOutcome {
@@ -194,18 +131,10 @@ impl InteractiveTool for CheckForUpdatesTool {
     }
 }
 
-impl CheckForUpdatesTool {
-    fn switch_channel(&mut self, next: &str) -> ToolStepOutcome {
-        self.channel = next.into();
-        ToolStepOutcome::Continue {
-            prompt: self.prompt().into(),
-            message: Some(format!("Switched update channel to {next}")),
-        }
-    }
-}
-
-fn invalid_update_token() -> ToolStepOutcome {
+fn no_updater() -> ToolStepOutcome {
     ToolStepOutcome::Rejected {
-        reason: "expected Check, Stable, Nightly, or Done".into(),
+        reason: format!(
+            "{HELP_CHECK_FOR_UPDATES_ID}: this host has no updater; expected the desktop window"
+        ),
     }
 }

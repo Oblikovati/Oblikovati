@@ -41,6 +41,7 @@ mod part_panels;
 mod prompt_modals;
 mod prompt_preferences;
 pub mod scene_upload;
+mod script_run;
 mod section_view_modals;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
@@ -102,6 +103,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     frame: RuntimeFrameState,
     producer_digest: express_producer::SharedProducerDigest,
+    script_engine: script_run::ScriptEngine,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -150,6 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch3d_panels: Default::default(),
             frame: RuntimeFrameState::from_env(),
             producer_digest,
+            script_engine: script_run::own_engine(),
         }
     }
 
@@ -206,7 +209,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drop(self.drawing_canvas.cancel());
         }
         if self.assembly_viewport.active_panel().is_some() {
-            drop(self.assembly_viewport.cancel());
+            self.assembly_viewport.cancel();
         }
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
@@ -396,6 +399,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method == oblikovati_api::wire::METHOD_SCRIPT_RUN {
+            return self.dispatch_script_run(request, capture);
+        }
         self.frame.wire_calls += 1;
         let before = self.status_message.clone();
         self.workspace.set_status_text(&before);

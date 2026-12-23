@@ -297,11 +297,17 @@ impl<F: DocumentFiles> Workspace<F> {
         path: &Path,
         version: &str,
     ) -> Result<DocumentId, WorkspaceError> {
-        let mut guids = std::mem::replace(
-            &mut self.state.guid_source,
-            Box::new(oblikovati_foundation::SystemGuidSource),
-        );
-        let result = self.open_document(path, version, guids.as_mut());
+        self.with_session_guids(|ws, guids| ws.open_document(path, version, guids))
+    }
+
+    /// Lend the GUID source of the session to a call that also changes the workspace.
+    pub(crate) fn with_session_guids<R>(
+        &mut self,
+        call: impl FnOnce(&mut Self, &mut dyn GuidSource) -> R,
+    ) -> R {
+        let system = Box::new(oblikovati_foundation::SystemGuidSource);
+        let mut guids = std::mem::replace(&mut self.state.guid_source, system);
+        let result = call(self, guids.as_mut());
         self.state.guid_source = guids;
         result
     }
