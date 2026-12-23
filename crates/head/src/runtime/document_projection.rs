@@ -4,6 +4,7 @@
 
 mod asset_choices;
 mod browser_rows;
+mod drawing_sheets;
 
 use super::DesktopRuntime;
 use oblikovati_api::{
@@ -18,6 +19,7 @@ use oblikovati_api::{
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
+use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser};
 use oblikovati_workspace::DocumentFiles;
 use serde::de::DeserializeOwned;
@@ -32,6 +34,7 @@ pub(super) struct DocumentProjection {
     properties: Vec<PropertyInfo>,
     sketch_settings: Option<SketchSettings>,
     history: Option<TransactionHistory>,
+    drawing: Option<GuiDrawingDocument>,
 }
 
 /// The projection is read again when one of these values changes.
@@ -44,6 +47,10 @@ struct ProjectionKey {
 }
 
 impl DocumentProjection {
+    pub(super) fn drawing(&self) -> Option<&GuiDrawingDocument> {
+        self.drawing.as_ref()
+    }
+
     pub(super) fn browser_features(&self) -> &[oblikovati_gui::GuiBrowserFeature] {
         let browser = self.browser.as_ref();
         browser.map_or(&[], |browser| &browser.features)
@@ -99,6 +106,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             properties: properties.and_then(|r| r.properties).unwrap_or_default(),
             sketch_settings: sketch_settings.map(|reply| reply.settings),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
+            drawing: self.read_drawing(issues),
         }
     }
 
@@ -190,6 +198,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.document_generation = projection.key.as_ref().map(|key| key.generation);
         commands.extrude_available = self.is_active_part();
         commands.sketch_pattern_available = self.is_active_part();
+        if let Some((id, drawing)) = commands.document.zip(projection.drawing.clone()) {
+            commands.drawing_documents.insert(id, drawing);
+        }
         if let Some(history) = &projection.history {
             apply_history(commands, history);
         }

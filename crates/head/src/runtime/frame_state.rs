@@ -59,6 +59,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) pick_filter: super::pick_filter::PickFilter,
     /// The title bar shows Restore in place of Maximize.
     pub(super) window_maximized: bool,
+    pub(super) recent: super::recent_documents::RecentFiles,
+    pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
+    /// What the Open dialog asked about a closed file.
+    pub(super) inspected_file: Option<oblikovati_gui::GuiInspectedFile>,
     pub(super) background_refusal: Option<String>,
     pub(super) parameter_rows_key: Option<(DocumentId, u64, u64)>,
     /// Number of wire calls; each call can change the document.

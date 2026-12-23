@@ -170,7 +170,6 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
-    DrawingLayout(GuiDrawingLayoutAction),
     CaptureWindowPreview,
     CaptureIsometricPreview {
         document: u64,

@@ -10,7 +10,7 @@ use crate::{
     GuiInputEvent,
 };
 use oblikovati_api::{
-    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
+    types::{DOCUMENT_PART, DocumentType},
     wire::DocumentInfo,
 };
 use oblikovati_command_core::PropertyPanelSpec;
@@ -275,9 +275,6 @@ fn populate_active_document_commands(
     } else {
         GuiAuthoringContext::OtherDocument
     };
-    if doc_type == DOCUMENT_DRAWING {
-        commands.drawing_documents.entry(doc_id).or_default();
-    }
 }
 
 pub(super) fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

@@ -4,12 +4,10 @@ pub use super::asset_kind::GuiPartAssetKind;
 pub use super::browser_choice::GuiBrowserChoice;
 #[path = "drawing_sheets.rs"]
 pub mod drawing_sheets;
-pub use self::drawing_sheets::{GuiDrawingSheetAction, GuiDrawingSheetEditRequest};
+pub use self::drawing_sheets::GuiDrawingSheetAction;
 #[cfg(test)]
 use super::GuiShellAction;
-pub use super::feature_requests::{
-    GuiDrawingLayoutAction, GuiExtrudeProfilePick, GuiLayoutComponent,
-};
+pub use super::feature_requests::GuiExtrudeProfilePick;
 pub use super::line_style::{GuiSketchEntityFormatState, GuiSketchLineStyle};
 pub use super::misc::GuiSelectionMode;
 pub use super::presentation::{

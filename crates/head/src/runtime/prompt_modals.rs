@@ -97,7 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiDimensionAction::Apply {
                 expression, driven, ..
             } => self.apply_gui_dimension_value(expression, *driven),
-            _ => {}
+            other => self.status_message = super::shell_actions::unavailable(other),
         }
     }
 

@@ -31,8 +31,7 @@ fn template_previews_render_builtin_and_project_sheets_for_every_title_block() {
         recipe.title_block = "ISO".into();
         recipe.title_block_at = corner;
         recipe.views.push(
-            GuiDrawingBaseViewDefinition::new("VIEW1", Default::default(), 1.0, [180.0, 140.0])
-                .expect("base view"),
+            GuiDrawingBaseViewDefinition::new("VIEW1", 1.0, [180.0, 140.0]).expect("base view"),
         );
         recipe
             .annotations
@@ -50,7 +49,7 @@ fn template_previews_render_builtin_and_project_sheets_for_every_title_block() {
             material: None,
             sheet_preview: Some(Arc::new(preview)),
         };
-        let mut selection = Some(DrawingLayout::Assembly);
+        let mut selection = true;
         let ui = ctx.frame();
         ui.window("Template Previews").build(|| {
             show(ui, &TemplateChoice::Project(project), &mut selection);

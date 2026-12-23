@@ -352,13 +352,7 @@ mod tests {
         drawing
             .add_base_view_definition(
                 1,
-                DrawingBaseViewDefinition::new(
-                    "Front",
-                    oblikovati_api::types::BASE_VIEW_FRONT,
-                    1.,
-                    [20., 30.],
-                )
-                .unwrap(),
+                DrawingBaseViewDefinition::new("Front", 1., [20., 30.]).unwrap(),
             )
             .unwrap();
         let branches = drawing_tree(Some(&drawing));

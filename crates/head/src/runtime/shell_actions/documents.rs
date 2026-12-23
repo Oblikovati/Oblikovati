@@ -11,9 +11,11 @@ use oblikovati_api::{
     },
 };
 use oblikovati_gui::{
-    GuiCommandBarAction, GuiDocumentTemplate, GuiShellAction, GuiTemplateKind, GuiTemplateUnits,
+    GuiCommandBarAction, GuiDocumentTemplate, GuiInspectedFile, GuiPreviewImage, GuiShellAction,
+    GuiTemplateKind, GuiTemplateUnits,
 };
 use oblikovati_workspace::DocumentFiles;
+use std::{path::Path, sync::Arc};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn run_file_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
@@ -36,9 +38,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(())
             }
             GuiShellAction::CommandBar(action) => self.run_command_bar(action),
+            GuiShellAction::DrawingSheet(action) => self.run_sheet_action(action),
+            GuiShellAction::Recent(action) => self.change_recent_files(action),
+            GuiShellAction::InspectFile(path) => {
+                self.inspect_file(path);
+                Ok(())
+            }
+            GuiShellAction::OpenTeamWebInBrowser(address) => self.frame.opener.open(address),
+            GuiShellAction::OpenDocumentFolder(id) => self.open_document_folder(*id),
             other if is_gui_only(other) => Ok(()),
             other => Err(unavailable(other)),
         }
+    }
+
+    /// The Open dialog shows the picture; the other facts of a file need an open document.
+    fn inspect_file(&mut self, path: &str) {
+        let picture = self.workspace.closed_file_picture(Path::new(path));
+        let picture = picture.map(|(extent, rgb)| GuiPreviewImage {
+            extent,
+            rgb: Arc::new(rgb),
+        });
+        self.frame.inspected_file = Some(GuiInspectedFile {
+            path: path.to_owned(),
+            picture,
+            ..GuiInspectedFile::default()
+        });
+    }
+
+    fn open_document_folder(&self, id: u64) -> Result<(), String> {
+        let documents = self.workspace.documents();
+        let document = documents.iter().find(|(known, _)| known.raw() == id);
+        let file = document.and_then(|(_, document)| document.path());
+        let folder = file.and_then(Path::parent);
+        let folder = folder.ok_or_else(|| {
+            format!("document {id}: expected a document that is saved in a folder")
+        })?;
+        self.frame.opener.open(&folder.to_string_lossy())
     }
 
     fn create_from_template(&mut self, template: &GuiDocumentTemplate) -> Result<(), String> {

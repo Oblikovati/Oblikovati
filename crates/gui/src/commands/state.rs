@@ -130,6 +130,8 @@ pub struct GuiCommandState {
     pub sketch_constraints_shown: bool,
     /// Surrounding part bodies are temporarily hidden for the active sketch.
     pub sketch_isolated: bool,
+    /// The host can take a picture of a document and keep it in the file.
+    pub document_pictures_available: bool,
     /// The categories that the window shows; `None` before the host reports them.
     pub object_visibility: Option<oblikovati_api::wire::ObjectVisibilityView>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,

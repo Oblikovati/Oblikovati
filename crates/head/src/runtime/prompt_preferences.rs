@@ -3,7 +3,9 @@
 
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 use oblikovati_workspace::NativeDocumentFiles;
+use serde::{Serialize, de::DeserializeOwned};
 use serde_yaml_ng::{Mapping, Value};
+use std::fmt::Debug;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -26,20 +28,7 @@ pub(super) fn persist_prompt_update(
 /// Load prompt frequencies from `<config_dir>/options.yaml`, treating a missing or empty file as
 /// defaults and rejecting session-only or malformed entries with path, value, and expected shape.
 pub(super) fn load_from_path(path: &Path) -> Result<PromptPreferences, String> {
-    let mapping = read_options_mapping(path)?;
-    let key = Value::String(PROMPTS_KEY.to_owned());
-    let Some(section) = mapping.get(&key) else {
-        return Ok(PromptPreferences::default());
-    };
-    if section.is_null() {
-        return Ok(PromptPreferences::default());
-    }
-    let loaded: PromptPreferences = serde_yaml_ng::from_value(section.clone()).map_err(|err| {
-        format!(
-            "options file '{}' prompts section {section:?}: expected a mapping of prompt names to durable frequencies ({err})",
-            path.display()
-        )
-    })?;
+    let loaded: PromptPreferences = load_section(path, PROMPTS_KEY)?.unwrap_or_default();
     loaded
         .validate_stored()
         .map_err(|err| format!("options file '{}': {err}", path.display()))?;
@@ -48,18 +37,43 @@ pub(super) fn load_from_path(path: &Path) -> Result<PromptPreferences, String> {
 
 /// Save durable prompt frequencies into `<config_dir>/options.yaml` while preserving other groups.
 pub(super) fn save_to_path(path: &Path, prefs: PromptPreferences) -> Result<(), String> {
-    let mut mapping = read_options_mapping(path)?;
-    let durable = prefs.for_persistence();
-    let section = serde_yaml_ng::to_value(durable).map_err(|err| {
+    save_section(path, PROMPTS_KEY, &prefs.for_persistence())
+}
+
+/// Read one group of the options file; `None` when the file does not have it.
+pub(super) fn load_section<T: DeserializeOwned>(
+    path: &Path,
+    key: &str,
+) -> Result<Option<T>, String> {
+    let mapping = read_options_mapping(path)?;
+    let stored = mapping.get(Value::String(key.to_owned()));
+    let Some(section) = stored.filter(|section| !section.is_null()) else {
+        return Ok(None);
+    };
+    let read = serde_yaml_ng::from_value(section.clone());
+    read.map(Some).map_err(|err| {
         format!(
-            "options file '{}' prompts {durable:?}: expected YAML-serializable prompt preferences ({err})",
+            "options file '{}' {key} section {section:?}: expected its stored shape ({err})",
             path.display()
         )
-    })?;
-    mapping.insert(Value::String(PROMPTS_KEY.to_owned()), section);
-    let encoded = serde_yaml_ng::to_string(&Value::Mapping(mapping)).map_err(|err| {
+    })
+}
+
+/// Replace one group of the options file; the other groups stay as they are.
+pub(super) fn save_section<T: Serialize + Debug>(
+    path: &Path,
+    key: &str,
+    section: &T,
+) -> Result<(), String> {
+    let mut mapping = read_options_mapping(path)?;
+    let value = serde_yaml_ng::to_value(section);
+    let encoded = value.and_then(|value| {
+        mapping.insert(Value::String(key.to_owned()), value);
+        serde_yaml_ng::to_string(&Value::Mapping(mapping))
+    });
+    let encoded = encoded.map_err(|err| {
         format!(
-            "options file '{}': expected YAML-serializable options mapping ({err})",
+            "options file '{}' {key} {section:?}: expected YAML-serializable options ({err})",
             path.display()
         )
     })?;

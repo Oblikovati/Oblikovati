@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Present the template chooser modal.
-use super::{
-    GuiCommandState, GuiDrawingLayoutAction, GuiShellAction, TemplateChooser, has_layout_sources,
-};
+use super::{GuiCommandState, GuiShellAction, TemplateChooser};
 use crate::icons::GuiRibbonIcons;
 use imgui::{Condition, Key, Ui};
 
@@ -35,7 +33,7 @@ impl TemplateChooser {
         actions: &mut Vec<GuiShellAction>,
         icons: &GuiRibbonIcons,
     ) {
-        self.open_requested_chooser(ui, state, actions);
+        self.open_requested_chooser(ui, state);
         let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
             self.clear_gallery_navigation();
             return;
@@ -45,18 +43,8 @@ impl TemplateChooser {
         self.buttons(ui, state, actions);
     }
 
-    fn open_requested_chooser(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
+    fn open_requested_chooser(&mut self, ui: &Ui, state: &GuiCommandState) {
         if std::mem::take(&mut self.requested) {
-            if has_layout_sources(state) {
-                actions.push(GuiShellAction::DrawingLayout(
-                    GuiDrawingLayoutAction::CaptureSources,
-                ));
-            }
             self.reveal_project_folder(state);
             self.restore_project_selection(state);
             ui.open_popup(TITLE);

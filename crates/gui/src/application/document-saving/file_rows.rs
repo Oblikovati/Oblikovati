@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How a file dialog's list draws one entry, by the view it is in.
 use super::{FileListView, row_label};
-use crate::application::document_saving::save_as::draw_preview_cells;
 use crate::application::file_system::FolderEntry;
 use crate::application::home_recent_documents::recent_rows::fit_recent_cell;
+use crate::declarative::preview_picture::draw_preview_cells;
 use imgui::Ui;
 use std::path::Path;
 

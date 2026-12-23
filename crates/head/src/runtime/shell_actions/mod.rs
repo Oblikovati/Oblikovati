@@ -6,6 +6,7 @@
 mod browser;
 pub(in crate::runtime) mod command_names;
 mod documents;
+mod drawing_sheets;
 mod panels;
 mod parameters;
 mod preferences;
@@ -176,7 +177,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 /// Say which action has no implementation in this version.
-fn unavailable(action: &impl std::fmt::Debug) -> String {
+pub(super) fn unavailable(action: &impl std::fmt::Debug) -> String {
     let text = format!("{action:?}");
     let end = text.find(|c: char| !c.is_alphanumeric());
     let name = &text[..end.unwrap_or(text.len())];

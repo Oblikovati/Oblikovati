@@ -158,13 +158,7 @@ fn drawing_search_finds_a_view_in_its_authored_sheet() {
     drawing
         .add_base_view_definition(
             1,
-            DrawingBaseViewDefinition::new(
-                "Front View",
-                oblikovati_api::types::BASE_VIEW_FRONT,
-                1.,
-                [20., 30.],
-            )
-            .unwrap(),
+            DrawingBaseViewDefinition::new("Front View", 1., [20., 30.]).unwrap(),
         )
         .unwrap();
     assert_eq!(

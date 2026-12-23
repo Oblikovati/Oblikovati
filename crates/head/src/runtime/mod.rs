@@ -14,6 +14,7 @@ mod assembly_panels_commit;
 mod assembly_panels_helpers;
 mod builtin_commands;
 mod command_words;
+mod desktop_open;
 pub mod display_host;
 mod document_camera;
 mod document_projection;
@@ -41,6 +42,7 @@ mod part_panels;
 mod pick_filter;
 mod prompt_modals;
 mod prompt_preferences;
+mod recent_documents;
 pub mod scene_upload;
 mod section_view_modals;
 pub(crate) mod shell_actions;
@@ -310,6 +312,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let raw_events = std::mem::take(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
+        self.note_open_files();
         let _ = self.sync_display_from_workspace()?;
         self.refresh_sketch_preview();
         Ok(gui_events)

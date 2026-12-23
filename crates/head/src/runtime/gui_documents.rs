@@ -29,6 +29,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.prompts = self.effective_frame_prompts();
         self.apply_preferences(&mut commands);
         self.apply_pick_filter(&mut commands);
+        self.apply_recent_files(&mut commands);
+        commands
+            .inspected_file
+            .clone_from(&self.frame.inspected_file);
         self.apply_selection_view(&mut commands);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;

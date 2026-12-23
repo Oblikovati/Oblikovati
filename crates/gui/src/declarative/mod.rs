@@ -23,6 +23,7 @@ pub mod part_panel_interaction;
 pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
+pub(crate) mod preview_picture;
 pub mod property_panel;
 mod shell_panel_specs;
 pub mod shell_panels;

@@ -2,8 +2,8 @@
 //! A closed file's properties: the Details pane, and the separate window its link opens.
 use super::file_choices::FileKind;
 use crate::application::document_saving::folder_browser::FolderBrowser;
-use crate::application::document_saving::save_as::draw_preview_image;
 use crate::application::file_system::{FileFacts, GuiFolders, timestamp_text};
+use crate::declarative::preview_picture::draw_preview_image;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -242,9 +242,12 @@ pub(super) fn details_rows(
         ui.text(format!("Modified: {modified}"));
         ui.text(format!("Size: {} B", facts.size));
     }
-    let field = |name: &str| inspected.map_or("", |file| file.field(name)).to_owned();
-    ui.text(format!("Author: {}", field("Author")));
-    ui.text(format!("Part Number: {}", field("Part Number")));
+    let Some(file) = inspected.filter(|file| !file.properties.is_empty()) else {
+        ui.text_wrapped("Open the file to see its author and its part number.");
+        return;
+    };
+    ui.text(format!("Author: {}", file.field("Author")));
+    ui.text(format!("Part Number: {}", file.field("Part Number")));
 }
 
 #[cfg(test)]

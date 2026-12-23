@@ -26,7 +26,8 @@ fn build_workspace_commands_sets_sketch_part_and_other_authoring_contexts() {
     assert_eq!(sk.authoring, GuiAuthoringContext::Sketch);
     assert_eq!(pt.authoring, GuiAuthoringContext::Part);
     assert_eq!(dr.authoring, GuiAuthoringContext::OtherDocument);
-    assert!(dr.drawing_documents.contains_key(&3));
+    // Only the host knows the sheets; the shell must not invent one.
+    assert!(dr.drawing_documents.is_empty());
 }
 
 #[test]

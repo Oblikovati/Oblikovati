@@ -337,9 +337,7 @@ fn preview(ui: &Ui, inspections: &FileInspections, browser: &FolderBrowser, path
             let placeholder =
                 browser.highlighted_folder().is_some() || !browser.several_selected().is_empty();
             match inspections.picture_of(path).filter(|_| !placeholder) {
-                Some(image) => {
-                    crate::application::document_saving::save_as::draw_preview_image(ui, image)
-                }
+                Some(image) => crate::declarative::preview_picture::draw_preview_image(ui, image),
                 None => ui.text_disabled(NO_PREVIEW),
             }
         });
