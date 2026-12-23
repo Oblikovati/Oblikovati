@@ -33,6 +33,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
+    pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
     /// The window that was in front at the last look, to see a change of it.

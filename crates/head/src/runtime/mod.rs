@@ -67,6 +67,7 @@ mod sketch_tool_input;
 mod surface_shading;
 #[cfg(test)]
 mod tests;
+mod theme_files;
 pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
