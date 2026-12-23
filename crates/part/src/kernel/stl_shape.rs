@@ -3,7 +3,7 @@
 //!
 //! A dense mesh makes a face for each triangle, so each step that copies or meshes the whole
 //! shape again costs seconds (#4410).
-use super::import::scale_exchange_shape;
+use super::{import::scale_exchange_shape, named_bytes::with_named_bytes};
 use crate::tolerances::CONFUSION_TOL;
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
@@ -22,48 +22,40 @@ use martensite_tkmath::{
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeShape, BRepBuilderAPIMakeShapeOnMesh,
 };
-use std::{fs::File, io::Read, path::Path};
 
 /// The free text (80 bytes) and the triangle count.
 const BINARY_HEADER: usize = 84;
 const BINARY_TRIANGLE: u64 = 50;
 
-/// Read the triangles of `path` as faces and scale them from the file unit to the model unit.
-pub(super) fn read_scaled_stl(path: &Path, scale: f64) -> Result<Shape, String> {
-    let mesh = read_stl_mesh(path)?;
+/// Read the triangles of a file as faces and scale them from the file unit to the model unit.
+/// The errors show `name`.
+pub(super) fn read_scaled_stl(name: &str, bytes: &[u8], scale: f64) -> Result<Shape, String> {
+    let mesh = read_stl_mesh(name, bytes)?;
     let shape =
-        scaled_mesh_shape(&mesh, scale).map_err(|cause| format!("STL read {path:?}: {cause}"))?;
+        scaled_mesh_shape(&mesh, scale).map_err(|cause| format!("STL read {name:?}: {cause}"))?;
     attach_facet_meshes(&shape)?;
     Ok(shape)
 }
 
 /// Read the triangles of a binary or an ASCII file in the file unit.
-/// Example: `read_stl_mesh(Path::new("part.stl"))?`.
-pub(super) fn read_stl_mesh(path: &Path) -> Result<Handle<Triangulation>, String> {
-    let name = path
-        .to_str()
-        .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
+/// Example: `read_stl_mesh("part.stl", &std::fs::read("part.stl")?)?`.
+pub(super) fn read_stl_mesh(name: &str, bytes: &[u8]) -> Result<Handle<Triangulation>, String> {
     let progress = ProgressRange::default();
-    match has_binary_length(path).map_err(|cause| format!("STL read {name:?}: {cause}"))? {
-        true => RwStl::read_binary(&CadPath::new(name), &progress),
-        false => RwStl::read_file(&AsciiString::from(name), &progress),
-    }
+    with_named_bytes(bytes, |file| match has_binary_length(bytes) {
+        true => RwStl::read_binary(&CadPath::new(file), &progress),
+        false => RwStl::read_file(&AsciiString::from(file), &progress),
+    })
     .map_err(|cause| format!("STL read {name:?}: {cause}"))
 }
 
 /// The triangle count at byte 80 gives the exact length of a binary file. The kernel looks only
 /// for a byte above 127 at the start, and a simple part has none (#4420).
-fn has_binary_length(path: &Path) -> std::io::Result<bool> {
-    let mut file = File::open(path)?;
-    let length = file.metadata()?.len();
-    let mut start = [0_u8; BINARY_HEADER];
-    if length < BINARY_HEADER as u64 {
-        return Ok(false);
-    }
-    file.read_exact(&mut start)?;
-    let [.., a, b, c, d] = start;
-    let triangles = u64::from(u32::from_le_bytes([a, b, c, d]));
-    Ok(length == BINARY_HEADER as u64 + BINARY_TRIANGLE * triangles)
+fn has_binary_length(bytes: &[u8]) -> bool {
+    let Some(([.., a, b, c, d], facets)) = bytes.split_first_chunk::<BINARY_HEADER>() else {
+        return false;
+    };
+    let triangles = u64::from(u32::from_le_bytes([*a, *b, *c, *d]));
+    facets.len() as u64 == BINARY_TRIANGLE * triangles
 }
 
 /// Scaling the nodes gives the same facets as scaling the finished shape, without a second copy

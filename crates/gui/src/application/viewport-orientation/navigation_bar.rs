@@ -54,6 +54,8 @@ impl GuiNavigationMode {
 /// What the bar asks of the view or the status area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiViewCommand {
+    /// Start this command of the bar, as a click on its button does; `None` ends the running one.
+    Navigate(Option<GuiNavigationMode>),
     /// The status area reads this prompt, or Ready when there is none.
     Prompt(Option<&'static str>),
     Pan([i32; 2]),
@@ -214,6 +216,25 @@ impl NavigationBar {
                 self.rotate_opening = true;
                 self.increment = Some(DEFAULT_INCREMENT);
                 actions.push(GuiShellAction::ViewCommand(GuiViewCommand::MarkView));
+            }
+        }
+    }
+    /// Take the commands that a key or the Command Window asks of the bar.
+    pub(super) fn take_requests(&mut self, actions: &mut Vec<GuiShellAction>) {
+        let mut asked = Vec::new();
+        actions.retain(|action| match action {
+            GuiShellAction::ViewCommand(GuiViewCommand::Navigate(mode)) => {
+                asked.push(*mode);
+                false
+            }
+            _ => true,
+        });
+        for mode in asked {
+            match mode {
+                // The key repeats while the user holds it, and a restart would drop the drag.
+                Some(mode) if self.mode == Some(mode) => {}
+                Some(mode) => self.start(mode, actions),
+                None => self.end(actions),
             }
         }
     }

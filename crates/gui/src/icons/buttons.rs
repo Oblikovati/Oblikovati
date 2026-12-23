@@ -29,16 +29,29 @@ fn transparent_command_chrome(ui: &Ui) -> TransparentCommandChrome<'_> {
 
 impl GuiRibbonIcons {
     pub(crate) fn flyout_button(&self, ui: &Ui, label: &str, glyph: IconGlyph) -> bool {
+        let size = [ui.content_region_avail()[0].max(1.), FLYOUT_ROW_HEIGHT];
+        self.cell_button(ui, label, glyph, size, true)
+    }
+
+    /// A small icon in a cell of a fixed size; example: one direction of the marking menu.
+    pub(crate) fn cell_button(
+        &self,
+        ui: &Ui,
+        label: &str,
+        glyph: IconGlyph,
+        size: [f32; 2],
+        show_caption: bool,
+    ) -> bool {
         let _chrome = transparent_command_chrome(ui);
         crate::widget_abi::icon_button(
             ui,
             label,
             crate::widget_abi::IconButtonPresentation {
                 texture: self.key(glyph, IconSize::Small),
-                size: [ui.content_region_avail()[0].max(1.), FLYOUT_ROW_HEIGHT],
+                size,
                 icon: [16.; 2],
                 large: false,
-                show_caption: true,
+                show_caption,
             },
         )
     }
@@ -84,18 +97,7 @@ impl GuiRibbonIcons {
         glyph: IconGlyph,
         size: [f32; 2],
     ) -> bool {
-        let _chrome = transparent_command_chrome(ui);
-        let pressed = crate::widget_abi::icon_button(
-            ui,
-            label,
-            crate::widget_abi::IconButtonPresentation {
-                texture: self.key(glyph, IconSize::Small),
-                size,
-                icon: [16.; 2],
-                large: false,
-                show_caption: false,
-            },
-        );
+        let pressed = self.cell_button(ui, label, glyph, size, false);
         if ui.is_item_hovered() {
             ui.tooltip_text(label);
         }

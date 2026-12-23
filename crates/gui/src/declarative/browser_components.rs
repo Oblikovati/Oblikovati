@@ -32,7 +32,7 @@ impl ComponentRows<'_> {
             .ui
             .tree_node_config(&row.name)
             .open_on_arrow(true)
-            .leaf(row.children.is_empty())
+            .leaf(row.children.is_empty() && row.relationships.is_empty())
             .selected(self.browser.selected_occurrence.as_ref() == Some(&row.path));
         let token = match self.expansion {
             Some(open) => node.opened(open, Condition::Always).push(),
@@ -46,6 +46,7 @@ impl ComponentRows<'_> {
         }
         self.menu(row, actions);
         if let Some(_children) = token {
+            relationship_rows(self.ui, &row.relationships);
             self.draw(&row.children, actions);
         }
     }
@@ -75,6 +76,14 @@ impl ComponentRows<'_> {
             document: self.state.document.unwrap_or(0),
             choice,
         }
+    }
+}
+
+/// Constraints and joints by name; example: in the Relationships folder of an assembly.
+pub(crate) fn relationship_rows(ui: &Ui, names: &[String]) {
+    for name in names {
+        ui.bullet_text(name);
+        crate::accessibility::record_tree_item(ui, name, true);
     }
 }
 

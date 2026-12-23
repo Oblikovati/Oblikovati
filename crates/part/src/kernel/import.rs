@@ -14,7 +14,7 @@ use crate::kernel::{
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
-use std::path::Path;
+use std::{borrow::Cow, path::Path};
 
 const SCALE_EPSILON: f64 = 1e-12;
 
@@ -35,10 +35,8 @@ pub struct StlInspection {
     )
 )]
 pub fn inspect_stl(path: &Path) -> Result<StlInspection, String> {
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
-    let mesh = read_stl_mesh(path)?;
+    let path_str = &*path.to_string_lossy();
+    let mesh = read_stl_mesh(path_str, &read_source(path)?)?;
     let Some(triangulation) = mesh.get() else {
         return Err(format!("STL read {path_str:?}: expected non-empty mesh"));
     };
@@ -84,14 +82,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let failure = |kind, msg| {
             crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
         };
-        let path = Path::new(&input.source_path);
-        let shape = match input.file_kind {
-            ImportedFileKind::Stl => read_scaled_stl(path, input.unit_scale),
-            ImportedFileKind::Step => {
-                read_step_shape(path).and_then(|raw| scale_exchange_shape(&raw, input.unit_scale))
-            }
-        }
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
+        let shape = imported_shape(&input)
+            .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology =
             BlendNamedTopology::from_derived(self.history, self.document, feature, shape, None)
                 .map_err(|cause| {
@@ -102,6 +94,26 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 })?;
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
+}
+
+/// The bytes that the part keeps, or those of the file for a part from before #4417.
+fn imported_shape(input: &ResolvedImportedModel) -> Result<Shape, String> {
+    let path = &input.source_path;
+    let bytes: Cow<'_, [u8]> = match &input.source_file {
+        Some(file) => file.bytes().into(),
+        None => read_source(Path::new(path))?.into(),
+    };
+    match input.file_kind {
+        ImportedFileKind::Stl => read_scaled_stl(path, &bytes, input.unit_scale),
+        ImportedFileKind::Step => {
+            scale_exchange_shape(&read_step_shape(path, &bytes)?, input.unit_scale)
+        }
+    }
+}
+
+/// All bytes of an exchange file; the error names the file.
+pub(super) fn read_source(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|cause| format!("import file {path:?}: {cause}"))
 }
 
 /// Scale a copy of `shape` between the model unit and the unit of an exchange file.

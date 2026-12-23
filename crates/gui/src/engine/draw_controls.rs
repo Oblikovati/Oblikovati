@@ -167,8 +167,10 @@ impl GuiFrameEngine {
             self.orientation.set_suspended(true);
         }
         let detached = self.document_tabs.is_detached(request.commands.document);
-        self.workspaces
-            .panel(ui, &request.commands, area, detached, &mut selected);
+        if !self.home.active {
+            self.workspaces
+                .panel(ui, &request.commands, area, detached, &mut selected);
+        }
         self.plane_selection
             .take_browser_choice(&mut self.workspace, &mut selected);
         self.plane_selection.panel(
@@ -247,9 +249,13 @@ impl GuiFrameEngine {
         if popup_open {
             self.document_tabs.previews.showing = None;
         }
+        let look = crate::declarative::operation_dialogs::viewport_menu::ViewportMenuLook {
+            icons: &self.icons.presentation,
+            marking_menu_enabled: self.workspace.marking_menu_enabled,
+        };
         self.declarative
             .operation_dialogs
-            .draw(ui, request, &mut selected);
+            .draw(ui, request, &look, &mut selected);
         if request.commands.document_pictures_available {
             self.document_tabs.previews.enqueue_picture(&mut selected);
         }

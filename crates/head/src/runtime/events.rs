@@ -3,7 +3,7 @@
 
 use super::{DesktopRuntime, input_routing};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{Keymap, PanelValue};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
 use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
@@ -28,6 +28,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if matches!(event, ViewportEvent::CloseRequested) {
             self.handle_close_requested();
             return true;
+        }
+        if matches!(event, ViewportEvent::Focus(false)) {
+            self.end_held_view_command();
         }
         self.try_route_key_event(event)
             || self.try_route_navigation_event(event)
@@ -60,7 +63,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         if self.try_route_pick_click(position)
-            || self.try_route_drawing_viewport_click(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
         {
             return true;
@@ -174,8 +176,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         operation_id: &str,
         chord: Option<oblikovati_command_core::ShortcutChord>,
     ) {
-        if let Err(err) = self.workspace.router_mut().rebind(operation_id, chord) {
-            self.status_message = err.to_string();
+        let action = Keymap::action_of(operation_id);
+        let chord = chord.map_or_else(String::new, |chord| chord.to_string());
+        let changed = self
+            .workspace
+            .change_keymap(|keymap| keymap.set_chord(action, &chord));
+        if let Err(err) = changed {
+            self.status_message = err;
         }
     }
 
@@ -212,7 +219,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.active_sketch3d_panel().is_some()
     }
 
-    pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
+    pub(super) fn submit_expanded_line(&mut self, line: &str) -> CommandLineResult {
         if self.prepare_sketch3d_repl_line(line) {
             return CommandLineResult::default();
         }
@@ -259,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.close_sketch_menu()
+        if self.close_viewport_menu()
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()

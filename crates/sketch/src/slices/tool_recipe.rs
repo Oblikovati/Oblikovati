@@ -39,6 +39,9 @@ pub struct SketchToolRecipe {
     pub closed: bool,
     #[serde(default)]
     pub circumscribed: bool,
+    /// The point tool makes a center point and not a plain point.
+    #[serde(default)]
+    pub center_point: bool,
 }
 
 /// A position in the sketch, and the sketch point that the user selected there.
@@ -94,6 +97,7 @@ impl SketchToolRecipe {
             construction: false,
             closed: false,
             circumscribed: false,
+            center_point: false,
         }
     }
 
@@ -113,6 +117,7 @@ impl SketchToolRecipe {
             ("construction", PanelValue::Toggle(on)) => self.construction = *on,
             ("closed", PanelValue::Toggle(on)) => self.closed = *on,
             ("circumscribed", PanelValue::Toggle(on)) => self.circumscribed = *on,
+            ("center_point", PanelValue::Toggle(on)) => self.center_point = *on,
             (_, PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
@@ -134,6 +139,7 @@ impl SketchToolRecipe {
             ("construction", self.construction),
             ("closed", self.closed),
             ("circumscribed", self.circumscribed),
+            ("center_point", self.center_point),
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }

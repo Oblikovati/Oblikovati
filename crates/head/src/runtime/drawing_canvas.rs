@@ -14,14 +14,11 @@ use oblikovati_gui::{
     DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingSheetAction, GuiShellAction,
 };
 use oblikovati_workspace::{DocumentFiles, DrawingViewLocation};
-use std::time::{Duration, Instant};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(500);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const DRAWING_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(501);
-const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(400);
-const DOUBLE_CLICK_RADIUS_PX: i32 = 5;
 
 /// Typed location and declarative panel target for an existing drawing view on a sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,27 +130,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .ok_or_else(|| {
                 format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
             })
-    }
-
-    pub(super) fn try_route_drawing_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.frame.popup_open || self.workspace.active_drawing_views().is_none() {
-            return false;
-        }
-        let double_click = self.record_drawing_click(position);
-        let sheet = [f64::from(position[0]), f64::from(position[1])];
-        self.handle_drawing_canvas_click(sheet, double_click)
-            .is_some()
-    }
-
-    fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {
-        let now = Instant::now();
-        let double = self.frame.last_drawing_click.is_some_and(|(prev, ts)| {
-            now.saturating_duration_since(ts) <= DOUBLE_CLICK_WINDOW
-                && (prev[0] - position[0]).abs() <= DOUBLE_CLICK_RADIUS_PX
-                && (prev[1] - position[1]).abs() <= DOUBLE_CLICK_RADIUS_PX
-        });
-        self.frame.last_drawing_click = (!double).then_some((position, now));
-        double
     }
 
     /// Route one sheet-space click or double-click through [`oblikovati_gui::DrawingCanvasInteraction`].

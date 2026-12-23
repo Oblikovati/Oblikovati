@@ -115,6 +115,13 @@ fn a_constraint_takes_the_faces_at_the_cursor_of_two_components() {
         (&json!(1), &json!(key))
     );
     assert_eq!(mate["b"]["occurrence"], json!(2));
+    let name = mate["name"].as_str().unwrap();
+    rt.refresh_document_projection();
+    let browser = rt.build_frame_commands().browser.unwrap();
+    assert_eq!(browser.assembly_relationships, [name]);
+    for component in &browser.occurrences {
+        assert_eq!(component.relationships, [name], "{}", component.name);
+    }
 }
 
 #[test]

@@ -42,6 +42,7 @@ impl Keymap {
             }),
         };
         let mut candidate = Self::new(self.actions.clone())?;
+        candidate.default_aliases = self.default_aliases;
         candidate.restore_known(&known)?;
         for (id, value) in delta
             .chords
@@ -87,11 +88,8 @@ impl Keymap {
             if self.chords.contains_key(&action.id) {
                 continue;
             }
-            let defaults = std::iter::once(&action.default).chain(&action.extra);
-            if defaults
-                .filter(|chord| !chord.is_empty())
-                .any(|chord| owned.contains(&chord::comparison(chord)))
-            {
+            let default = &action.default;
+            if !default.is_empty() && owned.contains(&chord::comparison(default)) {
                 self.chords.insert(action.id.clone(), String::new());
             }
         }
@@ -100,27 +98,22 @@ impl Keymap {
     pub(super) fn check_conflicts(&self) -> Result<(), String> {
         let mut seen: BTreeMap<(KeymapContext, String), &str> = BTreeMap::new();
         for action in &self.actions {
-            let chords = std::iter::once(self.effective(action)).chain(
-                action
-                    .extra
-                    .iter()
-                    .filter(|_| !self.chords.contains_key(&action.id))
-                    .map(String::as_str),
-            );
-            for chord in chords.filter(|chord| !chord.is_empty()) {
-                let norm = chord::comparison(chord);
-                for (existing_ctx, existing_norm) in seen.keys() {
-                    if existing_norm == &norm && contexts_overlap(*existing_ctx, action.context) {
-                        let previous = seen[&(*existing_ctx, existing_norm.clone())];
-                        if previous != action.id {
-                            return Err(format!(
-                                "key chord {chord:?}: expected no conflict with action {previous:?}"
-                            ));
-                        }
-                    }
-                }
-                seen.insert((action.context, norm), action.id.as_str());
+            let chord = self.effective(action);
+            if chord.is_empty() {
+                continue;
             }
+            let norm = chord::comparison(chord);
+            let mut others = seen.iter();
+            let conflict = others.find(|((context, other), _)| {
+                *other == norm && contexts_overlap(*context, action.context)
+            });
+            if let Some((_, previous)) = conflict {
+                return Err(format!(
+                    "key chord {chord:?} of {:?}: expected no conflict with action {previous:?}",
+                    action.id
+                ));
+            }
+            seen.insert((action.context, norm), action.id.as_str());
         }
         Ok(())
     }

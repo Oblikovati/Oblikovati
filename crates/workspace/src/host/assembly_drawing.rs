@@ -376,7 +376,7 @@ fn scaled_positive_quantity(
     Some(scaled)
 }
 
-fn resolve_drawing_source_part(
+pub(crate) fn resolve_drawing_source_part(
     ws: &mut WorkspaceState,
     drawing_id: DocumentId,
 ) -> Result<Option<Arc<EvaluatedPart>>, Error> {

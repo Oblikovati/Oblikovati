@@ -46,7 +46,14 @@ fn imported_definition(args: &ImportRequest) -> Result<ImportedModelDefinition, 
     let file_kind = imported_file_kind(&args.format)?;
     let source_name = Path::new(path).file_name().unwrap_or_default();
     let source_name = source_name.to_string_lossy().into_owned();
-    import::definition(path, source_name, file_kind, MILLIMETRES_TO_CENTIMETRES)
+    let file = Some(import::read_file(path)?);
+    import::definition(
+        path,
+        source_name,
+        file,
+        file_kind,
+        MILLIMETRES_TO_CENTIMETRES,
+    )
 }
 
 fn imported_file_kind(format: &str) -> Result<ImportedFileKind, DomainError> {

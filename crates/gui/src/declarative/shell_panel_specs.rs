@@ -25,7 +25,10 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
         ShellPanelKind::RibbonCustomization => ribbon_customization_sections(),
         ShellPanelKind::KeyboardMarkingMenu => keyboard_marking_menu_sections(),
         ShellPanelKind::ThemeColorScheme => theme_color_scheme_sections(),
-        ShellPanelKind::MaterialAppearanceBrowser => material_appearance_sections(),
+        // The host puts the assets of the active part in the panel when it opens.
+        ShellPanelKind::MaterialAppearanceBrowser => {
+            super::asset_panel::asset_panel_sections(None, &Default::default(), "")
+        }
         ShellPanelKind::ModelStateTable => model_state_table_sections(),
         ShellPanelKind::CommandSearch => command_search_sections(),
         ShellPanelKind::WindowLayoutDocking => window_layout_docking_sections(),
@@ -159,22 +162,6 @@ fn theme_color_scheme_sections() -> Vec<PanelSection> {
                 "Viewport Scheme",
                 &["Default", "Presentation", "High Contrast", "Sky"],
                 "Default",
-            ),
-        ],
-    )]
-}
-
-fn material_appearance_sections() -> Vec<PanelSection> {
-    vec![section(
-        "assets",
-        "Material & Appearance",
-        vec![
-            text("filter", "Search Filter", "", false),
-            choice(
-                "material",
-                "Material",
-                &["Steel", "Aluminum 6061", "ABS Plastic", "Titanium"],
-                "Steel",
             ),
         ],
     )]

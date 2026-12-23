@@ -19,6 +19,8 @@ struct DialogFixture {
     context: crate::test_context::TestContext,
     dialogs: OperationDialogs,
     request: GuiFrameRequest,
+    icons: crate::icons::GuiRibbonIcons,
+    marking_menu_enabled: bool,
     opens_scope: bool,
 }
 
@@ -39,6 +41,8 @@ impl DialogFixture {
                 delta_seconds: 1. / 60.,
                 framebuffer_scale: [1.; 2],
             },
+            icons: crate::icons::GuiRibbonIcons::new().unwrap(),
+            marking_menu_enabled: true,
             opens_scope: false,
         }
     }
@@ -54,7 +58,11 @@ impl DialogFixture {
         }
         self.dialogs.sync_before_docking(&self.request.commands);
         let ui = self.context.frame();
-        self.dialogs.draw(ui, &self.request, actions);
+        let look = viewport_menu::ViewportMenuLook {
+            icons: &self.icons,
+            marking_menu_enabled: self.marking_menu_enabled,
+        };
+        self.dialogs.draw(ui, &self.request, &look, actions);
         let over_control = ui.is_any_item_hovered();
         self.context.render();
         over_control
@@ -282,3 +290,6 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
     state.sketch_selection.entities = vec![entity];
     assert!(scopes(&state).contains(&(selected, Some(vec![7]))));
 }
+
+#[path = "marking_menu_tests.rs"]
+mod marking_menu_tests;

@@ -2,9 +2,9 @@
 //! What the window keeps from one frame to the next.
 
 use super::{
-    document_projection, edited_sketch, model_selection, navigation, section_view_modals,
-    shell_actions, sketch_marks, sketch_menu, sketch_overlay, sketch_preview, sketch_tool_input,
-    viewport_pick, work_overlay,
+    document_projection, edited_sketch, marking_menu, model_selection, navigation,
+    section_view_modals, shell_actions, sketch_marks, sketch_overlay, sketch_preview,
+    sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::BrowserFeatureRow;
@@ -28,11 +28,15 @@ pub(super) struct RuntimeFrameState {
     pub(super) exit_requested: bool,
     pub(super) auto_update_check: bool,
     pub(super) startup_update_checked: bool,
-    pub(super) last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    pub(super) shown_sheets: super::shown_sheets::ShownSheets,
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
+    /// The window has a renderer that can draw a picture of the model.
+    pub(super) takes_pictures: bool,
+    pub(super) picture_requests: Vec<shell_actions::pictures::ModelPicture>,
+    pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
     /// The window that was in front at the last look, to see a change of it.
@@ -59,7 +63,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) navigation: navigation::ViewNavigation,
     pub(super) sketches: sketch_overlay::SketchOverlayState,
     pub(super) marks: sketch_marks::SketchMarkState,
-    pub(super) sketch_menu: sketch_menu::SketchMenuState,
+    pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,

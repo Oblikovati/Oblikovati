@@ -73,7 +73,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ..
             } => self.click_model(*document, *pixel, mode_of(*toggle)),
             GuiShellAction::ContextClickModel { document, pixel } => {
-                self.click_model(*document, *pixel, ClickMode::Keep)
+                let done = self.click_model(*document, *pixel, ClickMode::Keep);
+                self.open_part_menu();
+                done
             }
             _ => return None,
         })

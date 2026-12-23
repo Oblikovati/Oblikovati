@@ -11,14 +11,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Change the theme library. `None` means that `action` is not a theme action.
     pub(super) fn theme_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
         Some(match action {
-            GuiShellAction::SetTheme(name) => self.set_active_theme(name),
+            GuiShellAction::SetTheme(name) => {
+                let selected = self.set_active_theme(name);
+                selected.and_then(|()| self.keep_active_theme())
+            }
+            GuiShellAction::SaveTheme { name } => self.save_theme(name),
             GuiShellAction::DuplicateTheme { base, name } => {
                 let themes = &mut self.workspace.preferences_mut().themes;
                 themes.duplicate(base, name)
             }
-            GuiShellAction::DeleteTheme { name } => {
-                self.workspace.preferences_mut().themes.remove(name)
-            }
+            GuiShellAction::DeleteTheme { name } => self.delete_theme(name),
             GuiShellAction::EditThemeColor { name, token, value } => {
                 self.edit_theme_color(name, token, value)
             }
@@ -45,15 +47,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Err(format!("theme {name:?}: expected a custom theme to edit"))
     }
 
-    /// Copy the theme library for the GUI only after it changed. This version has no store for
-    /// custom themes, thus the GUI must not offer to save one.
+    /// Copy the theme library for the GUI only after it changed. Without a settings folder, the
+    /// GUI must not offer to save a theme.
     pub(in crate::runtime) fn refresh_theme(&mut self) {
         let library = &self.workspace.preferences().themes;
         let revision = Some(library.revision());
         if self.frame.theme_revision == revision {
             return;
         }
-        let theme = GuiThemeState::from_library(library).with_custom_save_available(false);
+        let can_save = self.frame.theme_files.is_some();
+        let theme = GuiThemeState::from_library(library).with_custom_save_available(can_save);
         self.frame.theme = Some(theme);
         self.frame.theme_revision = revision;
     }

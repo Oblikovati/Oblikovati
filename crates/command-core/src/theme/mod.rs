@@ -4,8 +4,6 @@ mod bindings;
 mod color;
 mod library;
 mod palette;
-mod preferences;
-pub use preferences::ThemeSelectionStore;
 mod xml_document;
 mod xml_events;
 use bindings::{Source, THEME_BINDINGS};

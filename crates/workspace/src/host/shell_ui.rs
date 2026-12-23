@@ -13,7 +13,7 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_foundation::DocumentKind;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_RIBBON_LIST,
@@ -296,10 +296,8 @@ fn get_marking_menu(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
 
 fn set_marking_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetMarkingMenuArgs = decode_wire_arguments(METHOD_UI_SET_MARKING_MENU, request)?;
-    ws.preferences_mut()
-        .marking_menus
-        .set(args.menu)
-        .map_err(Error)?;
+    let menus = Arc::make_mut(&mut ws.preferences_mut().marking_menus);
+    menus.set(args.menu).map_err(Error)?;
     ok_reply()
 }
 

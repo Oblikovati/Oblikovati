@@ -10,7 +10,11 @@ use super::{
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_foundation::UiScaleOptions;
-use oblikovati_gui::{ShellDockEdge, ShellPanelKind};
+use oblikovati_gui::{
+    GuiBrowserKind, GuiModelBrowser, GuiPartAssetKind, GuiShellAction, ShellDockEdge,
+    ShellPanelKind,
+    declarative::{asset_panel_sections, read_asset_panel},
+};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -28,45 +32,65 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok("Applied Theme & Color Scheme".into())
     }
 
-    /// Without an active document there is nothing to assign to, which is an intentional no-op.
+    /// Show the assets of the active part whose names contain `filter`.
+    pub(super) fn fill_asset_panel(&mut self, filter: &str) {
+        self.refresh_document_projection();
+        let kind = ShellPanelKind::MaterialAppearanceBrowser;
+        let part = self.projected_part();
+        let shown = self.shell.property_panel().spec();
+        let pending = shown.zip(part);
+        let pending = pending.and_then(|(panel, part)| read_asset_panel(panel, part).ok());
+        let mut spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
+        spec.sections = asset_panel_sections(part, &pending.unwrap_or_default(), filter);
+        self.shell.update_property_panel(spec);
+    }
+
     pub(super) fn apply_material_browser(
         &mut self,
-        spec: Option<&PropertyPanelSpec>,
+        panel: Option<&PropertyPanelSpec>,
     ) -> Result<String, String> {
-        if let Some(filter) = spec_text(spec, "filter") {
-            self.shell.shell_panel_interaction_mut().set_filter(filter);
+        for (kind, id) in self.changed_assets(panel)? {
+            self.assign_changed_asset(kind, id)?;
         }
-        let requested = spec_choice(spec, "material").unwrap_or("Steel");
-        if self.workspace.active_document_id().is_none() {
-            return Ok(format!(
-                "Applied Material & Appearance Browser ({requested})"
-            ));
-        }
-        self.assign_active_material(requested)
+        Ok("Applied Material & Appearance Browser".into())
     }
 
-    fn assign_active_material(&mut self, requested: &str) -> Result<String, String> {
-        let material_id = self.resolve_material_id(requested)?;
-        let args = AssignMaterialArgs {
-            material_id: material_id.clone(),
-            body_key: String::new(),
+    /// An asset that stays the same makes no undo step.
+    fn changed_assets(
+        &mut self,
+        panel: Option<&PropertyPanelSpec>,
+    ) -> Result<[(GuiPartAssetKind, Option<String>); 2], String> {
+        self.refresh_document_projection();
+        let panel = panel.ok_or("Material & Appearance: expected an open panel, got none")?;
+        let part = self.projected_part();
+        let part = part.ok_or("Material & Appearance: expected an active part, got none")?;
+        let chosen = read_asset_panel(panel, part)?;
+        let material = chosen
+            .material
+            .filter(|id| part.part_material.as_ref() != Some(id));
+        let appearance = chosen.appearance;
+        let appearance = appearance.filter(|id| part.part_appearance.as_ref() != Some(id));
+        Ok([
+            (GuiPartAssetKind::Material, material),
+            (GuiPartAssetKind::Appearance, appearance),
+        ])
+    }
+
+    fn assign_changed_asset(
+        &mut self,
+        kind: GuiPartAssetKind,
+        id: Option<String>,
+    ) -> Result<(), String> {
+        let Some((id, document)) = id.zip(self.workspace.active_document_id()) else {
+            return Ok(());
         };
-        self.call_workspace_json(METHOD_MODEL_ASSIGN_MATERIAL, &args)?;
-        Ok(format!(
-            "Applied Material & Appearance Browser ({material_id})"
-        ))
+        let document = document.raw();
+        self.run_action(&GuiShellAction::AssignPartAsset { document, kind, id })
     }
 
-    fn resolve_material_id(&mut self, requested: &str) -> Result<String, String> {
-        let bytes = self.call_workspace_json(METHOD_MATERIALS_LIST, &serde_json::json!({}))?;
-        let list = serde_json::from_slice::<ListMaterialsResult>(&bytes).map_err(|e| {
-            format!("{METHOD_MATERIALS_LIST} reply: expected ListMaterialsResult JSON: {e}")
-        })?;
-        let materials = list.materials.unwrap_or_default();
-        find_matching_material(&materials, requested).ok_or_else(|| {
-            let ids: Vec<&str> = materials.iter().map(|m| m.id.as_str()).collect();
-            format!("material {requested:?}: expected a material id or name among {ids:?}")
-        })
+    fn projected_part(&self) -> Option<&GuiModelBrowser> {
+        let browser = self.frame.projection.browser();
+        browser.filter(|browser| browser.kind == GuiBrowserKind::Part)
     }
 
     pub(super) fn apply_model_state_table(
@@ -181,17 +205,4 @@ fn parse_ui_scale(raw: &str) -> Result<UiScaleOptions, String> {
         return Err(format!("ui scale {raw:?}: expected a factor from 0.5 to 2"));
     }
     Ok(scale)
-}
-
-fn find_matching_material(materials: &[MaterialInfo], requested: &str) -> Option<String> {
-    let needle = requested.to_ascii_lowercase();
-    materials
-        .iter()
-        .find(|m| m.id.eq_ignore_ascii_case(requested))
-        .or_else(|| {
-            materials
-                .iter()
-                .find(|m| m.display_name.to_ascii_lowercase().contains(&needle))
-        })
-        .map(|m| m.id.clone())
 }

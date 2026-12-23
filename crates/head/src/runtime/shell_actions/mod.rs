@@ -9,12 +9,14 @@ mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;
+pub(in crate::runtime) mod pictures;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 mod sketch_selection;
 mod themes;
+mod view_commands;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{
@@ -49,6 +51,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
             Some(action) if is_gui_only(&action) => {
+                self.require_model_view(&action)?;
                 self.shell.request_action(action);
                 Ok(true)
             }
@@ -97,6 +100,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(done) = self.theme_action(action) {
             return done;
         }
+        if let Some(done) = self.picture_action(action) {
+            return done;
+        }
         match action {
             GuiShellAction::SetSketchLineStyle {
                 document,
@@ -112,6 +118,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SetSketchOptions(options) => {
                 self.workspace.set_sketch_options(options.clone())
             }
+            GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
+            GuiShellAction::RunCommand(command) => self.start_command(command),
             GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
             _ => self.run_file_action(action),
         }
@@ -195,9 +203,12 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
         GuiShellAction::ShowHome
             | GuiShellAction::OpenIProperties
             | GuiShellAction::OpenHistoryBrowser
+            | GuiShellAction::OpenInferenceScope
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude
-            | GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None))
+            | GuiShellAction::ViewCommand(
+                GuiViewCommand::Prompt(None) | GuiViewCommand::Navigate(_)
+            )
     )
 }

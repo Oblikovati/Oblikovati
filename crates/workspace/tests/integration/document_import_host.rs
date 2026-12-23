@@ -12,12 +12,12 @@ use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::json;
 use std::path::PathBuf;
 
-fn scratch_file(name: &str) -> PathBuf {
+pub(crate) fn scratch_file(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("oblikovati_import_{}_{name}", std::process::id()))
 }
 
 /// Write a 2 x 2 x 2 cm block to `path`.
-fn export_block(path: &std::path::Path, format: &str) {
+pub(crate) fn export_block(path: &std::path::Path, format: &str) {
     let mut ws = Workspace::new(NativeDocumentFiles);
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");

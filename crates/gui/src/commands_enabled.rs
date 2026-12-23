@@ -38,10 +38,7 @@ impl GuiShellAction {
                 sketch_enabled::settings_available(state, *document)
             }
             Self::SetPartOptions(_) => state.part_options.is_some(),
-            Self::ToggleCenterPointFormat => state.authoring == GuiAuthoringContext::Sketch,
-            Self::SetCenterPoint { .. } | Self::DeleteSketchRelation(_) => {
-                state.sketch_at_ready && !state.transaction_open
-            }
+            Self::ToggleCenterPointFormat => sketch_enabled::format_available(state),
             Self::EditDimensionValue(_) => {
                 (state.sketch_at_ready || state.dimension_tool_active) && !state.transaction_open
             }
@@ -208,6 +205,8 @@ impl GuiShellAction {
             Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)
             | Self::SetKeymap(_)
+            | Self::RunCommand(_)
+            | Self::PickSheet(_)
             | Self::CommandBar(_)
             | Self::NewPart
             | Self::Home => true,

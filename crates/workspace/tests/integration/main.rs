@@ -6,6 +6,7 @@ use serde as _;
 use serde_yaml_ng as _;
 
 mod advanced_sketch_shapes;
+mod assembly_export_host;
 mod assembly_features_host;
 mod assembly_move_panel;
 mod assembly_positioning_host;
@@ -34,7 +35,9 @@ mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
 mod host_caller;
 mod host_ownership_host;
+mod imported_body_is_owned;
 mod interference_host;
+mod keymap_store;
 mod mass_rollup_host;
 mod part_harness;
 mod part_mass_aggregation;
