@@ -66,7 +66,9 @@ impl ViewGestures {
         position: [i32; 2],
         modifiers: ViewportModifiers,
     ) -> Option<ViewportNavigation> {
-        let last = self.last.replace(position)?;
+        // Only a press starts a drag: a movement without a button must not turn into one.
+        let last = self.last?;
+        self.last = Some(position);
         let [x, y] = [0, 1].map(|axis| position[axis].saturating_sub(last[axis]));
         if !modifiers.shift {
             return Some(ViewportNavigation::Pan([x, y]));
