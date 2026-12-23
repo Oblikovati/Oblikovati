@@ -5,6 +5,7 @@
 pub use crate::types::{CameraState, WorkspaceError};
 use crate::{
     derived_sources::attach_derived_sources,
+    derived_tables::link_name,
     selection::SelectionItem,
     session::SaveWarning,
     workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
@@ -92,6 +93,8 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state
             .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
+        self.state.refresh_from_sources(id)?;
+        self.state.refresh_readers(id)?;
         Ok(id)
     }
 
@@ -133,11 +136,13 @@ impl<F: DocumentFiles> Workspace<F> {
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<SaveWarning>, WorkspaceError> {
+        let old_name = link_name(self.state.require_document(id)?);
         let name = save_as_display_name(self.state.require_document(id)?, destination);
         let target = (destination, name.as_deref(), version);
         let (identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
         let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
         self.state.finalize_save(id, resolved, identity, name);
+        self.state.follow_saved_source(id, &old_name)?;
         Ok(warnings)
     }
 

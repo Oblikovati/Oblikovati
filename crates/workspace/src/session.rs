@@ -293,6 +293,12 @@ impl<D: Document> DocumentSession<D> {
         self.history.sync_derived_in_place(f);
     }
 
+    /// Take a change of another document. The result must be evaluated again.
+    pub(crate) fn sync_from_source(&mut self, f: impl FnOnce(&mut D)) {
+        self.history.sync_derived_in_place(f);
+        self.evaluated_generation = None;
+    }
+
     /// Undo the latest committed transaction and return the updated generation.
     pub fn undo(&mut self) -> Result<u64, DomainError> {
         let generation = self.history.undo()?;

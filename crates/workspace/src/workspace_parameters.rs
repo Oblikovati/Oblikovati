@@ -50,7 +50,7 @@ impl WorkspaceState {
     }
 }
 
-fn edit_sheet<T>(
+pub(crate) fn edit_sheet<T>(
     document: &mut OpenDocument,
     label: &str,
     edit: impl FnOnce(&mut ParameterSheet, &mut u64) -> Result<T, Error>,

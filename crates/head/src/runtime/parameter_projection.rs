@@ -4,7 +4,8 @@
 use super::DesktopRuntime;
 use oblikovati_foundation::{DatumFeatureId, Dimension, FeatureReadKey, UnitsOfMeasure};
 use oblikovati_gui::{
-    GuiParameterEngineering, GuiParameterGroup, GuiParameterRow, GuiParameterSnapshot,
+    GuiParameterEngineering, GuiParameterGroup, GuiParameterLinkParameter, GuiParameterLinkSource,
+    GuiParameterRow, GuiParameterSnapshot,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument, ParameterSheet};
 use std::{
@@ -56,11 +57,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(Some(GuiParameterSnapshot {
             document: document.id().raw(),
             rows: mark_reference_dimensions(document, rows),
-            // The live host has no parameters.derivedTables methods, thus no table can be linked.
-            linked_tables: Vec::new(),
-            link_sources: Vec::new(),
+            linked_tables: self.workspace.linked_parameter_tables()?,
+            link_sources: self.link_sources(),
             groups: groups(sheet)?,
         }))
+    }
+
+    fn link_sources(&self) -> Vec<GuiParameterLinkSource> {
+        let sources = self.workspace.parameter_link_sources().into_iter();
+        let rows = sources.map(|source| {
+            let parameters = source.parameters.into_iter();
+            let parameters =
+                parameters.map(|(parameter, name)| GuiParameterLinkParameter { parameter, name });
+            GuiParameterLinkSource {
+                document: source.document,
+                source_document: source.reference,
+                display_name: source.display_name,
+                parameters: parameters.collect(),
+            }
+        });
+        rows.collect()
     }
 }
 

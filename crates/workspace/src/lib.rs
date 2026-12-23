@@ -5,10 +5,12 @@
 
 mod body_rows;
 mod derived_sources;
+mod derived_tables;
 mod dispatch;
 mod drawing_views;
 mod events;
 mod host;
+mod linked_documents;
 mod open_document;
 mod panel_values;
 mod part_panel_commit;
@@ -77,6 +79,7 @@ mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
+pub use derived_tables::ParameterLinkSource;
 pub use dispatch::{
     DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
 };

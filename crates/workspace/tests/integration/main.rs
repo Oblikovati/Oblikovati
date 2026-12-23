@@ -23,6 +23,7 @@ mod cube_journey_host;
 mod cut_split_4365;
 mod dense_mesh_import_host;
 mod derived_part_host;
+mod derived_tables_host;
 mod desktop_helpers;
 mod document_export_host;
 mod document_import_host;
