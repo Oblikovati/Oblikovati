@@ -119,7 +119,7 @@ pub(super) fn build_pattern_args(
             kind: "circular".into(),
             seed,
             count,
-            angle: 45.0,
+            angle: 45.0_f64.to_radians(),
             axis: [0.0, 0.0, 1.0],
             ..CreatePatternArgs::default()
         };

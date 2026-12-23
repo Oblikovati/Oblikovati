@@ -10,7 +10,7 @@ use crate::{
     },
 };
 use oblikovati_api::wire::*;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{DomainError, Vec3};
 
 /// Dispatch read-only pattern listing queries.
 pub(super) fn try_dispatch_query(
@@ -74,7 +74,7 @@ fn clone_pattern_occurrences(
         created: Vec::with_capacity(transforms.len()),
     };
     for (idx, cells) in transforms.into_iter().enumerate() {
-        let (occ_id, info) = clone_single_pattern_element(doc, seed_id, &seed.name, idx, cells)?;
+        let (occ_id, info) = clone_single_pattern_element(doc, seed_id, cells)?;
         out.elements.push(pattern_element((idx + 1) as i64, false));
         out.elem_occs.push(occ_id);
         out.created.push(info);
@@ -93,12 +93,9 @@ fn pattern_element(index: i64, suppressed: bool) -> PatternElementInfo {
 fn clone_single_pattern_element(
     doc: &mut AssemblyDocument,
     seed_id: u64,
-    seed_name: &str,
-    idx: usize,
     cells: [f64; 16],
 ) -> Result<(u64, OccurrenceInfo), DomainError> {
-    let name = format!("{seed_name}:{}", idx + 2);
-    let occ_id = doc.clone_occurrence_with_transform(seed_id, cells.to_vec(), Some(name))?;
+    let occ_id = doc.clone_occurrence_with_transform(seed_id, cells.to_vec())?;
     let info = to_occurrence_info(doc.find_occurrence(occ_id)?)?;
     Ok((occ_id, info))
 }
@@ -167,7 +164,8 @@ fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<Strin
 fn handle_pattern_suppress(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SetPatternSuppressedArgs = decode_json(METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED, json)?;
     let occ_ids = pattern_occurrences(doc, args.pattern, METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED)?;
-    for id in occ_ids {
+    // The first element is the seed. It was there before the pattern, thus it stays.
+    for id in occ_ids.into_iter().skip(1) {
         let _ = doc.set_occurrence_suppressed(id, args.suppressed);
     }
     let updated = doc
@@ -200,10 +198,11 @@ fn mark_pattern_suppressed(
     suppressed: bool,
 ) -> Option<PatternInfo> {
     let pat = st.patterns.iter_mut().find(|p| p.info.id == pattern_id)?;
-    for elem in pat.info.elements.iter_mut().flatten() {
-        elem.suppressed = suppressed;
+    let elements = pat.info.elements.get_or_insert_default();
+    for element in elements.iter_mut().skip(1) {
+        element.suppressed = suppressed;
     }
-    pat.info.suppression = if suppressed { "all" } else { "none" }.into();
+    pat.info.suppression = pattern_suppression_label(elements).into();
     Some(pat.info.clone())
 }
 
@@ -213,8 +212,8 @@ fn handle_pattern_element_suppress(
 ) -> Result<String, DomainError> {
     let args: SetPatternElementSuppressedArgs =
         decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS, json)?;
-    let el_idx = parse_element_index(args.element)?;
-    let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
+    let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS;
+    let occ_id = copied_element_occurrence(doc, method, args.pattern, args.element)?;
     doc.set_occurrence_suppressed(occ_id, args.suppressed)?;
     let updated = update_element_suppressed_state(doc, &args)?;
     encode_json(&updated)
@@ -226,8 +225,8 @@ fn handle_pattern_element_reposition(
 ) -> Result<String, DomainError> {
     let args: RepositionPatternElementArgs =
         decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, json)?;
-    let el_idx = parse_element_index(args.element)?;
-    let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
+    let method = METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION;
+    let occ_id = copied_element_occurrence(doc, method, args.pattern, args.element)?;
     doc.set_occurrence_transform(occ_id, args.transform.cells.to_vec())?;
     let updated = doc
         .mutate_wire_state(|st| mark_element_repositioned(st, args.pattern, args.element))
@@ -273,31 +272,21 @@ fn update_element_suppressed_state(
     })
 }
 
-fn parse_element_index(element: i64) -> Result<usize, DomainError> {
-    usize::try_from(element).map_err(|_| {
-        wire_err(
-            METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
-            format!("non-negative element, got {element}"),
-        )
-    })
-}
-
-fn pattern_element_occurrence(
+/// The component of one copy. Element 0 is the seed, and the pattern does not own it.
+fn copied_element_occurrence(
     doc: &AssemblyDocument,
+    method: &str,
     pattern_id: u64,
-    el_idx: usize,
+    element: i64,
 ) -> Result<u64, DomainError> {
-    doc.wire_state()
-        .patterns
-        .iter()
-        .find(|p| p.info.id == pattern_id)
-        .and_then(|p| p.element_occurrences.get(el_idx).copied())
-        .ok_or_else(|| {
-            wire_err(
-                METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
-                format!("valid pattern element ({pattern_id}, {el_idx})"),
-            )
-        })
+    let occurrences = pattern_occurrences(doc, pattern_id, method)?;
+    let copy = usize::try_from(element).ok().filter(|&index| index > 0);
+    let found = copy.and_then(|index| occurrences.get(index).copied());
+    found.ok_or_else(|| {
+        let last = occurrences.len() - 1;
+        let reason = format!("a copied element in 1..={last}, got {element} (0 is the seed)");
+        wire_err(method, reason)
+    })
 }
 
 fn mark_element_suppressed(
@@ -316,13 +305,12 @@ fn mark_element_suppressed(
     Some(pat.info.clone())
 }
 
-fn pattern_suppression_label(elems: &[PatternElementInfo]) -> &'static str {
-    if elems.iter().all(|e| e.suppressed) {
-        "all"
-    } else if elems.iter().any(|e| e.suppressed) {
-        "some"
-    } else {
-        "none"
+fn pattern_suppression_label(elements: &[PatternElementInfo]) -> &'static str {
+    let copies = elements.get(1..).unwrap_or_default();
+    match copies.iter().filter(|copy| copy.suppressed).count() {
+        0 => "none",
+        suppressed if suppressed == copies.len() => "all",
+        _ => "some",
     }
 }
 
@@ -401,23 +389,29 @@ fn circular_transforms(
     let axis = normalize_vec3(args.axis, "axis")?;
     let mut out = Vec::new();
     for i in 1..args.count {
-        let theta = (args.angle * i as f64).to_radians();
-        let rot = rotation_about_axis(axis, theta);
-        out.push(mul_mat4(&rot, seed));
+        let turn = rotation_about_axis(args.origin, axis, args.angle * i as f64);
+        out.push(mul_mat4(&turn, seed));
     }
     Ok(out)
 }
 
-fn rotation_about_axis(u: [f64; 3], theta: f64) -> [f64; 16] {
+/// The turn by `theta` radians about the line through `origin` along the unit vector `axis`.
+fn rotation_about_axis(origin: [f64; 3], axis: [f64; 3], theta: f64) -> [f64; 16] {
     let (c, s, omc) = (theta.cos(), theta.sin(), 1.0 - theta.cos());
-    let [x, y, z] = u;
-    let r0 = [c + x * x * omc, x * y * omc - z * s, x * z * omc + y * s];
-    let r1 = [y * x * omc + z * s, c + y * y * omc, y * z * omc - x * s];
-    let r2 = [z * x * omc - y * s, z * y * omc + x * s, c + z * z * omc];
-    [
-        r0[0], r0[1], r0[2], 0.0, r1[0], r1[1], r1[2], 0.0, r2[0], r2[1], r2[2], 0.0, 0.0, 0.0,
-        0.0, 1.0,
-    ]
+    let [x, y, z] = axis;
+    let rows = [
+        [c + x * x * omc, x * y * omc - z * s, x * z * omc + y * s],
+        [y * x * omc + z * s, c + y * y * omc, y * z * omc - x * s],
+        [z * x * omc - y * s, z * y * omc + x * s, c + z * z * omc],
+    ];
+    let shift = |row: usize| origin[row] - Vec3::dot(rows[row], origin);
+    let mut turn = [0.0; 16];
+    for (row, cells) in rows.iter().enumerate() {
+        turn[row * 4..row * 4 + 3].copy_from_slice(cells);
+        turn[row * 4 + 3] = shift(row);
+    }
+    turn[15] = 1.0;
+    turn
 }
 
 #[cfg(test)]
