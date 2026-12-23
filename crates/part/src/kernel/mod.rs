@@ -29,6 +29,7 @@ pub mod region_identity;
 pub mod revolve;
 pub mod rib;
 mod rib_to_next;
+pub(crate) mod section_cut;
 pub mod sketch_prism;
 mod stl_shape;
 pub mod stored_prism;
