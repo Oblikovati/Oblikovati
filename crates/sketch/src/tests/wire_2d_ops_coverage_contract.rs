@@ -21,7 +21,7 @@ fn assert_entities_and_handles(e: &mut WireEnv2D) -> u64 {
             geometry.add_defining_point(id, at).expect("fit point");
         }
         geometry
-            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false)
+            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false, "")
             .expect("spline");
         spline
     });

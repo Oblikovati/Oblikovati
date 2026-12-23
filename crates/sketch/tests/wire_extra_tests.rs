@@ -269,7 +269,7 @@ fn seed_spline_entity(h: &mut Harness, sk: i64) -> u64 {
             geometry.add_defining_point(id, at).expect("fit point");
         }
         geometry
-            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false)
+            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false, "")
             .expect("spline");
         spline
     })

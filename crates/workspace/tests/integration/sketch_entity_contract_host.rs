@@ -110,3 +110,27 @@ fn a_sketch_index_is_a_saved_id_or_a_position_and_never_another_sketch() {
         call(host, METHOD_FEATURES_ADD, extrude);
     });
 }
+
+#[test]
+fn a_spline_keeps_its_fit_method_and_an_unknown_one_is_refused() {
+    with_sketch(|host, sketch| {
+        let points = json!([[0.0, 0.0], [1.0, 2.0], [3.0, 0.5], [3.2, 0.0]]);
+        let mut spline = json!({"kind": "spline", "points": points});
+        assert_eq!(
+            add_and_read(host, sketch, spline.clone())["fitMethod"],
+            "smooth"
+        );
+        for method in ["smooth", "chord", "sweet"] {
+            spline["fitMethod"] = method.into();
+            let read = add_and_read(host, sketch, spline.clone());
+            assert_eq!(read["fitMethod"], method);
+        }
+        spline["fitMethod"] = "round".into();
+        spline["sketchIndex"] = sketch.into();
+        let refused = call_err(host, METHOD_SKETCH_ADD_ENTITY, spline);
+        assert!(
+            refused.contains("expected smooth, chord, or sweet"),
+            "{refused}"
+        );
+    });
+}
