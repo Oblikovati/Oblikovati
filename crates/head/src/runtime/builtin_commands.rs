@@ -37,7 +37,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => {}
         }
-        if self.try_view_command(command_id) || self.try_toggle_sketch_marks(command_id)? {
+        if self.try_view_command(command_id)
+            || self.try_visibility_command(command_id)?
+            || self.try_toggle_sketch_marks(command_id)?
+        {
             return Ok(true);
         }
         self.try_active_document_builtin_command(command_id)

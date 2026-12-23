@@ -144,3 +144,21 @@ fn resolve_runtime_paths_handles_macos_app_bundle_and_sibling_cli() {
     );
     assert!(w_cli.to_string_lossy().ends_with("oblikovati-cli.exe"));
 }
+
+#[test]
+fn a_refused_command_tells_the_wire_client_the_real_cause() {
+    let _gui = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    let mut execute = |id: &str| {
+        let args = serde_json::to_vec(&serde_json::json!({ "id": id })).unwrap();
+        let mut capture = super::dummy_capture;
+        rt.dispatch_wire("commands.execute", &args, &mut capture)
+            .unwrap_err()
+            .to_string()
+    };
+    assert_eq!(
+        execute("Sketch.InsertAcad"),
+        "Sketch.InsertAcad is not available in this version"
+    );
+    assert!(execute("View.Nothing").contains("unknown command"));
+}

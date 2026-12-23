@@ -187,6 +187,26 @@ fn the_browser_hides_bodies_sketches_and_origin_planes() {
 }
 
 #[test]
+fn view_commands_toggle_the_sketches_and_the_command_window() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let refusal = rt.start_command("View.SketchVisibility").unwrap_err();
+    assert!(refusal.contains("got none"), "{refusal}");
+    add_block(&mut rt);
+    let before = browser(&mut rt).sketches[0].visible;
+    rt.start_command("View.SketchVisibility").unwrap();
+    assert_eq!(browser(&mut rt).sketches[0].visible, !before);
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(browser(&mut rt).sketches[0].visible, before);
+
+    let open = rt.shell.command_window().is_open();
+    rt.start_command("View.CommandWindow").unwrap();
+    assert_eq!(rt.shell.command_window().is_open(), !open);
+    rt.start_command("Tools.CommandBar").unwrap();
+    assert_eq!(rt.shell.command_window().is_open(), open);
+}
+
+#[test]
 fn a_deletion_in_the_browser_is_one_undo_step() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();

@@ -29,6 +29,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.handle_close_requested();
             return true;
         }
+        if matches!(event, ViewportEvent::Focus(false)) {
+            self.end_held_view_command();
+        }
         self.try_route_key_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)

@@ -6,7 +6,9 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_gui::{
     GuiCubeFace, GuiOrientCommand, GuiShellAction, GuiViewCommand, GuiViewProjection,
 };
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+use oblikovati_viewport::{
+    ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
+};
 use oblikovati_workspace::MemoryDocumentFiles;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -180,4 +182,79 @@ fn the_projection_menu_changes_the_camera() {
         GuiViewProjection::Perspective,
     ));
     assert!(rt.current_camera().perspective);
+}
+
+fn key(key: ViewportPhysicalKey, pressed: bool) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::PhysicalKey {
+        key,
+        layout_key: key,
+        command: None,
+        pressed,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+fn left(pressed: bool, position: [i32; 2]) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Left,
+        pressed,
+        position,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+/// Send the events and draw one frame.
+fn frame(rt: &mut Runtime, events: &[ViewportEvent]) {
+    rt.frame.pending_events.extend(events.iter().cloned());
+    rt.step_frame([1280, 800], [1.0, 1.0], 1.0 / 60.0).unwrap();
+}
+
+#[test]
+fn a_drag_pans_only_while_the_user_holds_f2() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    frame(&mut rt, &[]);
+    frame(&mut rt, &[key(ViewportPhysicalKey::F2, true)]);
+    assert!(
+        rt.status_message.starts_with("Pan"),
+        "{}",
+        rt.status_message
+    );
+    let before = rt.current_camera();
+
+    frame(&mut rt, &[motion([800, 450])]);
+    frame(&mut rt, &[left(true, [800, 450])]);
+    frame(&mut rt, &[key(ViewportPhysicalKey::F2, true)]);
+    frame(&mut rt, &[motion([860, 450])]);
+    let panned = rt.current_camera();
+    assert_ne!(panned.target, before.target);
+
+    frame(&mut rt, &[key(ViewportPhysicalKey::F2, false)]);
+    frame(&mut rt, &[motion([900, 450])]);
+    frame(&mut rt, &[left(false, [900, 450])]);
+    assert_eq!(rt.current_camera().target, panned.target);
+}
+
+#[test]
+fn a_window_that_loses_the_focus_ends_the_held_command() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime_with_box();
+    frame(&mut rt, &[]);
+    frame(&mut rt, &[key(ViewportPhysicalKey::F4, true)]);
+    frame(&mut rt, &[ViewportEvent::Focus(false)]);
+    assert_eq!(rt.status_message, "Ready");
+}
+
+#[test]
+fn a_view_command_needs_a_model_view() {
+    let _gui = lock_gui_runtime();
+    let mut rt: Runtime = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    let refusal = rt.start_command("View.Pan").unwrap_err();
+    assert!(refusal.contains("expected an open document"), "{refusal}");
+    let args = serde_json::json!({"type": "drawing"});
+    super::call_wire(&mut rt, "documents.create", args);
+    let refusal = rt.start_command("View.Orbit").unwrap_err();
+    assert!(refusal.contains("got a drawing"), "{refusal}");
 }

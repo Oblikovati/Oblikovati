@@ -16,6 +16,7 @@ mod representations;
 mod requests;
 mod sketch_selection;
 mod themes;
+mod view_commands;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{
@@ -50,6 +51,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
             Some(action) if is_gui_only(&action) => {
+                self.require_model_view(&action)?;
                 self.shell.request_action(action);
                 Ok(true)
             }
@@ -205,6 +207,8 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude
-            | GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None))
+            | GuiShellAction::ViewCommand(
+                GuiViewCommand::Prompt(None) | GuiViewCommand::Navigate(_)
+            )
     )
 }
