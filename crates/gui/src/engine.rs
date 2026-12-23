@@ -82,8 +82,6 @@ pub struct GuiFrameEngine {
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
     popup_was_open: bool,
-    /// Keys a widget received the press of, so their release reaches it too.
-    widget_keys: Vec<crate::GuiKey>,
     quick_access: crate::application::quick_access_toolbar::QuickAccessToolbar,
     metadata: crate::application::document_metadata::MetadataEditor,
     home: crate::application::home_recent_documents::HomeWorkspace,
@@ -161,7 +159,6 @@ impl GuiFrameEngine {
             dimension_value_editor: Default::default(),
             command_search: Default::default(),
             popup_was_open: false,
-            widget_keys: Vec::new(),
             quick_access: Default::default(),
             metadata: Default::default(),
             home: Default::default(),

@@ -14,5 +14,19 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // Compact non-modal viewport display overlay bar for surfacing HUD toggles (#4248, #4260).
     // Embedded declarative Customize dialog hosted inside GuiFrameEngine (#4326).
     ("declarative/engine_host.rs", "Customize Commands"),
-    // Consolidated shared transient modal helpers.
+    // The open drawing sheet fills the view, or a window of the desktop that has only the sheet.
+    (
+        "application/document-creation/workspaces.rs",
+        "SHEET_WINDOW",
+    ),
+    ("declarative/detached_drawing.rs", "##detached-drawing"),
+    // Cards and notices at a fixed place of the view, without a title bar (#4389, #4411).
+    ("declarative/viewport_legends.rs", "<dynamic>"),
+    ("declarative/addin_panels/mini_toolbar.rs", "<dynamic>"),
+    ("declarative/addin_panels/notices.rs", "name"),
+    // An add-in pane is a fixed tab of the browser column; the add-in closes it, not the user.
+    ("declarative/addin_panels/browser_pane.rs", "<unknown>"),
+    // The modal dialog of an add-in; the second call closes the one before it.
+    ("declarative/addin_panels/front_modal.rs", "modal:<unknown>"),
+    ("declarative/addin_panels/front_modal.rs", "modal:old"),
 ];

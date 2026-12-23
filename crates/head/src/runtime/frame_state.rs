@@ -70,6 +70,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,
     pub(super) sketches: sketch_overlay::SketchOverlayState,
+    pub(super) waiting_files: super::document_loading::WaitingFiles,
     pub(super) marks: sketch_marks::SketchMarkState,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,

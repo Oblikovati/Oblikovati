@@ -1,40 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Noninteractive identification for a checked sketch pick (#4042).
+//! The label beside the face that a click selected (#4042).
 use crate::GuiFrameRequest;
-
-/// One selectable item in an expanded pick chooser at an overlapping sketch location.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GuiPickCueCandidate {
-    pub label: String,
-    pub entity: Option<oblikovati_foundation::SketchLocalEntityId>,
-    pub handle: Option<(oblikovati_foundation::SketchLocalEntityId, usize)>,
-}
-
-/// A type cue anchored to the sketch plane at the picked position.
-/// Example: use `pixel` after projecting `position` on `plane` for the current view.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiSketchPickCue {
-    pub pixel: [i32; 2],
-    pub text: String,
-    pub plane: oblikovati_viewport::ViewportPlaneFrame,
-    pub position: [f64; 2],
-    pub candidates: Vec<GuiPickCueCandidate>,
-}
 
 pub(crate) fn draw_model_pick_cue(ui: &imgui::Ui, request: &GuiFrameRequest) {
     if let Some(pixel) = request.commands.face_toolbar_anchor {
         draw_positioned_cue(ui, request, pixel, "1. Face");
     }
-}
-
-pub(crate) fn draw_sketch_pick_cue(ui: &imgui::Ui, request: &GuiFrameRequest) {
-    let Some(cue) = request.commands.sketch_pick_cue.as_ref() else {
-        return;
-    };
-    if !request.commands.sketch_at_ready {
-        return;
-    }
-    draw_positioned_cue(ui, request, cue.pixel, &cue.text);
 }
 
 fn draw_positioned_cue(ui: &imgui::Ui, request: &GuiFrameRequest, pixel: [i32; 2], text: &str) {

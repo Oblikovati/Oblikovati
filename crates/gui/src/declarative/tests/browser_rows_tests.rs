@@ -222,12 +222,11 @@ fn the_constraint_dialog_closes_with_each_of_its_buttons() {
 }
 
 #[test]
-fn the_tool_aids_draw_a_mark_at_the_pointer_and_the_axis_of_the_ellipse() {
+fn the_active_constraint_tool_draws_its_mark_at_the_pointer() {
     let _lease = crate::test_context::acquire();
-    let vertices = |choice, axis| {
+    let vertices = |choice| {
         let mut probe = Probe::new(GuiCommandState {
             active_sketch_constraint: choice,
-            sketch_ellipse_axis_preview: axis,
             ..Default::default()
         });
         let moved = vec![GuiInputEvent::PointerMoved([600., 500.])];
@@ -237,10 +236,9 @@ fn the_tool_aids_draw_a_mark_at_the_pointer_and_the_axis_of_the_ellipse() {
             .map(|batch| batch.vertices.len())
             .sum::<usize>()
     };
-    let plain = vertices(None, None);
-    assert!(vertices(Some(GuiSketchConstraint::Horizontal), None) > plain);
-    assert!(vertices(Some(GuiSketchConstraint::Vertical), None) > plain);
-    assert!(vertices(None, Some([[400, 400], [700, 500]])) > plain);
+    let plain = vertices(None);
+    assert!(vertices(Some(GuiSketchConstraint::Horizontal)) > plain);
+    assert!(vertices(Some(GuiSketchConstraint::Vertical)) > plain);
 }
 
 #[test]

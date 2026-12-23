@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Modal feedback for sketch constraint creation, cursor badge, and ellipse axis preview.
+//! Modal feedback for sketch constraint creation, and the mark at the cursor.
 use super::frequency_label;
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction, GuiSketchConstraint};
@@ -51,12 +51,8 @@ impl ConstraintDialogUi {
     }
 }
 
-/// Draw the active constraint cursor badge and ellipse major-axis hover preview.
+/// Draw the mark of the active constraint tool at the cursor.
 pub(crate) fn draw_tool_aids(ui: &Ui, request: &GuiFrameRequest) {
-    let scale = request.layout_scale();
-    if let Some([first, second]) = request.commands.sketch_ellipse_axis_preview {
-        draw_dashed_axis(ui, first, second, scale);
-    }
     if let Some(choice) = request.commands.active_sketch_constraint {
         draw_cursor_badge(ui, choice);
     }
@@ -212,33 +208,4 @@ fn draw_cursor_badge(ui: &Ui, choice: GuiSketchConstraint) {
         .build();
     }
     list.add_text([at[0] + 13.0, at[1]], [0.95, 0.96, 0.99, 1.0], label);
-}
-
-fn draw_dashed_axis(ui: &Ui, first: [i32; 2], second: [i32; 2], scale: [f32; 2]) {
-    let a = [first[0] as f32 / scale[0], first[1] as f32 / scale[1]];
-    let b = [second[0] as f32 / scale[0], second[1] as f32 / scale[1]];
-    let dx = b[0] - a[0];
-    let dy = b[1] - a[1];
-    let total = dx.hypot(dy);
-    if total < 1.0 {
-        return;
-    }
-    let ux = dx / total;
-    let uy = dy / total;
-    let dash = 8.0_f32;
-    let gap = 5.0_f32;
-    let list = ui.get_background_draw_list();
-    let color = [0.20, 0.88, 0.35, 1.0];
-    let mut dist = 0.0_f32;
-    while dist < total {
-        let end = (dist + dash).min(total);
-        list.add_line(
-            [a[0] + ux * dist, a[1] + uy * dist],
-            [a[0] + ux * end, a[1] + uy * end],
-            color,
-        )
-        .thickness(2.0)
-        .build();
-        dist += dash + gap;
-    }
 }

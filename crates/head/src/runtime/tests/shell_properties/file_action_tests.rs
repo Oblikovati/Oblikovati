@@ -4,9 +4,7 @@
 use super::*;
 use crate::runtime::desktop_open::DesktopOpener;
 use oblikovati_api::wire::*;
-use oblikovati_gui::{
-    GuiDimensionAction, GuiDrawingSheetAction, GuiRecentAction, GuiShellAction, GuiTemplateKind,
-};
+use oblikovati_gui::{GuiDrawingSheetAction, GuiRecentAction, GuiShellAction, GuiTemplateKind};
 use std::{
     path::Path,
     sync::{Arc, Mutex},
@@ -120,19 +118,6 @@ fn the_open_dialog_gets_an_answer_for_a_file_without_a_picture() {
     let shown = rt.build_frame_commands().inspected_file.unwrap();
     assert_eq!(Path::new(&shown.path), Path::new(path));
     assert!(shown.picture.is_none() && shown.properties.is_empty());
-}
-
-#[test]
-fn a_dimension_action_without_an_implementation_is_named() {
-    let _guard = lock_gui_runtime();
-    let mut rt = runtime();
-    let action = GuiShellAction::Dimension(GuiDimensionAction::ToggleSelectedDriven);
-    rt.handle_shell_action(&action);
-    let status = rt.status_message();
-    assert!(
-        status.starts_with("ToggleSelectedDriven is not"),
-        "{status}"
-    );
 }
 
 fn runtime_with_drawing() -> (Runtime, u64) {

@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_view_command(command_id)
             || self.try_visibility_command(command_id)?
             || self.try_toggle_sketch_marks(command_id)?
+            || self.try_open_priority_menu(command_id)?
         {
             return Ok(true);
         }

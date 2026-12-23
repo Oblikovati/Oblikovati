@@ -218,3 +218,94 @@ fn an_empty_value_keeps_the_present_size() {
     let reason = tool_request(&[SPLINE, SPLINE], "").expect_err("two splines");
     assert!(reason.contains("Spline"), "{reason}");
 }
+
+fn measured(entities: &[u64], measure: &str) -> Result<serde_json::Value, String> {
+    let values = measure_values(entities, measure);
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let sent = slice.contract_request(5, &values, &sketch_of_each_shape());
+    sent.map(|(_, body)| body)
+        .map_err(|cause| cause.to_string())
+}
+
+fn measure_values(
+    entities: &[u64],
+    measure: &str,
+) -> std::collections::BTreeMap<String, PanelValue> {
+    let ids = entities.iter().map(u64::to_string).collect();
+    [
+        ("entities".to_owned(), PanelValue::Selection(ids)),
+        ("measure".to_owned(), PanelValue::Choice(measure.into())),
+    ]
+    .into()
+}
+
+#[test]
+fn the_user_chooses_what_the_dimension_measures() {
+    let cases: [(&[u64], &str, &str, &str, &str); 6] = [
+        (
+            &[1, FREE_POINT],
+            "Horizontal",
+            "distance",
+            "horizontal",
+            "2 cm",
+        ),
+        (
+            &[1, FREE_POINT],
+            "Vertical",
+            "distance",
+            "vertical",
+            "1.5 cm",
+        ),
+        (&[1, FREE_POINT], "Aligned", "distance", "aligned", "2.5 cm"),
+        (&[BIG_CIRCLE], "Radius", "radius", "", "1.5 cm"),
+        (&[BIG_CIRCLE], "Automatic", "diameter", "", "3 cm"),
+        (&[ARC], "Diameter", "diameter", "", "4 cm"),
+    ];
+    for (entities, measure, kind, orientation, size) in cases {
+        let body = measured(entities, measure).expect(measure);
+        assert_eq!(body["kind"], kind, "{measure}");
+        assert_eq!(
+            body["orientation"].as_str().unwrap_or_default(),
+            orientation
+        );
+        assert_eq!(body["expression"], size, "{measure}");
+    }
+    assert_eq!(
+        measured(&[ARC], "Arc Length").expect("arc")["kind"],
+        "arcLength"
+    );
+}
+
+#[test]
+fn a_measure_that_does_not_fit_the_selection_is_refused_by_name() {
+    for (entities, measure) in [(&[FLAT_LINE][..], "Radius"), (&[CIRCLE], "Arc Length")] {
+        let reason = measured(entities, measure).expect_err(measure);
+        assert!(
+            reason.contains(measure) && reason.contains("Automatic"),
+            "{reason}"
+        );
+    }
+}
+
+#[test]
+fn the_offered_measures_mark_the_chosen_one() {
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let sketch = sketch_of_each_shape();
+    let offered =
+        |entities: &[u64], chosen| slice.measures(&measure_values(entities, chosen), &sketch);
+    let line = [
+        ("Aligned", true),
+        ("Vertical", false),
+        ("Horizontal", false),
+    ];
+    assert_eq!(offered(&[FLAT_LINE], "Automatic"), line);
+    let circle = [("Diameter", false), ("Radius", true)];
+    assert_eq!(offered(&[CIRCLE], "Radius"), circle);
+    assert!(offered(&[ELLIPSE], "Automatic").is_empty());
+    let level = SketchConstraintSlice::new(SketchConstraintKind::Horizontal);
+    assert!(
+        level
+            .measures(&measure_values(&[FLAT_LINE], ""), &sketch)
+            .is_empty()
+    );
+}
