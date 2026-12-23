@@ -64,9 +64,10 @@ fn quoted_names(source: &str) -> impl Iterator<Item = String> + '_ {
         .map(str::to_owned)
 }
 
-fn is_known(command: &str) -> bool {
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+/// All commands use one runtime, because a new one for each of 300 commands took a minute.
+/// A new part is active for each command, thus no command changes the place of the next one.
+fn is_known(rt: &mut DesktopRuntime<MemoryDocumentFiles>, command: &str) -> bool {
+    call_wire(rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
     match rt.start_command(command) {
         Ok(()) => true,
         Err(cause) => !cause.contains("unknown command") && !cause.contains("not available"),
@@ -78,10 +79,11 @@ fn each_command_name_starts_work_or_is_listed_as_missing() {
     let _guard = lock_gui_runtime();
     let names = gui_command_names();
     assert!(names.len() > 150, "found only {} names", names.len());
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     let missing: Vec<&str> = names
         .iter()
         .map(String::as_str)
-        .filter(|n| !is_known(n))
+        .filter(|n| !is_known(&mut rt, n))
         .collect();
     assert_eq!(missing, UNAVAILABLE_COMMANDS, "commands without work");
 }
