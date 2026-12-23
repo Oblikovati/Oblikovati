@@ -8,7 +8,8 @@ pub mod ops;
 pub mod ops_ext;
 pub mod options;
 pub mod primitives_ext;
-pub mod to_nurbs;
+pub mod stencil;
+mod to_nurbs;
 
 #[cfg(test)]
 mod ops_ext_tests;
