@@ -207,35 +207,47 @@ pub(crate) fn toggle_button(ui: &Ui, label: &str, size: [f32; 2], selected: bool
     clicked
 }
 /// Draw a current-window row; example: `selectable(ui, "##row", true, true)` permits double-click activation.
-pub(crate) fn selectable(_: &Ui, label: &str, selected: bool, double_click: bool) -> bool {
+pub(crate) fn selectable(ui: &Ui, label: &str, selected: bool, double_click: bool) -> bool {
     let flags = if double_click {
         SelectableFlags::ALLOW_DOUBLE_CLICK.bits()
     } else {
         0
     };
-    let label = ImString::new(label);
+    let raw = ImString::new(label);
     // The label owner and Ui remain live; no C++ vector class crosses the ABI.
-    unsafe { oblikovati_gui_selectable(label.as_ptr().cast(), selected, flags as i32) }
+    let clicked = unsafe { oblikovati_gui_selectable(raw.as_ptr().cast(), selected, flags as i32) };
+    report_choice(ui, label, selected);
+    clicked
 }
 /// A row inside a dialog: a plain selectable would close the dialog that contains it.
 /// Example: `dialog_selectable(ui, "Metric", true)` keeps the dialog open when pressed.
-pub(crate) fn dialog_selectable(_: &Ui, label: &str, selected: bool) -> bool {
+pub(crate) fn dialog_selectable(ui: &Ui, label: &str, selected: bool) -> bool {
     let flags = SelectableFlags::DONT_CLOSE_POPUPS.bits();
-    let label = ImString::new(label);
+    let raw = ImString::new(label);
     // The label owner and Ui remain live; no C++ vector class crosses the ABI.
-    unsafe { oblikovati_gui_selectable(label.as_ptr().cast(), selected, flags as i32) }
+    let clicked = unsafe { oblikovati_gui_selectable(raw.as_ptr().cast(), selected, flags as i32) };
+    report_choice(ui, label, selected);
+    clicked
+}
+/// A list row tells its name and if it is the chosen one.
+fn report_choice(ui: &Ui, label: &str, selected: bool) {
+    let role = crate::GuiAccessibleRole::ListItem;
+    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(selected));
 }
 /// Draw a gallery header or row with its supplied width and keep the chooser open when pressed.
 pub(crate) fn gallery_selectable(
-    _: &Ui,
+    ui: &Ui,
     label: &str,
     selected: bool,
     width: f32,
     double_click: bool,
 ) -> bool {
-    let label = ImString::new(label);
+    let raw = ImString::new(label);
     // SAFETY: the UI owns the context, and C++ consumes the label and constructs the vector size and color (#3803).
-    unsafe { oblikovati_gui_gallery_selectable(label.as_ptr(), selected, width, double_click) }
+    let clicked =
+        unsafe { oblikovati_gui_gallery_selectable(raw.as_ptr(), selected, width, double_click) };
+    report_choice(ui, label, selected);
+    clicked
 }
 /// A button naming its choice, and the list it opens; returns the row chosen this frame.
 /// Example: `popup_choice(ui, "Design View: Primary", "##view", &rows)`.
