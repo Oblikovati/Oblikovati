@@ -73,15 +73,26 @@ fn geom(occurrence: u64) -> ConstraintGeomRef {
 }
 
 #[test]
-fn angle_constraint_spec_sends_degrees_from_the_angle_offset() {
-    let spec = oblikovati_gui::AssemblyPanelKind::constraint_panel_spec(
+fn an_angle_in_degrees_goes_to_the_api_in_radians() {
+    let mut spec = oblikovati_gui::AssemblyPanelKind::constraint_panel_spec(
         "Angle",
         oblikovati_command_core::ToolLaunchMode::Create,
     );
+    let controls = spec.sections.iter_mut().flat_map(|s| &mut s.controls);
+    for control in controls {
+        if let PanelControlSpec::QuantityInput { id, expression, .. } = control
+            && id == "offset"
+        {
+            *expression = "90 deg".into();
+        }
+    }
     let (method, payload, msg) = constraint_request(&spec, geom(1), geom(2)).unwrap();
     assert_eq!(method, METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE);
     assert_eq!(msg, "Placed Angle constraint");
-    assert_eq!(payload["angle"], serde_json::json!(0.0));
+    assert_close(
+        payload["angle"].as_f64().unwrap(),
+        std::f64::consts::FRAC_PI_2,
+    );
 }
 
 #[test]

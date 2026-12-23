@@ -27,6 +27,10 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
     assert_eq!(rt.cancel_assembly_panel(), AssemblyViewportAction::Cancel);
 }
 
+const UNMOVED: [f64; 16] = [
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+];
+
 fn setup_assembly_panel_runtime() -> (
     DesktopRuntime<MemoryDocumentFiles>,
     u64,
@@ -67,8 +71,8 @@ fn setup_assembly_panel_runtime() -> (
     for name in ["PartA", "PartB"] {
         super::call_wire(
             &mut rt,
-            oblikovati_api::wire::METHOD_ASSEMBLY_ADD_VIRTUAL,
-            serde_json::json!({ "name": name }),
+            oblikovati_api::wire::METHOD_ASSEMBLY_PLACE,
+            serde_json::json!({ "document": part_id, "name": name, "transform": UNMOVED }),
         );
     }
     (rt, part_id, asm_id)
@@ -101,8 +105,17 @@ fn verify_constraint_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) 
 }
 
 fn pick_two_constraint_faces(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    give(rt, "first_ref", "occurrence/1/face:0a");
-    give(rt, "second_ref", "occurrence/2/face:0b");
+    pick_two_faces(rt, ["first_ref", "second_ref"]);
+}
+
+/// Pick the same real face of the seed part on the components 1 and 2.
+fn pick_two_faces(rt: &mut DesktopRuntime<MemoryDocumentFiles>, fields: [&str; 2]) {
+    let part = oblikovati_foundation::DocumentId::new(1).unwrap();
+    let part = rt.workspace_mut().evaluate_part(part).unwrap();
+    let keys = part.face_reference_keys(part.health()[0].feature).unwrap();
+    let key: String = keys[0].iter().map(|byte| format!("{byte:02x}")).collect();
+    give(rt, fields[0], &format!("occurrence/1/face:{key}"));
+    give(rt, fields[1], &format!("occurrence/2/face:{key}"));
 }
 
 /// Put an item into a selection field as a click does.
@@ -176,10 +189,10 @@ fn commit_constraint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
         open_default_asm_panel(rt, AssemblyPanelKind::Constraint);
         pick_two_constraint_faces(rt);
         edit_panel_field(rt, "type", PanelValue::Choice(ctype.into()));
-        assert!(
-            rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Constraint)
-                .is_ok()
-        );
+        let outcome = rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Constraint);
+        // Two flat faces have no tangent and no common axis for an insert.
+        let needs_round = matches!(ctype, "Tangent" | "Insert");
+        assert_eq!(outcome.is_err(), needs_round, "{ctype}: {outcome:?}");
         let _ = rt.cancel_assembly_panel();
     }
 }
@@ -194,8 +207,7 @@ fn commit_joint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
         "Ball",
     ] {
         open_default_asm_panel(rt, AssemblyPanelKind::Joint);
-        give(rt, "origin_one", "occurrence/1/face:0a");
-        give(rt, "origin_two", "occurrence/2/face:0b");
+        pick_two_faces(rt, ["origin_one", "origin_two"]);
         edit_panel_field(rt, "type", PanelValue::Choice(jtype.into()));
         assert!(
             rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Joint)
