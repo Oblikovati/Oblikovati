@@ -436,8 +436,7 @@ pub struct PartKernelEvaluator<'a> {
     pub(crate) scope: EvaluationScope,
     pub(crate) history: &'a DocumentEditHistory,
     pub(crate) document: DocumentGuid,
-    pub(crate) derived_sources:
-        Option<std::collections::BTreeMap<String, crate::eval_source::PartEvalSnapshot>>,
+    pub(crate) derived_sources: std::sync::Arc<crate::document::DerivedSources>,
     pub(crate) eval_counts: PartEvalCounts,
 }
 /// Legacy transitional alias for `PartKernelEvaluator`.
@@ -455,6 +454,7 @@ mod evaluator;
 mod extend_surface_evaluation;
 mod extrude_surface_offset;
 mod extrude_trim_helpers;
+pub(crate) use extrude_trim_helpers::fuse_shapes;
 mod extrusion_boolean;
 mod extrusion_pattern;
 mod extrusion_span;

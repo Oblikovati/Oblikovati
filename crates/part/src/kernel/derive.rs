@@ -2,23 +2,26 @@
 //! Evaluate Derived Part features against external source Part snapshots.
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid,
+    NamedSolid, PrismResolution,
 };
 use crate::{
+    document::DerivedSource,
     feature::{
-        FeatureId,
+        FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
         derived_part::{DeriveMirrorPlane, ResolvedDerivedPart},
         part::PartFeatureFailure,
     },
     history::SnapshotReplay,
-    identity::DocumentGuid,
+    kernel::prism::named::solid::fuse_shapes,
 };
 use martensite_tkbrep::topods::Shape;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 
-const SOURCE_DOC_GUID: &str = "00000000-0000-4000-8000-00000000d3a1";
 const SCALE_EPSILON: f64 = 1e-12;
+
+/// The one body of a source, and the resolution that made it.
+type SourceShape = (Shape, Option<PrismResolution>);
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(crate) fn evaluate_named_derived_part(
@@ -26,87 +29,97 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedDerivedPart,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |kind, msg| {
-            crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(feature, kind, msg)
-        };
-        if !input.include_bodies {
-            return Err(failure(
-                EvaluationFailureKind::InvalidResult,
-                "derive: expected at least one included solid body".into(),
-            ));
-        }
-        let sources = self.derived_sources.as_ref();
-        let source_snapshot = sources
-            .and_then(|sources| sources.get(&input.source_path))
-            .ok_or_else(|| {
-                failure(
-                    EvaluationFailureKind::InvalidReference,
-                    format!(
-                        "derive source {:?}: source part snapshot was not loaded",
-                        input.source_path
-                    ),
+        let failure = |kind| {
+            move |msg| {
+                crate::kernel::prism::named::solid::eval_helpers::prism_failure_kind(
+                    feature, kind, msg,
                 )
-            })?;
-        let source_replay = SnapshotReplay::new(source_snapshot)
-            .map_err(|cause| failure(EvaluationFailureKind::InvalidReference, cause.to_string()))?;
-        let source_guid: DocumentGuid = SOURCE_DOC_GUID.parse().map_err(|cause| {
-            failure(EvaluationFailureKind::InvalidReference, format!("{cause}"))
-        })?;
-        let policy = self.resolution_policy();
-        let mut nested = CertifiedNamedSolidEvaluator::with_optional_policy(
-            source_replay.history(),
-            source_guid,
-            policy,
-        );
-        let evaluation = nested
-            .evaluate_private_candidate(source_replay.history().snapshot())
-            .map_err(|cause| {
-                failure(
-                    EvaluationFailureKind::InvalidResult,
-                    format!("derive source {:?}: {cause}", input.source_name),
-                )
-            })?;
-        let solids: Vec<_> = evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface())
-            .collect();
-        // Only the first of more solids would come without a message; the engine joins none.
-        let [source_body] = solids[..] else {
-            let (name, count) = (&input.source_name, solids.len());
-            return Err(failure(
-                EvaluationFailureKind::InvalidResult,
-                format!("derive source {name:?} has {count} solid bodies: expected exactly one"),
-            ));
+            }
         };
-        let raw_shape = source_body
-            .native_shape(source_replay.history(), source_guid)
-            .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause))?;
-        let resolution = match source_body {
-            NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
-            NamedSolid::Derived(derived) => derived.resolution(),
-        };
-        let transformed =
-            transform_derived_shape(raw_shape, input.scale, input.mirror).map_err(|cause| {
-                failure(
-                    EvaluationFailureKind::InvalidResult,
-                    format!("derive transform: {cause}"),
-                )
-            })?;
+        let source = self.derive_source(&input);
+        let source = source.map_err(failure(EvaluationFailureKind::InvalidReference))?;
+        let shape = self.source_shape(source, &input.source_name);
+        let (shape, resolution) = shape.map_err(failure(EvaluationFailureKind::InvalidResult))?;
+        let shape = transform_derived_shape(&shape, input.scale, input.mirror)
+            .map_err(|cause| format!("derive transform: {cause}"))
+            .map_err(failure(EvaluationFailureKind::InvalidResult))?;
         let topology = BlendNamedTopology::from_derived(
             self.history,
             self.document,
             feature,
-            transformed,
+            shape,
             resolution,
-        )
-        .map_err(|cause| {
-            failure(
-                EvaluationFailureKind::InvalidReference,
-                format!("derive topology: {cause}"),
-            )
-        })?;
+        );
+        let topology = topology
+            .map_err(|cause| format!("derive topology: {cause}"))
+            .map_err(failure(EvaluationFailureKind::InvalidReference))?;
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
+
+    fn derive_source(&self, input: &ResolvedDerivedPart) -> Result<&DerivedSource, String> {
+        if !input.include_bodies {
+            return Err("derive: expected at least one included solid body".into());
+        }
+        let path = &input.source_path;
+        let source = self.derived_sources.get(path);
+        source.ok_or_else(|| format!("derive source {path:?}: source part was not loaded"))
+    }
+
+    /// Evaluate the source as its own document, and join its solids.
+    fn source_shape(&self, source: &DerivedSource, name: &str) -> Result<SourceShape, String> {
+        let replay = SnapshotReplay::new(&source.snapshot)?;
+        let (history, policy) = (replay.history(), self.resolution_policy());
+        let mut nested =
+            CertifiedNamedSolidEvaluator::with_optional_policy(history, source.document, policy)
+                .with_derived_sources(&source.sources);
+        let evaluation = nested
+            .evaluate_private_candidate(history.snapshot())
+            .map_err(|cause| format!("derive source {name:?}: {cause}"))?;
+        require_healthy(source, evaluation.health(), name)?;
+        let solids = evaluation
+            .ordered_bodies()
+            .filter(|body| !body.is_surface());
+        let solids: Vec<_> = solids.collect();
+        let shapes = solids
+            .iter()
+            .map(|body| body.native_shape(history, source.document));
+        let shapes = shapes.collect::<Result<Vec<_>, _>>()?;
+        let resolution = solids.first().and_then(|body| match body {
+            NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
+            NamedSolid::Derived(derived) => derived.resolution(),
+        });
+        Ok((join_solids(&shapes, name)?, resolution))
+    }
+}
+
+/// The body of a source with a sick feature is not the body that its author wants.
+fn require_healthy(
+    source: &DerivedSource,
+    health: &[FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>],
+    name: &str,
+) -> Result<(), String> {
+    use FeatureEvaluationStatus::{Healthy, Suppressed};
+    let is_sick = |status: &_| !matches!(status, Healthy | Suppressed);
+    let Some(sick) = health.iter().find(|record| is_sick(&record.status)) else {
+        return Ok(());
+    };
+    let feature = source.snapshot.work_geometry.get(sick.feature);
+    let feature = feature.map_or_else(|_| "?".into(), |feature| feature.name().to_owned());
+    Err(format!(
+        "derive source {name:?}: feature {feature:?} has an error: {:?}",
+        sick.status
+    ))
+}
+
+/// The style `SingleSolid`: solids that touch become one, and others stay parts of one body.
+fn join_solids(shapes: &[&Shape], name: &str) -> Result<Shape, String> {
+    let Some((first, others)) = shapes.split_first() else {
+        return Err(format!(
+            "derive source {name:?} has 0 solid bodies: expected at least one"
+        ));
+    };
+    let join = |joined: Shape, other: &&Shape| fuse_shapes(&joined, other);
+    others.iter().try_fold((*first).clone(), join)
 }
 
 fn transform_derived_shape(

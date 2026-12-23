@@ -23,21 +23,16 @@ impl<'a> PartKernelEvaluator<'a> {
             scope: history.evaluation_scope(),
             history,
             document,
-            derived_sources: None,
+            derived_sources: std::sync::Arc::default(),
             eval_counts: PartEvalCounts::default(),
         }
     }
-    /// Attach loaded source Part snapshots for Derived Part evaluation.
-    pub fn with_derived_sources<S: crate::eval_source::PartEvalSource>(
+    /// Attach the loaded source Parts for Derived Part evaluation.
+    pub(crate) fn with_derived_sources(
         mut self,
-        sources: &std::collections::BTreeMap<String, S>,
+        sources: &std::sync::Arc<crate::document::DerivedSources>,
     ) -> Self {
-        self.derived_sources = Some(
-            sources
-                .iter()
-                .map(|(k, v)| (k.clone(), v.to_part_eval_snapshot()))
-                .collect(),
-        );
+        self.derived_sources = std::sync::Arc::clone(sources);
         self
     }
     pub(crate) fn resolution_policy(&self) -> Option<PrismResolutionPolicy> {

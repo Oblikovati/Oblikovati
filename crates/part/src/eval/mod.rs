@@ -261,10 +261,8 @@ impl PartEvaluationService {
         snapshot: &PartEvalSnapshot,
     ) -> Result<ReplayOutput, DomainError> {
         let scope = self.current_scope();
-        let mut kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
-        if !derived.is_empty() {
-            kernel = kernel.with_derived_sources(derived);
-        }
+        let kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
+        let mut kernel = kernel.with_derived_sources(derived);
         if let Some(prev) = self
             .checkpoints
             .as_ref()

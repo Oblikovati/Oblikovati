@@ -14,7 +14,7 @@ mod sketch_queries;
 mod sketch_relations;
 mod surfacing_state;
 
-pub(crate) use derived_sources::DerivedSources;
+pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 
 use crate::{
     design_view::PartDesignViews,
