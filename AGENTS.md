@@ -111,10 +111,10 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 - `crates/`: Bounded-Context and core crates (`foundation`, `storage`,
   `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
   `drawing`, `workspace`, `solve`, `script`, `addin-host`, `cli`, `viewport`,
-  `web`, declarative `gui/src/declarative/`, thin `head/src/runtime/`, and
-  black-box `bdd`), plus frozen `#4298` legacy strangler surfaces
-  (`model`, `session`, `automation`, `persistence`, `martensite`, and legacy
-  `gui`/`head`).
+  `web`, `updater`, `thumbnailer`, declarative `gui/src/declarative/`, thin
+  `head/src/runtime/`, and black-box `bdd`). `#4308` deleted the legacy crates
+  `model`, `session`, `automation`, `persistence`, `martensite`, and
+  `bdd-legacy`.
 - `architecture/rust-port/`: the port plan, milestones, status, feature
   evidence, BDD workflow, and receipts.
 - `architecture/decisions/`: architecture decisions and the legacy map.
@@ -125,13 +125,12 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 
 ## M50 architecture and testing
 
-- **Bounded Contexts & `#4298` freeze:** Add new domain logic only to the
+- **Bounded Contexts:** Add new domain logic only to the
   owning Bounded-Context crate (`foundation`, `storage`, `command-core`,
   `parameters`, `assets`, `sketch`, `part`, `assembly`, `drawing`, `workspace`),
   new UI to `crates/gui/src/declarative/`, and new host orchestration to
-  `crates/head/src/runtime/`. Never add production `.rs` files to frozen
-  `#4298` legacy strangler surfaces (`archguard` enforces non-increasing file
-  ceilings and zero `#[path]`/`include!` escapes).
+  `crates/head/src/runtime/`. Never add a deleted legacy crate again
+  (`archguard` refuses it).
 - **Vertical slices (`FeatureSlice` / `CommandSlice`):** Implement every new
   CAD feature or command as a self-contained vertical slice registering its
   recipe, evaluation, preview, declarative `PropertyPanelSpec`, and wire
