@@ -76,6 +76,10 @@ pub(crate) const COARSE_SOLVER_TOL: f64 = LENGTH_TOLERANCE_CM * 100.0; // tol:so
 /// Planar/spatial coincidence and vertex matching tolerance (`10 * LENGTH_TOLERANCE_CM`).
 pub(crate) const GEOMETRIC_COINCIDENCE_TOL: f64 = LENGTH_TOLERANCE_CM * 10.0; // tol:geometric — 1e-6 cm spatial coincidence window
 
+/// Chord error of the points that a spline interpolates on an outline without a closed form. A
+/// cubic through these points deviates less than 1e-5 cm at a curvature radius of 2 cm.
+pub(crate) const OUTLINE_CHORD_CM: f64 = 1.0e-2; // tol:outline-chord — 1e-2 cm spacing of interpolation points
+
 /// Kernel geometric confusion tolerance matching `Precision::confusion()`.
 pub(crate) const CONFUSION_TOL: f64 = LENGTH_TOLERANCE_CM; // tol:kernel-confusion — 1e-7 cm canonical linear confusion
 

@@ -12,6 +12,7 @@ mod export;
 #[cfg(test)]
 mod export_tests;
 mod face_wire;
+mod hlr_curves;
 mod item_outline;
 mod item_pick;
 mod item_plane;
@@ -26,6 +27,7 @@ mod reference_shape;
 #[cfg(test)]
 mod reference_shape_tests;
 mod row_item;
+mod silhouette;
 mod sketch_overlay;
 mod spatial_item;
 mod surface_pick;

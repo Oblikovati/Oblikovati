@@ -4,16 +4,13 @@
 use crate::{
     codec::SavedDrawingLine,
     model::{DrawingBaseViewDefinition, DrawingViewSketchEntity},
-    projection::DrawingProjectionService,
+    projection::{DrawingProjectionService, SheetCurve},
     tolerances::{GEOM_EPS, NORM_EPS},
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{DomainError, PlanarArc, PlanarCurve};
 use oblikovati_part::EvaluatedPart;
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::TAU;
 
-const COLLINEAR_TOL_MM: f64 = 1.0e-3; // tol:sheet-collinearity — 1 um straight-polyline recognition floor
-const ARC_FIT_ABS_TOL_MM: f64 = 5.0e-2; // tol:arc-recognition — 0.05 mm sampled-arc circle fit floor
-const ARC_FIT_REL_TOL: f64 = 2.0e-2; // tol:arc-recognition — 2% relative chord-deflection circle fit tolerance
 const HOLE_DEDUP_TOL_MM: f64 = 1.0e-2; // tol:coincident-center — 0.01 mm projected circle deduplication window
 
 /// A straight 2D segment in sheet millimetres.
@@ -110,8 +107,8 @@ pub(super) fn extract_view_geometry(
         push_rect_segments(&mut geom.segments, view.center_x_mm, view.center_y_mm, w, h);
     } else if let Some(part) = source_part {
         let projected = DrawingProjectionService::project_part(view, part)?;
-        for line in projected.lines {
-            classify_projected_line(line, &mut geom);
+        for placed in united_curves(projected.curves) {
+            append_curve(placed, &mut geom);
         }
     }
     append_view_sketches(view, &mut geom);
@@ -262,118 +259,46 @@ fn push_sketch_rect(out: &mut Vec<ViewSegment>, origin: [f64; 2], min: [f64; 2],
     );
 }
 
-fn classify_projected_line(line: SavedDrawingLine, geom: &mut ViewGeometry) {
-    if line.points.len() < 2 {
-        return;
-    }
-    if line.points.len() == 2 || is_collinear(&line.points) {
-        if let (Some(&start), Some(&end)) = (line.points.first(), line.points.last()) {
-            geom.segments.push(ViewSegment {
-                start,
-                end,
-                hidden: line.hidden,
-            });
+/// Put an exact curve in the list of its type. A curve is an arc only when the projection of the
+/// model says so, thus an ellipse is never read as a circle (#4397).
+pub(super) fn append_curve(placed: SheetCurve, geom: &mut ViewGeometry) {
+    let hidden = placed.hidden;
+    match placed.curve {
+        PlanarCurve::Segment { start, end } => {
+            geom.segments.push(ViewSegment { start, end, hidden });
         }
-        return;
-    }
-    if let Some(arc) = try_fit_arc(&line.points, line.hidden) {
-        geom.arcs.push(arc);
-        return;
-    }
-    geom.polylines.push(line);
-}
-
-fn is_collinear(points: &[[f64; 2]]) -> bool {
-    let (Some(&a), Some(&b)) = (points.first(), points.last()) else {
-        return false;
-    };
-    let seg = ViewSegment {
-        start: a,
-        end: b,
-        hidden: false,
-    };
-    if seg.length() <= GEOM_EPS {
-        return false;
-    }
-    points
-        .iter()
-        .all(|&p| seg.distance_to_point(p) <= COLLINEAR_TOL_MM)
-}
-
-fn try_fit_arc(points: &[[f64; 2]], hidden: bool) -> Option<ViewArc> {
-    if points.len() < 4 {
-        return None;
-    }
-    let (first, last) = (*points.first()?, *points.last()?);
-    let closed = (first[0] - last[0]).hypot(first[1] - last[1]) <= ARC_FIT_ABS_TOL_MM;
-    let (p1, p2) = sample_circle_pair(points, closed, last);
-    let (center, radius) = circumcircle(first, p1, p2)?;
-    let tol = (radius * ARC_FIT_REL_TOL).max(ARC_FIT_ABS_TOL_MM);
-    let ok = points
-        .iter()
-        .all(|p| ((p[0] - center[0]).hypot(p[1] - center[1]) - radius).abs() <= tol);
-    ok.then(|| build_fitted_arc(points, center, radius, closed, hidden))
-}
-
-fn sample_circle_pair(pts: &[[f64; 2]], closed: bool, last: [f64; 2]) -> ([f64; 2], [f64; 2]) {
-    let n = pts.len();
-    if closed {
-        (pts[n / 3], pts[(2 * n) / 3])
-    } else {
-        (pts[n / 2], last)
+        PlanarCurve::Arc(arc) if arc.is_circular() => geom.arcs.push(view_arc(arc, hidden)),
+        curve => geom.polylines.push(SavedDrawingLine {
+            points: curve.display_points(crate::DISPLAY_MESH.chord_error),
+            hidden,
+        }),
     }
 }
 
-fn build_fitted_arc(pts: &[[f64; 2]], c: [f64; 2], r: f64, closed: bool, hidden: bool) -> ViewArc {
-    let signed = polyline_signed_sweep(pts, c);
-    let ccw = signed >= 0.0;
-    let is_full_circle = closed && signed.abs() > PI;
-    let sweep_rad = if is_full_circle {
-        TAU
-    } else {
-        signed.abs().min(TAU)
-    };
-    let sp = if ccw { pts[0] } else { pts[pts.len() - 1] };
+fn view_arc(arc: PlanarArc, hidden: bool) -> ViewArc {
     ViewArc {
-        center_mm: c,
-        radius_mm: r,
-        start_angle_rad: (sp[1] - c[1]).atan2(sp[0] - c[0]),
-        sweep_rad,
-        is_full_circle,
-        ccw,
+        center_mm: arc.center,
+        radius_mm: arc.radii[0],
+        // The angles of a view arc always go counterclockwise.
+        start_angle_rad: arc.start.min(arc.end()),
+        sweep_rad: arc.sweep.abs(),
+        is_full_circle: arc.is_closed(),
+        ccw: arc.sweep >= 0.0,
         hidden,
     }
 }
 
-fn polyline_signed_sweep(points: &[[f64; 2]], center: [f64; 2]) -> f64 {
-    let mut total = 0.0;
-    for pair in points.windows(2) {
-        let a0 = (pair[0][1] - center[1]).atan2(pair[0][0] - center[0]);
-        let a1 = (pair[1][1] - center[1]).atan2(pair[1][0] - center[0]);
-        let mut d = a1 - a0;
-        while d <= -PI {
-            d += TAU;
-        }
-        while d > PI {
-            d -= TAU;
-        }
-        total += d;
-    }
-    total
-}
-
-fn circumcircle(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Option<([f64; 2], f64)> {
-    let d = 2.0 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
-    if !d.is_finite() || d.abs() <= NORM_EPS {
-        return None;
-    }
-    let a2 = a[0] * a[0] + a[1] * a[1];
-    let b2 = b[0] * b[0] + b[1] * b[1];
-    let c2 = c[0] * c[0] + c[1] * c[1];
-    let ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
-    let uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
-    let r = (a[0] - ux).hypot(a[1] - uy);
-    (ux.is_finite() && uy.is_finite() && r.is_finite() && r > GEOM_EPS).then_some(([ux, uy], r))
+/// HLR cuts a curve at each seam and lists an edge that is sharp and also an outline two times.
+fn united_curves(curves: Vec<SheetCurve>) -> Vec<SheetCurve> {
+    let (hidden, visible): (Vec<_>, Vec<_>) = curves.into_iter().partition(|placed| placed.hidden);
+    let unite = |placed: Vec<SheetCurve>, hidden: bool| {
+        let curves = placed.into_iter().map(|placed| placed.curve).collect();
+        let united = PlanarCurve::join(curves, GEOM_EPS);
+        united
+            .into_iter()
+            .map(move |curve| SheetCurve { curve, hidden })
+    };
+    unite(visible, false).chain(unite(hidden, true)).collect()
 }
 
 fn accumulate_weighted(acc: &mut [f64; 3], pt: [f64; 2], weight: f64) {

@@ -10,9 +10,11 @@ pub mod coil;
 pub mod copy_object;
 pub mod decal;
 pub mod derive;
+pub(crate) mod edge_projection;
 pub mod emboss;
 pub mod evaluation_failure;
 pub mod export;
+pub(crate) mod face_outline;
 pub mod fit_mesh_face;
 pub mod freeform;
 pub mod import;
@@ -62,12 +64,11 @@ pub use prism::{
 };
 pub use prism::{
     BlendNamedTopology, BodyPresentationSource, CertifiedNamedSolidEvaluator,
-    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjectedCurve, DrawingProjection,
-    DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit,
-    PartKernelEvaluator, PrismAchievedTolerance, PrismMeshOptions, PrismPresentation,
-    PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot, PrismResolution,
-    PrismResolutionPolicy, PrismSurfaceKind, RigidMotion, TopologySummary,
-    drawing_projection_solids, retain_named_sketch_prism,
+    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjection, DrawingProjectionFrame,
+    NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator,
+    PrismAchievedTolerance, PrismMeshOptions, PrismPresentation, PrismProbeDefinition,
+    PrismProbeLoop, PrismProbeSnapshot, PrismResolution, PrismResolutionPolicy, PrismSurfaceKind,
+    RigidMotion, TopologySummary, drawing_projection_solids, retain_named_sketch_prism,
 };
 pub use prism_types::ReleaseProbeProperties;
 pub use region_identity::{

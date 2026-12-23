@@ -9,14 +9,24 @@ use oblikovati_api::types::{
     SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
 };
 use oblikovati_assembly::EvaluatedAssembly;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{DomainError, PlanarCurve};
 use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart, FeatureEvaluationStatus};
+
+/// One exact curve of a view in sheet millimetres; `hidden` selects the dashed line type.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetCurve {
+    pub curve: PlanarCurve,
+    pub hidden: bool,
+}
 
 /// Output of projecting an [`EvaluatedPart`] or [`EvaluatedAssembly`] into sheet millimetres.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProjectedDrawingView {
     pub visible_count: usize,
     pub hidden_count: usize,
+    /// The exact curves: dimensions and the export read these.
+    pub curves: Vec<SheetCurve>,
+    /// The points of `curves` for the display and for the saved view.
     pub lines: Vec<SavedDrawingLine>,
 }
 
@@ -35,7 +45,7 @@ impl DrawingProjectionService {
         let origin = part.bounds_center()?;
         let frame = view_frame(view, origin)?;
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
-        let [vis, hid] = part.sample_hlr_polylines(frame, deflection)?;
+        let [vis, hid] = part.hlr_curves(frame, deflection)?;
         build_projected_view(view, &vis, &hid)
     }
 
@@ -50,7 +60,7 @@ impl DrawingProjectionService {
         let world_frame = view_frame(view, origin)?;
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
         let [vis, hid] =
-            EvaluatedPart::sample_transformed_hlr_polylines(&instances, world_frame, deflection)?;
+            EvaluatedPart::transformed_hlr_curves(&instances, world_frame, deflection)?;
         build_projected_view(view, &vis, &hid)
     }
 
@@ -163,60 +173,56 @@ fn validate_view_placement(view: &DrawingBaseViewDefinition) -> Result<(), Domai
 
 fn build_projected_view(
     view: &DrawingBaseViewDefinition,
-    vis: &[Vec<[f64; 2]>],
-    hid: &[Vec<[f64; 2]>],
+    visible: &[PlanarCurve],
+    hidden: &[PlanarCurve],
 ) -> Result<ProjectedDrawingView, DomainError> {
-    let include_hidden = style_includes_hidden(view.style)?;
-    let (sin, cos) = sheet_rotation(view.rotation_deg);
-    let mut lines = Vec::with_capacity(vis.len() + usize::from(include_hidden) * hid.len());
-    push_mapped_lines(vis, false, view, (sin, cos), &mut lines)?;
-    if include_hidden {
-        let hidden_flag = view.style != WIREFRAME_VIEW_STYLE;
-        push_mapped_lines(hid, hidden_flag, view, (sin, cos), &mut lines)?;
+    let mut curves = place_on_sheet(visible, false, view);
+    if style_includes_hidden(view.style)? {
+        curves.extend(place_on_sheet(
+            hidden,
+            view.style != WIREFRAME_VIEW_STYLE,
+            view,
+        ));
     }
     Ok(ProjectedDrawingView {
-        visible_count: vis.len(),
-        hidden_count: hid.len(),
-        lines,
+        visible_count: visible.len(),
+        hidden_count: hidden.len(),
+        lines: curves.iter().map(display_line).collect(),
+        curves,
     })
 }
 
-fn push_mapped_lines(
-    raw: &[Vec<[f64; 2]>],
-    hidden: bool,
-    view: &DrawingBaseViewDefinition,
-    rot: (f64, f64),
-    out: &mut Vec<SavedDrawingLine>,
-) -> Result<(), DomainError> {
-    for poly in raw {
-        if poly.len() < 2 {
-            continue;
-        }
-        let points = poly
-            .iter()
-            .map(|p| map_sheet_point(*p, view, rot))
-            .collect::<Result<Vec<_>, _>>()?;
-        out.push(SavedDrawingLine { points, hidden });
+fn display_line(placed: &SheetCurve) -> SavedDrawingLine {
+    SavedDrawingLine {
+        points: placed.curve.display_points(crate::DISPLAY_MESH.chord_error),
+        hidden: placed.hidden,
     }
-    Ok(())
 }
 
-fn map_sheet_point(
-    pt: [f64; 2],
+fn place_on_sheet(
+    curves: &[PlanarCurve],
+    hidden: bool,
+    view: &DrawingBaseViewDefinition,
+) -> Vec<SheetCurve> {
+    let rotation = sheet_rotation(view.rotation_deg);
+    let place = |curve: &PlanarCurve| {
+        let curve = curve.map_similar(|point| sheet_point(point, view, rotation));
+        SheetCurve { curve, hidden }
+    };
+    curves.iter().map(place).collect()
+}
+
+/// Model centimetres in the view plane to sheet millimetres; the y axis of the sheet points down.
+fn sheet_point(
+    point: [f64; 2],
     view: &DrawingBaseViewDefinition,
     (sin, cos): (f64, f64),
-) -> Result<[f64; 2], DomainError> {
-    let x = pt[0] * view.scale * 10.0;
-    let y = -pt[1] * view.scale * 10.0;
-    let mapped = [
+) -> [f64; 2] {
+    let [x, y] = [point[0] * view.scale * 10.0, -point[1] * view.scale * 10.0];
+    [
         view.center_x_mm + (x * cos - y * sin),
         view.center_y_mm + (x * sin + y * cos),
-    ];
-    mapped
-        .iter()
-        .all(|v| v.is_finite())
-        .then_some(mapped)
-        .ok_or_else(|| proj_err("sheetPoint", "finite sheet millimetre coordinates"))
+    ]
 }
 
 fn style_includes_hidden(style: DrawingViewStyle) -> Result<bool, DomainError> {

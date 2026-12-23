@@ -378,8 +378,7 @@ mod work_axis_queries;
 mod work_plane_queries;
 
 pub use cut_edges::CutEdgeCurve2D;
-pub use projection::{
-    DrawingProjectedCurve, DrawingProjection, DrawingProjectionFrame, drawing_projection_solids,
-};
+pub(crate) use discretize::curve_parameters;
+pub use projection::{DrawingProjection, DrawingProjectionFrame, drawing_projection_solids};
 #[cfg(test)]
 pub use work_axis_queries::AnalyticEdgeAxisKind;

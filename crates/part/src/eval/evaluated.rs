@@ -377,18 +377,6 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("bounds_center", e))
     }
 
-    /// Project all live bodies via OCCT HLR and sample exact visible/hidden 2D polylines in model units.
-    pub fn sample_hlr_polylines(
-        &self,
-        frame: DrawingProjectionFrame,
-        deflection: f64,
-    ) -> Result<[Vec<Vec<[f64; 2]>>; 2], DomainError> {
-        let proj = self.project_hlr(frame)?;
-        let vis = self.sample_curve_list(&proj.visible, deflection)?;
-        let hid = self.sample_curve_list(&proj.hidden, deflection)?;
-        Ok([vis, hid])
-    }
-
     /// Compute exact 3D bounding-box center across all transformed part instances via `BRepBndLib`.
     pub fn transformed_bounds_center(
         instances: &[(&Self, [f64; 16])],
@@ -397,36 +385,6 @@ impl EvaluatedPart {
         let refs: Vec<_> = shapes.iter().collect();
         crate::kernel::prism::named::base_view::body_bounds_center(&refs)
             .map_err(|e| eval_err("transformed_bounds_center", e))
-    }
-
-    /// Project all transformed part instances through one shared OCCT HLR engine with occlusion.
-    pub fn sample_transformed_hlr_polylines(
-        instances: &[(&Self, [f64; 16])],
-        frame: DrawingProjectionFrame,
-        deflection: f64,
-    ) -> Result<[Vec<Vec<[f64; 2]>>; 2], DomainError> {
-        let shapes = collect_transformed_shapes(instances)?;
-        crate::kernel::prism::named::assembly_projection::sample_hlr_shapes(
-            &shapes, frame, deflection,
-        )
-        .map_err(|e| eval_err("sample_transformed_hlr", e))
-    }
-
-    fn sample_curve_list(
-        &self,
-        curves: &[crate::kernel::DrawingProjectedCurve],
-        deflection: f64,
-    ) -> Result<Vec<Vec<[f64; 2]>>, DomainError> {
-        curves
-            .iter()
-            .map(|c| {
-                c.display_parameters(&self.scope, self.document, deflection)?
-                    .into_iter()
-                    .map(|t| c.point_at(&self.scope, self.document, t))
-                    .collect()
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| eval_err("sample_hlr", e))
     }
 
     /// Produce read-only analytic body summaries for Assembly consumers.
@@ -459,7 +417,7 @@ impl EvaluatedPart {
     }
 }
 
-fn collect_transformed_shapes(
+pub(super) fn collect_transformed_shapes(
     instances: &[(&EvaluatedPart, [f64; 16])],
 ) -> Result<Vec<martensite_tkbrep::topods::Shape>, DomainError> {
     let mut shapes = Vec::new();

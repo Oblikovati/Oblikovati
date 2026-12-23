@@ -18,12 +18,11 @@ pub use named::{
     named_solid_part_properties, preview_sculpt_curves, retain_certified_named_sketch_prism,
 };
 pub use named::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectedCurve, DrawingProjection,
-    DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit,
-    PartKernelEvaluator, PrismSurfaceKind, RigidMotion, drawing_projection_solids,
-    retain_named_sketch_prism,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjection, DrawingProjectionFrame,
+    NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator,
+    PrismSurfaceKind, RigidMotion, drawing_projection_solids, retain_named_sketch_prism,
 };
-pub(crate) use named::{PreservedDerivedBody, stitch_shapes};
+pub(crate) use named::{PreservedDerivedBody, curve_parameters, stitch_shapes};
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;

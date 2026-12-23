@@ -10,7 +10,7 @@ use martensite_tkmath::geom_abs;
 // Matches the established desktop sketch display point limit.
 const MAXIMUM_CURVE_POINTS: u32 = 4096;
 
-pub(super) fn curve_parameters(
+pub(crate) fn curve_parameters(
     shape: &Shape,
     range: [f64; 2],
     deflection: f64,
