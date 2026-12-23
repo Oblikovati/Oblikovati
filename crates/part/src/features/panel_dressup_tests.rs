@@ -69,6 +69,22 @@ fn the_chamfer_panel_uses_the_values_of_its_mode() {
 }
 
 #[test]
+fn the_chamfer_panel_bevels_a_part_of_the_edge() {
+    let mut part = box_part();
+    let mut values = vec![
+        ("edges", selected([&vertical(&mut part)])),
+        ("distance", typed("1 mm")),
+        ("partial", ON),
+        ("partial_start", typed("5 mm")),
+        ("partial_length", typed("16 mm")),
+    ];
+    part.assert_panel_refused(Kind::Chamfer, &values, "a span of the 2 cm edge");
+    values[4] = ("partial_length", typed("10 mm"));
+    part.panel(Kind::Chamfer, &values);
+    part.assert_volume(2.0 - 0.005);
+}
+
+#[test]
 fn the_shell_panel_uses_the_faces_the_thickness_and_the_side() {
     let mut part = box_part();
     let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
