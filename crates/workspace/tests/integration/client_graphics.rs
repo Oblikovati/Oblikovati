@@ -11,7 +11,7 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_workspace::{
-    DrawnGraphics, DrawnShape, GraphicsColors, MemoryDocumentFiles, Workspace, WorkspaceHost,
+    DrawnGraphic, DrawnShape, GraphicsColors, MemoryDocumentFiles, Workspace, WorkspaceHost,
 };
 use serde_json::{Value, json};
 
@@ -68,15 +68,15 @@ fn triangle() -> Value {
     json!({"kind": "triangles", "coordinates": [-1, -1, 0, 1, -1, 0, 0, 1, 0]})
 }
 
-fn drawn(ws: &mut Files) -> DrawnGraphics {
-    ws.drawn_client_graphics(&TestTheme).unwrap()
+fn drawn(ws: &mut Files) -> Vec<DrawnGraphic> {
+    ws.drawn_client_graphics(&TestTheme).unwrap().graphics
 }
 
 /// The color of each corner of the only triangle.
 fn corner_colors(ws: &mut Files, primitive: &Value) -> Vec<[f32; 4]> {
     send(ws, METHOD_CLIENT_GRAPHICS_SET, group(primitive));
     let shown = drawn(ws);
-    let [graphic] = shown.graphics.as_slice() else {
+    let [graphic] = shown.as_slice() else {
         panic!("expected one graphic, got {shown:?}")
     };
     let DrawnShape::Triangles(triangles) = &graphic.shape else {
@@ -103,7 +103,7 @@ fn a_group_stays_with_its_document_until_the_client_deletes_it() {
     let listed = send(&mut ws, METHOD_CLIENT_GRAPHICS_LIST, json!({}));
     assert_eq!(listed["groups"][0]["clientId"], "fea");
     assert_eq!(listed["groups"][0]["lane"], "persistent");
-    assert_eq!(drawn(&mut ws).graphics.len(), 1);
+    assert_eq!(drawn(&mut ws).len(), 1);
 
     send(
         &mut ws,
@@ -111,11 +111,11 @@ fn a_group_stays_with_its_document_until_the_client_deletes_it() {
         json!({"type": "part", "name": "Other"}),
     );
     assert!(
-        drawn(&mut ws).graphics.is_empty(),
+        drawn(&mut ws).is_empty(),
         "the other document has no graphics"
     );
     send(&mut ws, METHOD_DOCUMENTS_ACTIVATE, json!({"id": first}));
-    assert_eq!(drawn(&mut ws).graphics.len(), 1);
+    assert_eq!(drawn(&mut ws).len(), 1);
 
     let before = ws.client_graphics_revision();
     send(
@@ -123,7 +123,7 @@ fn a_group_stays_with_its_document_until_the_client_deletes_it() {
         METHOD_CLIENT_GRAPHICS_DELETE,
         json!({"clientId": "fea"}),
     );
-    assert!(drawn(&mut ws).graphics.is_empty());
+    assert!(drawn(&mut ws).is_empty());
     assert!(ws.client_graphics_revision() > before);
 }
 
@@ -172,7 +172,7 @@ fn a_node_moves_hides_and_becomes_selectable() {
         METHOD_GRAPHICS_NODE_SET_VISIBLE,
         node(json!({"visible": false})),
     );
-    assert!(drawn(&mut ws).graphics.is_empty());
+    assert!(drawn(&mut ws).is_empty());
 }
 
 #[test]
@@ -246,7 +246,7 @@ fn a_built_in_color_map_has_the_range_of_the_legend_and_new_scalars_change_the_c
     let scalars = json!({"scalars": [0, 5, 10], "mapperName": COLORMAP_VIRIDIS});
     let gray = |ws: &mut Files| {
         let shown = drawn(ws);
-        let DrawnShape::Triangles(all) = &shown.graphics[0].shape else {
+        let DrawnShape::Triangles(all) = &shown[0].shape else {
             panic!("expected triangles")
         };
         all[0].map(|corner| corner.color[0])
@@ -281,7 +281,7 @@ fn strips_and_fans_have_one_front_side_and_items_have_their_colors() {
         assert_eq!(colors[..3], [[1.0, 0.0, 0.0, 1.0]; 3]);
         assert_eq!(colors[3..], [BLUE; 3]);
         let shown = drawn(&mut ws);
-        let DrawnShape::Triangles(all) = &shown.graphics[0].shape else {
+        let DrawnShape::Triangles(all) = &shown[0].shape else {
             panic!("expected triangles")
         };
         for [a, b, c] in all.iter().map(|corners| corners.map(|corner| corner.at)) {
@@ -335,8 +335,8 @@ fn interaction_graphics_are_not_in_the_list_and_go_away_on_clear() {
         update("overlay"),
     );
     let shown = drawn(&mut ws);
-    assert_eq!(shown.graphics.len(), 1, "an update replaces its lane");
-    assert!(shown.graphics[0].on_top);
+    assert_eq!(shown.len(), 1, "an update replaces its lane");
+    assert!(shown[0].on_top);
     let listed = send(&mut ws, METHOD_CLIENT_GRAPHICS_LIST, json!({}));
     assert_eq!(listed["groups"], json!([]));
     assert!(
@@ -351,7 +351,7 @@ fn interaction_graphics_are_not_in_the_list_and_go_away_on_clear() {
     );
     assert!(error.contains("persistent"), "{error}");
     send(&mut ws, METHOD_INTERACTION_GRAPHICS_CLEAR, json!({}));
-    assert!(drawn(&mut ws).graphics.is_empty());
+    assert!(drawn(&mut ws).is_empty());
 }
 
 #[test]
@@ -434,17 +434,22 @@ fn a_shown_legend_has_the_colors_of_its_registered_mapper() {
         METHOD_CLIENT_GRAPHICS_SET_LEGEND,
         legend(json!({})),
     );
-    let shown = ws.shown_viewport_legends();
-    assert_eq!(
-        shown[0].mapper.as_ref().unwrap().values,
-        Some(vec![0.0, 10.0])
+    let shown = ws.shown_viewport_legends(&TestTheme);
+    let (_, bar) = &shown[0];
+    assert_eq!((bar[0], bar[bar.len() - 1]), ([1.0, 0.0, 0.0, 1.0], BLUE));
+    send(
+        &mut ws,
+        METHOD_CLIENT_GRAPHICS_SET_LEGEND,
+        legend(json!({"discreteBands": 3})),
     );
+    let bands = ws.shown_viewport_legends(&TestTheme)[0].1.clone();
+    assert_eq!((bands.len(), bands[1]), (3, [0.5, 0.0, 0.5, 1.0]));
     send(
         &mut ws,
         METHOD_CLIENT_GRAPHICS_SET_LEGEND,
         legend(json!({"visible": false})),
     );
-    assert!(ws.shown_viewport_legends().is_empty());
+    assert!(ws.shown_viewport_legends(&TestTheme).is_empty());
     for (more, needle) in [
         (json!({"logScale": true}), "logScale"),
         (json!({"tickCount": 1000}), "tickCount 1000"),

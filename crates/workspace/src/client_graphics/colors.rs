@@ -149,11 +149,7 @@ impl ColorSource<'_> {
             legend.mapper_name == name && [self.client, ""].contains(&legend.client_id.as_str())
         };
         if let Some(legend) = self.legends.iter().find(own) {
-            return ScalarRange {
-                min: legend.min,
-                max: legend.max,
-                log: legend.log_scale,
-            };
+            return ScalarRange::of(legend);
         }
         ScalarRange {
             min: scalars.iter().copied().fold(f64::INFINITY, f64::min),
@@ -163,6 +159,26 @@ impl ColorSource<'_> {
     }
 }
 
+/// The colors of the bar of a legend from its least to its greatest value.
+pub(super) fn bar_colors(
+    legend: &ViewportLegendSpec,
+    mappers: &BTreeMap<String, GraphicsColorMapper>,
+    palette: &dyn GraphicsColors,
+    count: usize,
+) -> Vec<[f32; 4]> {
+    let range = ScalarRange::of(legend);
+    let own = legend.mapper.as_deref();
+    let mapper = own.or_else(|| mappers.get(&legend.mapper_name));
+    let color = |step: usize| {
+        let part = step as f64 / count.saturating_sub(1).max(1) as f64;
+        match mapper {
+            Some(mapper) => sample(mapper, range.value(part)),
+            None => palette.colormap(&legend.mapper_name, part as f32),
+        }
+    };
+    (0..count).filter_map(color).collect()
+}
+
 struct ScalarRange {
     min: f64,
     max: f64,
@@ -170,6 +186,22 @@ struct ScalarRange {
 }
 
 impl ScalarRange {
+    fn of(legend: &ViewportLegendSpec) -> Self {
+        Self {
+            min: legend.min,
+            max: legend.max,
+            log: legend.log_scale,
+        }
+    }
+
+    /// The value at a part of the range; the opposite of [`Self::position`].
+    fn value(&self, part: f64) -> f64 {
+        if self.log {
+            return self.min * (self.max / self.min).powf(part);
+        }
+        self.min + (self.max - self.min) * part
+    }
+
     fn position(&self, value: f64) -> f32 {
         let scale = |x: f64| if self.log { x.log10() } else { x };
         let inside = value.clamp(self.min, self.max);

@@ -36,6 +36,7 @@ pub mod sketch3d_panels;
 mod sketch_options_panel;
 pub mod software_update;
 pub mod view_models;
+mod viewport_legends;
 
 pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
@@ -72,6 +73,8 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use viewport_legends::GuiViewportLegend;
+pub(crate) use viewport_legends::ViewportLegends;
 
 #[cfg(test)]
 mod tests;
@@ -143,6 +146,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
     pub(crate) operation_dialogs: operation_dialogs::OperationDialogs,
     pub(crate) addin_panels: addin_panels::AddInPanels,
+    pub(crate) viewport_legends: viewport_legends::ViewportLegends,
 }
 
 impl EngineDeclarativeDocks {

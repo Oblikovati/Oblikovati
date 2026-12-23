@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The legends of the color bars that the clients put in the view of a document.
 
-use super::{colors::check_mapper, store::ClientGraphicsStore};
+use super::{
+    colors::{GraphicsColors, bar_colors, check_mapper},
+    store::ClientGraphicsStore,
+};
 use oblikovati_api::{
     types::{LEGEND_LOWER_RIGHT, LEGEND_UPPER_LEFT},
     wire::ViewportLegendSpec,
@@ -10,6 +13,8 @@ use oblikovati_foundation::DocumentId;
 
 const MAX_TICKS: i64 = 32;
 const MAX_BANDS: i64 = 64;
+/// The number of colors that show a bar without bands.
+const SMOOTH_STEPS: usize = 64;
 
 impl ClientGraphicsStore {
     /// Add a legend, or replace the one with the same id.
@@ -77,18 +82,21 @@ impl ClientGraphicsStore {
         self.legends.get(&document).cloned().unwrap_or_default()
     }
 
-    /// The visible legends. A registered mapper goes into the legend, because the window does not
-    /// know the mappers.
-    pub(super) fn shown_legends(&self, document: DocumentId) -> Vec<ViewportLegendSpec> {
+    /// The visible legends, each with the colors of its bar from the least to the greatest value.
+    pub(super) fn shown_legends(
+        &self,
+        document: DocumentId,
+        palette: &dyn GraphicsColors,
+    ) -> Vec<(ViewportLegendSpec, Vec<[f32; 4]>)> {
         let mut legends = self.legend_list(document);
         legends.retain(|legend| legend.visible.as_deref() != Some(&false));
-        for legend in &mut legends {
-            if legend.mapper.is_none() {
-                let mapper = self.mappers.get(&legend.mapper_name).cloned();
-                legend.mapper = mapper.map(Box::new);
-            }
-        }
-        legends
+        let colored = legends.into_iter().map(|legend| {
+            let bands = usize::try_from(legend.discrete_bands).unwrap_or(0);
+            let steps = if bands > 0 { bands } else { SMOOTH_STEPS };
+            let colors = bar_colors(&legend, &self.mappers, palette, steps);
+            (legend, colors)
+        });
+        colored.collect()
     }
 }
 

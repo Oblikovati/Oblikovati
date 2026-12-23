@@ -77,25 +77,22 @@ mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
-pub use client_graphics::{
-    DrawnGraphic, DrawnGraphics, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsPick,
-};
+pub use client_graphics::{DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsPick};
 pub use dispatch::{
     DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
 };
 pub use drawing_views::DrawingViewLocation;
-pub use events::{DomainEvent, DomainEventBus, EventSubscription};
+pub use events::{DomainEvent, DomainEventBus};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::{ApplicationOptions, WorkspacePreferences};
-pub use project::{DesignProject, ResolvedReference};
-pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
+pub use project::DesignProject;
+pub use propagation::{DownstreamRefreshReport, WorkspaceDependencies};
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
-pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
+pub use session::{DocumentSession, OpenDocument, PresentationDocument};
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_addin_panels::AddInPanelRevision;
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
-pub use workspace_sample::WorkspaceParameterRow;
 pub use workspace_windows::DocumentWindow;

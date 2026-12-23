@@ -85,18 +85,24 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(pick::nearest(&drawn.graphics, line, spans, aperture))
     }
 
-    /// The legends of the active document that the view shows, each with the colors of its bar.
+    /// The legends of the active document that the view shows, each with the colors of its bar
+    /// from the least to the greatest value. `colors` is as in [`Self::drawn_client_graphics`].
     ///
     /// # Example
+    /// ```no_run
+    /// use oblikovati_workspace::{GraphicsColors, MemoryDocumentFiles, Workspace};
+    /// fn count(ws: &Workspace<MemoryDocumentFiles>, theme: &dyn GraphicsColors) -> usize {
+    ///     ws.shown_viewport_legends(theme).len()
+    /// }
     /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.shown_viewport_legends().is_empty());
-    /// ```
-    pub fn shown_viewport_legends(&self) -> Vec<ViewportLegendSpec> {
+    pub fn shown_viewport_legends(
+        &self,
+        colors: &dyn GraphicsColors,
+    ) -> Vec<(ViewportLegendSpec, Vec<[f32; 4]>)> {
         let store = &self.state.client_graphics;
         let id = self.active_document_id();
-        id.map(|id| store.shown_legends(id)).unwrap_or_default()
+        id.map(|id| store.shown_legends(id, colors))
+            .unwrap_or_default()
     }
 }
 
