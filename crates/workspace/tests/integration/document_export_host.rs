@@ -40,7 +40,14 @@ fn export_writes_the_selected_bodies_of_an_inactive_part() {
     args["bodyKeys"] = json!([key]);
     let one = call(&host, METHOD_DOCUMENTS_EXPORT, args);
     assert_eq!(one["triangleCount"], 12);
-    for (path, format) in [("a.igs", "iges"), ("a.step", "step"), ("a.obj", "obj")] {
+    let others = [
+        ("a.igs", "iges"),
+        ("a.step", "step"),
+        ("a.obj", "obj"),
+        ("a.ply", "ply"),
+        ("a.3mf", "3mf"),
+    ];
+    for (path, format) in others {
         let args = json!({"path": path, "format": format, "document": part});
         call(&host, METHOD_DOCUMENTS_EXPORT, args);
     }
@@ -73,8 +80,11 @@ fn export_refuses_a_wrong_target_and_writes_nothing() {
     assert!(open.contains("not an open document"), "{open}");
     assert!(refuse(json!({"path": " ", "format": "step"})).contains("file path"));
     assert!(refuse(json!({"path": "e.gltf", "format": "gltf"})).contains("gltf"));
-    create(&host, "assembly", "Asm");
-    let assembly = refuse(json!({"path": "e.step", "format": "step"}));
-    assert!(assembly.contains("Assembly"), "{assembly}");
+    create(&host, "drawing", "Sheet");
+    let drawing = refuse(json!({"path": "e.step", "format": "step"}));
+    assert!(
+        drawing.contains("expected an open Part or Assembly"),
+        "{drawing}"
+    );
     assert!(!ws.files().contains("e.stl") && !ws.files().contains("e.step"));
 }

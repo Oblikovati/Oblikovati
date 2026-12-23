@@ -28,7 +28,10 @@ oblikovati-sketch = { path = "../sketch" }
 oblikovati-storage = { path = "../storage" }
 martensite-tkbo.workspace = true
 martensite-tkbrep.workspace = true
+martensite-tkde3mf.workspace = true
 martensite-tkdeiges.workspace = true
+martensite-tkdeobj.workspace = true
+martensite-tkdeply.workspace = true
 martensite-tkdestep.workspace = true
 martensite-tkdestl.workspace = true
 martensite-tkernel.workspace = true
@@ -38,12 +41,14 @@ martensite-tkg3d.workspace = true
 martensite-tkgeomalgo.workspace = true
 martensite-tkgeombase.workspace = true
 martensite-tkhlr.workspace = true
+martensite-tklcaf.workspace = true
 martensite-tkmath.workspace = true
 martensite-tkmesh.workspace = true
 martensite-tkoffset.workspace = true
 martensite-tkprim.workspace = true
 martensite-tksketch.workspace = true
 martensite-tktopalgo.workspace = true
+martensite-tkxcaf.workspace = true
 martensite-tkxsbase.workspace = true
 base64 = "=0.22.1"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -52,9 +57,7 @@ serde_yaml_ng = "=0.10.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 corliss = { git = "https://github.com/Oblikovati/Corliss", rev = "872ff91ea0fd9ebb3ad34d0030c67bbc7b5989fb", version = "=0.1.0" }
-martensite-tkdeobj.workspace = true
-martensite-tklcaf.workspace = true
-martensite-tkxcaf.workspace = true
-tempfile = "=3.27.0"
 
 [dev-dependencies]
+martensite-tkrwmesh.workspace = true
+tempfile = "=3.27.0"
