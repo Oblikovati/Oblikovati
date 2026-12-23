@@ -10,9 +10,9 @@ mod table_columns;
 pub use parameter_table::{
     ModelStateParameterBase, ModelStateParameterTable, ModelStateParameterValue,
 };
-pub use property_table::{
-    ModelStatePropertyBase, ModelStatePropertyTable, ModelStatePropertyValue,
-};
+pub use property_table::ModelStatePropertyTable;
+#[cfg(test)]
+pub use property_table::{ModelStatePropertyBase, ModelStatePropertyValue};
 pub use row_batch::ModelStateRowEdit;
 pub use suppression::ModelStateEditScope;
 pub use table_columns::ModelStateTableColumn;

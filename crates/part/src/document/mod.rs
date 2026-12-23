@@ -2,6 +2,7 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod derived_sources;
 mod feature_mutations;
 mod invariants;
 mod model_states;
@@ -12,6 +13,8 @@ mod sketch_marks;
 mod sketch_queries;
 mod sketch_relations;
 mod surfacing_state;
+
+pub(crate) use derived_sources::DerivedSources;
 
 use crate::{
     design_view::PartDesignViews,
@@ -31,7 +34,7 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
 use oblikovati_storage::RawDocumentPackage;
 use serde_yaml_ng::Value;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// Authoritative ordered Part feature graph (real migrated `FeatureSequence`).
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
@@ -51,7 +54,6 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
-    pub(crate) datum_visibility: BTreeMap<u64, bool>,
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     pub(crate) ipart_factory: Option<IpartFactory>,
@@ -91,8 +93,10 @@ pub struct PartDocument {
     pub(super) sketches: DocumentSketches,
     pub(super) features: PartFeatureGraph,
     pub(super) extras: PartExtras,
-    pub(super) derived_sources: BTreeMap<String, PartEvalSnapshot>,
+    pub(super) derived_sources: Arc<DerivedSources>,
     generation: u64,
+    /// The identity of this content. A copy has the same one until one of the two changes.
+    revision: Arc<()>,
 }
 
 impl PartDocument {
@@ -142,8 +146,9 @@ impl PartDocument {
             sketches: fields.sketches,
             features: fields.features,
             extras: fields.extras,
-            derived_sources: BTreeMap::new(),
+            derived_sources: Arc::default(),
             generation: 1,
+            revision: Arc::default(),
         }
     }
 
@@ -197,7 +202,7 @@ impl PartDocument {
         self.extras.preserved_package.as_ref()
     }
 
-    pub(crate) fn derived_sources(&self) -> &BTreeMap<String, PartEvalSnapshot> {
+    pub(crate) fn derived_sources(&self) -> &Arc<DerivedSources> {
         &self.derived_sources
     }
 
@@ -294,12 +299,13 @@ impl PartDocument {
     }
 
     pub(super) fn bump_generation(&mut self) {
-        self.generation = self.generation.saturating_add(1);
+        self.bump_generation_derived();
         self.base.mark_dirty();
     }
 
     pub(super) fn bump_generation_derived(&mut self) {
         self.generation = self.generation.saturating_add(1);
+        self.revision = Arc::default();
     }
 }
 

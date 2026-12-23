@@ -146,6 +146,13 @@ impl PartKernelEvaluator<'_> {
 }
 
 /// Replay a stored feature through the concrete certified kernel evaluator.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_certified_named_sketch_prism<H: crate::eval_source::PartHistoryOwner + ?Sized>(
     history: &H,
     document: DocumentGuid,

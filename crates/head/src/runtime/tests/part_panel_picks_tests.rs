@@ -142,7 +142,7 @@ fn an_extrude_takes_the_profile_under_the_cursor() {
 fn a_click_for_a_panel_without_a_tool_tells_that_it_is_not_available() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    start(&mut rt, "Part.Coil");
+    start(&mut rt, "Part.Thread");
     click_at(&mut rt, [1.0, 0.5]);
     assert!(
         rt.status_message().contains("no FeatureSlice"),

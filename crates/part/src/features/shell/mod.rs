@@ -17,11 +17,9 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
-        wire_helpers::{
-            first_scalar_f64, json_length_cm, json_name, resolve_body_and_face, scalar, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
 };
 use oblikovati_api::{
@@ -31,11 +29,10 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 pub(crate) use panel::panel_request;
-use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Shell feature"),
@@ -97,6 +94,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {

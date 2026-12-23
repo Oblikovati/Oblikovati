@@ -9,6 +9,20 @@ use crate::{
 use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentId};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane, SketchPlaneOptions};
 
+/// Two copies that changed apart can have the same generation, but not the same result (#4308).
+#[test]
+fn the_cache_knows_a_copy_that_changed_apart() {
+    let (mut part, _, _, _) = box_part(2.0);
+    let mut eval = PartEvaluationService::new();
+    let mut before = part.clone();
+    before.set_end_of_part(Some(0)).unwrap();
+    assert_eq!(eval.evaluate(&mut before).unwrap().body_count(), 0);
+    let first = part.features().features()[0].id();
+    part.rename_feature(first, "Renamed").unwrap();
+    assert_eq!(part.generation(), before.generation());
+    assert_eq!(eval.evaluate(&mut part).unwrap().body_count(), 1);
+}
+
 fn box_part(
     size: f64,
 ) -> (

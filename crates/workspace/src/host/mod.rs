@@ -9,6 +9,7 @@ mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
 mod commands_camera;
+mod derived_parts;
 mod document_export;
 mod documents;
 mod documents_files;
@@ -187,6 +188,7 @@ fn dispatch_documents<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     documents::try_dispatch(ws, guids, version, method, request)
+        .or_else(|| derived_parts::try_dispatch(ws, method, request))
         .or_else(|| documents_metadata::try_dispatch(&mut ws.state, guids, method, request))
         .or_else(|| documents_lifecycle::try_dispatch(ws, guids, version, method, request))
         .or_else(|| clients_and_exchange::try_dispatch(&mut ws.state, method, request))

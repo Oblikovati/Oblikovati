@@ -59,20 +59,6 @@ use crate::{
 };
 use oblikovati_api::types::ButtonStyle;
 
-/// The API request of a surfacing panel; `None` for a tool that has none yet.
-pub(super) fn panel_request(
-    kind: PartFeatureKind,
-) -> Option<crate::features::panel_input::PanelRequestFn> {
-    freeform_panels::panel_request(kind)
-        .or_else(|| between_panels::panel_request(kind))
-        .or_else(|| refine_panels::panel_request(kind))
-        .or_else(|| cut_panels::panel_request(kind))
-        .or_else(|| curve_panels::panel_request(kind))
-        .or_else(|| shape_panels::panel_request(kind))
-        .or_else(|| primary_panels::panel_request(kind))
-        .or_else(|| base_panels::panel_request(kind))
-}
-
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.
 pub(super) struct SurfacingSliceConfig {
     pub(super) command_id: &'static str,
@@ -93,6 +79,7 @@ pub(super) struct SurfacingSliceConfig {
     pub(super) hydrate_edit: HydrateEditFn,
     pub(super) scalars: FeatureScalarsFn,
     pub(super) apply_edit: ApplyEditFn,
+    pub(super) panel_request: crate::features::panel_input::PanelRequestFn,
 }
 
 /// Compact `PartSliceSpec` constructor for Surfacing and Freeform vertical slices.
@@ -105,6 +92,7 @@ pub(super) const fn surfacing_slice_spec(cfg: SurfacingSliceConfig) -> PartSlice
         hydrate_edit: cfg.hydrate_edit,
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
+        panel_request: cfg.panel_request,
     }
 }
 

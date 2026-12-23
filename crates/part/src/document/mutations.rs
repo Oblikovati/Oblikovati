@@ -7,21 +7,6 @@ use oblikovati_foundation::{Document, DomainError, ParameterId};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane};
 
 impl PartDocument {
-    /// Attach a named source Part document for Derived Part feature evaluation.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::PartDocument;
-    /// fn register(doc: &mut PartDocument, base: &PartDocument) {
-    ///     doc.register_derived_source("base.ipt", base);
-    /// }
-    /// ```
-    pub fn register_derived_source(&mut self, path: impl Into<String>, source: &PartDocument) {
-        self.derived_sources
-            .insert(path.into(), source.to_eval_snapshot());
-        self.bump_generation();
-    }
-
     /// Add a user parameter and refresh any dependent sketches transitively.
     ///
     /// # Example

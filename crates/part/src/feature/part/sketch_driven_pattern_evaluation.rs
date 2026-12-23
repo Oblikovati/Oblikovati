@@ -90,25 +90,21 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             Some(SketchDrivenPatternBasePoint::Coordinates(coords)) => Some(*coords),
             None => None,
         };
-        let reference_face = match (recipe.orientation, recipe.reference_face.as_deref()) {
-            (SketchDrivenPatternOrientation::ReferenceFace, Some(face_key)) => Some(
-                backend
-                    .resolve_planar_face(body, face_key)
-                    .map_err(PartFeatureFailure::BodyReference)?,
-            ),
-            (SketchDrivenPatternOrientation::ReferenceFace, None) => {
-                return Err(PartFeatureFailure::BodyReference(
+        if recipe.orientation == SketchDrivenPatternOrientation::ReferenceFace {
+            let face_key = recipe.reference_face.as_deref().ok_or_else(|| {
+                PartFeatureFailure::BodyReference(
                     "sketch driven pattern reference orientation: expected a reference face".into(),
-                ));
-            }
-            (SketchDrivenPatternOrientation::Identical, _) => None,
-        };
+                )
+            })?;
+            backend
+                .resolve_planar_face(body, face_key)
+                .map_err(PartFeatureFailure::BodyReference)?;
+        }
 
         let input = ResolvedSketchDrivenPattern {
             points,
             base_point,
             orientation: recipe.orientation,
-            reference_face,
             compute_method: recipe.compute_method,
             target: target_kind,
         };

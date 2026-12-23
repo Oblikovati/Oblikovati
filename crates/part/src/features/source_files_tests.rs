@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! `import`, `derive`, and the refusal of `decal` (#4308).
+use super::args_fixture::{Fixture, fixture};
+use crate::{
+    feature::{
+        derived_part::DeriveMirrorPlane, imported_model::ImportedFileKind,
+        part::PartFeatureDefinition,
+    },
+    features::PartFeatureSlice,
+};
+use oblikovati_api::wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT};
+use serde_json::{Value, json};
+use std::path::PathBuf;
+
+const BASE: &str = "/parts/base.opd";
+
+fn box_part(height: &str) -> Fixture {
+    let mut part = fixture();
+    part.add("extrude", json!({ "sketchIndex": 0, "distance": height }));
+    part
+}
+
+/// A part that can derive from a box of 1 x 1 x 2 cm.
+fn target() -> Fixture {
+    let mut part = fixture();
+    part.doc
+        .register_derived_source(BASE, &box_part("20 mm").doc);
+    part
+}
+
+fn edit(part: &mut Fixture, args: Value) -> Result<String, String> {
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let request = json!({ "id": id, "args": args }).to_string();
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_EDIT, &request)
+        .map_err(|cause| cause.to_string())
+}
+
+#[test]
+fn a_derived_part_has_the_scaled_body_of_its_source() {
+    let mut part = target();
+    let reply = part.add("derive", json!({ "sourcePath": BASE, "scale": 2.0 }));
+    assert_eq!(
+        (&reply["name"], &reply["healthy"]),
+        (&json!("Derive1"), &json!(true))
+    );
+    part.assert_volume(16.0);
+    edit(
+        &mut part,
+        json!({ "scale": null, "mirror": true, "mirrorPlane": "YZ" }),
+    )
+    .unwrap();
+    part.assert_volume(2.0);
+    let PartFeatureDefinition::DerivedPart(derived) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(derived.resolve().mirror, Some(DeriveMirrorPlane::YZ));
+    assert_eq!(derived.source_name(), "base.opd");
+}
+
+/// The cache of the evaluation must not keep the body of the old source.
+#[test]
+fn a_changed_source_changes_the_derived_body() {
+    let mut part = target();
+    part.add("derive", json!({ "sourcePath": BASE }));
+    part.assert_volume(2.0);
+    part.doc
+        .register_derived_source(BASE, &box_part("30 mm").doc);
+    part.assert_volume(3.0);
+    assert_eq!(part.doc.derived_source_paths(), [BASE]);
+}
+
+#[test]
+fn a_derive_refuses_what_it_cannot_make() {
+    let mut part = target();
+    let base = json!({ "sourcePath": BASE });
+    let cases = [
+        ("sourcePath", json!("/parts/other.opd")),
+        ("sourcePath", json!("  ")),
+        ("sourcePath", json!(4)),
+        ("style", json!("SingleComposite")),
+        ("scale", json!(0.0)),
+        ("scale", json!("2")),
+        ("mirror", json!("yes")),
+        ("mirrorPlane", json!("YZ")),
+        ("includeSketches", json!(true)),
+    ];
+    for (key, value) in cases {
+        part.assert_refused("derive", &base, key, value);
+    }
+}
+
+#[test]
+fn a_source_with_two_solids_makes_a_sick_feature() {
+    let mut source = box_part("20 mm");
+    source.add_box();
+    let mut part = fixture();
+    part.doc.register_derived_source(BASE, &source.doc);
+    let args = json!({ "sourcePath": BASE });
+    let reply = part.try_add("derive", args).unwrap();
+    assert_eq!(reply["healthy"], false, "{reply}");
+    let reason = reply["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("2 solid bodies: expected exactly one"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn only_a_derive_request_names_a_source_part() {
+    let mut part = target();
+    let source = |part: &Fixture, method: &str, request: Value| {
+        PartFeatureSlice::derived_source_request(&part.doc, method, &request.to_string())
+    };
+    let args = json!({ "sourcePath": BASE });
+    let import = json!({ "kind": "import", "args": args });
+    assert_eq!(source(&part, METHOD_FEATURES_ADD, import), None);
+    part.add("derive", args.clone());
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let edit = json!({ "id": id, "args": args });
+    assert_eq!(
+        source(&part, METHOD_FEATURES_EDIT, edit).as_deref(),
+        Some(BASE)
+    );
+    let missing = json!({ "id": 900, "args": args });
+    assert_eq!(source(&part, METHOD_FEATURES_EDIT, missing), None);
+    assert_eq!(source(&part, "features.get", json!({ "id": id })), None);
+}
+
+/// A tetrahedron with legs of 10 file units.
+fn stl_file(name: &str) -> PathBuf {
+    let corners = ["0 0 0", "10 0 0", "0 10 0", "0 0 10"];
+    let facets = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].map(|facet| {
+        let corners = facet.map(|corner| format!("vertex {}\n", corners[corner]));
+        format!(
+            "facet normal 0 0 0\nouter loop\n{}endloop\nendfacet\n",
+            corners.concat()
+        )
+    });
+    let text = format!("solid tetra\n{}endsolid tetra\n", facets.concat());
+    let path = std::env::temp_dir().join(format!("oblikovati_{}_{name}", std::process::id()));
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn an_import_reads_its_file_and_an_edit_changes_the_units() {
+    let path = stl_file("tetra.stl");
+    let mut part = fixture();
+    let reply = part.add(
+        "import",
+        json!({ "sourcePath": path, "stlUnits": "centimeter" }),
+    );
+    assert_eq!(reply["healthy"], true, "{reply}");
+    assert_eq!(
+        (&reply["name"], &reply["bodies"]),
+        (&json!("Import1"), &json!(1))
+    );
+    let scale = |part: &Fixture| match part.last() {
+        PartFeatureDefinition::ImportedModel(model) => (model.file_kind(), model.unit_scale()),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(scale(&part), (ImportedFileKind::Stl, 1.0));
+    edit(&mut part, json!({ "unitScale": null, "stlUnits": "inch" })).unwrap();
+    assert_eq!(scale(&part), (ImportedFileKind::Stl, 2.54));
+    let error = edit(&mut part, json!({ "stlUnits": "foot" })).unwrap_err();
+    std::fs::remove_file(path).unwrap();
+    assert!(error.contains("stlUnits \"foot\""), "{error}");
+}
+
+#[test]
+fn an_import_refuses_what_it_cannot_read() {
+    let path = stl_file("refused.stl");
+    let mut part = fixture();
+    let base = json!({ "sourcePath": path });
+    let cases = [
+        ("sourcePath", json!("/no/such.stl")),
+        ("sourcePath", json!("/no/such.dwg")),
+        ("fileKind", json!("Iges")),
+        ("importMode", json!("ReferenceModel")),
+        ("stlUnits", json!("mile")),
+        ("unitScale", json!(-1.0)),
+        ("bodyNames", json!(["Solid1"])),
+    ];
+    for (key, value) in cases {
+        part.assert_refused("import", &base, key, value);
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn a_decal_is_refused_with_the_reason() {
+    let error = fixture().try_add("decal", json!({})).unwrap_err();
+    assert!(error.contains("the viewport does not draw"), "{error}");
+}
+
+#[test]
+fn a_feature_with_a_source_file_has_no_scalars_to_edit() {
+    let mut part = target();
+    part.add("derive", json!({ "sourcePath": BASE }));
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let request = json!({ "id": id, "scalars": [{ "index": 0, "value": "2" }] }).to_string();
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    let error = PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_EDIT, &request);
+    let error = error.unwrap_err().to_string();
+    assert!(error.contains("edit derive with 1 scalars"), "{error}");
+}

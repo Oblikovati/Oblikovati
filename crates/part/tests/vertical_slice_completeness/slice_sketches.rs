@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Reusable 2D sketch and plane builders for `vertical_slice_completeness`.
 
-use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPlaneOptions};
 use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -53,6 +53,16 @@ pub(crate) fn rect_sketch_2d(x0: f64, y0: f64, w: f64, h: f64) -> Sketch2D {
         "construction_curves": [], "centerlines": [], "dimension_placements": []
     });
     Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap()
+}
+
+pub(crate) fn line_sketch_2d(start: [f64; 2], end: [f64; 2]) -> Sketch2D {
+    let (p1, p2, line) = (alloc_id(), alloc_id(), alloc_id());
+    let mut sketch = Sketch2D::default();
+    sketch.add_point(SketchEntityId(p1), start).unwrap();
+    sketch.add_point(SketchEntityId(p2), end).unwrap();
+    let ends = [SketchEntityId(p1), SketchEntityId(p2)];
+    sketch.add_line(SketchEntityId(line), ends).unwrap();
+    sketch
 }
 
 pub(crate) fn revolve_sketch_2d() -> (Sketch2D, u64) {

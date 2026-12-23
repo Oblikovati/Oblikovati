@@ -2,8 +2,6 @@
 //! Part Bounded Context: encapsulated `PartDocument` aggregate root, real migrated
 //! `PartFeatureGraph`, lossless `.opd`/`.obk`/`.ipt` `PartCodec`, and single checkpointed
 //! Martensite `PartEvaluationService`.
-// Modules that only the deleted legacy UI used stay until the parity check of #4308 decides them.
-#![allow(dead_code, unused_imports)]
 
 mod codec;
 mod compat_math;
@@ -21,6 +19,9 @@ mod prism_name;
 mod shape_generator;
 mod sketch_placement;
 mod sketch_projection;
+// The commands Surface.* and Freeform.* have no slice yet, and this is the only implementation of
+// their geometry. The parity check of #4308 decides which modules get a slice and which go.
+#[allow(dead_code, unused_imports)]
 mod surfacing;
 #[cfg(test)]
 mod tests;
@@ -55,8 +56,8 @@ mod identity {
         SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,
     };
     pub(crate) use oblikovati_foundation::{
-        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, PreparedExactReferenceBindings,
-        RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
+        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, RecipeIdAllocator,
+        ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
     };
 }
 mod sketch {
@@ -81,15 +82,11 @@ mod spatial_sketch {
 mod history {
     pub(crate) use crate::eval_source::{PartEvalSnapshot as DocumentSnapshot, SnapshotReplay};
     pub(crate) type DocumentEditHistory = dyn oblikovati_foundation::HasEvaluationScope;
-    pub(crate) type PreparedPrivateEdit<'a> = dyn crate::eval_source::PartPreparedCandidate + 'a;
-    pub(crate) type PreparedDependentRefresh<'a> =
-        dyn crate::eval_source::PartPreparedCandidate + 'a;
     pub(crate) use crate::sketch_placement::{
         DocumentSketchPlacementError, ResolvedDocumentSketch,
     };
     pub(crate) use oblikovati_foundation::{
-        EvaluationScope, EvaluationTransition, PreparedChoice, PreparedMapped, PreparedPublication,
-        PreparedValue, PublicationToken,
+        EvaluationScope, PreparedPublication, PublicationToken,
     };
 }
 

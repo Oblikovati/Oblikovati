@@ -6,19 +6,7 @@ mod panel;
 mod wire_add;
 
 use self::{edit::apply_edit, panel::FIELDS};
-use crate::{
-    feature::direct_edit::{
-        DirectEditCoordinateMode, DirectEditDefinition, DirectEditOperation,
-        DirectEditOperationKind, DirectEditScaleMode, DirectEditSelectionFilter,
-    },
-    features::{
-        spec::prelude::*,
-        wire_helpers::{
-            dto::{json_selector_str, resolve_body_selector},
-            json_opt_angle_rad, json_opt_length_cm,
-        },
-    },
-};
+use crate::{feature::direct_edit::DirectEditOperationKind, features::spec::prelude::*};
 pub(crate) use panel::{panel_request, primary_quantity};
 pub(crate) use wire_add::wire_add;
 
@@ -45,15 +33,8 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 });
-
-pub(super) fn selection_filter(faces: &[Vec<u8>]) -> DirectEditSelectionFilter {
-    if faces.is_empty() {
-        DirectEditSelectionFilter::Solids
-    } else {
-        DirectEditSelectionFilter::Faces
-    }
-}
 
 fn primary_scalar(kind: &DirectEditOperationKind) -> (&'static str, &'static str, f64) {
     match kind {

@@ -12,7 +12,6 @@ use crate::{
         wire_helpers::dto::resolve_open_or_closed_profile,
     },
     kernel::body_queries::hex_key,
-    sketch::SketchEntityId,
     surfacing::{fillets_blends::FlangeDirection, tool_contract::ContinuityOrder},
     vec3,
 };

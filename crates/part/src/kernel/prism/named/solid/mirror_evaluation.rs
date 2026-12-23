@@ -211,10 +211,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
             K::Emboss { source, emboss } => {
                 self.evaluate_mirror_emboss(feature, body, source, emboss, p, m)
             }
-            K::Chamfer {
-                source, chamfer, ..
-            } => self.evaluate_mirror_chamfer(feature, body, source, &chamfer, p, m),
-            K::Fillet { source, fillet, .. } => {
+            K::Chamfer { source, chamfer } => {
+                self.evaluate_mirror_chamfer(feature, body, source, &chamfer, p, m)
+            }
+            K::Fillet { source, fillet } => {
                 self.evaluate_mirror_fillet(feature, body, source, &fillet, p, m)
             }
             K::Draft { source, draft } => {

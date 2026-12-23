@@ -30,6 +30,13 @@ pub(crate) fn evaluate_feature(
 
 /// Evaluate a current, converged saved prism with an explicit modelling resolution.
 /// Example: `retain_certified_sketch_prism(&document, &definition, resolution)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_certified_sketch_prism<S: crate::eval_source::PartEvalSource + ?Sized>(
     document: &S,
     definition: &SketchPrismDefinition,

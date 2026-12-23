@@ -64,10 +64,14 @@ pub enum PartFeatureKind {
     ConvertToBaseFeature,
     Mesh,
     Stitch,
+    Coil,
+    Emboss,
+    Rib,
+    Unwrap,
 }
 
 impl PartFeatureKind {
-    /// Complete ordered catalog of all 56 Part feature, Datum, and Surfacing constructor variants.
+    /// Complete ordered catalog of all 60 Part feature, Datum, and Surfacing constructor variants.
     pub const ALL: &'static [Self] = &[
         Self::Extrude,
         Self::Revolve,
@@ -125,6 +129,10 @@ impl PartFeatureKind {
         Self::ConvertToBaseFeature,
         Self::Mesh,
         Self::Stitch,
+        Self::Coil,
+        Self::Emboss,
+        Self::Rib,
+        Self::Unwrap,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

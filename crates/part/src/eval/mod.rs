@@ -30,7 +30,7 @@ pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedF
 pub(crate) use face_wire::to_wire_edge_geometry;
 
 use crate::{
-    document::PartDocument,
+    document::{DerivedSources, PartDocument},
     eval_source::{PartEvalSnapshot, SketchSolveLimits},
     feature::part::PartReplayCheckpoints,
     kernel::{
@@ -54,7 +54,8 @@ pub struct PartEvaluationService {
     scope_epoch: u64,
     document_guid: Option<DocumentGuid>,
     checkpoints: Option<PartReplayCheckpoints<NamedSolid, EvaluationFailure>>,
-    published_generation: Option<u64>,
+    published_revision: Option<Arc<()>>,
+    published_sources: Option<Arc<DerivedSources>>,
     published_result: Option<EvaluatedPart>,
     total_feature_evaluations: u64,
     transient_brep: crate::kernel::TransientBrepRegistry,
@@ -99,7 +100,8 @@ impl PartEvaluationService {
             scope_epoch: 1,
             document_guid: None,
             checkpoints: None,
-            published_generation: None,
+            published_revision: None,
+            published_sources: None,
             published_result: None,
             total_feature_evaluations: 0,
             transient_brep: crate::kernel::TransientBrepRegistry::new(),
@@ -118,13 +120,6 @@ impl PartEvaluationService {
         self.checkpoints
             .as_ref()
             .map_or(0, PartReplayCheckpoints::len)
-    }
-
-    /// Return the latest published evaluation if it still matches `generation`.
-    pub fn cached_for_generation(&self, generation: u64) -> Option<&EvaluatedPart> {
-        (self.published_generation == Some(generation))
-            .then_some(self.published_result.as_ref())
-            .flatten()
     }
 
     /// Borrow the session-scoped transient B-Rep handle registry owned by this evaluation service.
@@ -181,7 +176,8 @@ impl PartEvaluationService {
         self.scope_owner.store(self.scope_epoch, Ordering::Release);
         self.document_guid = None;
         self.checkpoints = None;
-        self.published_generation = None;
+        self.published_revision = None;
+        self.published_sources = None;
         self.published_result = None;
         self.facet_cache.clear();
         self.stroke_cache.clear();
@@ -204,7 +200,8 @@ impl PartEvaluationService {
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
         self.checkpoints = Some(checkpoints);
-        self.published_generation = Some(doc.generation());
+        self.published_revision = Some(doc.revision().clone());
+        self.published_sources = Some(Arc::clone(doc.derived_sources()));
         self.published_result = Some(result.clone());
         self.facet_cache.clear();
         self.stroke_cache.clear();
@@ -227,7 +224,10 @@ impl PartEvaluationService {
 
     fn is_exact_cache_hit(&self, doc: &PartDocument) -> bool {
         self.document_guid == Some(doc.guid())
-            && self.published_generation == Some(doc.generation())
+            && self
+                .published_revision
+                .as_ref()
+                .is_some_and(|revision| Arc::ptr_eq(revision, doc.revision()))
             && self.checkpoints.is_some()
     }
 
@@ -255,7 +255,7 @@ impl PartEvaluationService {
     fn run_incremental(
         &self,
         guid: DocumentGuid,
-        derived: &std::collections::BTreeMap<String, PartEvalSnapshot>,
+        derived: &Arc<DerivedSources>,
         snapshot: &PartEvalSnapshot,
     ) -> Result<ReplayOutput, DomainError> {
         let scope = self.current_scope();
@@ -266,11 +266,19 @@ impl PartEvaluationService {
         if let Some(prev) = self
             .checkpoints
             .as_ref()
-            .filter(|_| self.document_guid == Some(guid))
+            .filter(|_| self.document_guid == Some(guid) && self.has_checkpoints_of(derived))
         {
             return replay_from_checkpoints(prev, snapshot, &mut kernel);
         }
         replay_full(snapshot, &mut kernel)
+    }
+
+    /// A checkpoint keeps the body of its source, so another source needs a full evaluation.
+    fn has_checkpoints_of(&self, derived: &Arc<DerivedSources>) -> bool {
+        let evaluated = self.published_sources.as_ref();
+        evaluated.is_some_and(|sources| {
+            Arc::ptr_eq(sources, derived) || (sources.is_empty() && derived.is_empty())
+        })
     }
 
     fn build_result(

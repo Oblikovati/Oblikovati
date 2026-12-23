@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! `sketch.addEntity` and `sketch.addAssociativeEntity` make their entities with the same code
+// SPDX-License-Identifier: GPL-2.0-only
+//! `sketch.addEntity` and `sketch.addAssociativeEntity` make their entities with the same code
 //! (#4308).
 
 use crate::sketch_bench::SketchBench;

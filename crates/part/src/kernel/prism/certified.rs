@@ -22,6 +22,13 @@ pub use crate::kernel::prism_types::PrismAchievedTolerance;
 
 /// Build a region and prism with the caller's explicit resolution and authored boundary.
 /// Example: `retain_certified_profile_prism(&profile, &selection, vector, resolution)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_certified_profile_prism(
     profile: &SketchProfile,
     selection: &SketchPrismSelection,
@@ -35,6 +42,13 @@ pub fn retain_certified_profile_prism(
 /// Returns one certified body per supplied boundary, in selection order. Boundary
 /// lineage resolves each region and the entire batch must succeed before anything
 /// is returned. Example: `retain_certified_profile_prisms(&profile, &selections, vector, resolution)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_certified_profile_prisms(
     profile: &SketchProfile,
     selections: &[SketchPrismSelection],

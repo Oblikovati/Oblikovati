@@ -10,28 +10,11 @@ use crate::{
     kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator},
 };
 use std::{borrow::Cow, collections::BTreeMap};
-/// Decline a named-face query when a diagnostic evaluator cannot resolve it.
-/// Example: `unavailable_planar_face(&key)` reports the offending key.
-pub fn unavailable_planar_face(key: &[u8]) -> String {
-    format!("face key {key:?}: expected a named planar-face evaluator")
-}
 /// One blend operation selected before construction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartBlendKind {
     Fillet,
     Chamfer,
-}
-impl PartBlendKind {
-    /// Decline an unavailable operation; example: `kind.unsupported()`.
-    pub fn unsupported<Failure>(self) -> PartFeatureFailure<Failure> {
-        let kind = match self {
-            Self::Fillet => "fillet",
-            Self::Chamfer => "chamfer",
-        };
-        PartFeatureFailure::Unsupported(format!(
-            "{kind}: expected an available named-edge evaluator"
-        ))
-    }
 }
 /// Current ordered diagnostics; these errors are not stored in authored recipes.
 #[derive(Clone, Debug, PartialEq)]

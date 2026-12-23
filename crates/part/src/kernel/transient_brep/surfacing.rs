@@ -24,6 +24,13 @@ pub struct SurfacingBodyMetrics {
 impl TransientBrepRegistry {
     /// Certify a live transient B-Rep handle with `BRepCheckAnalyzer`.
     /// Example: `registry.certify_handle(handle)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn certify_handle(&self, handle: i64) -> Result<(), String> {
         let shape = self.shape(handle)?;
         certify_shape(shape, &format!("transient body handle {handle}"))
@@ -31,6 +38,13 @@ impl TransientBrepRegistry {
 
     /// Compute certified surface area, volume, and tight axis-aligned bounds for `handle`.
     /// Example: `let metrics = registry.surfacing_metrics(handle)?;`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn surfacing_metrics(&self, handle: i64) -> Result<SurfacingBodyMetrics, String> {
         let shape = self.shape(handle)?;
         let mut sprops = GProps::new();
@@ -70,6 +84,13 @@ impl TransientBrepRegistry {
 
     /// Apply a `SurfacingTransform` about `pivot` to a definition-backed handle and certify the resulting B-Rep.
     /// Example: `registry.apply_surfacing_transform_to_model(handle, &pivot, transform)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn apply_surfacing_transform_to_model(
         &mut self,
         handle: i64,
@@ -83,6 +104,13 @@ impl TransientBrepRegistry {
 
     /// Mirror a definition-backed handle across `plane` and build a certified mirrored B-Rep handle.
     /// Example: `registry.mirror_model_across_plane(handle, &SymmetryPlane::world_xz())?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn mirror_model_across_plane(
         &mut self,
         handle: i64,

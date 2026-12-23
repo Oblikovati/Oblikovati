@@ -8,7 +8,7 @@ use crate::{
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
 };
-use oblikovati_foundation::{EvaluationScope, EvaluationTransition, HasEvaluationScope};
+use oblikovati_foundation::{EvaluationScope, HasEvaluationScope};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_sketch::{DocumentSketchId, DocumentSketches, SketchError};
 
@@ -80,15 +80,16 @@ pub trait PartEvalSource {
 }
 
 /// Document history owner providing both an `EvaluationScope` and a current `PartEvalSnapshot`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub trait PartHistoryOwner: HasEvaluationScope {
     /// Project the owner's current committed inputs into a `PartEvalSnapshot`.
     fn current_part_snapshot(&self) -> PartEvalSnapshot;
-}
-
-/// Private edit or dependent refresh candidate carrying a seal, source scope, and candidate Part snapshot.
-pub trait PartPreparedCandidate: oblikovati_foundation::SealedCandidate {
-    /// Project the candidate's staged Part evaluation snapshot.
-    fn candidate_part_snapshot(&self) -> PartEvalSnapshot;
 }
 
 /// Standalone immutable snapshot replay owner providing a live `EvaluationScope` without history mutation.
@@ -147,42 +148,6 @@ impl PartEvalSource for PartEvalSnapshot {
     }
     fn to_part_eval_snapshot(&self) -> PartEvalSnapshot {
         self.clone()
-    }
-}
-
-/// Candidate inputs and their original owner, retained across one accepted edit.
-pub struct PartCandidateGuard {
-    source: EvaluationScope,
-    candidate: PartEvalSnapshot,
-}
-
-impl PartCandidateGuard {
-    /// Capture the candidate while its source owner remains current.
-    pub fn capture<H: PartHistoryOwner + ?Sized>(
-        source: &EvaluationScope,
-        candidate: &PartEvalSnapshot,
-        owner: &H,
-    ) -> Result<Self, String> {
-        if !source.is_current(owner) {
-            return Err("part candidate guard: expected its current source history".into());
-        }
-        Ok(Self {
-            source: source.clone(),
-            candidate: candidate.clone(),
-        })
-    }
-
-    /// Check the accepted transition and all replay inputs.
-    pub fn matches<H: PartHistoryOwner + ?Sized>(
-        &self,
-        transition: &EvaluationTransition,
-        owner: &H,
-    ) -> bool {
-        transition.matches(&self.source, owner)
-            && self
-                .candidate
-                .part_replay_change(&owner.current_part_snapshot())
-                .is_none()
     }
 }
 

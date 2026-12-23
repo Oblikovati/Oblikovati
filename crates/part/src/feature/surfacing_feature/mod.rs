@@ -40,9 +40,11 @@ pub use definition::{
 };
 pub(crate) use eval_helpers::to_edge_side;
 pub use freeform_promote::freeform_to_subd_cage;
+#[cfg(test)]
+pub use inputs::resolve_surface_body_ref;
 pub use inputs::{
-    ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,
-    resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
+    SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
+    resolve_work_plane_ref,
 };
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
@@ -51,6 +53,7 @@ pub use kinds::{
     SurfacingEvalOptions, SurfacingMeshKind,
 };
 pub(crate) use network::join_profile;
+#[cfg(test)]
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
 pub(crate) use sketch_curves::sketch2d_curves;

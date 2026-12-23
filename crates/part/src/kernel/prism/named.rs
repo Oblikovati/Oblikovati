@@ -50,6 +50,13 @@ pub struct CertifiedPrismEvidence {
 }
 /// Evaluate an authored prism and certify its body/face names against construction history.
 /// Example: `retain_named_sketch_prism(&history, document_guid, FeatureId(1))?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_named_sketch_prism<H: crate::eval_source::PartHistoryOwner + ?Sized>(
     history: &H,
     document: DocumentGuid,
@@ -133,29 +140,22 @@ mod captured;
 mod face_topology;
 mod sheet_mass;
 pub(crate) mod solid;
-pub use captured::{
-    CapturedNamedSolid, capture_full_named_candidate, complete_named_candidate,
-    complete_named_checkpoints, prepare_dependent_named_publication,
-    prepare_full_named_publication, validate_full_named_snapshot,
-};
 pub use edge_pick::NamedEdgeHit;
 pub(crate) use edge_pick::edge_segments;
 pub use surface_pick::NamedSurfaceHit;
 mod subentities;
 mod surface_pick;
+pub use blend::{BlendCandidate, BlendNamedTopology, RigidMotion};
+#[cfg(test)]
 pub use blend::{
-    BlendCandidate, BlendHistoryRecord, BlendNamedTopology, MarkEligibility, RepairBodyDiagnostic,
-    RepairFaceNormalArrow, RigidMotion, RuledSurfaceArrow, SculptPreviewReport, SharedFilletVertex,
-    SolidFilletEdgeGroups, StitchAnalysisReport, StitchFreeEdgeReport, SurfaceTrimRegionPreview,
-    ThreadableFaceInfo, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgb_u8,
-    finish_appearance_rgba, preview_sculpt_curves,
+    MarkEligibility, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgba,
+    preview_sculpt_curves,
 };
 pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody, stitch_shapes};
 pub use face_topology::{PrismFaceTopology, PrismSurfaceKind};
-pub use solid::{
-    CertifiedNamedSolidEvaluator, NamedSolid, PartEvalCounts, PartKernelEvaluator,
-    named_solid_part_properties, retain_certified_named_sketch_prism,
-};
+pub use solid::{CertifiedNamedSolidEvaluator, NamedSolid, PartKernelEvaluator};
+#[cfg(test)]
+pub use solid::{named_solid_part_properties, retain_certified_named_sketch_prism};
 pub(crate) use subentities::analytic_edge_length;
 #[derive(Clone, Copy)]
 struct PrismOutputName {
@@ -338,6 +338,13 @@ impl super::PrismPresentationSource for NamedPrismSnapshot {
 
 /// Integrate current named bodies as one unit-density system in caller order.
 /// Example: `named_part_properties(history, guid, evaluation.ordered_bodies())?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn named_part_properties<'a>(
     history: &DocumentEditHistory,
     document: DocumentGuid,
@@ -367,11 +374,10 @@ mod projection;
 mod work_axis_queries;
 #[path = "named/work_plane_queries.rs"]
 mod work_plane_queries;
-pub use base_view::{DrawingBaseProjection, drawing_base_view_bodies, drawing_base_view_solids};
+
 pub use cut_edges::CutEdgeCurve2D;
 pub use projection::{
-    DrawingProjectedCurve, DrawingProjection, DrawingProjectionCurveKind, DrawingProjectionFrame,
-    drawing_projection_bodies, drawing_projection_solids,
+    DrawingProjectedCurve, DrawingProjection, DrawingProjectionFrame, drawing_projection_solids,
 };
-pub use work_axis_queries::{AnalyticEdgeAxis, AnalyticEdgeAxisKind};
-pub use work_plane_queries::NamedKeyedVertexHit;
+#[cfg(test)]
+pub use work_axis_queries::AnalyticEdgeAxisKind;

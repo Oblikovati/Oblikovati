@@ -6,18 +6,14 @@ use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{DeclarativeGuiEvent, PartPanelKind, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 
-const SLICELESS_PART_PANELS: [PartPanelKind; 12] = [
-    PartPanelKind::Coil,
+const SLICELESS_PART_PANELS: [PartPanelKind; 8] = [
     PartPanelKind::Slot,
     PartPanelKind::SketchDrivenPattern,
-    PartPanelKind::Rib,
-    PartPanelKind::Emboss,
     PartPanelKind::Decal,
     PartPanelKind::Thread,
     PartPanelKind::BendPart,
     PartPanelKind::Mark,
     PartPanelKind::Finish,
-    PartPanelKind::Unwrap,
     PartPanelKind::Ucs,
 ];
 
@@ -48,7 +44,7 @@ fn verify_extrude_panel_and_a11y(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 }
 
 #[test]
-fn all_twelve_sliceless_part_panels_refuse_apply_and_ok_without_a_feature_slice() {
+fn all_sliceless_part_panels_refuse_apply_and_ok_without_a_feature_slice() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     for kind in SLICELESS_PART_PANELS {

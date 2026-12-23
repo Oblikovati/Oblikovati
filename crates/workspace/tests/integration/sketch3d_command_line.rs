@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! A 3D sketch command reports success only when its entity is in the sketch (#4308).
+// SPDX-License-Identifier: GPL-2.0-only
+//! A 3D sketch command reports success only when its entity is in the sketch (#4308).
 
 use crate::sketch_bench::SketchBench;
 use oblikovati_api::wire::*;

@@ -4,6 +4,7 @@
 
 pub use crate::types::{CameraState, WorkspaceError};
 use crate::{
+    derived_sources::attach_derived_sources,
     selection::SelectionItem,
     session::SaveWarning,
     workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
@@ -81,7 +82,12 @@ impl<F: DocumentFiles> Workspace<F> {
         let (canonical, bytes) = self.read_canonical(path)?;
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
-        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
+        let (mut session, camera) =
+            decode_document(id, &bytes, canonical.clone(), version, guids, undo)?;
+        if let Some(part) = session.as_part_mut() {
+            let files = &mut self.files;
+            part.sync_derived_in_place(|part| attach_derived_sources(part, &canonical, files));
+        }
         let kind = session.kind();
         self.state
             .insert_opened_with_camera(id, kind, session, camera);

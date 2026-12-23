@@ -7,12 +7,10 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         FeatureId,
-        sketch_prism::SketchPrismSelection,
         work_axis::WorkAxisReference,
         work_geometry::{DatumLength, WorkPointReference},
         work_plane::{WorkPlaneFaceReference, WorkPlaneReference},
     },
-    kernel::PrismResolutionPolicy,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
@@ -91,6 +89,7 @@ pub(crate) fn scalar_int(index: i64, label: &str, value: f64) -> FeatureScalar {
 pub(crate) fn json_name(v: &Value, fallback: &str) -> String {
     v.get("name")
         .and_then(Value::as_str)
+        .filter(|name| !name.trim().is_empty())
         .unwrap_or(fallback)
         .into()
 }
@@ -233,15 +232,6 @@ pub(super) fn parse_angle_str_rad(
     }
 }
 
-pub(crate) fn json_angle_rad(
-    doc: &PartDocument,
-    v: &Value,
-    key: &str,
-    default_deg: f64,
-) -> Result<f64, DomainError> {
-    Ok(json_opt_angle_rad(doc, v, key)?.unwrap_or_else(|| default_deg.to_radians()))
-}
-
 pub(crate) fn json_u64(v: &Value, key: &str) -> Option<u64> {
     v.get(key).and_then(Value::as_u64)
 }
@@ -325,43 +315,6 @@ fn parse_opt_body_feature(v: &Value) -> Result<Option<FeatureId>, DomainError> {
     Ok(Some(FeatureId(id)))
 }
 
-pub(crate) fn resolve_body_and_edges(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(Vec<u8>, Vec<Vec<u8>>), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let edges = decode_key_list(v, "edgeKeys")?;
-    if !edges.is_empty() {
-        return Ok((body, edges));
-    }
-    let hex_edges = decode_hex_key_list(v, "edgeRefs")?;
-    if !hex_edges.is_empty() {
-        return Ok((body, hex_edges));
-    }
-    Err(wire_err(
-        "edgeKeys",
-        "at least one base64 edge reference key",
-    ))
-}
-
-pub(crate) fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
-    let Some(raw) = v.get(field).filter(|x| !x.is_null()) else {
-        return Ok(Vec::new());
-    };
-    let arr = raw
-        .as_array()
-        .ok_or_else(|| wire_err(field, format!("array of hex keys, got {raw}")))?;
-    arr.iter()
-        .map(|item| {
-            let s = item
-                .as_str()
-                .ok_or_else(|| wire_err(field, format!("hex key string, got {item}")))?;
-            decode_hex_bytes(field, s)
-        })
-        .collect()
-}
-
 pub(crate) fn decode_hex_bytes(field: &str, raw: &str) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || !trimmed.is_ascii() || !trimmed.len().is_multiple_of(2) {
@@ -395,30 +348,6 @@ pub(crate) fn resolve_body_and_face(
         .ok_or_else(|| wire_err("faceKey", "base64 face reference key"))?;
     let face = STANDARD.decode(raw).map_err(|e| wire_err("faceKey", e))?;
     Ok((body, face))
-}
-
-fn decode_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
-    let Some(arr) = v.get(field).and_then(Value::as_array) else {
-        return Ok(Vec::new());
-    };
-    arr.iter()
-        .map(|item| {
-            let s = item
-                .as_str()
-                .ok_or_else(|| wire_err(field, "base64 string"))?;
-            STANDARD.decode(s).map_err(|e| wire_err(field, e))
-        })
-        .collect()
-}
-
-pub(crate) fn resolve_source_feature_id(doc: &PartDocument, v: &Value) -> Result<u64, DomainError> {
-    if let Some(id) = json_u64(v, "sourceFeature") {
-        return Ok(id);
-    }
-    let last = last_feature_id(doc);
-    (last != 0)
-        .then_some(last)
-        .ok_or_else(|| wire_err("sourceFeature", "existing feature id"))
 }
 
 fn last_feature_id(doc: &PartDocument) -> u64 {
@@ -477,7 +406,3 @@ pub(crate) use self::dto::vec3_from;
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, origin_plane_ref, resolve_origin_or_work_plane, resolve_work_plane_id,
 };
-
-fn default_policy() -> PrismResolutionPolicy {
-    crate::eval::default_part_policy()
-}

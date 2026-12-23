@@ -208,12 +208,6 @@ enum LookupOutcome {
     Compute(Arc<InFlightSlot>),
 }
 
-pub(crate) fn is_cached(profile: &SketchProfile, resolution: Resolution) -> bool {
-    let key = RegionCacheKey::from_inputs(profile, resolution);
-    let guard = cache_state().lock().unwrap_or_else(|e| e.into_inner());
-    guard.entries.iter().any(|(stored, _)| stored == &key)
-}
-
 pub(crate) fn get_or_build(
     profile: &SketchProfile,
     resolution: Resolution,

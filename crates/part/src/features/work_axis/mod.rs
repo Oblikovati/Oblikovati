@@ -8,8 +8,6 @@ use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
-        PartFeatureKind,
-        panel_input::PanelRequestFn,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -25,7 +23,6 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
-use oblikovati_parameters::ParameterSheet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_WORK_AXES_CREATE, "Create a Work Axis"),
@@ -135,6 +132,7 @@ pub(crate) const LINE_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_line,
     scalars: wire::line_scalars,
     apply_edit: wire::edit_line,
+    panel_request: panel::line,
 };
 
 pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -161,6 +159,7 @@ pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_through_points,
     scalars: wire::points_scalars,
     apply_edit: wire::edit_through_points,
+    panel_request: panel::through_points,
 };
 
 fn axis_direction_label(dir: [f64; 3]) -> &'static str {
@@ -203,12 +202,4 @@ fn hydrate_through_points(def: &PartFeatureDefinition, _doc: &PartDocument) -> I
         ("points", sel_val(pts)),
         ("direction", PanelValue::Choice("Forward".into())),
     ])
-}
-
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::WorkAxisLine => panel::line,
-        PartFeatureKind::WorkAxisThroughPoints => panel::through_points,
-        _ => return None,
-    })
 }

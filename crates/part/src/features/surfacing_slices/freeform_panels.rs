@@ -2,8 +2,7 @@
 //! The panels of the freeform box, plane, and ball as API arguments (#4308).
 use crate::feature::freeform::FreeformPrimitive;
 use crate::features::{
-    PartFeatureKind,
-    panel_input::{PanelInput, PanelRequest, PanelRequestFn},
+    panel_input::{PanelInput, PanelRequest},
     spec::prelude::*,
 };
 use oblikovati_api::wire::featureargs::{
@@ -61,15 +60,6 @@ pub(super) const BALL_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: &[size("radius", "Radius", "5.0 cm"), LEVEL],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::FreeformBox => box_request,
-        PartFeatureKind::FreeformPlane => plane_request,
-        PartFeatureKind::FreeformQuadBall => ball_request,
-        _ => return None,
-    })
-}
-
 fn level(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     let choice = input.choice("level")?;
     let position = LEVEL_OPTS.iter().position(|option| *option == choice);
@@ -77,7 +67,7 @@ fn level(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     Ok(json!(position + 1))
 }
 
-fn box_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn box_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "sizeX": input.expression("sizeX")?,
         "sizeY": input.expression("sizeY")?,
@@ -87,7 +77,7 @@ fn box_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> 
     Ok(PanelRequest::feature(KIND_FREEFORM_BOX, args))
 }
 
-fn plane_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn plane_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "sizeX": input.expression("sizeX")?,
         "sizeY": input.expression("sizeY")?,
@@ -96,7 +86,7 @@ fn plane_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError
     Ok(PanelRequest::feature(KIND_FREEFORM_PLANE, args))
 }
 
-fn ball_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn ball_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({ "radius": input.expression("radius")?, "level": level(input)? });
     Ok(PanelRequest::feature(KIND_FREEFORM_QUAD_BALL, args))
 }

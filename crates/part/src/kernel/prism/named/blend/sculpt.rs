@@ -31,6 +31,13 @@ pub struct SculptPreviewReport {
 
 /// Compute exact B-rep intersection curves between `surfaces` and `target` (or pairwise) for preview.
 /// Example: `preview_sculpt_curves(Some(solid), &[surface], history, document)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn preview_sculpt_curves(
     target: Option<&NamedSolid>,
     surfaces: &[&NamedSolid],
@@ -281,6 +288,13 @@ fn section_edges(first: &Shape, second: &Shape) -> Result<Vec<Shape>, String> {
     Ok(edges)
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn sample_edge_polyline(shape: &Shape, segments: usize) -> Option<Vec<[f64; 3]>> {
     let e = edge(shape).ok()?;
     let adaptor = BRepAdaptorCurve::with_edge(&e).ok()?;

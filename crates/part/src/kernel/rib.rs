@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified Rib evaluation on top of Martensite solid construction and Boolean fuse.
+use super::rib_to_next::{RibSweep, fill_to_body, past_the_body, point_distance_to_shape};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationEntity, EvaluationFailure,
     EvaluationFailureKind, EvaluationPhase, NamedSolid,
@@ -23,9 +24,7 @@ use martensite_tktopalgo::{
     brep_bnd_lib::BRepBndLib,
     brep_builder_api::{
         BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon, BRepBuilderAPIMakeShape,
-        BRepBuilderAPIMakeVertex,
     },
-    brep_extrema::BRepExtremaDistShapeShape,
 };
 
 const BOUNDS_EPS: f64 = 1e-4;
@@ -52,6 +51,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     .for_feature(feature),
             )
         };
+        // The wall of the tool is straight, so a draft would have no effect on the result.
+        if input.draft != 0.0 {
+            let angle = input.draft.to_degrees();
+            return Err(failure(format!(
+                "draft {angle} deg: expected zero; the kernel makes walls without a draft"
+            )));
+        }
         let target_shape = body
             .native_shape(self.history, self.document)
             .map_err(failure)?;
@@ -78,7 +84,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             ));
         }
 
-        let tool_shape = match input.direction {
+        let (mut tool_shape, sweep) = match input.direction {
             RibDirection::ParallelToSketchPlane => {
                 build_parallel_rib(plane, &points_2d, &points_3d, bounds, &input)
                     .map_err(failure)?
@@ -87,6 +93,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 build_normal_rib(plane, &points_2d, bounds, &input).map_err(failure)?
             }
         };
+        if input.depth.is_none() || input.to_next {
+            tool_shape = fill_to_body(&tool_shape, target_shape, &sweep).map_err(failure)?;
+        }
 
         let resolution = match body {
             NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
@@ -137,7 +146,7 @@ fn build_parallel_rib(
     points_3d: &[[f64; 3]],
     bounds: [f64; 6],
     input: &ResolvedSketchRib<'_>,
-) -> Result<Shape, String> {
+) -> Result<(Shape, RibSweep), String> {
     let normal = plane.normal();
     let origin = plane.recipe().origin;
     let (min_n, max_n) = project_bounds_along(bounds, origin, normal);
@@ -179,7 +188,7 @@ fn build_parallel_rib(
             if max_s <= AIR_GAP_EPS {
                 return Err("no target solid lies in the selected rib direction".into());
             }
-            max_s
+            past_the_body(max_s, input)
         }
     };
     let mut spine = points_2d.to_vec();
@@ -198,7 +207,12 @@ fn build_parallel_rib(
         polygon.push(offset_world(plane_to_world(plane, shifted), normal, t0));
     }
     let extrude_vec = scale3(normal, t1 - t0);
-    extrude_polygon(&polygon, extrude_vec)
+    let sweep = RibSweep {
+        start: mid,
+        direction: sweep_3d,
+        depth,
+    };
+    Ok((extrude_polygon(&polygon, extrude_vec)?, sweep))
 }
 
 fn build_normal_rib(
@@ -206,7 +220,7 @@ fn build_normal_rib(
     points_2d: &[[f64; 2]],
     bounds: [f64; 6],
     input: &ResolvedSketchRib<'_>,
-) -> Result<Shape, String> {
+) -> Result<(Shape, RibSweep), String> {
     let normal = plane.normal();
     let origin = plane.recipe().origin;
     let (pos_min, pos_max) = project_bounds_along(bounds, origin, normal);
@@ -224,7 +238,7 @@ fn build_normal_rib(
     }
     let depth = match input.depth {
         Some(value) if !input.to_next => value,
-        _ => max_e,
+        _ => past_the_body(max_e, input),
     };
     let mut spine = points_2d.to_vec();
     if input.extend_profile {
@@ -258,7 +272,13 @@ fn build_normal_rib(
     }
     let mut polygon = left;
     polygon.extend(right.into_iter().rev());
-    extrude_polygon(&polygon, scale3(ext_dir, depth))
+    let ends = [points_2d[0], points_2d[points_2d.len() - 1]];
+    let sweep = RibSweep {
+        start: polyline_midpoint(&ends.map(|end| plane_to_world(plane, end))),
+        direction: ext_dir,
+        depth,
+    };
+    Ok((extrude_polygon(&polygon, scale3(ext_dir, depth))?, sweep))
 }
 
 fn extrude_polygon(points: &[[f64; 3]], vector: [f64; 3]) -> Result<Shape, String> {
@@ -397,22 +417,6 @@ fn shape_bounds(shape: &Shape) -> Result<[f64; 6], String> {
     bounds
         .get()
         .map_err(|cause| format!("rib target bounds: {cause}"))
-}
-
-fn point_distance_to_shape(point: [f64; 3], shape: &Shape) -> Result<f64, String> {
-    let mut vertex = BRepBuilderAPIMakeVertex::new(Point3::new(point[0], point[1], point[2]))
-        .map_err(|cause| format!("rib probe vertex: {cause}"))?;
-    let vertex_shape = vertex
-        .shape()
-        .map_err(|cause| format!("rib probe vertex shape: {cause}"))?;
-    let extrema = BRepExtremaDistShapeShape::with_shapes(vertex_shape, shape, Default::default())
-        .map_err(|cause| format!("rib clearance probe: {cause}"))?;
-    if !extrema.is_done() {
-        return Err("rib clearance probe did not converge".into());
-    }
-    extrema
-        .value()
-        .map_err(|cause| format!("rib clearance probe distance: {cause}"))
 }
 
 fn point_in_bounds(pt: [f64; 3], bounds: [f64; 6], eps: f64) -> bool {

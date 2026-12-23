@@ -4,8 +4,7 @@ use super::panel_parts::{operation, toggle};
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
     features::{
-        PartFeatureKind,
-        panel_input::{PanelInput, PanelRequest, PanelRequestFn},
+        panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
     },
     kernel::body_queries::hex_key,
@@ -39,20 +38,12 @@ pub(super) const MESH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::ConvertToBaseFeature => convert_request,
-        PartFeatureKind::Mesh => mesh_request,
-        _ => return None,
-    })
-}
-
-fn convert_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn convert_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({ "bodyKey": hex_key(&input.single_body("body")?), "name": "" });
     Ok(PanelRequest::feature(KIND_CONVERT_TO_BASE_FEATURE, args))
 }
 
-fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({ "path": input.text("path")?, "solid": input.toggle("solid")? });
     Ok(PanelRequest::feature(KIND_MESH, args))
 }

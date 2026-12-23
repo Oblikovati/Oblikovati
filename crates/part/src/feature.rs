@@ -71,15 +71,18 @@ pub mod work_point;
 
 use crate::dependency::DependencyGraph;
 pub use error::FeatureSequenceError;
+#[cfg(test)]
+pub use evaluation::FeatureReplayMismatch;
 pub use evaluation::{
     FeatureEvaluationStatus, FeatureHealthRecord, FeatureReplayController, FeatureReplayError,
-    FeatureReplayMismatch, FeatureReplayStep,
+    FeatureReplayStep,
 };
 pub use footprint::{FeatureReadFootprint, FeatureReadKey};
 pub use replay::FeatureReplayRange;
+#[cfg(test)]
+pub use suppression::FeatureSuppressionComparison;
 pub use suppression::{
-    FeatureSuppressionComparison, FeatureSuppressionCondition, FeatureSuppressionError,
-    FeatureSuppressionRecipe,
+    FeatureSuppressionCondition, FeatureSuppressionError, FeatureSuppressionRecipe,
 };
 
 /// Permanent document-local identity; reservation belongs outside undo snapshots.

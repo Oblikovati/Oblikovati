@@ -125,6 +125,10 @@ impl PartFixture {
             | PartFeatureKind::DeleteFace
             | PartFeatureKind::ReplaceFace
             | PartFeatureKind::Sculpt => self.dressup_edit_args(kind, &mut req),
+            PartFeatureKind::Coil
+            | PartFeatureKind::Emboss
+            | PartFeatureKind::Rib
+            | PartFeatureKind::Unwrap => self.part_kind_edit_args(kind, &mut req),
             PartFeatureKind::Hole => req.scalars = one_scalar("0.8"),
             PartFeatureKind::Shell => req.scalars = one_scalar("0.3"),
             PartFeatureKind::MoveBody => req.scalars = one_scalar("2.5"),
@@ -205,6 +209,10 @@ impl PartFixture {
                 featureargs::KIND_MOVE_BODY,
                 json!({ "bodyIndex": 0, "translation": [1.0, 0.0, 0.0] }),
             ),
+            PartFeatureKind::Coil
+            | PartFeatureKind::Emboss
+            | PartFeatureKind::Rib
+            | PartFeatureKind::Unwrap => self.part_kind_create(kind),
             PartFeatureKind::DeleteBody => self.delete_body(),
             PartFeatureKind::RectangularPattern => self.add_feature(
                 featureargs::KIND_PATTERN_RECTANGULAR,

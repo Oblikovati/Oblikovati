@@ -54,6 +54,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 });
 
 pub(crate) fn wire_add(

@@ -137,7 +137,6 @@ pub struct ResolvedBoundaryPatch<'a> {
     pub sketches: BTreeMap<u64, ResolvedDocumentSketch<'a>>,
     pub edge_sets: Vec<BoundaryEdgeSet>,
     pub guide_rails: Vec<BoundaryCurveRef>,
-    pub automatic_edge_chain: bool,
 }
 
 impl BoundaryPatchDefinition {
@@ -244,7 +243,6 @@ impl BoundaryPatchDefinition {
             sketches,
             edge_sets: self.recipe.edge_sets.clone(),
             guide_rails: self.recipe.guide_rails.clone(),
-            automatic_edge_chain: self.recipe.automatic_edge_chain,
         })
     }
 }

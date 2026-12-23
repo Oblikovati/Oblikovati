@@ -21,7 +21,7 @@ use crate::{
         },
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
         wire_helpers::{json_name, scalar, scalar_f64_at, scalar_int, wire_err},
     },
@@ -132,6 +132,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
 pub(crate) fn wire_add(

@@ -26,6 +26,13 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Result of hovering or clicking a sketch during feature profile selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub enum SketchProfilePickTarget {
     /// Pointer is inside one bounded atomic region (index into the sketch's `PlanarRegionSet`).
     Region { index: usize },
@@ -37,20 +44,16 @@ pub enum SketchProfilePickTarget {
     },
 }
 
-impl SketchProfilePickTarget {
-    /// Region indices targeted by this pick, in ascending order.
-    /// Example: `target.region_indices()`.
-    pub fn region_indices(&self) -> Vec<usize> {
-        match self {
-            Self::Region { index } => vec![*index],
-            Self::Loop { regions, .. } => regions.clone(),
-        }
-    }
-}
-
 /// Pick either a closed authored loop (when the ray lands on its perimeter within
 /// `perimeter_tolerance` in working units) or the single bounded atomic region under the ray.
 /// Example: `pick_sketch_profile(sketch, policy, view_line, 0.05)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn pick_sketch_profile(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
@@ -112,32 +115,15 @@ fn pick_profile_with_regions(
     Ok(target.map(|hit| (hit, all_regions)))
 }
 
-/// Pick a profile target and triangulate its regions in a single arrangement pass.
-/// Example: `pick_sketch_profile_with_triangles(sketch, policy, ray, 0.04, options)?`.
-pub fn pick_sketch_profile_with_triangles(
-    sketch: ResolvedDocumentSketch<'_>,
-    policy: crate::kernel::PrismResolutionPolicy,
-    ray: [[f64; 3]; 2],
-    perimeter_tolerance: f64,
-    options: crate::kernel::PrismMeshOptions,
-) -> Result<
-    Option<(
-        SketchProfilePickTarget,
-        Vec<crate::kernel::prism::DisplayTriangle>,
-    )>,
-    EvaluationFailure,
-> {
-    let Some((target, all_regions)) =
-        pick_profile_with_regions(sketch, policy, ray, perimeter_tolerance)?
-    else {
-        return Ok(None);
-    };
-    let triangles = triangulate_region_list(&all_regions, &target.region_indices(), options)?;
-    Ok(Some((target, triangles)))
-}
-
 /// Triangulate the selected certified sketch regions for viewport prehighlight display.
 /// Example: `sketch_profile_region_triangles(sketch, policy, &[0, 2], options)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn sketch_profile_region_triangles(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
@@ -291,6 +277,13 @@ fn find_closed_loop(
     Some(loop_ids)
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn curve_id(curve: &ProfileCurve) -> ProfileCurveId {
     match curve {
         ProfileCurve::Line { id, .. }

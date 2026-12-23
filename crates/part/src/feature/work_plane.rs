@@ -6,10 +6,11 @@ mod construction;
 mod extended;
 mod face_reference;
 mod go_prism_frame;
+#[cfg(test)]
+pub use extended::{WorkPlaneEdgeReference, WorkPlaneVertexReference};
 pub use extended::{
-    WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneExtendedRecipe,
-    WorkPlaneExtendedResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
-    WorkPlaneVertexReference,
+    WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneSurfaceReference,
+    WorkPlaneTopologyRef,
 };
 pub use face_reference::WorkPlaneFaceReference;
 mod recipe;
@@ -20,8 +21,10 @@ use super::{
     work_geometry::WorkPointReferenceExt,
 };
 use crate::{parameter::ParameterCollection, sketch::SketchPlane};
-pub use collection::{WorkPlaneFeatureRecipe, WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
-pub use recipe::{WorkPlaneDefinitionRecipe, WorkPlaneRecipe};
+pub use collection::{WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
+#[cfg(test)]
+pub use recipe::WorkPlaneDefinitionRecipe;
+pub use recipe::WorkPlaneRecipe;
 
 /// Origin construction frames, independent of collection positions or wire strings.
 pub use oblikovati_sketch::WorkPlaneOrigin;

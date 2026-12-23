@@ -20,12 +20,11 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BindTransientKeyArgs, BodyIndexArgs, BodyRenameArgs, BodySetVisibleArgs, CalculateFacetsArgs,
-    ConvexityEdgesArgs, FaceFacetsArgs, IsPointInsideArgs, IsPointInsideResult,
-    METHOD_BODY_BIND_TRANSIENT_KEY, METHOD_BODY_CONVEXITY_EDGES, METHOD_BODY_IS_POINT_INSIDE,
-    METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS, METHOD_BODY_VALIDATE,
-    METHOD_BODY_WIRES, METHOD_FACE_CALCULATE_FACETS, METHOD_FACE_CALCULATE_STROKES,
-    ValidateBodyArgs,
+    BindTransientKeyArgs, BodyIndexArgs, BodyRenameArgs, BodySetVisibleArgs, ConvexityEdgesArgs,
+    FaceFacetsArgs, IsPointInsideArgs, IsPointInsideResult, METHOD_BODY_BIND_TRANSIENT_KEY,
+    METHOD_BODY_CONVEXITY_EDGES, METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS, METHOD_BODY_VALIDATE, METHOD_BODY_WIRES,
+    METHOD_FACE_CALCULATE_FACETS, METHOD_FACE_CALCULATE_STROKES, ValidateBodyArgs,
 };
 use oblikovati_foundation::DomainError;
 

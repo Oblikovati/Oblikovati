@@ -44,6 +44,77 @@ pub(crate) enum FieldBlueprint {
     },
 }
 
+pub(crate) const fn quantity(
+    id: &'static str,
+    label: &'static str,
+    dimension: Dimension,
+    default_expr: &'static str,
+) -> FieldBlueprint {
+    FieldBlueprint::Quantity {
+        id,
+        label,
+        dimension,
+        default_expr,
+    }
+}
+
+pub(crate) const fn toggle(
+    id: &'static str,
+    label: &'static str,
+    default_checked: bool,
+) -> FieldBlueprint {
+    FieldBlueprint::Toggle {
+        id,
+        label,
+        default_checked,
+    }
+}
+
+pub(crate) const fn choice(
+    id: &'static str,
+    label: &'static str,
+    options: &'static [&'static str],
+    default_selected: &'static str,
+) -> FieldBlueprint {
+    FieldBlueprint::Choice {
+        id,
+        label,
+        options,
+        default_selected,
+        radio: false,
+    }
+}
+
+/// A selection of exactly one item.
+pub(crate) const fn one_pick(
+    id: &'static str,
+    label: &'static str,
+    kind: SelectorKind,
+) -> FieldBlueprint {
+    FieldBlueprint::Selector {
+        id,
+        label,
+        kind,
+        min_count: 1,
+        max_count: Some(1),
+    }
+}
+
+/// A size that is more than zero.
+pub(crate) const fn size(
+    id: &'static str,
+    label: &'static str,
+    dimension: Dimension,
+    default_expr: &'static str,
+) -> FieldBlueprint {
+    FieldBlueprint::PositiveQuantity {
+        id,
+        label,
+        dimension,
+        default_expr,
+    }
+}
+
 #[derive(Clone, Copy)]
 struct FieldHeader {
     id: &'static str,

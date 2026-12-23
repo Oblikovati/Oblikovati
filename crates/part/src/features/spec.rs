@@ -3,7 +3,7 @@
 //! used by all vertical Part `FeatureSlice` modules.
 
 pub(crate) use super::field::FieldBlueprint;
-use super::field::build_control;
+use super::{field::build_control, panel_input::PanelRequestFn};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -51,6 +51,20 @@ pub(crate) struct SectionBlueprint {
     pub(crate) fields: &'static [FieldBlueprint],
 }
 
+/// A section that is open when the panel opens.
+pub(crate) const fn open_section(
+    id: &'static str,
+    title: &'static str,
+    fields: &'static [FieldBlueprint],
+) -> SectionBlueprint {
+    SectionBlueprint {
+        id,
+        title,
+        collapsed: false,
+        fields,
+    }
+}
+
 /// Slice-owned Browser Edit hydration callback.
 pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &PartDocument) -> InitialPanelValues;
 
@@ -76,6 +90,7 @@ pub(crate) struct PartSliceSpec {
     pub(crate) hydrate_edit: HydrateEditFn,
     pub(crate) scalars: FeatureScalarsFn,
     pub(crate) apply_edit: ApplyEditFn,
+    pub(crate) panel_request: PanelRequestFn,
 }
 
 /// Hydrated panel values used when opening a slice in `ToolLaunchMode::Edit`.
@@ -263,6 +278,7 @@ pub(crate) struct ModifySliceConfig {
     pub(crate) hydrate_edit: HydrateEditFn,
     pub(crate) scalars: FeatureScalarsFn,
     pub(crate) apply_edit: ApplyEditFn,
+    pub(crate) panel_request: PanelRequestFn,
 }
 
 /// Compact `PartSliceSpec` constructor for `3D Model / Modify` vertical slices.
@@ -275,6 +291,7 @@ pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
         hydrate_edit: cfg.hydrate_edit,
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
+        panel_request: cfg.panel_request,
     }
 }
 
@@ -305,8 +322,8 @@ pub(crate) mod prelude {
         expr_val, modify_slice_spec, panel_map, sel_val,
     };
     pub(crate) use crate::features::panel_values::{
-        angle_value, axis_values, body_values, boolean_value, choice_value, edge_values,
-        face_values, feature_values, length_value, optional_angle_value, profile_tag, step_values,
+        angle_value, axis_values, body_values, boolean_value, choice_value, face_values,
+        length_value, profile_tag, step_values,
     };
     pub(crate) use crate::{
         document::PartDocument,
@@ -317,10 +334,10 @@ pub(crate) mod prelude {
             dto::{
                 body_key_in_evaluated, decode_wire_ref, decode_wire_refs, deserialize_dto,
                 eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
-                primary_solid_body_key, resolve_solid_target_body,
+                resolve_solid_target_body,
             },
             first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
-            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, vec3_from, wire_err,
+            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{

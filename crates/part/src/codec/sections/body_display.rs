@@ -2,6 +2,13 @@
 use super::*;
 impl DocumentPackage {
     /// Read preserved body names and legacy style intent; example: `package.body_display_metadata(key)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn body_display_metadata(
         &self,
         key: &str,

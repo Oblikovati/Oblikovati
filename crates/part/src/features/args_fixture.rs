@@ -180,6 +180,14 @@ impl Fixture {
         assert!(error.contains(key), "{key}: {error}");
     }
 
+    /// The same part, for a request that must not change this one.
+    pub(super) fn clone_of(&self) -> Self {
+        Self {
+            doc: self.doc.clone(),
+            eval: PartEvaluationService::new(),
+        }
+    }
+
     /// Add a box from (1, 0, 0) to (2, 1, 2) cm.
     pub(super) fn add_box(&mut self) {
         self.add("extrude", json!({ "sketchIndex": 0, "distance": "20 mm" }));

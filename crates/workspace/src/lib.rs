@@ -3,6 +3,7 @@
 //! user preferences, typed `DomainEvent` bus, cross-document evaluation propagation,
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
+mod derived_sources;
 mod dispatch;
 mod drawing_views;
 mod events;

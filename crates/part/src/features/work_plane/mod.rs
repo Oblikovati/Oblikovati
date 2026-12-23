@@ -11,8 +11,6 @@ use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
-        PartFeatureKind,
-        panel_input::PanelRequestFn,
         panel_values::{angle_value, length_value},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
@@ -30,7 +28,6 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
-use oblikovati_parameters::ParameterSheet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_WORK_PLANES_CREATE, "Create a Work Plane"),
@@ -234,6 +231,7 @@ pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_offset,
     scalars: wire::offset_scalars,
     apply_edit: wire::edit_offset,
+    panel_request: panel::offset,
 };
 
 pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
@@ -260,6 +258,7 @@ pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_parallel,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_parallel,
+    panel_request: panel::parallel,
 };
 
 pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -286,6 +285,7 @@ pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_three_points,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_three_points,
+    panel_request: panel::three_points,
 };
 
 pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
@@ -312,6 +312,7 @@ pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_line_point,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_line_point,
+    panel_request: panel::line_point,
 };
 
 pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -338,6 +339,7 @@ pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_line_point,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_normal_axis,
+    panel_request: panel::normal_axis,
 };
 
 pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -364,6 +366,7 @@ pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_angle_axis,
     scalars: wire::angle_scalars,
     apply_edit: wire::edit_angle_axis,
+    panel_request: panel::angle,
 };
 
 pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
@@ -390,6 +393,7 @@ pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit: hydrate_two_axes,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_two_axes,
+    panel_request: panel::two_axes,
 };
 
 fn hydrate_offset(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
@@ -456,17 +460,4 @@ fn hydrate_two_axes(def: &PartFeatureDefinition, _doc: &PartDocument) -> Initial
         ("axes", sel_val(tokens)),
         ("normal", PanelValue::Choice("RightHanded".into())),
     ])
-}
-
-pub(super) fn panel_request(kind: PartFeatureKind) -> Option<PanelRequestFn> {
-    Some(match kind {
-        PartFeatureKind::WorkPlaneOffset => panel::offset,
-        PartFeatureKind::WorkPlaneParallelThroughPoint => panel::parallel,
-        PartFeatureKind::WorkPlaneThroughThreePoints => panel::three_points,
-        PartFeatureKind::WorkPlaneLineThroughPoint => panel::line_point,
-        PartFeatureKind::WorkPlaneNormalToAxis => panel::normal_axis,
-        PartFeatureKind::WorkPlaneAtAngleAboutAxis => panel::angle,
-        PartFeatureKind::WorkPlaneThroughTwoAxes => panel::two_axes,
-        _ => return None,
-    })
 }

@@ -72,6 +72,13 @@ impl ResolvedRegionList {
         }
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub(crate) fn len(&self) -> usize {
         match self {
             Self::Standard(set) => set.regions().len(),
@@ -79,6 +86,13 @@ impl ResolvedRegionList {
         }
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub(crate) fn region(&self, index: usize) -> Option<&PlanarRegion> {
         match self {
             Self::Standard(set) => set.regions().get(index),
