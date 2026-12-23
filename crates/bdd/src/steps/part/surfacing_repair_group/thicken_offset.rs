@@ -3,17 +3,18 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_body_count, select_refs, work_surface_count},
+        patterns_work_group::ops::{
+            assert_body_count, planar_faces, select_refs, thicken_face, work_surface_count,
+        },
         shared::{
-            add_feature_wire, assert_text_absent, assert_text_visible, assert_widget_disabled,
-            assert_widget_visible, click_part_widget, double_click_part_widget,
-            execute_part_command, tap_part_key, type_part_text,
+            assert_text_absent, assert_text_visible, assert_widget_disabled, assert_widget_visible,
+            click_part_widget, double_click_part_widget, execute_part_command, tap_part_key,
+            type_part_text,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[given("a planar face is selected in the Thicken/Offset properties")]
 fn planar_face_selected_in_thicken(world: &mut BddWorld) {
@@ -56,11 +57,8 @@ fn properties_show_one_face_zero_mm(world: &mut BddWorld) {
 
 #[given("the user creates OffsetSrf1 by offsetting a planar face by 1 mm")]
 fn create_offsetsrf1_1mm(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "output": "surface" }),
-    );
+    let face = planar_faces(world, 0).swap_remove(0);
+    thicken_face(world, &face.key, "1 mm", "surface");
 }
 
 #[given(

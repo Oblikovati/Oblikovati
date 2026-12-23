@@ -4,11 +4,11 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count, assert_body_count_at_least, select_refs, set_body_visible,
-            work_surface_count,
+            assert_body_count, assert_body_count_at_least, copy_planar_faces, select_refs,
+            set_body_visible, work_surface_count,
         },
         shared::{
-            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
             right_click_part_widget,
         },
@@ -16,7 +16,6 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[when("Copy Object is selected from the expanded Modify panel")]
 fn select_copy_object_from_expanded_modify(world: &mut BddWorld) {
@@ -83,13 +82,7 @@ fn user_hides_cylindrical_solid(world: &mut BddWorld) {
     "the user creates six separate zero-offset surface bodies, one from each face of the block"
 )]
 fn user_creates_six_zero_offset_surfaces(world: &mut BddWorld) {
-    for i in 0..6 {
-        add_feature_wire(
-            world,
-            "thicken_offset",
-            json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
-        );
-    }
+    copy_planar_faces(world, 6);
 }
 
 #[given("the user makes the cylindrical solid visible again")]

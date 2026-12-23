@@ -107,8 +107,11 @@ fn irregular_row_appears_with_select_members(world: &mut BddWorld) {
 fn given_create_cp1_four_360(world: &mut BddWorld) {
     add_feature_wire(
         world,
-        "circular_pattern",
-        json!({ "features": ["Emboss1"], "axis": "origin/axis/y", "count": 4, "angle": "360 deg" }),
+        "patternCircular",
+        json!({
+            "sourceFeatures": ["Emboss1"], "count": 4, "angle": "360 deg",
+            "axisPoint": [0.0, 0.0, 0.0], "axisDir": [0.0, 1.0, 0.0],
+        }),
     );
     assert_feature_exists(world, "Circular Pattern1");
 }

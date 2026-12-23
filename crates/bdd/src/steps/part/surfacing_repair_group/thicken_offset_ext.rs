@@ -4,18 +4,17 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count, assert_body_count_at_least, assert_feature_exists, select_refs,
-            work_surface_count,
+            assert_body_count, assert_body_count_at_least, assert_feature_exists,
+            circular_end_face, planar_faces, select_refs, thicken_face, work_surface_count,
         },
         shared::{
-            add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
+            assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, execute_part_command, type_part_text,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[when("the user disables Automatic Blending")]
 fn disable_automatic_blending(world: &mut BddWorld) {
@@ -60,11 +59,8 @@ fn thicken1_appears_and_three_solids(world: &mut BddWorld) {
 
 #[given("the user creates Thicken1 as a 1 mm New Solid from the exposed circular planar end face")]
 fn create_thicken1_new_solid(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/1/face/0"], "distance": "1 mm", "newSolid": true }),
-    );
+    let face = circular_end_face(world);
+    thicken_face(world, &face.key, "1 mm", "newSolid");
 }
 
 #[given("Thicken1 is open for editing with Allow Approximation enabled")]
@@ -163,11 +159,8 @@ fn panel_shows_one_face_and_5mm(world: &mut BddWorld) {
     "the user creates Thicken1 from a planar face at 5 mm using the middle Direction and first Boolean option"
 )]
 fn create_thicken1_5mm_join(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/0"], "distance": "5 mm" }),
-    );
+    let face = planar_faces(world, 0).swap_remove(0);
+    thicken_face(world, &face.key, "5 mm", "join");
 }
 
 #[given("Thicken1 is open for editing")]

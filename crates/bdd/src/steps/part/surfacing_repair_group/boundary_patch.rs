@@ -3,7 +3,7 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{select_refs, work_surface_count},
+        patterns_work_group::ops::{copy_planar_faces, select_refs, work_surface_count},
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
@@ -107,13 +107,7 @@ fn dialog_closes_and_srf5_appears(world: &mut BddWorld) {
     "the user creates four separate zero-offset surfaces from four distinct planar block faces"
 )]
 fn create_four_zero_offset_surfaces(world: &mut BddWorld) {
-    for i in 0..4 {
-        add_feature_wire(
-            world,
-            "thicken_offset",
-            json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
-        );
-    }
+    copy_planar_faces(world, 4);
 }
 
 #[given(
