@@ -124,6 +124,8 @@ fn a_client_controls_a_native_addin() {
         "{report}"
     );
 
+    hear_a_command(&mut window);
+
     let source = format!(
         r#"
         local reply = oblikovati.call("addins.callAutomation", {{id = "{ADDIN}", method = "parameter"}})
@@ -147,6 +149,26 @@ fn a_client_controls_a_native_addin() {
     window.call("addins.setLoadBehavior", demand).unwrap();
     assert_eq!(fixture(&mut window).unwrap()["loadBehavior"], 1);
     refuse_wrong_controls(&mut window);
+}
+
+/// An add-in does its work when its command starts, thus it must get the event (#4387).
+fn hear_a_command(window: &mut Window) {
+    let command = json!({"id": "Acme.Hole", "displayName": "Acme Hole", "enabled": true});
+    window.call("commands.create", command).unwrap();
+    let run = json!({"id": "Acme.Hole"});
+    window.call("commands.execute", run).unwrap();
+    let limit = Instant::now() + STARTUP_LIMIT;
+    let started = json!({"type": "command.started", "command": "Acme.Hole"});
+    loop {
+        let ask = json!({"id": ADDIN, "method": "events"});
+        let heard = window.call("addins.callAutomation", ask).unwrap();
+        let heard = heard["result"].as_array().unwrap().clone();
+        if heard.contains(&started) {
+            return;
+        }
+        assert!(Instant::now() < limit, "no {started} in {heard:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 fn refuse_wrong_controls(window: &mut Window) {

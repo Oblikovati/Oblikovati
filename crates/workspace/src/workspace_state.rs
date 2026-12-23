@@ -50,6 +50,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
+    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
 }
 
 impl WorkspaceState {
@@ -73,6 +74,7 @@ impl WorkspaceState {
             document_sub_types: BTreeMap::new(),
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
+            addin_events: Default::default(),
         };
         state.sync_catalog_state();
         state
@@ -82,8 +84,12 @@ impl WorkspaceState {
         self.session_scalars.active_environment
     }
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
+        let changed = self.session_scalars.active_environment != env;
         self.session_scalars.active_environment = env;
         self.sync_catalog_state();
+        if changed {
+            self.announce_environment();
+        }
     }
     pub(crate) fn sync_catalog_state(&mut self) {
         let active_document_kind = self

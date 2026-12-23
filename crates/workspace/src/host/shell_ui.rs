@@ -204,7 +204,7 @@ fn activate_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u
             args.environment.0
         )));
     }
-    ws.shell.stores.active_parallel_env = None;
+    exit_parallel_env(ws)?;
     ws.set_active_environment(args.environment);
     ok_reply()
 }
@@ -264,6 +264,7 @@ fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
     if let Some(layout) = spec.layout {
         ws.shell.stores.workspace_layout = *layout;
     }
+    ws.announce_environment();
     ok_reply()
 }
 
@@ -281,11 +282,13 @@ fn find_parallel_env(ws: &WorkspaceState, id: &str) -> Result<EnvironmentSpec, E
 }
 
 fn exit_parallel_env(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    if ws.shell.stores.active_parallel_env.take().is_some()
-        && let Some(prior) = ws.shell.stores.saved_layout_before_env.take()
-    {
+    if ws.shell.stores.active_parallel_env.take().is_none() {
+        return ok_reply();
+    }
+    if let Some(prior) = ws.shell.stores.saved_layout_before_env.take() {
         ws.shell.stores.workspace_layout = prior;
     }
+    ws.announce_environment();
     ok_reply()
 }
 

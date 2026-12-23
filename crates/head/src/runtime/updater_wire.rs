@@ -262,6 +262,10 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
         if in_catalog {
             let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
+            if self.workspace.is_addin_command(command_id) {
+                // The call above started it. The add-in does the work after command.started.
+                return Ok(reply);
+            }
             self.start_command(command_id)
                 .map_err(oblikovati_api::Error)?;
             return Ok(reply);

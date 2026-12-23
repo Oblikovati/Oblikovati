@@ -33,7 +33,8 @@ use oblikovati_api::{
 };
 use oblikovati_viewport::ViewportWake;
 use oblikovati_workspace::{DispatchWakeup, DocumentFiles};
-use std::{collections::VecDeque, path::PathBuf, time::Duration};
+use serde::Serialize;
+use std::{collections::VecDeque, fmt::Debug, path::PathBuf, time::Duration};
 
 const QUEUE_CAPACITY: usize = 64;
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -104,6 +105,9 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         let outcome = self.runtime.poll(CALLS_PER_FRAME, &caller);
         let parts = caller.into_parts();
         let others = self.keep_own_events(parts);
+        for event in desktop.workspace_mut().take_addin_events() {
+            self.queue_event(&event);
+        }
         let completed = outcome.map_err(|cause| cause.to_string())?;
         for completed in self.earlier.take().into_iter().chain(completed) {
             self.accept(completed)?;
@@ -237,8 +241,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
     }
 
     /// The ABI does not name the add-in that made a call, thus each active add-in gets the event.
-    /// The pick ID tells an add-in if the event is its own.
-    fn queue_event(&mut self, event: &ViewportPickedEvent) {
+    /// The pick ID, the command ID, or the window ID tells an add-in if the event is its own.
+    fn queue_event(&mut self, event: &(impl Serialize + Debug)) {
         let payload = match serde_json::to_vec(event) {
             Ok(payload) => payload,
             Err(cause) => return self.startup.report(format!("event {event:?}: {cause}")),

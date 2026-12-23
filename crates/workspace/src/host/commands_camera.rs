@@ -113,20 +113,27 @@ fn dispatch_catalog(
 
 fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ExecuteCommandArgs = decode_wire_arguments(METHOD_COMMANDS_EXECUTE, request)?;
-    ws.events_mut().publish(DomainEvent::CommandStarted {
-        command_id: args.id.clone(),
-    });
-    let outcome = ws
-        .catalog()
-        .execute(&args)
-        .map(|_| ())
-        .map_err(|cause| Error(format!("commands.execute: {cause}")));
-    ws.events_mut().publish(DomainEvent::CommandEnded {
-        command_id: args.id.clone(),
-        committed: outcome.is_ok(),
-    });
-    outcome?;
+    ws.run_catalog_command(&args)?;
     ok_reply()
+}
+
+impl WorkspaceState {
+    /// Check a command of the catalog and tell the subscribers about its start and its end.
+    pub(crate) fn run_catalog_command(&mut self, args: &ExecuteCommandArgs) -> Result<(), Error> {
+        self.events_mut().publish(DomainEvent::CommandStarted {
+            command_id: args.id.clone(),
+        });
+        let outcome = self
+            .catalog()
+            .execute(args)
+            .map(|_| ())
+            .map_err(|cause| Error(format!("commands.execute: {cause}")));
+        self.events_mut().publish(DomainEvent::CommandEnded {
+            command_id: args.id.clone(),
+            committed: outcome.is_ok(),
+        });
+        outcome
+    }
 }
 
 fn ui_search(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

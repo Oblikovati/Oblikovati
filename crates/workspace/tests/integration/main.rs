@@ -5,6 +5,7 @@ use oblikovati_parameters as _;
 use serde as _;
 use serde_yaml_ng as _;
 
+mod addin_events;
 mod advanced_sketch_shapes;
 mod assembly_move_panel;
 mod assembly_replace_commit;
