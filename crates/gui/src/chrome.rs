@@ -88,7 +88,7 @@ pub(crate) fn ribbon_band(
                 crate::ribbon::RibbonTab::Tools,
                 crate::ribbon_panels::RibbonPanel::ToolOptions,
             ))
-            && request.commands.selected_face_appearances.len() == 1,
+            && request.commands.selected_face_count == 1,
     );
     let action =
         process_ribbon_key_tips(ui, request, &mut owners, &frame, blocked, grouped, height);
@@ -476,6 +476,7 @@ pub(crate) fn command_control(
     let clicked = draw();
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
     if ui.is_item_hovered()
         && let Some(next) = action.next_label(state)
     {

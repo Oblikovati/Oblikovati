@@ -149,6 +149,7 @@ fn compact_action(
     let disabled = ui.begin_disabled(!action.enabled(state));
     let clicked = icons.compact_button(ui, label, glyph);
     drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
     if clicked && action.dispatchable(state) {
         actions.push(action);
     }

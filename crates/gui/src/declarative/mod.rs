@@ -11,6 +11,7 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
+pub(crate) mod disabled_reason;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;

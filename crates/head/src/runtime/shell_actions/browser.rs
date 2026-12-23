@@ -64,6 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.clear_model_items();
                 Ok(())
             }
+            // Each right click asks to hide the dimensions, and none are shown.
+            GuiBrowserChoice::ShowFeatureDimensions(None) => Ok(()),
             // The pointer crosses a row; there is no command to refuse.
             GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),

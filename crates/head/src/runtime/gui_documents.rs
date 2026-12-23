@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_sketch_state(&mut commands);
         self.apply_sketch_grid(&mut commands);
         self.apply_sketch_annotations(&mut commands);
+        self.apply_window_state(&mut commands);
         commands
     }
 

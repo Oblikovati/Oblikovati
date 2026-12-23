@@ -106,31 +106,18 @@ pub(super) fn part_modify_controls(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
 ) {
     let icons = owners.icons;
-    use crate::icons::IconGlyph;
     let size = muted_command_position(ui, origin, icons, 0);
     let action = crate::GuiShellAction::Command("Modify.Hole");
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if icons.button(ui, "Hole", IconGlyph::Hole, size) {
-        actions.push(action);
-    }
-    drop(disabled);
+    icons.command_button(ui, "Hole", action, state, size, actions);
     if owners.hole_tip {
         crate::ribbon_key_tips::badge(ui, "HO");
     }
     let size = muted_command_position(ui, origin, icons, 1);
     let action = crate::GuiShellAction::OpenFillet;
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if icons.button(ui, "Fillet", IconGlyph::Fillet, size) {
-        actions.push(action);
-    }
-    drop(disabled);
+    icons.command_button(ui, "Fillet", action, state, size, actions);
     let size = muted_command_position(ui, origin, icons, 2);
     let action = crate::GuiShellAction::OpenChamfer;
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if icons.button(ui, "Chamfer", IconGlyph::Chamfer, size) {
-        actions.push(action);
-    }
-    drop(disabled);
+    icons.command_button(ui, "Chamfer", action, state, size, actions);
     let size = muted_command_position(ui, origin, icons, 3);
     icons.command_button(
         ui,

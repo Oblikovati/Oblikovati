@@ -67,6 +67,7 @@ pub mod updater_bridge;
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
 mod viewport_pick;
+mod window_state;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 mod work_overlay;

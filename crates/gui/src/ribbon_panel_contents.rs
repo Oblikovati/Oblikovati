@@ -308,11 +308,12 @@ pub(crate) fn draw_panel_content(
             );
             owners.icons.cursor(ui, origin, position);
             let ucs_action = GuiShellAction::Command("Work.UCS");
-            let _muted = ui.begin_disabled(!ucs_action.enabled(state));
-            if owners
-                .icons
-                .button(ui, "UCS", IconGlyph::WorkCoordinateSystem, size)
-            {
+            let muted = ui.begin_disabled(!ucs_action.enabled(state));
+            let glyph = IconGlyph::WorkCoordinateSystem;
+            let chosen = owners.icons.button(ui, "UCS", glyph, size);
+            drop(muted);
+            crate::declarative::disabled_reason::explain(ui, &ucs_action, state);
+            if chosen {
                 actions.push(ucs_action);
             }
         }
@@ -374,10 +375,9 @@ fn part_create_controls(
             crate::ribbon_key_tips::badge(ui, "EX");
         }
     }
-    if !extrude_can_start(state)
-        && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
-    {
-        ui.tooltip_text(NOT_PORTED);
+    if !extrude_can_start(state) {
+        use crate::declarative::disabled_reason::{reason, show};
+        show(ui, reason(&GuiShellAction::OpenExtrude, state));
     }
     owners
         .quick_access

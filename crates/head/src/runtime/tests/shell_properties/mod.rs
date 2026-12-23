@@ -6,3 +6,4 @@ mod file_action_tests;
 mod preference_action_tests;
 mod property_action_tests;
 mod selection_view_tests;
+mod window_state_tests;

@@ -42,7 +42,6 @@ pub struct GuiCommandState {
     pub model_pick_cue: Option<crate::GuiModelPickCue>,
     /// The picked point remains the toolbar anchor until the selected face changes.
     pub face_toolbar_anchor: Option<crate::GuiModelPickCue>,
-    pub sketch_block_names: Vec<String>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
@@ -59,8 +58,8 @@ pub struct GuiCommandState {
     pub selected_body_key: Option<String>,
     /// Exact keys of all selected bodies, in selection order.
     pub selected_body_keys: Vec<String>,
-    /// Current exact face references and whether each has an override.
-    pub selected_face_appearances: Vec<(String, bool)>,
+    /// Number of selected faces of the active document.
+    pub selected_face_count: usize,
     pub documents: Vec<oblikovati_api::wire::DocumentInfo>,
     /// Active model-state names, keyed by document identity.
     pub document_model_states: std::collections::BTreeMap<u64, String>,
