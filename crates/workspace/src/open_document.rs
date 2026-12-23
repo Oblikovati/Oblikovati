@@ -203,6 +203,25 @@ impl OpenDocument {
         }
     }
 
+    /// Give a document that was made now its type, without an undo step.
+    pub(crate) fn declare_sub_type(&mut self, sub_type: &str) {
+        let sub_type = sub_type.to_owned();
+        match self {
+            Self::Part(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+            Self::Assembly(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+            Self::Drawing(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+            Self::Presentation(s) => {
+                s.sync_derived_in_place(|d| d.base_mut().metadata_mut().sub_type = sub_type)
+            }
+        }
+    }
+
     pub(crate) fn set_display_name(&mut self, name: String) {
         delegate_mut!(self, set_display_name, name)
     }

@@ -48,7 +48,7 @@ pub(crate) fn decode_document(
     Ok((session, camera))
 }
 
-fn reject_legacy_unported_features(
+pub(crate) fn reject_legacy_unported_features(
     kind: DocumentKind,
     pkg: &RawDocumentPackage,
 ) -> Result<(), WorkspaceError> {
@@ -213,7 +213,7 @@ pub(crate) fn encode_for_save<F: DocumentFiles>(
     Ok((next, pkg.encode().map_err(codec_err)?, warnings))
 }
 
-fn encode_domain_package<F: DocumentFiles>(
+pub(crate) fn encode_domain_package<F: DocumentFiles>(
     doc: &OpenDocument,
     destination: &Path,
     files: &mut F,
@@ -365,7 +365,7 @@ fn restore_identity(
     record.restore(&base).map_err(id_err)
 }
 
-fn placeholder_identity(version: &str) -> FileIdentity {
+pub(crate) fn placeholder_identity(version: &str) -> FileIdentity {
     FileIdentity {
         internal_name: "00000000-0000-4000-8000-000000000000"
             .parse()

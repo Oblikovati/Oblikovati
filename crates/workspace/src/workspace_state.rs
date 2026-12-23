@@ -47,7 +47,6 @@ pub(crate) struct WorkspaceState {
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
     pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
     pub(crate) guid_source: Box<dyn GuidSource>,
-    pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
 }
@@ -74,7 +73,6 @@ impl WorkspaceState {
             studio_lighting: Default::default(),
             live_clipping: Default::default(),
             guid_source: Box::new(SystemGuidSource),
-            document_sub_types: BTreeMap::new(),
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
         };
@@ -447,12 +445,16 @@ pub(crate) fn save_as_display_name(doc: &OpenDocument, destination: &Path) -> Op
     (!stem.is_empty()).then(|| stem.to_owned())
 }
 
-fn wrap_new<D: Document>(mut doc: D, id: FileIdentity, undo: usize) -> Box<DocumentSession<D>> {
+pub(crate) fn wrap_new<D: Document>(
+    mut doc: D,
+    id: FileIdentity,
+    undo: usize,
+) -> Box<DocumentSession<D>> {
     doc.base_mut().set_guid(id.internal_name);
     Box::new(DocumentSession::new(doc, None, id, undo, false))
 }
 
-fn new_session(
+pub(crate) fn new_session(
     id: DocumentId,
     kind: DocumentKind,
     name: String,

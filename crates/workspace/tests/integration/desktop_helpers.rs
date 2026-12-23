@@ -267,7 +267,10 @@ fn workspace_command_tools_keyboard_routing_search_repl_and_project_file() {
     // Load `.opj` project file through `DocumentFiles`.
     let project_path = Path::new("/virtual/shop.opj");
     ws.files_mut()
-        .insert(project_path, b"name: \"Shop Floor\"\n".to_vec())
+        .insert(
+            project_path,
+            b"schemaVersion: 1\nname: Shop Floor\n".to_vec(),
+        )
         .unwrap();
     ws.load_project_file(project_path).unwrap();
     assert_eq!(ws.project().name(), "Shop Floor");

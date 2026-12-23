@@ -16,6 +16,7 @@ mod panel_values;
 mod part_panel_commit;
 mod preferences;
 mod project;
+mod project_file;
 mod propagation;
 mod selection;
 mod session;
@@ -55,9 +56,13 @@ mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_state;
+mod workspace_templates;
 mod workspace_tool_commit;
 mod workspace_windows;
 mod workspace_work_overlay;
+
+#[cfg(test)]
+use tempfile as _;
 
 #[cfg(test)]
 mod coverage_unit_tests;
@@ -104,4 +109,5 @@ pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::WorkspaceDisplaySnapshot;
 pub use workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 pub use workspace_sample::WorkspaceParameterRow;
+pub use workspace_templates::{TemplateFile, TemplateFolder, TemplateMaterial};
 pub use workspace_windows::DocumentWindow;

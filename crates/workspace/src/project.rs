@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Active `DesignProject` managing workspace root, search paths, templates, and libraries.
 
-use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Deterministic resolution of a referenced CAD document path against a [`DesignProject`].
@@ -12,14 +11,15 @@ pub struct ResolvedReference {
 }
 
 /// Active CAD Design Project defining search roots, templates, and asset library paths.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DesignProject {
     name: String,
+    file: Option<PathBuf>,
     root: Option<PathBuf>,
     search_paths: Vec<PathBuf>,
     library_paths: Vec<PathBuf>,
     template_paths: Vec<PathBuf>,
+    design_data: Option<PathBuf>,
 }
 
 impl DesignProject {
@@ -28,10 +28,34 @@ impl DesignProject {
         Self {
             name: name.into(),
             root: Some(root.into()),
-            search_paths: Vec::new(),
-            library_paths: Vec::new(),
-            template_paths: Vec::new(),
+            ..Self::default()
         }
+    }
+
+    /// The `.opj` file of the project; `None` for a project that only this session has.
+    ///
+    /// ```
+    /// assert!(oblikovati_workspace::DesignProject::new("Gears", "/work").file().is_none());
+    /// ```
+    pub fn file(&self) -> Option<&Path> {
+        self.file.as_deref()
+    }
+
+    pub(crate) fn set_file(&mut self, file: impl Into<PathBuf>) {
+        self.file = Some(file.into());
+    }
+
+    /// The folder with the design data of the project.
+    ///
+    /// ```
+    /// assert!(oblikovati_workspace::DesignProject::default().design_data().is_none());
+    /// ```
+    pub fn design_data(&self) -> Option<&Path> {
+        self.design_data.as_deref()
+    }
+
+    pub(crate) fn set_design_data(&mut self, folder: impl Into<PathBuf>) {
+        self.design_data = Some(folder.into());
     }
 
     pub fn name(&self) -> &str {

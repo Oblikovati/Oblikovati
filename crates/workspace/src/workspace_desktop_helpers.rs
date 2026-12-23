@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Browser outline, display tessellation, and `.opj` parsing helpers for [`crate::Workspace`].
+//! Browser outline and display tessellation helpers for [`crate::Workspace`].
 
 use crate::{
-    project::DesignProject,
     session::OpenDocument,
     types::WorkspaceError,
     workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh},
@@ -13,7 +12,6 @@ use oblikovati_foundation::FeatureId;
 use oblikovati_part::{
     EvaluatedPart, FeatureEvaluationStatus, PartDocument, PartFeatureKind, PrismMeshOptions,
 };
-use std::path::Path;
 
 const DISPLAY_CHORD_ERROR: f64 = 0.05; // tol:tessellation display linear chord deflection
 const DISPLAY_ANGULAR_ERROR: f64 = 0.25; // tol:tessellation display angular deflection in radians
@@ -161,31 +159,4 @@ fn feature_health(evaluated: &EvaluatedPart, raw_id: u64) -> (bool, String) {
         FeatureEvaluationStatus::ConditionFailed(err) => (false, err.to_string()),
         FeatureEvaluationStatus::Blocked { drivers } => (false, format!("blocked by {drivers:?}")),
     }
-}
-
-pub(super) fn parse_project_bytes(
-    path: &Path,
-    bytes: &[u8],
-) -> Result<DesignProject, WorkspaceError> {
-    if let Ok(project) = serde_yaml_ng::from_slice::<DesignProject>(bytes) {
-        return Ok(project);
-    }
-    let text = std::str::from_utf8(bytes).map_err(|e| {
-        WorkspaceError::Codec(format!("project {}: invalid UTF-8: {e}", path.display()))
-    })?;
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Project");
-    let root = path.parent().unwrap_or_else(|| Path::new("."));
-    let name = extract_yaml_name(text).unwrap_or(stem);
-    Ok(DesignProject::new(name, root.to_path_buf()))
-}
-
-fn extract_yaml_name(text: &str) -> Option<&str> {
-    text.lines().find_map(|line| {
-        let rest = line.trim().strip_prefix("name:")?;
-        let clean = rest.trim().trim_matches('"').trim_matches('\'');
-        (!clean.is_empty()).then_some(clean)
-    })
 }

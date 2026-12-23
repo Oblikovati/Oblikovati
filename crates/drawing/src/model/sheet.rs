@@ -132,6 +132,21 @@ impl DrawingSheetRecipe {
             ))),
         }
     }
+    /// The corner of each general table on the sheet, in millimeters.
+    ///
+    /// ```
+    /// use oblikovati_drawing::DrawingRecipe;
+    /// let recipe = DrawingRecipe::default();
+    /// assert!(recipe.sheets.iter().all(|sheet| sheet.general_table_origins().next().is_none()));
+    /// ```
+    pub fn general_table_origins(&self) -> impl Iterator<Item = [f64; 2]> + '_ {
+        let annotations = self.annotations.iter();
+        annotations.filter_map(|annotation| match annotation {
+            super::DrawingAnnotationDefinition::GeneralTable(table) => Some(table.origin_mm),
+            _ => None,
+        })
+    }
+
     /// Return laid-out millimeter dimensions; custom dimensions are already orientation-applied.
     /// Example: `sheet.dimensions_mm()? == [420.,297.]` for A3 landscape.
     pub fn dimensions_mm(&self) -> Result<[f64; 2], DrawingError> {

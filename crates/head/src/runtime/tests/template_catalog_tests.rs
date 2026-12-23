@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The New window gets the templates of the project, and Create uses the file (#4439).
+
+use super::*;
+use oblikovati_gui::{GuiShellAction, GuiTemplateFolder, GuiTemplateKind, GuiTemplateMaterial};
+use oblikovati_workspace::NativeDocumentFiles;
+
+/// A project with the template `templates/Plate.opd`, which has the parameter `width`.
+fn project_with_a_template() -> (tempfile::TempDir, DesktopRuntime<NativeDocumentFiles>) {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::create_dir(folder.path().join("templates")).unwrap();
+    let project = folder.path().join("shop.opj");
+    let text = "schemaVersion: 1\nname: Shop\ntemplates: templates\n";
+    std::fs::write(&project, text).unwrap();
+    let mut rt = DesktopRuntime::new(NativeDocumentFiles, "0.171.0").unwrap();
+    call_wire(
+        &mut rt,
+        "documents.create",
+        json!({"type": "part", "name": "Plate"}),
+    );
+    let width = json!({"name": "width", "expression": "12 mm"});
+    call_wire(&mut rt, "parameters.add", width);
+    let file = folder.path().join("templates/Plate.opd");
+    let id = rt.active_document_number();
+    let save = json!({"document": id, "newFullDocumentName": file});
+    call_wire(&mut rt, "documents.saveAs", save);
+    call_wire(&mut rt, "documents.close", json!({"id": id, "force": true}));
+    let empty = folder.path().join("empty.opj");
+    std::fs::write(&empty, "schemaVersion: 1\nname: Empty\n").unwrap();
+    rt.open_initial_paths(&[project, empty]).unwrap();
+    (folder, rt)
+}
+
+#[test]
+fn the_new_window_gets_the_templates_of_the_first_project() {
+    let _guard = lock_gui_runtime();
+    let (folder, mut rt) = project_with_a_template();
+    rt.refresh_template_catalog();
+    let commands = rt.build_frame_commands();
+    let [project] = &commands.projects[..] else {
+        panic!("expected one project, got {:?}", commands.projects);
+    };
+    assert_eq!((project.name.as_str(), project.active), ("Shop", true));
+    assert!(project.location.ends_with("shop.opj"), "{project:?}");
+    let [template] = &commands.project_templates[..] else {
+        panic!(
+            "expected one template, got {:?}",
+            commands.project_templates
+        );
+    };
+    assert_eq!(
+        (template.title.as_str(), template.kind),
+        ("Plate", GuiTemplateKind::Part)
+    );
+    assert_eq!(template.folder, GuiTemplateFolder::Root);
+    assert_eq!(template.material, Some(GuiTemplateMaterial::Unassigned));
+    assert_eq!(commands.project_template_issue, None);
+    let first = commands.project_template_revision;
+    rt.refresh_template_catalog();
+    assert_eq!(rt.build_frame_commands().project_template_revision, first);
+    drop(folder);
+}
+
+#[test]
+fn create_makes_a_document_from_the_template_file() {
+    let _guard = lock_gui_runtime();
+    let (_folder, mut rt) = project_with_a_template();
+    rt.refresh_template_catalog();
+    let template = rt.build_frame_commands().project_templates[0].clone();
+    rt.handle_shell_action(&GuiShellAction::CreateProjectTemplate(template.clone()));
+    assert_eq!(rt.status_message(), "Created Part1 from Plate");
+    let parameters = call_wire(&mut rt, "parameters.list", json!({}));
+    assert!(parameters.to_string().contains("width"), "{parameters}");
+    std::fs::remove_file(&template.path).unwrap();
+    rt.handle_shell_action(&GuiShellAction::CreateProjectTemplate(template));
+    assert!(
+        rt.status_message().contains("Plate"),
+        "{}",
+        rt.status_message()
+    );
+    assert_eq!(rt.workspace().documents().len(), 1);
+}
+
+#[test]
+fn the_built_in_templates_have_a_size_and_a_material_without_a_project() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    rt.refresh_template_catalog();
+    let commands = rt.build_frame_commands();
+    assert!(commands.projects.is_empty() && commands.project_templates.is_empty());
+    assert_eq!(commands.template_sizes.len(), 5);
+    assert!(commands.template_sizes.iter().all(|(_, size)| *size > 0));
+    assert_eq!(commands.template_size_issue, None);
+    assert_eq!(commands.template_materials.len(), 4);
+}

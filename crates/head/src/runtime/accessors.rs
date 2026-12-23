@@ -394,7 +394,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .cloned()
             .partition(|path| is_project_path(path));
-        for project in projects {
+        // Each project is read, thus a bad file is reported; the first one stays active.
+        for project in projects.into_iter().rev() {
             self.workspace
                 .load_project_file(&project)
                 .map_err(|e| format!("{}: {e}", project.display()))?;

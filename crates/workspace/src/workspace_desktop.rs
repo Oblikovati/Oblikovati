@@ -8,6 +8,7 @@ mod helpers;
 
 use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
+    project_file::decode_project,
     session::OpenDocument,
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
@@ -16,7 +17,7 @@ use crate::{
 };
 use helpers::{
     collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
-    non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
+    non_part_browser_items, wrap_assembly_triangles,
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
@@ -196,21 +197,8 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let _ = ws.load_project_file(std::path::Path::new("project.opj"));
     /// ```
     pub fn load_project_file(&mut self, path: &Path) -> Result<(), WorkspaceError> {
-        let canonical = self
-            .files_mut()
-            .canonical_path(path)
-            .map_err(|e| WorkspaceError::Io(e.to_string()))?;
-        let bytes = self
-            .files_mut()
-            .read(&canonical)
-            .map_err(|e| WorkspaceError::Io(e.to_string()))?;
-        let mut project = parse_project_bytes(&canonical, &bytes)?;
-        if project.root().is_none()
-            && let Some(parent) = canonical.parent()
-        {
-            project.set_root(parent.to_path_buf());
-        }
-        self.state.project = project;
+        let (canonical, bytes) = self.read_canonical(path)?;
+        self.state.project = decode_project(&canonical, &bytes)?;
         Ok(())
     }
 
