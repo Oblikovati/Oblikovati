@@ -76,7 +76,7 @@ pub mod updater_bridge;
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
 pub(crate) mod view_look;
-mod view_upload;
+pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
