@@ -5,11 +5,12 @@
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
-        PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, delete_body,
-        delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, loft, mark, mirror,
-        move_body, rectangular_pattern, replace_face, revolve, rib, sculpt, shell,
-        sketch_driven_pattern, slot, spec::PartSliceSpec, split, surfacing_slices, sweep,
-        thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
+        PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
+        delete_body, delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, imate,
+        loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve,
+        rib, sculpt, shell, simplify, sketch_driven_pattern, slot, source_files,
+        spec::PartSliceSpec, split, surfacing_slices, sweep, thicken_offset, thread, ucs, unwrap,
+        work_axis, work_plane, work_point,
     },
 };
 
@@ -62,6 +63,11 @@ const fn dressup_and_pattern_kind(def: &PartFeatureDefinition) -> Option<PartFea
         D::BendPart(_) => Some(PartFeatureKind::BendPart),
         D::SketchDrivenPattern(_) => Some(PartFeatureKind::SketchDrivenPattern),
         D::Ucs(_) => Some(PartFeatureKind::Ucs),
+        D::IMate(_) => Some(PartFeatureKind::IMate),
+        D::Simplify(_) => Some(PartFeatureKind::Simplify),
+        D::RepairBodies(_) => Some(PartFeatureKind::RepairBodies),
+        D::CopyObject(_) => Some(PartFeatureKind::CopyObject),
+        D::DerivedPart(_) => Some(PartFeatureKind::DerivedPart),
         _ => None,
     }
 }
@@ -236,6 +242,14 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &sketch_driven_pattern::SPEC,
     ),
     (PartFeatureKind::Ucs, &ucs::SPEC),
+    (PartFeatureKind::IMate, &imate::SPEC),
+    (PartFeatureKind::Simplify, &simplify::SPEC),
+    (PartFeatureKind::RepairBodies, &repair_body::SPEC),
+    (PartFeatureKind::CopyObject, &copy_object::SPEC),
+    (
+        PartFeatureKind::DerivedPart,
+        &source_files::derive_panel::SPEC,
+    ),
 ];
 
 const _: () = {

@@ -2,10 +2,11 @@
 //! The solid features that `features.add` can make.
 use super::{AddKind, kind};
 use crate::features::{
-    arg_schema::solids as args, bend_part, chamfer, circular_pattern, coil, combine, delete_face,
-    direct_edit, draft, emboss, extrude, fillet, finish, hole, loft, mark, mirror, move_body,
-    rectangular_pattern, replace_face, revolve, rib, sculpt, shell, sketch_driven_pattern, slot,
-    split, sweep, thicken_offset, thread, ucs, unwrap, wire_ext,
+    arg_schema::solids as args, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
+    delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, imate, loft, mark,
+    mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve, rib, sculpt, shell,
+    simplify, sketch_driven_pattern, slot, split, sweep, thicken_offset, thread, ucs, unwrap,
+    wire_ext,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -207,5 +208,29 @@ pub(super) const KINDS: &[AddKind] = &[
         "Add a coordinate system.",
         &ucs::ARGS,
         ucs::wire_add,
+    ),
+    kind(
+        imate::KIND_IMATE,
+        "Add an iMate to a face for the assembly.",
+        &imate::ARGS,
+        imate::wire_add,
+    ),
+    kind(
+        featureargs::KIND_SIMPLIFY,
+        "Remove bodies, or replace them with boxes.",
+        &simplify::ARGS,
+        simplify::wire_add,
+    ),
+    kind(
+        repair_body::KIND_REPAIR_BODIES,
+        "Stitch, turn, or heal the faces of a body.",
+        &repair_body::ARGS,
+        repair_body::wire_add,
+    ),
+    kind(
+        copy_object::KIND_COPY_OBJECT,
+        "Copy the faces of bodies into a surface.",
+        &copy_object::ARGS,
+        copy_object::wire_add,
     ),
 ];

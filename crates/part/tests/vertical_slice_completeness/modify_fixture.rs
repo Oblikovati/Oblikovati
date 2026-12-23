@@ -33,11 +33,14 @@ impl PartFixture {
             PartFeatureKind::Ucs => self.add_feature("ucs", json!({})),
             PartFeatureKind::BendPart => self.create_bend(),
             PartFeatureKind::SketchDrivenPattern => self.create_sketch_pattern(),
-            surfacing => self.surfacing_wire_create(surfacing),
+            other => self.repair_wire_create(other),
         }
     }
 
     pub(crate) fn modify_edit_args(&self, kind: PartFeatureKind, req: &mut EditFeatureArgs) {
+        if Self::repair_edit_args(kind, req) {
+            return;
+        }
         let args = match kind {
             PartFeatureKind::Finish => json!({ "process": "Nickel" }),
             PartFeatureKind::Mark => json!({ "type": "through" }),

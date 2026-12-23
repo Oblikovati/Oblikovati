@@ -76,6 +76,22 @@ impl PartInteractiveTool {
         fallback
     }
 
+    /// The required text of a tool without a selection, for example the path of a file.
+    fn sole_text_field(&self) -> Option<&'static str> {
+        if self
+            .all_fields()
+            .any(|field| field.selector_bounds().is_some())
+        {
+            return None;
+        }
+        self.all_fields().find_map(|field| match field {
+            FieldBlueprint::Text {
+                id, required: true, ..
+            } => Some(id),
+            _ => None,
+        })
+    }
+
     fn selection_len(&self, id: &str) -> usize {
         match self.values.get(id) {
             Some(PanelValue::Selection(items)) => items.len(),
@@ -158,6 +174,9 @@ impl PartInteractiveTool {
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
+        }
+        if let Some(id) = self.sole_text_field() {
+            return self.on_panel_edit(id, PanelValue::Text(word.to_owned()));
         }
         if is_reference(word) {
             return self.record_pick(word.to_owned());

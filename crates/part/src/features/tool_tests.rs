@@ -305,3 +305,29 @@ fn sweep_scalars_include_twist_and_taper() {
     assert_eq!(scalars.len(), 2);
     assert_eq!(scalars[1].label, "Taper");
 }
+
+#[test]
+fn a_tool_needs_only_the_selections_of_its_panel() {
+    let mut derive = make_tool(PartFeatureKind::DerivedPart);
+    let path = oblikovati_command_core::CommandToken::Keyword("parts/Base.opd".into());
+    assert!(matches!(
+        derive.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
+    let _ = derive.on_command_token(&path);
+    let source = derive.commit_values().get("source").cloned();
+    assert_eq!(source, Some(PanelValue::Text("parts/Base.opd".into())));
+    assert!(!matches!(
+        derive.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
+
+    // An envelope for each body needs no selection.
+    let mut simplify = make_tool(PartFeatureKind::Simplify);
+    let each = PanelValue::Choice("Each Top-Level Component".into());
+    let _ = simplify.on_panel_edit("envelope", each);
+    assert!(!matches!(
+        simplify.on_enter(),
+        ToolStepOutcome::Rejected { .. }
+    ));
+}

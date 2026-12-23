@@ -179,6 +179,14 @@ impl PanelInput<'_> {
             .collect()
     }
 
+    /// The references of the selected bodies for a request; no selection is an empty list.
+    pub(crate) fn body_keys(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        if self.picks(id)?.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(self.bodies(id)?.iter().map(|key| hex_key(key)).collect())
+    }
+
     pub(crate) fn single_body(&mut self, id: &'static str) -> Result<Vec<u8>, DomainError> {
         self.single_pick(id)?;
         Ok(self.bodies(id)?.remove(0))

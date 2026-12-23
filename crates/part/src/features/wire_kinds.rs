@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The name that `features.add` and `features.list` have for each kind of feature.
-use crate::features::{PartFeatureKind, finish, mark, slot, ucs};
+use crate::features::{
+    PartFeatureKind, copy_object, finish, imate, mark, repair_body, slot, source_files, ucs,
+};
 use oblikovati_api::wire::featureargs;
 
 const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
@@ -143,6 +145,14 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         featureargs::KIND_PATTERN_SKETCH_DRIVEN,
     ),
     (PartFeatureKind::Ucs, ucs::KIND_UCS),
+    (PartFeatureKind::IMate, imate::KIND_IMATE),
+    (PartFeatureKind::Simplify, featureargs::KIND_SIMPLIFY),
+    (
+        PartFeatureKind::RepairBodies,
+        repair_body::KIND_REPAIR_BODIES,
+    ),
+    (PartFeatureKind::CopyObject, copy_object::KIND_COPY_OBJECT),
+    (PartFeatureKind::DerivedPart, source_files::KIND_DERIVE),
 ];
 
 const _: () = {

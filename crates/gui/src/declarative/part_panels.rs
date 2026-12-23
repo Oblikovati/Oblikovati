@@ -41,6 +41,11 @@ pub enum PartPanelKind {
     WorkAxis,
     WorkPoint,
     Ucs,
+    IMate,
+    Simplify,
+    RepairBodies,
+    CopyObject,
+    Derive,
 }
 
 struct PartPanelMeta {
@@ -313,6 +318,41 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
         "UCS",
         "Select origin point, X direction, and Y direction",
     ),
+    meta(
+        PartPanelKind::IMate,
+        "Part.CreateIMate",
+        "Manage.IMate",
+        "Create iMate",
+        "Select a face for the iMate",
+    ),
+    meta(
+        PartPanelKind::Simplify,
+        "Part.Simplify",
+        "Part.Simplify",
+        "Simplify",
+        "Select bodies to remove, or an envelope",
+    ),
+    meta(
+        PartPanelKind::RepairBodies,
+        "Part.RepairBodies",
+        "Part.RepairBodies",
+        "Repair Bodies",
+        "Select a body to repair",
+    ),
+    meta(
+        PartPanelKind::CopyObject,
+        "Part.CopyObject",
+        "Modify.CopyObject",
+        "Copy Object",
+        "Select bodies to copy",
+    ),
+    meta(
+        PartPanelKind::Derive,
+        "Part.Derive",
+        "Create.Derive",
+        "Derive",
+        "Enter the path of the Part to derive from",
+    ),
 ];
 
 const _: () = assert!(PART_PANEL_META.len() == PartPanelKind::ALL.len());
@@ -355,6 +395,11 @@ impl PartPanelKind {
         Self::WorkAxis,
         Self::WorkPoint,
         Self::Ucs,
+        Self::IMate,
+        Self::Simplify,
+        Self::RepairBodies,
+        Self::CopyObject,
+        Self::Derive,
     ];
 
     /// Canonical `Part.*` command ID for this Part panel.

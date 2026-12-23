@@ -7,10 +7,11 @@ use crate::{
     workspace::{Workspace, WorkspaceError},
     workspace_io::{codec_err, resolve_referenced_model_path},
 };
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{PartCodec, PartDocument};
+use oblikovati_part::{PartCodec, PartDocument, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 /// Give `part` the source of each of its Derived Part features.
 ///
@@ -21,21 +22,54 @@ pub(crate) fn attach_derived_sources<F: DocumentFiles>(
     part_path: &Path,
     files: &mut F,
 ) {
+    attach_chain(part, &[part_path], files);
+}
+
+/// `chain` has the files from the first part to `part`. A source in the chain derives from itself;
+/// it stays without a source, and the feature reports that.
+fn attach_chain<F: DocumentFiles>(part: &mut PartDocument, chain: &[&Path], files: &mut F) {
+    let part_path = chain[chain.len() - 1];
     for source in part.derived_source_paths() {
         let path = resolve_referenced_model_path(&source, Some(part_path), part_path);
-        if let Ok(loaded) = read_part(&path, files) {
+        if chain.contains(&path.as_path()) {
+            continue;
+        }
+        if let Ok(loaded) = read_in_chain(&path, chain, files) {
             part.register_derived_source(source, &loaded);
         }
     }
 }
 
-fn read_part<F: DocumentFiles>(path: &Path, files: &mut F) -> Result<PartDocument, WorkspaceError> {
+fn read_in_chain<F: DocumentFiles>(
+    path: &Path,
+    chain: &[&Path],
+    files: &mut F,
+) -> Result<PartDocument, WorkspaceError> {
     let refusal = |cause| WorkspaceError::Io(format!("derive source {path:?}: {cause}"));
     let bytes = files.read(path).map_err(refusal)?;
-    PartCodec::load_opd(&bytes).map_err(codec_err)
+    let mut part = PartCodec::load_opd(&bytes).map_err(codec_err)?;
+    attach_chain(&mut part, &[chain, &[path]].concat(), files);
+    Ok(part)
 }
 
+/// The path of a source as its feature names it, and the Part at that path.
+pub(crate) type LoadedSource = (String, PartDocument);
+
 impl<F: DocumentFiles> Workspace<F> {
+    /// The Part that the panel of `command` derives from; other panels have no source.
+    pub(crate) fn panel_source(
+        &mut self,
+        owner: DocumentId,
+        command: &str,
+        values: &BTreeMap<String, PanelValue>,
+    ) -> Result<Option<LoadedSource>, WorkspaceError> {
+        let Some(source) = PartFeatureSlice::derived_source_in_panel(command, values) else {
+            return Ok(None);
+        };
+        let part = self.derive_source(owner, source)?;
+        Ok(Some((source.to_owned(), part)))
+    }
+
     /// The Part at `source`, as the document `owner` names it.
     ///
     /// An open document comes before its file, because the file does not have the last changes.
@@ -62,7 +96,7 @@ impl<F: DocumentFiles> Workspace<F> {
                 "derive source {source:?}: expected a Part other than the active document"
             ))),
             Some((_, part)) => Ok(part),
-            None => read_part(&path, &mut self.files),
+            None => read_in_chain(&path, &[&from], &mut self.files),
         }
     }
 

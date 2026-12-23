@@ -309,10 +309,26 @@ const fn modify_slice_meta(cfg: &ModifySliceConfig) -> PartSliceMeta {
         options: cfg.options,
         default_chord: None,
         button_style: cfg.button_style,
-        min_picks: 1,
+        min_picks: required_picks(cfg.sections),
         supports_dim_input: cfg.primary_quantity_id.is_some(),
         wire_endpoints: FEATURE_WIRE,
     }
+}
+
+/// The number of items that the selections of the panel need at least.
+const fn required_picks(sections: &[SectionBlueprint]) -> usize {
+    let (mut count, mut section) = (0, 0);
+    while section < sections.len() {
+        let mut field = 0;
+        while field < sections[section].fields.len() {
+            if let FieldBlueprint::Selector { min_count, .. } = sections[section].fields[field] {
+                count += min_count;
+            }
+            field += 1;
+        }
+        section += 1;
+    }
+    count
 }
 
 /// Compact shared imports for vertical `crates/part/src/features/<name>/` slices.

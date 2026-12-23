@@ -9,6 +9,7 @@ mod chamfer;
 mod circular_pattern;
 mod coil;
 mod combine;
+mod copy_object;
 mod delete_body;
 mod delete_face;
 mod direct_edit;
@@ -20,6 +21,7 @@ mod field;
 mod fillet;
 mod finish;
 mod hole;
+mod imate;
 mod kind;
 mod loft;
 mod mark;
@@ -32,12 +34,14 @@ mod panel_values;
 mod pattern_args;
 mod rectangular_pattern;
 mod registry;
+mod repair_body;
 mod replace_face;
 mod revolve;
 mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod simplify;
 mod sketch_driven_pattern;
 mod slot;
 mod source_files;
@@ -108,6 +112,8 @@ mod dressup_args_tests;
 mod edit_tests;
 #[cfg(test)]
 mod finish_mark_tests;
+#[cfg(test)]
+mod imate_simplify_repair_tests;
 #[cfg(test)]
 mod item_outline_tests;
 #[cfg(test)]

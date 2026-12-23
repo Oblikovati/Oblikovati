@@ -75,6 +75,11 @@ pub enum PartFeatureKind {
     BendPart,
     SketchDrivenPattern,
     Ucs,
+    IMate,
+    Simplify,
+    RepairBodies,
+    CopyObject,
+    DerivedPart,
 }
 
 impl PartFeatureKind {
@@ -147,6 +152,11 @@ impl PartFeatureKind {
         Self::BendPart,
         Self::SketchDrivenPattern,
         Self::Ucs,
+        Self::IMate,
+        Self::Simplify,
+        Self::RepairBodies,
+        Self::CopyObject,
+        Self::DerivedPart,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

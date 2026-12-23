@@ -49,6 +49,9 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Work.Plane", "Part.WorkPlane"),
     ("Work.Point", "Part.WorkPoint"),
     ("Work.UCS", "Part.Ucs"),
+    ("Create.Derive", "Part.Derive"),
+    ("Manage.IMate", "Part.CreateIMate"),
+    ("Modify.CopyObject", "Part.CopyObject"),
 ];
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
@@ -85,6 +88,18 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "mode",
         "Rectangular",
     ),
+    (
+        "Repair.HealErrors",
+        "Part.RepairBodies",
+        "operation",
+        "Heal Errors",
+    ),
+    (
+        "Repair.ReverseNormal",
+        "Part.RepairBodies",
+        "operation",
+        "Reverse Normals",
+    ),
 ];
 
 /// The panel, the field, and the choice of `command`.
@@ -105,7 +120,6 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Assembly.Return",
     "Create.Decal",
-    "Create.Derive",
     "Create.Import",
     "Drawing.AlignView",
     "Drawing.Balloon",
@@ -150,18 +164,13 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Manage.CreateIPart",
     "Manage.ExportObjects",
     "Manage.ExtractIFeature",
-    "Manage.IMate",
     "Manage.InsertIFeature",
-    "Modify.CopyObject",
     "Part.FinishAnalysis",
     "Part.ShapeGenerator",
-    "Part.Simplify",
     "Presentation.InsertModel",
     "Repair.FindErrors",
     "Repair.Finish",
-    "Repair.HealErrors",
     "Repair.IntersectFaces",
-    "Repair.ReverseNormal",
     "Sketch.Create3D",
     "Sketch.EditCoordinateSystem",
     "Sketch.ImportPoints",

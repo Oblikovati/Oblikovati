@@ -3,6 +3,7 @@
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
 use crate::{
+    derived_sources::LoadedSource,
     panel_values::{choice_value, text_value},
     types::WorkspaceError,
     workspace::Workspace,
@@ -152,7 +153,10 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
     let kind = ws.state.require_document(doc_id)?.kind();
     let (spec, values) = (tool.panel_spec(), tool.commit_values());
     match kind {
-        DocumentKind::Part => commit_part_tool(&mut ws.state, doc_id, tool, &spec, &values),
+        DocumentKind::Part => {
+            let source = ws.panel_source(doc_id, tool.command_id(), &values)?;
+            commit_part_tool(&mut ws.state, doc_id, tool, (&spec, &values), source)
+        }
         DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),
         DocumentKind::Drawing => {
             commit_drawing_tool(&mut ws.state, doc_id, tool.command_id(), &values)
@@ -168,12 +172,12 @@ fn commit_part_tool(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
     tool: &dyn InteractiveTool,
-    spec: &PropertyPanelSpec,
-    values: &BTreeMap<String, PanelValue>,
+    (spec, values): (&PropertyPanelSpec, &BTreeMap<String, PanelValue>),
+    source: Option<LoadedSource>,
 ) -> Result<String, WorkspaceError> {
     if let ToolLaunchMode::Edit { target_id } = tool.launch_mode() {
         return crate::part_panel_commit::commit_part_feature_edit(
-            state, doc_id, target_id, spec, values,
+            state, doc_id, target_id, spec, values, source,
         );
     }
     if tool.command_id().starts_with("Sketch3D.") {
@@ -196,6 +200,7 @@ fn commit_part_tool(
         tool.command_id(),
         spec,
         values,
+        source,
     )
 }
 

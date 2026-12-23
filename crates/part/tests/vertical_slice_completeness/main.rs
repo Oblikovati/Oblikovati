@@ -9,6 +9,7 @@
 mod dressup_fixture;
 mod modify_fixture;
 mod part_kinds_fixture;
+mod repair_fixture;
 mod slice_fixture;
 mod slice_sketches;
 mod surfacing_fixture;
