@@ -90,7 +90,6 @@ mod feature {
 
 // --- Clean Bounded-Context Public Facade (36 items <= 36 ceiling) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
-pub use constraint_status::constraint_status_name;
 pub use document_sketch::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
     SketchFrameTopologyOrigin, SketchImage, SketchPlacement, SketchPlaneLookupError,

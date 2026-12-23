@@ -215,7 +215,7 @@ fn build_solve_reply(
     SolveSketchResult {
         sketch_index: id.0 as i64,
         dof,
-        status: crate::constraint_status_name(status),
+        status: crate::Sketch2D::constraint_status_name(status),
         converged,
         healthy: converged && status != ConstraintStatus::OverConstrained,
     }
