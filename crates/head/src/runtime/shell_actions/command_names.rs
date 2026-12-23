@@ -232,7 +232,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Surface.SymmetryPlane",
     "Surface.Torus",
     "Surface.Untrim",
-    "Tools.CommandBar",
     "Work.Axis.CircularEdge",
     "Work.Axis.NormalToPlane",
     "Work.Axis.ParallelLine",

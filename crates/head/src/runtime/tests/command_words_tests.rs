@@ -155,3 +155,15 @@ fn the_update_word_opens_the_dialog_and_an_assembly_sketch_is_refused() {
         "Assembly.CreateSketch is not available in this version"
     );
 }
+
+#[test]
+fn the_word_and_the_shortcut_show_and_hide_the_command_window() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    assert!(!rt.shell.command_window().is_open());
+    rt.submit_repl_line("COMMANDLINE");
+    assert!(rt.shell.command_window().is_open());
+    // Ctrl+9 starts the command by its identity.
+    rt.start_command("View.CommandWindow").expect("toggle");
+    assert!(!rt.shell.command_window().is_open());
+}

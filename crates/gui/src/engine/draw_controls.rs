@@ -53,9 +53,8 @@ impl GuiFrameEngine {
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);
-        self.command_bar.set_open(visibility.command_bar);
-        self.command_bar
-            .consume_pending_action(&request.commands, &mut selected);
+        let command_window = &mut self.declarative.command_window;
+        command_window.set_open(visibility.command_window);
         let focus = self.accessible_focus.take();
         if let Some(crate::GuiAccessibleFocus::ClosePrompt(choice)) = focus {
             self.document_files.focus_close_prompt(choice);
@@ -122,7 +121,6 @@ impl GuiFrameEngine {
                 &mut self.metadata,
                 &mut self.history_browser,
                 &mut self.selection_filter,
-                &mut self.command_bar,
             ),
             &mut selected,
         );

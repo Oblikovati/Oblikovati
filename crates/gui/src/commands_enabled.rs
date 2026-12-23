@@ -208,7 +208,6 @@ impl GuiShellAction {
             Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)
             | Self::SetKeymap(_)
-            | Self::CommandBar(_)
             | Self::NewPart
             | Self::Home => true,
             _ => false,

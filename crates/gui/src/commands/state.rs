@@ -167,7 +167,6 @@ pub struct GuiCommandState {
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     pub active_spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
-    pub command_bar: crate::GuiCommandBarState,
 }
 #[path = "state_methods.rs"]
 mod methods;

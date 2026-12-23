@@ -30,6 +30,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.escape_active_interaction();
                 return Ok(true);
             }
+            "Tools.CommandBar" | "View.CommandWindow" => {
+                let window = self.shell.command_window_mut();
+                window.set_open(!window.is_open());
+                return Ok(true);
+            }
             "Manage.Parameters" => {
                 self.shell.set_parameters_open(true);
                 self.status_message = "Parameters".into();

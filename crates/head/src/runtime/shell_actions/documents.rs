@@ -12,8 +12,8 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
-    GuiCommandBarAction, GuiDocumentTemplate, GuiInspectedFile, GuiPreviewImage, GuiShellAction,
-    GuiTemplateKind, GuiTemplateUnits,
+    GuiDocumentTemplate, GuiInspectedFile, GuiPreviewImage, GuiShellAction, GuiTemplateKind,
+    GuiTemplateUnits,
 };
 use oblikovati_workspace::DocumentFiles;
 use std::{path::Path, sync::Arc};
@@ -28,7 +28,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
             GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
             GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),
-            GuiShellAction::CommandBar(action) => self.run_command_bar(action),
             GuiShellAction::DrawingSheet(action) => self.run_sheet_action(action),
             GuiShellAction::Recent(action) => self.change_recent_files(action),
             GuiShellAction::InspectFile(path) => {
@@ -116,15 +115,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|number| format!("{prefix}{number}"))
             .find(|name| open.values().all(|doc| doc.display_name() != name))
             .unwrap_or_else(|| prefix.to_owned())
-    }
-
-    fn run_command_bar(&mut self, action: &GuiCommandBarAction) -> Result<(), String> {
-        match action {
-            GuiCommandBarAction::Submit(line) => self.start_command(line),
-            GuiCommandBarAction::SelectOption(option) => self.start_command(option),
-            GuiCommandBarAction::Cancel => self.start_command("Tool.Cancel"),
-            other => Err(unavailable(other)),
-        }
     }
 }
 

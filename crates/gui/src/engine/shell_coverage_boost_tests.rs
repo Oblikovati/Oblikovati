@@ -89,10 +89,9 @@ fn drawing_general_table_operations_cover_formatting_sorting_and_mutation() {
 }
 
 #[test]
-fn dimension_linear_menus_and_command_bar_interactions_render() {
+fn dimension_linear_menus_and_command_window_interactions_render() {
     let mut engine = GuiFrameEngine::new().unwrap();
-    engine.command_bar.open();
-    engine.workspace.tool_visibility.command_bar = true;
+    engine.command_window_mut().set_open(true);
     let mut req = GuiFrameRequest {
         extent: [1600, 960],
         events: Vec::new(),

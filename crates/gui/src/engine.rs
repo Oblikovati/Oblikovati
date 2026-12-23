@@ -76,7 +76,6 @@ pub struct GuiFrameEngine {
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
-    command_bar: crate::command_bar::CommandBarPanel,
     command_search: crate::command_search::CommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
@@ -158,7 +157,6 @@ impl GuiFrameEngine {
             window_frame_interaction: Default::default(),
             accessible_focus: None,
             dimension_value_editor: Default::default(),
-            command_bar: Default::default(),
             command_search: Default::default(),
             popup_was_open: false,
             widget_keys: Vec::new(),

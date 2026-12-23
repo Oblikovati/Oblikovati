@@ -33,9 +33,7 @@ pub use activity::GuiFrameActivity;
 pub use clipboard::GuiClipboard;
 mod chrome;
 mod color_scheme_state;
-mod command_bar;
 mod command_ids;
-pub use command_bar::types::*;
 mod commands;
 #[allow(unsafe_code)]
 mod context_owner;
