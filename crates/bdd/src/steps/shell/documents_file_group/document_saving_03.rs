@@ -27,7 +27,7 @@ fn solid_preview_unsaved_solid(world: &mut BddWorld) {
 #[given("the user sketches a 40 by 25 mm rectangle on the XY datum plane and extrudes it 20 mm")]
 fn solid_preview_published_solid_dimensions(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-    ops::execute_command(world, "sketch.new2d");
+    ops::execute_command(world, "Sketch.Create2D");
 }
 
 #[given("the unsaved part containing that visible rectangular solid is active")]

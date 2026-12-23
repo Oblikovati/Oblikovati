@@ -28,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
         commands.prompts = self.effective_frame_prompts();
         commands.window_chrome = self.frame.window_chrome;
+        commands.document_pictures_available = self.frame.takes_pictures;
         self.apply_preferences(&mut commands);
         self.apply_pick_filter(&mut commands);
         self.apply_recent_files(&mut commands);
@@ -38,11 +39,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.sketch_move = self.frame.sketch_move;
-        commands.sketch_context_menu = self.sketch_context_menu();
+        commands.viewport_menu = self.viewport_menu();
         commands.view_axes = self.view_axes();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
         self.apply_document_projection(&mut commands);
+        let sheets = self.frame.shown_sheets.iter();
+        commands.drawing_sheets = sheets
+            .map(|(id, shown)| (*id, shown.sheet.clone()))
+            .collect();
         self.apply_model_selection(&mut commands);
         self.apply_selection_place(&mut commands);
         self.apply_sketch_state(&mut commands);

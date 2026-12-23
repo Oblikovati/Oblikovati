@@ -290,7 +290,7 @@ fn sketch_context_menu(
     let edit_coord = GuiShellAction::Command("Sketch.EditCoordinateSystem");
     if ui
         .menu_row_config("Edit Coordinate System")
-        .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok())
+        .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok() && !is_spatial)
         .build()
     {
         actions.push(edit_coord);
@@ -305,7 +305,9 @@ fn sketch_context_menu(
             "Share Sketch"
         },
     );
-    if ui.menu_row("Properties") {
+    // The window sets the line style, and a 3D sketch has only a color.
+    let properties = ui.menu_row_config("Properties").enabled(!is_spatial);
+    if properties.build() {
         view.geometry.request(row.id, row.line_style.clone());
     }
     crate::sketch_delete::sketch_delete_menu(ui, state, row, view, actions);

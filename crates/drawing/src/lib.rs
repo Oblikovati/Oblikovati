@@ -23,7 +23,7 @@ mod shaded;
 mod slice_view;
 mod slices;
 mod tolerances;
-// --- Narrow Public Bounded-Context Facade (29 items <= 30 ceiling) ---
+// --- Narrow Public Bounded-Context Facade (30 items <= 30 ceiling) ---
 pub use break_out::{BreakOutBoundaryGeometry, build_break_out_boundaries};
 pub use break_view::{BreakBoundaryLines, apply_view_breaks, build_break_boundary_polyline};
 pub use codec::{DrawingCodec, SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
@@ -34,7 +34,6 @@ pub use detail::{
 pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingRecipe};
 pub use policy::{DISPLAY_MESH, modelling_policy};
 pub use projection::{DrawingProjectionService, ProjectedDrawingView};
-pub use section::SectionProjectionOutput;
 pub use shaded::ShadedDrawingTriangle;
 pub use slice_view::{SliceLineGeometry, build_slice_lines};
-pub use slices::{DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice};
+pub use slices::{DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice, SheetPicture};

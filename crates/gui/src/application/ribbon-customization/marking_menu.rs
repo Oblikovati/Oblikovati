@@ -39,7 +39,7 @@ const LOCATIONS: [&str; 8] = [
 
 impl RibbonCustomization {
     pub(super) fn sync_marking(&mut self, state: &crate::GuiCommandState) {
-        let Some(menus) = &state.marking_menus else {
+        let Some(menus) = state.marking_menus.as_deref() else {
             return;
         };
         self.marking_environment
@@ -112,19 +112,19 @@ impl RibbonCustomization {
         self.marking_selector_open |= marking_environment::selector(ui, environment);
         self.marking_selector_open |=
             marking_environment::sub_environment_selector(ui, *environment);
-        let commands = marking_environment::commands(*environment);
+        let commands = crate::marking_commands(*environment);
         let original = menus.get(*environment);
         let mut menu = original.clone();
         ui.group(|| {
             for (slot, label) in LOCATIONS.into_iter().enumerate() {
-                slot_editor(ui, &mut menu, slot as u8, label, &commands);
+                slot_editor(ui, &mut menu, slot as u8, label, commands);
             }
         });
         ui.same_line();
         ui.group(|| {
             self.marking_selector_open |=
-                marking_search::editor(ui, &mut self.marking_search, &mut menu, &commands);
-            super::marking_overflow::editor(ui, &mut menu, &commands);
+                marking_search::editor(ui, &mut self.marking_search, &mut menu, commands);
+            super::marking_overflow::editor(ui, &mut menu, commands);
         });
         if ui.button("Restore Default") {
             menu = MarkingMenus::default().get(*environment);

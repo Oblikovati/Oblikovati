@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The desktop shows the reports of a sketch, takes typed positions, and changes a frame (#4395).
+
+use super::{
+    call_wire,
+    sketch_tool_input_tests::{Runtime, entities, open_sketch},
+};
+use oblikovati_api::wire::*;
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::GuiShellAction;
+use serde_json::{Value, json};
+
+fn add_rectangle(rt: &mut Runtime) {
+    let square = json!({"sketchIndex": 0, "kind": "rectangle", "points": [[0.0, 0.0], [2.0, 1.0]]});
+    call_wire(rt, METHOD_SKETCH_ADD_ENTITY, square);
+}
+
+/// The Command Window text that enters each position.
+fn enter(rt: &mut Runtime, points: &[&str]) {
+    for point in points {
+        rt.handle_shell_action(&GuiShellAction::EnterPrecisePoint((*point).into()));
+    }
+}
+
+#[test]
+fn the_status_line_shows_the_report_of_a_sketch_command() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    add_rectangle(&mut rt);
+    for (command, shown) in [
+        ("Sketch.Doctor", "no problems found"),
+        ("Sketch.RegionProperties", "area 200 mm^2"),
+    ] {
+        rt.handle_shell_action(&GuiShellAction::Command(command));
+        assert!(rt.shell().property_panel().is_open(), "{command}");
+        rt.finish_sketch_tool(false);
+        let status = rt.status_message();
+        assert!(status.contains(shown), "{command}: {status}");
+    }
+}
+
+#[test]
+fn typed_positions_draw_a_line_with_absolute_relative_and_polar_values() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    enter(&mut rt, &["10,20"]);
+    let refused = rt.status_message();
+    assert!(refused.contains("active sketch tool"), "{refused}");
+    rt.start_command("Sketch.Line").unwrap();
+    let window = json!({"id": "Sketch.PreciseInput"});
+    call_wire(&mut rt, METHOD_COMMANDS_EXECUTE, window);
+    enter(&mut rt, &["10,20", "@10,0", "@20<90"]);
+    rt.finish_sketch_tool(false);
+    let mut ends: Vec<Value> = entities(&mut rt, "line")
+        .iter()
+        .map(|line| json!([line["points"][0], line["points"][1]]))
+        .collect();
+    ends.sort_by_key(Value::to_string);
+    assert_eq!(ends.len(), 2, "{ends:?}");
+    let expected = [[1.0, 2.0, 2.0, 2.0], [2.0, 2.0, 2.0, 4.0]];
+    for (line, expected) in ends.iter().zip(expected) {
+        let found = line.as_array().unwrap().iter();
+        let found = found.flat_map(|end| end.as_array().unwrap().iter());
+        for (value, expected) in found.zip(expected) {
+            assert!(
+                (value.as_f64().unwrap() - expected).abs() < 1e-9,
+                "{ends:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_finished_sketch_that_is_selected_in_the_browser_gets_the_new_frame() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({"sketchIndex": 0}));
+    let refused = rt.start_command("Sketch.PreciseInput").unwrap_err();
+    assert!(refused.contains("an open sketch"), "{refused}");
+    let document = rt.workspace.active_document_id().unwrap().raw();
+    let sketch = rt.build_frame_commands().browser.unwrap().sketches[0].id;
+    let row = GuiShellAction::SelectBrowserSketch {
+        document,
+        sketch,
+        toggle: false,
+    };
+    rt.handle_shell_action(&row);
+    rt.start_command("Sketch.EditCoordinateSystem").unwrap();
+    let origin = PanelValue::Text("10 mm, 0, 0".into());
+    rt.workspace.edit_active_tool_field("origin", origin);
+    rt.finish_sketch_tool(false);
+    let body = json!({"sketchIndex": 0});
+    let frame = call_wire(&mut rt, METHOD_SKETCH_GET_COORDINATE_FRAME, body);
+    let status = rt.status_message();
+    assert_eq!(frame["origin"], json!([1.0, 0.0, 0.0]), "{status}");
+}

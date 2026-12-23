@@ -9,12 +9,15 @@ mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;
+pub(in crate::runtime) mod pictures;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 mod sketch_selection;
+mod spatial_sketches;
 mod themes;
+mod view_commands;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{
@@ -48,7 +51,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The name of another command would come back to this function.
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
+            Some(GuiShellAction::OpenPreciseInput) if self.active_sketch_index().is_none() => {
+                Err("Precise Input: expected an open sketch; edit a sketch first".into())
+            }
             Some(action) if is_gui_only(&action) => {
+                self.require_model_view(&action)?;
                 self.shell.request_action(action);
                 Ok(true)
             }
@@ -70,7 +77,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(command) = panels::panel_command(action) {
             return self.start_command(command);
         }
-        if let Some(request) = requests::wire_request(action) {
+        let request = self.spatial_request(action);
+        if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
         if let Some(done) = self.selection_action(action) {
@@ -97,6 +105,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(done) = self.theme_action(action) {
             return done;
         }
+        if let Some(done) = self.picture_action(action) {
+            return done;
+        }
         match action {
             GuiShellAction::SetSketchLineStyle {
                 document,
@@ -112,6 +123,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SetSketchOptions(options) => {
                 self.workspace.set_sketch_options(options.clone())
             }
+            GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
+            GuiShellAction::RunCommand(command) => self.start_command(command),
             GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
             _ => self.run_file_action(action),
         }
@@ -195,9 +208,13 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
         GuiShellAction::ShowHome
             | GuiShellAction::OpenIProperties
             | GuiShellAction::OpenHistoryBrowser
+            | GuiShellAction::OpenInferenceScope
+            | GuiShellAction::OpenPreciseInput
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude
-            | GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None))
+            | GuiShellAction::ViewCommand(
+                GuiViewCommand::Prompt(None) | GuiViewCommand::Navigate(_)
+            )
     )
 }

@@ -349,6 +349,7 @@ impl OrientationControl {
         if visibility.navigation {
             self.navigation_bar(ui, icons, request, placement.bar, actions);
         }
+        self.navigation.take_requests(actions);
         self.navigation.follow_view(ui, request, actions);
         let center = [(area.left + area.right) / 2., (area.top + area.bottom) / 2.];
         let reach = (area.right - area.left).min(area.bottom - area.top);

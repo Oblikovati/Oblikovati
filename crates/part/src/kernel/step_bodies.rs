@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The solids and the free shells of a STEP file, with the names that the file gives them.
+use super::import::read_source;
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkdestep::{
     StepEntityBase, step_control::StepControlReader, step_data::StepDataStepModel,
@@ -34,7 +35,7 @@ pub struct StepInspection {
     )
 )]
 pub fn inspect_step(path: &Path) -> Result<StepInspection, String> {
-    let (reader, shape) = read_step(path)?;
+    let (reader, shape) = read_step(&path.to_string_lossy(), &read_source(path)?)?;
     let (solids, shells) = count_bodies(&shape)?;
     let model = reader.step_model().map_err(|cause| cause.to_string())?;
     let model = model.get().ok_or("STEP model: expected a read file")?;
@@ -45,34 +46,32 @@ pub fn inspect_step(path: &Path) -> Result<StepInspection, String> {
 }
 
 /// Read all roots of a STEP file as one shape with a solid or a shell.
-/// Example: `read_step_shape(Path::new("part.step"))?`.
-pub(crate) fn read_step_shape(path: &Path) -> Result<Shape, String> {
-    read_step(path).map(|(_, shape)| shape)
+/// The errors show `name`.
+/// Example: `read_step_shape("part.step", &std::fs::read("part.step")?)?`.
+pub(crate) fn read_step_shape(name: &str, bytes: &[u8]) -> Result<Shape, String> {
+    read_step(name, bytes).map(|(_, shape)| shape)
 }
 
-fn read_step(path: &Path) -> Result<(StepControlReader, Shape), String> {
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| format!("STEP path {path:?}: expected valid UTF-8"))?;
+fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape), String> {
     let mut reader =
         StepControlReader::new().map_err(|cause| format!("STEP reader init: {cause}"))?;
     let status = reader
-        .read_file(path_str)
-        .map_err(|cause| format!("STEP read {path_str:?}: {cause}"))?;
+        .read_stream(name, &mut bytes)
+        .map_err(|cause| format!("STEP read {name:?}: {cause}"))?;
     if status != IFSelectReturnStatus::RetDone {
-        return Err(format!("STEP read {path_str:?}: returned {status:?}"));
+        return Err(format!("STEP read {name:?}: returned {status:?}"));
     }
     reader
         .transfer_roots(&ProgressRange::default())
-        .map_err(|cause| format!("STEP transfer {path_str:?}: {cause}"))?;
+        .map_err(|cause| format!("STEP transfer {name:?}: {cause}"))?;
     let shape = reader.xs_reader().one_shape();
     if shape.is_null() {
-        return Err(format!("STEP transfer {path_str:?}: produced no shape"));
+        return Err(format!("STEP transfer {name:?}: produced no shape"));
     }
     // A part holds bodies. A file of only wires or points once gave a body without a face (#4377).
     if count_bodies(&shape)? == (0, 0) {
         return Err(format!(
-            "STEP read {path_str:?}: expected a solid or a surface shell"
+            "STEP read {name:?}: expected a solid or a surface shell"
         ));
     }
     Ok((reader, shape))

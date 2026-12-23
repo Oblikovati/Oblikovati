@@ -126,6 +126,7 @@ mod sketch_conditional_affine;
 mod sketch_construction_policy;
 mod sketch_deletion_selection;
 mod sketch_display;
+mod sketch_doctor;
 mod sketch_ellipse;
 mod sketch_entity_delete;
 mod sketch_entity_order;

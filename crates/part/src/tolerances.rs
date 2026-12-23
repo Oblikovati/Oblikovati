@@ -64,6 +64,9 @@ pub(crate) const PART_POLICY_ANGULAR_TOL: f64 = 1.0e-4; // tol:part-policy-angul
 /// Default display tessellation chordal approximation tolerance for Part evaluation policies (`1e-2 cm` = 0.1 mm).
 pub(crate) const DEFAULT_DISPLAY_CHORDAL_TOL_CM: f64 = 1.0e-2; // tol:display-chordal — 1e-2 cm default display tessellation chordal bound
 
+/// Chord height of the paths that a 3D sketch takes from surfaces and edges (`1e-3 cm` = 0.01 mm).
+pub(crate) const SURFACE_CURVE_CHORD_CM: f64 = 1.0e-3; // tol:surface-curve-chord — 1e-3 cm chord height of a 3D sketch curve on a surface
+
 /// Default achieved modeling tolerance ceiling for Part evaluation policies (`1e-2 cm` = 0.1 mm).
 pub(crate) const DEFAULT_MAX_TOL_CM: f64 = 1.0e-2; // tol:max-achieved — 1e-2 cm ceiling on achieved kernel modeling tolerance
 

@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A sheet fits its window, keeps the point under the pointer, and has dashes that continue.
+
+use super::{SheetView, dashes};
+use crate::application::document_creation::workspaces::WorkspaceArea;
+
+const AREA: WorkspaceArea = WorkspaceArea {
+    left: 100.,
+    top: 50.,
+    right: 948.,
+    bottom: 698.,
+};
+const A3: [f32; 2] = [420., 297.];
+
+#[test]
+fn a_new_sheet_fits_its_window_with_its_lower_left_corner_at_zero() {
+    let placement = SheetView::default().placement(AREA, A3);
+    let [x, y] = placement.to_sheet([524., 374.]);
+    assert!((x - 210.).abs() < 1e-3 && (y - 148.5).abs() < 1e-3);
+    let [left, bottom] = placement.to_window([0.; 2]);
+    assert!((left - 124.).abs() < 1e-2, "{left}");
+    assert!(bottom < AREA.bottom && bottom > 374.);
+}
+
+#[test]
+fn the_wheel_keeps_the_point_under_the_pointer() {
+    let mut view = SheetView::default();
+    let pointer = [300., 200.];
+    let before = view.placement(AREA, A3).to_sheet(pointer);
+    view.zoom_at(AREA, A3, pointer, 5.);
+    let zoomed = view.placement(AREA, A3);
+    let after = zoomed.to_sheet(pointer);
+    for axis in 0..2 {
+        assert!(
+            (before[axis] - after[axis]).abs() < 1e-2,
+            "{before:?} {after:?}"
+        );
+    }
+    assert!(zoomed.pixels_per_mm > 3.);
+}
+
+#[test]
+fn dashes_continue_around_a_corner() {
+    let corner = [[0., 0.], [5., 0.], [5., 10.]];
+    let drawn = dashes(&corner, [4., 2.]);
+    // The first space goes one unit around the corner.
+    let expected = [
+        [[0., 0.], [4., 0.]],
+        [[5., 1.], [5., 5.]],
+        [[5., 7.], [5., 10.]],
+    ];
+    assert_eq!(drawn, expected);
+}

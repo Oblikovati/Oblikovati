@@ -124,14 +124,22 @@ pub(crate) fn draw_panel_content(
         }
         RibbonPanel::Format => {
             crate::sketch_formats::sketch_format_controls(ui, origin, state, owners.icons, actions);
-            let position = if owners.icons.appearance
+            let (position, size) = if owners.icons.appearance
                 == crate::ribbon_command_layout::RibbonAppearance::Normal
             {
-                [PRECISE_INPUT_COLUMN, 0.]
+                ([PRECISE_INPUT_COLUMN, 0.], [108., 20.])
             } else {
-                owners.icons.appearance.cell(3).0
+                owners.icons.appearance.cell(3)
             };
-            let _ = position;
+            owners.icons.cursor(ui, origin, position);
+            owners.icons.command_button(
+                ui,
+                "Precise Input",
+                GuiShellAction::OpenPreciseInput,
+                state,
+                size,
+                actions,
+            );
         }
         RibbonPanel::Parameters => {
             let clicked = owners.parameters.toolbar(ui, state, owners.icons);

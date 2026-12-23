@@ -54,7 +54,7 @@ fn seed_sketch() -> (DocumentSketches, ParameterSheet, RecipeIdAllocator) {
         &mut sketches,
         &params,
         &mut ids,
-        (&[], &[], &[], &[]),
+        (&[], &[], &[], &[], &[]),
         METHOD_SKETCH3_D_CREATE,
         &req,
     )
@@ -75,7 +75,7 @@ fn run_silhouette(
         sketches,
         params,
         ids,
-        (bodies, &[], &[], segs),
+        (bodies, &[], &[], segs, &[]),
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
         &req,
     )

@@ -3,6 +3,7 @@
 //! The menu of the right mouse button in the open sketch, and the Sketch Options panel (#4308).
 
 use super::DesktopRuntime;
+use oblikovati_api::types::SKETCH_ENVIRONMENT;
 use oblikovati_api::wire::{
     AllConstraintGlyphsVisibilityArgs, ConstraintGlyphVisibilityArgs,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS, METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
@@ -10,19 +11,10 @@ use oblikovati_api::wire::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
 use oblikovati_gui::{
-    GuiShellAction, GuiSketchContextMenu, GuiSketchContextRow, ShellPanelKind, read_sketch_options,
+    GuiShellAction, GuiViewportMenuRow, ShellPanelKind, read_sketch_options,
     sketch_options_sections,
 };
 use oblikovati_workspace::DocumentFiles;
-
-/// The menu that is open, or that was open last.
-#[derive(Default)]
-pub(super) struct SketchMenuState {
-    token: u64,
-    open: bool,
-    /// The relation under the cursor when the menu opened.
-    relation: Option<u64>,
-}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the menu for the mark, the entity, or the free position under the cursor.
@@ -44,12 +36,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
         }
-        let menu = &mut self.frame.sketch_menu;
-        menu.token += 1;
-        menu.open = true;
-        menu.relation = mark
-            .filter(|mark| !mark.dimension)
-            .map(|mark| mark.constraint);
+        let relation = mark.filter(|mark| !mark.dimension);
+        let relation = relation.map(|mark| mark.constraint);
+        self.frame.viewport_menu.show(SKETCH_ENVIRONMENT, relation);
     }
 
     fn select_mark_for_menu(&mut self, constraint: u64) {
@@ -60,34 +49,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Close the menu; false when it is not visible.
-    pub(super) fn close_sketch_menu(&mut self) -> bool {
-        std::mem::take(&mut self.frame.sketch_menu.open) && self.frame.popup_open
+    pub(super) fn close_viewport_menu(&mut self) -> bool {
+        self.frame.viewport_menu.close() && self.frame.popup_open
     }
 
-    pub(super) fn sketch_context_menu(&self) -> Option<GuiSketchContextMenu> {
-        let menu = &self.frame.sketch_menu;
-        (menu.open && self.marks_take_the_mouse()).then(|| GuiSketchContextMenu {
-            token: menu.token,
-            rows: self.sketch_menu_rows(),
-        })
-    }
-
-    fn sketch_menu_rows(&self) -> Vec<GuiSketchContextRow> {
+    pub(super) fn sketch_menu_rows(&self) -> Vec<GuiViewportMenuRow> {
         let options = self.workspace.sketch_options();
         let mut rows = Vec::new();
         if self.has_sketch_selection() {
             rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
         }
-        if let Some(relation) = self.frame.sketch_menu.relation {
+        if let Some(relation) = self.frame.viewport_menu.relation {
             rows.push(row("Hide", GuiShellAction::HideSketchConstraint(relation)));
         }
         let marks = GuiShellAction::SetSketchConstraintMarks;
         rows.push(row("Show All Constraints", marks(true)));
         rows.push(row("Hide All Constraints", marks(false)));
         let [_, freedom] = self.workspace.sketch_marks_shown();
-        rows.push(GuiSketchContextRow {
+        rows.push(GuiViewportMenuRow {
             label: "Show Degrees of Freedom".into(),
             checked: freedom,
+            enabled: true,
             action: GuiShellAction::Command("Sketch.ShowDegreesOfFreedom"),
         });
         rows.push(snap_row(options));
@@ -180,20 +162,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn row(label: &str, action: GuiShellAction) -> GuiSketchContextRow {
-    GuiSketchContextRow {
+fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {
+    GuiViewportMenuRow {
         label: label.into(),
         checked: false,
+        enabled: true,
         action,
     }
 }
 
-fn snap_row(options: &SketchApplicationOptions) -> GuiSketchContextRow {
+fn snap_row(options: &SketchApplicationOptions) -> GuiViewportMenuRow {
     let mut changed = options.clone();
     changed.snap_to_grid = !options.snap_to_grid;
-    GuiSketchContextRow {
+    GuiViewportMenuRow {
         label: "Snap to Grid".into(),
         checked: options.snap_to_grid,
+        enabled: true,
         action: GuiShellAction::SetSketchOptions(changed),
     }
 }

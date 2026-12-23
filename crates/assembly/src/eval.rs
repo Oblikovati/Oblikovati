@@ -91,6 +91,21 @@ impl EvaluatedAssembly {
         self.feature_failures.get(&feature).map(String::as_str)
     }
 
+    /// One sentence for each assembly feature that did not change a component.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert_eq!(evaluated.unwrap().failed_features().count(), 0);
+    /// ```
+    pub fn failed_features(&self) -> impl Iterator<Item = String> + '_ {
+        let failures = self.feature_failures.iter();
+        failures.map(|(id, reason)| format!("assembly feature {id} failed: {reason}"))
+    }
+
     pub const fn generation(&self) -> u64 {
         self.generation
     }

@@ -37,6 +37,9 @@ impl EvaluatedPart {
         if let Some(id) = item.strip_prefix("entity:") {
             return spatial_curve_lines(part, id);
         }
+        if let Some(lines) = spatial_sketch_lines(part, item) {
+            return Ok(lines);
+        }
         match selected_item(part, self, item)? {
             SelectedItem::Point(at) => Ok(vec![[at, at]]),
             SelectedItem::Edge(key) => self.first_of_body(item, |body| self.edge_lines(body, &key)),
@@ -142,6 +145,14 @@ impl EvaluatedPart {
         let lines = sketch_region_outline(solved, default_part_policy(), index, DEFLECTION);
         lines.map_err(|cause| eval_err(subject(), cause))
     }
+}
+
+/// `None` when `item` is not a 3D sketch.
+fn spatial_sketch_lines(part: &PartDocument, item: &str) -> Option<Segments> {
+    let id = item.strip_prefix("sketch:")?.parse().ok()?;
+    let paths = part.sketches().spatial_sketch_paths(DocumentSketchId(id))?;
+    let lines = paths.iter().flat_map(|path| path.array_windows().copied());
+    Some(lines.collect())
 }
 
 fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {

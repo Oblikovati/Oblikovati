@@ -7,14 +7,16 @@ use super::{
     sketch_kept_sizes::{keep_form, keep_sizes, kept_sizes},
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
-use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use crate::{
+    session::OpenDocument, workspace_sketch_commit::tool_session, workspace_state::WorkspaceState,
+};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DatumFeatureId, Document, DocumentId, DomainError};
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId, SketchPlane};
+use oblikovati_sketch::{
+    DocumentSketchId, Sketch2D, SketchEntityId, SketchPlane, SketchWireSession,
+};
 
-// tol:geometric — 2D sketch endpoint snap window (cm) when reusing an existing sketch point.
-const SKETCH_POINT_SNAP_TOL_CM: f64 = 1.0e-6;
 // tol:numerical — determinant threshold for detecting collinear 3-point circle/arc inputs.
 const CIRCUMCIRCLE_COLLINEAR_TOL: f64 = 1.0e-12;
 // tol:geometric — minimum positive circumcircle radius floor (cm).
@@ -187,9 +189,10 @@ fn sketch_add_entity(
 ) -> Result<Vec<u8>, Error> {
     let args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
     let id = active_part_id(ws)?;
+    let session = tool_session(ws, id).map_err(|e| Error(e.to_string()))?;
     let (res, _) = ws
         .edit_part(id, "Add Sketch Entity", |doc| {
-            add_entity_to_part(doc, &args)
+            add_entity_to_part(doc, &session, &args)
         })
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&res)
@@ -197,6 +200,7 @@ fn sketch_add_entity(
 
 fn add_entity_to_part(
     doc: &mut PartDocument,
+    session: &SketchWireSession,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
     let sizes = kept_sizes(doc, args)?;
@@ -207,7 +211,10 @@ fn add_entity_to_part(
         .map_err(sketch_err)?
         .geometry()
         .clone();
-    let res = dispatch_entity_kind(doc, &mut geom, args)?;
+    let res = match args.kind.as_str() {
+        "line" => add_line_entity((doc, session), (sketch_id, &mut geom), args)?,
+        _ => dispatch_entity_kind(doc, &mut geom, args)?,
+    };
     apply_reference_flags(&mut geom, args, &res)?;
     if !sizes.is_empty() {
         keep_form(doc, &mut geom, args, &res)?;
@@ -227,7 +234,6 @@ fn dispatch_entity_kind(
     }
     match args.kind.as_str() {
         "point" => add_point_entity(doc, geom, args),
-        "line" => add_line_entity(doc, geom, args),
         "circle" => add_circle_entity(doc, geom, args),
         "arc" => add_arc_entity(doc, geom, args),
         "fillet" | "chamfer" => super::sketch_corners::add_corner(doc, geom, args),
@@ -252,36 +258,22 @@ fn add_point_entity(
 }
 
 fn add_line_entity(
-    doc: &mut PartDocument,
-    geom: &mut Sketch2D,
+    (doc, session): (&mut PartDocument, &SketchWireSession),
+    (sketch, geom): (DocumentSketchId, &mut Sketch2D),
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
     let pts = extract_points(doc, args)?;
-    if pts.len() < 2 {
-        return Err(sketch_err("line requires 2 points"));
-    }
-    let p0 = find_or_add_point(doc, geom, pts[0])?;
-    let p1 = find_or_add_point(doc, geom, pts[1])?;
-    let line_id = alloc_entity(doc)?;
-    geom.add_line(line_id, [p0, p1]).map_err(sketch_err)?;
-    Ok(entity_reply(line_id, "line", vec![p0.0, p1.0]))
-}
-
-fn find_or_add_point(
-    doc: &mut PartDocument,
-    geom: &mut Sketch2D,
-    pos: [f64; 2],
-) -> Result<SketchEntityId, DomainError> {
-    if let Some(existing) = geom
-        .points()
-        .iter()
-        .find(|p| (p.position[0] - pos[0]).hypot(p.position[1] - pos[1]) < SKETCH_POINT_SNAP_TOL_CM)
-    {
-        return Ok(existing.id);
-    }
-    let id = alloc_entity(doc)?;
-    geom.add_defining_point(id, pos).map_err(sketch_err)?;
-    Ok(id)
+    let &[start, end] = pts.as_slice() else {
+        return Err(sketch_err(format!(
+            "line with {} points: expected 2 points",
+            pts.len()
+        )));
+    };
+    // The line needs the parameters and new identities of the same document at one time.
+    let mut ids = std::mem::take(doc.base_mut().reservations_mut());
+    let made = session.place_line((sketch.0, geom), [start, end], doc.parameters(), &mut ids);
+    *doc.base_mut().reservations_mut() = ids;
+    made
 }
 
 fn add_circle_entity(

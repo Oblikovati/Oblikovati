@@ -61,7 +61,7 @@ impl DrawingProjectionService {
         spec: &crate::model::DrawingSectionSpec,
         style: DrawingViewStyle,
         part: &EvaluatedPart,
-    ) -> Result<crate::SectionProjectionOutput, DomainError> {
+    ) -> Result<crate::section::SectionProjectionOutput, DomainError> {
         crate::section::project_section_view(view, parent_scale, spec, style, part)
     }
 
@@ -72,7 +72,7 @@ impl DrawingProjectionService {
         spec: &crate::model::DrawingSectionSpec,
         style: DrawingViewStyle,
         assembly: &EvaluatedAssembly,
-    ) -> Result<crate::SectionProjectionOutput, DomainError> {
+    ) -> Result<crate::section::SectionProjectionOutput, DomainError> {
         crate::section::project_section_assembly(view, parent_scale, spec, style, assembly)
     }
 
@@ -83,7 +83,7 @@ impl DrawingProjectionService {
         spec: &crate::model::DrawingSectionSpec,
         style: DrawingViewStyle,
         raw_triangles: &[[[f64; 3]; 3]],
-    ) -> Result<crate::SectionProjectionOutput, String> {
+    ) -> Result<crate::section::SectionProjectionOutput, String> {
         crate::section::project_section_from_meshes(view, parent_scale, spec, style, raw_triangles)
     }
 

@@ -22,8 +22,8 @@ use oblikovati_api::{
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
 };
 use oblikovati_command_core::{
-    BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
-    RouteDecision, RouterContext, SketchOverlaySampler, ToolLaunchMode,
+    BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, RouteDecision,
+    RouterContext, SketchOverlaySampler, ToolLaunchMode,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_part::PartFeatureSlice;
@@ -73,17 +73,6 @@ pub struct WorkspaceDisplaySnapshot {
 }
 
 impl<F: DocumentFiles> Workspace<F> {
-    /// Mutable access to the authoritative [`KeyboardRouter`] (e.g. for Keyboard Customize rebinding).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
-    /// let _ = ws.router_mut();
-    /// ```
-    pub fn router_mut(&mut self) -> &mut KeyboardRouter {
-        &mut self.state.router
-    }
-
     /// Return the live authoring environment (e.g. Base vs Sketch) synced to `CommandCatalog`.
     ///
     /// # Example
@@ -351,7 +340,10 @@ impl WorkspaceState {
         if self.repl.active_tool().is_none() {
             self.refresh_part_tool_factories();
         }
-        self.repl.submit(args)
+        match self.expand_alias(&args.line) {
+            Ok(line) => self.repl.submit(&SubmitCommandLineArgs { line }),
+            Err(reason) => self.repl.refuse(&args.line, &reason),
+        }
     }
 
     fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {

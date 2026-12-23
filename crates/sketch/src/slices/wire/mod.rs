@@ -13,6 +13,7 @@ mod projection_curves;
 pub(crate) mod queries;
 mod session;
 mod silhouette;
+mod text_content;
 mod text_media;
 
 use crate::{
@@ -32,7 +33,9 @@ use oblikovati_parameters::ParameterCollection;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// All 57 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
+pub(super) use lifecycle::parse_hex_color;
+
+/// All 54 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
 pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
@@ -371,4 +374,16 @@ pub(super) fn extract_vec2_or_origin(raw: Option<&[f64]>) -> [f64; 2] {
         Some([x, y, ..]) => [*x, *y],
         _ => [0.0, 0.0],
     }
+}
+
+pub(super) fn clone_geom(
+    ctx: &SketchWireContext<'_>,
+    id: DocumentSketchId,
+) -> Result<Sketch2D, Error> {
+    Ok(ctx
+        .sketches
+        .get(id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone())
 }

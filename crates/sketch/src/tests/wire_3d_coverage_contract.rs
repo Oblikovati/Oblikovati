@@ -320,7 +320,7 @@ fn dispatch_host_includes(e: &mut WireEnv3D) -> Vec<u8> {
         &mut e.sk,
         &e.params,
         &mut e.ids,
-        (&bodies, &planes, &pts, &segs),
+        (&bodies, &planes, &pts, &segs, &[]),
         METHOD_SKETCH3_D_INCLUDE,
         &inc_raw,
     )

@@ -8,10 +8,12 @@ use serde_json::Value;
 /// The fields of the 3D sketch requests that name points, edges, and lines.
 const REFERENCE_FIELDS: [&str; 3] = ["refs", "workRefs", "faceRefs"];
 
-/// A named point or straight line of the model.
+/// A named point, straight line, or curved edge of the model. A round edge also has its center and
+/// the normal about which its path goes counterclockwise.
 pub(super) enum NamedItem {
     Point(String, [f64; 3]),
     Line(String, [[f64; 3]; 2]),
+    Curve(String, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>),
 }
 
 /// The exact shape of each edge, vertex, and sketch line in `request`. The other references
@@ -52,12 +54,27 @@ fn named_item(
     match evaluated.item_outline(part, name)?.as_slice() {
         [[start, end]] if start == end => Ok(NamedItem::Point(name.to_owned(), *start)),
         [line] => Ok(NamedItem::Line(name.to_owned(), *line)),
+        _ if let Some(key) = edge_key(name) => {
+            let (round, path) = evaluated.edge_path(&key)?;
+            Ok(NamedItem::Curve(name.to_owned(), round, path))
+        }
         lines => Err(DomainError::Validation {
             subject: format!("3D sketch reference {name:?}"),
             expected: format!(
-                "a point or a straight line, got a curve of {} chords",
+                "a point, a line, or an edge, got a sketch curve of {} chords; \
+                 sketch3d.includeSketch copies the curves of a sketch",
                 lines.len()
             ),
         }),
     }
+}
+
+/// The bytes of the reference key in `edge:<key>`.
+fn edge_key(name: &str) -> Option<Vec<u8>> {
+    let digits = name.strip_prefix("edge:")?.as_bytes();
+    let (pairs, []) = digits.as_chunks::<2>() else {
+        return None;
+    };
+    let byte = |pair: &[u8; 2]| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok();
+    pairs.iter().map(byte).collect()
 }

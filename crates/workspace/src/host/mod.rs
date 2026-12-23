@@ -3,6 +3,7 @@
 //! with zero optional modeling builders.
 
 mod assembly_drawing;
+pub(crate) use assembly_drawing::resolve_drawing_source_part;
 #[cfg(test)]
 mod assembly_drawing_tests;
 mod assembly_features;
@@ -33,6 +34,7 @@ mod shell_ui;
 mod shell_views;
 pub(crate) mod sketch;
 pub(crate) mod sketch3d;
+mod sketch3d_face_curves;
 mod sketch3d_refs;
 mod sketch_brep_projection;
 mod sketch_corners;
@@ -273,7 +275,8 @@ fn dispatch_state(
     dispatch_shell_state(ws, method, request)
 }
 
-fn try_dispatch_modeling_state(
+/// The methods that change the model; a sketch tool sends its contract request here.
+pub(crate) fn try_dispatch_modeling_state(
     ws: &mut crate::workspace_state::WorkspaceState,
     method: &str,
     request: &[u8],

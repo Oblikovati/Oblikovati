@@ -8,6 +8,7 @@ mod entities;
 mod entities_curves;
 mod host_context;
 mod lifecycle;
+mod model_curves;
 mod paths;
 mod silhouette;
 mod surface_curves;
@@ -155,7 +156,9 @@ impl SpatialSketch {
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 
-    /// Dispatch a mutating or session `sketch3d.*` wire command with evaluated bodies, planes, and 3D include refs.
+    /// Dispatch a mutating or session `sketch3d.*` wire command with evaluated bodies, planes,
+    /// points, segments, and curved edges. A curved edge has the center and the normal of a round
+    /// edge, and its path.
     ///
     /// # Example
     /// ```no_run
@@ -167,7 +170,7 @@ impl SpatialSketch {
     /// let params = ParameterSheet::new(UnitsOfMeasure::default());
     /// let mut ids = RecipeIdAllocator::default();
     /// let _ = Sketch3D::dispatch_wire_command_with_host(
-    ///     &mut sketches, &params, &mut ids, (&[], &[], &[], &[]), METHOD_SKETCH3_D_CREATE, b"{}"
+    ///     &mut sketches, &params, &mut ids, (&[], &[], &[], &[], &[]), METHOD_SKETCH3_D_CREATE, b"{}"
     /// );
     /// ```
     #[allow(clippy::type_complexity)]
@@ -180,11 +183,13 @@ impl SpatialSketch {
             &[(Vec<String>, usize, [[f64; 3]; 4])],
             &[(Vec<String>, [f64; 3])],
             &[(Vec<String>, [[f64; 3]; 2])],
+            &[(Vec<String>, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>)],
         ),
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let host = SpatialHostContext::from_slices(context.0, context.1, context.2, context.3);
+        let host =
+            SpatialHostContext::from_slices(context.0, context.1, context.2, context.3, context.4);
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 }

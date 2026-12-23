@@ -32,6 +32,7 @@ mod key_routing;
 mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
+mod marking_menu;
 mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
@@ -53,6 +54,7 @@ pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
+mod shown_sheets;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
@@ -68,6 +70,8 @@ mod sketch_tool_input;
 mod surface_shading;
 #[cfg(test)]
 mod tests;
+mod theme_files;
+mod update_events;
 pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
@@ -244,6 +248,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         let command_id = shell_actions::command_names::panel_name(command_id);
         if self.try_builtin_workspace_command(command_id)?
+            || self.try_spatial_sketch_command(command_id)?
             || self.try_open_panel_choice(command_id)?
             || self.try_open_declarative_panel(command_id)?
             || self.try_start_repl_tool(command_id)
@@ -348,6 +353,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
+        self.refresh_shown_sheets();
         self.refresh_theme();
         self.refresh_parameter_editor();
         self.refresh_selected_outlines();

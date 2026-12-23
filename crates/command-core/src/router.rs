@@ -2,13 +2,14 @@
 //! Feature-declared `BindableOperation`, `BindingScope`, and deterministic 5-level `KeyboardRouter`.
 
 mod chord;
+mod defaults;
 
 pub use chord::{
     BindingError, ShortcutChord, is_dimension_input_key, is_modifier_key, is_printable_key,
 };
 
 use crate::{keymap::PhysicalKey, slice::CommandSlice, tool::InteractiveTool};
-use oblikovati_api::types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT};
+use oblikovati_api::types::{BASE_ENVIRONMENT, Environment};
 use std::collections::BTreeMap;
 
 /// Scope in which a [`BindableOperation`] chord is active.
@@ -136,7 +137,7 @@ impl KeyboardRouter {
     /// Construct a router pre-loaded with canonical desktop bindings (zero bare printable chords).
     pub fn with_canonical_defaults() -> Self {
         let mut router = Self::new();
-        for op in canonical_default_operations() {
+        for op in defaults::canonical_default_operations() {
             router
                 .register_operation(op)
                 .expect("canonical default operations are conflict-free");
@@ -184,6 +185,30 @@ impl KeyboardRouter {
             self.check_conflict(operation_id, &op.scope, next_chord)?;
         }
         self.overrides.insert(operation_id.to_owned(), chord);
+        Ok(())
+    }
+
+    /// Replace all customized chords with `overrides`; the other operations get their default again.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{KeyboardRouter, ShortcutChord};
+    /// let mut router = KeyboardRouter::with_canonical_defaults();
+    /// let chord = ShortcutChord::parse("Ctrl+U").ok();
+    /// router.set_overrides(&[("Edit.Undo".into(), chord)].into()).unwrap();
+    /// assert_eq!(router.effective_chord("Edit.Undo"), chord);
+    /// ```
+    pub fn set_overrides(
+        &mut self,
+        overrides: &BTreeMap<String, Option<ShortcutChord>>,
+    ) -> Result<(), BindingError> {
+        let mut next = self.clone();
+        // Without their old chords first, two operations can exchange their chords.
+        next.overrides = overrides.keys().map(|id| (id.clone(), None)).collect();
+        for (operation, chord) in overrides {
+            next.rebind(operation, *chord)?;
+        }
+        *self = next;
         Ok(())
     }
 
@@ -380,114 +405,5 @@ fn invoke_decision(op: &BindableOperation, pressed: bool) -> RouteDecision {
         scope: op.scope.clone(),
         trigger: op.trigger,
         pressed,
-    }
-}
-
-const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, &str)] = &[
-    (
-        "Edit.Undo",
-        "Edit.Undo",
-        "Undo",
-        TriggerMode::Repeatable,
-        "Ctrl+Z",
-    ),
-    (
-        "Edit.Redo",
-        "Edit.Redo",
-        "Redo",
-        TriggerMode::Repeatable,
-        "Ctrl+Y",
-    ),
-    (
-        "Edit.RedoAlt",
-        "Edit.Redo",
-        "Redo (Alt)",
-        TriggerMode::Repeatable,
-        "Ctrl+Shift+Z",
-    ),
-    (
-        "File.Save",
-        "File.Save",
-        "Save",
-        TriggerMode::PressOnce,
-        "Ctrl+S",
-    ),
-    (
-        "Tool.Cancel",
-        "Tool.Cancel",
-        "Cancel",
-        TriggerMode::PressOnce,
-        "Escape",
-    ),
-    (
-        "View.Pan",
-        "View.Pan",
-        "Pan",
-        TriggerMode::HoldContinuous,
-        "F2",
-    ),
-    (
-        "View.Zoom",
-        "View.Zoom",
-        "Zoom",
-        TriggerMode::HoldContinuous,
-        "F3",
-    ),
-    (
-        "View.Orbit",
-        "View.Orbit",
-        "Orbit",
-        TriggerMode::HoldContinuous,
-        "F4",
-    ),
-    (
-        "View.Previous",
-        "View.Previous",
-        "Previous View",
-        TriggerMode::PressOnce,
-        "F5",
-    ),
-    (
-        "View.Home",
-        "View.Home",
-        "Home View",
-        TriggerMode::PressOnce,
-        "F6",
-    ),
-];
-
-fn canonical_default_operations() -> Vec<BindableOperation> {
-    let mut ops: Vec<BindableOperation> = DEFAULT_GLOBAL_OPS
-        .iter()
-        .map(|&(id, cmd, name, trigger, chord)| {
-            bind(id, cmd, name, BindingScope::Global, trigger, chord)
-        })
-        .collect();
-    ops.push(bind(
-        "Sketch.Line",
-        "Sketch.Line",
-        "Line",
-        BindingScope::Environment(SKETCH_ENVIRONMENT),
-        TriggerMode::PressOnce,
-        "Shift+L",
-    ));
-    ops
-}
-
-fn bind(
-    operation_id: &str,
-    command_id: &str,
-    display_name: &str,
-    scope: BindingScope,
-    trigger: TriggerMode,
-    chord: &str,
-) -> BindableOperation {
-    BindableOperation {
-        operation_id: operation_id.into(),
-        command_id: command_id.into(),
-        display_name: display_name.into(),
-        scope,
-        trigger,
-        default_chord: Some(ShortcutChord::parse(chord).expect("valid default chord")),
     }
 }

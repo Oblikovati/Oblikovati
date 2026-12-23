@@ -121,7 +121,9 @@ fn show_constraints_changes_the_marks_of_the_open_sketch() {
 
 #[test]
 fn freedom_marks_show_where_a_line_can_still_move() {
-    let (mut bench, _) = dimensioned("40 mm");
+    let mut bench = SketchBench::open();
+    // A sloped line gets no relation, thus it can still turn and become longer.
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 3.0]]}));
     let freedoms = |bench: &mut SketchBench| {
         let rows = annotations(bench).into_iter();
         rows.filter(|row| matches!(row, SketchAnnotation::Freedom { .. }))

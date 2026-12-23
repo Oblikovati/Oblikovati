@@ -17,6 +17,7 @@ pub mod delete_face;
 pub mod derived_part;
 pub mod direct_edit;
 pub mod draft;
+pub mod embedded_file;
 mod error;
 mod evaluation;
 pub mod extend_surface;

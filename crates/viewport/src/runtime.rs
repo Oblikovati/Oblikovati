@@ -413,7 +413,9 @@ impl Viewport {
         self.projection_cache.get_mut().clear();
         self.completed = None;
         self.render.take();
-        self.target.take();
+        if let Some(target) = self.target.take() {
+            target.retire();
+        }
     }
 }
 impl Drop for Viewport {

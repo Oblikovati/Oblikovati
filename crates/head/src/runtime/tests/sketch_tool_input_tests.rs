@@ -282,6 +282,52 @@ fn a_selected_line_can_change_its_format_and_be_deleted() {
     );
 }
 
+fn center_points(rt: &Runtime) -> usize {
+    let document = rt.workspace().active_document().unwrap();
+    let sketches = document.as_part().unwrap().document().sketches();
+    let geometry = sketches.sketches()[0].geometry();
+    let points = geometry.points().iter();
+    points
+        .filter(|point| geometry.is_center_point(point.id))
+        .count()
+}
+
+#[test]
+fn the_center_point_format_changes_the_selected_point_and_the_next_points() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let toggle = GuiShellAction::ToggleCenterPointFormat;
+    rt.start_command("Sketch.Point").expect("point tool");
+    click(&mut rt, [1.0, 1.0]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert_eq!(center_points(&rt), 0);
+    click(&mut rt, [1.0, 1.0]);
+    rt.handle_shell_action(&toggle);
+    assert_eq!(center_points(&rt), 1, "{}", rt.status_message());
+    rt.handle_shell_action(&GuiShellAction::Undo);
+    assert_eq!(center_points(&rt), 0);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    rt.handle_shell_action(&toggle);
+    assert!(rt.build_frame_commands().center_point_format);
+    rt.start_command("Sketch.Point").expect("point tool");
+    click(&mut rt, [-1.0, 1.0]);
+    assert_eq!(center_points(&rt), 1, "{}", rt.status_message());
+}
+
+#[test]
+fn a_selected_line_cannot_become_a_center_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("line tool");
+    click(&mut rt, [-2.0, 0.5]);
+    click(&mut rt, [2.0, 0.5]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    click(&mut rt, [1.0, 0.5]);
+    rt.handle_shell_action(&GuiShellAction::ToggleCenterPointFormat);
+    let status = rt.status_message();
+    assert!(status.contains("expected selected points"), "{status}");
+}
+
 #[test]
 fn escape_clears_the_selection_and_the_construction_format_stays_on() {
     use GuiSketchCurveFormat::Construction;

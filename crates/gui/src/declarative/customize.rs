@@ -1,71 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative Marking Menu and Customize views backed directly by `CommandCatalog` and `KeyboardRouter`.
+//! The declarative Customize view of the `KeyboardRouter` and the Quick Access Toolbar.
 
 use super::{DeclarativeGuiEvent, DeclarativeQuickAccess};
 use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
-use oblikovati_api::wire::MarkingMenuView;
-use oblikovati_command_core::{CommandCatalog, KeyboardRouter, ShortcutChord};
+use oblikovati_command_core::{KeyboardRouter, ShortcutChord};
 use std::collections::BTreeMap;
-
-/// One resolved radial sector on a declarative 8-sector Marking Menu.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MarkingSectorEntry {
-    pub sector: usize,
-    pub command_id: String,
-    pub display_name: String,
-    pub enabled: bool,
-}
-
-/// Declarative Marking Menu resolved directly from [`CommandCatalog`] and canonical [`MarkingMenuView`].
-pub struct DeclarativeMarkingMenu;
-
-impl DeclarativeMarkingMenu {
-    /// Resolve radial sectors from canonical `view` against `catalog`.
-    pub fn resolve_sectors(
-        catalog: &CommandCatalog,
-        view: &MarkingMenuView,
-    ) -> Vec<MarkingSectorEntry> {
-        let state = catalog.catalog_state();
-        view.quadrants
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .enumerate()
-            .filter_map(|(sector, item)| {
-                let desc = catalog.resolve_id_or_alias(&item.command_id)?;
-                Some(MarkingSectorEntry {
-                    sector,
-                    command_id: desc.id.clone(),
-                    display_name: desc.display_name.clone(),
-                    enabled: desc.is_enabled_for(&state),
-                })
-            })
-            .collect()
-    }
-
-    /// Draw the resolved marking menu entries inside an active ImGui popup.
-    pub fn draw_popup(
-        ui: &Ui,
-        popup_id: &str,
-        catalog: &CommandCatalog,
-        view: &MarkingMenuView,
-        events: &mut Vec<DeclarativeGuiEvent>,
-    ) {
-        let Some(_popup) = ui.begin_popup(popup_id) else {
-            return;
-        };
-        for entry in Self::resolve_sectors(catalog, view) {
-            if ui
-                .menu_row_config(format!("{}##mm-{}", entry.display_name, entry.sector))
-                .enabled(entry.enabled)
-                .build()
-            {
-                events.push(DeclarativeGuiEvent::ExecuteCommand(entry.command_id));
-            }
-        }
-    }
-}
 
 /// One searchable row in the declarative Customize view.
 #[derive(Clone, Debug, PartialEq, Eq)]

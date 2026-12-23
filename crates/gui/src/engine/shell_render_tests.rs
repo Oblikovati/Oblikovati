@@ -171,7 +171,7 @@ fn ribbon_renders_every_active_tab_appearance_and_placement() {
 fn ribbon_customization_and_application_options_render_headlessly() {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut req = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
-    req.commands.marking_menus = Some(oblikovati_command_core::MarkingMenus::default());
+    req.commands.marking_menus = Some(Default::default());
     req.commands.part_options = Some(oblikovati_command_core::PartApplicationOptions::default());
     req.commands.sketch_options =
         Some(oblikovati_command_core::SketchApplicationOptions::default());

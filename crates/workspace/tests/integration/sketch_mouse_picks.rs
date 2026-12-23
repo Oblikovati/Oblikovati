@@ -74,18 +74,20 @@ fn a_typed_length_applies_to_the_next_line_only() {
 #[test]
 fn clicks_on_lines_select_them_for_a_fillet_and_a_constraint() {
     let mut bench = SketchBench::open();
-    let first = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
     bench.add("line", json!({"points": [[0.0, 0.0], [0.0, 4.0]]}));
     start(&mut bench, "Sketch.Fillet");
     click(&mut bench, [2.0, 0.02]);
     let done = click(&mut bench, [0.02, 2.0]);
     assert_eq!(done.error, "");
     assert_eq!(bench.of_kind("arc").len(), 1);
+    // A sloped line is not horizontal already.
+    let sloped = bench.add("line", json!({"points": [[1.0, 6.0], [5.0, 7.0]]}));
     start(&mut bench, "Sketch.Horizontal");
     let refused = click(&mut bench, [9.0, 9.0]);
     assert!(!refused.error.is_empty(), "a constraint needs an entity");
-    let done = click(&mut bench, [3.0, 0.0]);
-    assert_eq!(done.error, "", "horizontal line {first}");
+    let done = click(&mut bench, [3.0, 6.5]);
+    assert_eq!(done.error, "", "horizontal line {sloped}");
 }
 
 #[test]

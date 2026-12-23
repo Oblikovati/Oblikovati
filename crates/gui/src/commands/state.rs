@@ -14,13 +14,13 @@ pub struct GuiCommandState {
     pub histories: Vec<oblikovati_api::wire::TransactionHistory>,
     pub selection_filter: Option<crate::GuiSelectionFilter>,
     /// Per-environment marking-menu settings owned by the desktop.
-    pub marking_menus: Option<oblikovati_command_core::MarkingMenus>,
+    pub marking_menus: Option<std::sync::Arc<oblikovati_command_core::MarkingMenus>>,
     /// Render sketch marking commands as a classic linear menu.
     pub sketch_classic_menu: bool,
     /// Saved presentation of canvas marking-menu commands.
     pub marking_menu_display: oblikovati_command_core::MarkingMenuDisplay,
     /// The owner's effective shortcut state for a customization draft.
-    pub keymap: Option<oblikovati_command_core::Keymap>,
+    pub keymap: Option<std::sync::Arc<oblikovati_command_core::Keymap>>,
     /// Pointer coordinates in the current document’s displayed length unit.
     pub viewport_coordinates: Option<[f64; 2]>,
     /// Camera magnification as a percentage of the default camera scale.
@@ -62,6 +62,8 @@ pub struct GuiCommandState {
     pub document_storage: std::collections::BTreeMap<u64, GuiDocumentStorage>,
     /// Current drawing recipes, including drawings in detached windows.
     pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
+    /// The sheets that a window shows: of the active drawing and of each drawing in its own window.
+    pub drawing_sheets: std::collections::BTreeMap<u64, std::sync::Arc<crate::GuiDrawingSheet>>,
     pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
     /// Native template files in the selected project, if it supplies a catalog.
@@ -112,8 +114,8 @@ pub struct GuiCommandState {
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
-    /// The menu of the right mouse button in the open sketch.
-    pub sketch_context_menu: Option<crate::GuiSketchContextMenu>,
+    /// The menu of the right mouse button in the viewport.
+    pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
     pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
     pub sketch_ellipse_axis_preview: Option<[[i32; 2]; 2]>,

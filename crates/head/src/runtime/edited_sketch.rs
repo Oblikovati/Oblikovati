@@ -4,7 +4,7 @@
 use super::DesktopRuntime;
 use oblikovati_api::{
     client::Caller,
-    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT},
+    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::{
         CreateSketchResult, EditSketchResult, METHOD_FEATURES_ADD, METHOD_SKETCH_CREATE,
         METHOD_SKETCH_EDIT, METHOD_SKETCH_EXIT_EDIT, SketchArgs,
@@ -83,16 +83,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn follow_sketch_environment(&mut self) {
         let active = self.workspace.active_document_id();
         let edited = self.frame.edited_sketch;
-        let in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
-        if std::mem::replace(&mut self.frame.in_sketch, in_sketch) == in_sketch {
-            return;
-        }
-        let environment = if in_sketch {
+        self.frame.in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
+        let environment = if self.frame.in_sketch {
             SKETCH_ENVIRONMENT
+        } else if self.edited_spatial_sketch().is_some() {
+            SKETCH3_D_ENVIRONMENT
         } else {
             BASE_ENVIRONMENT
         };
-        self.workspace.set_active_environment(environment);
+        let known = &mut self.frame.sketch_environment;
+        if std::mem::replace(known, environment) != environment {
+            self.workspace.set_active_environment(environment);
+        }
     }
 
     /// The window opens a new sketch. The host must know it too, because the tools ask the host.

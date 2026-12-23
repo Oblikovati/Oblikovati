@@ -13,7 +13,7 @@ use oblikovati_api::{
         CaptureViewportArgs, ParameterSetArgs, SetOrientationArgs, featureargs,
     },
 };
-use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, find_widget_by_name, mm_point};
+use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, mm_point};
 use std::path::Path;
 
 const RECT_WIDTH_MM: f64 = 20.0;
@@ -66,28 +66,10 @@ fn create_part_via_native_new_ui(world: &mut BddWorld) -> u64 {
     world
         .key_combo(&[KEYSYM_CONTROL_L], u32::from(b'n'))
         .unwrap_or_else(|e| panic!("press Ctrl+N: {e}"));
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    click_new_template_widgets_if_exposed(world);
-    poll_active_doc_id(world, 10).unwrap_or_else(|| {
+    poll_active_doc_id(world, 40).unwrap_or_else(|| {
         let shown = visible_names(world);
-        panic!("Ctrl+N and the template chooser must create an active part document; the window shows {shown:?}")
+        panic!("Ctrl+N must create an active part document; the window shows {shown:?}")
     })
-}
-
-fn click_new_template_widgets_if_exposed(world: &mut BddWorld) {
-    let nodes = world
-        .query_widgets()
-        .unwrap_or_else(|e| panic!("query AT-SPI widgets after Ctrl+N: {e}"));
-    if find_widget_by_name(&nodes, "New").is_some()
-        && find_widget_by_name(&nodes, "Standard metric part").is_none()
-    {
-        click_required_widget(world, "New");
-    }
-    for label in ["Metric", "Standard metric part", "Create"] {
-        if world.find_widget(label).is_ok() {
-            click_required_widget(world, label);
-        }
-    }
 }
 
 fn visible_names(world: &BddWorld) -> Vec<String> {

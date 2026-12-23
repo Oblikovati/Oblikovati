@@ -15,6 +15,7 @@ use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::ShellPanelKind;
 use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
 use serde::Serialize;
+use std::sync::Arc;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dispatch_shell_panel_apply(
@@ -211,14 +212,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_keymap_binding(&mut self, action_id: &str, shortcut: &str) -> Result<(), String> {
-        let keymap = &mut self.workspace.preferences_mut().keymap;
-        if shortcut.trim().is_empty() {
-            return keymap.reset(action_id);
-        }
-        keymap
-            .set_chord(action_id, shortcut.trim())
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        self.workspace.change_keymap(|keymap| {
+            if shortcut.trim().is_empty() {
+                return keymap.reset(action_id);
+            }
+            keymap.set_chord(action_id, shortcut.trim())
+        })
     }
 
     fn sync_marking_menu_toggle(&mut self, action_id: &str, enabled: bool) -> Result<(), String> {
@@ -232,7 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 command_id: action_id.to_owned(),
             }]);
         }
-        let menus = &mut self.workspace.preferences_mut().marking_menus;
+        let menus = Arc::make_mut(&mut self.workspace.preferences_mut().marking_menus);
         menus
             .set(menu)
             .map_err(|e| format!("Failed to update marking menu for {action_id}: {e}"))

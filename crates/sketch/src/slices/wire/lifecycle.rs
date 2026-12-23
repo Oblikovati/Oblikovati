@@ -416,7 +416,7 @@ fn format_color(color: Option<[u8; 3]>) -> String {
     }
 }
 
-fn parse_hex_color(val: &str) -> Result<Option<[u8; 3]>, Error> {
+pub(in crate::slices) fn parse_hex_color(val: &str) -> Result<Option<[u8; 3]>, Error> {
     if val.is_empty() {
         return Ok(None);
     }

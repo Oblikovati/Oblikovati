@@ -1902,6 +1902,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "martensite-tkde3mf"
+version = "0.1.0"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+dependencies = [
+ "flate2",
+ "martensite-tkbrep",
+ "martensite-tkde",
+ "martensite-tkernel",
+ "martensite-tkg3d",
+ "martensite-tklcaf",
+ "martensite-tkmath",
+ "martensite-tkrwmesh",
+ "martensite-tkxcaf",
+ "quick-xml 0.42.0",
+]
+
+[[package]]
 name = "martensite-tkdeiges"
 version = "0.14.2"
 source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
@@ -1940,6 +1957,21 @@ dependencies = [
  "martensite-tkmesh",
  "martensite-tkrwmesh",
  "martensite-tkservice",
+ "martensite-tkxcaf",
+]
+
+[[package]]
+name = "martensite-tkdeply"
+version = "0.14.3"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
+dependencies = [
+ "martensite-cmath",
+ "martensite-tkbrep",
+ "martensite-tkde",
+ "martensite-tkernel",
+ "martensite-tklcaf",
+ "martensite-tkmath",
+ "martensite-tkrwmesh",
  "martensite-tkxcaf",
 ]
 
@@ -3045,8 +3077,10 @@ dependencies = [
  "corliss",
  "martensite-tkbo",
  "martensite-tkbrep",
+ "martensite-tkde3mf",
  "martensite-tkdeiges",
  "martensite-tkdeobj",
+ "martensite-tkdeply",
  "martensite-tkdestep",
  "martensite-tkdestl",
  "martensite-tkernel",
@@ -3061,6 +3095,7 @@ dependencies = [
  "martensite-tkmesh",
  "martensite-tkoffset",
  "martensite-tkprim",
+ "martensite-tkrwmesh",
  "martensite-tksketch",
  "martensite-tktopalgo",
  "martensite-tkxcaf",

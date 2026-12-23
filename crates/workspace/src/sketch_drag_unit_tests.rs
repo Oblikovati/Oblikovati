@@ -91,18 +91,7 @@ fn setup_fixed_horizontal_line(
         },
     )
     .unwrap();
-    let line: AddSketchEntityResult = call_wire(
-        ws,
-        guids,
-        METHOD_SKETCH_ADD_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk.sketch_index,
-            kind: "line".into(),
-            points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let line = add_line(ws, guids, sk.sketch_index, [p0, p1]);
     let pts = line.point_i_ds.unwrap();
     for (kind, entities) in [("fix", vec![pts[0]]), ("horizontal", vec![line.entity_id])] {
         let _: serde_json::Value = call_wire(
@@ -119,6 +108,44 @@ fn setup_fixed_horizontal_line(
         .unwrap();
     }
     (sk.sketch_index, pts)
+}
+
+fn add_line(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut DragTestGuids,
+    sketch_index: i64,
+    ends: [[f64; 2]; 2],
+) -> AddSketchEntityResult {
+    let args = AddSketchEntityArgs {
+        sketch_index,
+        kind: "line".into(),
+        points: Some(ends.map(|end| Some(end.to_vec())).to_vec()),
+        ..Default::default()
+    };
+    call_wire(ws, guids, METHOD_SKETCH_ADD_ENTITY, &args).unwrap()
+}
+
+/// A line from `start` with an inferred horizontal relation, and the same relation of its ends.
+fn add_level_line_twice(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut DragTestGuids,
+    sketch_index: i64,
+    start: [f64; 2],
+) {
+    let end = [start[0] + 5.0, start[1]];
+    let line = add_line(ws, guids, sketch_index, [start, end]);
+    let _: serde_json::Value = call_wire(
+        ws,
+        guids,
+        METHOD_SKETCH_ADD_CONSTRAINT,
+        &AddConstraintArgs {
+            sketch_index,
+            kind: "horizontal".into(),
+            entities: line.point_i_ds,
+            ..Default::default()
+        },
+    )
+    .unwrap();
 }
 
 #[test]
@@ -421,18 +448,8 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         },
     )
     .unwrap();
-    let _: serde_json::Value = call_wire(
-        &mut ws,
-        &mut guids,
-        METHOD_SKETCH_ADD_CONSTRAINT,
-        &AddConstraintArgs {
-            sketch_index: sk.sketch_index,
-            kind: "pointOnCircle".into(),
-            entities: Some(vec![pt.entity_id, circle.entity_id]),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let start = read_point_cm(&ws, sk.sketch_index, pt.entity_id);
+    add_level_line_twice(&mut ws, &mut guids, sk.sketch_index, start);
     let stale_err = call_wire::<_, CommitSketchMoveResult>(
         &mut ws,
         &mut guids,
@@ -446,7 +463,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
     .unwrap_err();
     assert!(stale_err.0.contains("stale token"), "{stale_err:?}");
 
-    // Duplicate pointOnCircle now makes Jacobian singular: planMove declines with SingularConstraint.
+    // The second horizontal relation of the same two points now makes Jacobian singular: planMove declines with SingularConstraint.
     let before_singular = read_point_cm(&ws, sk.sketch_index, pt.entity_id);
     let singular = call_wire::<_, PlanSketchMoveResult>(
         &mut ws,

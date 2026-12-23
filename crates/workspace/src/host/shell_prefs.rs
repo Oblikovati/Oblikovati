@@ -305,41 +305,37 @@ fn try_keymap(
 
 fn keymap_set_chord(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetChordArgs = decode_wire_arguments(METHOD_KEYMAP_SET_CHORD, request)?;
-    ws.preferences_mut()
-        .keymap
-        .set_chord(&args.action_id, &args.chord)
+    ws.change_keymap(|keymap| keymap.set_chord(&args.action_id, &args.chord))
         .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_set_alias(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetAliasArgs = decode_wire_arguments(METHOD_KEYMAP_SET_ALIAS, request)?;
-    ws.preferences_mut()
-        .keymap
-        .set_alias(&args.action_id, &args.alias)
+    ws.change_keymap(|keymap| keymap.set_alias(&args.action_id, &args.alias))
         .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_reset(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ResetBindingArgs = decode_wire_arguments(METHOD_KEYMAP_RESET, request)?;
-    ws.preferences_mut()
-        .keymap
-        .reset(&args.action_id)
+    ws.change_keymap(|keymap| keymap.reset(&args.action_id))
         .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_reset_all(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    ws.preferences_mut().keymap.reset_all();
+    ws.change_keymap(|keymap| {
+        keymap.reset_all();
+        Ok(())
+    })
+    .map_err(Error)?;
     ok_reply()
 }
 
 fn keymap_import(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: KeymapExport = decode_wire_arguments(METHOD_KEYMAP_IMPORT, request)?;
-    ws.preferences_mut()
-        .keymap
-        .restore_saved(&args)
+    ws.change_keymap(|keymap| keymap.restore_saved(&args))
         .map_err(Error)?;
     ok_reply()
 }

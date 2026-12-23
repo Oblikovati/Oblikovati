@@ -137,7 +137,10 @@ fn a_curved_step_solid_survives_its_definition() {
         let encoded = encode_shapes(&[&shape], step, label).expect(label);
         let path = folder.path().join("solid.step");
         std::fs::write(&path, encoded.bytes).unwrap();
-        assert_round_trip(label, &read_step_shape(&path).expect(label));
+        assert_round_trip(
+            label,
+            &read_step_shape(label, &std::fs::read(&path).unwrap()).expect(label),
+        );
     }
 }
 

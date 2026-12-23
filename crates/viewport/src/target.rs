@@ -14,6 +14,18 @@ impl ViewTarget {
         window.set_size(width, height);
         Ok(Self::Offscreen(window))
     }
+    /// Take the window off the screen before its owner lets it go.
+    ///
+    /// The renderer can keep the native handle until it closes, and its release does not flush
+    /// the connection. Thus a closed drawing window stayed on the screen (#4421). Windows and
+    /// macOS remove the window when the owner drops it.
+    pub fn retire(self) {
+        #[cfg(target_os = "linux")]
+        if let Self::Native(window) = &self {
+            // A display that is gone has already removed the window.
+            drop(window.mapped(false));
+        }
+    }
     pub fn window(&self) -> Handle<dyn AspectWindow> {
         match self {
             #[cfg(any(target_os = "linux", target_os = "macos", target_arch = "wasm32"))]

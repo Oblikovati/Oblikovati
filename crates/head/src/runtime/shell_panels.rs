@@ -28,8 +28,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
         self.dismiss_all_domain_panels(true);
         self.shell.open_shell_panel(kind);
-        if kind == ShellPanelKind::SketchOptions {
-            self.fill_sketch_options_panel();
+        match kind {
+            ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
+            ShellPanelKind::MaterialAppearanceBrowser => self.fill_asset_panel(""),
+            _ => {}
         }
         self.set_shell_status(kind.status_prompt().to_owned());
         ShellPanelAction::Opened(kind)
@@ -117,6 +119,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn edit_shell_panel_field(&mut self, field_id: &str, value: PanelValue) {
+        let is_assets =
+            self.shell.active_shell_panel() == Some(ShellPanelKind::MaterialAppearanceBrowser);
+        if let (true, "filter", PanelValue::Text(filter)) = (is_assets, field_id, &value) {
+            self.set_shell_panel_filter(filter);
+            return self.fill_asset_panel(filter);
+        }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
     }
