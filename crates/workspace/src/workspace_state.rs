@@ -147,6 +147,7 @@ impl WorkspaceState {
 
     pub(crate) fn set_display_mode(&mut self, mode: DisplayModeEnum) {
         self.session_scalars.display_mode = mode;
+        self.keep_display_mode();
     }
 
     pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
@@ -193,6 +194,7 @@ impl WorkspaceState {
             .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
         self.camera = cam;
         self.session_scalars.camera_projection = proj;
+        self.set_display_mode(self.document_display_mode(id));
     }
 
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
@@ -377,8 +379,8 @@ impl WorkspaceState {
         id: DocumentId,
         initial: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
-        let (cam, proj) =
-            initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        let (cam, proj) = initial.unwrap_or_else(|| self.new_window_camera());
+        self.set_display_mode(self.shell.display_mode_options.new_window_display_mode);
         self.session_scalars
             .document_cameras
             .insert(id, (cam.clone(), proj));
@@ -412,6 +414,8 @@ impl WorkspaceState {
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
         self.session_scalars.document_cameras.remove(&id);
+        self.session_scalars.document_modes.remove(&id);
+        self.shell.stores.document_display_settings.remove(&id);
         self.session_scalars.document_pictures.remove(&id);
         self.shell.stores.document_views.remove(&id);
         self.client_graphics.forget_document(id);

@@ -175,14 +175,12 @@ fn views_camera_display_and_document_settings_round_trip() {
     );
 
     let mut opts = client.display().options().expect("display.getOptions");
-    opts.use_ray_tracing = true;
-    opts.hidden_line_dimming_percent = 55;
+    opts.new_window_projection = PERSPECTIVE_PROJECTION;
     let saved_opts = client
         .display()
         .set_options(&opts)
         .expect("display.setOptions");
-    assert!(saved_opts.use_ray_tracing);
-    assert_eq!(saved_opts.hidden_line_dimming_percent, 55);
+    assert_eq!(saved_opts.new_window_projection, PERSPECTIVE_PROJECTION);
 
     let mut doc_settings = client
         .display()
@@ -190,8 +188,8 @@ fn views_camera_display_and_document_settings_round_trip() {
             document: doc_id.to_string(),
         })
         .expect("document.getDisplaySettings");
-    doc_settings.display_silhouettes = true;
-    doc_settings.textures_on = false;
+    doc_settings.display_mode_source = OVERRIDE_DISPLAY_MODE_SOURCE;
+    doc_settings.new_window_display_mode = WIREFRAME_RENDERING;
     let updated_doc_settings = client
         .display()
         .set_settings(&SetDisplaySettingsArgs {
@@ -199,6 +197,12 @@ fn views_camera_display_and_document_settings_round_trip() {
             settings: doc_settings,
         })
         .expect("document.setDisplaySettings");
-    assert!(updated_doc_settings.display_silhouettes);
-    assert!(!updated_doc_settings.textures_on);
+    assert_eq!(
+        updated_doc_settings.new_window_display_mode,
+        WIREFRAME_RENDERING
+    );
+    assert_eq!(
+        updated_doc_settings.new_window_projection,
+        PERSPECTIVE_PROJECTION
+    );
 }

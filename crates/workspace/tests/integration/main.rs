@@ -9,6 +9,7 @@ mod addin_events;
 mod addin_notices;
 mod addin_panels;
 mod advanced_sketch_shapes;
+mod application_options;
 mod assembly_features_host;
 mod assembly_move_panel;
 mod assembly_positioning_host;

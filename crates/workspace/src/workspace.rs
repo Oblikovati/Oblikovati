@@ -117,6 +117,7 @@ impl<F: DocumentFiles> Workspace<F> {
             .path()
             .map(Path::to_path_buf)
             .ok_or_else(|| WorkspaceError::Invalid("save: document has no path yet".into()))?;
+        self.save_changed_sources(id, version, guids)?;
         self.save_document_as(id, &path, version, guids)
     }
 
@@ -138,6 +139,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let name = save_as_display_name(self.state.require_document(id)?, destination);
         let target = (destination, name.as_deref(), version);
         let (identity, bytes, warnings) = self.encode_document_for_save(id, target, None, guids)?;
+        self.keep_old_version(destination)?;
         let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
         self.state.finalize_save(id, resolved, identity, name);
         Ok(warnings)

@@ -10,6 +10,8 @@ mod unsupported;
 mod views_styles;
 mod w3a;
 
+pub(crate) use shell_ui::messaging::DialogMemory;
+
 use oblikovati_api::{Error, types::Point};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::{BTreeMap, BTreeSet};

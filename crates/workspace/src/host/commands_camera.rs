@@ -225,7 +225,8 @@ fn view_get_display_mode(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 
 fn view_set_display_mode(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetDisplayModeArgs = decode_wire_arguments(METHOD_VIEW_SET_DISPLAY_MODE, request)?;
-    let name = display_mode_name(args.mode).ok_or_else(|| refused_display_mode(args.mode))?;
+    let name = display_mode_name(args.mode)
+        .ok_or_else(|| refused_display_mode(METHOD_VIEW_SET_DISPLAY_MODE, args.mode))?;
     ws.set_display_mode(args.mode);
     encode_wire_reply(&DisplayModeView {
         mode: args.mode,
@@ -233,12 +234,35 @@ fn view_set_display_mode(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
     })
 }
 
-fn refused_display_mode(mode: DisplayModeEnum) -> Error {
+fn refused_display_mode(method: &str, mode: DisplayModeEnum) -> Error {
     let known = REFUSED_DISPLAY_MODES.iter().find(|(one, _)| *one == mode);
     Error(known.map_or_else(
-        || format!("view.setDisplayMode: unknown DisplayModeEnum {}", mode.0),
-        |(_, name)| format!("view.setDisplayMode: {name:?} is not supported yet"),
+        || format!("{method}: unknown DisplayModeEnum {}", mode.0),
+        |(_, name)| format!("{method}: {name:?} is not supported yet"),
     ))
+}
+
+/// Check the first look of a new window.
+pub(super) fn check_new_window(
+    method: &str,
+    (mode, projection): (DisplayModeEnum, ProjectionTypeEnum),
+) -> Result<(), Error> {
+    if display_mode_name(mode).is_none() {
+        return Err(refused_display_mode(method, mode));
+    }
+    let projections = [
+        ORTHOGRAPHIC_PROJECTION,
+        PERSPECTIVE_PROJECTION,
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
+    ];
+    if projections.contains(&projection) {
+        return Ok(());
+    }
+    let known = projections.map(|one| one.0);
+    Err(Error(format!(
+        "{method}: newWindowProjection {}: expected one of {known:?}",
+        projection.0
+    )))
 }
 
 fn view_list_display_modes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {

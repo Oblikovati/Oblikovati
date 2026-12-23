@@ -24,7 +24,6 @@ pub struct SketchApplicationOptions {
 }
 impl Default for SketchApplicationOptions {
     fn default() -> Self {
-        // #3764: a legacy file without autoProjectOrigin keeps Go's default-on policy.
         Self {
             grid_spacing_cm: 1.0,
             grid_visible: true,
@@ -40,7 +39,8 @@ impl Default for SketchApplicationOptions {
             dimension_input: true,
             dimension_input_cartesian: false,
             create_dimensions_on_value_input: true,
-            auto_project_origin: true,
+            // Off, because no sketch projects the origin yet; the setter refuses a change (#4394).
+            auto_project_origin: false,
             suppress_format_overrides: false,
             auto_scale_on_initial_dimension: false,
             show_constraints_for_selected_objects: false,

@@ -145,7 +145,7 @@ impl WorkspaceState {
         self.find_open_by_reference(name, path.and_then(Path::parent))
     }
 
-    fn parameter_sources(&self, reader: DocumentId) -> BTreeSet<DocumentId> {
+    pub(crate) fn parameter_sources(&self, reader: DocumentId) -> BTreeSet<DocumentId> {
         let sheet = self.document(reader).and_then(OpenDocument::parameters);
         let tables = sheet.map_or(&[][..], ParameterSheet::derived_tables).iter();
         tables

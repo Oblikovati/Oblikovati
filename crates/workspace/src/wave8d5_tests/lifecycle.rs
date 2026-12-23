@@ -42,11 +42,11 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_APPLICATION_SET_HUD_OPTIONS,
         &HeadsUpDisplayOptionsView {
-            enabled: false,
+            create_dimensions_on_value_input: true,
             ..hud0
         },
     );
-    assert!(!hud1.enabled);
+    assert!(hud1.create_dimensions_on_value_input);
 
     let st0: ListDocumentSubTypesResult =
         call_ok(&host, METHOD_DOCUMENTS_LIST_SUB_TYPES, &json!({}));
