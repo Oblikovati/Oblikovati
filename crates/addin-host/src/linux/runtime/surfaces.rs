@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Take away the panels of an add-in when the add-in stops (#4411).
+//! Take away the panels and the graphics of an add-in when the add-in stops (#4411, #4389).
 //!
 //! The C ABI does not name the add-in that makes a call. A call on the native thread belongs to the
 //! add-in that runs there. A call from another thread of an add-in has no known owner, thus its
@@ -12,45 +12,69 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-/// How to take away one panel.
+/// The methods that show something. Only their requests are worth a second parse.
+const SHOWING_METHODS: [&str; 7] = [
+    METHOD_DOCKABLE_WINDOWS_SET,
+    METHOD_TASK_PANEL_SHOW,
+    METHOD_DIALOGS_SHOW_MODAL,
+    METHOD_MINI_TOOLBAR_SET,
+    METHOD_CLIENT_GRAPHICS_SET_LEGEND,
+    METHOD_CLIENT_GRAPHICS_SET,
+    METHOD_INTERACTION_GRAPHICS_UPDATE,
+];
+
+/// How to take away one panel, graphics group, or legend.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Removal {
     owner: String,
     method: &'static str,
-    panel: String,
+    /// The JSON arguments of the method.
+    request: String,
 }
 
 /// The panels that the add-ins opened from the native thread.
 #[derive(Default)]
 pub(super) struct OwnedSurfaces(Mutex<BTreeSet<Removal>>);
 
-/// The field that holds the panel in the request, and the method that takes the panel away.
-fn opposite(method: &str) -> Option<(&'static str, &'static str)> {
-    match method {
-        METHOD_DOCKABLE_WINDOWS_SET => Some(("window", METHOD_DOCKABLE_WINDOWS_DELETE)),
-        METHOD_TASK_PANEL_SHOW => Some(("panel", METHOD_TASK_PANEL_CLOSE)),
-        METHOD_DIALOGS_SHOW_MODAL => Some(("dialog", METHOD_DIALOGS_CLOSE_MODAL)),
-        _ => None,
-    }
+/// The call that takes away what `method` shows; `None` for a method that shows nothing.
+fn opposite(method: &str, request: &Value) -> Option<(&'static str, Value)> {
+    let (removal, id) = match method {
+        METHOD_DOCKABLE_WINDOWS_SET => (METHOD_DOCKABLE_WINDOWS_DELETE, &request["window"]["id"]),
+        METHOD_TASK_PANEL_SHOW => (METHOD_TASK_PANEL_CLOSE, &request["panel"]["id"]),
+        METHOD_DIALOGS_SHOW_MODAL => (METHOD_DIALOGS_CLOSE_MODAL, &request["dialog"]["id"]),
+        METHOD_MINI_TOOLBAR_SET => (METHOD_MINI_TOOLBAR_REMOVE, &request["toolbar"]["id"]),
+        METHOD_CLIENT_GRAPHICS_SET_LEGEND => (
+            METHOD_CLIENT_GRAPHICS_DELETE_LEGEND,
+            &request["legend"]["id"],
+        ),
+        METHOD_CLIENT_GRAPHICS_SET => {
+            let id = request["clientId"].as_str()?;
+            return Some((METHOD_CLIENT_GRAPHICS_DELETE, json!({"clientId": id})));
+        }
+        METHOD_INTERACTION_GRAPHICS_UPDATE => {
+            return Some((METHOD_INTERACTION_GRAPHICS_CLEAR, json!({})));
+        }
+        _ => return None,
+    };
+    Some((removal, json!({"id": id.as_str()?})))
 }
 
 impl OwnedSurfaces {
     /// Remember that `owner` opened the panel of an accepted call.
     pub(super) fn note(&self, owner: &str, method: &str, request: &[u8]) {
-        let Some((field, removal)) = opposite(method) else {
+        if !SHOWING_METHODS.contains(&method) {
+            return;
+        }
+        let request: Value = serde_json::from_slice(request).unwrap_or_default();
+        let Some((method, request)) = opposite(method, &request) else {
             return;
         };
-        let request: Value = serde_json::from_slice(request).unwrap_or_default();
-        if let Some(panel) = request[field]["id"].as_str() {
-            self.0
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(Removal {
-                    owner: owner.to_owned(),
-                    method: removal,
-                    panel: panel.to_owned(),
-                });
-        }
+        let mut surfaces = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        surfaces.insert(Removal {
+            owner: owner.to_owned(),
+            method,
+            request: request.to_string(),
+        });
     }
 
     /// Take away all panels of `owner`. The desktop must still answer calls.
@@ -62,9 +86,8 @@ impl OwnedSurfaces {
         *surfaces = others;
         drop(surfaces);
         for surface in own {
-            let request = json!({"id": surface.panel}).to_string();
             // The add-in or the person can have closed the panel, thus a refusal is normal.
-            let _ = host.call(surface.method, request.as_bytes());
+            let _ = host.call(surface.method, surface.request.as_bytes());
         }
     }
 }

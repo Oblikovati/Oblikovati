@@ -42,3 +42,35 @@ fn a_stopped_addin_leaves_no_panel() {
     let expected = expected.map(|(method, request)| (method.to_owned(), request.to_owned()));
     assert_eq!(calls, expected);
 }
+
+#[test]
+fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
+    let surfaces = OwnedSurfaces::default();
+    let shown = [
+        (
+            METHOD_CLIENT_GRAPHICS_SET,
+            r#"{"clientId":"mesh","nodes":[]}"#,
+        ),
+        (
+            METHOD_CLIENT_GRAPHICS_SET_LEGEND,
+            r#"{"legend":{"id":"s"}}"#,
+        ),
+        (METHOD_INTERACTION_GRAPHICS_UPDATE, r#"{"overlay":[]}"#),
+        (METHOD_MINI_TOOLBAR_SET, r#"{"toolbar":{"id":"tools"}}"#),
+        (METHOD_CLIENT_GRAPHICS_SET, "{}"),
+    ];
+    for (method, request) in shown {
+        surfaces.note("fea", method, request.as_bytes());
+    }
+    let desktop = RecordingDesktop::default();
+    surfaces.remove("fea", &desktop);
+    let calls = desktop.0.lock().unwrap().clone();
+    let expected = [
+        (METHOD_CLIENT_GRAPHICS_DELETE, r#"{"clientId":"mesh"}"#),
+        (METHOD_CLIENT_GRAPHICS_DELETE_LEGEND, r#"{"id":"s"}"#),
+        (METHOD_INTERACTION_GRAPHICS_CLEAR, "{}"),
+        (METHOD_MINI_TOOLBAR_REMOVE, r#"{"id":"tools"}"#),
+    ];
+    let expected = expected.map(|(method, request)| (method.to_owned(), request.to_owned()));
+    assert_eq!(calls, expected);
+}
