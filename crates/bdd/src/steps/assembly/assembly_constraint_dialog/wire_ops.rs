@@ -20,6 +20,9 @@ use oblikovati_api::{
     },
 };
 
+/// The scenarios give millimetres, and the API reads centimetres.
+const MM_TO_CM: f64 = 0.1;
+
 pub(super) struct ConstraintInput<'a> {
     pub(super) solution: u8,
     pub(super) value: f64,
@@ -158,8 +161,13 @@ fn dispatch_mate(
     c.assembly_constraints().add_mate(&AddMateArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        offset: i.value,
-        solution: if i.solution == 1 { "aligned" } else { "mate" }.into(),
+        offset: i.value * MM_TO_CM,
+        solution: if i.solution == 1 {
+            "aligned"
+        } else {
+            "opposed"
+        }
+        .into(),
     })
 }
 
@@ -170,7 +178,7 @@ fn dispatch_flush(
     c.assembly_constraints().add_flush(&AddFlushArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        offset: i.value,
+        offset: i.value * MM_TO_CM,
     })
 }
 
@@ -186,7 +194,7 @@ fn dispatch_angle(
     c.assembly_constraints().add_angle(&AddAngleArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        angle: i.value,
+        angle: i.value.to_radians(),
         solution: sol.into(),
         reference_vector: geom_ref(i.third_occ, i.third_entity),
     })
@@ -210,7 +218,7 @@ fn dispatch_insert(
     c.assembly_constraints().add_insert(&AddInsertArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        offset: i.value,
+        offset: i.value * MM_TO_CM,
         aligned: i.solution == 1,
     })
 }
@@ -246,7 +254,7 @@ fn dispatch_rotate_translate(
         .add_rotate_translate(&AddRotateTranslateArgs {
             a: i.a.clone(),
             b: i.b.clone(),
-            distance: i.value,
+            distance: i.value * MM_TO_CM,
         })
 }
 

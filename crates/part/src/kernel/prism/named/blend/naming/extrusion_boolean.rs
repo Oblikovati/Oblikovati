@@ -3,6 +3,10 @@ use super::source::NamedInputSources;
 use super::*;
 
 impl BlendNamedTopology {
+    /// An imported body has no resolution of its own; a Boolean operation needs one.
+    pub(crate) fn set_resolution(&mut self, resolution: PrismResolution) {
+        std::sync::Arc::make_mut(&mut self.data).resolution = Some(resolution);
+    }
     pub(crate) fn thread_overlay_triangles(&self) -> &[crate::kernel::DisplayTriangle] {
         &self.thread_overlays
     }

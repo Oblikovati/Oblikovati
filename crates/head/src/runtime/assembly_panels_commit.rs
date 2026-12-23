@@ -16,11 +16,12 @@ use oblikovati_api::{
     types::{BOM_NORMAL, BOM_PARTS_ONLY, BOM_STRUCTURED, Matrix, REMOVE_INTERNAL_PARTS},
     wire::{
         AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, ConstraintGeomRef,
-        CopyComponentsArgs, METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW,
-        METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_OCCURRENCES,
-        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
+        METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR,
+        METHOD_ASSEMBLY_MIRROR_INTO_PART, METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_OPTIONS_GET,
+        METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
         METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
-        OccurrencesResult, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        MirrorIntoPartArgs, OccurrencesResult, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs,
+        TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -55,8 +56,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::Constraint => self.commit_panel_constraint(spec),
             AssemblyPanelKind::Joint => self.commit_panel_joint(spec),
             AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec),
-            AssemblyPanelKind::Mirror => self.commit_panel_mirror(),
-            AssemblyPanelKind::Copy => self.commit_panel_copy(),
+            AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec),
+            AssemblyPanelKind::Copy => self.commit_panel_copy(spec),
             AssemblyPanelKind::Bom => self.commit_panel_bom(spec),
             _ => self.dispatch_secondary_assembly_panel(kind, spec),
         }
@@ -130,7 +131,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_mirror(&mut self) -> Result<String, String> {
+    fn commit_panel_mirror(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
         let plane = self
             .assembly_viewport
             .items("mirror_plane")
@@ -144,14 +145,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             origin,
             normal,
         };
-        self.send_ok(METHOD_ASSEMBLY_MIRROR, &args, "Mirrored components")
+        if !spec_toggle(spec, "opposite_hand", false) {
+            return self.send_ok(METHOD_ASSEMBLY_MIRROR, &args, "Mirrored components");
+        }
+        let args = MirrorIntoPartArgs {
+            sources: args.sources,
+            origin,
+            normal,
+        };
+        let done = "Mirrored components into new parts";
+        self.send_ok(METHOD_ASSEMBLY_MIRROR_INTO_PART, &args, done)
     }
 
-    fn commit_panel_copy(&mut self) -> Result<String, String> {
-        let args = CopyComponentsArgs {
-            sources: Some(self.chosen_components("components")?),
-        };
-        self.send_ok(METHOD_ASSEMBLY_COPY, &args, "Copied components")
+    /// The request of the API has only the components. The suffix and the relationships are choices
+    /// of this panel, thus the panel asks the workspace.
+    fn commit_panel_copy(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let sources = self.chosen_components("components")?;
+        let suffix = spec_text(spec, "suffix");
+        let with_relationships = spec_toggle(spec, "copy_relationships", true);
+        let assembly = self.workspace.active_document_id();
+        let assembly = assembly.ok_or("Copy Components: no document, expected an open assembly")?;
+        let suffix = suffix.trim();
+        let copies = self
+            .workspace
+            .copy_components(assembly, &sources, suffix, with_relationships);
+        let copies = copies.map_err(|cause| cause.to_string())?;
+        Ok(format!("Copied {} components", copies.len()))
     }
 
     fn commit_panel_bom(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

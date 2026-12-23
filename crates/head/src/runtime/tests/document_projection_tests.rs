@@ -87,6 +87,25 @@ fn an_assembly_shows_its_occurrences() {
 }
 
 #[test]
+fn a_subassembly_shows_its_components_below_its_row() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = runtime();
+    let part = create(&mut rt, "part");
+    let sub = create(&mut rt, "assembly");
+    let bolt = json!({"document": part["id"], "name": "Bolt:1"});
+    call_wire(&mut rt, "assembly.place", bolt);
+    create(&mut rt, "assembly");
+    let frame = json!({"document": sub["id"], "name": "Frame:1"});
+    call_wire(&mut rt, "assembly.place", frame);
+    let browser = frame_state(&mut rt).browser.unwrap();
+    let below = &browser.occurrences[0].children;
+    assert_eq!(below.len(), 1);
+    assert_eq!(below[0].name, "Bolt:1");
+    assert_eq!(below[0].path.len(), 2, "the row knows its owner");
+}
+
+#[test]
 fn a_drawing_and_a_presentation_name_their_own_tree() {
     let _lease = crate::test_context::acquire();
     let _gui = lock_gui_runtime();

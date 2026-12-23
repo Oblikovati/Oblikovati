@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The placements of the assembly while one joint moves through a list of positions.
+
+use super::{
+    collision::Obstacles,
+    joint::JointVariable,
+    model::{Cluster, Model, Pin},
+    problem::Problem,
+    relation::{Relation, RelationId},
+    settle::out_of_reach,
+    state::Placements,
+    system::System,
+};
+use crate::{document::AssemblyDocument, document_ops::doc_err, eval::ComponentSnapshotRegistry};
+use oblikovati_api::{
+    types::Matrix,
+    wire::{DriveFrame, DrivePlacement, DriveResult},
+};
+use oblikovati_foundation::DomainError;
+
+/// The motion that the user asks for.
+pub(crate) struct Drive<'a> {
+    pub(crate) joint: u64,
+    pub(crate) variable: JointVariable,
+    pub(crate) values: &'a [f64],
+    /// Stop at the first position in which two components have a common volume.
+    pub(crate) stops_at_collision: bool,
+}
+
+/// Solve the assembly at each position of the drive. The document does not change.
+pub(crate) fn preview(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+    drive: &Drive<'_>,
+) -> Result<DriveResult, DomainError> {
+    let model = Model::read(doc, components);
+    let start = Placements::read(doc)?;
+    let cluster = driven_cluster(&model, &start, drive.joint)?;
+    let free = cluster.solved_bodies(None);
+    let relations = holding(&model, &cluster, &start, &free);
+    let problem = Problem {
+        model: &model,
+        relations: &relations,
+        free: &free,
+    };
+    let obstacles = match drive.stops_at_collision {
+        true => Some(Obstacles::new(doc, components, &start, &free)?),
+        false => None,
+    };
+    play(problem, start, drive, obstacles.as_ref())
+}
+
+fn play(
+    problem: Problem<'_>,
+    start: Placements,
+    drive: &Drive<'_>,
+    obstacles: Option<&Obstacles>,
+) -> Result<DriveResult, DomainError> {
+    let mut result = DriveResult::default();
+    let mut frames = Vec::with_capacity(drive.values.len());
+    let mut now = start;
+    for (step, value) in drive.values.iter().enumerate() {
+        let pin = Pin {
+            joint: drive.joint,
+            variable: drive.variable,
+            value: *value,
+        };
+        let next = problem.travel(&now, &[], pin);
+        now = next.ok_or_else(|| out_of_reach(&pin))?;
+        let collided = obstacles.map_or(Ok(false), |all| all.collide(&now))?;
+        frames.push(frame(&now, *value, collided));
+        if collided {
+            result.stopped_by_collision = true;
+            result.stopped_at_step = i64::try_from(step).unwrap_or(i64::MAX);
+            break;
+        }
+    }
+    result.frames = Some(frames);
+    Ok(result)
+}
+
+fn frame(placements: &Placements, value: f64, collided: bool) -> DriveFrame {
+    let rows = placements.poses().map(|(body, pose)| DrivePlacement {
+        occurrence: *body,
+        transform: Matrix { cells: *pose },
+    });
+    DriveFrame {
+        value,
+        placements: Some(rows.collect()),
+        collided,
+    }
+}
+
+/// The group that moves with the joint. A joint without geometry or on a suppressed component
+/// cannot move.
+fn driven_cluster(
+    model: &Model,
+    placements: &Placements,
+    joint: u64,
+) -> Result<Cluster, DomainError> {
+    let id = RelationId::Joint(joint);
+    if let Some((_, cause)) = model.sick.iter().find(|(sick, _)| *sick == id) {
+        return Err(doc_err("drive", format!("joint {joint}: {cause}")));
+    }
+    let holds = |cluster: &Cluster| {
+        let mut relations = cluster.relations.iter();
+        relations.any(|index| model.relations[*index].id == id)
+    };
+    let mut clusters = model.clusters(placements).into_iter();
+    clusters.find(holds).ok_or_else(|| {
+        let expected = "expected an active joint between two active components";
+        doc_err("drive", format!("joint {joint}: {expected}"))
+    })
+}
+
+/// The relations that hold before the drive; the unhealthy ones do not guide the motion.
+fn holding(model: &Model, cluster: &Cluster, placements: &Placements, free: &[u64]) -> Vec<usize> {
+    let relations = cluster.relations.iter();
+    let relations: Vec<&Relation> = relations.map(|index| &model.relations[*index]).collect();
+    let failed = System::new(&relations, placements, free).unsatisfied();
+    let all = cluster.relations.iter().enumerate();
+    all.filter(|(order, _)| !failed.contains(order))
+        .map(|(_, index)| *index)
+        .collect()
+}

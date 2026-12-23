@@ -50,7 +50,7 @@ pub use mass_wire::MassRollup;
 
 pub use overlap::SolidOverlap;
 pub(crate) use prism::PreservedDerivedBody;
-pub use prism::named::CutEdgeCurve2D;
+pub use prism::named::{CutEdgeCurve2D, ReferenceShape};
 #[cfg(test)]
 pub use prism::{
     AnalyticEdgeAxisKind, MarkEligibility, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource,

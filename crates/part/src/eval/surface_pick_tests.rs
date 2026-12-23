@@ -15,7 +15,7 @@ use oblikovati_api::wire::{METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
 
-fn part_with(primitive: &Value) -> (PartDocument, EvaluatedPart) {
+pub(super) fn part_with(primitive: &Value) -> (PartDocument, EvaluatedPart) {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Pick");
     let mut eval = PartEvaluationService::new();
     let mut call = |method, request: Value| -> Value {

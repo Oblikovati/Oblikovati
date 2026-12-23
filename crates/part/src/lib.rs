@@ -106,11 +106,11 @@ pub use feature::{
 };
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
-pub use kernel::SolidOverlap;
 pub use kernel::{
-    DrawingProjection, DrawingProjectionFrame, EvaluationFailure, MassRollup, NamedEdgeHit,
-    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
+    DrawingProjection, DrawingProjectionFrame, MassRollup, NamedEdgeHit, NamedFaceMesh,
+    PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
 };
+pub use kernel::{ReferenceShape, SolidOverlap};
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use shape_generator::ShapeGeneratorStudy;

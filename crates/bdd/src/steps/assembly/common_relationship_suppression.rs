@@ -77,11 +77,11 @@ fn seed_ball_joint(world: &mut BddWorld, a: u64, b: u64) -> String {
         .add_ball(&AddJointArgs {
             a: ConstraintGeomRef {
                 occurrence: b,
-                entity: "Corner:0,0,8".into(),
+                entity: "Center Point".into(),
             },
             b: ConstraintGeomRef {
                 occurrence: a,
-                entity: "Corner:0,0,8".into(),
+                entity: "Center Point".into(),
             },
             ..Default::default()
         })

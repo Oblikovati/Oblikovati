@@ -230,6 +230,7 @@ impl WorkspaceState {
         {
             return Ok(Arc::clone(cached));
         }
+        self.settle_assembly(id)?;
         let doc = self.require_assembly(id)?.document().clone();
         let snapshot = self.dependencies.evaluate_assembly(id, &doc)?;
         if let Some(OpenDocument::Assembly(session)) = self.documents.get_mut(&id) {

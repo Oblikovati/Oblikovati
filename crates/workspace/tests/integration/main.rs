@@ -6,7 +6,9 @@ use serde as _;
 use serde_yaml_ng as _;
 
 mod advanced_sketch_shapes;
+mod assembly_features_host;
 mod assembly_move_panel;
+mod assembly_positioning_host;
 mod assembly_replace_commit;
 mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
@@ -57,6 +59,7 @@ mod sketch_selection;
 mod sketch_snap;
 mod sketch_tools_in_command_window;
 mod sketch_typed_sizes;
+mod subassembly_rows_and_mirrors;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;
 mod surfacing_f05_fillets_host;

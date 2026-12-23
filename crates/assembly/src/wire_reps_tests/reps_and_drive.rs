@@ -88,8 +88,8 @@ fn representations_contact_ds_joints_and_drive_round_trip() {
         &mut doc,
         METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
         &json!({
-            "a": {"occurrence": a, "entity": "face:0"},
-            "b": {"occurrence": b, "entity": "face:1"},
+            "a": {"occurrence": a, "entity": "Z Axis"},
+            "b": {"occurrence": b, "entity": "Z Axis"},
             "gap": 0.0
         })
         .to_string(),

@@ -63,6 +63,7 @@ pub(crate) struct RestoredAssemblyFields {
     pub(crate) express_view: Option<SavedAssemblyView>,
     pub(crate) occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
+    pub(crate) wire_state: crate::document_ops::AssemblyWireState,
 }
 
 /// Assembly Bounded Context Aggregate Root.
@@ -153,7 +154,7 @@ impl AssemblyDocument {
             occurrence_assets: f.occurrence_assets,
             express_view: f.express_view,
             preserved_package: f.preserved_package,
-            wire_state: crate::document_ops::AssemblyWireState::default(),
+            wire_state: f.wire_state,
             generation: 1,
         }
     }
@@ -225,6 +226,8 @@ impl AssemblyDocument {
     /// ```
     pub fn set_ground_first_component(&mut self, value: bool) {
         self.ground_first_component = value;
+        let options = &mut self.wire_state.options;
+        options.place_and_ground_first_component_at_origin = value;
         self.touch();
     }
 
