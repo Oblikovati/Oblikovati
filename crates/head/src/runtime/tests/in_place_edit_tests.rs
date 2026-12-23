@@ -101,6 +101,8 @@ fn the_return_commands_and_undo_change_the_level() {
     show(&mut desktop);
     desktop.start_command("Assembly.ReturnToTop").unwrap();
     show(&mut desktop);
+    // The name of the menu row must not stay in the window after the menu closes.
+    assert_eq!(desktop.status_message(), "Editing Top");
     assert_eq!(
         (front(&desktop).as_str(), returns(&desktop)),
         ("Top", [false; 2])

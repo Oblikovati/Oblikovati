@@ -162,6 +162,16 @@ fn the_return_panel_shows_only_the_targets_that_there_are() {
     };
     probe.press("Return Targets", GuiPointerButton::Left);
     assert!(!probe.find("Return to Top").enabled);
+    for pressed in [true, false] {
+        probe.frame(vec![GuiInputEvent::Key {
+            key: GuiKey::Escape,
+            pressed,
+        }]);
+    }
+    let widgets = probe.frame(Vec::new()).accessible_widgets;
+    let closed = widgets.iter().all(|it| it.label != "Return to Parent");
+    assert!(closed, "Escape closes the list");
+    probe.press("Return Targets", GuiPointerButton::Left);
     let asked = probe.press("Return to Parent", GuiPointerButton::Left);
     assert_eq!(
         asked.last(),

@@ -21,7 +21,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.leave_edited_sketch()?;
         self.change_level(|workspace| workspace.return_in_place(target))?;
-        self.status_message = target.label().into();
+        let shown = self.workspace.active_document();
+        let name = shown.map_or("", |document| document.display_name());
+        self.status_message = format!("Editing {name}");
         Ok(true)
     }
 
