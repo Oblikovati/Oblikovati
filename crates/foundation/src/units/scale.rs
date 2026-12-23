@@ -25,16 +25,6 @@ impl UnitsOfMeasure {
         self.with_working_scale(require_category(name, Dimension::Length)?.factor)
     }
 
-    /// Select the scale for a new document; example: `UnitsOfMeasure::recommended_scale("km")`.
-    pub fn recommended_scale(name: &str) -> Result<f64, UnitError> {
-        let factor = require_category(name, Dimension::Length)?.factor;
-        // Preserve the Go conditioning band; ordinary documents retain centimetres.
-        if !(1e-3..=1e4).contains(&factor) {
-            return Ok(factor);
-        }
-        Ok(1.0)
-    }
-
     pub(super) fn scale_factor(&self, dimension: Dimension) -> f64 {
         let scale = self.centimetres_per_unit;
         match dimension {

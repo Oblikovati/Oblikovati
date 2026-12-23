@@ -5,8 +5,6 @@ use oblikovati_api::{
     types::{Variant, VariantValue},
     wire::PropertyInfo,
 };
-mod comparison;
-mod restore;
 use std::{collections::BTreeSet, error::Error, fmt};
 
 pub const SUMMARY_INFORMATION: &str = "Summary Information";

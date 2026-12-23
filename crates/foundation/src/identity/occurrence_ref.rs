@@ -131,11 +131,6 @@ impl OccurrencePath {
         &self.0
     }
 
-    /// Return the root owning assembly document GUID; example: `path.root_document()`.
-    pub fn root_document(&self) -> DocumentGuid {
-        self.0[0].document
-    }
-
     /// Return the leaf occurrence reference; example: `path.leaf()`.
     pub fn leaf(&self) -> OccurrenceReference {
         self.0[self.0.len() - 1]

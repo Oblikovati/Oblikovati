@@ -238,12 +238,10 @@ impl AssemblyDocument {
         &mut self,
         source_id: u64,
         transform: Vec<f64>,
-        name_override: Option<String>,
     ) -> Result<u64, DomainError> {
         let src = self.find_occurrence(source_id)?.clone();
         let id = self.allocate_occurrence_id();
-        let name =
-            name_override.unwrap_or_else(|| next_instance_name(self.occurrences(), &src.name));
+        let name = next_instance_name(self.occurrences(), &src.name);
         let mut copy = src;
         copy.session_id = id;
         copy.name = name;

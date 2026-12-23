@@ -83,3 +83,58 @@ fn a_nested_name_with_a_foreign_or_damaged_parent_is_refused() {
     let error = admit(damaged).unwrap_err();
     assert!(error.contains("semantic tag"), "{error}");
 }
+
+#[test]
+fn an_index_moves_to_a_new_generation_only_for_its_own_history_and_document() {
+    let (owner, doc, key, bindings) = fixture();
+    owner.0.fetch_add(1, Ordering::AcqRel);
+    let moved = bindings.rebind_scope(&owner, doc).unwrap();
+    assert_eq!(moved.bind(&owner, doc, &key, 1), Ok(&7));
+    let refusal = |result: Result<ExactReferenceBindings<u8>, String>| result.err().unwrap();
+    let (stranger, _, _, _) = fixture();
+    let error = refusal(bindings.rebind_scope(&stranger, doc));
+    assert!(error.contains("expected its owning history"), "{error}");
+    let other = document("99999999-2222-3333-4444-555555555555");
+    let error = refusal(bindings.rebind_scope(&owner, other));
+    assert!(error.contains(&format!("expected {other}")), "{error}");
+}
+
+#[test]
+fn a_copy_and_the_key_list_need_the_current_generation() {
+    let (owner, doc, key, bindings) = fixture();
+    let copy = bindings.clone_current(&owner, doc).unwrap();
+    let keys: Vec<_> = copy.encoded_keys(&owner, doc).unwrap().collect();
+    assert_eq!(keys, [key.as_slice()]);
+    owner.0.fetch_add(1, Ordering::AcqRel);
+    assert!(bindings.clone_current(&owner, doc).is_err());
+    assert!(bindings.encoded_keys(&owner, doc).is_err());
+}
+
+#[test]
+fn an_index_refuses_a_repeated_name_and_a_stale_scope() {
+    let (owner, doc, key, _) = fixture();
+    let twice = [(key.clone(), 1_u8), (key.clone(), 2)];
+    let error = ExactReferenceBindings::from_entries(doc, owner.evaluation_scope(), twice);
+    let error = error.err().unwrap();
+    assert!(error.contains("one entity per exact name"), "{error}");
+    let stale = owner.evaluation_scope();
+    owner.0.fetch_add(1, Ordering::AcqRel);
+    let error = ExactReferenceBindings::from_entries(doc, stale, [(key, 1_u8)]);
+    let error = error.err().unwrap();
+    assert!(error.contains("expected a live unchanged owner"), "{error}");
+}
+
+#[test]
+fn a_name_of_an_unsupported_kind_is_refused() {
+    let (owner, doc, _, _) = fixture();
+    let envelope = ReferenceEnvelope {
+        scheme: ReferenceScheme::Current,
+        context: 1,
+        kind: 9,
+        payload: &[1],
+    };
+    let key = envelope.encode_current().unwrap();
+    let error = ExactReferenceBindings::from_entries(doc, owner.evaluation_scope(), [(key, 1_u8)]);
+    let error = error.err().unwrap();
+    assert!(error.contains("reference kind 9"), "{error}");
+}

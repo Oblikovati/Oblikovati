@@ -81,19 +81,6 @@ impl DatumReference {
         Ok(parsed.feature)
     }
 
-    /// Parse a GUI-internal browser plane pick reference (`datum/v2/<guid>/<id>` or legacy `datum/v1/<id>`).
-    ///
-    /// Example: `DatumReference::parse_browser_feature_id("datum/v2/11111111-2222-3333-4444-555555555555/7")`.
-    pub fn parse_browser_feature_id(raw: &str) -> Option<DatumFeatureId> {
-        let trimmed = raw.trim();
-        if let Ok(parsed) = Self::parse(trimmed) {
-            return Some(parsed.feature);
-        }
-        let raw_id = trimmed.strip_prefix("datum/v1/")?;
-        let id = raw_id.parse::<u64>().ok()?;
-        (id != 0 && raw_id == id.to_string()).then_some(DatumFeatureId(id))
-    }
-
     /// Return the owning document GUID; example: `reference.document()`.
     pub const fn document(self) -> DocumentGuid {
         self.document

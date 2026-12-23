@@ -27,7 +27,7 @@ use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
 use std::sync::Arc;
 
 #[allow(clippy::arc_with_non_send_sync)]
-fn sample_cube_part(id: u64) -> Arc<EvaluatedPart> {
+pub(crate) fn sample_cube_part(id: u64) -> Arc<EvaluatedPart> {
     let mut part = PartDocument::new(DocumentId::new(id).unwrap(), "Cube");
     let plane = SketchPlane::new(
         [0.0, 0.0, 0.0],

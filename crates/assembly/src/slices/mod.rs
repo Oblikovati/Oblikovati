@@ -157,16 +157,6 @@ impl AssemblyCommandSlice {
         )
     }
 
-    /// Return the transaction label for a mutating representation, contact, or DS joint method, or `None` for read queries.
-    pub fn reps_tx_label(method: &str) -> Option<&'static str> {
-        wire_reps::tx_label(method)
-    }
-
-    /// Report whether `method` belongs to the representation, contact, or DS joint group.
-    pub fn handles_reps_method(method: &str) -> bool {
-        wire_reps::handles(method)
-    }
-
     /// Dispatch a read-only Assembly wire query without mutating the document.
     ///
     /// # Example

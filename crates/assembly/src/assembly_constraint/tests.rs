@@ -3,22 +3,6 @@ use super::*;
 use crate::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
 
 #[test]
-fn values_show_their_unit() {
-    assert_eq!(
-        format_constraint_value(5.0, AssemblyConstraintUnit::Millimeters),
-        "5.000 mm"
-    );
-    assert_eq!(
-        format_constraint_value(30.0, AssemblyConstraintUnit::Degrees),
-        "30.000 deg"
-    );
-    assert_eq!(
-        format_constraint_value(1.0, AssemblyConstraintUnit::Unitless),
-        "1.000 ul"
-    );
-}
-
-#[test]
 fn solver_moves_occurrence_and_detects_angle_conflict() {
     let base = [
         1.0, 0.0, 0.0, 60.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,

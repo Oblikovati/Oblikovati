@@ -35,15 +35,25 @@ mod units;
 mod vec3;
 
 #[cfg(test)]
+mod allocation_tests;
+#[cfg(test)]
 mod application_prompts_tests;
 #[cfg(test)]
 mod datum_ref_tests;
 #[cfg(test)]
+mod datum_refs_tests;
+#[cfg(test)]
+mod dependency_tests;
+#[cfg(test)]
 mod document_tests;
+#[cfg(test)]
+mod fits_tests;
 #[cfg(test)]
 mod ids_tests;
 #[cfg(test)]
 mod ui_scale_tests;
+#[cfg(test)]
+mod vec3_tests;
 
 pub use allocation::{RecipeIdAllocator, RecipeIdError};
 pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferences};
@@ -71,20 +81,15 @@ pub use diagnostic_shader::{
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
 pub use document::{Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory};
 pub use enclosure::Enclosure;
-pub use evaluation::{
-    EvaluationScope, EvaluationTransition, HasEvaluationScope, PreparedCandidateSeal,
-    PreparedChoice, PreparedMapped, PreparedPublication, PreparedValue, PublicationToken,
-    SealedCandidate,
-};
-pub use exact_bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
+pub use evaluation::{EvaluationScope, HasEvaluationScope};
+pub use exact_bindings::ExactReferenceBindings;
 pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
-    DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,
-    FileIdentity, FileIdentityRecord, GuidSource, IdentityRecordError, IdentityRegistration,
-    IdentityRegistrationError, IdentityTransitionError, OccurrencePath, OccurrenceReference,
-    RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme,
-    SemanticReferenceName, SystemGuidSource, topology_reference_document,
+    DerivedReferenceName, DocumentIdentityIndex, FileIdentity, FileIdentityRecord, GuidSource,
+    IdentityRecordError, IdentityRegistration, IdentityRegistrationError, IdentityTransitionError,
+    OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError,
+    ReferenceScheme, SemanticReferenceName, SystemGuidSource, topology_reference_document,
 };
 pub use ids::{
     BodyKey, DocumentId, EdgeKey, FaceKey, FeatureId, OccurrenceId, ParameterId, ProvenanceRecord,

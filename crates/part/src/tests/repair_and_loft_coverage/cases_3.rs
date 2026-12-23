@@ -347,7 +347,7 @@ fn part_replay_checkpoints_incremental_tail_rebind_cancel_and_mapping() {
         (3, 2)
     );
 
-    // try_map_bodies, try_map_owned_bodies, and with_appended_state
+    // try_map_bodies and with_appended_state
     let mapped = checkpoints
         .try_map_bodies(|fid, b| Ok::<_, String>((fid, b.is_surface())))
         .unwrap();
@@ -357,10 +357,7 @@ fn part_replay_checkpoints_incremental_tail_rebind_cancel_and_mapping() {
             .try_map_bodies(|_, _| Err::<(), _>("err"))
             .is_err()
     );
-    let owned = mapped
-        .try_map_owned_bodies(|fid, (_, s)| Ok::<_, String>((fid.0, !s)))
-        .unwrap();
-    assert_eq!(owned.result().body(f2), Some(&(f2.0, true)));
+    assert_eq!(mapped.result().body(f2), Some(&(f2, false)));
     assert!(checkpoints.with_appended_state(rebound).is_none());
 
     let (sk3, sel3) = rect_sketch_at(400, [12.0, 0.0], [1.0, 1.0]);
