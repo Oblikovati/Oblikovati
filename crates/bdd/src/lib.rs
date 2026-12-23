@@ -14,6 +14,7 @@ mod a11y_macos;
 pub mod areas;
 mod binary_locator;
 mod cucumber_runner;
+mod display_guard;
 pub mod driver;
 mod driver_transport;
 pub mod input;
@@ -37,6 +38,8 @@ mod world_widgets;
 mod a11y_tests;
 #[cfg(test)]
 mod binary_locator_tests;
+#[cfg(test)]
+mod display_guard_tests;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]

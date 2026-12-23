@@ -102,6 +102,7 @@ impl AppProcess {
         let config_dir = prepare_isolated_config_dir(extra_env)?;
         match mode {
             LaunchMode::LiveWindowTcp => {
+                crate::display_guard::require_usable_display()?;
                 Self::spawn_live_tcp(&bin, documents, extra_env, config_dir)
             }
             LaunchMode::WireStdio => Self::spawn_stdio(&bin, documents, extra_env, config_dir),

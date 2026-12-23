@@ -340,7 +340,10 @@ impl X11Atoms {
 }
 
 #[cfg(target_os = "linux")]
-fn intern_atom(conn: &x11rb::rust_connection::RustConnection, name: &[u8]) -> Result<u32, String> {
+pub(crate) fn intern_atom(
+    conn: &x11rb::rust_connection::RustConnection,
+    name: &[u8],
+) -> Result<u32, String> {
     use x11rb::protocol::xproto::ConnectionExt as _;
     conn.intern_atom(false, name)
         .map_err(|e| format!("X11 intern_atom: {e}"))?
