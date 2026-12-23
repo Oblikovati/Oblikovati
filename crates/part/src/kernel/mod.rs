@@ -67,11 +67,11 @@ pub use prism::{
 };
 pub use prism::{
     BlendNamedTopology, BodyPresentationSource, CertifiedNamedSolidEvaluator,
-    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjection, DrawingProjectionFrame,
-    NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator,
-    PrismAchievedTolerance, PrismMeshOptions, PrismPresentation, PrismProbeDefinition,
-    PrismProbeLoop, PrismProbeSnapshot, PrismResolution, PrismResolutionPolicy, PrismSurfaceKind,
-    RigidMotion, TopologySummary, drawing_projection_solids, retain_named_sketch_prism,
+    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh,
+    NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismAchievedTolerance, PrismMeshOptions,
+    PrismPresentation, PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot, PrismResolution,
+    PrismResolutionPolicy, PrismSurfaceKind, RigidMotion, TopologySummary,
+    retain_named_sketch_prism,
 };
 pub use prism_types::ReleaseProbeProperties;
 pub use region_identity::{

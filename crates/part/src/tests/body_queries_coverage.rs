@@ -15,10 +15,6 @@ use crate::kernel::body_queries::{
     EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE, FACE_EVAL_SECOND_DERIVATIVES,
     compute_surface_curvature, curve_curvature_and_normal, shape_to_brep_model,
 };
-use crate::kernel::prism::named::base_view::{
-    DrawingAuxiliaryFrameSpec, DrawingBaseViewSpec, drawing_base_view_bodies,
-    drawing_base_view_solids,
-};
 use crate::kernel::{
     AnalyticEdgeAxisKind, CertifiedNamedSolidEvaluator, CutEdgeCurve2D, NamedSolid,
     PrismResolution, PrismResolutionPolicy,
@@ -31,7 +27,6 @@ use martensite_tkmath::gp::{Axis2, Direction3, Point3};
 use martensite_tkprim::brep_prim_api::{
     BRepPrimAPIMakeCone, BRepPrimAPIMakeOneAxis, BRepPrimAPIMakeSphere, BRepPrimAPIMakeTorus,
 };
-use oblikovati_api::types::{BASE_VIEW_FRONT, BASE_VIEW_ISO, BaseViewOrientation};
 use oblikovati_api::wire::{
     FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM,
     FACE_EVAL_TANGENTS,
@@ -412,48 +407,8 @@ fn differential_nurbs_work_plane_cut_edges_and_face_match() {
 }
 
 #[test]
-fn drawing_base_view_and_captured_scope_rebind() {
+fn captured_scope_rebind() {
     let (mut h, g, s) = build_box();
-    let spec = DrawingBaseViewSpec {
-        center_x_mm: 100.,
-        center_y_mm: 80.,
-        scale: 1.,
-        orientation: BASE_VIEW_ISO,
-        rotation_deg: 90.,
-        auxiliary_frame: None,
-    };
-    let proj = |sp: &DrawingBaseViewSpec| drawing_base_view_solids(&h, g, &[&s], sp);
-    let view = proj(&spec).unwrap();
-    assert!(view.sheet_polyline(true, 0, &h, g, 0.1).unwrap().len() >= 2);
-    let r = view.curves.visible[0].parameter_range(&h, g).unwrap();
-    let p = view.sheet_point(true, 0, &h, g, r[0]).unwrap();
-    assert!(
-        p[0].is_finite() && p[1].is_finite() && view.sheet_point(true, 999, &h, g, 0.).is_err()
-    );
-
-    let frame = DrawingAuxiliaryFrameSpec {
-        normal: [1.; 3],
-        x_direction: [1., -1., 0.],
-    };
-    let aux = DrawingBaseViewSpec {
-        orientation: BASE_VIEW_FRONT,
-        rotation_deg: 0.,
-        auxiliary_frame: Some(frame),
-        ..spec
-    };
-    assert!(!proj(&aux).unwrap().curves.visible.is_empty());
-    let (mut s0, mut s1, mut s2) = (spec, spec, spec);
-    (s0.scale, s1.rotation_deg, s2.orientation) = (0., f64::NAN, BaseViewOrientation(255));
-    for bad in [&s0, &s1, &s2] {
-        assert!(proj(bad).is_err());
-    }
-
-    let pr = s.as_prism().unwrap();
-    let bk = pr.body_reference_key(&h, g).unwrap();
-    let vp = pr.drawing_base_view(&h, g, bk, &spec).unwrap();
-    let vb = drawing_base_view_bodies(&h, g, &[pr], &spec).unwrap();
-    assert!(!vp.curves.visible.is_empty() && !vb.curves.visible.is_empty());
-
     h.refresh(|_| Ok::<_, String>(())).unwrap();
     assert!(s.body_range_box(&h, g, false, false).is_err());
     let g2 = DocumentGuid::from_str("22222222-2222-4333-8444-555555555502").unwrap();

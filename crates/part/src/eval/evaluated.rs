@@ -12,9 +12,8 @@ use crate::{
         work_plane::WorkPlaneResolver,
     },
     kernel::{
-        AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EvaluationFailure,
-        NamedEdgeHit, NamedFaceMesh, NamedSolid, PrismMeshOptions, body_queries::hex_key,
-        drawing_projection_solids,
+        AnalyticBodyProperties, EvaluationFailure, NamedEdgeHit, NamedFaceMesh, NamedSolid,
+        PrismMeshOptions, body_queries::hex_key,
     },
 };
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
@@ -355,16 +354,6 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("tessellate_body", e))
     }
 
-    /// Project all live bodies via OCCT HLR into 2D visible/hidden curves for Drawing.
-    pub fn project_hlr(
-        &self,
-        frame: DrawingProjectionFrame,
-    ) -> Result<DrawingProjection, DomainError> {
-        let bodies: Vec<&NamedSolid> = self.evaluation.ordered_bodies().collect();
-        drawing_projection_solids(&self.scope, self.document, &bodies, frame)
-            .map_err(|e| eval_err("project_hlr", e))
-    }
-
     /// Compute the exact 3D bounding-box center across all live evaluated bodies.
     pub fn bounds_center(&self) -> Result<[f64; 3], DomainError> {
         let shapes = self
@@ -373,7 +362,7 @@ impl EvaluatedPart {
             .map(|b| b.native_shape(&self.scope, self.document))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| eval_err("bounds_center", e))?;
-        crate::kernel::prism::named::base_view::body_bounds_center(&shapes)
+        crate::kernel::prism::named::bounds::shapes_bounds_center(&shapes)
             .map_err(|e| eval_err("bounds_center", e))
     }
 
@@ -383,7 +372,7 @@ impl EvaluatedPart {
     ) -> Result<[f64; 3], DomainError> {
         let shapes = collect_transformed_shapes(instances)?;
         let refs: Vec<_> = shapes.iter().collect();
-        crate::kernel::prism::named::base_view::body_bounds_center(&refs)
+        crate::kernel::prism::named::bounds::shapes_bounds_center(&refs)
             .map_err(|e| eval_err("transformed_bounds_center", e))
     }
 

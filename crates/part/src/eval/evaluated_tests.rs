@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for `EvaluatedPart` queries (`bounds_center`, `hlr_curves`,
-//! `project_hlr`, `assembly_body_summaries`, ray picking, tessellation) and document invariants.
+//! `assembly_body_summaries`, ray picking, tessellation) and document invariants.
 
 use crate::{
     DrawingProjectionFrame, PartDocument, PartEvaluationService, PartFeatureDefinition,
