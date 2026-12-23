@@ -192,16 +192,6 @@ fn named_catalog_restore_icons_and_cancel(world: &mut BddWorld) {
     ops::click_control(world, "Cancel");
 }
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/document-creation-group-endpoints-candidate.opj` as its active project"
-)]
-fn named_navigation_load_endpoints_project(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/document-creation-group-endpoints-candidate.opj",
-    );
-}
-
 #[given("its native catalog contains the named part and assembly templates used below")]
 fn named_navigation_check_endpoints_catalog(world: &mut BddWorld) {
     ops::ensure_app_running(world);

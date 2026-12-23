@@ -176,7 +176,7 @@ fn empty_warning(world: &mut BddWorld) {
 
 #[when("the user cancels the message")]
 fn cancel_warning(world: &mut BddWorld) {
-    ops::click_control(world, "cancels");
+    ops::click_control(world, "Cancel");
 }
 
 #[when("the user accepts the table")]

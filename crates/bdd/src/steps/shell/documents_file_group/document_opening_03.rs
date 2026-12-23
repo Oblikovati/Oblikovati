@@ -225,7 +225,7 @@ fn lists_other_filters(world: &mut BddWorld) {
 #[when("I dismiss the list without choosing a different filter")]
 #[when("the user dismisses the list without choosing a different filter")]
 fn lists_dismiss_types(world: &mut BddWorld) {
-    ops::click_control(world, "dismiss");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the previous file-type filter remains displayed")]

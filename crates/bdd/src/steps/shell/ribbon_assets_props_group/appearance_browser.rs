@@ -5,16 +5,6 @@ use super::common::*;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/appearance-browser-native/appearance-browser.opj` as its active project"
-)]
-fn load_fixture_project(world: &mut BddWorld) {
-    open_fixture(
-        world,
-        "fixtures/cad/appearance-browser-native/appearance-browser.opj",
-    );
-}
-
 #[given("the user opens the Appearance Browser")]
 fn open_appearance_browser(world: &mut BddWorld) {
     ensure_live_part(world);

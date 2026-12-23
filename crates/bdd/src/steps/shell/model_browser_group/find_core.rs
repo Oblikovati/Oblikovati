@@ -139,7 +139,7 @@ fn condition_equals(world: &mut BddWorld) {
 #[when("I click Add to list")]
 #[when("the user clicks Add to list")]
 fn click_add(world: &mut BddWorld) {
-    ops::click_control(world, "click");
+    ops::click_control(world, "Add to list");
 }
 
 #[then("the criteria list contains Type equals Extrusion")]

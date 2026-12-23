@@ -185,7 +185,10 @@ fn then_reordering_drawing_open(world: &mut BddWorld) {
     "the user opens `Window01.opd` through `Window12.opd` from `fixtures/cad/document-tabs-native/overflow` in order"
 )]
 fn given_saved_overflow_open_saved_overflow_parts(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/document-tabs-native/overflow");
+    for number in 1..=12 {
+        let window = format!("fixtures/cad/document-tabs-native/overflow/Window{number:02}.opd");
+        ops::open_fixture(world, &window);
+    }
 }
 
 #[given(

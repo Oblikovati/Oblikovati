@@ -6,13 +6,6 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given(
-    "a fresh MCAD Software session loads `fixtures/cad/document-creation-native-candidate.opj` as its active project"
-)]
-fn basic_catalog_load_basic_project(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/document-creation-native-candidate.opj");
-}
-
-#[given(
     "its Metric catalog contains the native standard part, assembly, drawing, sheet-metal and presentation templates"
 )]
 fn basic_catalog_verify_basic_catalog(world: &mut BddWorld) {

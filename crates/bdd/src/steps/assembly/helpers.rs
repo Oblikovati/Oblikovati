@@ -273,12 +273,20 @@ async fn given_home_active_no_document(world: &mut BddWorld) {
 
 #[given(regex = r#"^a fresh MCAD Software session loads `([^`]+)` as its active project$"#)]
 async fn given_fresh_session_loads_project(world: &mut BddWorld, project: String) {
-    let staged = world
-        .copy_pinned_fixture(&project)
-        .unwrap_or_else(|e| panic!("stage project fixture {project}: {e}"));
+    launch_with_files(world, &[&project]);
+}
+
+/// Start the application with pinned files on its command line. A project is not a document, thus
+/// `documents.open` cannot open it.
+pub(in crate::steps) fn launch_with_files(world: &mut BddWorld, files: &[&str]) {
+    let stage = |file: &&str| {
+        let staged = world.copy_pinned_fixture(file);
+        staged.unwrap_or_else(|e| panic!("stage fixture {file}: {e}"))
+    };
+    let staged: Vec<_> = files.iter().map(stage).collect();
     world
-        .launch_app(&[staged])
-        .unwrap_or_else(|e| panic!("launch live window with project {project}: {e}"));
+        .launch_app(&staged)
+        .unwrap_or_else(|e| panic!("launch live window with {files:?}: {e}"));
 }
 
 #[cfg(test)]
