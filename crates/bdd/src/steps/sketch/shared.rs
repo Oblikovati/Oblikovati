@@ -9,8 +9,8 @@ use crate::{
 use oblikovati_api::{
     types::{FRONT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION},
     wire::{
-        AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CreateSketchArgs,
-        ExecuteCommandArgs, SaveDocumentAsArgs, SetOrientationArgs, SketchArgs,
+        AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CreateDocumentArgs,
+        CreateSketchArgs, ExecuteCommandArgs, SaveDocumentAsArgs, SetOrientationArgs, SketchArgs,
     },
 };
 
@@ -161,9 +161,26 @@ pub(super) fn ensure_active_sketch(world: &mut BddWorld) -> i64 {
     if world.process.is_none() {
         world.launch_app(&[]).expect("launch live oblikovati");
     }
+    ensure_part_document(world);
     let idx = resolve_or_create_sketch(world);
     edit_and_sync(world, idx);
     idx
+}
+
+/// A sketch needs a part. The application starts at Home, and a reused process has no document.
+fn ensure_part_document(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    let listed = client.documents().list().expect("documents.list");
+    if listed.documents.is_some_and(|open| !open.is_empty()) {
+        return;
+    }
+    let part = CreateDocumentArgs {
+        type_: "part".into(),
+        name: "SketchPart".into(),
+        ..Default::default()
+    };
+    let created = client.documents().create(&part);
+    created.unwrap_or_else(|e| panic!("documents.create({part:?}) failed: {e}"));
 }
 
 pub(super) fn resolve_or_create_sketch(world: &BddWorld) -> i64 {
