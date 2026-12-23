@@ -143,7 +143,6 @@ fn a_cylinder_that_a_boolean_keeps_stays_a_cylinder() {
     };
     let cylinders = keys.iter().filter(|key| kind(key) == "cylinder").count();
     assert_eq!((keys.len(), cylinders), (8, 1));
-    drop(host);
     assert_body(&mut part, 8, 128.0 + 3.0 * PI, "block and cylinder");
 }
 
