@@ -185,6 +185,9 @@ impl NativeOsInput {
     #[cfg(target_os = "linux")]
     pub fn find_window_by_pid(pid: u32) -> Result<Option<OsWindowInfo>, String> {
         use x11rb::connection::Connection;
+        if crate::nested_weston::is_active() {
+            return crate::nested_weston::find_window(pid);
+        }
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
         let atoms = X11Atoms::intern(&conn)?;

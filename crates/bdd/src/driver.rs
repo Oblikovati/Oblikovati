@@ -246,7 +246,8 @@ impl AppProcess {
         })?;
         let info =
             observed.ok_or_else(|| "native OS window info missing after pump_until".to_owned())?;
-        *self.window_id.borrow_mut() = Some(info.window_id);
+        // A Wayland window has no X11 ID, thus its process gets the signal to close.
+        *self.window_id.borrow_mut() = Some(info.window_id).filter(|id| *id != 0);
         Ok(info)
     }
 

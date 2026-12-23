@@ -23,6 +23,8 @@ pub mod input_platform;
 mod input_platform_scripts;
 #[cfg(target_os = "linux")]
 mod input_wayland;
+#[cfg(target_os = "linux")]
+mod nested_weston;
 mod process_pool;
 pub mod report;
 mod sketch_points;
@@ -40,6 +42,8 @@ mod a11y_tests;
 mod binary_locator_tests;
 #[cfg(test)]
 mod display_guard_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod nested_weston_tests;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]
