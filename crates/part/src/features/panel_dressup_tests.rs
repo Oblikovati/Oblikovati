@@ -41,6 +41,30 @@ fn the_fillet_panel_uses_the_selected_edge_and_the_radius() {
 }
 
 #[test]
+fn the_fillet_panel_changes_the_radius_along_one_edge() {
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let values = [
+        ("edges", selected([&edge])),
+        ("radius", typed("1 mm")),
+        ("type", chosen("Variable")),
+        ("end_radius", typed("2 mm")),
+    ];
+    part.panel(Kind::Fillet, &values);
+    let PartFeatureDefinition::Fillet(made) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(made.recipe().options.variable_points.len(), 2);
+    // Between the volumes for a constant radius of 1 mm and of 2 mm.
+    let removed = 2.0 - part.volume();
+    let constant = |radius: f64| 2.0 * (1.0 - FRAC_PI_4) * radius * radius;
+    assert!(
+        (constant(0.1)..constant(0.2)).contains(&removed),
+        "{removed}"
+    );
+}
+
+#[test]
 fn the_chamfer_panel_uses_the_values_of_its_mode() {
     let edge = |part: &mut Fixture| ("edges", selected([&vertical(part)]));
     let cases = [

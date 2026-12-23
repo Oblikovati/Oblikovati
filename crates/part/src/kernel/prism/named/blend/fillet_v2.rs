@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extended v2 Fillet construction (variable radius, G2 continuity, edge sets, corner setbacks).
+//! Extended v2 Fillet construction (variable radius and edge sets).
 use super::*;
 use crate::feature::fillet_options::{FilletContinuity, FilletMode, ResolvedFillet};
 use martensite_tkfillet::{brep_fillet_api::BRepFilletAPIMakeFillet, chfi3d::FilletShape};
@@ -45,6 +45,7 @@ fn build_fillet_v2_candidate(
     resolved: &ResolvedFillet,
 ) -> Result<BlendCandidate, String> {
     validate_inputs(edges, resolved.radius)?;
+    refuse_other_sections(resolved)?;
     validate_selected_edges(&input.source, edges)?;
     let (shape, copied) = input.copy_body_and_sources("fillet v2 input")?;
     let (result_shape, history_records) = construct_fillet_v2(&shape, &copied, edges, resolved)?;
@@ -60,23 +61,27 @@ fn build_fillet_v2_candidate(
     Ok(input.into_candidate(history, document, result_shape, history_records, achieved))
 }
 
+/// The kernel makes circular arcs and its own corner patch, and it ignores other requests
+/// (Oblikovati/Oblikovati#4425). A different part without a message is not permitted.
+fn refuse_other_sections(resolved: &ResolvedFillet) -> Result<(), String> {
+    if resolved.continuity == FilletContinuity::SmoothG2 {
+        return Err("fillet continuity SmoothG2: expected Tangent".into());
+    }
+    if resolved.corner_setback.is_some() || resolved.mode == FilletMode::CornerSetback {
+        return Err("fillet with a corner setback: expected no setback".into());
+    }
+    Ok(())
+}
+
 fn construct_fillet_v2(
     body: &Shape,
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     resolved: &ResolvedFillet,
 ) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
-    let fshape = match resolved.continuity {
-        FilletContinuity::Tangent => FilletShape::Rational,
-        FilletContinuity::SmoothG2 => FilletShape::Polynomial,
-    };
-    let mut maker =
-        BRepFilletAPIMakeFillet::new(body, fshape).map_err(|cause| cause.to_string())?;
-    let continuity = match resolved.continuity {
-        FilletContinuity::Tangent => Continuity::C1,
-        FilletContinuity::SmoothG2 => Continuity::G2,
-    };
-    maker.set_continuity(continuity, 1.0e-2);
+    let mut maker = BRepFilletAPIMakeFillet::new(body, FilletShape::Rational)
+        .map_err(|cause| cause.to_string())?;
+    maker.set_continuity(Continuity::C1, 1.0e-2);
 
     if resolved.mode == FilletMode::Variable && resolved.variable_points.len() >= 2 {
         let mut pts = resolved.variable_points.clone();
@@ -130,3 +135,7 @@ fn construct_fillet_v2(
     }
     diagnostics::finish_fillet_blend(&mut maker, sources, edges, resolved.radius)
 }
+
+#[cfg(test)]
+#[path = "fillet_refusal_tests.rs"]
+mod tests;

@@ -3,7 +3,10 @@
 
 mod panel;
 mod wire_add;
-use crate::features::panel_values::{edge_values, length_value};
+use crate::features::{
+    field::{choice, size},
+    panel_values::{choice_value, edge_values, length_value},
+};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -36,6 +39,10 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Fillet feature"),
 ];
 
+const CONSTANT: &str = "Constant";
+/// The radius goes from the first value to the end radius along one edge.
+const VARIABLE: &str = "Variable";
+
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "edges",
@@ -50,11 +57,13 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
+    choice("type", "Type", &[CONSTANT, VARIABLE], CONSTANT),
+    size("end_radius", "End Radius", Dimension::Length, "2 mm"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "fillet",
-    title: "Constant Fillet",
+    title: "Edge Fillet",
     collapsed: false,
     fields: FIELDS,
 }];
@@ -91,9 +100,17 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
+    let (kind, end) = match (&r.options.variable_points[..], &r.options.edge_sets[..]) {
+        ([], []) => (CONSTANT, &r.radius),
+        ([_, end], []) => (VARIABLE, &end.radius),
+        // The panel has no fields for more radii, and an edit must not lose them.
+        _ => return InitialPanelValues::new(),
+    };
     panel_map([
         ("edges", edge_values(&r.edges)),
         ("radius", length_value(&r.radius, doc)),
+        ("type", choice_value(kind)),
+        ("end_radius", length_value(end, doc)),
     ])
 }
 
