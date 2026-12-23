@@ -349,3 +349,30 @@ fn engine_host_covers_update_triggers_customize_modal_and_mut_accessors() {
     engine.software_update_mut().set_open(true);
     assert!(engine.software_update().is_open());
 }
+
+/// The first window position of ImGui is (60, 60), which covers the ribbon and the browser.
+#[test]
+fn a_new_property_panel_opens_in_the_document_area() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.property_panel_mut().open(full_test_panel_spec());
+    let request = crate::GuiFrameRequest {
+        extent: [1440, 900],
+        events: Vec::new(),
+        commands: Default::default(),
+        status: None,
+        delta_seconds: 1.0 / 60.0,
+        framebuffer_scale: [1.0; 2],
+    };
+    let mut output = engine.frame(&request).unwrap();
+    for _ in 0..3 {
+        output = engine.frame(&request).unwrap();
+    }
+    let [left, top, ..] = output.document_area.expect("document area");
+    let panel = output.accessible_widgets.iter();
+    let mut panel = panel.filter(|widget| widget.role == crate::GuiAccessibleRole::Dialog);
+    let bounds = panel.next().expect("the panel").bounds;
+    assert_eq!(
+        [bounds[0], bounds[1]],
+        [left as f32 + 8.0, top as f32 + 8.0]
+    );
+}

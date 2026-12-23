@@ -70,6 +70,9 @@ impl PropertyPanelRenderer {
     }
 }
 
+/// The distance of a new panel from the corner of the document area.
+const DOCUMENT_MARGIN: f32 = 8.0;
+
 /// Dockable generic Property Panel owner registered with [`DockRegistry`].
 #[derive(Default)]
 pub struct GenericPropertyPanel {
@@ -77,6 +80,7 @@ pub struct GenericPropertyPanel {
     spec: Option<PropertyPanelSpec>,
     active_selector: Option<String>,
     selected_preset: Option<String>,
+    first_corner: Option<[f32; 2]>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -85,6 +89,12 @@ impl GenericPropertyPanel {
     /// Register this dockable panel with the GUI-owned [`DockRegistry`].
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
         registry.register::<Self>(GENERIC_PROPERTY_PANEL_ID, &self.open)
+    }
+
+    /// Give the corner of the document area. A panel that has no position yet opens there, thus it
+    /// does not cover the ribbon and the Model Browser.
+    pub(crate) fn set_document_corner(&mut self, corner: [f32; 2]) {
+        self.first_corner = Some(corner.map(|value| value + DOCUMENT_MARGIN));
     }
 
     /// Open (or replace) the panel with a fresh Create or Edit [`PropertyPanelSpec`].
@@ -376,6 +386,9 @@ impl GenericPropertyPanel {
         let _ = self.open.set_title(&title);
         let mut open = true;
         crate::widget_abi::window_size(ui, [310., 420.], imgui::Condition::FirstUseEver);
+        if let Some(corner) = self.first_corner {
+            crate::widget_abi::window_position(ui, corner, imgui::Condition::FirstUseEver);
+        }
         let sel = &mut self.active_selector;
         Self::dockable_window(ui, &title, &mut open).build(|| {
             crate::accessibility::record_current_window(

@@ -249,6 +249,8 @@ impl GuiFrameEngine {
             .operation_dialogs
             .draw(ui, request, &mut selected);
         self.document_tabs.previews.enqueue_picture(&mut selected);
+        let panel = &mut self.declarative.property_panel;
+        panel.set_document_corner([area.left, area.top]);
         let declarative_events = self.declarative.draw_frame_surfaces(ui, declarative_ctx);
         crate::loading_modal::draw(ui, request);
         let constraint_hover =
