@@ -87,6 +87,8 @@ mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod item_outline_tests;
+#[cfg(test)]
 mod item_pick_tests;
 #[cfg(test)]
 mod panel_body_tools_tests;

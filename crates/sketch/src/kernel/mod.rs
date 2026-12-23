@@ -16,6 +16,9 @@ pub use sketch_region::{SketchRegionFailure, SketchRegionPick as SolvedSketchPro
 
 use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane};
 
+/// The established point limit of a sampled sketch curve.
+const MAXIMUM_CURVE_POINTS: u32 = 4096;
+
 /// Service facade wrapping Martensite 2D sketch evaluation, picking, and region extraction.
 pub struct SketchKernelService;
 
@@ -88,6 +91,30 @@ impl SketchKernelService {
         let near = entities_near(sketch, query, radius).into_iter();
         near.filter(|found| found.curve.is_some() == curves)
             .min_by(|a, b| a.distance.total_cmp(&b.distance))
+    }
+
+    /// Sample one curve for display with at most `deflection` between the curve and its chords.
+    pub fn sample_curve(
+        sketch: &Sketch2D,
+        curve: SketchEntityId,
+        deflection: f64,
+    ) -> Result<Vec<[f64; 2]>, String> {
+        use planar_curve::sketch::{
+            SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_sketch_entity,
+        };
+        let options = SketchSamplingOptionsV1 {
+            working_scale: 1.0,
+            deflection,
+            maximum_curve_points: MAXIMUM_CURVE_POINTS,
+        };
+        match sample_sketch_entity(sketch, curve, options)?.primitive {
+            SketchDisplayPrimitive::Curve(points) => Ok(points),
+            SketchDisplayPrimitive::Point(point) => Ok(vec![point, point]),
+            SketchDisplayPrimitive::GlyphEdges(_) => Err(format!(
+                "sketch entity {}: expected a curve, got text",
+                curve.0
+            )),
+        }
     }
 
     /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.

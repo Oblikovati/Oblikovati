@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Clicks on the work planes, work axes, and work points that the window shows (#4308).
+
+use super::{evaluated::EvaluatedPart, item_pick::Sight};
+use oblikovati_foundation::DomainError;
+
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a.iter().zip(b).map(|(a, b)| a * b).sum()
+}
+
+/// How a view line meets the display rectangle of a plane.
+struct PlaneHit {
+    reference: String,
+    reach: f64,
+    on_border: bool,
+}
+
+impl EvaluatedPart {
+    /// The visible work plane or the planar face at the cursor. The border of a plane wins over
+    /// a face, and a face wins over the inner area of a plane that covers it.
+    pub(super) fn plane_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        let front = self.nearest_pick(sight.part, sight.line, sight.spans)?;
+        let front = front.map_or(f64::INFINITY, |pick| pick.hit.distance);
+        let datums = self.shown_datums(sight.part);
+        let hits = datums.into_iter().filter_map(|shape| meet(sight, shape));
+        let seen = hits.filter(|hit| hit.reach <= front + sight.radius(hit.reach));
+        let mut seen: Vec<PlaneHit> = seen.collect();
+        seen.sort_by(|a, b| a.reach.total_cmp(&b.reach));
+        if let Some(index) = seen.iter().position(|hit| hit.on_border) {
+            return Ok(Some(seen.swap_remove(index).reference));
+        }
+        let face = self.planar_face_item(sight)?;
+        Ok(face.or_else(|| seen.into_iter().next().map(|hit| hit.reference)))
+    }
+
+    /// The visible work axis at the cursor. A window draws an axis also in front of a body.
+    pub(super) fn axis_item(&self, sight: &Sight<'_>) -> Option<String> {
+        let mut nearest: Option<(f64, String)> = None;
+        for (reference, shape) in self.shown_datums(sight.part) {
+            let [start, end] = shape.as_slice() else {
+                continue;
+            };
+            let (reach, distance) = sight.measure(nearest_on_segment(sight.line, *start, *end));
+            let closer = nearest.as_ref().is_none_or(|(best, _)| distance < *best);
+            if closer && distance <= sight.radius(reach) && sight.shows(reach) {
+                nearest = Some((distance, reference));
+            }
+        }
+        nearest.map(|(_, reference)| reference)
+    }
+
+    /// The visible work point at the cursor.
+    pub(super) fn work_point_item(&self, sight: &Sight<'_>) -> Option<String> {
+        let datums = self.shown_datums(sight.part).into_iter();
+        let points = datums.filter_map(|(reference, shape)| match shape.as_slice() {
+            [at] => Some((sight.measure(*at), reference)),
+            _ => None,
+        });
+        let near = points.filter(|((reach, distance), _)| {
+            *distance <= sight.radius(*reach) && sight.shows(*reach)
+        });
+        let nearest = near.min_by(|(a, _), (b, _)| a.1.total_cmp(&b.1));
+        nearest.map(|(_, reference)| reference)
+    }
+}
+
+fn meet(sight: &Sight<'_>, (reference, shape): (String, Vec<[f64; 3]>)) -> Option<PlaneHit> {
+    let &[corner, beside, _, above] = shape.as_slice() else {
+        return None;
+    };
+    let [origin, direction] = sight.line;
+    let (u, v) = (minus(beside, corner), minus(above, corner));
+    let normal = crate::vec3::cross(u, v);
+    let reach = dot(minus(corner, origin), normal) / dot(direction, normal);
+    // A view along the plane gives a reach that is not a finite number.
+    if !reach.is_finite() || !sight.shows(reach) {
+        return None;
+    }
+    let at = std::array::from_fn(|i| origin[i] + direction[i] * reach);
+    let inside = |side: [f64; 3]| {
+        let length = dot(side, side).sqrt();
+        let along = dot(minus(at, corner), side) / length;
+        along.min(length - along)
+    };
+    let depth = inside(u).min(inside(v));
+    let radius = sight.radius(reach);
+    (depth >= -radius).then_some(PlaneHit {
+        reference,
+        reach,
+        on_border: depth <= radius,
+    })
+}
+
+/// The point of a segment that is nearest to an endless line with a unit direction.
+fn nearest_on_segment(line: [[f64; 3]; 2], start: [f64; 3], end: [f64; 3]) -> [f64; 3] {
+    let [origin, direction] = line;
+    let across = |vector: [f64; 3]| {
+        let along = dot(vector, direction);
+        std::array::from_fn(|i| vector[i] - direction[i] * along)
+    };
+    let (side, offset) = (across(minus(end, start)), across(minus(origin, start)));
+    let at = dot(offset, side) / dot(side, side);
+    // A segment along the view is one point on the screen, thus each of its points is correct.
+    let at = if at.is_finite() {
+        at.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    std::array::from_fn(|i| start[i] + (end[i] - start[i]) * at)
+}

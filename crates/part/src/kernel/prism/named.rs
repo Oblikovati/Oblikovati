@@ -139,6 +139,7 @@ pub use captured::{
     prepare_full_named_publication, validate_full_named_snapshot,
 };
 pub use edge_pick::NamedEdgeHit;
+pub(crate) use edge_pick::edge_segments;
 pub use surface_pick::NamedSurfaceHit;
 mod subentities;
 mod surface_pick;

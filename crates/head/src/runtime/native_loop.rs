@@ -406,6 +406,10 @@ fn upload_viewport_state(
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);
     }
+    if let Some(overlay) = desktop.take_work_overlay() {
+        view.set_datum_planes(&overlay.planes)?;
+        view.set_datum_axes(&overlay.lines)?;
+    }
     if let Some(source) = desktop.take_sketch_preview() {
         show_sketch_preview(view, desktop, source)?;
     }

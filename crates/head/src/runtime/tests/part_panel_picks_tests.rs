@@ -145,3 +145,47 @@ fn a_click_for_a_panel_without_a_tool_tells_that_it_is_not_available() {
         rt.status_message()
     );
 }
+
+#[test]
+fn a_selected_edge_gets_an_outline_that_goes_away_with_the_panel() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Modify.Fillet");
+    let empty = rt.take_work_overlay().expect("first overlay");
+    assert!(
+        empty.lines.is_empty() && empty.planes.is_empty(),
+        "{empty:?}"
+    );
+    assert!(rt.take_work_overlay().is_none(), "nothing changed");
+    click_at(&mut rt, [1.0, 0.0]);
+    let selected = rt.take_work_overlay().expect("new selection");
+    let [edge] = selected.lines.as_slice() else {
+        panic!("a straight edge is one line: {selected:?}")
+    };
+    assert!(edge.selected && edge.validate().is_ok());
+    let on_edge = |end: [f64; 3]| end[1].abs() < 1.0e-9 && (end[2] - 0.5).abs() < 1.0e-9;
+    assert!(edge.endpoints.into_iter().all(on_edge), "{edge:?}");
+    rt.cancel_part_panel();
+    assert!(rt.take_work_overlay().expect("cleared").lines.is_empty());
+}
+
+#[test]
+fn visible_origin_items_are_drawn_except_in_a_sketch() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    for ref_ in ["origin/plane/xy", "origin/axis/z", "origin/point/center"] {
+        let show = json!({"ref": ref_, "visible": true});
+        call_wire(&mut rt, METHOD_WORK_FEATURES_SET_VISIBLE, show);
+    }
+    frame(&mut rt);
+    let shown = rt.take_work_overlay().expect("origin items");
+    assert_eq!((shown.planes.len(), shown.lines.len()), (1, 4), "{shown:?}");
+    assert!(shown.planes[0].validate().is_ok());
+    call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    frame(&mut rt);
+    let sketch = rt.take_work_overlay().expect("sketch environment");
+    assert!(
+        sketch.planes.is_empty() && sketch.lines.is_empty(),
+        "{sketch:?}"
+    );
+}

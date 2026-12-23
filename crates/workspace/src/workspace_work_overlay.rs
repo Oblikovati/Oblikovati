@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Work features and outlines of selected items that a window draws over the active part (#4308).
+
+use crate::{DocumentFiles, Workspace, WorkspaceError};
+
+/// The reference of a work feature, and its corners, its ends, or its position.
+type DatumShape = (String, Vec<[f64; 3]>);
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The visible work planes (four corners), axes (two ends), and points (one position) of the
+    /// active part, each with its reference. Another document kind has none.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.shown_datums().unwrap().is_empty());
+    /// ```
+    pub fn shown_datums(&mut self) -> Result<Vec<DatumShape>, WorkspaceError> {
+        let Ok(id) = self.picked_part() else {
+            return Ok(Vec::new());
+        };
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.shown_datums(part))
+    }
+
+    /// The border of a selected item of the active part as line segments. A point gives one
+    /// segment without length.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.item_outline("body/0").is_err(), "no part is open");
+    /// ```
+    pub fn item_outline(&mut self, item: &str) -> Result<Vec<[[f64; 3]; 2]>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.item_outline(part, item)?)
+    }
+}

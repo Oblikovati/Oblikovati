@@ -26,32 +26,8 @@ impl NamedSolid {
         key: &[u8],
         deflection: f64,
     ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-        use martensite_tkbrep::{brep_adaptor::BRepAdaptorCurve, topods};
-        use martensite_tkg3d::adaptor3d::Adaptor3dCurve;
         let shape = self.native_edge(history, document, key)?;
-        let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
-        let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-        let range = [
-            curve.first_parameter().map_err(|cause| cause.to_string())?,
-            curve.last_parameter().map_err(|cause| cause.to_string())?,
-        ];
-        let effective = super::super::mesh::effective_chord_error(shape, deflection);
-        let parameters = super::discretize::curve_parameters(shape, range, effective)?;
-        let points = parameters
-            .into_iter()
-            .map(|parameter| {
-                curve
-                    .value(parameter)
-                    .map(|point| [point.x(), point.y(), point.z()])
-                    .map_err(|cause| cause.to_string())
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if points.iter().flatten().any(|value| !value.is_finite()) {
-            return Err(format!(
-                "edge {key:?} display points {points:?}: expected finite coordinates"
-            ));
-        }
-        Ok(points.windows(2).map(|pair| [pair[0], pair[1]]).collect())
+        edge_segments(shape, deflection).map_err(|cause| format!("edge {key:?}: {cause}"))
     }
     /// Query named edges on a forward view ray over the analytic body bounds.
     /// Example: `body.edge_hits_on_ray(&history, document, [point, direction], tolerance)?`.
@@ -255,4 +231,32 @@ fn edge_distance(
         reach,
         point: nearest,
     })
+}
+
+/// Sample one native edge for display, in the coordinates of its shape.
+pub(crate) fn edge_segments(shape: &Shape, deflection: f64) -> Result<Vec<[[f64; 3]; 2]>, String> {
+    use martensite_tkbrep::{brep_adaptor::BRepAdaptorCurve, topods};
+    use martensite_tkg3d::adaptor3d::Adaptor3dCurve;
+    let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
+    let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
+    let range = [
+        curve.first_parameter().map_err(|cause| cause.to_string())?,
+        curve.last_parameter().map_err(|cause| cause.to_string())?,
+    ];
+    let effective = super::super::mesh::effective_chord_error(shape, deflection);
+    let parameters = super::discretize::curve_parameters(shape, range, effective)?;
+    let at = |parameter: f64| {
+        let point = curve.value(parameter).map_err(|cause| cause.to_string())?;
+        Ok([point.x(), point.y(), point.z()])
+    };
+    let points: Vec<[f64; 3]> = parameters
+        .into_iter()
+        .map(at)
+        .collect::<Result<_, String>>()?;
+    if points.iter().flatten().any(|value| !value.is_finite()) {
+        return Err(format!(
+            "display points {points:?}: expected finite coordinates"
+        ));
+    }
+    Ok(points.windows(2).map(|pair| [pair[0], pair[1]]).collect())
 }

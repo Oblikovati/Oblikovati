@@ -41,6 +41,7 @@ mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_state;
 mod workspace_tool_commit;
+mod workspace_work_overlay;
 
 #[cfg(test)]
 mod coverage_unit_tests;

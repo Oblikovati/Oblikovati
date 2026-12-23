@@ -26,16 +26,16 @@ use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
 const VERTEX_KEY: u32 = 3;
 
 /// The view line through the cursor, its visible parts, and the pick radius around it.
-struct Sight<'a> {
-    part: &'a PartDocument,
-    line: [[f64; 3]; 2],
-    spans: &'a [VisibleSpan],
+pub(super) struct Sight<'a> {
+    pub(super) part: &'a PartDocument,
+    pub(super) line: [[f64; 3]; 2],
+    pub(super) spans: &'a [VisibleSpan],
     aperture: [f64; 2],
 }
 
 impl Sight<'_> {
     /// How far `point` is along the line, and its distance from the line.
-    fn measure(&self, point: [f64; 3]) -> (f64, f64) {
+    pub(super) fn measure(&self, point: [f64; 3]) -> (f64, f64) {
         let [origin, direction] = self.line;
         let offset: [f64; 3] = std::array::from_fn(|i| point[i] - origin[i]);
         let reach: f64 = offset.iter().zip(direction).map(|(a, b)| a * b).sum();
@@ -44,11 +44,11 @@ impl Sight<'_> {
     }
 
     /// The pick radius in model units at `reach`; it grows with the distance in a perspective view.
-    fn radius(&self, reach: f64) -> f64 {
+    pub(super) fn radius(&self, reach: f64) -> f64 {
         self.aperture[0] + self.aperture[1] * reach.max(0.0)
     }
 
-    fn shows(&self, reach: f64) -> bool {
+    pub(super) fn shows(&self, reach: f64) -> bool {
         let mut spans = self.spans.iter();
         spans.any(|([enter, leave], _)| (*enter..=*leave).contains(&reach))
     }
@@ -97,31 +97,40 @@ impl EvaluatedPart {
         };
         let snapshot = part.to_eval_snapshot();
         match kind {
-            SelectorKind::Face => self.face_item(&sight, false),
-            SelectorKind::WorkPlane => self.face_item(&sight, true),
+            SelectorKind::Face => self.face_item(&sight),
+            SelectorKind::WorkPlane => self.plane_item(&sight),
             SelectorKind::Body => self.body_item(&sight),
             SelectorKind::AnyEntity => self.any_item(&snapshot, &sight),
             SelectorKind::Edge => self.edge_item(&sight),
             SelectorKind::Vertex => self.point_item(&snapshot, &sight),
             SelectorKind::Profile => self.profile_item(&snapshot, &sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(&snapshot, &sight, false)),
-            SelectorKind::Axis => Ok(self.curve_item(&snapshot, &sight, true)),
+            SelectorKind::Axis => {
+                let axis = self.axis_item(&sight);
+                Ok(axis.or_else(|| self.curve_item(&snapshot, &sight, true)))
+            }
         }
     }
 
-    fn face_item(&self, sight: &Sight<'_>, planar: bool) -> Result<Option<String>, DomainError> {
-        let Some(pick) = self.nearest_pick(sight.part, sight.line, sight.spans)? else {
-            return Ok(None);
+    fn face_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        let pick = self.nearest_pick(sight.part, sight.line, sight.spans)?;
+        Ok(pick.map(|pick| format!("face:{}", hex_key(&pick.hit.face_key))))
+    }
+
+    pub(super) fn planar_face_item(
+        &self,
+        sight: &Sight<'_>,
+    ) -> Result<Option<String>, DomainError> {
+        let pick = self.nearest_pick(sight.part, sight.line, sight.spans)?;
+        let is_plane = |key: &[u8]| {
+            let mut bodies = self.evaluation().ordered_bodies();
+            bodies.any(|body| {
+                body.face_plane(self.scope(), self.document_guid(), key)
+                    .is_ok()
+            })
         };
-        let key = &pick.hit.face_key;
-        let is_plane = |body: &NamedSolid| {
-            let plane = body.face_plane(self.scope(), self.document_guid(), key);
-            plane.is_ok()
-        };
-        if planar && !self.evaluation().ordered_bodies().any(is_plane) {
-            return Ok(None);
-        }
-        Ok(Some(format!("face:{}", hex_key(key))))
+        let pick = pick.filter(|pick| is_plane(&pick.hit.face_key));
+        Ok(pick.map(|pick| format!("face:{}", hex_key(&pick.hit.face_key))))
     }
 
     /// The smallest item under the cursor: a sketch curve, then an edge, then a face.
@@ -135,7 +144,7 @@ impl EvaluatedPart {
         }
         match self.edge_item(sight)? {
             Some(edge) => Ok(Some(edge)),
-            None => self.face_item(sight, false),
+            None => self.plane_item(sight),
         }
     }
 
@@ -190,12 +199,15 @@ impl EvaluatedPart {
         Ok(surface.is_none_or(|front| front.hit.distance >= reach - sight.radius(reach)))
     }
 
-    /// A vertex of a body, or a point of a visible sketch, as its coordinates.
+    /// A work point, or the coordinates of a vertex of a body or of a point of a visible sketch.
     fn point_item(
         &self,
         snapshot: &PartEvalSnapshot,
         sight: &Sight<'_>,
     ) -> Result<Option<String>, DomainError> {
+        if let Some(point) = self.work_point_item(sight) {
+            return Ok(Some(point));
+        }
         let mut points = self.vertices(sight.part)?;
         for sketch in self.seen_sketches(snapshot, sight) {
             let radius = sight.radius(sketch.reach);

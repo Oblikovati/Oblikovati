@@ -5,7 +5,7 @@
 //! fields here and makes the contract arguments. A field that a slice does not read is an
 //! error, because the user would see a value that has no effect (#4308).
 use super::{
-    spec::{InitialPanelValues, PartSliceSpec},
+    spec::{InitialPanelValues, PartSliceSpec, SectionBlueprint},
     wire_helpers::{json_opt_length_cm, wire_err},
 };
 use crate::{document::PartDocument, eval::EvaluatedPart};
@@ -16,8 +16,10 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 mod pick;
+mod selected_item;
 mod surface_pick;
 pub(crate) use pick::{SketchPick, TargetPick, along};
+pub(crate) use selected_item::{SelectedItem, selected_item};
 pub(crate) use surface_pick::point_text;
 
 /// One API request that a panel makes.
@@ -51,7 +53,8 @@ pub(crate) type PanelRequestFn = fn(&mut PanelInput<'_>) -> Result<PanelRequest,
 pub(crate) struct PanelInput<'a> {
     pub(crate) doc: &'a PartDocument,
     pub(crate) part: &'a EvaluatedPart,
-    spec: &'a PartSliceSpec,
+    command: &'static str,
+    sections: &'static [SectionBlueprint],
     values: &'a InitialPanelValues,
     read: BTreeSet<&'static str>,
 }
@@ -66,7 +69,24 @@ impl<'a> PanelInput<'a> {
         Self {
             doc,
             part,
-            spec,
+            command: spec.meta.command_id,
+            sections: spec.sections,
+            values,
+            read: BTreeSet::new(),
+        }
+    }
+
+    /// Read selection items that no panel holds.
+    pub(crate) fn for_items(
+        doc: &'a PartDocument,
+        part: &'a EvaluatedPart,
+        values: &'a InitialPanelValues,
+    ) -> Self {
+        Self {
+            doc,
+            part,
+            command: "Select",
+            sections: &[],
             values,
             read: BTreeSet::new(),
         }
@@ -75,13 +95,13 @@ impl<'a> PanelInput<'a> {
     /// Make the request, and refuse a panel field that the slice did not read.
     pub(crate) fn request(mut self, make: PanelRequestFn) -> Result<PanelRequest, DomainError> {
         let request = make(&mut self)?;
-        let fields = self.spec.sections.iter().flat_map(|section| section.fields);
+        let fields = self.sections.iter().flat_map(|section| section.fields);
         let unread = fields.map(|field| field.id());
         let unread: Vec<_> = unread.filter(|id| !self.read.contains(id)).collect();
         match unread.is_empty() {
             true => Ok(request),
             false => Err(wire_err(
-                format!("{} fields {unread:?}", self.spec.meta.command_id),
+                format!("{} fields {unread:?}", self.command),
                 "a use for each panel field",
             )),
         }
@@ -92,13 +112,13 @@ impl<'a> PanelInput<'a> {
             Some(value) => format!(" {value:?}"),
             None => String::new(),
         };
-        let command = self.spec.meta.command_id;
+        let command = self.command;
         wire_err(format!("{command} {id}{value}"), expected)
     }
 
     /// The value of a field: the edited value, or the default that the panel shows.
     fn value(&mut self, id: &'static str) -> Result<PanelValue, DomainError> {
-        let fields = self.spec.sections.iter().flat_map(|section| section.fields);
+        let fields = self.sections.iter().flat_map(|section| section.fields);
         let field = fields.into_iter().find(|field| field.id() == id);
         let field = field.ok_or_else(|| self.refuse(id, "a field of this panel"))?;
         self.read.insert(id);

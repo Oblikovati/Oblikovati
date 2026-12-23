@@ -54,7 +54,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
     }
 
-    fn part_with_result(
+    pub(crate) fn part_with_result(
         &mut self,
         id: DocumentId,
     ) -> Result<(Arc<EvaluatedPart>, &PartDocument), WorkspaceError> {
@@ -66,7 +66,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok((evaluated, part.document()))
     }
 
-    fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
+    pub(crate) fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
         let document = self.active_document();
         let part = document.filter(|doc| doc.as_part().is_some());
         part.map(|doc| doc.id()).ok_or_else(|| {

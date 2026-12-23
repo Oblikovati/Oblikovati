@@ -63,6 +63,7 @@ mod updater_wire;
 mod viewport_pick;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
+mod work_overlay;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
@@ -118,6 +119,7 @@ struct RuntimeFrameState {
     sketch_move_base: Option<[f64; 2]>,
     sketch_move_approved_geom: bool,
     pick: viewport_pick::ViewportPickState,
+    work_overlay: work_overlay::WorkOverlayState,
     navigation: navigation::ViewNavigation,
     sketches: sketch_overlay::SketchOverlayState,
     annotations: Vec<oblikovati_command_core::SketchAnnotation>,

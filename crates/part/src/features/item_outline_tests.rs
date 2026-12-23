@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Work planes and axes are visible and selectable, and a selected item has an outline (#4308).
+use super::{
+    PartFeatureKind as Kind,
+    args_fixture::{Fixture, fixture, selected, typed},
+};
+use crate::origin_visibility::OriginItem;
+use oblikovati_command_core::SelectorKind as S;
+
+const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+
+fn pick(part: &mut Fixture, kind: S, x: f64, y: f64) -> Option<String> {
+    let evaluated = part.eval.evaluate(&mut part.doc).expect("part");
+    let all = [([0.0, f64::INFINITY], false)];
+    let line = [[x, y, 10.0], DOWN];
+    let picked = evaluated.pick_item(&part.doc, kind, line, &all, [0.05, 0.0]);
+    picked.expect("pick")
+}
+
+fn outline(part: &mut Fixture, item: &str) -> Result<Vec<[[f64; 3]; 2]>, String> {
+    let evaluated = part.eval.evaluate(&mut part.doc).expect("part");
+    let lines = evaluated.item_outline(&part.doc, item);
+    lines.map_err(|cause| cause.to_string())
+}
+
+fn length(lines: &[[[f64; 3]; 2]]) -> f64 {
+    let one = |[a, b]: &[[f64; 3]; 2]| {
+        let [x, y, z] = std::array::from_fn(|i| a[i] - b[i]);
+        x.hypot(y).hypot(z)
+    };
+    lines.iter().map(one).sum()
+}
+
+fn near(found: f64, expected: f64) {
+    assert!((found - expected).abs() < 1.0e-9, "{found} != {expected}");
+}
+
+/// The box of the fixture is 1 x 1 x 2 cm.
+#[test]
+fn an_edge_a_face_a_body_and_a_profile_have_their_border_as_outline() {
+    let mut part = fixture();
+    let profile = pick(&mut part, S::Profile, 1.5, 0.5).expect("profile");
+    near(length(&outline(&mut part, &profile).unwrap()), 4.0);
+    part.add_box();
+    let edge = pick(&mut part, S::Edge, 1.5, 0.0).expect("edge");
+    near(length(&outline(&mut part, &edge).unwrap()), 1.0);
+    let face = pick(&mut part, S::Face, 1.5, 0.5).expect("face");
+    let lines = outline(&mut part, &face).unwrap();
+    near(length(&lines), 4.0);
+    assert!(
+        lines
+            .iter()
+            .flatten()
+            .all(|at| (at[2] - 2.0).abs() < 1.0e-9),
+        "{lines:?}"
+    );
+    near(length(&outline(&mut part, "body/0").unwrap()), 16.0);
+    assert_eq!(outline(&mut part, "1,2,3").unwrap(), [[[1.0, 2.0, 3.0]; 2]]);
+}
+
+#[test]
+fn a_curve_of_a_sketch_has_an_outline_and_an_unknown_item_is_refused() {
+    let mut part = fixture();
+    let curve = pick(&mut part, S::SketchEntity, 1.5, 0.0).expect("curve");
+    near(length(&outline(&mut part, &curve).unwrap()), 1.0);
+    for lost in ["edge:00ff", "body/7", "sketch:99/entity/1", "plane/99"] {
+        assert!(outline(&mut part, lost).is_err(), "{lost}");
+    }
+}
+
+#[test]
+fn a_work_plane_is_drawn_and_selected_only_while_it_is_visible() {
+    let mut part = fixture();
+    let values = [
+        ("base_plane", selected(["origin/plane/xy"])),
+        ("distance", typed("30 mm")),
+    ];
+    part.panel(Kind::WorkPlaneOffset, &values);
+    let id = part.doc.features().features().last().unwrap().id();
+    let name = format!("plane/{}", id.0);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let shown = evaluated.shown_datums(&part.doc);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].0.as_str(), shown[0].1.len()), (name.as_str(), 4));
+    assert!(
+        shown[0]
+            .1
+            .iter()
+            .all(|corner| (corner[2] - 3.0).abs() < 1.0e-9)
+    );
+    assert_eq!(pick(&mut part, S::WorkPlane, 1.0, 1.0), Some(name.clone()));
+    assert_eq!(pick(&mut part, S::WorkPlane, 40.0, 1.0), None);
+    part.doc.set_datum_visible(id, false).unwrap();
+    assert_eq!(pick(&mut part, S::WorkPlane, 1.0, 1.0), None);
+}
+
+/// Without this rule a big work plane in front of the model would take each click on a face.
+#[test]
+fn a_face_wins_over_the_inner_area_of_a_plane_and_the_border_wins_over_a_face() {
+    let mut part = fixture();
+    part.add_box();
+    part.doc.set_origin_visible(OriginItem::XyPlane, true);
+    let face = pick(&mut part, S::WorkPlane, 1.5, 0.5).expect("face");
+    assert!(face.starts_with("face:"), "{face}");
+    let plane = pick(&mut part, S::WorkPlane, 5.0, 0.5);
+    assert_eq!(plane.as_deref(), Some("origin/plane/xy"));
+    let inner = pick(&mut part, S::WorkPlane, 3.0, 0.5);
+    assert_eq!(inner.as_deref(), Some("origin/plane/xy"));
+}
+
+#[test]
+fn a_visible_axis_and_a_visible_center_point_are_selected() {
+    let mut part = fixture();
+    assert_ne!(
+        pick(&mut part, S::Axis, 0.5, 0.0).as_deref(),
+        Some("origin/axis/x")
+    );
+    part.doc.set_origin_visible(OriginItem::XAxis, true);
+    part.doc.set_origin_visible(OriginItem::CenterPoint, true);
+    assert_eq!(
+        pick(&mut part, S::Axis, 0.5, 0.0).as_deref(),
+        Some("origin/axis/x")
+    );
+    assert_eq!(
+        pick(&mut part, S::Vertex, 0.0, 0.0).as_deref(),
+        Some("origin/point/center")
+    );
+    let ends = outline(&mut part, "origin/axis/x").unwrap();
+    assert!(
+        length(&ends) > 1.0,
+        "the axis is longer than the empty model: {ends:?}"
+    );
+}

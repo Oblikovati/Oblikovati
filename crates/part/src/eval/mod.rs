@@ -3,6 +3,8 @@
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
 pub(crate) mod body_wire;
+mod datum_pick;
+mod datum_shapes;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
@@ -10,6 +12,7 @@ mod export;
 #[cfg(test)]
 mod export_tests;
 mod face_wire;
+mod item_outline;
 mod item_pick;
 mod mass;
 mod overlap;

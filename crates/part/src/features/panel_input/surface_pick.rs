@@ -89,7 +89,7 @@ impl PanelInput<'_> {
         items.iter().map(|item| self.point(id, item)).collect()
     }
 
-    fn point(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
+    pub(super) fn point(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
         if item.contains(',') {
             let numbers: Result<Vec<f64>, _> =
                 item.split(',').map(|text| text.trim().parse()).collect();
