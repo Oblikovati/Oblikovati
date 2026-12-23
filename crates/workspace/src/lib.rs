@@ -29,6 +29,7 @@ mod workspace_catalog;
 mod workspace_component_pick;
 mod workspace_components;
 mod workspace_desktop;
+mod workspace_drawing_commit;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_io;

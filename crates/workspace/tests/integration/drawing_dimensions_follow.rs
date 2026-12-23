@@ -86,7 +86,6 @@ fn the_active_sheet_shows_the_views_and_the_dimensions_as_the_model_is_now() {
         "viewName": "Front", "type": "vertical", "x1": 120.0, "y1": 90.0, "x2": 120.0, "y2": 110.0
     });
     call(&host, METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, height);
-    drop(host);
     assert_eq!(shown_length(&mut workspace).as_deref(), Some("20.00"));
     let scene = workspace.active_sheet_scene().unwrap().unwrap();
     let corners = scene.views[0].1.map(|corner| corner.map(f64::round));
@@ -98,13 +97,11 @@ fn the_active_sheet_shows_the_views_and_the_dimensions_as_the_model_is_now() {
     call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": part}));
     let taller = json!({"id": feature, "scalars": [{"index": 0, "value": "3.5"}]});
     call(&host, METHOD_FEATURES_EDIT, taller);
-    drop(host);
     assert!(
         workspace.active_sheet_scene().unwrap().is_none(),
         "a part has no sheet"
     );
     let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
     call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": drawing}));
-    drop(host);
     assert_eq!(shown_length(&mut workspace).as_deref(), Some("35.00"));
 }

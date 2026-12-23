@@ -55,25 +55,39 @@ pub(in crate::slices) fn sheet_scene(
     let size = sheet.dimensions_mm();
     let size = size.map_err(|cause| wire_err("sheetScene", cause))?;
     let mut scene = SheetScene::empty(sheet.name.as_str(), size);
+    scene.revision.clone_from(&sheet.revision);
     draw_frame(&mut scene, doc, index, size);
     draw_views(&mut scene, &sheet.views, projected);
     draw_sheet_sketches(&mut scene, sheet);
     let bounds: ViewBounds = scene.views.iter().cloned().collect();
     draw_annotations(&mut scene, doc, index, &bounds);
-    for now in followed_dimensions(doc, index, part) {
-        let ink = now
-            .lost
-            .as_ref()
-            .map_or(SheetInk::Dimension, |_| SheetInk::Lost);
-        draw_dimension(&mut scene, doc, &now.dimension, ink);
-        let name = &now.dimension.name;
-        let expected = "an edge of the model for the dimension";
-        let defect = |cause| Defect::new("drawing.dimension.lost", name, cause, expected);
-        scene.defects.extend(now.lost.map(defect));
-    }
+    draw_dimensions(&mut scene, doc, index, part);
     let refused = sheet.annotations.iter().filter_map(refusal);
     scene.defects.extend(refused);
     Ok(scene)
+}
+
+fn draw_dimensions(
+    scene: &mut SheetScene,
+    doc: &DrawingDocument,
+    sheet: usize,
+    part: Option<&EvaluatedPart>,
+) {
+    let expected = "an edge of the model for the dimension";
+    for now in followed_dimensions(doc, sheet, part) {
+        let lost = now.lost.is_some();
+        let ink = if lost {
+            SheetInk::Lost
+        } else {
+            SheetInk::Dimension
+        };
+        draw_dimension(scene, doc, &now.dimension, ink);
+        let name = &now.dimension.name;
+        let at = now.dimension.text_position_mm;
+        scene.dimensions.push((name.clone(), at));
+        let defect = |cause| Defect::new("drawing.dimension.lost", name, cause, expected);
+        scene.defects.extend(now.lost.map(defect));
+    }
 }
 
 fn draw_views(

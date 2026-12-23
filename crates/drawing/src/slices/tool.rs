@@ -28,6 +28,12 @@ impl DrawingInteractiveTool {
         }
     }
 
+    /// The tool with the values that an item of the drawing has now.
+    pub(crate) fn with_values(mut self, values: BTreeMap<String, PanelValue>) -> Self {
+        self.values = values;
+        self
+    }
+
     fn all_fields(&self) -> impl Iterator<Item = FieldBlueprint> + '_ {
         self.spec
             .sections
@@ -129,6 +135,10 @@ impl InteractiveTool for DrawingInteractiveTool {
         self.spec.meta.command_id
     }
 
+    fn launch_mode(&self) -> ToolLaunchMode {
+        self.mode
+    }
+
     fn prompt(&self) -> &str {
         &self.step_prompt
     }
@@ -228,7 +238,9 @@ fn value_matches(field: FieldBlueprint, value: &PanelValue) -> bool {
         (FieldKind::Choice(options, _), PanelValue::Choice(choice)) => {
             options.iter().any(|o| o == choice)
         }
-        (FieldKind::Text, PanelValue::Text(_)) => true,
+        (FieldKind::Text, PanelValue::Text(_)) | (FieldKind::Toggle(_), PanelValue::Toggle(_)) => {
+            true
+        }
         _ => false,
     }
 }

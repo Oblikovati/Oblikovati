@@ -45,6 +45,8 @@ pub struct SheetText {
 pub struct SheetScene {
     pub sheet: String,
     pub size_mm: [f64; 2],
+    /// The revision of the sheet; empty for a sheet without one.
+    pub revision: String,
     /// Lines through points.
     pub strokes: Vec<(SheetInk, Vec<[f64; 2]>)>,
     pub texts: Vec<SheetText>,
@@ -52,6 +54,8 @@ pub struct SheetScene {
     pub views: Vec<(String, [[f64; 2]; 2])>,
     /// The exact curves of the views that a user can pick, each with the index of its view.
     pub curves: Vec<(usize, PlanarCurve)>,
+    /// The position of the text of each dimension with its name, thus a user can open it.
+    pub dimensions: Vec<(String, [f64; 2])>,
     /// What the sheet cannot show, each with its reason.
     pub defects: Vec<Defect>,
 }
@@ -68,10 +72,12 @@ impl SheetScene {
         Self {
             sheet: sheet.into(),
             size_mm,
+            revision: String::new(),
             strokes: Vec::new(),
             texts: Vec::new(),
             views: Vec::new(),
             curves: Vec::new(),
+            dimensions: Vec::new(),
             defects: Vec::new(),
         }
     }

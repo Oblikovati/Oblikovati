@@ -4,6 +4,10 @@
 use super::{
     DrawingCommandKind,
     spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+    spec_table_annotations::{
+        ANNOTATION_SECTIONS, GENERAL_DIMENSION_SPEC, GENERAL_TABLE_SPEC, LEADER_TEXT_SPEC,
+        NOTE_SPEC,
+    },
     spec_table_views::{
         AUXILIARY_VIEW_SPEC, BREAK_OUT_VIEW_SPEC, BREAK_VIEW_SPEC, OVERLAY_VIEW_SPEC,
         SLICE_VIEW_SPEC,
@@ -13,7 +17,6 @@ use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
     wire::{
         METHOD_DRAWING_ADD_SHEET, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
-        METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, METHOD_DRAWING_ANNOTATIONS_LIST,
         METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_SET_MODEL_REFERENCE,
         METHOD_DRAWING_STYLES_SET_STANDARD, METHOD_DRAWING_VIEWS_ADD_BASE,
         METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
@@ -39,6 +42,12 @@ const ALL_SPECS: [(DrawingCommandKind, &DrawingSliceSpec); DrawingCommandKind::A
     (DrawingCommandKind::AddNote, &NOTE_SPEC),
     (DrawingCommandKind::AddCenterline, &CENTERLINE_SPEC),
     (DrawingCommandKind::SetStandard, &STANDARD_SPEC),
+    (DrawingCommandKind::LeaderText, &LEADER_TEXT_SPEC),
+    (DrawingCommandKind::GeneralTable, &GENERAL_TABLE_SPEC),
+    (
+        DrawingCommandKind::GeneralDimension,
+        &GENERAL_DIMENSION_SPEC,
+    ),
 ];
 
 const _: () = {
@@ -105,18 +114,6 @@ const MODEL_REF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "sheet",
     title: "Sheet",
     fields: &[PAPER_SIZE_FIELD],
-}];
-
-const ANNOTATION_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "annotation",
-    title: "Annotation",
-    fields: &[FieldBlueprint::selector(
-        "anchor",
-        "Anchor Point",
-        SelectorKind::AnyEntity,
-        1,
-        Some(1),
-    )],
 }];
 
 const STANDARD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -274,30 +271,6 @@ const MODEL_REF_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         )],
     },
     sections: MODEL_REF_SECTIONS,
-    primary_quantity_id: None,
-};
-
-const NOTE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
-    meta: DrawingSliceMeta {
-        command_id: "Drawing.AddNote",
-        label: "Text Note",
-        tab: "Annotate",
-        category: "Text",
-        alias: "DN",
-        primary_word: "NOTE",
-        aliases: &["DNOTE"],
-        syntax: "NOTE <point>",
-        prompt: "Click anchor point for drawing note",
-        options: &["DONE"],
-        default_chord: None,
-        button_style: LARGE_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[
-            WireEndpoint::host_command(METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, "Add drawing note"),
-            WireEndpoint::host_query(METHOD_DRAWING_ANNOTATIONS_LIST, "List drawing annotations"),
-        ],
-    },
-    sections: ANNOTATION_SECTIONS,
     primary_quantity_id: None,
 };
 

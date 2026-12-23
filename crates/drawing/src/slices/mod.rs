@@ -4,9 +4,11 @@
 mod followed_dimensions;
 #[cfg(test)]
 mod followed_dimensions_tests;
+mod panel_commit;
 mod sheet_drawing;
 mod spec;
 mod spec_table;
+mod spec_table_annotations;
 mod spec_table_views;
 mod tool;
 mod wire;
@@ -63,6 +65,9 @@ pub enum DrawingCommandKind {
     AddNote,
     AddCenterline,
     SetStandard,
+    LeaderText,
+    GeneralTable,
+    GeneralDimension,
 }
 
 impl DrawingCommandKind {
@@ -82,6 +87,9 @@ impl DrawingCommandKind {
         Self::AddNote,
         Self::AddCenterline,
         Self::SetStandard,
+        Self::LeaderText,
+        Self::GeneralTable,
+        Self::GeneralDimension,
     ];
 
     /// Return the canonical command identifier for this drawing command slice.
@@ -239,6 +247,43 @@ impl DrawingCommandSlice {
         request_json: &str,
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, source_part, source_params, method, request_json)
+    }
+
+    /// Put the item of a finished panel on the active sheet. `source` is the text of the file
+    /// that the panel names. The reply tells the user what changed.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandSlice, Surface, ToolLaunchMode, ToolPick};
+    /// use oblikovati_drawing::{DrawingCommandKind, DrawingCommandSlice, DrawingDocument};
+    /// let slice = DrawingCommandSlice::new(DrawingCommandKind::GeneralTable);
+    /// let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else { return };
+    /// tool.on_viewport_pick(ToolPick::Point2D([80.0, 220.0]));
+    /// let mut drawing = DrawingDocument::new();
+    /// DrawingCommandSlice::commit_panel(&mut drawing, tool.as_ref(), None).unwrap();
+    /// assert_eq!(drawing.sheets()[0].annotations.len(), 1);
+    /// ```
+    pub fn commit_panel(
+        doc: &mut DrawingDocument,
+        tool: &dyn InteractiveTool,
+        source: Option<&str>,
+    ) -> Result<String, DomainError> {
+        panel_commit::commit_panel(doc, tool, source)
+    }
+
+    /// The panel of a dimension of the active sheet, with the values that the dimension has now.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let missing = DrawingCommandSlice::dimension_tool(&DrawingDocument::new(), "DIM1");
+    /// assert!(missing.is_err());
+    /// ```
+    pub fn dimension_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::dimension_tool(doc, name)
     }
 
     /// All that the active sheet shows now, in sheet millimetres. `projected` has the views of the
