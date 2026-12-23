@@ -9,27 +9,6 @@ mod tests;
 pub use reference::AssemblyConstraintRef;
 use serde::{Deserialize, Serialize};
 
-/// Top-level tab in the Place / Edit Constraint dialog.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AssemblyConstraintTab {
-    #[default]
-    Assembly,
-    Motion,
-    Transitional,
-    ConstraintSet,
-}
-
-/// Unit kind for a constraint's primary numeric parameter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AssemblyConstraintUnit {
-    Millimeters,
-    Degrees,
-    Unitless,
-    None,
-}
-
 /// Optional limit bounds and resting-position flag on an assembly relationship.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -108,33 +87,5 @@ impl Default for AssemblyDriveSettings {
             repetition_mode: DriveRepetitionMode::StartEnd,
             avi_rate: 10,
         }
-    }
-}
-
-impl AssemblyDriveSettings {
-    /// Build default Drive bounds for an initial constraint value (`start = value`, `end = value + 10`).
-    /// Example: `AssemblyDriveSettings::for_value(5.0)`.
-    pub fn for_value(value: f64) -> Self {
-        Self {
-            start: value,
-            end: value + 10.0,
-            ..Self::default()
-        }
-    }
-}
-
-/// Format a constraint parameter value with its canonical unit suffix.
-/// Example: `format_constraint_value(5.0, AssemblyConstraintUnit::Millimeters)`.
-pub fn format_constraint_value(value: f64, unit: AssemblyConstraintUnit) -> String {
-    let clean = if value.abs() < crate::tolerances::ZERO_NORM_TOL {
-        0.0
-    } else {
-        value
-    };
-    match unit {
-        AssemblyConstraintUnit::Millimeters => format!("{clean:.3} mm"),
-        AssemblyConstraintUnit::Degrees => format!("{clean:.3} deg"),
-        AssemblyConstraintUnit::Unitless => format!("{clean:.3} ul"),
-        AssemblyConstraintUnit::None => String::new(),
     }
 }

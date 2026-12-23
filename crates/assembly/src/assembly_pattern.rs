@@ -10,38 +10,6 @@ pub enum AssemblyPatternAxis {
     Z,
 }
 
-impl AssemblyPatternAxis {
-    /// Human-readable axis label matching the model browser Origin branch.
-    /// Example: `assert_eq!(AssemblyPatternAxis::X.label(), "X Axis")`.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::X => "X Axis",
-            Self::Y => "Y Axis",
-            Self::Z => "Z Axis",
-        }
-    }
-
-    /// Zero-based row index inside `ORIGIN_ROWS` (`YZ`, `XZ`, `XY`, `X`, `Y`, `Z`, `Center`).
-    /// Example: `assert_eq!(AssemblyPatternAxis::X.origin_row_index(), 3)`.
-    pub fn origin_row_index(self) -> usize {
-        match self {
-            Self::X => 3,
-            Self::Y => 4,
-            Self::Z => 5,
-        }
-    }
-
-    /// Unit direction vector in assembly coordinates.
-    /// Example: `assert_eq!(AssemblyPatternAxis::Z.unit_vector(), [0.0, 0.0, 1.0])`.
-    pub fn unit_vector(self) -> [f64; 3] {
-        match self {
-            Self::X => [1.0, 0.0, 0.0],
-            Self::Y => [0.0, 1.0, 0.0],
-            Self::Z => [0.0, 0.0, 1.0],
-        }
-    }
-}
-
 /// Pattern-mode tabs in the Pattern Component dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssemblyPatternMode {

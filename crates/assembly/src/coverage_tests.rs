@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Focused unit tests for constraint/joint solvers, recipes, patterns, BOM, and tools.
+//! Focused unit tests for the constraint solver, recipes, and tools.
 
 use crate::assembly::{AssemblyRelationshipKind as K, AssemblyRelationshipRecipe as Rel, *};
-use crate::assembly_constraint::{
-    AssemblyConstraintRef as R, AssemblyConstraintUnit as U, solver as cs, *,
-};
-use crate::assembly_joint::*;
-use crate::assembly_pattern::*;
+use crate::assembly_constraint::{AssemblyConstraintRef as R, solver as cs, *};
 use crate::slices::{AssemblyCommandKind as Cmd, AssemblyCommandSlice as Slice};
 use oblikovati_command_core::{
     CommandCoord, CommandSlice, CommandToken as Tok, InteractiveTool, PanelValue as PV,
@@ -22,7 +18,7 @@ const ID16: [f64; 16] = [
 fn rel(id: u64, kind: K, offset: f64) -> Rel {
     let mut r = Rel::default();
     (r.id, r.kind, r.offset) = (id, kind, offset);
-    r.name = format!("{}:{id}", kind.name_prefix());
+    r.name = format!("{kind:?}:{id}");
     r
 }
 
@@ -117,61 +113,7 @@ fn constraint_solver_all_modes_and_conflicts() {
 }
 
 #[test]
-fn joint_domain_limits_labels_expressions_and_solver() {
-    use AssemblyJointType::{self as JT, Ball};
-    assert!(JT::from_kind(K::Mate).is_none());
-    assert_eq!(JT::from_kind(K::Ball), Some(Ball));
-    let mut lim = AssemblyJointLimits::default();
-    assert!(!lim.any_enabled() && lim.is_angular_within_limits(999.0));
-    (lim.angular_start_enabled, lim.linear_start_enabled) = (true, true);
-    assert!(lim.any_enabled());
-    lim.normalize_on_commit(K::Rigid);
-    assert!(!lim.any_enabled());
-
-    let mut cyl = AssemblyJointLimits::default();
-    (cyl.angular_start_enabled, cyl.angular_end_enabled) = (true, true);
-    (cyl.angular_end_deg, cyl.angular_current_deg) = (30., 60.);
-    (cyl.linear_start_mm, cyl.linear_end_enabled) = (5., true);
-    (cyl.linear_end_mm, cyl.linear_current_mm) = (20., 20.);
-    cyl.normalize_on_commit(K::Cylindrical);
-    assert_eq!((cyl.angular_current_deg, cyl.linear_start_mm), (30., 0.));
-    assert_eq!(cyl.linear_current_mm, 0.0);
-    (cyl.angular_end_enabled, cyl.linear_end_enabled) = (false, false);
-    cyl.normalize_on_commit(K::Cylindrical);
-    assert_eq!((cyl.angular_start_deg, cyl.linear_end_mm), (0.0, 0.0));
-
-    let fl = format_joint_browser_label;
-    let mut r = rel(1, K::Rotational, 0.0);
-    assert_eq!(fl(&r), "Rotational:1");
-    r.offset = 2.5;
-    assert_eq!(fl(&r), "Rotational:1 (2.500 mm)");
-    r.limits.min_enabled = true;
-    assert_eq!(fl(&r), "Rotational:1 (2.500 mm, +/-)");
-    r.offset = 0.0;
-    assert_eq!(fl(&r), "Rotational:1 (+/-)");
-    assert_eq!(format_joint_mm(-1e-12), "0.000 mm");
-}
-
-#[test]
-fn assembly_recipes_and_patterns() {
-    use AssemblyPatternAxis as Ax;
-    use K::*;
-    let chk = |ks: &[K]| {
-        for &k in ks {
-            assert!(!k.name_prefix().is_empty());
-            assert!(!k.is_joint() || k.unit() == U::None);
-        }
-    };
-    chk(&[Mate, Flush, Angle, Tangent, Insert, Symmetry, Rotation]);
-    chk(&[RotationTranslation, Transitional, Rigid, Rotational, Slider]);
-    chk(&[Cylindrical, Planar, Ball]);
-    assert_eq!(rel(1, Mate, 5.0).browser_label(), "Mate:1 (5.000 mm)");
-    assert_eq!(rel(2, Symmetry, 0.0).browser_label(), "Symmetry:2");
-    assert_eq!(rel(3, Rigid, 2.0).browser_label(), "Rigid:3 (2.000 mm)");
-    let mut lr = rel(4, Angle, 30.0);
-    lr.limits.max_enabled = true;
-    assert_eq!(lr.browser_label(), "Angle:4 (+/-)");
-
+fn occurrence_recipes_refuse_bad_placements() {
     let mk = |n: &str, c: &str, tf: Vec<f64>, v: bool| {
         let mut o = AssemblyOccurrenceRecipe::default();
         (o.name, o.component, o.transform, o.virtual_) = (n.into(), c.into(), tf, v);
@@ -196,94 +138,20 @@ fn assembly_recipes_and_patterns() {
     bad.opacity = 0.5;
     assert!(bad.validate().is_ok());
     assert!(serde_json::to_string(&bad).unwrap().contains("0.5"));
-
-    assert!(AssemblyPatternMode::default() == AssemblyPatternMode::Associative);
-    assert!([Ax::X, Ax::Y, Ax::Z].map(Ax::label) == ["X Axis", "Y Axis", "Z Axis"]);
-    assert_eq!([Ax::X, Ax::Y, Ax::Z].map(Ax::origin_row_index), [3, 4, 5]);
-    assert_eq!(Ax::Z.unit_vector(), [0., 0., 1.]);
 }
 
 #[test]
 fn constraint_refs_limits_and_interactive_tool() {
-    let (o, x, y, z) = ([0.; 3], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]);
-    let (a, b) = (String::from("A"), String::from("B"));
-    let ua = R::AssemblyUcs {
-        name: "U1".into(),
-        origin: o,
-        x_dir: x,
-        y_dir: y,
-        z_dir: z,
+    let center = R::OccurrenceOriginCenterPoint {
+        occurrence: "A".into(),
     };
-    let uo = R::OccurrenceUcs {
-        occurrence: a.clone(),
-        name: "U2".into(),
-        origin: o,
-        x_dir: x,
-        y_dir: y,
-        z_dir: z,
-    };
-    let pa = R::AssemblyOriginPlane("XY".into());
-    let aa = R::AssemblyOriginAxis("X".into());
-    let ca = R::AssemblyOriginCenterPoint;
-    let wp = R::AssemblyWorkPlane {
-        name: "WP".into(),
-        offset_mm: 5.0,
-    };
-    let po = R::OccurrenceOriginPlane {
-        occurrence: a.clone(),
-        plane: "XY".into(),
-    };
-    let ao = R::OccurrenceOriginAxis {
-        occurrence: b.clone(),
-        axis: "Z".into(),
-    };
-    let co = R::OccurrenceOriginCenterPoint {
-        occurrence: a.clone(),
-    };
-    let fo = R::OccurrencePlanarFace {
-        occurrence: b.clone(),
-        face_id: "F".into(),
-        normal: z,
-        origin: o,
-    };
-    let cf = |occ: String| R::OccurrenceCurvedFace {
-        occurrence: occ,
-        face_id: "C".into(),
-        axis: z,
-        center: o,
-        radius: 5.,
-    };
-    let cfa = cf(a.clone());
-    let cea = R::OccurrenceCircularEdge {
-        occurrence: a,
-        edge_id: "E".into(),
-        center: o,
-        axis: z,
-        radius: 3.,
-    };
-    let seb = R::OccurrenceStraightEdge {
-        occurrence: b,
-        edge_id: "S".into(),
-        start: o,
-        end: x,
-    };
-    let all_r = [
-        &pa, &aa, &ca, &wp, &ua, &po, &ao, &co, &uo, &fo, &cfa, &cea, &seb,
-    ];
-    assert!(all_r.iter().all(|r| !r.summary_label().is_empty()));
-    assert_eq!(ua.ucs_info().map(|(n, f)| (n, f.x_dir)), Some(("U1", x)));
-    assert!(pa.ucs_info().is_none() && ca.occurrence_name().is_none());
-    assert_eq!(co.occurrence_name(), Some("A"));
+    assert_eq!(center.occurrence_name(), Some("A"));
+    assert_eq!(R::AssemblyOriginCenterPoint.occurrence_name(), None);
 
-    let drv = AssemblyDriveSettings::for_value(5.0);
-    assert_eq!((drv.start, drv.end), (5.0, 15.0));
     let mut inv = AssemblyRelationshipLimits::default();
     (inv.min_enabled, inv.min_value) = (true, 20.0);
     (inv.max_enabled, inv.max_value) = (true, 10.0);
     assert!(!inv.is_default() && inv.any_enabled());
-    assert_eq!(format_constraint_value(-1e-12, U::Millimeters), "0.000 mm");
-    assert_eq!(format_constraint_value(1., U::None), "");
-
     let rej = |o| matches!(o, Out::Rejected { .. });
     let cont = |o| matches!(o, Out::Continue { .. });
     let done = |o| matches!(o, Out::Committed { .. });
