@@ -22,10 +22,7 @@ fn offsets(layout: &SketchRectangularPatternLayout) -> Vec<([u32; 2], [f64; 2])>
         .occurrences()
         .unwrap()
         .into_iter()
-        .map(|item| match item.operation {
-            SketchCopyOperation::Translate(vector) => (item.index, vector),
-            _ => panic!("rectangular layout must use translations"),
-        })
+        .map(|item| (item.index, layout.offset_for(item.index).unwrap()))
         .collect()
 }
 #[test]
@@ -60,11 +57,9 @@ fn reverse_grid_and_fitted_span_keep_occurrence_identity_and_suppression() {
 #[test]
 fn grid_layout_creates_six_circles_from_one_seed() {
     let mut sketch = super::defining_transforms::hidden_geometry();
-    let operations: Vec<_> = grid()
-        .occurrences()
-        .unwrap()
-        .into_iter()
-        .map(|item| item.operation)
+    let moves = offsets(&grid()).into_iter();
+    let operations: Vec<_> = moves
+        .map(|(_, offset)| SketchCopyOperation::Translate(offset))
         .collect();
     let mut ids = RecipeIdAllocator::restore(Some(200), &[]).unwrap();
     let reports = sketch

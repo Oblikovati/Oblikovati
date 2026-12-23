@@ -12,7 +12,6 @@ use super::{
     tool_session::SketchInteractiveTool,
 };
 use crate::{
-    document_sketch::DocumentSketchId,
     kernel::{SketchKernelService, planar_curve::sketch::placement_geometry},
     presentation::SketchClickStrokes,
     sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe},

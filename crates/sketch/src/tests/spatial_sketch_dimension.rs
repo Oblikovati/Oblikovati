@@ -6,7 +6,6 @@ use crate::tests::model_compat::{
     spatial_sketch::{
         SpatialSketch, SpatialSketchArc, SpatialSketchDimension, SpatialSketchDimensionKind,
         SpatialSketchLine, SpatialSketchPoint, connected_lines_shared_vertex, format_rounded_mm,
-        included_angle_deg, parse_spatial_dimension_angle_deg, parse_spatial_dimension_length_mm,
         rotate_connected_endpoint_to_angle,
     },
 };
@@ -53,20 +52,13 @@ fn format_and_display_labels_match_dimension_rules() {
     assert_eq!(angle.editor_text(), "90 deg");
 }
 
-#[test]
-fn parse_length_and_angle_expressions() {
-    assert!((parse_spatial_dimension_length_mm("10 mm").unwrap() - 10.0).abs() < 1e-9);
-    assert!((parse_spatial_dimension_length_mm("5").unwrap() - 5.0).abs() < 1e-9);
-    assert!((parse_spatial_dimension_length_mm("2 cm").unwrap() - 20.0).abs() < 1e-9);
-    assert!((parse_spatial_dimension_length_mm("24,5 mm").unwrap() - 24.5).abs() < 1e-9);
-    assert!(parse_spatial_dimension_length_mm("0 mm").is_err());
-    assert!(parse_spatial_dimension_length_mm("-5 mm").is_err());
-
-    assert!((parse_spatial_dimension_angle_deg("90 deg").unwrap() - 90.0).abs() < 1e-9);
-    assert!((parse_spatial_dimension_angle_deg("45°").unwrap() - 45.0).abs() < 1e-9);
-    assert!((parse_spatial_dimension_angle_deg("90").unwrap() - 90.0).abs() < 1e-9);
-    assert!(parse_spatial_dimension_angle_deg("0 deg").is_err());
-    assert!(parse_spatial_dimension_angle_deg("180 deg").is_err());
+fn included_angle_deg(vertex: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+    let away = |end: [f64; 3]| [0, 1, 2].map(|axis| end[axis] - vertex[axis]);
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let (a, b) = (away(a), away(b));
+    (dot(a, b) / (dot(a, a) * dot(b, b)).sqrt())
+        .acos()
+        .to_degrees()
 }
 
 #[test]
@@ -74,12 +66,12 @@ fn angle_solver_rotates_second_segment_preserving_length_and_vertex() {
     let v = [-2.0, 4.0, 8.0];
     let p1 = [-5.0, 4.0, 8.0];
     let p2 = [-1.0, 7.0, 9.0];
-    let initial = included_angle_deg(v, p1, p2).unwrap();
+    let initial = included_angle_deg(v, p1, p2);
     assert!(initial > 90.0 && initial < 120.0, "got {initial}");
     let orig_len2 =
         ((p2[0] - v[0]).powi(2) + (p2[1] - v[1]).powi(2) + (p2[2] - v[2]).powi(2)).sqrt();
     let new_p2 = rotate_connected_endpoint_to_angle(v, p1, p2, 90.0).unwrap();
-    let new_angle = included_angle_deg(v, p1, new_p2).unwrap();
+    let new_angle = included_angle_deg(v, p1, new_p2);
     let new_len2 =
         ((new_p2[0] - v[0]).powi(2) + (new_p2[1] - v[1]).powi(2) + (new_p2[2] - v[2]).powi(2))
             .sqrt();

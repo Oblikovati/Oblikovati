@@ -5,8 +5,8 @@ use super::{
     text_outline::{edge_samples, native_string, resolve_sketch_font},
 };
 use crate::sketch::{
-    GeometryTextDirection, GeometryTextPosition, Sketch2D, SketchGeometryTextLayout,
-    SketchReadIndex, sketch_text_width_factor,
+    GeometryTextDirection, GeometryTextPosition, SketchGeometryTextLayout, SketchReadIndex,
+    sketch_text_width_factor,
 };
 use martensite_tkbrep::{topexp::Explorer, topods};
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -80,28 +80,6 @@ pub fn sample_geometry_text(
             options.working_scale,
         ),
     }
-}
-
-/// Find the closest point on a path-bound Geometry Text entity to `cursor`.
-pub fn pick_geometry_text(
-    sketch: &Sketch2D,
-    style: &SketchTextStyle,
-    layout: &SketchGeometryTextLayout,
-    working_scale: f64,
-    cursor: [f64; 2],
-) -> Result<Option<[f64; 2]>, String> {
-    if style.content.trim().is_empty() {
-        return Ok(None);
-    }
-    let em = (style.height / working_scale).max(1e-3);
-    let options = SketchSamplingOptionsV1 {
-        working_scale,
-        deflection: (em / 32.0).max(1e-4),
-        maximum_curve_points: 4096,
-    };
-    let index = sketch.read_index();
-    let paths = sample_geometry_text(&index, style, layout, options)?;
-    Ok(nearest_polyline_point(&paths, cursor))
 }
 
 fn resolve_path(
@@ -470,29 +448,4 @@ fn char_flags(style: &SketchTextStyle, idx: u32) -> (bool, bool, bool, bool) {
         .map_or((false, false, false, false), |r| {
             (r.bold, r.italic, r.underline, r.strike_through)
         })
-}
-
-fn nearest_polyline_point(paths: &[Vec<[f64; 2]>], cursor: [f64; 2]) -> Option<[f64; 2]> {
-    let mut best: Option<(f64, [f64; 2])> = None;
-    for path in paths {
-        for window in path.windows(2) {
-            let [a, b] = [window[0], window[1]];
-            let candidate = closest_on_segment(a, b, cursor);
-            let dist_sq = (candidate[0] - cursor[0]).powi(2) + (candidate[1] - cursor[1]).powi(2);
-            if best.is_none_or(|(d, _)| dist_sq < d) {
-                best = Some((dist_sq, candidate));
-            }
-        }
-    }
-    best.map(|(_, pt)| pt)
-}
-
-fn closest_on_segment(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> [f64; 2] {
-    let ab = [b[0] - a[0], b[1] - a[1]];
-    let len_sq = ab[0] * ab[0] + ab[1] * ab[1];
-    if len_sq <= crate::tolerances::SQUARED_LENGTH_TOL {
-        return a;
-    }
-    let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len_sq).clamp(0.0, 1.0);
-    [a[0] + t * ab[0], a[1] + t * ab[1]]
 }

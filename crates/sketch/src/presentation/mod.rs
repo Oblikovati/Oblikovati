@@ -17,11 +17,5 @@ mod types;
 mod presentation_tests;
 
 pub(crate) use committed::ResolvedFrame;
-pub use display::{hover_still_valid, sample_display_batch, sample_hover_primitives};
+
 pub(crate) use preview::SketchClickStrokes;
-pub use types::{
-    SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
-    SketchRenderDecline, SketchRenderItem, SketchRenderPrimitive, ViewportSketchBlock,
-    ViewportSketchCurvature, ViewportSketchDisplay, ViewportSketchFeedback, ViewportSketchHover,
-    ViewportSketchSelection, WrappedCylinderFrame,
-};

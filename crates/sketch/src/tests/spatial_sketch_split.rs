@@ -4,8 +4,8 @@ use crate::tests::model_compat::{
     document_sketch::DocumentSketchId,
     sketch::SketchEntityId,
     spatial_sketch::{
-        SpatialLineSplitOutcome, SpatialSketch, SpatialSplitPlane, plan_line_split,
-        plan_line_split_with_planes, segment_plane_intersection_3d,
+        SpatialLineSplitOutcome, SpatialSketch, SpatialSplitPlane, plan_line_split_with_planes,
+        segment_plane_intersection_3d,
     },
 };
 
@@ -103,7 +103,8 @@ fn split_line_at_intersecting_sketch_curve_creates_two_segments() {
     );
     let (sketch, _vertical) = add_line(sketch, &mut next, [1.0, -4.0, 3.0], [1.0, 4.0, 3.0], false);
 
-    let outcome = plan_line_split(&sketch, horizontal, [0.5, 0.0, 3.0], 1e-3).unwrap();
+    let outcome =
+        plan_line_split_with_planes(&sketch, horizontal, [0.5, 0.0, 3.0], &[], 1e-3).unwrap();
     match outcome {
         SpatialLineSplitOutcome::SplitAt { point, t } => {
             assert!(approx3(point, [1.0, 0.0, 3.0]));
@@ -209,7 +210,7 @@ fn split_line_without_intersection_returns_none() {
         false,
     );
     assert_eq!(
-        plan_line_split(&sketch, line_id, [2.5, 0.0, 0.0], 1e-3),
+        plan_line_split_with_planes(&sketch, line_id, [2.5, 0.0, 0.0], &[], 1e-3),
         Some(SpatialLineSplitOutcome::NoIntersection)
     );
     let res = sketch

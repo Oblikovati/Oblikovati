@@ -66,25 +66,6 @@ impl From<SketchCurveFailure> for SketchRegionFailure {
 /// tol:native classification and pcurve accuracy, in working lengths.
 const CLASSIFICATION_TOLERANCE: f64 = 1e-9;
 
-/// The smallest bounded region holding `point`, if any; open curves bound nothing.
-/// Example: `sketch_region_at(&sketch, [1., 1.])?.map(|region| region.area)`.
-pub fn sketch_region_at(
-    sketch: &Sketch2D,
-    point: [f64; 2],
-) -> Result<Option<SketchRegionMeasure>, SketchRegionFailure> {
-    sketch_region_near(sketch, point, 0.0)
-}
-/// Like `sketch_region_at`, also matching a closed region whose boundary lies within `boundary_tolerance`.
-pub fn sketch_region_near(
-    sketch: &Sketch2D,
-    point: [f64; 2],
-    boundary_tolerance: f64,
-) -> Result<Option<SketchRegionMeasure>, SketchRegionFailure> {
-    Ok(
-        sketch_region_pick_near_excluding(sketch, point, boundary_tolerance, &[])?
-            .map(|pick| pick.measure),
-    )
-}
 /// Pick the smallest bounded region holding or near `point`, excluding `excluded` curve IDs.
 pub fn sketch_region_pick_near_excluding(
     sketch: &Sketch2D,

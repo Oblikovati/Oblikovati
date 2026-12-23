@@ -111,64 +111,6 @@ pub fn format_rounded_mm(value_mm: f64) -> String {
     }
 }
 
-/// Parse a user-entered length/radius string into millimeters (`"10 mm"`, `"5"`, `"1 cm"`, `"2 in"`).
-pub fn parse_spatial_dimension_length_mm(raw: &str) -> Result<f64, String> {
-    let trimmed = raw.trim().replace(',', ".");
-    if trimmed.is_empty() {
-        return Err("3D dimension: length value cannot be empty".into());
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    let (num_str, factor) = if let Some(s) = lower.strip_suffix("mm") {
-        (s.trim(), 1.0)
-    } else if let Some(s) = lower.strip_suffix("cm") {
-        (s.trim(), 10.0)
-    } else if let Some(s) = lower.strip_suffix("in") {
-        (s.trim(), 25.4)
-    } else if let Some(s) = lower.strip_suffix('m') {
-        (s.trim(), 1000.0)
-    } else {
-        (lower.as_str(), 1.0)
-    };
-    let parsed: f64 = num_str
-        .parse()
-        .map_err(|_| format!("3D dimension: invalid length expression {raw:?}"))?;
-    let mm = parsed * factor;
-    if !mm.is_finite() || mm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-        return Err(format!(
-            "3D dimension: length {raw:?} must be finite and positive"
-        ));
-    }
-    Ok(mm)
-}
-
-/// Parse a user-entered angle string into degrees (`"90 deg"`, `"90"`, `"90°"`, `"1.57 rad"`).
-pub fn parse_spatial_dimension_angle_deg(raw: &str) -> Result<f64, String> {
-    let trimmed = raw.trim().replace(',', ".");
-    if trimmed.is_empty() {
-        return Err("3D dimension: angle value cannot be empty".into());
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    let (num_str, is_rad) = if let Some(s) = lower.strip_suffix("deg") {
-        (s.trim(), false)
-    } else if let Some(s) = lower.strip_suffix('°') {
-        (s.trim(), false)
-    } else if let Some(s) = lower.strip_suffix("rad") {
-        (s.trim(), true)
-    } else {
-        (lower.as_str(), false)
-    };
-    let parsed: f64 = num_str
-        .parse()
-        .map_err(|_| format!("3D dimension: invalid angle expression {raw:?}"))?;
-    let deg = if is_rad { parsed.to_degrees() } else { parsed };
-    if !deg.is_finite() || deg <= 1e-4 || deg >= 180.0 - 1e-4 {
-        return Err(format!(
-            "3D dimension: angle {raw:?} must be strictly between 0 and 180 degrees"
-        ));
-    }
-    Ok(deg)
-}
-
 /// Find the shared vertex between two connected spatial lines.
 /// Returns `Some((shared_vertex, first_other, second_other))`.
 pub fn connected_lines_shared_vertex(
@@ -188,23 +130,6 @@ pub fn connected_lines_shared_vertex(
     } else {
         None
     }
-}
-
-/// Compute the included angle in degrees between rays `vertex -> p1` and `vertex -> p2`.
-pub fn included_angle_deg(vertex: [f64; 3], p1: [f64; 3], p2: [f64; 3]) -> Result<f64, String> {
-    let v1 = [p1[0] - vertex[0], p1[1] - vertex[1], p1[2] - vertex[2]];
-    let v2 = [p2[0] - vertex[0], p2[1] - vertex[1], p2[2] - vertex[2]];
-    let l1 = (v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]).sqrt();
-    let l2 = (v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]).sqrt();
-    if !l1.is_finite()
-        || !l2.is_finite()
-        || l1 < crate::tolerances::DIRECTION_TOL
-        || l2 < crate::tolerances::DIRECTION_TOL
-    {
-        return Err("3D angle dimension: degenerate segment length".into());
-    }
-    let dot = (v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (l1 * l2);
-    Ok(dot.clamp(-1.0, 1.0).acos().to_degrees())
 }
 
 /// Rotate `p2` around `vertex` in the plane of `(p1 - vertex, p2 - vertex)` so that

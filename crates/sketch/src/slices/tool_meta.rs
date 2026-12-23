@@ -19,7 +19,6 @@ pub(crate) struct ToolMeta {
     pub wire_method: &'static str,
     pub wire_desc: &'static str,
     pub supports_dim_input: bool,
-    pub min_picks: usize,
 }
 
 pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
@@ -36,7 +35,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch line entity",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.MidpointLine",
@@ -51,7 +49,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add midpoint-symmetric sketch line",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Rectangle",
@@ -66,7 +63,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_RECTANGLE,
         wire_desc: "Create two-point sketch rectangle",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Rectangle.Center",
@@ -81,7 +77,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_RECTANGLE,
         wire_desc: "Create center-point sketch rectangle",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Rectangle.ThreePoint",
@@ -96,7 +91,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_RECTANGLE,
         wire_desc: "Create three-point oriented rectangle",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Rectangle.ThreePointCenter",
@@ -111,7 +105,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_RECTANGLE,
         wire_desc: "Create three-point center rectangle",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Circle",
@@ -126,7 +119,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch circle entity",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Circle.ThreePoint",
@@ -141,7 +133,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add three-point sketch circle",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Circle.Tangent",
@@ -156,7 +147,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add tangent sketch circle",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Arc",
@@ -171,7 +161,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add three-point sketch arc",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Arc.CenterPoint",
@@ -186,7 +175,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add center-point sketch arc",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Arc.Tangent",
@@ -201,7 +189,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add tangent sketch arc",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Point",
@@ -216,7 +203,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch point entity",
         supports_dim_input: false,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.Ellipse",
@@ -231,7 +217,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch ellipse entity",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Fillet",
@@ -246,7 +231,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create tangent sketch fillet arc",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Chamfer",
@@ -261,7 +245,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create sketch chamfer bevel",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Trim",
@@ -276,7 +259,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Trim sketch curve to nearest intersection",
         supports_dim_input: false,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.Extend",
@@ -291,7 +273,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Extend sketch curve to nearest boundary",
         supports_dim_input: false,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.Split",
@@ -306,7 +287,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Split sketch curve at intersection",
         supports_dim_input: false,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.Offset",
@@ -321,7 +301,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_OFFSET,
         wire_desc: "Offset sketch curve or loop",
         supports_dim_input: true,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.Mirror",
@@ -336,7 +315,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_TRANSFORM,
         wire_desc: "Mirror sketch entities across a line",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Move",
@@ -351,7 +329,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_COMMIT_MOVE,
         wire_desc: "Move selected sketch entities",
         supports_dim_input: true,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Copy",
@@ -366,7 +343,6 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_TRANSFORM,
         wire_desc: "Copy selected sketch entities",
         supports_dim_input: true,
-        min_picks: 0,
     },
 ];
 

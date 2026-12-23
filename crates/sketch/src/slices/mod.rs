@@ -28,7 +28,7 @@ mod tool_sizes;
 mod tool_slice;
 mod wire;
 
-pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
+pub use constraint_slice::SketchConstraintSlice;
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput};
 pub use tool_recipe::SketchToolRecipe;
 pub use tool_slice::SketchToolSlice;
@@ -309,3 +309,7 @@ where
         repl.register_tool_factory(desc.id, build);
     }
 }
+
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use constraint_slice::SketchConstraintRecipe;

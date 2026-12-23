@@ -124,11 +124,7 @@ fn bound_dimension(
         B::Radius(member) => curve(&DIM_CONSTRAINT_RADIUS, member),
         B::Diameter(member) => curve(&DIM_CONSTRAINT_DIAMETER, member),
         B::EllipseRadius(member) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, member),
-        B::SteeringAngle
-        | B::SteeringLength
-        | B::ArcSweep(_)
-        | B::LineAngle(_)
-        | B::PointAngle(_) => return None,
+        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) | B::LineAngle(_) => return None,
     })
 }
 

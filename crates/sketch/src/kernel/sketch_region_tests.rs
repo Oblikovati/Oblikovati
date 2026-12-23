@@ -15,6 +15,10 @@ fn chain(sketch: &mut Sketch2D, first_id: u64, corners: &[[f64; 2]]) {
             .unwrap();
     }
 }
+fn region_at(sketch: &Sketch2D, at: [f64; 2]) -> Option<SketchRegionMeasure> {
+    let pick = sketch_region_pick_near_excluding(sketch, at, 0.05, &[]).unwrap();
+    pick.map(|pick| pick.measure)
+}
 fn close(actual: f64, expected: f64) {
     assert!(
         (actual - expected).abs() < 1e-9,
@@ -25,7 +29,7 @@ fn close(actual: f64, expected: f64) {
 fn a_closed_triangle_reports_its_area_perimeter_and_centroid() {
     let mut sketch = Sketch2D::default();
     chain(&mut sketch, 1, &[[0., 0.], [3., 0.], [0., 4.]]);
-    let region = sketch_region_at(&sketch, [1., 1.]).unwrap().unwrap();
+    let region = region_at(&sketch, [1., 1.]).unwrap();
     close(region.area, 6.);
     close(region.perimeter, 12.);
     close(region.centroid[0], 1.);
@@ -44,20 +48,17 @@ fn an_open_chain_bounds_nothing_and_an_outside_point_finds_nothing() {
     sketch
         .add_line(SketchEntityId(11), [points[1], points[2]])
         .unwrap();
-    assert_eq!(sketch_region_at(&sketch, [1., 1.]).unwrap(), None);
+    assert_eq!(region_at(&sketch, [1., 1.]), None);
     chain(&mut sketch, 100, &[[20., 20.], [21., 20.], [21., 21.]]);
-    assert_eq!(sketch_region_at(&sketch, [0., 50.]).unwrap(), None);
+    assert_eq!(region_at(&sketch, [0., 50.]), None);
 }
 #[test]
 fn a_nested_loop_is_its_own_region_and_the_ring_excludes_it() {
     let mut sketch = Sketch2D::default();
     chain(&mut sketch, 1, &[[0., 0.], [6., 0.], [6., 6.], [0., 6.]]);
     chain(&mut sketch, 20, &[[2., 2.], [4., 2.], [4., 4.], [2., 4.]]);
-    close(
-        sketch_region_at(&sketch, [3., 3.]).unwrap().unwrap().area,
-        4.,
-    );
-    let ring = sketch_region_at(&sketch, [1., 1.]).unwrap().unwrap();
+    close(region_at(&sketch, [3., 3.]).unwrap().area, 4.);
+    let ring = region_at(&sketch, [1., 1.]).unwrap();
     close(ring.area, 32.);
     close(ring.perimeter, 32.);
 }

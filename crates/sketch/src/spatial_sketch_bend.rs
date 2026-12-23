@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure 3D geometry helpers for 3D Sketch Bend corner fillets and axis inference.
-use super::SpatialAxis;
 
 /// Computed tangent fillet arc and radius callout anchor for a 3D line corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -81,23 +80,6 @@ pub fn compute_corner_bend(
         sweep_radians,
         text_position,
     })
-}
-
-/// Infer whether a 3D line segment is aligned with a principal coordinate axis.
-pub fn infer_line_axis(a: [f64; 3], b: [f64; 3]) -> Option<SpatialAxis> {
-    let dx = (b[0] - a[0]).abs();
-    let dy = (b[1] - a[1]).abs();
-    let dz = (b[2] - a[2]).abs();
-    let tol = 1e-4;
-    if dx > tol && dy <= tol && dz <= tol {
-        Some(SpatialAxis::X)
-    } else if dy > tol && dx <= tol && dz <= tol {
-        Some(SpatialAxis::Y)
-    } else if dz > tol && dx <= tol && dy <= tol {
-        Some(SpatialAxis::Z)
-    } else {
-        None
-    }
 }
 
 use crate::vec3::add;

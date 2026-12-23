@@ -5,7 +5,7 @@ mod arc;
 pub use arc::SpatialSketchArc;
 #[path = "spatial_sketch_bend.rs"]
 mod bend;
-pub use bend::{ComputedBend, compute_corner_bend, infer_line_axis};
+pub use bend::{ComputedBend, compute_corner_bend};
 #[path = "spatial_sketch_constraints.rs"]
 mod constraints;
 pub use constraints::{
@@ -18,8 +18,7 @@ pub use constraints::{
 mod dimension;
 pub use dimension::{
     SpatialSketchDimension, SpatialSketchDimensionKind, connected_lines_shared_vertex,
-    format_rounded_mm, included_angle_deg, parse_spatial_dimension_angle_deg,
-    parse_spatial_dimension_length_mm, rotate_connected_endpoint_to_angle,
+    rotate_connected_endpoint_to_angle,
 };
 #[path = "spatial_sketch_accessors.rs"]
 mod accessors;
@@ -30,9 +29,7 @@ mod equal;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
 #[path = "spatial_sketch_curve_on_face.rs"]
 mod curve_on_face;
-pub use curve_on_face::{
-    SpatialSketchCurveOnFace, has_adjoining_duplicate_points, sample_curve_on_face,
-};
+pub use curve_on_face::SpatialSketchCurveOnFace;
 #[path = "spatial_sketch_include.rs"]
 mod include;
 pub use include::SpatialSketchIncludedCurve;
@@ -43,7 +40,7 @@ pub use intersection::{SpatialSketchIntersectionCurve, intersect_planar_face_wit
 mod project_to_surface;
 pub use project_to_surface::{
     SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
-    SpatialSketchProjectedCurve, project_point_onto_plane_along_vector, project_segment_onto_plane,
+    SpatialSketchProjectedCurve, project_point_onto_plane_along_vector,
 };
 #[path = "spatial_sketch_projected_2d.rs"]
 mod projected_2d;
@@ -61,15 +58,14 @@ pub use silhouette::{
 #[path = "spatial_sketch_equation_curve.rs"]
 mod equation_curve;
 pub use equation_curve::{
-    SpatialEquationCoordinateSystem, SpatialSketchEquationCurve, eval_parametric_expr,
-    sample_equation_curve,
+    SpatialEquationCoordinateSystem, SpatialSketchEquationCurve, sample_equation_curve,
 };
 #[path = "spatial_sketch_on_face.rs"]
 mod on_face;
 pub use on_face::{SpatialSketchOnFaceConstraint, project_point_onto_plane};
 #[path = "spatial_sketch_smooth.rs"]
 mod smooth;
-pub use smooth::{SpatialSketchSmoothConstraint, align_spline_cv_smooth_g2};
+pub use smooth::SpatialSketchSmoothConstraint;
 #[path = "spatial_sketch_parallel.rs"]
 mod parallel;
 pub use parallel::{
@@ -82,34 +78,28 @@ pub use perpendicular::{
 };
 #[path = "spatial_sketch_tangent.rs"]
 mod tangent;
-pub use tangent::{
-    SpatialSketchTangentConstraint, align_line_tangent_to_spline_endpoint,
-    align_spline_cv_tangent_to_line, spline_endpoint_tangent,
-};
+pub use tangent::{SpatialSketchTangentConstraint, align_spline_cv_tangent_to_line};
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
-pub use helix::{HelixFrame, SpatialSketchHelix};
+pub use helix::SpatialSketchHelix;
 #[path = "spatial_sketch_spline.rs"]
 mod spline;
 pub use spline::*;
 #[path = "spatial_sketch_extend.rs"]
 mod extend;
-pub use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
+
 #[path = "spatial_sketch_mirror.rs"]
 mod mirror;
-pub use mirror::{SpatialMirrorPlane, mirror_point_across_plane};
+
 #[path = "spatial_sketch_split.rs"]
 mod split;
-pub use split::{
-    SpatialLineSplitOutcome, SpatialSplitPlane, plan_line_split, plan_line_split_with_planes,
-    segment_plane_intersection_3d,
-};
+
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
-pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersection_3d};
+
 #[path = "spatial_sketch_transform.rs"]
 mod transform;
-pub use transform::{SpatialTransformFrame, SpatialTransformSpec, transform_point_3d};
+
 #[path = "spatial_sketch_solve.rs"]
 pub(crate) mod solve;
 pub(crate) use solve::solve_spatial_recipe;
@@ -442,31 +432,19 @@ fn validate_sketch_id(id: DocumentSketchId) -> Result<(), String> {
     Ok(())
 }
 
-/// Geometry creation mode when importing tabular point data into a 3D sketch.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[allow(clippy::enum_variant_names)]
-pub enum SpatialPointImportMode {
-    #[default]
-    CreatePoints,
-    CreateLines,
-    CreateSpline,
-}
-
-impl SpatialPointImportMode {
-    /// Ordered radio choices displayed in File Open Options -> Import Options.
-    pub const ALL: [Self; 3] = [Self::CreatePoints, Self::CreateLines, Self::CreateSpline];
-
-    /// User-facing radio label for this import mode.
-    ///
-    /// # Example
-    /// ```ignore
-    /// let label = oblikovati_sketch::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
-    /// ```
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::CreatePoints => "Create points",
-            Self::CreateLines => "Create lines",
-            Self::CreateSpline => "Create spline",
-        }
-    }
-}
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use dimension::format_rounded_mm;
+#[cfg(test)]
+pub(crate) use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
+#[cfg(test)]
+pub(crate) use mirror::{SpatialMirrorPlane, mirror_point_across_plane};
+#[cfg(test)]
+pub(crate) use split::{
+    SpatialLineSplitOutcome, SpatialSplitPlane, plan_line_split_with_planes,
+    segment_plane_intersection_3d,
+};
+#[cfg(test)]
+pub(crate) use tangent::align_line_tangent_to_spline_endpoint;
+#[cfg(test)]
+pub(crate) use trim::{SpatialLineTrimOutcome, plan_line_trim};

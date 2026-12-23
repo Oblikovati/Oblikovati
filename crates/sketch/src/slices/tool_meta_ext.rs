@@ -18,7 +18,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_TRANSFORM,
         wire_desc: "Rotate selected sketch entities",
         supports_dim_input: true,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Scale",
@@ -33,7 +32,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_TRANSFORM,
         wire_desc: "Scale selected sketch entities",
         supports_dim_input: true,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Stretch",
@@ -48,7 +46,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_TRANSFORM,
         wire_desc: "Stretch selected sketch entities",
         supports_dim_input: true,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Polygon",
@@ -63,7 +60,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create regular sketch polygon",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Slot",
@@ -78,7 +74,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create straight center-to-center slot",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Slot.Overall",
@@ -93,7 +88,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create overall-length straight slot",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Slot.CenterPoint",
@@ -108,7 +102,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create center-point straight slot",
         supports_dim_input: true,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Slot.Arc",
@@ -123,7 +116,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create curved three-point arc slot",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Slot.CenterPointArc",
@@ -138,7 +130,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create center-point arc slot",
         supports_dim_input: true,
-        min_picks: 3,
     },
     ToolMeta {
         command_id: "Sketch.Spline",
@@ -153,7 +144,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create sketch interpolation spline",
         supports_dim_input: false,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.Spline.ControlVertex",
@@ -168,7 +158,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create control-vertex sketch spline",
         supports_dim_input: false,
-        min_picks: 2,
     },
     ToolMeta {
         command_id: "Sketch.BridgeCurve",
@@ -183,7 +172,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create G2 bridge spline between two curves",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Text",
@@ -198,7 +186,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_TEXT,
         wire_desc: "Create rich sketch text box",
         supports_dim_input: false,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.ProjectGeometry",
@@ -213,7 +200,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_PROJECT,
         wire_desc: "Project geometry into active sketch",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.AutoDimension",
@@ -228,7 +214,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_AUTO_DIMENSION,
         wire_desc: "Automatically dimension and constrain active sketch",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Centerline",
@@ -243,7 +228,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_SET_FORMAT_MODES,
         wire_desc: "Toggle or draw sketch centerline geometry",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.Construction",
@@ -258,7 +242,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_SET_FORMAT_MODES,
         wire_desc: "Toggle construction mode on selected sketch geometry",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.CreateBlock",
@@ -273,7 +256,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
         wire_desc: "Create sketch block definition",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.PlaceBlock",
@@ -288,7 +270,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_BLOCK_INSTANCE,
         wire_desc: "Place sketch block instance",
         supports_dim_input: false,
-        min_picks: 1,
     },
     ToolMeta {
         command_id: "Sketch.ExplodeBlock",
@@ -303,7 +284,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
         wire_desc: "Explode sketch block instance",
         supports_dim_input: false,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.RectangularPattern",
@@ -318,7 +298,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_PATTERN,
         wire_desc: "Create rectangular sketch pattern",
         supports_dim_input: true,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.CircularPattern",
@@ -333,7 +312,6 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_PATTERN,
         wire_desc: "Create circular sketch pattern",
         supports_dim_input: true,
-        min_picks: 0,
     },
     ToolMeta {
         command_id: "Sketch.EquationCurve",
@@ -348,6 +326,5 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Create 2D parametric or explicit equation curve",
         supports_dim_input: true,
-        min_picks: 0,
     },
 ];

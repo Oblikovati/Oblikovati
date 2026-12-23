@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Automatic dimensional and geometric constraint planning for 2D sketches.
 use super::{
-    DistanceMeasure, MeasuredDimensionOperands, PlanarConstraint, Sketch2D, SketchConstraintId,
+    DistanceMeasure, MeasuredDimensionOperands, PlanarConstraint, Sketch2D,
     SketchDimensionalConstraintCreation, SketchEntityId, SketchError,
     SketchGeometricConstraintCreation,
 };
@@ -33,13 +33,7 @@ pub struct AutoDimensionPlan {
     pub dimensions: Vec<AutoDimensionEntry>,
 }
 
-impl AutoDimensionPlan {
-    /// True when neither geometric nor dimensional additions are planned.
-    /// Example: `assert!(AutoDimensionPlan::default().is_empty());`.
-    pub fn is_empty(&self) -> bool {
-        self.constraints.is_empty() && self.dimensions.is_empty()
-    }
-}
+impl AutoDimensionPlan {}
 
 /// Plan automatic geometric constraints and dimensions for the target curves in a sketch.
 /// Example: `let plan = plan_auto_dimension(&sketch, &options, &units)?;`.
@@ -60,21 +54,6 @@ pub fn plan_auto_dimension(
         collect_dimensions(geometry, &targets, units, &mut plan.dimensions)?;
     }
     Ok(plan)
-}
-
-/// Return dimensional constraints attached to the selected curves, or all sketch dimensions if none are selected.
-/// Example: `let ids = removable_auto_dimensions(&sketch, &[]);`.
-pub fn removable_auto_dimensions(
-    geometry: &Sketch2D,
-    curves: &[SketchEntityId],
-) -> Vec<SketchConstraintId> {
-    geometry
-        .dimensional_constraints()
-        .filter(|(constraint, _)| {
-            curves.is_empty() || constraint_touches_curves(geometry, &constraint.relation, curves)
-        })
-        .map(|(constraint, _)| constraint.id)
-        .collect()
 }
 
 fn target_curves(geometry: &Sketch2D, selected: &[SketchEntityId]) -> Vec<SketchEntityId> {
@@ -250,30 +229,6 @@ fn has_line_distance_dimension(geometry: &Sketch2D, endpoints: [SketchEntityId; 
 
 fn same_point_pair(a: [SketchEntityId; 2], b: [SketchEntityId; 2]) -> bool {
     (a[0] == b[0] && a[1] == b[1]) || (a[0] == b[1] && a[1] == b[0])
-}
-
-fn constraint_touches_curves(
-    geometry: &Sketch2D,
-    relation: &PlanarConstraint,
-    curves: &[SketchEntityId],
-) -> bool {
-    match relation {
-        PlanarConstraint::Diameter { curve, .. } | PlanarConstraint::Radius { curve, .. } => {
-            curves.contains(curve)
-        }
-        PlanarConstraint::Distance { points, .. } => geometry
-            .lines()
-            .iter()
-            .any(|line| curves.contains(&line.id) && same_point_pair(line.endpoints, *points)),
-        PlanarConstraint::ArcLength { arc, .. } | PlanarConstraint::ArcSweep { arc, .. } => {
-            curves.contains(arc)
-        }
-        PlanarConstraint::LineAngle { line, .. } => curves.contains(line),
-        PlanarConstraint::Angle { lines, .. } => lines.iter().any(|id| curves.contains(id)),
-        PlanarConstraint::EllipseRadius { ellipse, .. }
-        | PlanarConstraint::EllipseMinorRadius { ellipse, .. } => curves.contains(ellipse),
-        _ => false,
-    }
 }
 
 #[cfg(test)]

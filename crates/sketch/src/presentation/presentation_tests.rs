@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::blocks::transform_point;
 use super::curvature::comb_paths;
+use super::display::sample_display_batch;
 use super::entity_style::{
     entity_color_for, entity_line_style_with_override, entity_line_width_with_override,
 };
-use super::*;
+
+use super::types::{
+    SketchLineStyle, SketchOverlayPalette, ViewportSketchDisplay, ViewportSketchSelection,
+};
 use crate::document_sketch::{DocumentSketchId, SketchBlockInstance};
 use crate::kernel::planar_curve::{
     PlanarCurvatureStation,

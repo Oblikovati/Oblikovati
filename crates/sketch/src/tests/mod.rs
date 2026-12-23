@@ -108,6 +108,7 @@ mod go_spline_recipe;
 mod part_helpers_and_validation;
 mod pattern_and_codec_contract;
 mod placement_preview;
+mod placement_sampling;
 mod planar_curve_boundary;
 #[path = "planar_intersections.rs"]
 mod planar_intersections;
@@ -120,7 +121,6 @@ mod sketch3d_silhouette_contract;
 mod sketch_centerlines;
 mod sketch_conditional_affine;
 mod sketch_construction_policy;
-mod sketch_curve_incidences;
 mod sketch_deletion_selection;
 mod sketch_display;
 mod sketch_ellipse;

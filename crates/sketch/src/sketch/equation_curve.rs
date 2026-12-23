@@ -104,8 +104,6 @@ impl SketchEquationCurve2D {
 pub struct SketchEquationCurveEvaluation {
     pub status_a: EquationExprStatus,
     pub status_b: Option<EquationExprStatus>,
-    pub min_error: bool,
-    pub max_error: bool,
     pub constant_warning: Option<String>,
     pub samples: Vec<[f64; 2]>,
     pub closed: bool,
@@ -140,25 +138,16 @@ pub fn evaluate_sketch_equation_curve(
     });
     let min_val = eval_bound_expr(&input.min_expr, bound_unit, parameters);
     let max_val = eval_bound_expr(&input.max_expr, bound_unit, parameters);
-    let (mut min_error, mut max_error) = (min_val.is_err(), max_val.is_err());
-    if let (Ok(lo), Ok(hi)) = (&min_val, &max_val) {
-        if (hi - lo).abs() <= crate::tolerances::PARAMETRIC_TOL {
-            min_error = true;
-        } else if *lo > *hi {
-            max_error = true;
-        }
-    }
     let exprs_ok =
         status_a.is_valid() && status_b.as_ref().is_none_or(EquationExprStatus::is_valid);
-    let bounds_ok = !min_error && !max_error;
+    let bounds_ok = min_val.as_ref().ok().zip(max_val.as_ref().ok());
+    let bounds_ok = bounds_ok.is_some_and(|(lo, hi)| hi - lo > crate::tolerances::PARAMETRIC_TOL);
     let is_zero_placeholder = is_initial_zero_placeholder(input);
     let constant_warning = detect_constant_warning(input, &status_a, status_b.as_ref());
     if !exprs_ok || !bounds_ok || is_zero_placeholder || constant_warning.is_some() {
         return SketchEquationCurveEvaluation {
             status_a,
             status_b,
-            min_error,
-            max_error,
             constant_warning,
             samples: Vec::new(),
             closed: false,
@@ -169,8 +158,6 @@ pub fn evaluate_sketch_equation_curve(
         return SketchEquationCurveEvaluation {
             status_a,
             status_b,
-            min_error: true,
-            max_error: true,
             constant_warning: None,
             samples: Vec::new(),
             closed: false,
@@ -181,8 +168,6 @@ pub fn evaluate_sketch_equation_curve(
         return SketchEquationCurveEvaluation {
             status_a,
             status_b,
-            min_error,
-            max_error,
             constant_warning: None,
             samples: Vec::new(),
             closed: false,
@@ -194,8 +179,6 @@ pub fn evaluate_sketch_equation_curve(
         return SketchEquationCurveEvaluation {
             status_a,
             status_b,
-            min_error,
-            max_error,
             constant_warning: Some("Expression evaluates to a single point.".to_owned()),
             samples: Vec::new(),
             closed: false,
@@ -209,8 +192,6 @@ pub fn evaluate_sketch_equation_curve(
     SketchEquationCurveEvaluation {
         status_a,
         status_b,
-        min_error,
-        max_error,
         constant_warning: None,
         samples,
         closed,

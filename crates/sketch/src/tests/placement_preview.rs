@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::tests::martensite_compat::planar_curve::sketch::{
     PlacementPreviewMember, SketchDisplayPrimitive, SketchSamplingOptionsV1,
-    sample_placement_preview,
 };
 use crate::tests::model_compat::sketch::{
     SketchPathMember, SketchPlacementGeometry, SketchPlacementRecipe,
 };
+use crate::tests::placement_sampling::sample_placement_preview;
 fn options(deflection: f64) -> SketchSamplingOptionsV1 {
     SketchSamplingOptionsV1 {
         working_scale: 1.,
@@ -15,7 +15,11 @@ fn options(deflection: f64) -> SketchSamplingOptionsV1 {
 }
 #[test]
 fn preview_preserves_order_roles_endpoints_and_curve_error() {
-    let straight = SketchPlacementRecipe::straight_slot([[3., 4.], [-7., 8.]], 2.).unwrap();
+    // One unit from the first center, square to the axis (-10, 4): the slot is two units wide.
+    let axis = 116f64.sqrt();
+    let on_slot = [3. + 4. / axis, 4. + 10. / axis];
+    let straight =
+        SketchPlacementRecipe::center_to_center_slot([[3., 4.], [-7., 8.]], on_slot).unwrap();
     for recipe in [straight, arc(true), arc(false)] {
         verify_recipe(&recipe);
     }
@@ -175,7 +179,7 @@ fn preview_refuses_failed_solve_and_circular_postconditions() {
 
 #[test]
 fn preview_respects_the_owner_iteration_limit_and_can_recover_with_its_normal_policy() {
-    use crate::tests::martensite_compat::planar_curve::sketch::sample_placement_preview_with_policy;
+    use crate::tests::placement_sampling::sample_placement_preview_with_policy;
     use oblikovati_solve::nonlinear::SolveOptions;
     let recipe = SketchPlacementRecipe::arc([0., 0.], [[5., 0.], [0., 2.]], true).unwrap();
     let limited = SolveOptions {
@@ -384,7 +388,8 @@ fn resolved_preview_samples_only_requested_members_in_the_supplied_order() {
 #[test]
 fn preview_retains_independent_axis_roles_and_effective_construction() {
     let mut recipe = SketchPlacementRecipe::line_chain(&[[0., 0.], [4., 3.]], false).unwrap();
-    recipe.apply_creation_formats(false, true).unwrap();
+    recipe.members[0].centerline = true;
+    recipe.members[0].construction = true;
     let sampled = sample_placement_preview(&recipe, options(0.01)).unwrap();
     assert_eq!(sampled.len(), 1);
     assert!(sampled[0].centerline && sampled[0].construction);

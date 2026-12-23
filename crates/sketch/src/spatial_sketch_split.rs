@@ -50,18 +50,6 @@ pub fn segment_plane_intersection_3d(
     Some((t, lerp3(a0, a1, t)))
 }
 
-/// Compute where `line_id` splits near `pick_point` against other curves in `sketch`.
-///
-/// Example: `plan_line_split(&sketch, line_id, [0.5, 0.0, 3.0], 1e-3)`.
-pub fn plan_line_split(
-    sketch: &SpatialSketch,
-    line_id: SketchEntityId,
-    pick_point: [f64; 3],
-    tol: f64,
-) -> Option<SpatialLineSplitOutcome> {
-    plan_line_split_with_planes(sketch, line_id, pick_point, &[], tol)
-}
-
 /// Compute where `line_id` splits near `pick_point` against sketch curves and planar boundaries.
 ///
 /// Example: `plan_line_split_with_planes(&sketch, line_id, [0.5, 0.0, 0.0], &planes, 1e-3)`.
