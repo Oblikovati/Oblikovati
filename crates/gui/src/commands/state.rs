@@ -38,10 +38,8 @@ pub struct GuiCommandState {
     pub sketch_inference_scope: Option<oblikovati_api::wire::SketchInferenceScopeView>,
     /// Transient type cue for a checked canvas pick.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
-    /// Transient type cue for a checked model face pick.
-    pub model_pick_cue: Option<crate::GuiModelPickCue>,
-    /// The picked point remains the toolbar anchor until the selected face changes.
-    pub face_toolbar_anchor: Option<crate::GuiModelPickCue>,
+    /// The pixel of the click that selected a face; the face label and the toolbar are beside it.
+    pub face_toolbar_anchor: Option<[i32; 2]>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
@@ -54,8 +52,6 @@ pub struct GuiCommandState {
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
-    /// Exact stable key of the selected body in the active document.
-    pub selected_body_key: Option<String>,
     /// Exact keys of all selected bodies, in selection order.
     pub selected_body_keys: Vec<String>,
     /// Number of selected faces of the active document.
@@ -139,10 +135,8 @@ pub struct GuiCommandState {
     pub object_visibility: Option<oblikovati_api::wire::ObjectVisibilityView>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
     pub origin_visibility: oblikovati_command_core::OriginVisibility,
-    /// The chosen browser row's outline in the view, in pixels: a solid's edges or a sketch.
-    pub feature_edges: Vec<[[i32; 2]; 2]>,
-    /// Projected display segments grouped by the selected exact edge.
-    pub selected_edge_outlines: Vec<Vec<[[i32; 2]; 2]>>,
+    /// Top left pixel of the box around the selected items; the toolbar is above it.
+    pub selection_corner: Option<[i32; 2]>,
     pub origin_axes: Vec<crate::GuiOriginAxis>,
     pub origin_center: Option<[i32; 2]>,
     /// What the owner read from the file an Open dialog has selected.
@@ -169,7 +163,6 @@ pub struct GuiCommandState {
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     pub active_spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
-    pub command_bar: crate::GuiCommandBarState,
 }
 #[path = "state_methods.rs"]
 mod methods;

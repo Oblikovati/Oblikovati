@@ -206,5 +206,4 @@ pub enum GuiShellAction {
     Undo,
     Redo,
     Home,
-    CommandBar(crate::GuiCommandBarAction),
 }

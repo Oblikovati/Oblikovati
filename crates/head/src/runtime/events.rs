@@ -114,57 +114,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn handle_update_gui_event(&mut self, event: &DeclarativeGuiEvent) -> bool {
-        match event {
-            DeclarativeGuiEvent::OpenSoftwareUpdate => {
-                let dirty = self.has_unsaved_documents();
-                self.shell.set_update_snapshot(self.updater.snapshot(dirty));
-                self.shell.software_update_mut().set_open(true);
-            }
-            DeclarativeGuiEvent::CheckForUpdates => self.perform_update_check(),
-            DeclarativeGuiEvent::DownloadUpdate => self.perform_update_download(),
-            DeclarativeGuiEvent::UpgradeViaPackageManager => {
-                self.perform_package_manager_upgrade();
-            }
-            DeclarativeGuiEvent::ApplyUpdateAndRestart => {
-                self.perform_apply_update_and_restart();
-            }
-            _ => return false,
-        }
-        true
-    }
-
-    pub(super) fn perform_update_check(&mut self) {
-        let dirty = self.has_unsaved_documents();
-        let (snap, msg) = self.updater.check_for_updates(dirty);
-        self.shell.set_update_snapshot(snap);
-        self.status_message = msg;
-    }
-
-    fn perform_update_download(&mut self) {
-        let dirty = self.has_unsaved_documents();
-        let (snap, msg) = self.updater.download_update(dirty);
-        self.shell.set_update_snapshot(snap);
-        self.status_message = msg;
-    }
-
-    fn perform_package_manager_upgrade(&mut self) {
-        let dirty = self.has_unsaved_documents();
-        let (snap, msg) = self.updater.upgrade_via_package_manager(dirty);
-        self.shell.set_update_snapshot(snap);
-        self.status_message = msg;
-    }
-
-    fn perform_apply_update_and_restart(&mut self) {
-        let dirty = self.has_unsaved_documents();
-        let (snap, msg, should_exit) = self.updater.apply_staged(dirty);
-        self.shell.set_update_snapshot(snap);
-        self.status_message = msg;
-        if !dirty && should_exit {
-            self.frame.exit_requested = true;
-        }
-    }
-
     fn open_feature_or_status(&mut self, feature_id: oblikovati_foundation::FeatureId) {
         if let Err(err) = self.open_feature_edit(feature_id) {
             self.status_message = err;
@@ -270,8 +219,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
-            || self.clear_sketch_selection()
-            || self.clear_model_selection()
+            || self.clear_selection_without_tool()
         {
             return;
         }
@@ -282,6 +230,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             res.prompt
         };
+    }
+
+    /// The items that were selected before a tool started must not keep Cancel from the tool.
+    fn clear_selection_without_tool(&mut self) -> bool {
+        self.workspace.repl().active_tool().is_none()
+            && (self.clear_sketch_selection() || self.clear_model_selection())
     }
 
     fn dismiss_active_domain_panel(&mut self) -> bool {

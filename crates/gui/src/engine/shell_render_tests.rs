@@ -178,11 +178,10 @@ fn ribbon_customization_and_application_options_render_headlessly() {
 
     engine.ribbon.customization.open(RibbonTab::Model);
     engine.preferences.request();
-    engine.command_bar.open();
+    engine.command_window_mut().set_open(true);
     engine.history_browser.open();
     engine.selection_filter.open();
     engine.parameter_editor.set_open(true);
-    engine.workspace.tool_visibility.command_bar = true;
     engine.workspace.tool_visibility.history = true;
     engine.workspace.tool_visibility.selection_filter = true;
     engine.workspace.tool_visibility.parameters = true;

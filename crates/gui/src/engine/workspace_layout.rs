@@ -34,7 +34,7 @@ impl GuiFrameEngine {
             parameters: self.parameter_editor.is_open(),
             selection_filter: self.selection_filter.is_open(),
             history: self.history_browser.is_open(),
-            command_bar: self.command_bar.is_open(),
+            command_window: self.declarative.command_window.is_open(),
         };
     }
 
@@ -82,7 +82,7 @@ impl GuiFrameEngine {
             self.history_browser.open();
         }
         if settings.command_bar {
-            self.command_bar.open();
+            self.declarative.command_window.set_open(true);
         }
         if let Some(browser) = &settings.browser_panels {
             self.workspace.panels.restore(browser);
@@ -100,7 +100,7 @@ impl GuiFrameEngine {
         settings.parameters = self.parameter_editor.is_open();
         settings.selection_filter = self.selection_filter.is_open();
         settings.history_browser = self.history_browser.is_open();
-        settings.command_bar = self.command_bar.is_open();
+        settings.command_bar = self.declarative.command_window.is_open();
         settings.browser_panels = Some(self.workspace.panels.settings());
         settings.outer_dock_anchor =
             Some(self.workspace.outer_dock_anchor).filter(|anchor| *anchor != 0);

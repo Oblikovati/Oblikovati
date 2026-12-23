@@ -21,7 +21,6 @@ impl GuiFrameEngine {
         let ui = self.context.frame();
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace.sync_origin_document(doc);
-        crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
         self.workspace.draw_selected_origin(ui, request);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
@@ -53,9 +52,8 @@ impl GuiFrameEngine {
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);
-        self.command_bar.set_open(visibility.command_bar);
-        self.command_bar
-            .consume_pending_action(&request.commands, &mut selected);
+        let command_window = &mut self.declarative.command_window;
+        command_window.set_open(visibility.command_window);
         let focus = self.accessible_focus.take();
         if let Some(crate::GuiAccessibleFocus::ClosePrompt(choice)) = focus {
             self.document_files.focus_close_prompt(choice);
@@ -122,7 +120,6 @@ impl GuiFrameEngine {
                 &mut self.metadata,
                 &mut self.history_browser,
                 &mut self.selection_filter,
-                &mut self.command_bar,
             ),
             &mut selected,
         );

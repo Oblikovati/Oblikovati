@@ -21,7 +21,6 @@ struct DialogFixture {
     request: GuiFrameRequest,
     icons: crate::icons::GuiRibbonIcons,
     marking_menu_enabled: bool,
-    opens_scope: bool,
     opens: Option<OperationWindow>,
     point: [&'static str; 2],
 }
@@ -45,7 +44,6 @@ impl DialogFixture {
             },
             icons: crate::icons::GuiRibbonIcons::new().unwrap(),
             marking_menu_enabled: true,
-            opens_scope: false,
             opens: None,
             point: [""; 2],
         }

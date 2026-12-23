@@ -49,8 +49,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|(id, shown)| (*id, shown.sheet.clone()))
             .collect();
         self.apply_model_selection(&mut commands);
+        self.apply_selection_place(&mut commands);
         self.apply_sketch_state(&mut commands);
         self.apply_sketch_grid(&mut commands);
+        self.apply_origin_items(&mut commands);
         self.apply_sketch_annotations(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);

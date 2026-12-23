@@ -6,6 +6,7 @@
 
 mod annotation;
 mod codec;
+mod constraint_status;
 mod document_sketch;
 mod kernel;
 mod presentation;

@@ -29,6 +29,7 @@ struct OverlayKey {
     document: Option<(DocumentId, u64)>,
     selected: Vec<String>,
     theme: Option<u64>,
+    selected_color: Option<[f32; 4]>,
     in_sketch: bool,
     visible: ObjectVisibilityView,
     /// The height of the view, when the overlay has crosses. Their size on the screen is constant.
@@ -79,6 +80,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: document.map(|document| (document.id(), document.generation())),
             selected: self.outlined_items(),
             theme: self.frame.theme_revision,
+            selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
             visible: self.workspace.object_visibility().clone(),
             view_height: crosses.then(|| self.current_camera.scale.to_bits()),
@@ -125,12 +127,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         }
         for item in selected {
-            match self.workspace.item_outline(item) {
+            match self.outline_of(item) {
                 Ok(lines) => overlay.add_outline(&lines, &palette, cross),
                 Err(cause) => self.status_message = format!("The selection is not shown: {cause}"),
             }
         }
         Ok(overlay)
+    }
+
+    /// The color scheme has one color for a face and one for the other items. There is none when
+    /// the window cannot draw the background of the scheme.
+    fn selected_color(&self) -> Option<[f32; 4]> {
+        let mut items = self.selected_model_items().iter();
+        let has_face = items.any(|item| item.starts_with("face:"));
+        let scheme = self.color_scheme().ok()?;
+        Some(scheme.geometry_selection(has_face))
     }
 
     fn overlay_palette(&self) -> Option<Palette> {
@@ -139,7 +150,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(Palette {
             fill: color(&TOKEN_PLANE_FILL)?,
             border: color(&TOKEN_PLANE_FAINT)?,
-            selected: color(&TOKEN_PLANE_SELECTED)?,
+            selected: match self.selected_color() {
+                Some([r, g, b, a]) => Rgba { r, g, b, a },
+                None => color(&TOKEN_PLANE_SELECTED)?,
+            },
         })
     }
 }

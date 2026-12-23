@@ -30,7 +30,6 @@ fn register_model_windows(engine: &mut GuiFrameEngine) -> Result<(), String> {
     engine.metadata.register_dockable(registry)?;
     engine.history_browser.register_dockable(registry)?;
     engine.selection_filter.register_dockable(registry)?;
-    engine.command_bar.register_dockable(registry)?;
     engine.declarative.register_dockables(registry)
 }
 
@@ -59,7 +58,7 @@ pub(crate) fn registered_windows(
 
 impl GuiFrameEngine {
     pub(super) fn dock_editor_consumed_escape(&self) -> bool {
-        self.dimension_value_editor.had_keyboard() || self.command_bar.had_keyboard()
+        self.dimension_value_editor.had_keyboard() || self.declarative.command_window.had_keyboard()
     }
 
     pub(super) fn prepare_dock_owners(

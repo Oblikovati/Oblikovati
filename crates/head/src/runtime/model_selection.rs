@@ -15,6 +15,8 @@ pub(super) struct ModelSelection {
     document: Option<DocumentId>,
     items: Vec<String>,
     whole_document: bool,
+    /// Model position of the click that selected a face.
+    face_point: Option<[f64; 3]>,
 }
 
 /// How a click changes the items that are selected already.
@@ -38,6 +40,7 @@ impl ModelSelection {
             _ => self.items = vec![item],
         }
         self.whole_document = false;
+        self.face_point = None;
     }
 
     fn numbers(&self, prefix: &str) -> impl Iterator<Item = u64> {
@@ -111,12 +114,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         match self.filtered_item_at(pixel)? {
-            Some(item) => self.model_selection().click(item, mode),
+            Some(item) => self.select_model_item(item, pixel, mode)?,
             None if mode == ClickMode::Replace => self.clear_model_items(),
             None => {}
         }
         self.report_model_selection();
         Ok(())
+    }
+
+    fn select_model_item(
+        &mut self,
+        item: String,
+        pixel: [i32; 2],
+        mode: ClickMode,
+    ) -> Result<(), String> {
+        let is_face = item.starts_with("face:");
+        let pick = is_face.then(|| self.pick_surface_at(pixel)).transpose()?;
+        let selection = self.model_selection();
+        selection.click(item, mode);
+        selection.face_point = pick.flatten().map(|pick| pick.point);
+        Ok(())
+    }
+
+    pub(super) fn selected_face_point(&self) -> Option<[f64; 3]> {
+        let selection = &self.frame.selection;
+        let is_active = selection.document == self.workspace.active_document_id();
+        selection.face_point.filter(|_| is_active)
     }
 
     /// The selection of the active document; another document starts with nothing selected.

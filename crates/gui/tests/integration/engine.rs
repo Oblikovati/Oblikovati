@@ -41,7 +41,7 @@ fn request() -> GuiFrameRequest {
             sketch_options: None,
             sketch_at_ready: false,
             origin_planes: Vec::new(),
-            feature_edges: Vec::new(),
+            selection_corner: None,
             origin_axes: Vec::new(),
             view_axes: None,
             model_face_chosen: false,

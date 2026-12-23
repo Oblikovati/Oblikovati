@@ -3,8 +3,8 @@
 
 use super::{
     document_projection, edited_sketch, marking_menu, model_selection, navigation,
-    section_view_modals, shell_actions, sketch_marks, sketch_overlay, sketch_preview,
-    sketch_tool_input, viewport_pick, work_overlay,
+    section_view_modals, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
+    sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::BrowserFeatureRow;
@@ -59,7 +59,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_base: Option<[f64; 2]>,
     pub(super) sketch_move_approved_geom: bool,
     pub(super) pick: viewport_pick::ViewportPickState,
+    /// Corners of the shown scene; a read of all triangles in each frame is too slow.
+    pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,

@@ -29,11 +29,10 @@ pub(super) fn draw_utility_panels(
         &mut crate::application::document_metadata::MetadataEditor,
         &mut crate::history_browser::HistoryBrowser,
         &mut crate::selection_filter::SelectionFilterPanel,
-        &mut crate::command_bar::CommandBarPanel,
     ),
     selected: &mut Vec<GuiShellAction>,
 ) -> Option<crate::declarative::operation_dialogs::OperationWindow> {
-    let (metadata, history_browser, selection_filter, command_bar) = panels;
+    let (metadata, history_browser, selection_filter) = panels;
     let opened = super::model_click::take_utility_panel_actions(
         (metadata, history_browser, selection_filter),
         commands,
@@ -42,7 +41,6 @@ pub(super) fn draw_utility_panels(
     metadata.panel(ui, commands, selected);
     selection_filter.draw(ui, commands, selected);
     history_browser.draw(ui, commands, selected);
-    command_bar.draw(ui, commands, selected);
     opened
 }
 pub(super) fn draw_document_panels(

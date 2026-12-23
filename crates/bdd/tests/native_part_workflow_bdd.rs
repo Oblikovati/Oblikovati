@@ -13,7 +13,7 @@ use oblikovati_api::{
         CaptureViewportArgs, ParameterSetArgs, SetOrientationArgs, featureargs,
     },
 };
-use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, find_widget_by_name, mm_point};
+use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, mm_point};
 use std::path::Path;
 
 const RECT_WIDTH_MM: f64 = 20.0;
@@ -66,26 +66,15 @@ fn create_part_via_native_new_ui(world: &mut BddWorld) -> u64 {
     world
         .key_combo(&[KEYSYM_CONTROL_L], u32::from(b'n'))
         .unwrap_or_else(|e| panic!("press Ctrl+N: {e}"));
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    click_new_template_widgets_if_exposed(world);
-    poll_active_doc_id(world, 10)
-        .expect("Ctrl+N and the template chooser must create an active part document")
+    poll_active_doc_id(world, 40).unwrap_or_else(|| {
+        let shown = visible_names(world);
+        panic!("Ctrl+N must create an active part document; the window shows {shown:?}")
+    })
 }
 
-fn click_new_template_widgets_if_exposed(world: &mut BddWorld) {
-    let nodes = world
-        .query_widgets()
-        .unwrap_or_else(|e| panic!("query AT-SPI widgets after Ctrl+N: {e}"));
-    if find_widget_by_name(&nodes, "New").is_some()
-        && find_widget_by_name(&nodes, "Standard metric part").is_none()
-    {
-        click_required_widget(world, "New");
-    }
-    for label in ["Metric", "Standard metric part"] {
-        if world.find_widget(label).is_ok() {
-            click_required_widget(world, label);
-        }
-    }
+fn visible_names(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().unwrap_or_default();
+    nodes.into_iter().map(|node| node.name).collect()
 }
 
 fn click_required_widget(world: &mut BddWorld, label: &str) {
@@ -140,18 +129,23 @@ fn enter_xy_sketch(world: &mut BddWorld) -> i64 {
     for label in ["Start 2D Sketch", "XY Plane"] {
         click_required_widget(world, label);
     }
-    let sketches = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .list()
-        .expect("sketch.list")
-        .sketches
-        .unwrap_or_default();
-    sketches
-        .first()
-        .map(|s| s.index)
-        .expect("Start 2D Sketch on the XY plane must create a sketch")
+    poll_first_sketch(world, 40).unwrap_or_else(|| {
+        let shown = visible_names(world);
+        panic!("Start 2D Sketch on the XY plane must create a sketch; the window shows {shown:?}")
+    })
+}
+
+/// The window makes the sketch in a later frame than the click.
+fn poll_first_sketch(world: &BddWorld, attempts: usize) -> Option<i64> {
+    let client = world.client().expect("wire client");
+    for _ in 0..attempts {
+        let listed = client.sketch().list().expect("sketch.list");
+        if let Some(sketch) = listed.sketches.unwrap_or_default().first() {
+            return Some(sketch.index);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    None
 }
 
 fn draw_closed_rectangle(client: &Client<&WireCaller>, sketch_index: i64) -> [u64; 2] {
@@ -231,13 +225,14 @@ fn add_coincident(client: &Client<&WireCaller>, sketch_index: i64, a: u64, b: u6
 
 fn verify_xy_sketch_reentry_camera_and_pixels(world: &mut BddWorld) {
     let dir = tempfile::tempdir().expect("capture tempdir");
-    finish_sketch_to_base(world);
+    // Only an open sketch shows its grid and axes, thus both captures are of the open sketch.
     orient_camera(world, FRONT_VIEW_ORIENTATION);
     let before_cam = read_camera_pose(world);
-    let before_png = capture_vulkan_rgba(world, &dir.path().join("before-reentry.png"));
+    let before_png = capture_without_hover(world, &dir.path().join("before-reentry.png"));
+    finish_sketch_to_base(world);
     reenter_xy_sketch(world);
     let after_cam = read_camera_pose(world);
-    let after_png = capture_vulkan_rgba(world, &dir.path().join("after-reentry.png"));
+    let after_png = capture_without_hover(world, &dir.path().join("after-reentry.png"));
     assert_eq!(
         after_cam, before_cam,
         "XY sketch re-entry must preserve camera pose"
@@ -302,6 +297,15 @@ fn extrude_and_verify_solid_frame(world: &mut BddWorld, sketch_index: i64) {
     let solid_png = capture_vulkan_rgba(world, &dir.path().join("after-extrude.png"));
     assert!(solid_png.0 >= 640 && solid_png.1 >= 400 && !solid_png.2.is_empty());
     assert_extruded_volume(&client);
+}
+
+/// A pointer on a row of the browser highlights its sketch or plane in the view.
+fn capture_without_hover(world: &mut BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {
+    world
+        .hover_widget("Home")
+        .unwrap_or_else(|e| panic!("move the pointer to the Home tab: {e}"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    capture_vulkan_rgba(world, path)
 }
 
 fn capture_vulkan_rgba(world: &BddWorld, path: &Path) -> (u32, u32, Vec<u8>) {

@@ -178,12 +178,7 @@ impl PartDocument {
         )?;
         let dof = structure.degrees_of_freedom as i64;
         Ok(oblikovati_api::wire::ConstraintStatusResult {
-            status: if dof == 0 {
-                "fullyConstrained"
-            } else {
-                "underConstrained"
-            }
-            .into(),
+            status: oblikovati_sketch::Sketch2D::constraint_status_name(structure.status),
             dof,
             variables: structure.variables as i64,
             equations: structure.equations as i64,

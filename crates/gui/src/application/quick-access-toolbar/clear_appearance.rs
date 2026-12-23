@@ -31,7 +31,6 @@ mod tests {
         GuiCommandState {
             document: Some(7),
             authoring: crate::GuiAuthoringContext::Part,
-            selected_body_key: Some("body-key".into()),
             selected_body_keys: vec!["body-key".into()],
             browser: Some(crate::GuiModelBrowser {
                 bodies: vec![crate::GuiBrowserBody {
@@ -52,7 +51,6 @@ mod tests {
     #[test]
     fn clear_can_open_before_selecting_a_body() {
         let mut state = selected_body();
-        state.selected_body_key = None;
         state.selected_body_keys.clear();
         let open = action(&state).expect("Clear should open without preselection");
         assert!(open.enabled(&state));

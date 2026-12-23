@@ -37,6 +37,7 @@ mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 mod navigation;
+mod origin_items;
 mod panel_dispatch;
 mod parameter_projection;
 mod part_panel_picks;
@@ -48,6 +49,7 @@ mod recent_documents;
 pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
+mod selection_presentation;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
@@ -69,6 +71,7 @@ mod surface_shading;
 #[cfg(test)]
 mod tests;
 mod theme_files;
+mod update_events;
 pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
@@ -353,6 +356,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_shown_sheets();
         self.refresh_theme();
         self.refresh_parameter_editor();
+        self.refresh_selected_outlines();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,

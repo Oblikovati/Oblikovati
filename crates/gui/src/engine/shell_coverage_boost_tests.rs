@@ -89,10 +89,9 @@ fn drawing_general_table_operations_cover_formatting_sorting_and_mutation() {
 }
 
 #[test]
-fn dimension_linear_menus_and_command_bar_interactions_render() {
+fn dimension_linear_menus_and_command_window_interactions_render() {
     let mut engine = GuiFrameEngine::new().unwrap();
-    engine.command_bar.open();
-    engine.workspace.tool_visibility.command_bar = true;
+    engine.command_window_mut().set_open(true);
     let mut req = GuiFrameRequest {
         extent: [1600, 960],
         events: Vec::new(),
@@ -191,8 +190,7 @@ fn home_workspace_grid_list_side_panels_and_orientation_zooms_render() {
         up: [0.0, 1.0, 0.0],
         toward: [0.0, 0.0, 1.0],
     });
-    req.commands.feature_edges = vec![[[100, 100], [300, 100]], [[300, 100], [300, 300]]];
-    req.commands.selected_edge_outlines = vec![vec![[[120, 120], [280, 120]]]];
+    req.commands.selection_corner = Some([100, 100]);
     req.commands.model_face_chosen = true;
     engine.home.active = false;
     engine
