@@ -30,7 +30,8 @@ impl Default for ApplicationOptions {
 
 /// Complete preference and shared asset store owned by [`crate::Workspace`].
 pub struct WorkspacePreferences {
-    pub keymap: Keymap,
+    /// Each change goes through [`crate::Workspace::change_keymap`], so that the keys obey it.
+    pub(crate) keymap: Keymap,
     pub marking_menus: MarkingMenus,
     pub themes: ThemeLibrary,
     pub ui_scale: UiScaleOptions,

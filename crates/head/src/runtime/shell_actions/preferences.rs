@@ -35,6 +35,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.workspace.preferences_mut().ui_scale = *scale;
                 Ok(())
             }
+            GuiShellAction::SetKeymap(preferences) => self.workspace.change_keymap(|keymap| {
+                keymap.restore_saved(&preferences.delta)?;
+                keymap.enable_default_aliases(preferences.default_aliases);
+                Ok(())
+            }),
             GuiShellAction::SetPartOptions(options) => self.set_part_options(*options),
             GuiShellAction::SetOverlayVisibility(category, visible) => {
                 self.show_category(*category, *visible)
@@ -68,6 +73,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Copy the options into the state of this frame.
     pub(in crate::runtime) fn apply_preferences(&self, commands: &mut GuiCommandState) {
         commands.window_maximized = self.frame.window_maximized;
+        commands.keymap = Some(self.workspace.keymap().clone());
         commands.ui_scale = Some(self.workspace.preferences().ui_scale);
         commands.part_options = Some(part_options(self.workspace.part_options()));
         commands.object_visibility = Some(self.workspace.object_visibility().clone());

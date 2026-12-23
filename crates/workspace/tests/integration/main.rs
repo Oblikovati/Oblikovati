@@ -37,6 +37,7 @@ mod host_caller;
 mod host_ownership_host;
 mod imported_body_is_owned;
 mod interference_host;
+mod keymap_store;
 mod mass_rollup_host;
 mod part_harness;
 mod part_mass_aggregation;

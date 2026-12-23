@@ -14,6 +14,10 @@ use oblikovati_sketch::{
     SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
 };
 
+// A refused slice would remove its commands and keys, and all that come after it, without a message.
+const UNIQUE_COMMANDS: &str = "each slice registers commands that no other slice has";
+const UNIQUE_CHORDS: &str = "each slice registers operations and chords that no other slice has";
+
 /// Build a [`CommandRepl`] (with its [`CommandCatalog`]) and [`KeyboardRouter`] pre-populated
 /// with every vertical slice across Parameters, Assets, Sketch, Part, Assembly, and Drawing.
 pub(crate) fn build_command_runtime() -> (CommandRepl, KeyboardRouter) {
@@ -118,13 +122,10 @@ fn register_all_slices(catalog: &mut CommandCatalog, router: &mut KeyboardRouter
     for slice in AssetCommandSlice::all() {
         register_one(catalog, router, &slice);
     }
-    let _ = SketchToolSlice::register_slices(catalog);
-    let _ = SketchToolSlice::register_bindings(router);
-    for &kind in SketchConstraintKind::ALL {
-        register_one(catalog, router, &SketchConstraintSlice::new(kind));
-    }
-    let _ = PartFeatureSlice::register_slices(catalog);
-    let _ = PartFeatureSlice::register_bindings(router);
+    SketchToolSlice::register_slices(catalog).expect(UNIQUE_COMMANDS);
+    SketchToolSlice::register_bindings(router).expect(UNIQUE_CHORDS);
+    PartFeatureSlice::register_slices(catalog).expect(UNIQUE_COMMANDS);
+    PartFeatureSlice::register_bindings(router).expect(UNIQUE_CHORDS);
     register_assembly_and_drawing(catalog, router);
 }
 
@@ -142,8 +143,8 @@ fn register_one<S: CommandSlice>(
     router: &mut KeyboardRouter,
     slice: &S,
 ) {
-    let _ = catalog.register_slice(slice);
-    let _ = router.register_slice(slice);
+    catalog.register_slice(slice).expect(UNIQUE_COMMANDS);
+    router.register_slice(slice).expect(UNIQUE_CHORDS);
 }
 
 fn register_all_tool_factories(repl: &mut CommandRepl) {

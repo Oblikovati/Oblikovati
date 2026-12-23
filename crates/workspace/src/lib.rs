@@ -33,6 +33,7 @@ mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
+mod workspace_keymap;
 mod workspace_parameters;
 mod workspace_pick;
 mod workspace_relationships;
