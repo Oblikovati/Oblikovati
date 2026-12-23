@@ -401,6 +401,7 @@ impl WorkspaceState {
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
         self.session_scalars.document_cameras.remove(&id);
+        self.session_scalars.document_pictures.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),

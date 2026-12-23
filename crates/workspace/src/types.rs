@@ -6,6 +6,7 @@ use oblikovati_api::types::{
     SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
 };
 use oblikovati_foundation::{DocumentId, DomainError};
+use oblikovati_storage::SavedPicture;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -50,6 +51,8 @@ pub(crate) struct WorkspaceSessionScalars {
     pub(crate) next_document_id: u64,
     pub(crate) camera_projection: ProjectionTypeEnum,
     pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
+    /// The picture for the next save of each document; `None` removes the saved picture.
+    pub(crate) document_pictures: BTreeMap<DocumentId, Option<SavedPicture>>,
     pub(crate) display_mode: DisplayModeEnum,
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
@@ -69,6 +72,7 @@ impl Default for WorkspaceSessionScalars {
             next_document_id: 1,
             camera_projection: ORTHOGRAPHIC_PROJECTION,
             document_cameras: BTreeMap::new(),
+            document_pictures: BTreeMap::new(),
             display_mode: SHADED_WITH_EDGES_RENDERING,
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,

@@ -157,6 +157,7 @@ impl<F: DocumentFiles> Workspace<F> {
             files: &mut self.files,
             cached_part: snap.as_deref(),
             camera: (&cam, proj),
+            picture: self.state.session_scalars.document_pictures.get(&id),
         };
         encode_for_save(self.state.require_document(id)?, ctx)
     }

@@ -7,6 +7,7 @@
 pub(super) mod addin_bridge;
 mod clients;
 mod platform;
+pub(super) mod previews;
 
 use self::{
     addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake},
@@ -20,8 +21,8 @@ use super::{DesktopRuntime, view_upload::upload_viewport_state};
 use crate::{HeadOptions, HeadSummary};
 use oblikovati_gui::GuiWindowAction;
 use oblikovati_viewport::{
-    GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportPresentation, ViewportRuntime,
-    ViewportWake, ViewportWindowAction,
+    GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportRuntime, ViewportWake,
+    ViewportWindowAction,
 };
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{path::PathBuf, time::Instant};
@@ -155,6 +156,7 @@ impl NativeLoopContext {
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     ) -> Result<(), String> {
+        previews::keep_front_picture(&mut self.view, desktop, self.state.presented_document)?;
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
@@ -166,8 +168,20 @@ impl NativeLoopContext {
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
-        if submit_and_present(&mut self.view, &self.compiler, &gui_output.draws)? {
+        self.submit_and_present(desktop, &gui_output.draws)
+    }
+
+    fn submit_and_present(
+        &mut self,
+        desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+        frame: &oblikovati_viewport::GuiFrame,
+    ) -> Result<(), String> {
+        let submission = self.view.submit_gui_frame_checked(&self.compiler, frame)?;
+        if matches!(submission, ViewportGuiSubmission::Accepted)
+            && previews::present_with_front_picture(&mut self.view, desktop)?
+        {
             self.state.summary.completed = self.state.summary.completed.saturating_add(1);
+            self.state.presented_document = desktop.active_document_number();
         }
         Ok(())
     }
@@ -198,6 +212,8 @@ struct LoopState {
     last_title: String,
     last_tick: Instant,
     summary: HeadSummary,
+    /// The document that the last completed frame shows.
+    presented_document: Option<u64>,
 }
 
 impl LoopState {
@@ -206,6 +222,7 @@ impl LoopState {
             last_title: String::new(),
             last_tick: Instant::now(),
             summary: HeadSummary::default(),
+            presented_document: None,
         }
     }
 
@@ -338,20 +355,6 @@ fn should_continue(
     }
     // A limited run must still show if the add-ins start.
     addins_starting || options.frames.is_none_or(|limit| summary.attempts < limit)
-}
-
-fn submit_and_present(
-    view: &mut Viewport,
-    compiler: &GuiFrameCompiler,
-    frame: &oblikovati_viewport::GuiFrame,
-) -> Result<bool, String> {
-    match view.submit_gui_frame_checked(compiler, frame)? {
-        ViewportGuiSubmission::SurfaceChanged(_) => Ok(false),
-        ViewportGuiSubmission::Accepted => match view.present()? {
-            ViewportPresentation::Completed(_) => Ok(true),
-            ViewportPresentation::SurfaceChanged(_) => Ok(false),
-        },
-    }
 }
 
 fn build_version_string() -> String {

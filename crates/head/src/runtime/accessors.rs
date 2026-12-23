@@ -407,6 +407,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_from_workspace()?;
         Ok(())
     }
+    /// The number that the API and the GUI give to the active document.
+    pub(crate) fn active_document_number(&self) -> Option<u64> {
+        self.workspace.active_document_id().map(|id| id.raw())
+    }
+
     /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
     ///
     /// # Example

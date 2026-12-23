@@ -10,6 +10,7 @@ use oblikovati_api::{
         METHOD_DOCUMENTS_SET_UNITS, SetDocumentUnitsArgs,
     },
 };
+use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{
     GuiCommandBarAction, GuiDocumentTemplate, GuiInspectedFile, GuiPreviewImage, GuiShellAction,
     GuiTemplateKind, GuiTemplateUnits,
@@ -44,11 +45,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.inspect_file(path);
                 Ok(())
             }
+            GuiShellAction::KeepDocumentPicture { document, picture } => {
+                self.keep_document_picture(*document, picture.as_ref())
+            }
             GuiShellAction::OpenTeamWebInBrowser(address) => self.frame.opener.open(address),
             GuiShellAction::OpenDocumentFolder(id) => self.open_document_folder(*id),
             other if is_gui_only(other) => Ok(()),
             other => Err(unavailable(other)),
         }
+    }
+
+    /// The next save writes the picture; without one, the saved file has no picture.
+    fn keep_document_picture(
+        &mut self,
+        document: u64,
+        picture: Option<&GuiPreviewImage>,
+    ) -> Result<(), String> {
+        let id = DocumentId::new(document).map_err(|cause| cause.to_string())?;
+        let picture = picture.map(|image| (image.extent, image.rgb.as_ref().clone()));
+        let kept = self.workspace.keep_document_picture(id, picture);
+        kept.map_err(|cause| cause.to_string())
     }
 
     /// The Open dialog shows the picture; the other facts of a file need an open document.

@@ -17,9 +17,14 @@ use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, FileIdentityRecord, GuidSource, RecipeDigest,
 };
 use oblikovati_part::{EvaluatedPart, PartCodec, PartEvaluationService};
-use oblikovati_storage::{DocumentFiles, DocumentPackageCodec, RawDocumentPackage, replace_file};
+use oblikovati_storage::{
+    DocumentFiles, DocumentPackageCodec, RawDocumentPackage, SavedPicture, encode_preview_section,
+    replace_file,
+};
 use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
+
+const PREVIEW_PICTURE: &str = "previewPicture";
 
 /// Decode a raw package into a typed [`OpenDocument`], restoring its [`FileIdentity`] and saved camera.
 pub(crate) fn decode_document(
@@ -182,6 +187,8 @@ pub(crate) struct SaveEncodeContext<'a, F: DocumentFiles> {
     pub(crate) files: &'a mut F,
     pub(crate) cached_part: Option<&'a EvaluatedPart>,
     pub(crate) camera: (&'a CameraState, ProjectionTypeEnum),
+    /// `None` keeps the picture of the file, `Some(None)` removes it.
+    pub(crate) picture: Option<&'a Option<SavedPicture>>,
 }
 
 pub(crate) fn encode_for_save<F: DocumentFiles>(
@@ -202,6 +209,7 @@ pub(crate) fn encode_for_save<F: DocumentFiles>(
         .prepare_save(Some(digest), ctx.version, ctx.guids)
         .map_err(id_err)?;
     stamp_identity(&mut pkg, &next)?;
+    apply_picture(&mut pkg, ctx.picture);
     Ok((next, pkg.encode().map_err(codec_err)?, warnings))
 }
 
@@ -371,6 +379,18 @@ fn placeholder_identity(version: &str) -> FileIdentity {
     }
 }
 
+/// The picture is a view of the document, so it changes no identity.
+fn apply_picture(pkg: &mut RawDocumentPackage, picture: Option<&Option<SavedPicture>>) {
+    match picture {
+        None => {}
+        Some(None) => drop(pkg.root_mut().remove(PREVIEW_PICTURE)),
+        Some(Some(picture)) => {
+            let section = encode_preview_section(picture);
+            pkg.root_mut().insert(PREVIEW_PICTURE.into(), section);
+        }
+    }
+}
+
 fn stamp_identity(
     pkg: &mut RawDocumentPackage,
     identity: &FileIdentity,
@@ -387,6 +407,7 @@ fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceErro
     normalized.root_mut().remove("identity");
     normalized.root_mut().remove("displayName");
     normalized.root_mut().remove("displaySettings");
+    normalized.root_mut().remove(PREVIEW_PICTURE);
     let canonical = normalized.without_caches().map_err(codec_err)?.0;
     let encoded =
         serde_yaml_ng::to_string(&Value::Mapping(canonical.root().clone())).map_err(codec_err)?;
