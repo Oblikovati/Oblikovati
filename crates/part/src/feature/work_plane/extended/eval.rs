@@ -34,6 +34,20 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
             reference.key()
         )))
     }
+    /// The line of a straight edge, or the center axis of a round edge.
+    fn edge_axis(&self, reference: &WorkPlaneTopologyRef) -> Result<WorkAxisLine, WorkPlaneError> {
+        self.topology_edge(reference)
+    }
+    /// The center axis of a revolved face.
+    fn revolved_face_axis(
+        &self,
+        surface: &WorkPlaneSurfaceReference,
+    ) -> Result<WorkAxisLine, WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "revolved face key {:?}: expected a current named-face resolver",
+            surface.face.key()
+        )))
+    }
     fn torus_midplane(
         &self,
         surface: &WorkPlaneSurfaceReference,
@@ -85,7 +99,10 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
     }
 }
 
-struct PlainPlaneResolver<'a, R: WorkPlaneResolver>(&'a R);
+/// Gives datums only; each entity of a body is refused by name.
+pub(in crate::feature) struct PlainPlaneResolver<'a, R: WorkPlaneResolver>(
+    pub(in crate::feature) &'a R,
+);
 
 impl<R: WorkPlaneResolver> WorkPlaneResolver for PlainPlaneResolver<'_, R> {
     fn axis(&self, feature: FeatureId) -> Result<WorkAxisLine, WorkPlaneError> {

@@ -33,12 +33,16 @@ impl PartFixture {
             PartFeatureKind::Ucs => self.add_feature("ucs", json!({})),
             PartFeatureKind::BendPart => self.create_bend(),
             PartFeatureKind::SketchDrivenPattern => self.create_sketch_pattern(),
-            other => self.repair_wire_create(other),
+            other => self.linked_datum_create(other),
         }
     }
 
     pub(crate) fn modify_edit_args(&self, kind: PartFeatureKind, req: &mut EditFeatureArgs) {
         if Self::repair_edit_args(kind, req) {
+            return;
+        }
+        if let Some(args) = self.linked_datum_edit(kind) {
+            req.args = JsonValue(Some(args));
             return;
         }
         let args = match kind {

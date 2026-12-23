@@ -10,6 +10,7 @@ mod circular_pattern;
 mod coil;
 mod combine;
 mod copy_object;
+mod datum_refs;
 mod delete_body;
 mod delete_face;
 mod direct_edit;
@@ -133,6 +134,8 @@ mod panel_dressup_tests;
 mod panel_edit_tests;
 #[cfg(test)]
 mod panel_freeform_tests;
+#[cfg(test)]
+mod panel_linked_datum_tests;
 #[cfg(test)]
 mod panel_requests_tests;
 #[cfg(test)]

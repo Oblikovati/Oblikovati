@@ -15,6 +15,7 @@ use oblikovati_foundation::{Dimension, DomainError};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+mod datum_link;
 mod pick;
 mod selected_item;
 mod surface_pick;

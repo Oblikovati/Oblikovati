@@ -40,6 +40,10 @@ pub enum PartFeatureKind {
     WorkAxisThroughPoints,
     WorkPointCoordinates,
     WorkPointAtReference,
+    WorkPlaneMidplane,
+    WorkPlaneTangent,
+    WorkAxisFromGeometry,
+    WorkPointIntersection,
     BoundaryPatch,
     RuledSurface,
     NetworkSurface,
@@ -117,6 +121,10 @@ impl PartFeatureKind {
         Self::WorkAxisThroughPoints,
         Self::WorkPointCoordinates,
         Self::WorkPointAtReference,
+        Self::WorkPlaneMidplane,
+        Self::WorkPlaneTangent,
+        Self::WorkAxisFromGeometry,
+        Self::WorkPointIntersection,
         Self::BoundaryPatch,
         Self::RuledSurface,
         Self::NetworkSurface,
@@ -208,6 +216,10 @@ impl PartFeatureKind {
                 | Self::WorkAxisThroughPoints
                 | Self::WorkPointCoordinates
                 | Self::WorkPointAtReference
+                | Self::WorkPlaneMidplane
+                | Self::WorkPlaneTangent
+                | Self::WorkAxisFromGeometry
+                | Self::WorkPointIntersection
         )
     }
 

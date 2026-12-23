@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+pub(crate) mod linked;
 mod panel;
 pub(crate) mod wire;
 
@@ -8,6 +9,7 @@ use crate::document::PartDocument;
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
+        datum_refs::selector_values,
         panel_values::length_value,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
@@ -56,7 +58,7 @@ const COORD_FIELDS: &[FieldBlueprint] = &[
 
 const REF_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
     id: "reference",
-    label: "Reference Point / Vertex",
+    label: "Point, Vertex, or Round Edge",
     kind: SelectorKind::Vertex,
     min_count: 1,
     max_count: Some(1),
@@ -140,7 +142,7 @@ fn hydrate_coordinates(def: &PartFeatureDefinition, doc: &PartDocument) -> Initi
 
 fn hydrate_at_reference(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::PointAtReference(r) = def else {
-        return InitialPanelValues::new();
+        return selector_values(linked::described(def).1);
     };
     panel_map([("reference", sel_val(vec![format_point_ref(*r)]))])
 }

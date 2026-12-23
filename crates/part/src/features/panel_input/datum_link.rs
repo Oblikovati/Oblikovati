@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The selections that a work plane, a work axis, or a work point follows (#4425).
+//!
+//! A datum keeps its reference (`plane/4`, `origin/axis/x`), and an entity of a body becomes
+//! `face:`, `edge:`, or `vertex:` with its key.
+use super::PanelInput;
+use crate::{
+    identity::ReferenceEnvelope, kernel::body_queries::hex_key,
+    tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3,
+};
+use oblikovati_foundation::DomainError;
+
+const VERTEX_KEY: u32 = 3;
+const POINT: &str = "a work point, or a vertex of a body";
+
+fn is_datum(item: &str, kind: &str) -> bool {
+    item.strip_prefix("origin/")
+        .unwrap_or(item)
+        .strip_prefix(kind)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+impl PanelInput<'_> {
+    pub(crate) fn plane_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.picks(id)?;
+        let link = |item: &String| match is_datum(item, "plane") || item.starts_with("go-prism-") {
+            true => Ok(item.clone()),
+            false => self.entity_link(id, item, "face"),
+        };
+        items.iter().map(link).collect()
+    }
+
+    pub(crate) fn face_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.picks(id)?;
+        let link = |item: &String| self.entity_link(id, item, "face");
+        items.iter().map(link).collect()
+    }
+
+    pub(crate) fn edge_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.picks(id)?;
+        let link = |item: &String| self.entity_link(id, item, "edge");
+        items.iter().map(link).collect()
+    }
+
+    pub(crate) fn axis_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.picks(id)?;
+        match items.iter().all(|item| is_datum(item, "axis")) {
+            true => Ok(items),
+            false => Err(self.refuse(id, "work axes")),
+        }
+    }
+
+    pub(crate) fn point_links(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.picks(id)?;
+        items.iter().map(|item| self.point_link(id, item)).collect()
+    }
+
+    /// A click on a vertex gives its coordinates, and a datum needs the name of the vertex.
+    fn point_link(&self, id: &str, item: &str) -> Result<String, DomainError> {
+        if is_datum(item, "point") {
+            return Ok(item.to_owned());
+        }
+        if item.starts_with("vertex:") {
+            return self.entity_link(id, item, "vertex");
+        }
+        if item.starts_with("edge:") || item.contains("/edge/") {
+            return self.entity_link(id, item, "edge");
+        }
+        let at = self.point(id, item)?;
+        let vertex = self.vertex_at(id, at)?;
+        let vertex = vertex.ok_or_else(|| self.refuse(id, POINT))?;
+        Ok(format!("vertex:{}", hex_key(&vertex)))
+    }
+
+    fn entity_link(&self, id: &str, item: &str, kind: &str) -> Result<String, DomainError> {
+        let key = self.entity_key(id, item, kind)?;
+        Ok(format!("{kind}:{key}"))
+    }
+
+    fn vertex_at(&self, id: &str, at: [f64; 3]) -> Result<Option<Vec<u8>>, DomainError> {
+        let (scope, guid) = (self.part.scope(), self.part.document_guid());
+        let refuse = |cause: String| self.refuse(id, cause);
+        for body in self.part.evaluation().ordered_bodies() {
+            for key in body.subentity_reference_keys(scope, guid).map_err(refuse)? {
+                let envelope = ReferenceEnvelope::decode(&key);
+                if envelope.map_err(|cause| refuse(cause.to_string()))?.kind != VERTEX_KEY {
+                    continue;
+                }
+                let point = body.subentity_point(scope, guid, &key).map_err(refuse)?;
+                if vec3::norm(vec3::sub(point, at)) <= GEOMETRIC_COINCIDENCE_TOL {
+                    return Ok(Some(key));
+                }
+            }
+        }
+        Ok(None)
+    }
+}

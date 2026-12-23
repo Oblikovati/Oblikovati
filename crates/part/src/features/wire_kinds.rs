@@ -71,6 +71,16 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::WorkPointAtReference,
         "workPointAtReference",
     ),
+    (PartFeatureKind::WorkPlaneMidplane, "workPlaneMidplane"),
+    (PartFeatureKind::WorkPlaneTangent, "workPlaneTangent"),
+    (
+        PartFeatureKind::WorkAxisFromGeometry,
+        "workAxisFromGeometry",
+    ),
+    (
+        PartFeatureKind::WorkPointIntersection,
+        "workPointIntersection",
+    ),
     (
         PartFeatureKind::BoundaryPatch,
         featureargs::KIND_BOUNDARY_PATCH,

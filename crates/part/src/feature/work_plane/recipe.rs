@@ -81,6 +81,7 @@ pub enum WorkPlaneDefinitionRecipe {
     Axis(crate::feature::work_axis::WorkAxisLineRecipe),
     Point([crate::feature::work_geometry::DatumLength; 3]),
     AxisThroughPoints(crate::feature::work_geometry::WorkAxisPoints),
+    WorkAxis(Box<crate::feature::work_axis::WorkAxisConstruction>),
     PointAtReference(crate::feature::work_geometry::WorkPointReference),
     WorkPoint(crate::feature::work_point::WorkPointRecipe),
     Fixed {
@@ -321,6 +322,7 @@ fn restore_definition(
         PointAtReference(reference) => Ok(WorkPlaneDefinition::PointAtReference(reference)),
         WorkPoint(recipe) => crate::feature::work_point::WorkPointDefinition::from_recipe(recipe)
             .map(|definition| WorkPlaneDefinition::WorkPoint(Box::new(definition))),
+        WorkAxis(axis) => Ok(WorkPlaneDefinition::WorkAxis(axis)),
         AxisThroughPoints(points) => Ok(WorkPlaneDefinition::AxisThroughPoints(points)),
     }
 }

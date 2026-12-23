@@ -3,7 +3,10 @@
 //! [`PartFeatureKind`] vertical slices.
 
 use crate::{
-    feature::part::PartFeatureDefinition,
+    feature::{
+        part::PartFeatureDefinition, work_plane::WorkPlaneExtendedDefinition,
+        work_point::WorkPointConstruction,
+    },
     features::{
         PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, copy_object,
         delete_body, delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, imate,
@@ -72,7 +75,7 @@ const fn dressup_and_pattern_kind(def: &PartFeatureDefinition) -> Option<PartFea
     }
 }
 
-pub(super) const fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+pub(super) fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
     use PartFeatureDefinition as D;
     match def {
         D::Offset { .. } => Some(PartFeatureKind::WorkPlaneOffset),
@@ -86,6 +89,33 @@ pub(super) const fn datum_kind_from_def(def: &PartFeatureDefinition) -> Option<P
         D::AxisThroughPoints(_) => Some(PartFeatureKind::WorkAxisThroughPoints),
         D::Point(_) => Some(PartFeatureKind::WorkPointCoordinates),
         D::PointAtReference(_) => Some(PartFeatureKind::WorkPointAtReference),
+        D::WorkAxis(_) => Some(PartFeatureKind::WorkAxisFromGeometry),
+        D::WorkPoint(point) => linked_point_kind(point.construction()),
+        D::WorkPlaneExtended(plane) => linked_plane_kind(plane),
+        _ => None,
+    }
+}
+
+fn linked_point_kind(point: &WorkPointConstruction) -> Option<PartFeatureKind> {
+    use WorkPointConstruction as P;
+    match point {
+        P::OnVertex(_) | P::LoopCenter(_) => Some(PartFeatureKind::WorkPointAtReference),
+        P::TwoLines { .. } | P::PlaneAndLine { .. } | P::ThreePlanes(_) => {
+            Some(PartFeatureKind::WorkPointIntersection)
+        }
+        P::Grounded(_) => None,
+    }
+}
+
+fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureKind> {
+    use WorkPlaneExtendedDefinition as P;
+    match plane {
+        P::MidplaneTwoPlanes { .. } | P::MidplaneOfTorus { .. } => {
+            Some(PartFeatureKind::WorkPlaneMidplane)
+        }
+        P::TangentThroughEdge { .. }
+        | P::TangentThroughPoint { .. }
+        | P::TangentParallelToPlane { .. } => Some(PartFeatureKind::WorkPlaneTangent),
         _ => None,
     }
 }
@@ -152,6 +182,22 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::WorkPointAtReference,
         &work_point::AT_REFERENCE_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneMidplane,
+        &work_plane::linked::MIDPLANE_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneTangent,
+        &work_plane::linked::TANGENT_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkAxisFromGeometry,
+        &work_axis::linked::SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPointIntersection,
+        &work_point::linked::INTERSECTION_SPEC,
     ),
     (
         PartFeatureKind::BoundaryPatch,

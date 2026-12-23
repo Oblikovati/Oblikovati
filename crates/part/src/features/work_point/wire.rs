@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed wire create, list, scalar, and edit handlers for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+use super::linked;
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -145,7 +146,14 @@ pub(crate) fn edit_at_reference(
     let raw = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?);
     let r =
         raw.ok_or_else(|| wire_err("edit workPoint", format!("refs or reference, got {args}")))?;
-    Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
+    on_reference(r)
+}
+
+fn on_reference(raw: &str) -> Result<PartFeatureDefinition, DomainError> {
+    match point_ref(raw) {
+        Ok(point) => Ok(PartFeatureDefinition::PointAtReference(point)),
+        Err(_) => linked::on_entity(raw),
+    }
 }
 
 fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, DomainError> {
@@ -158,10 +166,7 @@ fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, D
         "" => parse_point_coords(req.at.as_deref()),
         k if k == WORK_POINT_POSITION.0 => parse_point_coords(req.at.as_deref()),
         k if k == WORK_POINT_ON_POINT.0 => parse_on_point(req.refs.as_deref().unwrap_or(&[])),
-        other => Err(wire_err(
-            "create point kind",
-            format!("supported kind, got {other:?}"),
-        )),
+        other => linked::parse(other, req.refs.as_deref().unwrap_or(&[])),
     }
 }
 
@@ -176,7 +181,7 @@ fn parse_on_point(refs: &[String]) -> Result<PartFeatureDefinition, DomainError>
     let [r] = refs else {
         return Err(wire_err("create point onPoint", "1 point ref"));
     };
-    Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
+    on_reference(r)
 }
 
 fn point_info(
@@ -193,7 +198,7 @@ fn point_info(
         position,
         healthy,
         reason,
-        kind: point_wire_kind(def).into(),
+        kind: point_wire_kind(def),
         ..WorkPointInfo::default()
     }
 }
@@ -201,20 +206,21 @@ fn point_info(
 fn point_eval_fields(eval: &EvaluatedPart, id: FeatureId) -> (Option<Vec<f64>>, bool, String) {
     match eval.datum_point(id) {
         Ok(p) => (Some(p.to_vec()), true, String::new()),
-        Err(err) => (None, false, err.to_string()),
+        Err(err) => (None, false, eval.datum_reason(id, &err)),
     }
 }
 
-fn point_wire_kind(def: &PartFeatureDefinition) -> &'static str {
+fn point_wire_kind(def: &PartFeatureDefinition) -> String {
     match def {
-        PartFeatureDefinition::PointAtReference(_) => WORK_POINT_ON_POINT.0.as_ref(),
-        _ => WORK_POINT_POSITION.0.as_ref(),
+        PartFeatureDefinition::WorkPoint(_) => linked::described(def).0,
+        PartFeatureDefinition::PointAtReference(_) => WORK_POINT_ON_POINT.0.into_owned(),
+        _ => WORK_POINT_POSITION.0.into_owned(),
     }
 }
 
 fn point_health(eval: &EvaluatedPart, id: FeatureId) -> (bool, String) {
     match eval.datum_point(id) {
         Ok(_) => (true, String::new()),
-        Err(err) => (false, err.to_string()),
+        Err(err) => (false, eval.datum_reason(id, &err)),
     }
 }

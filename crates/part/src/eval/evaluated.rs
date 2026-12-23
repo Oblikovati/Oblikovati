@@ -169,6 +169,15 @@ impl EvaluatedPart {
         }
     }
 
+    /// Why a datum has no geometry: the cause of its failure, or else `missing`.
+    pub(crate) fn datum_reason(&self, feature: FeatureId, missing: &DomainError) -> String {
+        let cause = self.feature_health_summary(feature);
+        match cause.is_empty() {
+            true => missing.to_string(),
+            false => cause,
+        }
+    }
+
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.
     pub fn body_reference_key(&self, feature: FeatureId) -> Result<Vec<u8>, DomainError> {
         let body = self.require_body(feature)?;

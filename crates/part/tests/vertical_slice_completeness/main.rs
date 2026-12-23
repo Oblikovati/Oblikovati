@@ -7,6 +7,7 @@
 #![allow(unused_crate_dependencies)]
 
 mod dressup_fixture;
+mod linked_datum_fixture;
 mod modify_fixture;
 mod part_kinds_fixture;
 mod repair_fixture;

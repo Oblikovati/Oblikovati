@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed wire create, redefine, list, scalar, and edit handlers for all 7 WorkPlane constructors.
 
+use super::linked;
 use super::wire_add::{parse_plane_def, redefined};
 use crate::{
     document::PartDocument,
@@ -185,7 +186,7 @@ fn build_plane_info(
         normal,
         healthy,
         reason,
-        kind: plane_wire_kind(def).into(),
+        kind: plane_wire_kind(def),
         ..WorkPlaneInfo::default()
     }
 }
@@ -205,15 +206,17 @@ fn plane_eval_fields(
     }
 }
 
-fn plane_wire_kind(def: &PartFeatureDefinition) -> &'static str {
-    match def {
-        PartFeatureDefinition::Fixed(_) => WORK_PLANE_FIXED.0.as_ref(),
-        PartFeatureDefinition::ParallelThroughPoint(_) => WORK_PLANE_PLANE_AND_POINT.0.as_ref(),
-        PartFeatureDefinition::ThroughThreePoints(_) => WORK_PLANE_THREE_POINTS.0.as_ref(),
-        PartFeatureDefinition::LineThroughPoint(_) => WORK_PLANE_LINE_AND_POINT.0.as_ref(),
-        PartFeatureDefinition::NormalToAxis(_) => WORK_PLANE_NORMAL_TO_CURVE.0.as_ref(),
-        PartFeatureDefinition::AtAngleAboutAxis(_) => WORK_PLANE_LINE_PLANE_ANGLE.0.as_ref(),
-        PartFeatureDefinition::ThroughTwoAxes(_) => WORK_PLANE_TWO_LINES.0.as_ref(),
-        _ => WORK_PLANE_OFFSET.0.as_ref(),
-    }
+fn plane_wire_kind(def: &PartFeatureDefinition) -> String {
+    let kind = match def {
+        PartFeatureDefinition::WorkPlaneExtended(_) => return linked::described(def).0,
+        PartFeatureDefinition::Fixed(_) => WORK_PLANE_FIXED.0,
+        PartFeatureDefinition::ParallelThroughPoint(_) => WORK_PLANE_PLANE_AND_POINT.0,
+        PartFeatureDefinition::ThroughThreePoints(_) => WORK_PLANE_THREE_POINTS.0,
+        PartFeatureDefinition::LineThroughPoint(_) => WORK_PLANE_LINE_AND_POINT.0,
+        PartFeatureDefinition::NormalToAxis(_) => WORK_PLANE_NORMAL_TO_CURVE.0,
+        PartFeatureDefinition::AtAngleAboutAxis(_) => WORK_PLANE_LINE_PLANE_ANGLE.0,
+        PartFeatureDefinition::ThroughTwoAxes(_) => WORK_PLANE_TWO_LINES.0,
+        _ => WORK_PLANE_OFFSET.0,
+    };
+    kind.into_owned()
 }

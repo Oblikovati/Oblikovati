@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work plane definitions from the `workPlanes.create` and `workPlanes.redefine` arguments.
+use super::linked;
 use crate::{
     document::PartDocument,
     feature::{
@@ -51,10 +52,7 @@ pub(super) fn parse_plane_def(
         k if k == WORK_PLANE_NORMAL_TO_CURVE.0 => parse_line_point(refs, true),
         k if k == WORK_PLANE_LINE_PLANE_ANGLE.0 => parse_angle(doc, refs, &req.angle),
         k if k == WORK_PLANE_TWO_LINES.0 => parse_two_axes(refs),
-        other => Err(wire_err(
-            "create plane kind",
-            format!("supported kind, got {other:?}"),
-        )),
+        other => linked::parse(other, refs),
     }
 }
 
@@ -206,7 +204,7 @@ fn slot_refs(plane: &PartFeatureDefinition) -> Vec<String> {
         PartFeatureDefinition::ThroughTwoAxes(axes) => {
             axes.iter().copied().map(format_axis_ref).collect()
         }
-        _ => Vec::new(),
+        _ => linked::slots(plane),
     }
 }
 
@@ -229,6 +227,9 @@ fn from_slots(
         (PartFeatureDefinition::LineThroughPoint(_), _) => parse_line_point(refs, false),
         (PartFeatureDefinition::NormalToAxis(_), _) => parse_line_point(refs, true),
         (PartFeatureDefinition::ThroughTwoAxes(_), _) => parse_two_axes(refs),
+        (PartFeatureDefinition::WorkPlaneExtended(_), _) => {
+            linked::parse(&linked::described(current).0, refs)
+        }
         _ => Err(wire_err(REDEFINE, "a plane with reference slots")),
     }
 }

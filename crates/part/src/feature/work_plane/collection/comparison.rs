@@ -50,6 +50,7 @@ impl WorkPlaneDefinition {
             (WorkPlaneExtended(first), WorkPlaneExtended(second)) => first.same_recipe(second),
             (Axis(first), Axis(second)) => first.same_recipe(*second),
             (Point(first), Point(second)) => same_coordinates(*first, *second),
+            (WorkAxis(first), WorkAxis(second)) => first == second,
             (AxisThroughPoints(first), AxisThroughPoints(second)) => first == second,
             (PointAtReference(first), PointAtReference(second)) => first == second,
             (Ucs(first), Ucs(second)) => first.same_recipe(second),
