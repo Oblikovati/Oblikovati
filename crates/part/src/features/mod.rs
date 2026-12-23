@@ -113,6 +113,8 @@ mod panel_surface_primary_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;
 #[cfg(test)]
+mod spatial_item_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tool_tests;

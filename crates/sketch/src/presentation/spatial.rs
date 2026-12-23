@@ -59,7 +59,7 @@ impl SpatialStrokes {
         }));
     }
 
-    fn strokes(&self, deflection: f64) -> Vec<(SketchEntityId, Stroke)> {
+    pub(super) fn strokes(&self, deflection: f64) -> Vec<(SketchEntityId, Stroke)> {
         let mut strokes = self.straight_and_round(deflection);
         strokes.extend(self.freeform());
         strokes.extend(self.derived());

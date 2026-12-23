@@ -122,6 +122,33 @@ impl SketchKernelService {
         Ok(paths.flatten().collect())
     }
 
+    /// The point of a segment that is nearest to an endless line with a unit direction.
+    ///
+    /// # Example
+    /// ```
+    /// let down = [[1.0, 5.0, 9.0], [0.0, 0.0, -1.0]];
+    /// let at = oblikovati_sketch::SketchKernelService::nearest_on_segment(down, [0.0; 3], [4.0, 0.0, 0.0]);
+    /// assert_eq!(at, [1.0, 0.0, 0.0]);
+    /// ```
+    pub fn nearest_on_segment(line: [[f64; 3]; 2], start: [f64; 3], end: [f64; 3]) -> [f64; 3] {
+        let [origin, direction] = line;
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let across = |from: [f64; 3], to: [f64; 3]| {
+            let vector: [f64; 3] = std::array::from_fn(|i| to[i] - from[i]);
+            let along = dot(vector, direction);
+            std::array::from_fn(|i| vector[i] - direction[i] * along)
+        };
+        let (side, offset) = (across(start, end), across(start, origin));
+        let at = dot(offset, side) / dot(side, side);
+        // A segment along the view is one point on the screen, thus each of its points is correct.
+        let at = if at.is_finite() {
+            at.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        std::array::from_fn(|i| start[i] + (end[i] - start[i]) * at)
+    }
+
     /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.
     pub fn pick_profile_at(
         sketch: &Sketch2D,

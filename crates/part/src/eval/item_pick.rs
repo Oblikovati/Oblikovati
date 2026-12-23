@@ -33,7 +33,27 @@ pub(super) struct Sight<'a> {
     aperture: [f64; 2],
 }
 
-impl Sight<'_> {
+impl<'a> Sight<'a> {
+    pub(super) const fn new(
+        part: &'a PartDocument,
+        line: [[f64; 3]; 2],
+        spans: &'a [VisibleSpan],
+        aperture: [f64; 2],
+    ) -> Self {
+        Self {
+            part,
+            line,
+            spans,
+            aperture,
+        }
+    }
+
+    /// The distance of a visible point from the line, when a click there selects the point.
+    pub(super) fn near(&self, point: [f64; 3]) -> Option<f64> {
+        let (reach, distance) = self.measure(point);
+        (distance <= self.radius(reach) && self.shows(reach)).then_some(distance)
+    }
+
     /// How far `point` is along the line, and its distance from the line.
     pub(super) fn measure(&self, point: [f64; 3]) -> (f64, f64) {
         let [origin, direction] = self.line;
@@ -89,12 +109,7 @@ impl EvaluatedPart {
         spans: &[([f64; 2], bool)],
         aperture: [f64; 2],
     ) -> Result<Option<String>, DomainError> {
-        let sight = Sight {
-            part,
-            line,
-            spans,
-            aperture,
-        };
+        let sight = Sight::new(part, line, spans, aperture);
         let snapshot = part.to_eval_snapshot();
         match kind {
             SelectorKind::Face => self.face_item(&sight),

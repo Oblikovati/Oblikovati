@@ -2,7 +2,7 @@
 //! Pure wire-payload builders for [`super::sketch3d_panels_commit`] (#4303).
 
 use super::assembly_panels_helpers::{
-    spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text, spec_toggle,
+    spec_choice, spec_qty_expr, spec_scalar_cm, spec_text, spec_toggle,
 };
 use oblikovati_api::{
     types::{
@@ -21,16 +21,12 @@ use std::collections::BTreeMap;
 const VEC3_NORM_TOL: f64 = 1e-12;
 
 pub(super) struct Sketch3DPicks<'a> {
-    pub(super) all: &'a [([f64; 3], String)],
     pub(super) by_selector: &'a BTreeMap<String, Vec<([f64; 3], String)>>,
 }
 
 impl<'a> Sketch3DPicks<'a> {
-    pub(super) fn new(
-        all: &'a [([f64; 3], String)],
-        by_selector: &'a BTreeMap<String, Vec<([f64; 3], String)>>,
-    ) -> Self {
-        Self { all, by_selector }
+    pub(super) fn new(by_selector: &'a BTreeMap<String, Vec<([f64; 3], String)>>) -> Self {
+        Self { by_selector }
     }
 
     pub(super) fn for_selector(&self, id: &str) -> &'a [([f64; 3], String)] {
@@ -55,17 +51,26 @@ pub(super) fn basic_entity_payload(
 ) -> Result<(&'static str, Vec<[f64; 3]>, String), String> {
     use Sketch3DPanelKind as K;
     let pts = picks.for_selector("points");
-    let p0 = pts.first().map_or([0.0; 3], |(p, _)| *p);
+    if pts.len() < required_points(kind, delta) {
+        return Err(format!(
+            "{}: got {} points (expected >= {})",
+            kind.title(),
+            pts.len(),
+            required_points(kind, delta)
+        ));
+    }
+    let mut out_pts: Vec<[f64; 3]> = pts.iter().map(|(at, _)| *at).collect();
     let radius = match kind {
         K::Circle => circle_radius_expr(spec)?,
         _ => String::new(),
     };
-    let out_pts = match kind {
-        K::Point | K::Circle => vec![add3(p0, delta)],
-        K::Line => line_pts(pts, p0, delta),
-        K::Arc => arc_pts(spec, pts, p0)?,
-        _ => spline_pts(pts, p0, delta),
-    };
+    match kind {
+        K::Point | K::Circle => out_pts = vec![add3(out_pts[0], delta)],
+        K::Line if out_pts.len() == 1 => out_pts.push(add3(out_pts[0], delta)),
+        K::Line => out_pts.truncate(2),
+        K::Arc => out_pts.truncate(3),
+        _ => {}
+    }
     Ok((basic_entity_wire_kind(kind), out_pts, radius))
 }
 
@@ -90,43 +95,14 @@ fn circle_radius_expr(spec: &PropertyPanelSpec) -> Result<String, String> {
     Ok(spec_qty_expr(spec, "radius", "10 mm"))
 }
 
-fn line_pts(picks: &[([f64; 3], String)], p0: [f64; 3], delta: [f64; 3]) -> Vec<[f64; 3]> {
-    let p1 = picks
-        .get(1)
-        .map_or_else(|| default_second_pt(p0, delta), |(p, _)| *p);
-    vec![p0, p1]
-}
-
-/// Arc centre, start, and end; an unpicked start/end sits a radius away along +X/+Y.
-/// A malformed radius expression is an error, not a silent default.
-fn arc_pts(
-    spec: &PropertyPanelSpec,
-    picks: &[([f64; 3], String)],
-    p0: [f64; 3],
-) -> Result<Vec<[f64; 3]>, String> {
-    let r = spec_scalar_cm(spec, "radius")?.max(0.1);
-    let s = picks.get(1).map_or([p0[0] + r, p0[1], p0[2]], |(p, _)| *p);
-    let e = picks.get(2).map_or([p0[0], p0[1] + r, p0[2]], |(p, _)| *p);
-    Ok(vec![p0, s, e])
-}
-
-fn default_second_pt(p0: [f64; 3], delta: [f64; 3]) -> [f64; 3] {
-    if delta == [0.0; 3] {
-        [p0[0] + 1.0, p0[1], p0[2]]
-    } else {
-        add3(p0, delta)
+/// A line can get its end from a drag of the triad instead of a second point.
+fn required_points(kind: Sketch3DPanelKind, delta: [f64; 3]) -> usize {
+    use Sketch3DPanelKind as K;
+    match kind {
+        K::Line if delta == [0.0; 3] => 2,
+        K::Point | K::Circle | K::Line => 1,
+        _ => 3,
     }
-}
-
-fn spline_pts(picks: &[([f64; 3], String)], p0: [f64; 3], delta: [f64; 3]) -> Vec<[f64; 3]> {
-    if picks.len() >= 3 {
-        return picks.iter().map(|(p, _)| *p).collect();
-    }
-    vec![
-        p0,
-        [p0[0] + 1.0, p0[1] + 0.5, p0[2]],
-        default_second_pt([p0[0] + 2.0, p0[1], p0[2]], delta),
-    ]
 }
 
 fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -152,25 +128,36 @@ pub(super) fn build_helix_entity_args(
     sid: i64,
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
-) -> AddSketch3DEntityArgs {
-    let origin = picks.all.first().map_or([0.0; 3], |(p, _)| *p);
-    let d_mm = spec_scalar_raw(spec, "diameter").unwrap_or(20.0).max(1.0);
-    let revs = spec_text(spec, "revolutions")
-        .trim()
-        .parse::<f64>()
-        .unwrap_or(3.0)
-        .max(0.25);
-    AddSketch3DEntityArgs {
+) -> Result<AddSketch3DEntityArgs, String> {
+    let (center, _) = picks
+        .for_selector("points")
+        .last()
+        .ok_or("Helical Curve: got 0 points (expected a center point)")?;
+    let diameter = positive_value("diameter", spec_scalar_cm(spec, "diameter")?)?;
+    let typed = spec_text(spec, "revolutions");
+    let turns = typed.trim().parse::<f64>().map_err(|_| {
+        format!("Helical Curve revolutions: invalid value {typed:?} (expected a number > 0)")
+    })?;
+    Ok(AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_HELICAL.0.as_ref().into(),
-        points: Some(vec![Some(origin.to_vec())]),
+        points: Some(vec![Some(center.to_vec())]),
         axis: Some(vec![0.0, 0.0, 1.0]),
-        radius: format!("{} mm", d_mm * 0.5),
+        radius: format!("{} cm", diameter * 0.5),
         pitch: spec_qty_expr(spec, "pitch", "10 mm"),
-        revolutions: revs,
+        revolutions: positive_value("revolutions", turns)?,
         clockwise: spec_toggle(spec, "clockwise", false),
         ..Default::default()
+    })
+}
+
+fn positive_value(field: &str, value: f64) -> Result<f64, String> {
+    if value.is_finite() && value > 0.0 {
+        return Ok(value);
     }
+    Err(format!(
+        "Helical Curve {field}: invalid value {value} (expected finite > 0)"
+    ))
 }
 
 fn parse_equation_param(spec: &PropertyPanelSpec, field: &str) -> Result<f64, String> {
@@ -471,4 +458,13 @@ pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
         .trim_start_matches("occ:")
         .parse::<u64>()
         .map_err(|_| format!("3D sketch entity: expected numeric id, got {trimmed:?}"))
+}
+
+pub(super) fn is_non_point_entity_ref(entity: &str) -> bool {
+    const SHAPES: [&str; 8] = [
+        "face:", "edge:", "axis:", "plane:", "spline:", "curve:", "line:", "work ",
+    ];
+    let lower = entity.trim().to_ascii_lowercase();
+    let is_origin_line = lower.starts_with("origin/") && !lower.starts_with("origin/point/");
+    is_origin_line || SHAPES.iter().any(|shape| lower.starts_with(shape))
 }

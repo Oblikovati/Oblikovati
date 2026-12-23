@@ -58,6 +58,25 @@ impl EvaluatedPart {
         Ok(nearest.map(SurfacePick::into_event))
     }
 
+    /// The plane of a face as `[origin, u axis, v axis, outward normal]`, in which the UV of
+    /// [`Self::pick_surface`] is a position; `None` when no body has a planar face of that name.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    /// assert!(evaluated.planar_face_frame(b"no face").is_none());
+    /// ```
+    pub fn planar_face_frame(&self, key: &[u8]) -> Option<[[f64; 3]; 4]> {
+        let (scope, document) = (self.scope(), self.document_guid());
+        let mut bodies = self.evaluation().ordered_bodies();
+        // A body answers with an error when the face belongs to a different body.
+        let frame = bodies.find_map(|body| body.planar_face_frame(scope, document, key).ok());
+        frame.flatten()
+    }
+
     pub(super) fn nearest_pick(
         &self,
         part: &PartDocument,

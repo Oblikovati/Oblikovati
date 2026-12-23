@@ -451,7 +451,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
         self.maybe_open_constraint_dialog_for_error(&msg);
-        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        // The command line tool of a 3D sketch command has no selection fields, but its panel does.
+        let has_own_panel = self.sketch3d_panels.active_panel().is_some();
+        let tool = self.workspace.repl().active_tool();
+        if let Some(spec) = tool.filter(|_| !has_own_panel).map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
         self.shell

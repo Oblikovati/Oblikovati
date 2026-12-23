@@ -86,7 +86,7 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     assert_eq!(rt.end_sketch3d_triad_drag(), Some([3.0, 5.0, 0.0]));
     assert!(rt.sketch3d_triad_drag().is_some_and(|d| !d.active));
 
-    // Apply via PropertyPanelEvent commits while keeping the panel open.
+    // Without a part nothing can be committed, thus Apply and OK keep the panel and tell why.
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::FieldChanged {
             field_id: "angle".into(),
@@ -102,11 +102,9 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     );
     assert!(rt.shell().property_panel().is_open());
 
-    // OK via PropertyPanelEvent commits and closes the panel.
-    let _ = rt.handle_sketch3d_viewport_pick("line:11", [2.0, 0.0, 0.0]);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert_eq!(rt.active_sketch3d_panel(), None);
-    assert!(!rt.shell().property_panel().is_open());
+    assert!(rt.shell().property_panel().is_open());
+    assert!(rt.status_message().contains("needs a part"));
 }
 
 #[test]
@@ -183,71 +181,39 @@ fn sketch3d_basic_entity_payload_builds_line_arc_and_circle() {
     use super::super::sketch3d_panels_helpers::{Sketch3DPicks, basic_entity_payload};
     let spec = Sketch3DPanelKind::Circle.panel_spec(ToolLaunchMode::Create);
     let p0 = [1.0, 2.0, 3.0];
-    let raw = vec![(p0, "vertex:a".to_owned())];
-    let by_sel = std::collections::BTreeMap::from([("points".into(), raw.clone())]);
-    let picks = Sketch3DPicks::new(&raw, &by_sel);
+    let points = vec![p0, [2.0, 2.0, 3.0], [1.0, 3.0, 3.0]];
+    let named = |points: &[[f64; 3]]| -> Vec<([f64; 3], String)> {
+        points
+            .iter()
+            .map(|at| (*at, "vertex:a".to_owned()))
+            .collect()
+    };
+    let raw = named(&points);
+    let by_sel = std::collections::BTreeMap::from([("points".into(), raw)]);
+    let picks = Sketch3DPicks::new(&by_sel);
     let line = basic_entity_payload(Sketch3DPanelKind::Line, &spec, &picks, [0.0; 3]).unwrap();
-    assert_eq!((line.0, line.1), ("line", vec![p0, [2.0, 2.0, 3.0]]));
+    assert_eq!((line.0, line.1), ("line", points[..2].to_vec()));
     let arc = basic_entity_payload(Sketch3DPanelKind::Arc, &spec, &picks, [0.0; 3]).unwrap();
-    assert_eq!(arc.0, "arc");
-    assert_eq!(arc.1, vec![p0, [2.0, 2.0, 3.0], [1.0, 3.0, 3.0]]);
+    assert_eq!((arc.0, arc.1), ("arc", points.clone()));
     let cir = basic_entity_payload(Sketch3DPanelKind::Circle, &spec, &picks, [0.0; 3]).unwrap();
     assert_eq!(
         (cir.0, cir.1, cir.2.as_str()),
         ("circle", vec![p0], "10 mm")
     );
-}
-
-fn set_text_override(
-    ctrl: &mut oblikovati_command_core::PanelControlSpec,
-    overrides: &[(&str, &str)],
-) {
-    let oblikovati_command_core::PanelControlSpec::TextInput { id, value, .. } = ctrl else {
-        return;
-    };
-    if let Some((_, next)) = overrides.iter().find(|(k, _)| *k == id) {
-        *value = (*next).into();
-    }
-}
-
-fn equation_spec_with(overrides: &[(&str, &str)]) -> oblikovati_command_core::PropertyPanelSpec {
-    let mut spec = Sketch3DPanelKind::EquationCurve.panel_spec(ToolLaunchMode::Create);
-    for ctrl in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
-        set_text_override(ctrl, overrides);
-    }
-    spec
-}
-
-#[test]
-fn equation_curve_args_accept_valid_bounds_and_reject_non_increasing() {
-    use super::super::sketch3d_panels_helpers::build_equation_entity_args;
-    let spec = equation_spec_with(&[("t0", "0.5"), ("t1", "2.5")]);
-    let ok = build_equation_entity_args(0, &spec).expect("valid bounds");
-    assert_eq!((ok.t0, ok.t1), (0.5, 2.5));
-    for (t0, t1) in [("1.0", "1.0"), ("3.0", "2.0")] {
-        let err = build_equation_entity_args(0, &equation_spec_with(&[("t0", t0), ("t1", t1)]))
-            .expect_err("t1 <= t0 must fail");
-        assert!(err.contains("greater than"), "{err}");
-    }
-}
-
-#[test]
-fn equation_curve_args_reject_unparseable_or_non_finite_bounds() {
-    use super::super::sketch3d_panels_helpers::build_equation_entity_args;
-    for (t0, t1, bad) in [("oops", "1.0", "oops"), ("0.0", "NaN", "NaN")] {
-        let err = build_equation_entity_args(0, &equation_spec_with(&[("t0", t0), ("t1", t1)]))
-            .expect_err("invalid parameter must fail");
-        assert!(err.contains(bad) && err.contains("number"), "{err}");
-    }
-}
-
-#[test]
-fn equation_curve_args_reject_empty_coordinate_expressions() {
-    use super::super::sketch3d_panels_helpers::build_equation_entity_args;
-    for field in ["xExpr", "yExpr", "zExpr"] {
-        let err = build_equation_entity_args(0, &equation_spec_with(&[(field, "   ")]))
-            .expect_err("empty coordinate expression must fail");
-        assert!(err.contains(field) && err.contains("non-empty"), "{err}");
+    // One point is not sufficient, but a drag of the triad can give the end of a line.
+    let raw = named(&points[..1]);
+    let by_sel = std::collections::BTreeMap::from([("points".into(), raw)]);
+    let picks = Sketch3DPicks::new(&by_sel);
+    let payload = |kind, delta| basic_entity_payload(kind, &spec, &picks, delta);
+    let dragged = payload(Sketch3DPanelKind::Line, [1.0, 0.0, 0.0]).unwrap();
+    assert_eq!(dragged.1, points[..2].to_vec());
+    for kind in [
+        Sketch3DPanelKind::Line,
+        Sketch3DPanelKind::Arc,
+        Sketch3DPanelKind::Spline,
+    ] {
+        let refused = payload(kind, [0.0; 3]).unwrap_err();
+        assert!(refused.contains("got 1 points (expected >= "), "{refused}");
     }
 }
 
@@ -267,9 +233,9 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     };
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(edit));
     assert!(rt.status_message().contains("updated angle"));
+    // The 3D sketch tool gets the OK, not the assembly panel that was open before.
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert_eq!(rt.active_sketch3d_panel(), None);
-    assert!(!rt.shell().property_panel().is_open());
+    assert!(rt.status_message().contains("needs a part"));
 }
 
 fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {

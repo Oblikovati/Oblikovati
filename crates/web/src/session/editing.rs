@@ -51,7 +51,7 @@ impl WebSession {
             .map(|feat| WebFeatureSummary {
                 id: feat.id.raw(),
                 name: feat.name.clone(),
-                kind: feat.kind.clone(),
+                kind: feat.kind.to_owned(),
                 status: if feat.suppressed {
                     "Suppressed"
                 } else {

@@ -9,14 +9,15 @@ use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
-const EXTENT: [u32; 2] = [1280, 800];
+/// The window is wide, thus an open panel at the left does not cover the model.
+const EXTENT: [u32; 2] = [1920, 800];
 
-fn frame(rt: &mut Runtime) {
+pub(super) fn frame(rt: &mut Runtime) {
     rt.step_frame(EXTENT, [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
 /// Look down on a box from (0, 0) to (2, 1) that is 0.5 cm high; (1, 0.5) is in the centre.
-fn runtime_over_box() -> Runtime {
+pub(super) fn runtime_over_box() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Picks", "5 mm");
     look_down(&mut rt);
@@ -34,13 +35,17 @@ fn look_down(rt: &mut Runtime) {
 }
 
 /// Click at a position of the XY plane, in centimeters.
-fn click_at(rt: &mut Runtime, [x, y]: [f64; 2]) {
-    let pixels = f64::from(EXTENT[1]) / rt.current_camera().scale;
-    let at = [640.0 + (x - 1.0) * pixels, 400.0 - (y - 0.5) * pixels];
-    let [x, y] = at.map(|value| value.round() as i32);
+pub(super) fn click_at(rt: &mut Runtime, at: [f64; 2]) {
+    let [x, y] = pixel_at(rt, at);
     let click = json!({"x": x, "y": y, "button": "left"});
     call_wire(rt, METHOD_VIEWPORT_CLICK, click);
     frame(rt);
+}
+
+pub(super) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
+    let pixels = f64::from(EXTENT[1]) / rt.current_camera().scale;
+    let at = [960.0 + (x - 1.0) * pixels, 400.0 - (y - 0.5) * pixels];
+    at.map(|value| value.round() as i32)
 }
 
 fn selection(rt: &Runtime, field: &str) -> Vec<String> {

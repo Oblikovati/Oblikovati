@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Clicks and drags in the viewport for the 3D sketch tools (#4308).
+//!
+//! A click selects the point, curve, edge, or face that the window shows at the cursor. A click
+//! beside each point gives the position on the plane that faces the view and goes through the
+//! last point, thus the user can continue at the depth of the last click.
+
+use super::{
+    DesktopRuntime, part_panel_picks::kind_name, part_panels::point_hits_any_widget,
+    sketch3d_panels_commit::SelectorSlot,
+};
+use oblikovati_command_core::{PanelValue, SelectorKind};
+use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadAxis};
+use oblikovati_viewport::{
+    ViewRay, ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+};
+use oblikovati_workspace::DocumentFiles;
+
+/// The text that a selector shows for an item, and the position of the item.
+type SpatialPick = (String, [f64; 3]);
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Give a pointer event to the open 3D sketch panel; false when the event is not for it.
+    pub(super) fn try_route_sketch3d_pointer_event(&mut self, event: &ViewportEvent) -> bool {
+        let Some(kind) = self.sketch3d_panels.active_panel() else {
+            return false;
+        };
+        match event {
+            ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
+                self.drag_sketch3d_triad(*position)
+            }
+            ViewportEvent::Input(ViewportInput::Button {
+                button: ViewportButton::Left,
+                pressed: true,
+                position,
+                modifiers,
+            }) => self.press_sketch3d(kind, *position, *modifiers),
+            ViewportEvent::Input(ViewportInput::Button {
+                button: ViewportButton::Left,
+                ..
+            }) => self.end_sketch3d_triad_drag().is_some(),
+            _ => false,
+        }
+    }
+
+    fn drag_sketch3d_triad(&mut self, position: [i32; 2]) -> bool {
+        let drag = self.sketch3d_panels.triad_drag().filter(|it| it.active);
+        let Some((axis, origin)) = drag.map(|it| (it.axis, it.origin)) else {
+            return false;
+        };
+        match self.view_line_at(position) {
+            Ok((ray, _)) => {
+                // A view along the axis or in the plane gives no position; the last one stays.
+                let at = point_on_triad(&ray, axis, origin);
+                at.is_some_and(|at| self.update_sketch3d_triad_drag(at).is_some())
+            }
+            Err(reason) => {
+                self.status_message = reason;
+                true
+            }
+        }
+    }
+
+    fn press_sketch3d(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+        modifiers: ViewportModifiers,
+    ) -> bool {
+        if self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
+        {
+            return false;
+        }
+        let done = if modifiers.shift {
+            self.free_sketch3d_point(position).map(|(_, at)| {
+                self.begin_sketch3d_triad_drag(triad_axis_for_modifiers(modifiers), at);
+            })
+        } else {
+            self.click_sketch3d(kind, position)
+        };
+        if let Err(reason) = done {
+            self.status_message = reason;
+        }
+        true
+    }
+
+    fn click_sketch3d(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+    ) -> Result<(), String> {
+        let field = self
+            .active_sketch3d_selector()
+            .ok_or_else(|| format!("{} has no selection field", kind.title()))?;
+        let (item, at) = self.sketch3d_item(kind, &field, position)?;
+        let selected = self.sketch3d_panels.selector_picks(&field.id);
+        let mut rest: Vec<String> = selected.iter().map(|(_, item)| item.clone()).collect();
+        if field.id != "points" && rest.contains(&item) {
+            rest.retain(|selected| *selected != item);
+            self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(rest));
+            return Ok(());
+        }
+        if kind == Sketch3DPanelKind::Circle {
+            // The second point of the command line is a direction, but a second click is a new center.
+            self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(Vec::new()));
+        }
+        self.handle_sketch3d_viewport_pick(&item, at);
+        Ok(())
+    }
+
+    fn sketch3d_item(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field: &SelectorSlot,
+        position: [i32; 2],
+    ) -> Result<SpatialPick, String> {
+        if field.id == "points" && kind == Sketch3DPanelKind::CurveOnFace {
+            return self.point_on_selected_face(position);
+        }
+        let wanted = pick_kind(field);
+        let ((ray, spans), aperture) = self.pick_sight(position)?;
+        let line = [ray.origin, ray.direction];
+        let found = self
+            .workspace
+            .pick_spatial_item(wanted, line, &spans, aperture);
+        if let Some(item) = found.map_err(|cause| cause.to_string())? {
+            return Ok(item);
+        }
+        if field.id == "points" {
+            return self.free_sketch3d_point(position);
+        }
+        let (label, wanted) = (&field.label, kind_name(wanted));
+        Err(format!(
+            "{label}: no {wanted} at this point. Select a {wanted}."
+        ))
+    }
+
+    /// The parameters of a position on the selected face, which is the input of the command.
+    fn point_on_selected_face(&mut self, position: [i32; 2]) -> Result<SpatialPick, String> {
+        let selected = self.sketch3d_panels.selector_picks("face");
+        let face = selected.first().map(|(_, face)| face.clone());
+        let face = face.ok_or("Fit Points: select the target face first")?;
+        let (ray, spans) = self.view_line_at(position)?;
+        let hit = self
+            .workspace
+            .pick_active_surface([ray.origin, ray.direction], &spans)
+            .map_err(|cause| cause.to_string())?;
+        let on_face = hit.filter(|hit| face == format!("face:{}", hit.face_key));
+        let [u, v] = on_face.ok_or("Fit Points: click on the target face")?.uv;
+        Ok((format!("uv:{u},{v}"), [u, v, 0.0]))
+    }
+
+    fn free_sketch3d_point(&self, position: [i32; 2]) -> Result<SpatialPick, String> {
+        let (ray, _) = self.view_line_at(position)?;
+        let last = self.sketch3d_panels.selector_picks("points").last();
+        let at = point_facing_view(&ray, last.map_or([0.0; 3], |(at, _)| *at))
+            .ok_or("Points: the work plane is behind the camera at this point")?;
+        Ok((format!("{},{},{}", at[0], at[1], at[2]), at))
+    }
+}
+
+/// The 3D sketch commands name their own curves by number, thus an edge of a body is no input.
+fn pick_kind(field: &SelectorSlot) -> SelectorKind {
+    match field.id.as_str() {
+        "spline" | "curve" | "curves" | "lines" | "entities" => SelectorKind::SketchEntity,
+        "secondSet" => SelectorKind::WorkPlane,
+        _ => field.kind,
+    }
+}
+
+/// The position on the principal plane through `base` that is nearest to a right angle to the view.
+pub(super) fn point_facing_view(ray: &ViewRay, base: [f64; 3]) -> Option<[f64; 3]> {
+    let steepness = |axis: &usize| ray.direction[*axis].abs();
+    let across = (0..3).max_by(|a, b| steepness(a).total_cmp(&steepness(b)))?;
+    point_on_level(ray, across, base)
+}
+
+/// The position of a view line where the coordinate `axis` is the one of `base`.
+fn point_on_level(ray: &ViewRay, axis: usize, base: [f64; 3]) -> Option<[f64; 3]> {
+    let reach = (base[axis] - ray.origin[axis]) / ray.direction[axis];
+    if !reach.is_finite() || reach < 0.0 {
+        return None;
+    }
+    let mut at = std::array::from_fn(|i| ray.origin[i] + ray.direction[i] * reach);
+    // The calculation can lose the last digits of a coordinate that is known exactly.
+    at[axis] = base[axis];
+    Some(at)
+}
+
+/// Where a drag along an axis or in a plane of the triad puts its origin.
+pub(super) fn point_on_triad(
+    ray: &ViewRay,
+    axis: Sketch3DTriadAxis,
+    origin: [f64; 3],
+) -> Option<[f64; 3]> {
+    use Sketch3DTriadAxis as T;
+    match axis {
+        T::X => point_on_axis(ray, 0, origin),
+        T::Y => point_on_axis(ray, 1, origin),
+        T::Z => point_on_axis(ray, 2, origin),
+        T::Xy => point_on_level(ray, 2, origin),
+        T::Yz => point_on_level(ray, 0, origin),
+        T::Xz => point_on_level(ray, 1, origin),
+    }
+}
+
+/// The position on an axis through `origin` that is nearest to the view line.
+fn point_on_axis(ray: &ViewRay, axis: usize, origin: [f64; 3]) -> Option<[f64; 3]> {
+    // Without its part along the axis, the view line shows the axis as one point.
+    let (j, k) = ((axis + 1) % 3, (axis + 2) % 3);
+    let (dj, dk) = (ray.direction[j], ray.direction[k]);
+    let offset = [origin[j] - ray.origin[j], origin[k] - ray.origin[k]];
+    let reach = offset[0].mul_add(dj, offset[1] * dk) / dj.mul_add(dj, dk * dk);
+    let mut at = origin;
+    at[axis] = ray.direction[axis].mul_add(reach, ray.origin[axis]);
+    at[axis].is_finite().then_some(at)
+}
+
+const fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {
+    match (mods.control, mods.alt) {
+        (true, true) => Sketch3DTriadAxis::Xy,
+        (true, false) => Sketch3DTriadAxis::Z,
+        (false, true) => Sketch3DTriadAxis::Y,
+        (false, false) => Sketch3DTriadAxis::X,
+    }
+}

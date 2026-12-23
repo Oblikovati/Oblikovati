@@ -4,7 +4,7 @@ use super::snapshot::{PICK_TOLERANCE, sight_line};
 use super::*;
 use martensite_tkbrep::{brep_adaptor::BRepAdaptorSurface, topods};
 use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::Orientation};
-use martensite_tkmath::gp::Line3;
+use martensite_tkmath::{geom_abs::SurfaceType, gp::Line3};
 use martensite_tktopalgo::int_curves_face::IntCurvesFaceShapeIntersector;
 
 /// One named face point on a line, with the native surface parameters.
@@ -45,6 +45,43 @@ impl NamedSolid {
         }
         Ok(best)
     }
+
+    /// The plane of a face as `[origin, u axis, v axis, outward normal]`; `None` when the face is
+    /// not planar. A position `origin + u * axis + v * axis` has the parameters `[u, v]` of a hit.
+    /// Example: `body.planar_face_frame(&history, document, &key)?`.
+    pub fn planar_face_frame(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<Option<[[f64; 3]; 4]>, String> {
+        let text = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+        let face = self.native_face(history, document, key)?;
+        let surface = BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, false);
+        let surface = surface.map_err(text)?;
+        if surface.get_type().map_err(text)? != SurfaceType::Plane {
+            return Ok(None);
+        }
+        let plane = surface.plane().map_err(text)?;
+        let frame = plane.position();
+        let [x, y] = [frame.x_direction(), frame.y_direction()].map(|axis| *axis.coordinates());
+        // A mirrored body can have a left-handed plane, thus the axes give the normal.
+        let normal: [f64; 3] = std::array::from_fn(|i| {
+            let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+            x[j].mul_add(y[k], -(x[k] * y[j]))
+        });
+        let sign = outward_sign(face);
+        let outward = normal.map(|part| sign * part);
+        Ok(Some([*frame.location().coordinates(), x, y, outward]))
+    }
+}
+
+fn outward_sign(face: &Shape) -> f64 {
+    if face.orientation() == Orientation::Reversed {
+        -1.0
+    } else {
+        1.0
+    }
 }
 
 fn face_hit(
@@ -68,11 +105,7 @@ fn face_hit(
     let surface = BRepAdaptorSurface::with_face(&topods::face(face).map_err(text)?, true);
     let frame = surface.map_err(text)?.d1(u, v).map_err(text)?;
     let normal = frame.d1u.crossed(frame.d1v);
-    let sign = if face.orientation() == Orientation::Reversed {
-        -1.0
-    } else {
-        1.0
-    };
+    let sign = outward_sign(face);
     let length = normal.magnitude();
     Ok(Some(NamedSurfaceHit {
         face_key: key.to_vec(),

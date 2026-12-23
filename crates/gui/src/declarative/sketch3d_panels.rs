@@ -255,11 +255,20 @@ fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
 }
 
 fn basic_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
-    let mut out = vec![selector("points", "Points", SelectorKind::Vertex, 1, None)];
-    if matches!(kind, Sketch3DPanelKind::Circle | Sketch3DPanelKind::Arc) {
-        out.push(qty("radius", "Radius", Dimension::Length, "10 mm"));
-    }
+    let least = match kind {
+        Sketch3DPanelKind::Line => 2,
+        Sketch3DPanelKind::Arc => 3,
+        _ => 1,
+    };
+    let mut out = vec![selector(
+        "points",
+        "Points",
+        SelectorKind::Vertex,
+        least,
+        None,
+    )];
     if kind == Sketch3DPanelKind::Circle {
+        out.push(qty("radius", "Radius", Dimension::Length, "10 mm"));
         out.push(enum_choice("plane", "Plane", &["XY", "YZ", "XZ"]));
     }
     out.push(toggle("construction", "Construction", false));
@@ -299,6 +308,7 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
 
 fn helical_controls() -> Vec<PanelControlSpec> {
     vec![
+        selector("points", "Center", SelectorKind::Vertex, 1, Some(1)),
         enum_choice(
             "mode",
             "Type",

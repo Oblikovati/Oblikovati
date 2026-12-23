@@ -54,6 +54,31 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
     }
 
+    /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the
+    /// click found it. The items are as in [`EvaluatedPart::pick_spatial_item`], and the other
+    /// arguments are as in [`Self::pick_active_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let picked = ws.pick_spatial_item(SelectorKind::Vertex, line, &[], [0.1, 0.0]);
+    /// assert!(picked.is_err(), "no part is open");
+    /// ```
+    pub fn pick_spatial_item(
+        &mut self,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<(String, [f64; 3])>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.pick_spatial_item(part, kind, line, spans, aperture)?)
+    }
+
     /// Change a Model Browser row of the active Part into the item that a selector of `kind`
     /// takes. The rows are as in [`EvaluatedPart::row_item`].
     ///

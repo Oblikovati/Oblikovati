@@ -11,7 +11,8 @@ use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
 pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
-const EXTENT: [u32; 2] = [1280, 800];
+/// The window is wide, thus an open panel at the left does not cover the sketch.
+const EXTENT: [u32; 2] = [1920, 800];
 
 /// A part with an open XY sketch. The view looks at the sketch from above.
 pub(super) fn open_sketch() -> Runtime {
@@ -36,7 +37,7 @@ pub(super) fn frame(rt: &mut Runtime) {
 pub(super) fn pixel(rt: &Runtime, at: [f64; 2]) -> [i32; 2] {
     let pixels = f64::from(EXTENT[1]) / rt.current_camera().scale;
     [
-        (640.0 + at[0] * pixels) as i32,
+        (960.0 + at[0] * pixels) as i32,
         (400.0 - at[1] * pixels) as i32,
     ]
 }

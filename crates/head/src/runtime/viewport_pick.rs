@@ -12,7 +12,7 @@ const PICKABLE_KINDS: [&str; 2] = ["face", "surface"];
 const DEFAULT_PROMPT: &str = "Select a face";
 
 /// A view line and its visible parts `[enter, leave]`; true when a section cap closes the part.
-type ViewLine = (ViewRay, Vec<([f64; 2], bool)>);
+pub(super) type ViewLine = (ViewRay, Vec<([f64; 2], bool)>);
 
 /// The active pick session and the events that no client has received yet.
 #[derive(Default)]

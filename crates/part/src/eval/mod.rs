@@ -20,6 +20,7 @@ mod overlap;
 mod overlap_tests;
 mod row_item;
 mod sketch_overlay;
+mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;

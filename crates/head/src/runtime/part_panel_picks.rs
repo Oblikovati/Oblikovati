@@ -7,6 +7,7 @@
 use super::{
     DesktopRuntime,
     part_panels::{point_hits_any_widget, sliceless_commit_refusal},
+    viewport_pick::ViewLine,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
 use oblikovati_workspace::DocumentFiles;
@@ -121,17 +122,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
+    /// The view line at a pixel, and the pick radius at its start with the growth per centimeter.
+    pub(super) fn pick_sight(&self, at: [i32; 2]) -> Result<(ViewLine, [f64; 2]), String> {
+        let seen = self.view_line_at(at)?;
+        let (beside, _) = self.view_line_at([at[0] + PICK_RADIUS_PIXELS, at[1]])?;
+        let aperture = [
+            distance(seen.0.origin, beside.origin),
+            distance(seen.0.direction, beside.direction),
+        ];
+        Ok((seen, aperture))
+    }
+
     pub(super) fn item_at(
         &mut self,
         kind: SelectorKind,
         at: [i32; 2],
     ) -> Result<Option<String>, String> {
-        let (ray, spans) = self.view_line_at(at)?;
-        let (beside, _) = self.view_line_at([at[0] + PICK_RADIUS_PIXELS, at[1]])?;
-        let aperture = [
-            distance(ray.origin, beside.origin),
-            distance(ray.direction, beside.direction),
-        ];
+        let ((ray, spans), aperture) = self.pick_sight(at)?;
         let line = [ray.origin, ray.direction];
         let found = self
             .workspace
@@ -219,7 +226,7 @@ fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
     controls.filter_map(field).collect()
 }
 
-const fn kind_name(kind: SelectorKind) -> &'static str {
+pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
     match kind {
         SelectorKind::Face => "face",
         SelectorKind::Edge => "edge",

@@ -40,10 +40,7 @@ fn panel_surface_reqs(
     kind: Sketch3DPanelKind,
 ) -> Result<Vec<oblikovati_api::wire::AddSketch3DSurfaceCurveArgs>, String> {
     let spec = rt.shell().property_panel().active_spec().expect("spec");
-    let picks = Sketch3DPicks::new(
-        rt.sketch3d_panels.picks(),
-        rt.sketch3d_panels.all_selector_picks(),
-    );
+    let picks = Sketch3DPicks::new(rt.sketch3d_panels.all_selector_picks());
     build_surface_curve_requests(0, kind, spec, &picks)
 }
 
@@ -76,7 +73,6 @@ fn curve_on_face_uses_points_selector_uv_not_face_pick() {
     let _ = rt.handle_sketch3d_viewport_pick("pt:2", [0.75, 0.9, 0.0]);
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     let picks = Sketch3DPicks {
-        all: rt.sketch3d_panels.picks(),
         by_selector: rt.sketch3d_panels.all_selector_picks(),
     };
     let reqs = build_surface_curve_requests(0, Sketch3DPanelKind::CurveOnFace, spec, &picks)
@@ -114,7 +110,6 @@ fn bend_caps_lines_selector_to_two_most_recent_picks() {
     }
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     let picks = Sketch3DPicks {
-        all: rt.sketch3d_panels.picks(),
         by_selector: rt.sketch3d_panels.all_selector_picks(),
     };
     let bend = build_bend_entity_args(0, spec, &picks).expect("bend args");
@@ -154,10 +149,7 @@ fn selector_activated_replaces_full_single_slot_even_with_unbounded_sibling() {
         "origin/axis/x"
     );
     let spec = rt.shell().property_panel().active_spec().expect("spec");
-    let picks = Sketch3DPicks::new(
-        rt.sketch3d_panels.picks(),
-        rt.sketch3d_panels.all_selector_picks(),
-    );
+    let picks = Sketch3DPicks::new(rt.sketch3d_panels.all_selector_picks());
     let reqs = build_surface_curve_requests(0, Sketch3DPanelKind::SilhouetteCurve, spec, &picks)
         .expect("silhouette args");
     assert_eq!(reqs[0].view_dir, Some(vec![1.0, 0.0, 0.0]));

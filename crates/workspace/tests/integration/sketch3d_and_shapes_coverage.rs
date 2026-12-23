@@ -17,7 +17,7 @@ use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 #[derive(Default)]
-struct SeqGuids(u64);
+pub(crate) struct SeqGuids(u64);
 
 impl GuidSource for SeqGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -28,7 +28,7 @@ impl GuidSource for SeqGuids {
     }
 }
 
-fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
+pub(crate) fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode payload");
     let reply = host
         .call(method, &raw)

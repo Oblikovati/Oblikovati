@@ -13,7 +13,6 @@ use oblikovati_gui::{
     GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
     Sketch3DViewportAction,
 };
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -87,58 +86,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    pub(super) fn try_route_sketch3d_pointer_event(&mut self, event: &ViewportEvent) -> bool {
-        if self.sketch3d_panels.active_panel().is_none() {
-            return false;
-        }
-        match event {
-            ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
-                self.route_s3d_cursor_move([f64::from(position[0]), f64::from(position[1])])
-            }
-            ViewportEvent::Input(ViewportInput::Button {
-                button: ViewportButton::Left,
-                pressed,
-                position,
-                modifiers,
-            }) => self.route_s3d_left_button(
-                *pressed,
-                [f64::from(position[0]), f64::from(position[1])],
-                *modifiers,
-            ),
-            _ => false,
-        }
-    }
-
-    fn route_s3d_cursor_move(&mut self, pos: [f64; 2]) -> bool {
-        if !self.sketch3d_panels.triad_drag().is_some_and(|d| d.active) {
-            return false;
-        }
-        let world = [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0];
-        self.update_sketch3d_triad_drag(world).is_some()
-    }
-
-    fn route_s3d_left_button(
-        &mut self,
-        pressed: bool,
-        pos: [f64; 2],
-        mods: ViewportModifiers,
-    ) -> bool {
-        if !pressed {
-            return self.end_sketch3d_triad_drag().is_some();
-        }
-        if !(260.0..=980.0).contains(&pos[0]) || !(120.0..=740.0).contains(&pos[1]) {
-            return false;
-        }
-        let pt = [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0];
-        if mods.shift {
-            let axis = triad_axis_for_modifiers(mods);
-            return self.begin_sketch3d_triad_drag(axis, pt);
-        }
-        let idx = self.sketch3d_panels.picks().len() + 1;
-        self.handle_sketch3d_viewport_pick(&format!("vertex:{idx}"), pt)
-            .is_some()
-    }
-
     /// Route a 3D viewport entity/point pick into the active declarative 3D Sketch panel.
     ///
     /// # Example
@@ -175,7 +122,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         point: [f64; 3],
     ) -> Option<(Sketch3DViewportAction, Option<String>)> {
         let explicit = std::mem::take(&mut self.frame.sketch3d_selector_explicit);
-        let target = self.pick_sketch3d_selector_target(explicit);
+        let target = self
+            .pick_sketch3d_selector_target(explicit)
+            .map(|slot| (slot.id, slot.max_count));
         let action = match &target {
             Some((id, max)) => self
                 .sketch3d_panels
@@ -192,11 +141,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((action, target_id))
     }
 
-    fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<(String, Option<usize>)> {
+    fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<SelectorSlot> {
         let panel = self.shell.property_panel();
         let slots = selector_slots(panel.active_spec()?);
         let idx = pick_target_selector(&slots, panel.active_selector(), explicit)?;
-        Some((slots[idx].id.clone(), slots[idx].max_count))
+        slots.into_iter().nth(idx)
+    }
+
+    /// The selector that the next click fills.
+    pub(super) fn active_sketch3d_selector(&self) -> Option<SelectorSlot> {
+        self.pick_sketch3d_selector_target(self.frame.sketch3d_selector_explicit)
     }
 
     fn sync_sketch3d_pick_panel(
@@ -296,13 +250,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn commit_sketch3d_panel(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let kind = self.sketch3d_panels.active_panel()?;
-        let picks = self.sketch3d_panels.picks().to_vec();
         let by_selector = self.sketch3d_panels.all_selector_picks().clone();
         let triad_delta = self
             .sketch3d_panels
             .triad_drag()
             .map_or([0.0; 3], Sketch3DTriadDrag::delta);
-        let bundled = Sketch3DPicks::new(&picks, &by_selector);
+        let bundled = Sketch3DPicks::new(&by_selector);
         let msg = match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
             Ok(msg) => msg,
             Err(err) => {
@@ -478,13 +431,4 @@ fn advance_sketch3d_selector_pick(
     drop(panel.edit_field(target_id, PanelValue::Selection(selected)));
     let next_active = next_active_selector_after_pick(&slots, idx, next_count);
     panel.set_active_selector(Some(next_active));
-}
-
-fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {
-    match (mods.control, mods.alt) {
-        (true, true) => Sketch3DTriadAxis::Xy,
-        (true, false) => Sketch3DTriadAxis::Z,
-        (false, true) => Sketch3DTriadAxis::Y,
-        (false, false) => Sketch3DTriadAxis::X,
-    }
 }

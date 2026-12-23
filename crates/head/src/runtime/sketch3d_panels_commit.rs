@@ -7,7 +7,8 @@ use super::{
     assembly_panels_helpers::{spec_choice, spec_qty_expr, spec_toggle},
     sketch3d_panels_helpers::{
         Sketch3DPicks, basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
-        build_helix_entity_args, build_surface_curve_requests, picked_entity_ids,
+        build_helix_entity_args, build_surface_curve_requests, is_non_point_entity_ref,
+        picked_entity_ids,
     },
 };
 use oblikovati_api::{
@@ -20,7 +21,8 @@ use oblikovati_api::{
     },
 };
 use oblikovati_command_core::{
-    PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick, ToolStepOutcome,
+    PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode, ToolPick,
+    ToolStepOutcome,
 };
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::Sketch3DPanelKind;
@@ -41,7 +43,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_document()
             .is_some_and(|d| d.kind() == DocumentKind::Part);
         if !is_part {
-            return Ok(format!("Committed {}", kind.title()));
+            return Err(format!(
+                "{}: a 3D sketch needs a part, but the active document is not a part",
+                kind.title()
+            ));
         }
         let spec = self
             .shell
@@ -51,14 +56,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .unwrap_or_else(|| kind.panel_spec(ToolLaunchMode::Create));
         let label = format!("Commit {}", kind.title());
         let needs_host = needs_host_context_for(kind);
-        let _ = self
+        let replies = self
             .workspace
             .commit_sketch3d_batch(&label, needs_host, |sid| {
                 build_sketch3d_panel_commands(sid, kind, &spec, picks, triad_delta)
                     .map_err(WorkspaceError::Invalid)
             })
             .map_err(|e| e.to_string())?;
-        Ok(format!("Committed {}", kind.title()))
+        Ok(commit_text(kind, &replies))
+    }
+}
+
+/// A reply is not healthy when the command did not find one of its references.
+fn commit_text(kind: Sketch3DPanelKind, replies: &[Vec<u8>]) -> String {
+    let is_lost = |reply: &&Vec<u8>| {
+        let reply: serde_json::Value = serde_json::from_slice(reply).unwrap_or_default();
+        reply["healthy"] == false
+    };
+    match replies.iter().filter(is_lost).count() {
+        0 => format!("Committed {}", kind.title()),
+        lost => format!("{}: {lost} commands lost a reference", kind.title()),
     }
 }
 
@@ -148,7 +165,7 @@ fn build_parametric_entity_batch(
 ) -> Result<WireBatch, String> {
     let args = match kind {
         Sketch3DPanelKind::Bend => build_bend_entity_args(sid, spec, picks)?,
-        Sketch3DPanelKind::HelicalCurve => build_helix_entity_args(sid, spec, picks),
+        Sketch3DPanelKind::HelicalCurve => build_helix_entity_args(sid, spec, picks)?,
         _ => build_equation_entity_args(sid, spec)?,
     };
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_ADD_ENTITY, &args)?])
@@ -203,11 +220,12 @@ fn build_smooth_batch(sid: i64, picks: &Sketch3DPicks<'_>) -> Result<WireBatch, 
 
 fn build_include_batch(sid: i64, picks: &Sketch3DPicks<'_>) -> Result<WireBatch, String> {
     let geom = picks.for_selector("geometry");
-    let refs: Vec<String> = if geom.is_empty() {
-        vec!["origin/point/center".into()]
-    } else {
-        geom.iter().map(|(_, r)| r.clone()).collect()
-    };
+    if geom.is_empty() {
+        return Err(
+            "Include Geometry: selected 0 items (expected >= 1 edge, axis, or point)".into(),
+        );
+    }
+    let refs: Vec<String> = geom.iter().map(|(_, item)| item.clone()).collect();
     let args = IncludeSketch3DArgs {
         sketch_index: sid,
         refs: Some(refs),
@@ -428,6 +446,8 @@ fn parse_seeded_points(raw: &str) -> Vec<[f64; 3]> {
 #[derive(Clone, Debug)]
 pub(super) struct SelectorSlot {
     pub(super) id: String,
+    pub(super) label: String,
+    pub(super) kind: SelectorKind,
     pub(super) min_count: usize,
     pub(super) max_count: Option<usize>,
     pub(super) selected_count: usize,
@@ -444,16 +464,19 @@ pub(super) fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
 fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot> {
     let PanelControlSpec::Selector {
         id,
+        label,
+        kind,
         min_count,
         max_count,
         selected_count,
-        ..
     } = control
     else {
         return None;
     };
     Some(SelectorSlot {
         id: id.clone(),
+        label: label.clone(),
+        kind: *kind,
         min_count: *min_count,
         max_count: *max_count,
         selected_count: *selected_count,
@@ -466,17 +489,4 @@ fn encode_selector_points(picks: &[([f64; 3], String)]) -> String {
         .map(|(p, _)| format!("{},{},{}", p[0], p[1], p[2]))
         .collect::<Vec<_>>()
         .join(";")
-}
-
-fn is_non_point_entity_ref(entity: &str) -> bool {
-    let lower = entity.trim().to_ascii_lowercase();
-    lower.starts_with("face:")
-        || lower.starts_with("edge:")
-        || lower.starts_with("axis:")
-        || lower.starts_with("plane:")
-        || lower.starts_with("spline:")
-        || lower.starts_with("curve:")
-        || lower.starts_with("line:")
-        || lower.starts_with("origin/")
-        || lower.starts_with("work ")
 }

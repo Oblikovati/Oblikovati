@@ -127,7 +127,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
     let sk = part
         .add_sketch("BoxSk", xy_plane(0.0), rect_sketch(0.0, 0.0, 4.0, 4.0))
         .unwrap();
-    let box_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
@@ -142,7 +142,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
             .unwrap()
             .key,
     );
-    let fillet_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_FILLET,
@@ -157,7 +157,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
             .unwrap()
             .key,
     );
-    let chamfer_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_CHAMFER,
@@ -166,14 +166,13 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
 
     // 4. Hole through top face.
     let ev3 = eval.evaluate(&mut part).unwrap();
-    let body_b64_3 = STANDARD.encode(ev3.body_reference_key(chamfer_id).unwrap());
     let top_face = STANDARD.encode(
         ev3.pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
             .unwrap()
             .unwrap()
             .face_key,
     );
-    let hole_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_HOLE,

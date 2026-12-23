@@ -75,7 +75,7 @@ fn build_two_box_part() -> EvaluatedPart {
 fn build_unhealthy_part() -> EvaluatedPart {
     let mut part = PartDocument::new(DocumentId::new(802).unwrap(), "BadPart");
     let mut ev = PartEvaluationService::new();
-    let bid = add_box(&mut part, &mut ev, 50, [0., 0., 0., 4., 3., 2.]);
+    add_box(&mut part, &mut ev, 50, [0., 0., 0., 4., 3., 2.]);
     let e1 = ev.evaluate(&mut part).unwrap();
     let hit = e1
         .pick_edge([4., 1.5, 10.], [0., 0., -1.], 0.05)

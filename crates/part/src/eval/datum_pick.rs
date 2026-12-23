@@ -3,6 +3,7 @@
 
 use super::{evaluated::EvaluatedPart, item_pick::Sight};
 use oblikovati_foundation::DomainError;
+use oblikovati_sketch::SketchKernelService;
 
 fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|i| a[i] - b[i])
@@ -44,7 +45,9 @@ impl EvaluatedPart {
             let [start, end] = shape.as_slice() else {
                 continue;
             };
-            let (reach, distance) = sight.measure(nearest_on_segment(sight.line, *start, *end));
+            let (reach, distance) = sight.measure(SketchKernelService::nearest_on_segment(
+                sight.line, *start, *end,
+            ));
             let closer = nearest.as_ref().is_none_or(|(best, _)| distance < *best);
             if closer && distance <= sight.radius(reach) && sight.shows(reach) {
                 nearest = Some((distance, reference));
@@ -93,22 +96,4 @@ fn meet(sight: &Sight<'_>, (reference, shape): (String, Vec<[f64; 3]>)) -> Optio
         reach,
         on_border: depth <= radius,
     })
-}
-
-/// The point of a segment that is nearest to an endless line with a unit direction.
-fn nearest_on_segment(line: [[f64; 3]; 2], start: [f64; 3], end: [f64; 3]) -> [f64; 3] {
-    let [origin, direction] = line;
-    let across = |vector: [f64; 3]| {
-        let along = dot(vector, direction);
-        std::array::from_fn(|i| vector[i] - direction[i] * along)
-    };
-    let (side, offset) = (across(minus(end, start)), across(minus(origin, start)));
-    let at = dot(offset, side) / dot(side, side);
-    // A segment along the view is one point on the screen, thus each of its points is correct.
-    let at = if at.is_finite() {
-        at.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    std::array::from_fn(|i| start[i] + (end[i] - start[i]) * at)
 }
