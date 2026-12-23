@@ -130,6 +130,21 @@ impl OpenDocument {
         }
     }
 
+    /// Take parameter values that come from another document. This is no step in the history.
+    pub(crate) fn adopt_linked_parameters(
+        &mut self,
+        sheet: ParameterSheet,
+    ) -> Result<(), DomainError> {
+        let mut done = Ok(());
+        match self {
+            Self::Part(s) => s.sync_derived_in_place(|part| done = part.replace_parameters(sheet)),
+            Self::Assembly(s) => s.sync_derived_in_place(|it| *it.parameters_mut() = sheet),
+            Self::Drawing(_) => {}
+            Self::Presentation(s) => s.sync_derived_in_place(|it| *it.parameters_mut() = sheet),
+        }
+        done
+    }
+
     pub fn assets(&self) -> Option<&DocumentAssets> {
         match self {
             Self::Part(s) => Some(s.document().assets()),

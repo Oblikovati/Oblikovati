@@ -286,11 +286,8 @@ impl WorkspaceState {
             kind,
             generation,
         });
-        let auto = self.preferences.options.auto_recompute_downstream;
-        if auto && !self.dependencies.transitive_consumers(id).is_empty() {
-            return self.sync_downstream(id);
-        }
-        Ok(DownstreamRefreshReport::default())
+        self.refresh_linked_parameters(id)?;
+        self.refresh_downstream(id)
     }
 
     pub(crate) fn relink_document_references(&mut self, id: DocumentId) {

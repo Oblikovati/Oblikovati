@@ -6,7 +6,8 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::USER_PARAM;
 use oblikovati_gui::{
     GuiParameterAction, GuiParameterCreation, GuiParameterGroupAction, GuiParameterInitialValue,
-    GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField, GuiParameterToggleField,
+    GuiParameterLinkEdit, GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField,
+    GuiParameterToggleField,
 };
 use oblikovati_workspace::{DocumentFiles, ParameterSheet};
 
@@ -27,10 +28,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return self.export_parameters(filename, *key_only);
         }
-        let label = action_label(action);
-        self.workspace
-            .edit_parameters(label, |sheet, last_id| apply(sheet, last_id, action))?;
+        if let GuiParameterAction::Link(edit) = action {
+            self.link_parameters(edit)?;
+        } else {
+            let label = action_label(action);
+            self.workspace
+                .edit_parameters(label, |sheet, last_id| apply(sheet, last_id, action))?;
+        }
         self.sync_display_from_workspace().map(|_| ())
+    }
+
+    fn link_parameters(&mut self, edit: &GuiParameterLinkEdit) -> Result<(), String> {
+        edit.validate()?;
+        let snapshot = self.parameter_snapshot()?;
+        let sources = snapshot.map(|it| it.link_sources).unwrap_or_default();
+        let source = sources
+            .iter()
+            .find(|it| it.document == edit.source_document);
+        let source = source.ok_or_else(|| {
+            let id = edit.source_document;
+            format!("parameter source document {id}: expected an open part or assembly")
+        })?;
+        let chosen = source.parameters.iter();
+        let chosen = chosen.filter(|one| edit.linked.contains(&one.parameter));
+        let names: Vec<String> = chosen.map(|one| one.name.clone()).collect();
+        let made = self
+            .workspace
+            .link_parameters(&source.source_document, &names);
+        made.map(|_| ())
     }
 
     /// Write the parameters as XML. A relative name is in the folder of the document.
@@ -120,9 +145,12 @@ fn apply(
             edit.validate()?;
             join_group(sheet, edit.target.parameter, &edit.key.0)
         }
-        GuiParameterAction::Link(_)
-        | GuiParameterAction::DeleteLinkedTable { .. }
-        | GuiParameterAction::ExportXml { .. } => Err(unavailable(action)),
+        GuiParameterAction::DeleteLinkedTable { table, .. } => sheet
+            .delete_derived_table(*table)
+            .map_err(|cause| cause.to_string()),
+        GuiParameterAction::Link(_) | GuiParameterAction::ExportXml { .. } => {
+            Err(unavailable(action))
+        }
     }
 }
 

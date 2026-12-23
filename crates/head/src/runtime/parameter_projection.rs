@@ -2,9 +2,13 @@
 //! Rows of the Parameters editor for the active document (#4308).
 
 use super::DesktopRuntime;
-use oblikovati_foundation::{DatumFeatureId, Dimension, FeatureReadKey, UnitsOfMeasure};
+use oblikovati_api::types::USER_PARAM;
+use oblikovati_foundation::{
+    DatumFeatureId, Dimension, DocumentId, FeatureReadKey, UnitsOfMeasure,
+};
 use oblikovati_gui::{
-    GuiParameterEngineering, GuiParameterGroup, GuiParameterRow, GuiParameterSnapshot,
+    GuiParameterEngineering, GuiParameterGroup, GuiParameterLinkParameter, GuiParameterLinkSource,
+    GuiParameterRow, GuiParameterSnapshot,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument, ParameterSheet};
 use std::{
@@ -56,12 +60,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(Some(GuiParameterSnapshot {
             document: document.id().raw(),
             rows: mark_reference_dimensions(document, rows),
-            // The live host has no parameters.derivedTables methods, thus no table can be linked.
-            linked_tables: Vec::new(),
-            link_sources: Vec::new(),
+            linked_tables: self.workspace.linked_parameter_tables()?,
+            link_sources: self.link_sources(document.id()),
             groups: groups(sheet)?,
         }))
     }
+
+    /// The other open documents with numeric user parameters.
+    fn link_sources(&self, active: DocumentId) -> Vec<GuiParameterLinkSource> {
+        let others = self
+            .workspace
+            .documents()
+            .iter()
+            .filter(|(id, _)| **id != active);
+        others
+            .filter_map(|(id, document)| {
+                Some(GuiParameterLinkSource {
+                    document: id.raw(),
+                    source_document: full_name(document),
+                    display_name: document.display_name().to_owned(),
+                    parameters: link_parameters(document.parameters()?),
+                })
+            })
+            .collect()
+    }
+}
+
+fn full_name(document: &OpenDocument) -> String {
+    let path = document.path().map(|path| path.display().to_string());
+    path.unwrap_or_else(|| document.display_name().to_owned())
+}
+
+fn link_parameters(sheet: &ParameterSheet) -> Vec<GuiParameterLinkParameter> {
+    let all = sheet
+        .ids()
+        .iter()
+        .filter_map(|id| Some((*id, sheet.get(*id)?)));
+    let numeric = all.filter(|(_, it)| it.kind == USER_PARAM && it.current_value().is_some());
+    numeric
+        .map(|(parameter, it)| GuiParameterLinkParameter {
+            parameter,
+            name: it.name.clone(),
+        })
+        .collect()
 }
 
 fn parameter_row(

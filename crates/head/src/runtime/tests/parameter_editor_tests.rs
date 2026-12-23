@@ -5,8 +5,8 @@ use super::*;
 use oblikovati_api::wire::*;
 use oblikovati_gui::{
     GuiParameterAction, GuiParameterCreation, GuiParameterGroupAction, GuiParameterInitialValue,
-    GuiParameterRow, GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField,
-    GuiParameterTextTarget, GuiParameterToggleField, GuiShellAction,
+    GuiParameterLinkEdit, GuiParameterRow, GuiParameterRowOperation, GuiParameterTextEdit,
+    GuiParameterTextField, GuiParameterTextTarget, GuiParameterToggleField, GuiShellAction,
 };
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -224,14 +224,27 @@ fn an_export_writes_only_key_parameters_with_escaped_text() {
 }
 
 #[test]
-fn linked_tables_are_refused_by_name() {
+fn the_editor_links_a_parameter_of_another_document_and_deletes_the_link() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
+    let width = add_width(&mut rt).parameter;
+    let source_document = document(&rt);
+    rt.handle_shell_action(&GuiShellAction::NewPart);
     let document = document(&rt);
-    let delete = GuiParameterAction::DeleteLinkedTable { document, table: 1 };
-    rt.handle_parameter_action(&delete);
-    let status = rt.status_message();
-    assert_eq!(status, "DeleteLinkedTable is not available in this version");
+    let offered = rt.parameter_snapshot().unwrap().unwrap().link_sources;
+    assert_eq!(offered[0].parameters[0].name, "width");
+    let link = GuiParameterLinkEdit {
+        document,
+        source_document,
+        request: 1,
+        linked: vec![width],
+    };
+    rt.handle_parameter_action(&GuiParameterAction::Link(link));
+    assert_eq!(row(&rt, "width").detail.model_value, 2.0);
+    let table = rt.parameter_snapshot().unwrap().unwrap().linked_tables[0].id;
+    rt.handle_parameter_action(&GuiParameterAction::DeleteLinkedTable { document, table });
+    let left = rt.parameter_snapshot().unwrap().unwrap();
+    assert!(left.linked_tables.is_empty() && left.rows.is_empty());
 }
 
 #[test]

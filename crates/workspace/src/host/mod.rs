@@ -17,6 +17,7 @@ mod documents_lifecycle;
 mod documents_metadata;
 mod interference;
 mod lighting_presets;
+mod linked_parameters;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
@@ -217,6 +218,7 @@ fn insert_domain_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, documents::METHODS);
     insert_all(methods, ParameterWireService::QUERY_METHODS);
     insert_all(methods, params_assets::MUTATION_METHODS);
+    insert_all(methods, linked_parameters::METHODS);
     insert_asset_methods(methods);
     insert_modeling_methods(methods);
 }
@@ -260,6 +262,9 @@ fn dispatch_state(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     if let Some(res) = params_assets::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = linked_parameters::try_dispatch(ws, method, request) {
         return res;
     }
     if let Some(res) = try_dispatch_modeling_state(ws, method, request) {

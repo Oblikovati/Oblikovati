@@ -92,6 +92,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state
             .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
+        self.state.refresh_linked_parameters(id)?;
         Ok(id)
     }
 
