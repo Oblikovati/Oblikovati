@@ -95,3 +95,29 @@ fn import_time_of_a_dense_box_does_not_grow_quadratically() {
     let ratio = large.as_secs_f64() / small.as_secs_f64();
     assert!(ratio < 27.0, "{small:?} -> {large:?}: ratio {ratio:.1}");
 }
+
+#[test]
+fn tmp_measure() {
+    let path = std::env::temp_dir().join(format!("oblikovati_m_{}.stl", std::process::id()));
+    write_stl(&path, &box_triangles(65));
+    for _ in 0..3 {
+        let mut ws = Workspace::new(MemoryDocumentFiles::default());
+        let mut guids = SeqGuids::default();
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.171.0");
+        create_document(&host, "part", "Dense");
+        let start = Instant::now();
+        let r = call(
+            &host,
+            METHOD_DOCUMENTS_IMPORT,
+            json!({"path": path, "format": "stl"}),
+        );
+        let a = start.elapsed();
+        call(&host, METHOD_BODY_LIST, json!({}));
+        let b = start.elapsed();
+        ws.active_display_snapshot().unwrap().unwrap();
+        println!(
+            "MEASURE import {a:?} list {b:?} shown {:?} {r}",
+            start.elapsed()
+        );
+    }
+}

@@ -26,6 +26,36 @@ pub(super) fn intersect(
     )?;
     extract(&native, [first, second], options.maximum_point_residual)
 }
+/// The places where one curve crosses or touches itself. The common point of the two ends of a
+/// closed curve is not one of them.
+pub(super) fn intersect_self(
+    curve: &CurveHandle,
+    options: PlanarIntersectionOptions,
+) -> Result<PlanarIntersectionReport, PlanarCurveFailure> {
+    let native = GInter::of_self(
+        &Geom2dAdaptorCurve::with_curve(curve)?,
+        options.confusion_tolerance,
+        options.intersection_tolerance,
+    )?;
+    let mut found = extract(&native, [curve, curve], options.maximum_point_residual)?;
+    if let Some(seam) = seam(curve, options.confusion_tolerance)? {
+        let is_seam = |at: [f64; 2]| {
+            (at[0] - seam.x()).hypot(at[1] - seam.y()) <= options.confusion_tolerance
+        };
+        found.points.retain(|point| !is_seam(point.position));
+    }
+    Ok(found)
+}
+/// The point where a closed curve starts and ends.
+fn seam(curve: &CurveHandle, tolerance: f64) -> Result<Option<Point2>, PlanarCurveFailure> {
+    let Some(source) = curve.get() else {
+        return Ok(None);
+    };
+    let first = source.value(source.first_parameter())?;
+    let last = source.value(source.last_parameter())?;
+    let gap = (first.x() - last.x()).hypot(first.y() - last.y());
+    Ok((gap <= tolerance).then_some(first))
+}
 fn extract(
     native: &GInter,
     curves: [&CurveHandle; 2],
