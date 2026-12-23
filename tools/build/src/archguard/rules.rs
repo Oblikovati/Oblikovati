@@ -186,6 +186,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
                 "oblikovati-command-core",
                 "oblikovati-sketch",
                 "oblikovati-part",
+                "oblikovati-solve",
             ],
             true,
             true,

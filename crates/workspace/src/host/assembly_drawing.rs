@@ -6,13 +6,15 @@ use crate::{
     workspace_assembly_resolve::resolve_open_component_id, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{Error, wire::*};
-use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
+use oblikovati_assembly::{
+    ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice, AssemblySources,
+};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
 use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
 use oblikovati_storage::DocumentFiles;
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_ASSEMBLY_OCCURRENCES,
@@ -203,32 +205,22 @@ fn dispatch_assembly(
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
-    let sources = collect_assembly_revisions(ws);
+    let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
         return dispatch_assembly_query(ws, id, &sources, method, json);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
-            AssemblyCommandSlice::dispatch_wire_with_sources(doc, id.raw(), &sources, method, json)
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     Ok(reply.into_bytes())
 }
 
-fn collect_assembly_revisions(ws: &WorkspaceState) -> BTreeMap<u64, String> {
-    ws.documents()
-        .iter()
-        .filter_map(|(doc_id, open)| {
-            open.as_assembly()
-                .map(|s| (doc_id.raw(), format!("rev-{}", s.document().generation())))
-        })
-        .collect()
-}
-
 fn dispatch_assembly_query(
     ws: &WorkspaceState,
     id: DocumentId,
-    sources: &BTreeMap<u64, String>,
+    sources: &AssemblySources,
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -237,7 +229,7 @@ fn dispatch_assembly_query(
         .and_then(OpenDocument::as_assembly)
         .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
         .document();
-    AssemblyCommandSlice::dispatch_query_with_sources(doc, id.raw(), sources, method, json)
+    AssemblyCommandSlice::dispatch_query_with_sources(doc, sources, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }

@@ -7,6 +7,7 @@ use serde_yaml_ng as _;
 
 mod advanced_sketch_shapes;
 mod assembly_move_panel;
+mod assembly_positioning_host;
 mod assembly_replace_commit;
 mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;

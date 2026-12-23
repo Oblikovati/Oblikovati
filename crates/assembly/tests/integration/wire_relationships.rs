@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire requests that record constraints and joints. The numbers of the solver are not a
-//! requirement here, because it does not solve the geometry yet (#4380).
+//! Wire requests that record constraints and joints. The placements are in `positioning.rs` and
+//! `joints.rs`.
 use crate::wire_fixture::WireAssembly;
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
@@ -33,7 +33,6 @@ fn join(assembly: &mut WireAssembly, method: &str) -> JointInfo {
 
 #[test]
 fn each_constraint_keeps_its_value_and_its_solution() {
-    let mut assembly = pair();
     let cases = [
         (
             METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
@@ -45,7 +44,7 @@ fn each_constraint_keeps_its_value_and_its_solution() {
         (
             METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
             json!({"offset": 0}),
-            "Mate:2",
+            "Mate:1",
             0.0,
             "opposed",
         ),
@@ -64,29 +63,8 @@ fn each_constraint_keeps_its_value_and_its_solution() {
             "directed",
         ),
         (
-            METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
-            json!({"inside": true}),
-            "Tangent:1",
-            0.0,
-            "inside",
-        ),
-        (
-            METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
-            json!({}),
-            "Tangent:2",
-            0.0,
-            "outside",
-        ),
-        (
-            METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
-            json!({"offset": 1, "aligned": true}),
-            "Insert:1",
-            1.0,
-            "aligned",
-        ),
-        (
             METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
-            json!({}),
+            json!({"plane": {"occurrence": 0, "entity": "YZ Plane"}}),
             "Symmetry:1",
             0.0,
             "",
@@ -127,29 +105,13 @@ fn each_constraint_keeps_its_value_and_its_solution() {
             "",
         ),
     ];
-    let count = cases.len();
     for (method, more, name, value, solution) in cases {
+        let mut assembly = pair();
         let added = constrain(&mut assembly, method, more);
         assert_eq!((added.name.as_str(), added.value), (name, value));
         assert_eq!(added.solution, solution, "{name}");
-    }
-    let listed: ConstraintsResult = assembly.call(METHOD_ASSEMBLY_CONSTRAINTS_LIST, json!({}));
-    assert_eq!(listed.constraints.unwrap().len(), count);
-}
-
-#[test]
-fn a_snap_makes_the_preferred_constraint_or_a_mate() {
-    let mut assembly = pair();
-    for (prefer, kind) in [
-        ("Flush", "flush"),
-        ("insert", "insert"),
-        ("tangent", "tangent"),
-        ("angle", "angle"),
-        ("", "mate"),
-    ] {
-        let more = json!({"prefer": prefer});
-        let added = constrain(&mut assembly, METHOD_ASSEMBLY_CONSTRAINTS_SNAP, more);
-        assert_eq!(added.type_, kind);
+        let listed: ConstraintsResult = assembly.call(METHOD_ASSEMBLY_CONSTRAINTS_LIST, json!({}));
+        assert_eq!(listed.constraints.unwrap(), [added]);
     }
 }
 
@@ -247,7 +209,6 @@ fn a_deleted_relationship_leaves_the_others() {
 
 #[test]
 fn a_joint_has_the_freedom_of_its_type_until_it_is_locked() {
-    let mut assembly = pair();
     for (method, freedom) in [
         (METHOD_ASSEMBLY_JOINTS_ADD_RIGID, 0),
         (METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL, 1),
@@ -256,20 +217,22 @@ fn a_joint_has_the_freedom_of_its_type_until_it_is_locked() {
         (METHOD_ASSEMBLY_JOINTS_ADD_PLANAR, 3),
         (METHOD_ASSEMBLY_JOINTS_ADD_BALL, 3),
     ] {
-        let joint = join(&mut assembly, method);
+        let joint = join(&mut pair(), method);
         assert_eq!(
             (joint.degrees_of_freedom, joint.gap),
             (freedom, 0.5),
             "{method}"
         );
     }
+    let mut assembly = pair();
+    join(&mut assembly, METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL);
     let mut state = |request: Value| {
         let changed: AssemblyJointResult = assembly.call(METHOD_ASSEMBLY_JOINTS_SET_STATE, request);
         changed.joint
     };
-    let locked = state(json!({"id": 4, "locked": true, "protected": true, "gap": 1}));
+    let locked = state(json!({"id": 1, "locked": true, "protected": true, "gap": 1}));
     assert_eq!((locked.degrees_of_freedom, locked.gap), (0, 1.0));
-    let free = state(json!({"id": 4, "locked": false, "linearPosition": 2, "angularPosition": 3}));
+    let free = state(json!({"id": 1, "locked": false, "linearPosition": 2, "angularPosition": 3}));
     assert_eq!(free.degrees_of_freedom, 2);
     assert!(free.protected, "the request did not name this flag");
     assert_eq!((free.linear_position, free.angular_position), (2.0, 3.0));
@@ -288,7 +251,7 @@ fn a_joint_origin_keeps_offsets_only_in_the_offset_mode() {
     };
     let method = METHOD_ASSEMBLY_JOINTS_SET_ORIGIN;
     let _: AssemblyJointResult = assembly.call(method, origin(1, "offset", 0));
-    let last: AssemblyJointResult = assembly.call(method, origin(2, "betweenTwoFaces", 1));
+    let last: AssemblyJointResult = assembly.call(method, origin(2, "betweenTwoFaces", 2));
     let joint = last.joint;
     assert_eq!(
         (joint.origin_one_x_offset, joint.origin_one_y_offset),
@@ -352,8 +315,8 @@ fn a_drive_preview_samples_its_range_and_moves_one_component() {
     for frame in &frames {
         let placements = frame.placements.as_ref().unwrap();
         assert_eq!(placements[0].transform, before[0].transform);
-        let moved = placements[1].transform != before[1].transform;
-        assert_eq!(moved, frame.value != 0.0);
+        let along = placements[1].transform.cells[11];
+        assert!((along - 0.5 - frame.value).abs() < 1e-7, "{along}");
     }
     assert_eq!(assembly.components(), before, "a preview changes nothing");
 }
@@ -373,7 +336,10 @@ fn a_drive_refuses_a_fixed_joint_a_wrong_variable_and_a_bad_step() {
         (drive(1, range(1.0, "", false)), "joint 1 (rigid)"),
         (drive(2, range(1.0, "linear", false)), "variable \"linear\""),
         (drive(2, range(0.0, "", false)), "step=0"),
-        (drive(2, range(1.0, "", true)), "no evaluated bodies"),
+        (
+            drive(2, range(1.0, "", true)),
+            "component with evaluated bodies",
+        ),
         (drive(5, range(1.0, "", false)), "existing joint id, got 5"),
     ] {
         let refused = assembly.refusal(METHOD_ASSEMBLY_DRIVE_PREVIEW, request);

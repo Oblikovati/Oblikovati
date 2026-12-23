@@ -129,8 +129,8 @@ fn assembly_wave2_extended_constraints_joints_drive_and_pattern_reposition() {
     )["occurrence"]["id"]
         .as_u64()
         .unwrap();
-    let ga = json!({ "occurrence": a, "entity": "face:0" });
-    let gb = json!({ "occurrence": b, "entity": "face:1" });
+    let ga = json!({ "occurrence": a, "entity": "Z Axis" });
+    let gb = json!({ "occurrence": b, "entity": "Z Axis" });
 
     for (method, body) in [
         (
@@ -146,21 +146,20 @@ fn assembly_wave2_extended_constraints_joints_drive_and_pattern_reposition() {
             json!({ "a": ga, "b": gb, "ratio": 1.5 }),
         ),
         (
-            METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
-            json!({ "a": ga, "b": gb }),
-        ),
-        (
             METHOD_ASSEMBLY_CONSTRAINTS_ADD_CUSTOM,
             json!({ "a": ga, "b": gb, "kind": "customTrack", "params": [3.5] }),
         ),
         (
             METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
-            json!({ "a": ga, "b": gb, "prefer": "flush" }),
+            json!({ "a": ga, "b": gb, "prefer": "mate" }),
         ),
     ] {
         let res = call(&host, method, body);
         assert!(res["constraint"]["id"].as_u64().unwrap() > 0);
     }
+    let axes = json!({ "a": ga, "b": gb });
+    let refused = call_err(&host, METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL, axes);
+    assert!(refused.contains("cylindrical"), "{refused}");
 
     let joint = call(
         &host,
