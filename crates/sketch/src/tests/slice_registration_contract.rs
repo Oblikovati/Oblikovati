@@ -8,9 +8,9 @@ use crate::{
 use oblikovati_api::types::SKETCH_ENVIRONMENT;
 use oblikovati_api::wire::{ExecuteCommandArgs, SearchCommandsArgs, SubmitCommandLineArgs};
 use oblikovati_command_core::{
-    BindingScope, CatalogState, CommandCatalog, CommandRepl, CommandSlice, CustomViewId,
-    FeatureSlice, KeyInputEvent, KeyModifiers, KeyboardRouter, PanelControlSpec, PhysicalKey,
-    RouteDecision, RouterContext, ToolLaunchMode,
+    BindingScope, CatalogState, CommandCatalog, CommandRepl, CommandSlice, FeatureSlice,
+    KeyInputEvent, KeyModifiers, KeyboardRouter, PanelControlSpec, PhysicalKey, RouteDecision,
+    RouterContext, ToolLaunchMode,
 };
 use oblikovati_foundation::{FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
@@ -243,23 +243,23 @@ fn canonical_primary_words_aliases_and_shortcuts_match_desktop_defaults() {
 }
 
 #[test]
-fn sketch_text_rich_view_closed_slot_and_all_tool_codecs_roundtrip() {
+fn sketch_text_style_choice_closed_slot_and_all_tool_codecs_roundtrip() {
     let text_panel = SketchToolSlice::new(SketchToolKind::Text)
         .ui_panel_spec()
         .into_option()
         .expect("text panel");
-    let has_rich = text_panel.sections.iter().any(|sec| {
+    let has_style = text_panel.sections.iter().any(|sec| {
         sec.controls.iter().any(|ctrl| {
             matches!(
                 ctrl,
-                PanelControlSpec::CustomView { view_id, .. }
-                    if *view_id == CustomViewId("SketchRichText".into())
+                PanelControlSpec::EnumChoice { id, options, .. }
+                    if id == "text_style" && options.iter().any(|it| it == "Bold Italic")
             )
         })
     });
     assert!(
-        has_rich,
-        "Sketch.Text must provide CustomViewId(SketchRichText)"
+        has_style,
+        "Sketch.Text must give the style of its characters"
     );
 
     let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());

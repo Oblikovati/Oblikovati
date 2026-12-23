@@ -72,6 +72,7 @@ mod sketch_reports_host;
 mod sketch_selection;
 mod sketch_session_history;
 mod sketch_snap;
+mod sketch_text_4426;
 mod sketch_tools_in_command_window;
 mod sketch_typed_sizes;
 mod sketch_units_host;

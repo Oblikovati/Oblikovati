@@ -4,9 +4,11 @@
 
 use super::{
     SketchToolKind,
+    tool_fields::TEXT_STYLES,
     tool_frame::frame_request,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
+use oblikovati_api::types::SKETCH_TEXT_FIELD_PLACEHOLDER;
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_PATTERN,
     METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
@@ -160,10 +162,50 @@ fn text(
         return Err(recipe.refused("text, got an empty field"));
     }
     let height = format!("{} cm", recipe.value("primary", sheet)?);
+    let (content, linked) = linked_text(content, sheet);
+    let runs = style_runs(recipe.text("text_style"), &content);
     Ok((
         METHOD_SKETCH_ADD_TEXT,
-        json!({"anchor": anchor, "text": content, "height": height}),
+        json!({
+            "anchor": anchor, "text": content, "height": height,
+            "formattingRuns": runs, "linkedFields": linked
+        }),
     ))
+}
+
+/// One run for all characters, or no run for plain text.
+fn style_runs(style: &str, content: &str) -> Value {
+    if style == TEXT_STYLES[0] {
+        return json!([]);
+    }
+    json!([{
+        "start": 0, "end": content.chars().count(),
+        "bold": style.contains("Bold"), "italic": style.contains("Italic"),
+        "underline": style == "Underline", "strikeThrough": style == "Strikethrough"
+    }])
+}
+
+/// Link each `<name>` that names a parameter; the other characters stay as the user typed them.
+fn linked_text(raw: &str, sheet: &ParameterSheet) -> (String, Vec<Value>) {
+    let (mut content, mut linked) = (String::new(), Vec::new());
+    let mut rest = raw;
+    while let Some((before, after)) = rest.split_once('<') {
+        content.push_str(before);
+        let name = after
+            .split_once('>')
+            .map(|(name, tail)| (name.trim(), tail));
+        let Some((name, tail)) = name.filter(|(name, _)| sheet.find(name).is_some()) else {
+            content.push('<');
+            rest = after;
+            continue;
+        };
+        let at = content.chars().count();
+        linked.push(json!({"at": at, "kind": "modelParameter", "parameter": name}));
+        content.push_str(SKETCH_TEXT_FIELD_PLACEHOLDER);
+        rest = tail;
+    }
+    content.push_str(rest);
+    (content, linked)
 }
 
 fn equation_curve(

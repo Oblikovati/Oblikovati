@@ -13,6 +13,7 @@ mod projection_curves;
 pub(crate) mod queries;
 mod session;
 mod silhouette;
+mod text_content;
 mod text_media;
 
 use crate::{
@@ -373,4 +374,16 @@ pub(super) fn extract_vec2_or_origin(raw: Option<&[f64]>) -> [f64; 2] {
         Some([x, y, ..]) => [*x, *y],
         _ => [0.0, 0.0],
     }
+}
+
+pub(super) fn clone_geom(
+    ctx: &SketchWireContext<'_>,
+    id: DocumentSketchId,
+) -> Result<Sketch2D, Error> {
+    Ok(ctx
+        .sketches
+        .get(id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone())
 }

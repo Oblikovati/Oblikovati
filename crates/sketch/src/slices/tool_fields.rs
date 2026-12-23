@@ -23,6 +23,16 @@ impl ToolField {
     }
 }
 
+/// The styles that the Text tool gives to all characters.
+pub(super) const TEXT_STYLES: &[&str] = &[
+    "Regular",
+    "Bold",
+    "Italic",
+    "Bold Italic",
+    "Underline",
+    "Strikethrough",
+];
+
 /// The picks that a tool uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ToolPicks {
@@ -127,6 +137,7 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
                 &[
                     text("text", "Text", "Label"),
                     length("primary", "Height", "3.5 mm"),
+                    choice("text_style", "Style", TEXT_STYLES),
                 ]
             }
         }

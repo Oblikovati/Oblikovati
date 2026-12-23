@@ -7,13 +7,8 @@ use super::{
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
 };
-use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind,
-};
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::Dimension;
-
-/// Canonical [`CustomViewId`] key rendered by `Sketch.Text` for rich formatted text editing.
-pub(crate) const SKETCH_RICH_TEXT_VIEW: &str = "SketchRichText";
 
 pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
     let meta = meta_for(recipe.kind);
@@ -48,13 +43,6 @@ fn control_id(ctrl: &PanelControlSpec) -> &str {
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let kind = recipe.kind;
     let mut controls = Vec::new();
-    if kind == SketchToolKind::Text {
-        controls.push(PanelControlSpec::CustomView {
-            id: "rich_text_editor".into(),
-            label: "Rich Text".into(),
-            view_id: CustomViewId(SKETCH_RICH_TEXT_VIEW.into()),
-        });
-    }
     controls.extend(selector(recipe));
     controls.extend(fields_for(kind).iter().map(|field| {
         let value = recipe.fields.get(field.id).cloned().unwrap_or_default();
