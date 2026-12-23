@@ -107,6 +107,15 @@ fn assembly() -> Probe {
 }
 
 #[test]
+fn the_relationships_of_an_assembly_are_rows_of_its_tree() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.assembly_relationships = vec!["Mate:1".into()];
+    assert_eq!(probe.find("Mate:1").label, "Mate:1");
+}
+
+#[test]
 fn a_component_row_selects_and_its_menu_changes_the_component() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();

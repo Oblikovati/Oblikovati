@@ -106,12 +106,29 @@ fn body(info: BodyInfo) -> GuiBrowserBody {
     }
 }
 
+/// A constraint or a joint of the open assembly.
+pub(super) struct Relationship {
+    pub name: String,
+    pub components: [u64; 2],
+}
+
+/// Each component shows its relationships below its row, as the Relationships folder does for all.
 pub(super) fn occurrences(
     key: &ProjectionKey,
     placed: Option<OccurrencesResult>,
+    relationships: &[Relationship],
 ) -> Vec<GuiBrowserOccurrence> {
     let placed = placed.and_then(|result| result.occurrences);
-    level(key, &Vec::new(), placed.unwrap_or_default())
+    let placed = placed.unwrap_or_default();
+    let ids: Vec<u64> = placed.iter().map(|info| info.id).collect();
+    let mut rows = level(key, &Vec::new(), placed);
+    for (row, id) in rows.iter_mut().zip(ids) {
+        let own = relationships
+            .iter()
+            .filter(|it| it.components.contains(&id));
+        row.relationships = own.map(|it| it.name.clone()).collect();
+    }
+    rows
 }
 
 /// Each component of the assembly as a selected item, with the path of its row.
