@@ -200,3 +200,43 @@ fn a_property_follows_its_parameter_also_after_the_file_opens_again() {
         assert_eq!(property(host, "width"), None);
     });
 }
+
+#[test]
+fn an_assembly_and_a_drawing_keep_their_iproperties() {
+    on_host(|host| {
+        for (kind, path) in [
+            ("assembly", "/work/top.oam"),
+            ("drawing", "/work/sheet.odr"),
+        ] {
+            let made = create(host, kind, "Top");
+            let text = |value: &str| json!({"type": "string", "value": value, "unit": ""});
+            let args =
+                json!({"document": made, "set": "Custom", "name": "Code", "value": text("A-7")});
+            call(host, METHOD_DOCUMENTS_SET_PROPERTY, args);
+            save_as(host, made, path);
+            let opened = reopen(host, path);
+            let args = json!({"document": opened, "set": "Custom", "name": "Code"});
+            let kept = call(host, METHOD_DOCUMENTS_GET_PROPERTY, args);
+            assert_eq!(kept["property"]["value"]["value"], "A-7", "{kind}: {kept}");
+            let listed = call(host, METHOD_DOCUMENTS_LIST, json!({}));
+            assert_eq!(listed["documents"][0]["dirty"], false, "{kind}: {listed}");
+        }
+    });
+}
+
+#[test]
+fn a_part_keeps_the_fill_regions_and_the_line_type_of_its_sketch() {
+    on_host(|host| {
+        let part = create(host, "part", "Plate");
+        call(host, METHOD_SKETCH_CREATE, json!({"plane": "XY"}));
+        let fill = json!({"sketchIndex": 0, "seed": [1, 1], "style": "ansi31"});
+        call(host, METHOD_SKETCH_ADD_FILL_REGION, fill);
+        let center = json!({"sketchIndex": 0, "fullFileName": "", "lineTypeName": "CENTER"});
+        let set = call(host, METHOD_SKETCH_SET_CUSTOM_LINE_TYPE, center);
+        save_as(host, part, "/work/plate.opd");
+        reopen(host, "/work/plate.opd");
+        let first = json!({"sketchIndex": 0});
+        let kept = call(host, METHOD_SKETCH_GET_CUSTOM_LINE_TYPE, first.clone());
+        assert_eq!(kept, set);
+    });
+}

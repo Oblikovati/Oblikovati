@@ -4,7 +4,7 @@
 use crate::model::{DrawingDocument, DrawingRecipe};
 use oblikovati_api::types::DOCUMENT_DRAWING;
 use oblikovati_foundation::{Document, DocumentId, DocumentKind, DomainError};
-use oblikovati_storage::RawDocumentPackage;
+use oblikovati_storage::{RawDocumentPackage, read_document_properties, write_document_properties};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::BTreeSet;
@@ -77,6 +77,8 @@ impl DrawingCodec {
         let merged = merge_recipe_into_model(&pkg, &drawing_mapping(doc)?);
         pkg.root_mut()
             .insert("model".into(), Value::Mapping(merged));
+        write_document_properties(pkg.root_mut(), &doc.base().metadata().properties)
+            .map_err(|e| codec_err("properties", e))?;
         write_saved_views_stream(pkg, doc, saved_views)
     }
 
@@ -87,13 +89,13 @@ impl DrawingCodec {
     ) -> Result<DrawingDocument, DomainError> {
         require_drawing_type(pkg)?;
         let recipe = decode_recipe(pkg)?;
-        DrawingDocument::from_restored(
-            id,
-            pkg.manifest().display_name.clone(),
-            recipe,
-            Some(pkg.clone()),
-        )
-        .map_err(|e| codec_err("recipe", e))
+        let name = pkg.manifest().display_name.clone();
+        let mut doc = DrawingDocument::from_restored(id, name, recipe, Some(pkg.clone()))
+            .map_err(|e| codec_err("recipe", e))?;
+        doc.base_mut().metadata_mut().properties =
+            read_document_properties(pkg).map_err(|e| codec_err("properties", e))?;
+        doc.base_mut().mark_clean();
+        Ok(doc)
     }
 
     /// Decode and validate the optional saved presentation view stream from a package.

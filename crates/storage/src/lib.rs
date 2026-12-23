@@ -5,6 +5,7 @@
 mod atomic;
 mod binary_text;
 mod corliss_framing;
+mod document_properties;
 mod file_access;
 mod preview_picture;
 mod probe;
@@ -32,6 +33,7 @@ pub use corliss_framing::{
     CorlissStreamSummary, OLE_COMPOUND_FILE_MAGIC, StorageError, is_ole_compound_file,
     probe_corliss_streams,
 };
+pub use document_properties::{read_document_properties, write_document_properties};
 pub use file_access::{DocumentFiles, MemoryDocumentFiles, MemoryStagedFile, NativeDocumentFiles};
 pub use preview_picture::{
     MAX_PREVIEW_DIM, MAX_PREVIEW_SECTION_BYTES, SavedPicture, decode_preview_section,
