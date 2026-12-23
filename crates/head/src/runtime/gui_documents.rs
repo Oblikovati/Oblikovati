@@ -59,7 +59,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .edited_sketch
             .is_some_and(|edited| edited.document == id)
-            || self.sketch_panels.active_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
     }
 

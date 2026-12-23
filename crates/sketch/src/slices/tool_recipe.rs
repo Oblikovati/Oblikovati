@@ -9,10 +9,14 @@ use oblikovati_parameters::ParameterSheet;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Separates a picked line end from the length that the user typed for that line.
+pub(super) const TYPED_LENGTH: char = '~';
+
 /// The picks and typed values of one [`SketchToolKind`].
 ///
 /// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
-/// `"#id"` for a point of the sketch. An entity is `"id"`, or `"id@x,y"` with the picked position.
+/// `"#id"` for a point of the sketch. A line end can have a typed length, `"x,y~length"`: the pick
+/// then gives only the direction. An entity is `"id"`, or `"id@x,y"` with the picked position.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchToolRecipe {
     pub kind: SketchToolKind,
@@ -165,6 +169,14 @@ impl SketchToolRecipe {
         sketch: &Sketch2D,
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
+        if let Some((toward, length)) = raw.split_once(TYPED_LENGTH) {
+            let picked = self.resolve_point(toward, before, sketch, sheet)?;
+            let subject = format!("{:?} length", self.kind);
+            let length = evaluate(sheet, length, Dimension::Length, &subject)?;
+            let start = before.unwrap_or([0.0, 0.0]);
+            let at = self.at_length(start, picked.at, length)?;
+            return Ok(ToolPoint { at, owned: None });
+        }
         if let Some(id) = raw.strip_prefix('#') {
             let id = self.entity_id(id)?;
             let at = sketch
@@ -185,6 +197,23 @@ impl SketchToolRecipe {
             None => self.position(raw, sheet)?,
         };
         Ok(ToolPoint { at, owned: None })
+    }
+
+    /// The point at `length` from `start` in the direction of `toward`.
+    pub(super) fn at_length(
+        &self,
+        start: [f64; 2],
+        toward: [f64; 2],
+        length: f64,
+    ) -> Result<[f64; 2], DomainError> {
+        let offset = [toward[0] - start[0], toward[1] - start[1]];
+        let picked = offset[0].hypot(offset[1]);
+        if picked <= crate::tolerances::DIRECTION_TOL || length <= 0.0 {
+            let expected = format!("a positive length and two different points, got {length}");
+            return Err(self.refused(&expected));
+        }
+        let share = length / picked;
+        Ok([start[0] + offset[0] * share, start[1] + offset[1] * share])
     }
 
     fn position(&self, raw: &str, sheet: &ParameterSheet) -> Result<[f64; 2], DomainError> {

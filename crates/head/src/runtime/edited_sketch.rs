@@ -6,9 +6,8 @@ use oblikovati_api::{
     client::Caller,
     types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT},
     wire::{
-        CreateSketchResult, EditSketchResult, ListSketchesResult, METHOD_FEATURES_ADD,
-        METHOD_SKETCH_CREATE, METHOD_SKETCH_EDIT, METHOD_SKETCH_EXIT_EDIT, METHOD_SKETCH_LIST,
-        SketchArgs,
+        CreateSketchResult, EditSketchResult, METHOD_FEATURES_ADD, METHOD_SKETCH_CREATE,
+        METHOD_SKETCH_EDIT, METHOD_SKETCH_EXIT_EDIT, SketchArgs,
     },
 };
 use oblikovati_foundation::DocumentId;
@@ -55,7 +54,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match method {
             METHOD_SKETCH_CREATE => {
                 let created = serde_json::from_slice::<CreateSketchResult>(reply);
-                self.note_edited_sketch(created.ok().map(|created| created.sketch_index));
+                self.open_created_sketch(created.ok().map(|created| created.sketch_index));
             }
             METHOD_SKETCH_EDIT => {
                 let opened = serde_json::from_slice::<EditSketchResult>(reply);
@@ -87,6 +86,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.workspace.set_active_environment(environment);
     }
 
+    /// The window opens a new sketch. The host must know it too, because the tools ask the host.
+    fn open_created_sketch(&mut self, index: Option<i64>) {
+        self.note_edited_sketch(index);
+        let Some(sketch_index) = index else { return };
+        let request = SketchArgs { sketch_index };
+        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
+        let opened = serde_json::to_vec(&request)
+            .map_err(|cause| cause.to_string())
+            .and_then(|body| {
+                host.call(METHOD_SKETCH_EDIT, &body)
+                    .map_err(|cause| cause.0)
+            });
+        if let Err(cause) = opened {
+            self.frame.edited_sketch = None;
+            self.status_message = cause;
+        }
+    }
+
     fn note_edited_sketch(&mut self, index: Option<i64>) {
         self.clear_sketch_operation_prompts();
         let document = self.workspace.active_document_id();
@@ -104,16 +121,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The edited sketch, or the last sketch when a tool starts outside a sketch.
-    pub(super) fn active_sketch_index(&mut self) -> Option<i64> {
-        let active = self.workspace.active_document_id();
-        if let Some(edited) = self.frame.edited_sketch
-            && active == Some(edited.document)
-        {
-            return Some(edited.index);
-        }
-        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
-        let raw = host.call(METHOD_SKETCH_LIST, b"{}").ok()?;
-        let listed: ListSketchesResult = serde_json::from_slice(&raw).ok()?;
-        listed.sketches?.last().map(|sketch| sketch.index)
+    pub(super) fn active_sketch_index(&self) -> Option<i64> {
+        let active = self.workspace.active_document_id()?;
+        let edited = self.frame.edited_sketch?;
+        (edited.document == active).then_some(edited.index)
     }
 }

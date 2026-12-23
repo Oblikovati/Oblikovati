@@ -64,9 +64,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(res.awaiting || !res.error.is_empty());
     /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
-        let mut res = self.state.submit_repl(&SubmitCommandLineArgs {
+        let res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
+        self.commit_finished_tool(res)
+    }
+
+    /// Commit the tool that the last step finished. A refused commit gives the tool back.
+    pub(crate) fn commit_finished_tool(&mut self, mut res: CommandLineResult) -> CommandLineResult {
         let Some(tool) = self.state.repl.take_pending_commit() else {
             return res;
         };

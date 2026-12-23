@@ -69,10 +69,10 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     let stage = |r: &DesktopRuntime<_>| r.build_frame_commands().sketch_move.map(|m| m.stage);
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));
     assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
-    let _ = rt.record_sketch_viewport_pick([0.5, 0.0]);
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
     assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Base));
-    let _ = rt.record_sketch_viewport_pick([0.5, 0.0]);
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
         stage(&rt),
         Some(GuiSketchMoveStage::ConfirmConstraintRemoval)
@@ -82,7 +82,7 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     )));
     assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
-    let _ = rt.record_sketch_viewport_pick([0.5, 0.0]);
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
         stage(&rt),
         Some(GuiSketchMoveStage::ConfirmConstraintRemoval)
@@ -119,7 +119,7 @@ fn section_view_initializes_session_preserves_planes_and_accepts_into_design_vie
 }
 
 #[test]
-fn constraint_modals_roll_back_and_trigger_from_gui_and_wire() {
+fn a_refused_constraint_or_dimension_shows_its_notice_and_changes_nothing() {
     let _guard = lock_gui_runtime();
     let mut rt = make_runtime();
     let id = seed_constrained_line_sketch(&mut rt);
@@ -128,8 +128,10 @@ fn constraint_modals_roll_back_and_trigger_from_gui_and_wire() {
         METHOD_SKETCH_CONSTRAINT_STATUS,
         json!({"sketchIndex": 0}),
     );
-    let dup = json!({"sketchIndex": 0, "kind": "horizontal", "entities": [id]});
-    let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, dup);
+    rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
+        oblikovati_gui::GuiSketchConstraint::Horizontal,
+    ));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
         rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
         Some(GuiConstraintDialogKind::AlreadyExists)
@@ -165,6 +167,7 @@ fn gui_constrain_sketch_and_dimension_reset_once_per_operation_and_open_modals()
     rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
         GuiSketchConstraint::Horizontal,
     ));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
         rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
         Some(GuiConstraintDialogKind::AlreadyExists)
@@ -173,12 +176,14 @@ fn gui_constrain_sketch_and_dimension_reset_once_per_operation_and_open_modals()
     rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
         GuiSketchConstraint::Horizontal,
     ));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
         rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
         Some(GuiConstraintDialogKind::AlreadyExists)
     );
     rt.handle_shell_action(&GuiShellAction::Dimension(GuiDimensionAction::Start));
-    assert!(rt.active_sketch_panel().is_some());
+    let tool = rt.workspace().repl().active_tool().unwrap();
+    assert_eq!(tool.command_id(), "Sketch.Dimension");
 }
 
 #[test]

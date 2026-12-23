@@ -40,6 +40,35 @@ impl EvaluatedPart {
             })
     }
 
+    /// The origin and the two axes of a planar sketch in model space. A mouse pick needs them.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{EvaluatedPart, PartDocument};
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn frame(evaluated: &EvaluatedPart, part: &PartDocument) {
+    ///     let [origin, _x_axis, _y_axis] = evaluated.sketch_axes(part, DocumentSketchId(1)).unwrap();
+    ///     assert_eq!(origin, [0.0; 3]);
+    /// }
+    /// ```
+    pub fn sketch_axes(
+        &self,
+        part: &PartDocument,
+        sketch: DocumentSketchId,
+    ) -> Result<[[f64; 3]; 3], String> {
+        let snapshot = part.to_eval_snapshot();
+        let datums = self.evaluation().datum_evaluation();
+        let (plane, _, wrapped) = self.sketch_frame(&snapshot, &datums, sketch)?;
+        if wrapped.is_some() {
+            return Err(format!(
+                "sketch {}: expected a planar sketch, got one on a cylinder",
+                sketch.0
+            ));
+        }
+        let recipe = plane.recipe();
+        Ok([recipe.origin, recipe.x_axis, recipe.y_axis])
+    }
+
     fn sketch_frame(
         &self,
         snapshot: &PartEvalSnapshot,

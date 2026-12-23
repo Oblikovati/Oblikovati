@@ -47,12 +47,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
+        if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
+            self.note_cursor(*position);
+        }
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
         if self.try_route_pick_click(position)
             || self.try_route_drawing_viewport_click(position)
-            || self.try_route_sketch_viewport_click(position)
+            || self.try_route_sketch_click(position)
         {
             return true;
         }
@@ -199,7 +202,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
             || self.shell.active_shell_panel().is_some()
-            || self.sketch_panels.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
             || self.shell.active_assembly_panel().is_some()
@@ -279,8 +281,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_shell_panel();
             return true;
         }
-        if self.sketch_panels.active_panel().is_some() {
-            let _ = self.cancel_sketch_panel();
+        if self.frame.sketch_move.is_some() {
+            self.finish_sketch_move_session();
             return true;
         }
         self.cancel_sketch3d_panel()
@@ -338,32 +340,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_shared_panel_field_change(field_id, value);
     }
 
-    /// Edit the shared property panel, then forward to the sketch panel or the REPL tool.
+    /// Edit the shared property panel, then forward to the REPL tool.
     fn apply_shared_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
         let _ = self
             .shell
             .property_panel_mut()
             .edit_field(field_id, value.clone());
-        let has_sketch = self.sketch_panels.active_panel().is_some();
-        if has_sketch {
-            self.sync_sketch_panel_field(field_id, &value);
-        }
-        let local_panel = has_sketch || self.part_panel.is_active();
+        let local_panel = self.part_panel.is_active();
         if !local_panel || self.workspace.repl().active_tool().is_some() {
             self.forward_repl_field_change(field_id, value);
         }
-    }
-
-    fn sync_sketch_panel_field(&mut self, field_id: &str, value: &PanelValue) {
-        if let PanelValue::Toggle(vis) = value {
-            if field_id == "show_constraints" {
-                let _ = self.set_sketch_constraint_glyphs_visible(*vis);
-            } else if field_id == "show_dof" {
-                let _ = self.set_sketch_dof_glyphs_visible(*vis);
-            }
-        }
-        let formatted = oblikovati_gui::sketch_panels::format_panel_value(value);
-        let _ = self.commit_sketch_hud_field(field_id, &formatted);
     }
 
     fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
@@ -432,8 +418,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.commit_assembly_panel(keep_open);
             return true;
         }
-        if self.sketch_panels.active_panel().is_some() {
-            self.commit_active_sketch_panel(keep_open);
+        if self.active_sketch_tool().is_some() {
+            self.finish_sketch_tool(keep_open);
             return true;
         }
         if self.sketch3d_panels.active_panel().is_some() {
@@ -441,22 +427,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         false
-    }
-
-    pub(super) fn commit_active_sketch_panel(&mut self, keep_open: bool) {
-        let res = if keep_open {
-            self.commit_sketch_panel_with_mode(true)
-        } else {
-            self.commit_sketch_panel()
-        };
-        match res {
-            Ok(_) => {
-                if let Err(err) = self.sync_display_from_workspace() {
-                    self.status_message = err;
-                }
-            }
-            Err(err) => self.on_panel_commit_err(err),
-        }
     }
 
     pub(super) fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {

@@ -64,6 +64,28 @@ impl SketchKernelService {
         )
     }
 
+    /// The entity nearest to `query` and at most `radius` away. A sketch point wins over a curve,
+    /// because the curve covers the points on it.
+    pub fn pick_nearest(
+        sketch: &Sketch2D,
+        query: [f64; 2],
+        radius: f64,
+    ) -> Option<SketchPickWitness> {
+        let options = planar_curve::PlanarPickOptionsV1::default();
+        let pick = planar_curve::sketch::SketchPickQuery::new(sketch, query, options).ok()?;
+        let index = sketch.read_index();
+        // A curve that the kernel cannot measure is not selectable, and the others stay selectable.
+        let near = index
+            .entity_ids()
+            .iter()
+            .filter_map(|id| pick.candidate(*id).ok())
+            .filter(|found| found.distance <= radius);
+        near.min_by(|a, b| {
+            let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
+            on_curve.then(a.distance.total_cmp(&b.distance))
+        })
+    }
+
     /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.
     pub fn pick_profile_at(
         sketch: &Sketch2D,

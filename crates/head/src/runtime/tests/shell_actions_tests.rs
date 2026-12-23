@@ -273,7 +273,7 @@ fn an_action_without_an_implementation_is_named() {
     for (action, name) in [
         (GuiShellAction::NewDocumentWindow, "NewDocumentWindow"),
         (
-            GuiShellAction::PlaceSketchTool(GuiSketchTool::SlotArc),
+            GuiShellAction::PlaceSketchTool(GuiSketchTool::GeometryText),
             "PlaceSketchTool",
         ),
     ] {

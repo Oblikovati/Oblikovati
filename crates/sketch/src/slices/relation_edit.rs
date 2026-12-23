@@ -294,6 +294,7 @@ fn dimension_request(
         kind: kind.0.into_owned(),
         entities: Some(entities),
         expression: typed.into(),
+        driven: matches!(values.get("driven"), Some(PanelValue::Toggle(true))),
         ..Default::default()
     };
     if typed.is_empty() {

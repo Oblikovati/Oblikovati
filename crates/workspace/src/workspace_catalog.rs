@@ -67,6 +67,18 @@ fn start_sketch_slice_tool(
         .map(|&kind| SketchToolSlice::new(kind))
         .find(|s| matches_slice(s, command_id))
         .and_then(|s| s.start_tool(mode).into_option())
+        .or_else(|| start_constraint_tool(command_id, mode))
+}
+
+fn start_constraint_tool(
+    command_id: &str,
+    mode: ToolLaunchMode,
+) -> Option<Box<dyn InteractiveTool>> {
+    SketchConstraintKind::ALL
+        .iter()
+        .map(|&kind| SketchConstraintSlice::new(kind))
+        .find(|s| matches_slice(s, command_id))
+        .and_then(|s| s.start_tool(mode).into_option())
 }
 
 fn start_assembly_or_drawing_tool(

@@ -179,8 +179,12 @@ impl Drawing<'_> {
         if returns {
             points.pop();
         }
-        if let [start, _] = points[..] {
-            points[1] = self.end_of_line(start, 1, self.primary)?;
+        // A length that the user typed after the last pick belongs to the last line.
+        if let Some(length) = self.primary.filter(|_| !returns) {
+            let last = points.len() - 1;
+            points[last] = self
+                .recipe
+                .at_length(points[last - 1], points[last], length)?;
         }
         SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed)
             .map_err(SketchError::into_domain_error)
@@ -204,12 +208,7 @@ impl Drawing<'_> {
     ) -> Result<[f64; 2], DomainError> {
         let end = self.at(index)?;
         let Some(length) = length else { return Ok(end) };
-        let picked = distance(start, end);
-        if picked <= DIRECTION_TOL || length <= 0.0 {
-            let expected = format!("a positive length and two different points, got {length}");
-            return Err(self.recipe.refused(&expected));
-        }
-        Ok(toward(start, end, length / picked))
+        self.recipe.at_length(start, end, length)
     }
 
     fn radius(&self, center: [f64; 2], index: usize) -> Result<f64, DomainError> {

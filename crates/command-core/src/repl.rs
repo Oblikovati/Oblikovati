@@ -8,7 +8,7 @@ use crate::{
         parse_coord, parse_distance, tokenize_line,
     },
     panel::PanelValue,
-    tool::{InteractiveTool, ToolStepOutcome},
+    tool::{InteractiveTool, ToolPick, ToolStepOutcome},
 };
 use oblikovati_api::wire::{CommandLineResult, METHOD_COMMAND_LINE_SUBMIT, SubmitCommandLineArgs};
 use std::collections::BTreeMap;
@@ -124,6 +124,24 @@ impl CommandRepl {
             return self.error_result("no active interactive tool", output);
         };
         let outcome = tool.on_panel_edit(field_id, value);
+        self.apply_outcome(tool, outcome, &mut output)
+    }
+
+    /// Forward one viewport pick to the single active tool and log feedback.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl, ToolPick};
+    /// let mut repl = CommandRepl::new(CommandCatalog::default());
+    /// let refused = repl.apply_viewport_pick(ToolPick::Point2D([1.0, 2.0]));
+    /// assert_eq!(refused.error, "no active interactive tool");
+    /// ```
+    pub fn apply_viewport_pick(&mut self, pick: ToolPick) -> CommandLineResult {
+        let mut output = Vec::new();
+        let Some(mut tool) = self.active_tool.take() else {
+            return self.error_result("no active interactive tool", output);
+        };
+        let outcome = tool.on_viewport_pick(pick);
         self.apply_outcome(tool, outcome, &mut output)
     }
 

@@ -48,11 +48,7 @@ mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
 mod sketch_move_modals;
 mod sketch_overlay;
-mod sketch_panel_commit;
-mod sketch_panel_commit_adv;
-mod sketch_panel_commit_ops;
-mod sketch_panel_commit_primitives;
-mod sketch_panels;
+mod sketch_tool_input;
 mod surfacing_panel;
 #[cfg(test)]
 mod tests;
@@ -108,8 +104,7 @@ struct RuntimeFrameState {
     /// The environment of the workspace is the sketch environment.
     in_sketch: bool,
     shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
-    last_constraint_command: Option<String>,
-    applied_sketch_constraints: std::collections::BTreeSet<(DocumentId, i64, String, Vec<u64>)>,
+    sketch_input: sketch_tool_input::SketchToolInput,
     section_view: oblikovati_gui::GuiSectionViewState,
     section_planes: [section_view_modals::SectionPlaneDraft; 2],
     constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
@@ -157,7 +152,6 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     part_panel: oblikovati_gui::PartPanelInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
-    sketch_panels: oblikovati_gui::SketchPanelInteraction,
     frame: RuntimeFrameState,
     producer_digest: express_producer::SharedProducerDigest,
 }
@@ -206,7 +200,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drawing_canvas: Default::default(),
             part_panel: Default::default(),
             sketch3d_panels: Default::default(),
-            sketch_panels: Default::default(),
             frame: RuntimeFrameState::from_env(),
             producer_digest,
         }
@@ -269,8 +262,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
-        drop(self.sketch_panels.cancel());
-        drop(self.shell.sketch_panels_mut().cancel());
         self.frame.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());

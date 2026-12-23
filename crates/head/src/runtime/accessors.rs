@@ -291,7 +291,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.append_drawing_accessibility_nodes(&mut tree, extent);
         self.append_part_accessibility_nodes(&mut tree, extent);
         self.append_shell_accessibility_nodes(&mut tree, extent);
-        self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).

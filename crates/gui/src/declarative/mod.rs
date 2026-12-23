@@ -15,7 +15,6 @@ pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
 mod engine_host_shell;
-mod engine_host_sketch;
 pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod operation_dialogs;
@@ -28,7 +27,6 @@ mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
-pub mod sketch_panels;
 pub mod software_update;
 pub mod surfacing_panels;
 pub mod view_models;
@@ -57,9 +55,6 @@ pub use operation_dialogs::sketch_move::{
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
-pub use sketch_panels::{
-    SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
-};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
 };
@@ -128,7 +123,6 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
     pub(crate) customize: DeclarativeCustomize,
-    pub(crate) sketch_panels: SketchPanelInteraction,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
     pub(crate) shell_panels: ShellPanelInteraction,

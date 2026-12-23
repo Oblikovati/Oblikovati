@@ -354,8 +354,7 @@ fn active_sketch_survives_tool_panel_and_escape_until_finish_or_document_close()
     let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
     let id = rt.workspace().active_document_id().unwrap().raw();
     let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
-    let mode = oblikovati_command_core::ToolLaunchMode::Create;
-    rt.open_sketch_panel(oblikovati_gui::SketchPanelKind::Line, mode);
+    rt.start_command("Sketch.Line").unwrap();
     rt.escape_active_interaction();
     let ctx = |r: &DesktopRuntime<_>| r.build_frame_commands().authoring;
     assert_eq!(ctx(&rt), GuiAuthoringContext::Sketch);

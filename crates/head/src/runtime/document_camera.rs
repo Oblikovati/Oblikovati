@@ -149,9 +149,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err.to_string();
             return;
         }
-        self.frame
-            .applied_sketch_constraints
-            .retain(|(id, ..)| *id != doc_id);
         self.forget_closed_sketch();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
@@ -196,8 +193,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();
-        drop(self.sketch_panels.cancel());
-        self.shell.close_sketch_panel();
+        drop(self.workspace.escape_command_line());
+        self.shell.close_property_panel();
         self.status_message = left.err().unwrap_or_else(|| "Finished sketch".into());
     }
 }

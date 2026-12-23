@@ -6,6 +6,9 @@ use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
+/// Move is a session with prompts about constraints, and not a tool with one panel.
+const SKETCH_MOVE: &str = "Sketch.Move";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
         if self.try_open_doc_or_part_panel(command_id) {
@@ -35,8 +38,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_open_sketch_or_surface_panel(&mut self, command_id: &str) -> Result<bool, String> {
-        if let Some(kind) = oblikovati_gui::SketchPanelKind::from_command_id(command_id) {
-            self.open_sketch_panel(kind, ToolLaunchMode::Create);
+        if command_id == SKETCH_MOVE {
+            self.begin_sketch_move();
             return Ok(true);
         }
         if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {

@@ -43,7 +43,7 @@ pub(crate) fn try_commit(
 }
 
 /// The sketch that the user edits.
-fn edited_sketch(
+pub(crate) fn edited_sketch(
     state: &WorkspaceState,
     document: DocumentId,
 ) -> Result<DocumentSketchId, WorkspaceError> {

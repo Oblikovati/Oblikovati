@@ -22,6 +22,7 @@ pub(super) fn create_constraint_tool(
         entities: Vec::new(),
         points: 0,
         value: String::new(),
+        driven: false,
         dim_focused: false,
     })
 }
@@ -34,6 +35,8 @@ struct SketchConstraintTool {
     points: usize,
     /// The typed dimension; empty means the measured size.
     value: String,
+    /// The dimension shows the size and does not set it.
+    driven: bool,
     dim_focused: bool,
 }
 
@@ -107,6 +110,11 @@ impl SketchConstraintTool {
                 value: self.value.clone(),
                 required: false,
             });
+            controls.push(PanelControlSpec::Toggle {
+                id: "driven".into(),
+                label: "Driven".into(),
+                checked: self.driven,
+            });
         }
         controls
     }
@@ -142,6 +150,7 @@ impl InteractiveTool for SketchConstraintTool {
         let mut values = BTreeMap::from([("entities".to_owned(), entities)]);
         if self.is_dimension() {
             values.insert("value".into(), PanelValue::Expression(self.value.clone()));
+            values.insert("driven".into(), PanelValue::Toggle(self.driven));
         }
         values
     }
@@ -173,6 +182,10 @@ impl InteractiveTool for SketchConstraintTool {
                 if self.is_dimension() =>
             {
                 self.set_value(raw)
+            }
+            ("driven", PanelValue::Toggle(on)) if self.is_dimension() => {
+                self.driven = on;
+                self.proceed("Option changed")
             }
             (_, value) => self.reject(format_args!(
                 "expected a field of this constraint, got {field_id:?} = {value:?}"

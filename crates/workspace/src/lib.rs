@@ -34,6 +34,7 @@ mod workspace_pick;
 mod workspace_sample;
 mod workspace_sketch3d_commit;
 mod workspace_sketch_commit;
+mod workspace_sketch_pick;
 mod workspace_sketch_queries;
 mod workspace_state;
 mod workspace_tool_commit;

@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! Mouse picks in the 2D sketch that the user edits (#4308).
+//!
+//! The viewport gives a position on the sketch plane. A position near an entity selects that entity,
+//! and each other position is a free point.
+
+use crate::{types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::edited_sketch};
+use oblikovati_api::wire::CommandLineResult;
+use oblikovati_command_core::ToolPick;
+use oblikovati_foundation::DocumentId;
+use oblikovati_sketch::{Sketch2D, SketchKernelService};
+use oblikovati_storage::DocumentFiles;
+
+/// The role of a picked sketch point; each other entity is a curve.
+const POINT_ROLE: &str = "point";
+const CURVE_ROLE: &str = "curve";
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The origin and the two axes of the edited sketch in model space.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.edited_sketch_axes().is_err());
+    /// ```
+    pub fn edited_sketch_axes(&mut self) -> Result<[[f64; 3]; 3], WorkspaceError> {
+        let document = self.active_sketch_document()?;
+        let sketch = edited_sketch(&self.state, document)?;
+        let evaluated = self.evaluate_part(document)?;
+        let part = self.state.require_part(document)?.document();
+        evaluated
+            .sketch_axes(part, sketch)
+            .map_err(WorkspaceError::Invalid)
+    }
+
+    /// The entity of the edited sketch at most `radius` from `point`, with its nearest position.
+    /// All lengths are in centimeters.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.sketch_entity_near([0.0, 0.0], 0.5), None);
+    /// ```
+    pub fn sketch_entity_near(&self, point: [f64; 2], radius: f64) -> Option<(u64, [f64; 2])> {
+        let found = SketchKernelService::pick_nearest(self.edited_geometry()?, point, radius)?;
+        Some((found.entity.0, found.position))
+    }
+
+    /// Give a click on the sketch plane to the active sketch tool. A tool that has all its picks
+    /// changes the sketch as one undo step.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.pick_with_sketch_tool([1.0, 2.0], 0.1).error.is_empty());
+    /// ```
+    pub fn pick_with_sketch_tool(&mut self, point: [f64; 2], radius: f64) -> CommandLineResult {
+        let pick = self
+            .edited_geometry()
+            .map_or(ToolPick::Point2D(point), |sketch| {
+                tool_pick(sketch, point, radius)
+            });
+        let step = self.state.repl.apply_viewport_pick(pick);
+        self.commit_finished_tool(step)
+    }
+
+    fn active_sketch_document(&self) -> Result<DocumentId, WorkspaceError> {
+        self.state.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid("edited sketch: expected an active part, got none".into())
+        })
+    }
+
+    fn edited_geometry(&self) -> Option<&Sketch2D> {
+        let document = self.state.active_document_id()?;
+        let sketch = edited_sketch(&self.state, document).ok()?;
+        let part = self.state.require_part(document).ok()?.document();
+        part.sketches()
+            .get(sketch)
+            .ok()
+            .map(|placed| placed.geometry())
+    }
+}
+
+fn tool_pick(sketch: &Sketch2D, point: [f64; 2], radius: f64) -> ToolPick {
+    let Some(found) = SketchKernelService::pick_nearest(sketch, point, radius) else {
+        return ToolPick::Point2D(point);
+    };
+    let [x, y] = found.position;
+    let is_curve = found.curve.is_some();
+    ToolPick::Entity {
+        id: format!("{}@{x} cm,{y} cm", found.entity.0),
+        role: if is_curve { CURVE_ROLE } else { POINT_ROLE }.into(),
+    }
+}

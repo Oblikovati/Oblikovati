@@ -7,7 +7,7 @@ use super::{
     tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
-    tool_recipe::SketchToolRecipe,
+    tool_recipe::{SketchToolRecipe, TYPED_LENGTH},
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -71,8 +71,20 @@ impl SketchInteractiveTool {
                 "expected a selected entity, got point {point:?}"
             ));
         }
+        let point = self.with_typed_length(point);
         self.recipe.points.push(point);
         self.after_pick("Point added")
+    }
+
+    /// A length that the user typed belongs to the next line of the chain only.
+    fn with_typed_length(&mut self, point: String) -> String {
+        let length = self.recipe.text("primary").to_owned();
+        let next_line = self.kind() == SketchToolKind::Line && !self.recipe.points.is_empty();
+        if !next_line || length.is_empty() {
+            return point;
+        }
+        self.recipe.fields.insert("primary".into(), String::new());
+        format!("{point}{TYPED_LENGTH}{length}")
     }
 
     fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
@@ -280,6 +292,10 @@ impl InteractiveTool for SketchInteractiveTool {
 
     fn on_escape(&mut self) -> ToolStepOutcome {
         self.dim_focused = false;
+        // Escape ends a line chain; the lines that the user drew stay.
+        if self.kind() == SketchToolKind::Line && self.missing().is_none() {
+            return self.on_enter();
+        }
         ToolStepOutcome::Cancelled {
             message: format!("Cancelled {}", meta_for(self.kind()).label),
         }
