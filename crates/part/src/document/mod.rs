@@ -2,6 +2,7 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod derived_sources;
 mod feature_mutations;
 mod invariants;
 mod model_states;
@@ -12,6 +13,8 @@ mod sketch_marks;
 mod sketch_queries;
 mod sketch_relations;
 mod surfacing_state;
+
+pub(crate) use derived_sources::DerivedSources;
 
 use crate::{
     design_view::PartDesignViews,
@@ -90,7 +93,7 @@ pub struct PartDocument {
     pub(super) sketches: DocumentSketches,
     pub(super) features: PartFeatureGraph,
     pub(super) extras: PartExtras,
-    pub(super) derived_sources: BTreeMap<String, PartEvalSnapshot>,
+    pub(super) derived_sources: Arc<DerivedSources>,
     generation: u64,
     /// The identity of this content. A copy has the same one until one of the two changes.
     revision: Arc<()>,
@@ -143,7 +146,7 @@ impl PartDocument {
             sketches: fields.sketches,
             features: fields.features,
             extras: fields.extras,
-            derived_sources: BTreeMap::new(),
+            derived_sources: Arc::default(),
             generation: 1,
             revision: Arc::default(),
         }
@@ -199,7 +202,7 @@ impl PartDocument {
         self.extras.preserved_package.as_ref()
     }
 
-    pub(crate) fn derived_sources(&self) -> &BTreeMap<String, PartEvalSnapshot> {
+    pub(crate) fn derived_sources(&self) -> &Arc<DerivedSources> {
         &self.derived_sources
     }
 

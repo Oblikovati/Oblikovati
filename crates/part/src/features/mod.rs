@@ -35,6 +35,9 @@ mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod source_files;
+#[cfg(test)]
+mod source_files_tests;
 mod spec;
 mod split;
 mod surfacing_slices;

@@ -7,7 +7,7 @@ use super::{
     arg_schema::{self, ArgTable},
     chamfer, circular_pattern, coil, combine, delete_face, direct_edit, draft, emboss, extrude,
     fillet, hole, loft, mirror, move_body, rectangular_pattern, replace_face, revolve, rib, sculpt,
-    shell, split, sweep, thicken_offset, unwrap, wire_ext,
+    shell, source_files, split, sweep, thicken_offset, unwrap, wire_ext,
     wire_helpers::wire_err,
     wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -350,7 +350,25 @@ const KINDS: &[AddKind] = &[
         &arg_schema::surfaces::MESH,
         wire_surfacing_mesh::wire_add_mesh,
     ),
+    kind(
+        source_files::KIND_IMPORT,
+        "Copy the bodies of a STEP or STL file.",
+        &source_files::import::ARGS,
+        source_files::import::wire_add,
+    ),
+    kind(
+        source_files::KIND_DERIVE,
+        "Derive the solid body of another Part, with a scale and a mirror.",
+        &source_files::derive::ARGS,
+        source_files::derive::wire_add,
+    ),
 ];
+
+/// A kind of the previous host that this host cannot make, and the reason.
+const REFUSED_KINDS: &[(&str, &str)] = &[(
+    "decal",
+    "a kind that the engine can show; the viewport does not draw the picture of a decal",
+)];
 
 /// Make the definition of one new feature.
 pub(crate) fn add_feature_definition(
@@ -360,15 +378,19 @@ pub(crate) fn add_feature_definition(
     args: &Value,
 ) -> AddedFeature {
     let entry = KINDS.iter().find(|entry| entry.kind == kind);
-    let entry = entry.ok_or_else(|| {
-        let known: Vec<_> = KINDS.iter().map(|entry| entry.kind).collect();
-        wire_err(
-            format!("features.add kind {kind:?}"),
-            format!("one of {}", known.join(", ")),
-        )
-    })?;
+    let entry = entry.ok_or_else(|| unknown_kind(kind))?;
     entry.args.require_known(kind, args)?;
     (entry.add)(doc, eval, args)
+}
+
+fn unknown_kind(kind: &str) -> DomainError {
+    let subject = format!("features.add kind {kind:?}");
+    let mut refused = REFUSED_KINDS.iter();
+    if let Some((_, reason)) = refused.find(|(name, _)| *name == kind) {
+        return wire_err(subject, reason);
+    }
+    let known: Vec<_> = KINDS.iter().map(|entry| entry.kind).collect();
+    wire_err(subject, format!("one of {}", known.join(", ")))
 }
 
 /// Describe each kind for `features.list`.

@@ -95,7 +95,7 @@ fn scalar_text(
 }
 
 /// Null removes an argument; each other value replaces it.
-fn replace_args(args: &mut Value, changes: Option<&Value>) -> Result<(), DomainError> {
+pub(crate) fn replace_args(args: &mut Value, changes: Option<&Value>) -> Result<(), DomainError> {
     let Some(changes) = changes.filter(|changes| !changes.is_null()) else {
         return Ok(());
     };
