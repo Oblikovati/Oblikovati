@@ -68,15 +68,15 @@ fn finite_depth_clips_back_wall_triangles() {
     )
     .unwrap();
     let origin = triangles_center(&tris);
-    let basis = section_basis(&view, &full_spec).unwrap();
-    let plane = cutting_plane_origin(origin, 1.0, &full_spec, basis);
+    let frame = section_view_frame(&view, &full_spec).unwrap();
+    let plane = cutting_plane_origin(origin, 1.0, &full_spec, &frame);
 
     let full_proj = SectionProjector::from_frame(
         &view,
         &full_spec,
         HIDDEN_LINE_VIEW_STYLE,
         [origin, plane],
-        basis,
+        frame,
     );
     let full = slice_and_project_triangles(&tris, &full_proj);
     let finite_proj = SectionProjector::from_frame(
@@ -84,7 +84,7 @@ fn finite_depth_clips_back_wall_triangles() {
         &dist_spec,
         HIDDEN_LINE_VIEW_STYLE,
         [origin, plane],
-        basis,
+        frame,
     );
     let finite = slice_and_project_triangles(&tris, &finite_proj);
     assert!(

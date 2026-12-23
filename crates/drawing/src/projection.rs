@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact HLR drawing view projection over immutable `EvaluatedPart` and `EvaluatedAssembly` snapshots.
 
-use crate::{codec::SavedDrawingLine, model::DrawingBaseViewDefinition};
+use crate::{
+    codec::SavedDrawingLine,
+    model::DrawingBaseViewDefinition,
+    view_frame::{SheetPlacement, ViewFrame},
+};
 use oblikovati_api::types::{
-    BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
-    BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DrawingViewStyle, FROM_BASE_VIEW_STYLE,
-    HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE,
-    SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
+    DrawingViewStyle, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
+    SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
 };
 use oblikovati_assembly::EvaluatedAssembly;
 use oblikovati_foundation::{DomainError, PlanarCurve};
@@ -43,7 +45,7 @@ impl DrawingProjectionService {
         require_part_healthy(part)?;
         validate_view_placement(view)?;
         let origin = part.bounds_center()?;
-        let frame = view_frame(view, origin)?;
+        let frame = projection_frame(view, origin)?;
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
         let [vis, hid] = part.hlr_curves(frame, deflection)?;
         build_projected_view(view, &vis, &hid)
@@ -57,7 +59,7 @@ impl DrawingProjectionService {
         validate_view_placement(view)?;
         let instances = collect_assembly_instances(assembly)?;
         let origin = EvaluatedPart::transformed_bounds_center(&instances)?;
-        let world_frame = view_frame(view, origin)?;
+        let world_frame = projection_frame(view, origin)?;
         let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
         let [vis, hid] =
             EvaluatedPart::transformed_hlr_curves(&instances, world_frame, deflection)?;
@@ -204,25 +206,12 @@ fn place_on_sheet(
     hidden: bool,
     view: &DrawingBaseViewDefinition,
 ) -> Vec<SheetCurve> {
-    let rotation = sheet_rotation(view.rotation_deg);
+    let sheet = SheetPlacement::of_view(view);
     let place = |curve: &PlanarCurve| {
-        let curve = curve.map_similar(|point| sheet_point(point, view, rotation));
+        let curve = curve.map_similar(|point| sheet.place(point));
         SheetCurve { curve, hidden }
     };
     curves.iter().map(place).collect()
-}
-
-/// Model centimetres in the view plane to sheet millimetres; the y axis of the sheet points down.
-fn sheet_point(
-    point: [f64; 2],
-    view: &DrawingBaseViewDefinition,
-    (sin, cos): (f64, f64),
-) -> [f64; 2] {
-    let [x, y] = [point[0] * view.scale * 10.0, -point[1] * view.scale * 10.0];
-    [
-        view.center_x_mm + (x * cos - y * sin),
-        view.center_y_mm + (x * sin + y * cos),
-    ]
 }
 
 fn style_includes_hidden(style: DrawingViewStyle) -> Result<bool, DomainError> {
@@ -239,49 +228,16 @@ fn style_includes_hidden(style: DrawingViewStyle) -> Result<bool, DomainError> {
     }
 }
 
-fn view_frame(
+fn projection_frame(
     view: &DrawingBaseViewDefinition,
     origin: [f64; 3],
 ) -> Result<DrawingProjectionFrame, DomainError> {
-    if let Some(aux) = view.auxiliary_frame {
-        return Ok(DrawingProjectionFrame {
-            origin,
-            normal: aux.normal,
-            x_direction: aux.x_direction,
-        });
-    }
-    let (normal, x_direction) = standard_axes(view.orientation)?;
+    let frame = ViewFrame::of_view(view).map_err(|cause| proj_err("orientation", cause))?;
     Ok(DrawingProjectionFrame {
         origin,
-        normal,
-        x_direction,
+        normal: frame.toward_viewer,
+        x_direction: frame.right,
     })
-}
-
-fn standard_axes(orientation: BaseViewOrientation) -> Result<([f64; 3], [f64; 3]), DomainError> {
-    match orientation {
-        BASE_VIEW_FRONT => Ok(([0.0, -1.0, 0.0], [-1.0, 0.0, 0.0])),
-        BASE_VIEW_BACK => Ok(([0.0, 1.0, 0.0], [1.0, 0.0, 0.0])),
-        BASE_VIEW_TOP => Ok(([0.0, 0.0, 1.0], [-1.0, 0.0, 0.0])),
-        BASE_VIEW_BOTTOM => Ok(([0.0, 0.0, -1.0], [-1.0, 0.0, 0.0])),
-        BASE_VIEW_RIGHT => Ok(([1.0, 0.0, 0.0], [0.0, -1.0, 0.0])),
-        BASE_VIEW_LEFT => Ok(([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
-        BASE_VIEW_ISO => Ok(([1.0, -1.0, 1.0], [-1.0, -1.0, 0.0])),
-        _ => Err(proj_err(
-            "orientation",
-            format!("standard orientation, got {orientation:?}"),
-        )),
-    }
-}
-
-fn sheet_rotation(deg: f64) -> (f64, f64) {
-    match deg.rem_euclid(360.0) {
-        0.0 => (0.0, 1.0),
-        90.0 => (1.0, 0.0),
-        180.0 => (0.0, -1.0),
-        270.0 => (-1.0, 0.0),
-        other => other.to_radians().sin_cos(),
-    }
 }
 
 fn proj_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {

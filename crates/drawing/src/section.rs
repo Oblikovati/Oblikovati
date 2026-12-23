@@ -8,6 +8,7 @@ use crate::{
     },
     shaded::{ShadedDrawingTriangle, collect_evaluated_part_triangles},
     tolerances::{GEOM_EPS, MIN_SECTION_DEPTH_CM, NORM_EPS, SLICE_BOUNDARY_EPS},
+    view_frame::{SheetPlacement, ViewFrame, cross, dot, normalize, sub},
 };
 use oblikovati_api::types::{
     DrawingViewStyle, HIDDEN_LINE_REMOVED_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
@@ -57,10 +58,8 @@ const BOUNDARY_MIN_DIST2: f64 = 0.25;
 struct SectionProjector {
     origin: [f64; 3],
     plane_origin: [f64; 3],
-    basis: [[f64; 3]; 3],
-    scale_mm: f64,
-    center_mm: [f64; 2],
-    rot: (f64, f64),
+    frame: ViewFrame,
+    sheet: SheetPlacement,
     max_depth_cm: Option<f64>,
     include_hidden: bool,
     wireframe: bool,
@@ -75,14 +74,14 @@ impl SectionProjector {
         style: DrawingViewStyle,
         origin: [f64; 3],
     ) -> Result<Self, String> {
-        let basis = section_basis(view, spec)?;
-        let plane_origin = cutting_plane_origin(origin, parent_scale, spec, basis);
+        let frame = section_view_frame(view, spec)?;
+        let plane_origin = cutting_plane_origin(origin, parent_scale, spec, &frame);
         Ok(Self::from_frame(
             view,
             spec,
             style,
             [origin, plane_origin],
-            basis,
+            frame,
         ))
     }
 
@@ -91,15 +90,13 @@ impl SectionProjector {
         spec: &DrawingSectionSpec,
         style: DrawingViewStyle,
         [origin, plane_origin]: [[f64; 3]; 2],
-        basis: [[f64; 3]; 3],
+        frame: ViewFrame,
     ) -> Self {
         Self {
             origin,
             plane_origin,
-            basis,
-            scale_mm: view.scale * 10.0,
-            center_mm: [view.center_x_mm, view.center_y_mm],
-            rot: view.rotation_deg.to_radians().sin_cos(),
+            frame,
+            sheet: SheetPlacement::of_view(view),
             max_depth_cm: section_depth_limit(spec),
             include_hidden: !matches!(style, HIDDEN_LINE_REMOVED_VIEW_STYLE | SHADED_VIEW_STYLE),
             wireframe: style == WIREFRAME_VIEW_STYLE,
@@ -108,14 +105,8 @@ impl SectionProjector {
     }
 
     fn project(&self, p: [f64; 3]) -> [f64; 2] {
-        let rel = sub(p, self.origin);
-        let px = dot(rel, self.basis[0]) * self.scale_mm;
-        let py = -dot(rel, self.basis[1]) * self.scale_mm;
-        let (sin, cos) = self.rot;
-        [
-            self.center_mm[0] + (px * cos - py * sin),
-            self.center_mm[1] + (px * sin + py * cos),
-        ]
+        let [x, y, _] = self.frame.coordinates(sub(p, self.origin));
+        self.sheet.place([x, y])
     }
 }
 
@@ -180,26 +171,25 @@ fn triangles_center(tris: &[[[f64; 3]; 3]]) -> [f64; 3] {
     std::array::from_fn(|axis| 0.5 * (min[axis] + max[axis]))
 }
 
-fn section_basis(
+fn section_view_frame(
     view: &DrawingBaseViewDefinition,
     spec: &DrawingSectionSpec,
-) -> Result<[[f64; 3]; 3], String> {
-    let frame = match view.auxiliary_frame {
-        Some(frame) => frame,
+) -> Result<ViewFrame, String> {
+    let saved = match view.auxiliary_frame {
+        Some(saved) => saved,
         None => section_frame_from_cutting_line(view.orientation, spec)
             .map_err(|cause| cause.to_string())?,
     };
-    let z = normalize(frame.normal);
-    let x = normalize(frame.x_direction);
-    let y = normalize(cross(z, x));
-    Ok([x, y, z])
+    Ok(ViewFrame::from_saved(saved))
 }
 
+/// The arrows of a cutting line show the view direction, thus an offset along them is away from
+/// the viewer.
 fn cutting_plane_origin(
     body_origin: [f64; 3],
     parent_scale: f64,
     spec: &DrawingSectionSpec,
-    [_x, _y, z]: [[f64; 3]; 3],
+    frame: &ViewFrame,
 ) -> [f64; 3] {
     let first = spec.line_points_mm[0];
     let last = spec.line_points_mm[spec.line_points_mm.len() - 1];
@@ -207,11 +197,7 @@ fn cutting_plane_origin(
     let arrow = spec.arrow_direction();
     let offset_mm = mid[0] * arrow[0] + mid[1] * arrow[1];
     let offset_cm = offset_mm / (parent_scale.max(GEOM_EPS) * 10.0);
-    [
-        body_origin[0] + z[0] * offset_cm,
-        body_origin[1] + z[1] * offset_cm,
-        body_origin[2] + z[2] * offset_cm,
-    ]
+    std::array::from_fn(|axis| body_origin[axis] - frame.toward_viewer[axis] * offset_cm)
 }
 
 fn slice_and_project_triangles(
@@ -239,7 +225,7 @@ fn process_section_triangle(tri: [[f64; 3]; 3], proj: &SectionProjector, acc: &m
         return;
     };
     let normal = normalize(cross(sub(tri[1], tri[0]), sub(tri[2], tri[0])));
-    let facing = dot(normal, proj.basis[2]);
+    let facing = dot(normal, proj.frame.toward_viewer);
     let is_hidden = facing < FACING_HIDDEN_TOL;
     update_max_depth(&poly, proj, &mut acc.max_depth_mm);
     if !is_hidden {
@@ -251,7 +237,8 @@ fn process_section_triangle(tri: [[f64; 3]; 3], proj: &SectionProjector, acc: &m
 }
 
 fn record_cut_segment(tri: [[f64; 3]; 3], proj: &SectionProjector, acc: &mut SectionAccum) {
-    let Some([a, b]) = intersect_triangle_plane(tri, proj.plane_origin, proj.basis[2]) else {
+    let Some([a, b]) = intersect_triangle_plane(tri, proj.plane_origin, proj.frame.toward_viewer)
+    else {
         return;
     };
     let (pa, pb) = (proj.project(a), proj.project(b));
@@ -265,7 +252,7 @@ fn record_cut_segment(tri: [[f64; 3]; 3], proj: &SectionProjector, acc: &mut Sec
 }
 
 fn clip_slab_polygon(tri: [[f64; 3]; 3], proj: &SectionProjector) -> Option<Vec<[f64; 3]>> {
-    let z = proj.basis[2];
+    let z = proj.frame.toward_viewer;
     let poly = clip_polygon_halfspace(&tri, proj.plane_origin, z, 0.0, true);
     if poly.len() < 3 {
         return None;
@@ -279,7 +266,7 @@ fn clip_slab_polygon(tri: [[f64; 3]; 3], proj: &SectionProjector) -> Option<Vec<
 
 fn update_max_depth(poly: &[[f64; 3]], proj: &SectionProjector, max_depth_mm: &mut f64) {
     for &vertex in poly {
-        let depth_mm = -dot(sub(vertex, proj.plane_origin), proj.basis[2]) * 10.0;
+        let depth_mm = -dot(sub(vertex, proj.plane_origin), proj.frame.toward_viewer) * 10.0;
         if depth_mm.is_finite() {
             *max_depth_mm = max_depth_mm.max(depth_mm);
         }
@@ -453,27 +440,6 @@ fn edge_seen(seen: &[[[f64; 2]; 2]], a: [f64; 2], b: [f64; 2]) -> bool {
     })
 }
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-fn normalize(v: [f64; 3]) -> [f64; 3] {
-    let len = dot(v, v).sqrt();
-    if len <= NORM_EPS {
-        [0., 0., 1.]
-    } else {
-        [v[0] / len, v[1] / len, v[2] / len]
-    }
-}
 fn dist2(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }

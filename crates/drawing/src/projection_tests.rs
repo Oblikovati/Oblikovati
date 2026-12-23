@@ -43,7 +43,12 @@ fn add_feat(p: &mut PartDocument, ev: &mut PartEvaluationService, kind: &str, v:
     let resp = PartFeatureSlice::dispatch_wire(p, ev, METHOD_FEATURES_ADD, &req).unwrap();
     serde_json::from_str::<FeatureInfo>(&resp).unwrap().id
 }
-fn add_box(p: &mut PartDocument, ev: &mut PartEvaluationService, id: u64, b: [f64; 6]) -> u64 {
+pub(super) fn add_box(
+    p: &mut PartDocument,
+    ev: &mut PartEvaluationService,
+    id: u64,
+    b: [f64; 6],
+) -> u64 {
     let ([z, x0, y0, w, h, d], o) = (b, SketchPlaneOptions::default());
     let plane = SketchPlane::new([0., 0., z], [1., 0., 0.], [0., 1., 0.], o).unwrap();
     let [p1, p2, p3, p4, l1, l2, l3, l4] = std::array::from_fn(|k| id + k as u64);
