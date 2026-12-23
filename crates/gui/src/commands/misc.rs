@@ -7,6 +7,5 @@ pub enum GuiSelectionMode {
     #[default]
     All,
     Faces,
-    Components,
     Custom,
 }

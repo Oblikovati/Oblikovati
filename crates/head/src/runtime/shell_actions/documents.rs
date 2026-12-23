@@ -62,6 +62,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.run_request(&WireRequest::new(METHOD_DOCUMENTS_SET_UNITS, &units)?)?;
         }
         self.status_message = format!("Created {}", args.name);
+        if type_ == "part" {
+            return self.open_startup_sketch();
+        }
         Ok(())
     }
 

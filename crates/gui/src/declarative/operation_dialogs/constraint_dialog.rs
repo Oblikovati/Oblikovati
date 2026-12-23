@@ -27,7 +27,7 @@ pub struct GuiConstraintDialogState {
 pub(crate) struct ConstraintDialogUi {
     open: bool,
     prompts_open: bool,
-    staged_frequency: PromptFrequency,
+    pub(super) staged_frequency: PromptFrequency,
 }
 
 impl ConstraintDialogUi {
@@ -135,8 +135,6 @@ pub(crate) fn draw_dialog(
             ui.close_current_popup();
             actions.push(GuiShellAction::DismissConstraintDialog);
         }
-        ui.same_line();
-        let _ = ui.button("Help");
         ui.same_line();
     }
     if ui.button("Cancel") {

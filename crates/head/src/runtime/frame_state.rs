@@ -56,6 +56,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,
+    pub(super) pick_filter: super::pick_filter::PickFilter,
+    /// The title bar shows Restore in place of Maximize.
+    pub(super) window_maximized: bool,
     pub(super) background_refusal: Option<String>,
     pub(super) parameter_rows_key: Option<(DocumentId, u64, u64)>,
     /// Number of wire calls; each call can change the document.

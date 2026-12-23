@@ -130,7 +130,8 @@ pub struct GuiCommandState {
     pub sketch_constraints_shown: bool,
     /// Surrounding part bodies are temporarily hidden for the active sketch.
     pub sketch_isolated: bool,
-    pub prompt_rows: Vec<crate::GuiPromptRow>,
+    /// The categories that the window shows; `None` before the host reports them.
+    pub object_visibility: Option<oblikovati_api::wire::ObjectVisibilityView>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
     pub origin_visibility: oblikovati_command_core::OriginVisibility,
     /// The chosen browser row's outline in the view, in pixels: a solid's edges or a sketch.

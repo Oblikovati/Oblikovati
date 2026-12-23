@@ -2,8 +2,9 @@
 //! Work planes, work axes, work points, and the outline of the selected items (#4308).
 
 use super::DesktopRuntime;
-use oblikovati_api::types::{
-    Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken,
+use oblikovati_api::{
+    types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
+    wire::ObjectVisibilityView,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
@@ -29,6 +30,7 @@ struct OverlayKey {
     selected: Vec<String>,
     theme: Option<u64>,
     in_sketch: bool,
+    visible: ObjectVisibilityView,
     /// The height of the view, when the overlay has crosses. Their size on the screen is constant.
     view_height: Option<u64>,
 }
@@ -78,6 +80,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             selected: self.outlined_items(),
             theme: self.frame.theme_revision,
             in_sketch: self.frame.in_sketch,
+            visible: self.workspace.object_visibility().clone(),
             view_height: crosses.then(|| self.current_camera.scale.to_bits()),
         }
     }
@@ -109,8 +112,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A sketch has its own axes; work features in front of it make it hard to read.
         if !self.frame.in_sketch {
             let datums = self.workspace.shown_datums();
+            let visible = self.workspace.object_visibility().clone();
             for (_, shape) in datums.map_err(|cause| cause.to_string())? {
-                overlay.add_datum(&shape, &palette, cross);
+                if shows_shape(&visible, &shape) {
+                    overlay.add_datum(&shape, &palette, cross);
+                }
             }
         }
         for item in selected {
@@ -130,6 +136,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             border: color(&TOKEN_PLANE_FAINT)?,
             selected: color(&TOKEN_PLANE_SELECTED)?,
         })
+    }
+}
+
+/// Object Visibility hides all work planes, all work axes, or all work points.
+fn shows_shape(visible: &ObjectVisibilityView, shape: &[[f64; 3]]) -> bool {
+    match shape.len() {
+        4 => visible.work_planes,
+        2 => visible.work_axes,
+        _ => visible.work_points,
     }
 }
 

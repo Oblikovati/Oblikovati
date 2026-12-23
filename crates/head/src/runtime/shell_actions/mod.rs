@@ -8,6 +8,7 @@ pub(in crate::runtime) mod command_names;
 mod documents;
 mod panels;
 mod parameters;
+mod preferences;
 pub(in crate::runtime) mod properties;
 mod requests;
 mod sketch_selection;
@@ -77,6 +78,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return done;
         }
         if let Some(done) = self.property_action(action) {
+            return done;
+        }
+        if let Some(done) = self.pick_filter_action(action) {
+            return done;
+        }
+        if let Some(done) = self.selection_view_action(action) {
+            return done;
+        }
+        if let Some(done) = self.preference_action(action) {
             return done;
         }
         if let Some(done) = self.theme_action(action) {

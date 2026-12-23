@@ -34,10 +34,6 @@ pub enum GuiShellAction {
     },
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
     SetPartOptions(oblikovati_command_core::PartApplicationOptions),
-    SetPromptMode {
-        id: crate::GuiPromptId,
-        mode: crate::GuiPromptMode,
-    },
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
     SetCenterPoint {

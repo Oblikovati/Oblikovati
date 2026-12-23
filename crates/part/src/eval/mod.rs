@@ -14,6 +14,7 @@ mod export_tests;
 mod face_wire;
 mod item_outline;
 mod item_pick;
+mod item_plane;
 mod mass;
 mod overlap;
 #[cfg(test)]

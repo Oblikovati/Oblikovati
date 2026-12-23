@@ -19,6 +19,8 @@ pub(super) struct SketchOverlayState {
     sampler: Option<Arc<dyn SketchOverlaySampler>>,
     revision: u64,
     dirty: bool,
+    /// Object Visibility hides the strokes that the window has.
+    hidden: bool,
 }
 
 impl SketchOverlayState {
@@ -77,12 +79,16 @@ pub(super) type SketchOverlayUpdate = Option<Box<dyn ViewportSketchOverlaySource
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Take the strokes that the window does not show yet.
     pub(super) fn take_sketch_overlay(&mut self) -> Option<SketchOverlayUpdate> {
+        // The sketch that the user edits stays in the window.
+        let hidden = !self.workspace.object_visibility().sketches && !self.frame.in_sketch;
         let state = &mut self.frame.sketches;
-        if !std::mem::take(&mut state.dirty) {
+        let changed = std::mem::replace(&mut state.hidden, hidden) != hidden;
+        if !std::mem::take(&mut state.dirty) && !changed {
             return None;
         }
+        state.revision += u64::from(changed);
         let revision = state.revision;
-        let sampler = state.sampler.clone();
+        let sampler = state.sampler.clone().filter(|_| !hidden);
         Some(sampler.map(|sampler| {
             Box::new(RevisionedSketches { sampler, revision })
                 as Box<dyn ViewportSketchOverlaySource>

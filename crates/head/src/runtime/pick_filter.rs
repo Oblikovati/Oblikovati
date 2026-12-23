@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The kinds of items that a click selects in the model, in the order of their priority (#4308).
+
+use super::DesktopRuntime;
+use oblikovati_command_core::SelectorKind;
+use oblikovati_gui::{
+    GuiCommandState, GuiSelectionFilter, GuiSelectionFilterEntry, GuiSelectionKind,
+    GuiSelectionMode, GuiShellAction,
+};
+use oblikovati_workspace::DocumentFiles;
+
+/// All kinds that a part can pick. The first four are on: the smallest item wins.
+const DEFAULT_ORDER: [(GuiSelectionKind, bool); 9] = [
+    (GuiSelectionKind::SketchEntity, true),
+    (GuiSelectionKind::Edge, true),
+    (GuiSelectionKind::WorkPlane, true),
+    (GuiSelectionKind::Face, true),
+    (GuiSelectionKind::WorkPoint, false),
+    (GuiSelectionKind::WorkAxis, false),
+    (GuiSelectionKind::Vertex, false),
+    (GuiSelectionKind::Profile, false),
+    (GuiSelectionKind::Body, false),
+];
+
+/// The filter that the user set; it stays for the session.
+pub(super) struct PickFilter(GuiSelectionFilter);
+
+impl Default for PickFilter {
+    fn default() -> Self {
+        Self::with(|_, on| on)
+    }
+}
+
+impl PickFilter {
+    fn with(enabled: impl Fn(GuiSelectionKind, bool) -> bool) -> Self {
+        let entries = DEFAULT_ORDER.map(|(kind, on)| GuiSelectionFilterEntry {
+            kind,
+            enabled: enabled(kind, on),
+        });
+        Self(GuiSelectionFilter {
+            entries: entries.into(),
+        })
+    }
+
+    fn of(mode: GuiSelectionMode) -> Option<Self> {
+        match mode {
+            GuiSelectionMode::All => Some(Self::default()),
+            GuiSelectionMode::Faces => Some(Self::with(|kind, _| kind == GuiSelectionKind::Face)),
+            GuiSelectionMode::Custom => None,
+        }
+    }
+
+    fn mode(&self) -> GuiSelectionMode {
+        let named = [GuiSelectionMode::All, GuiSelectionMode::Faces];
+        let same = |mode: &GuiSelectionMode| Self::of(*mode).is_some_and(|it| it.0 == self.0);
+        named
+            .into_iter()
+            .find(same)
+            .unwrap_or(GuiSelectionMode::Custom)
+    }
+
+    fn set_enabled(&mut self, kind: GuiSelectionKind, enabled: bool) {
+        for entry in self.0.entries.iter_mut().filter(|entry| entry.kind == kind) {
+            entry.enabled = enabled;
+        }
+    }
+
+    fn move_kind(&mut self, from: usize, to: usize) -> Result<(), String> {
+        let count = self.0.entries.len();
+        if from >= count || to >= count {
+            return Err(format!(
+                "selection filter {from} -> {to}: expected two positions below {count}"
+            ));
+        }
+        let entry = self.0.entries.remove(from);
+        self.0.entries.insert(to, entry);
+        Ok(())
+    }
+
+    fn active_kinds(&self) -> Vec<GuiSelectionKind> {
+        let on = self.0.entries.iter().filter(|entry| entry.enabled);
+        on.map(|entry| entry.kind).collect()
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The actions of the Select menu and the Selection Filter; `None` for each other action.
+    pub(super) fn pick_filter_action(
+        &mut self,
+        action: &GuiShellAction,
+    ) -> Option<Result<(), String>> {
+        let filter = &mut self.frame.pick_filter;
+        match action {
+            GuiShellAction::SetSelectionMode(mode) => {
+                *filter = PickFilter::of(*mode).unwrap_or_default();
+            }
+            GuiShellAction::SetSelectionEnabled { kind, enabled } => {
+                filter.set_enabled(*kind, *enabled);
+            }
+            GuiShellAction::ResetSelectionFilter => *filter = PickFilter::default(),
+            GuiShellAction::MoveSelectionKind { from, to } => {
+                return Some(filter.move_kind(*from, *to));
+            }
+            _ => return None,
+        }
+        Some(Ok(()))
+    }
+
+    /// The first item at the pixel of a kind that is on.
+    pub(super) fn filtered_item_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        for kind in self.frame.pick_filter.active_kinds() {
+            let (selector, accepts) = pick_of(kind);
+            let item = self.item_at(selector, at)?;
+            if let Some(item) = item.filter(|item| accepts(item)) {
+                return Ok(Some(item));
+            }
+        }
+        Ok(None)
+    }
+
+    pub(super) fn apply_pick_filter(&self, commands: &mut GuiCommandState) {
+        let filter = &self.frame.pick_filter;
+        commands.selection_mode = filter.mode();
+        commands.selection_filter = self.is_active_part().then(|| filter.0.clone());
+    }
+}
+
+/// The selector that finds a kind. Some selectors take also other kinds: the selector for planes
+/// gives the nearest of a flat face and a work plane.
+fn pick_of(kind: GuiSelectionKind) -> (SelectorKind, fn(&str) -> bool) {
+    match kind {
+        GuiSelectionKind::SketchEntity => (SelectorKind::SketchEntity, |_| true),
+        GuiSelectionKind::Edge => (SelectorKind::Edge, |_| true),
+        GuiSelectionKind::Face => (SelectorKind::Face, |_| true),
+        GuiSelectionKind::Profile => (SelectorKind::Profile, |_| true),
+        GuiSelectionKind::Body => (SelectorKind::Body, |_| true),
+        GuiSelectionKind::WorkPlane => (SelectorKind::WorkPlane, |item| !item.starts_with("face:")),
+        GuiSelectionKind::WorkAxis => (SelectorKind::Axis, |item| item.contains("axis/")),
+        GuiSelectionKind::WorkPoint => (SelectorKind::Vertex, |item| item.contains("point/")),
+        GuiSelectionKind::Vertex => (SelectorKind::Vertex, |item| !item.contains("point/")),
+    }
+}

@@ -2,143 +2,131 @@
 //! Application Options -> Prompts section for inspecting and restoring suppressed prompts.
 use crate::GuiShellAction;
 use imgui::Ui;
+use oblikovati_foundation::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 
-/// Stable identifier for a suppressible application prompt.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum GuiPromptId {
-    ScaleDimRelax,
-    ScaleGeomRemove,
-    StretchDimRelax,
-    StretchGeomRemove,
-}
+const SEARCH_WIDTH: f32 = 200.;
 
-/// Prompt display mode shown in Application Options -> Prompts.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GuiPromptMode {
-    #[default]
-    AlwaysPrompt,
-    NextSession,
-    OncePerOperation,
-    NeverPrompt,
-}
-
-impl GuiPromptMode {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::AlwaysPrompt => "Always Prompt",
-            Self::NextSession => "Next Session",
-            Self::OncePerOperation => "Prompt only once per operation",
-            Self::NeverPrompt => "Never Prompt",
-        }
-    }
-}
-
-/// One prompt entry displayed in Application Options -> Prompts.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GuiPromptRow {
-    pub id: GuiPromptId,
-    pub message: &'static str,
-    pub response: Option<bool>,
-    pub prompt_mode: GuiPromptMode,
-    pub once_per_operation_allowed: bool,
-    pub permanent_suppression_allowed: bool,
-}
-
+/// Frequencies that the user chose and did not apply yet.
 #[derive(Default)]
 pub(crate) struct PromptsOptionsDraft {
     search: String,
-    overrides: Vec<(GuiPromptId, GuiPromptMode)>,
+    chosen: Vec<(ApplicationPrompt, PromptFrequency)>,
 }
 
 impl PromptsOptionsDraft {
     pub(crate) fn clear(&mut self) {
         self.search.clear();
-        self.overrides.clear();
+        self.chosen.clear();
     }
 
-    pub(crate) fn has_changes(&self, rows: &[GuiPromptRow]) -> bool {
-        self.overrides.iter().any(|(id, mode)| {
-            rows.iter()
-                .find(|row| row.id == *id)
-                .is_some_and(|row| row.prompt_mode != *mode)
-        })
+    pub(crate) fn has_changes(&self, accepted: PromptPreferences) -> bool {
+        let mut chosen = self.chosen.iter();
+        chosen.any(|(prompt, frequency)| accepted.frequency(*prompt) != *frequency)
     }
 
-    pub(crate) fn apply(&mut self, rows: &[GuiPromptRow], actions: &mut Vec<GuiShellAction>) {
-        for (id, mode) in std::mem::take(&mut self.overrides) {
-            if rows
-                .iter()
-                .find(|row| row.id == id)
-                .is_some_and(|row| row.prompt_mode != mode)
-            {
-                actions.push(GuiShellAction::SetPromptMode { id, mode });
-            }
-        }
+    pub(crate) fn apply(&mut self, accepted: PromptPreferences, actions: &mut Vec<GuiShellAction>) {
+        let chosen = std::mem::take(&mut self.chosen).into_iter();
+        let changed = chosen.filter(|(prompt, it)| accepted.frequency(*prompt) != *it);
+        actions.extend(
+            changed.map(|(prompt, frequency)| GuiShellAction::SetPromptFrequency {
+                prompt,
+                frequency,
+            }),
+        );
     }
 
-    pub(crate) fn draw(&mut self, ui: &Ui, rows: &[GuiPromptRow]) {
-        if rows.is_empty() {
-            return;
-        }
+    pub(crate) fn draw(&mut self, ui: &Ui, accepted: PromptPreferences) {
         ui.separator();
-        ui.text("Prompts");
-        ui.set_next_item_width(200.0);
+        {
+            let _semi = crate::ui_scale::ui_semibold_font(ui);
+            ui.text("Prompts");
+        }
+        ui.set_next_item_width(SEARCH_WIDTH);
         ui.input_text("Search##prompts-search", &mut self.search)
             .build();
+        for prompt in ApplicationPrompt::ALL {
+            if self.is_listed(prompt) {
+                self.frequency_row(ui, prompt, accepted);
+            }
+        }
+    }
+
+    fn is_listed(&self, prompt: ApplicationPrompt) -> bool {
         let needle = self.search.trim().to_ascii_lowercase();
-        for row in rows {
-            if !needle.is_empty() && !row.message.to_ascii_lowercase().contains(&needle) {
-                continue;
-            }
-            let effective = self.effective_mode(row);
-            let response = match row.response {
-                Some(true) => "Yes",
-                Some(false) => "No",
-                None => "",
-            };
-            ui.text(format!(
-                "{} | {} | {}",
-                row.message,
-                response,
-                effective.label()
-            ));
-            let popup_id = format!("##prompt-mode-{:?}", row.id);
-            if ui.is_item_clicked_with_button(imgui::MouseButton::Right) {
-                ui.open_popup(&popup_id);
-            }
-            if let Some(_popup) = ui.begin_popup(&popup_id) {
-                if ui.menu_item("Always Prompt") {
-                    self.set_override(row.id, GuiPromptMode::AlwaysPrompt);
-                }
-                if ui.menu_item("Next Session") {
-                    self.set_override(row.id, GuiPromptMode::NextSession);
-                }
-                let _once = (!row.once_per_operation_allowed).then(|| ui.begin_disabled(true));
-                if ui.menu_item("Prompt only once per operation") && row.once_per_operation_allowed
-                {
-                    self.set_override(row.id, GuiPromptMode::OncePerOperation);
-                }
-                drop(_once);
-                let _perm = (!row.permanent_suppression_allowed).then(|| ui.begin_disabled(true));
-                if ui.menu_item("Never Prompt") && row.permanent_suppression_allowed {
-                    self.set_override(row.id, GuiPromptMode::NeverPrompt);
-                }
+        prompt_name(prompt).to_ascii_lowercase().contains(&needle)
+    }
+
+    fn frequency_row(&mut self, ui: &Ui, prompt: ApplicationPrompt, accepted: PromptPreferences) {
+        let shown = self.frequency(prompt, accepted);
+        crate::theme::property_label(ui, prompt_name(prompt));
+        let Some(_list) = ui.begin_combo(format!("##prompt-{prompt:?}"), shown.label()) else {
+            return;
+        };
+        for frequency in PromptFrequency::ALL {
+            let row = ui.selectable_config(frequency.label());
+            if row.selected(frequency == shown).build() {
+                self.choose(prompt, frequency);
             }
         }
     }
 
-    fn effective_mode(&self, row: &GuiPromptRow) -> GuiPromptMode {
-        self.overrides
-            .iter()
-            .find(|(id, _)| *id == row.id)
-            .map_or(row.prompt_mode, |(_, mode)| *mode)
+    fn frequency(&self, prompt: ApplicationPrompt, accepted: PromptPreferences) -> PromptFrequency {
+        let chosen = self.chosen.iter().find(|(row, _)| *row == prompt);
+        chosen.map_or(accepted.frequency(prompt), |(_, frequency)| *frequency)
     }
 
-    fn set_override(&mut self, id: GuiPromptId, mode: GuiPromptMode) {
-        if let Some(entry) = self.overrides.iter_mut().find(|(k, _)| *k == id) {
-            entry.1 = mode;
-        } else {
-            self.overrides.push((id, mode));
-        }
+    fn choose(&mut self, prompt: ApplicationPrompt, frequency: PromptFrequency) {
+        self.chosen.retain(|(row, _)| *row != prompt);
+        self.chosen.push((prompt, frequency));
+    }
+}
+
+const fn prompt_name(prompt: ApplicationPrompt) -> &'static str {
+    match prompt {
+        ApplicationPrompt::SaveChanges => "Save changes at close",
+        ApplicationPrompt::ExitEnvironment => "Exit the environment",
+        ApplicationPrompt::ExistingSectionView => "Replace a section view",
+        ApplicationPrompt::DuplicateSketchConstraint => "Duplicate sketch constraint",
+        ApplicationPrompt::OverConstrainedSketch => "Over-constrained sketch",
+        ApplicationPrompt::RemoveSketchConstraintsOnMove => "Remove constraints on move",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apply_sends_only_the_frequencies_that_differ() {
+        let accepted = PromptPreferences::default();
+        let mut draft = PromptsOptionsDraft::default();
+        draft.choose(ApplicationPrompt::SaveChanges, PromptFrequency::AlwaysShow);
+        assert!(!draft.has_changes(accepted));
+        let prompt = ApplicationPrompt::ExitEnvironment;
+        draft.choose(prompt, PromptFrequency::OncePerOperation);
+        draft.choose(prompt, PromptFrequency::SuppressPermanently);
+        assert!(draft.has_changes(accepted));
+        let mut actions = Vec::new();
+        draft.apply(accepted, &mut actions);
+        let frequency = PromptFrequency::SuppressPermanently;
+        assert_eq!(
+            actions,
+            [GuiShellAction::SetPromptFrequency { prompt, frequency }]
+        );
+        assert!(!draft.has_changes(accepted));
+    }
+
+    #[test]
+    fn the_search_finds_a_prompt_by_a_part_of_its_name() {
+        let mut draft = PromptsOptionsDraft::default();
+        let listed = |draft: &PromptsOptionsDraft| {
+            let rows = ApplicationPrompt::ALL.into_iter();
+            rows.filter(|prompt| draft.is_listed(*prompt)).count()
+        };
+        assert_eq!(listed(&draft), ApplicationPrompt::ALL.len());
+        draft.search = " CONSTRAIN".into();
+        assert_eq!(listed(&draft), 3);
+        draft.clear();
+        assert_eq!(listed(&draft), ApplicationPrompt::ALL.len());
     }
 }

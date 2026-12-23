@@ -116,7 +116,7 @@ impl GuiFrameEngine {
             &mut self.home,
             &mut selected,
         );
-        super::frame_inputs::draw_utility_panels(
+        let open_inference_scope = super::frame_inputs::draw_utility_panels(
             ui,
             &request.commands,
             (
@@ -127,6 +127,9 @@ impl GuiFrameEngine {
             ),
             &mut selected,
         );
+        if open_inference_scope {
+            self.declarative.operation_dialogs.open_inference_scope();
+        }
         self.ribbon.draw_aux_docks(
             ui,
             request,

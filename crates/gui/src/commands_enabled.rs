@@ -21,7 +21,7 @@ impl GuiShellAction {
                 .get(document)
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
-            Self::DismissConstraintDialog | Self::SetPromptMode { .. } => true,
+            Self::DismissConstraintDialog => true,
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
@@ -180,11 +180,11 @@ impl GuiShellAction {
             | Self::SetSelectionEnabled { .. }
             | Self::MoveSelectionKind { .. }
             | Self::ResetSelectionFilter => {
-                use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_PART};
+                // The click of an assembly selects only occurrences, thus there is no choice.
                 state.document.is_some()
                     && !state.transaction_open
                     && state.authoring != crate::GuiAuthoringContext::Sketch
-                    && matches!(state.document_type, Some(DOCUMENT_PART | DOCUMENT_ASSEMBLY))
+                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
             }
             Self::Undo => state.undo_label.is_some() && !state.active_express(),
             Self::Redo => state.redo_label.is_some() && !state.active_express(),

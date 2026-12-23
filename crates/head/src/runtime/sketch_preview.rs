@@ -128,16 +128,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.workspace.looks_at_sketch_plane() {
             return;
         }
-        let facing = self
-            .edited_sketch_plane()
-            .and_then(|plane| self.current_camera.facing_sketch(plane));
-        match facing {
-            Ok(camera) => {
-                self.remember_view();
-                self.show_view(scene_upload::camera_state_from_viewport(&camera));
-            }
-            Err(cause) => self.status_message = cause,
+        let plane = self.edited_sketch_plane();
+        if let Err(cause) = plane.and_then(|plane| self.face_plane(plane)) {
+            self.status_message = cause;
         }
+    }
+
+    /// Turn the camera to a plane, and keep the old view for View Previous.
+    pub(super) fn face_plane(&mut self, plane: ViewportPlaneFrame) -> Result<(), String> {
+        let camera = self.current_camera.facing_sketch(plane)?;
+        self.remember_view();
+        self.show_view(scene_upload::camera_state_from_viewport(&camera));
+        Ok(())
     }
 }
 

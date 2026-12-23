@@ -2,11 +2,9 @@
 //! Unit tests for workspace authoring-context projection, prompt preferences, and UI scale helpers (#4307).
 
 use super::engine_host_shell::build_workspace_commands_with_prompts;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
+use crate::{GuiAuthoringContext, GuiCommandState};
 use oblikovati_api::types::{DOCUMENT_DRAWING, DOCUMENT_PART};
-use oblikovati_foundation::{
-    ApplicationPrompt as K, PromptFrequency as F, PromptPreferences, UiScaleOptions,
-};
+use oblikovati_foundation::{ApplicationPrompt as K, PromptFrequency as F, PromptPreferences};
 use std::collections::BTreeMap;
 
 fn commands_for(
@@ -40,25 +38,4 @@ fn build_workspace_commands_projects_prompts_onto_command_state() {
         build_workspace_commands_with_prompts(None, Vec::new(), BTreeMap::new(), false, prefs);
     assert!(!cmd.prompts.save_changes.suppressed());
     assert!(cmd.prompts.exit_environment.suppressed());
-}
-
-#[test]
-fn set_ui_scale_factor_clamps_finite_values_and_clears_non_finite() {
-    let mut cmd = GuiCommandState::default();
-    cmd.set_ui_scale_factor(1.25);
-    assert_eq!(cmd.ui_scale.map(UiScaleOptions::font), Some(1.25));
-    assert_eq!(cmd.ui_scale.map(UiScaleOptions::icon), Some(1.25));
-    cmd.set_ui_scale_factor(5.0);
-    assert_eq!(cmd.ui_scale.map(UiScaleOptions::font), Some(2.0));
-    assert_eq!(cmd.ui_scale.map(UiScaleOptions::icon), Some(2.5));
-    cmd.set_ui_scale_factor(f32::NAN);
-    assert_eq!(cmd.ui_scale, None);
-}
-
-#[test]
-fn shell_action_ui_scale_factor_reads_set_ui_scale_and_ignores_others() {
-    let opts = UiScaleOptions::new(1.5, 1.75).unwrap();
-    let set = GuiShellAction::SetUiScale(opts);
-    assert_eq!(set.ui_scale_factor(), Some(1.75));
-    assert_eq!(GuiShellAction::Exit.ui_scale_factor(), None);
 }

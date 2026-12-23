@@ -23,6 +23,7 @@ use super::{
 };
 use crate::{HeadOptions, HeadSummary};
 use oblikovati_api::wire::ViewportPickedEvent;
+use oblikovati_gui::GuiWindowAction;
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportPresentation, ViewportRuntime,
     ViewportWake, ViewportWindowAction,
@@ -198,7 +199,11 @@ impl NativeLoopContext {
     ) -> Result<(), String> {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
+        desktop.frame.window_maximized = self.view.window_maximized()?;
         let gui_output = desktop.step_frame(extent, scale, self.state.elapsed_dt())?;
+        if let Some(action) = gui_output.window_action {
+            self.view.window_action(viewport_window_action(action))?;
+        }
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
@@ -342,6 +347,15 @@ pub(super) fn classify_accessibility_request(
         FrameRequest::Click(FrameControl::Close) => AccessibilityAction::Exit,
         FrameRequest::Click(FrameControl::Answer(choice)) => AccessibilityAction::Answer(choice),
         FrameRequest::Focus(_) => AccessibilityAction::Focus,
+    }
+}
+
+/// The GUI draws the title bar, but only the native window can move or change its size.
+fn viewport_window_action(action: GuiWindowAction) -> ViewportWindowAction {
+    match action {
+        GuiWindowAction::Minimize => ViewportWindowAction::Minimize,
+        GuiWindowAction::ToggleMaximize => ViewportWindowAction::ToggleMaximize,
+        GuiWindowAction::Move => ViewportWindowAction::Move,
     }
 }
 

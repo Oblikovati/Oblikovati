@@ -38,6 +38,7 @@ mod panel_dispatch;
 mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
+mod pick_filter;
 mod prompt_modals;
 mod prompt_preferences;
 pub mod scene_upload;

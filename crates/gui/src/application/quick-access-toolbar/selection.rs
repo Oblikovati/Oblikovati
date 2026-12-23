@@ -33,7 +33,6 @@ fn choices(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) 
     for (label, mode) in [
         ("All Types", GuiSelectionMode::All),
         ("Faces", GuiSelectionMode::Faces),
-        ("Components", GuiSelectionMode::Components),
     ] {
         if ui
             .menu_item_config(label)

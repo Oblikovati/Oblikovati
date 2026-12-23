@@ -105,12 +105,11 @@ mod dimension_labels;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 #[cfg(test)]
 mod context_parallel_tests;
+pub mod declarative;
 mod icons;
 mod part_options_ui;
-mod prompts_options_ui;
-pub use prompts_options_ui::{GuiPromptId, GuiPromptMode, GuiPromptRow};
-pub mod declarative;
 mod popup_press;
+mod prompts_options_ui;
 mod ribbon_advanced_surfacing;
 mod sketch_delete;
 mod ui_scale;

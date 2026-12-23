@@ -123,6 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|entity| (DocumentSketchId(sketch), SketchLocalEntityId(entity)))
             .collect();
         commands.sketch_delete_available = idle && !commands.sketch_selection.entities.is_empty();
+        commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch));
         commands.sketch_formats = self.workspace.sketch_format_modes();
     }
 }
