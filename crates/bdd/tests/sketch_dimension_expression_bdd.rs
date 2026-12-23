@@ -13,7 +13,7 @@ use oblikovati_api::{
         OpenDocumentArgs, ParameterRenameArgs, ParameterSetArgs, SaveDocumentAsArgs, SketchArgs,
     },
 };
-use oblikovati_bdd::{AppProcess, InputProvenanceLedger, LaunchMode, WireCaller};
+use oblikovati_bdd::{AppProcess, InputProvenanceLedger, LaunchMode, WireCaller, mm_point};
 #[cfg(target_os = "linux")]
 use oblikovati_bdd::{KEYSYM_ESCAPE, NativeOsInput};
 use std::{fs, path::Path};
@@ -222,7 +222,7 @@ fn add_segment_line(
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sk,
             kind: "line".into(),
-            points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
+            points: Some(vec![mm_point(p0), mm_point(p1)]),
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");

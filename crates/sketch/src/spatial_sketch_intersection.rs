@@ -9,12 +9,15 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-/// A straight 3D intersection curve segment referencing two points in the same spatial sketch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// A 3D intersection curve between two points in the same spatial sketch. It is straight when two
+/// planes make it; a curved surface gives it the points of `path`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchIntersectionCurve {
     pub id: SketchEntityId,
     pub endpoints: [SketchEntityId; 2],
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<[f64; 3]>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub construction: bool,
 }
@@ -39,6 +42,13 @@ impl SpatialSketchIntersectionCurve {
             return Err(format!(
                 "spatial intersection curve {:?}: endpoints must exist in the same sketch",
                 self.id
+            ));
+        }
+        if self.path.len() == 1 || !self.path.iter().flatten().all(|c| c.is_finite()) {
+            return Err(format!(
+                "spatial intersection curve {:?} path of {} points: expected no points, or two or more finite points",
+                self.id,
+                self.path.len()
             ));
         }
         Ok(())
@@ -114,6 +124,25 @@ impl SpatialSketch {
     /// ```
     pub fn intersection_curves(&self) -> &[SpatialSketchIntersectionCurve] {
         &self.extended.intersection_curves
+    }
+
+    /// The points through which an intersection curve goes; `None` when an end point is missing.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) {
+    ///     let _ = s.intersection_curves().iter().map(|curve| s.intersection_path(curve));
+    /// }
+    /// ```
+    pub fn intersection_path(
+        &self,
+        curve: &SpatialSketchIntersectionCurve,
+    ) -> Option<Vec<[f64; 3]>> {
+        if !curve.path.is_empty() {
+            return Some(curve.path.clone());
+        }
+        let [start, end] = curve.endpoints;
+        Some(vec![self.point(start)?.position, self.point(end)?.position])
     }
 
     /// Replace points and intersection curves while preserving all other sketch geometry.

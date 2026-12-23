@@ -42,30 +42,38 @@ fn build_exact_op(
 ) -> Result<ExactTransformOp, Error> {
     match args.op.as_str() {
         "move" => Ok(ExactTransformOp::Move(decode_transform_vec(
-            doc,
             args.vector.as_deref(),
         )?)),
         "rotate" => decode_rotate_op(doc, args),
         "copy" => Ok(ExactTransformOp::Copy(decode_transform_vec(
-            doc,
             args.vector.as_deref(),
         )?)),
         "mirror" => Ok(ExactTransformOp::Mirror(SketchEntityId(args.mirror_line))),
         other => Err(Error(format!(
-            "sketch.transform op {other:?}: expected move, rotate, copy, or mirror"
+            "sketch.transform op {other:?}: expected move, rotate, copy, or mirror{}",
+            other_way(other)
         ))),
     }
 }
 
-fn decode_transform_vec(doc: &PartDocument, raw: Option<&[f64]>) -> Result<[f64; 2], Error> {
-    decode_vector_cm(doc, METHOD_SKETCH_TRANSFORM, raw)
+/// The API contract has no `scale` and no `stretch` (#4396), thus the refusal tells the way.
+fn other_way(op: &str) -> &'static str {
+    match op {
+        "scale" => "; select the entities and run the command Sketch.Scale",
+        "stretch" => "; use \"move\" with the identities of the points",
+        _ => "",
+    }
+}
+
+fn decode_transform_vec(raw: Option<&[f64]>) -> Result<[f64; 2], Error> {
+    decode_vector_cm(METHOD_SKETCH_TRANSFORM, raw)
 }
 
 fn decode_rotate_op(
     doc: &PartDocument,
     args: &TransformSketchArgs,
 ) -> Result<ExactTransformOp, Error> {
-    let center = decode_vector_cm(doc, METHOD_SKETCH_TRANSFORM, args.center.as_deref())?;
+    let center = decode_vector_cm(METHOD_SKETCH_TRANSFORM, args.center.as_deref())?;
     let radians = parse_rotation_angle(doc, &args.angle)?;
     Ok(ExactTransformOp::Rotate { center, radians })
 }

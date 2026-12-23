@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box wire RPC and OS input helpers for 2D Sketch slots and modify steps.
 
+use crate::mm_point;
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
     AddSketchEntityArgs, OffsetSketchArgs, SketchArgs, SketchRectangleArgs,
@@ -18,11 +19,7 @@ pub(super) fn seed_arc(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2], p2: [f6
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sid,
             kind: "arc".into(),
-            points: Some(vec![
-                Some(vec![p0[0], p0[1]]),
-                Some(vec![p1[0], p1[1]]),
-                Some(vec![p2[0], p2[1]]),
-            ]),
+            points: Some(vec![mm_point(p0), mm_point(p1), mm_point(p2)]),
             ..Default::default()
         })
         .expect("sketch.addEntity(arc)");

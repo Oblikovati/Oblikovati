@@ -154,6 +154,7 @@ fn resolve_sketch_session(id: &str) -> Option<GuiShellAction> {
         "Sketch.Create2D" => A::ChooseSketchPlane,
         "Sketch.Create3D" => A::Command("Sketch3D.Start"),
         "Sketch.Finish" => A::FinishSketch,
+        "Sketch.PreciseInput" => A::OpenPreciseInput,
         "Sketch3D.Line" => A::Command("Sketch3D.Line"),
         "Sketch3D.Finish" => A::Command("Sketch3D.Finish"),
         _ => return None,

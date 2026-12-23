@@ -3,6 +3,7 @@
 
 use super::{
     sketch::{active_part, active_part_id},
+    sketch3d_face_curves::{CurvedFace, FaceCurveSolver},
     sketch3d_refs::{NamedItem, named_items},
 };
 use crate::workspace_state::WorkspaceState;
@@ -17,6 +18,10 @@ type HostBodyEntry = (String, Vec<HostSilFaceEntry>);
 type HostPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
 type HostPointEntry = (Vec<String>, [f64; 3]);
 type HostSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
+type HostCurveEntry = (Vec<String>, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
+
+/// The request, the number of the curved face, and the curves on it.
+type SolvedFaceCurves = (AddSketch3DSurfaceCurveArgs, usize, Vec<Vec<[f64; 3]>>);
 
 #[derive(Default)]
 struct BuiltHostContext {
@@ -24,6 +29,8 @@ struct BuiltHostContext {
     planes: Vec<HostPlaneEntry>,
     points: Vec<HostPointEntry>,
     segments: Vec<HostSegmentEntry>,
+    curves: Vec<HostCurveEntry>,
+    curved_faces: Vec<CurvedFace>,
     evaluated: Option<Arc<EvaluatedPart>>,
 }
 
@@ -37,9 +44,37 @@ impl BuiltHostContext {
             match item {
                 NamedItem::Point(name, at) => self.points.push((vec![name], at)),
                 NamedItem::Line(name, ends) => self.segments.push((vec![name], ends)),
+                NamedItem::Curve(name, round, path) => {
+                    self.curves.push((vec![name], round, path));
+                }
             }
         }
         Ok(())
+    }
+
+    /// The curves of a request on a curved face; `None` when the sketch does the request itself.
+    fn face_curves(
+        &self,
+        part: &PartDocument,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Option<SolvedFaceCurves>, DomainError> {
+        let (METHOD_SKETCH3_D_ADD_SURFACE_CURVE, Some(evaluated)) = (method, &self.evaluated)
+        else {
+            return Ok(None);
+        };
+        // A request that is not correct JSON gets its error from the command itself.
+        let Ok(request) = serde_json::from_slice(request) else {
+            return Ok(None);
+        };
+        let solver = FaceCurveSolver {
+            evaluated,
+            part,
+            curved: &self.curved_faces,
+            planes: &self.planes,
+        };
+        let solved = solver.solve(&request)?;
+        Ok(solved.map(|(face, paths)| (request, face, paths)))
     }
 }
 
@@ -182,16 +217,27 @@ fn apply_sketch3d_command(
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
     ctx.add_named_items(doc, request)?;
+    let solved = ctx.face_curves(doc, method, request)?;
     doc.edit_spatial_sketches(|sketches, params, ids| {
-        Sketch3D::dispatch_wire_command_with_host(
-            sketches,
-            params,
-            ids,
-            (&ctx.bodies, &ctx.planes, &ctx.points, &ctx.segments),
-            method,
-            request,
-        )
-        .map_err(|e| DomainError::Validation {
+        let reply = match solved {
+            Some((request, face, paths)) => {
+                Sketch3D::add_face_curves(sketches, ids, &request, face, paths)
+            }
+            None => {
+                let (bodies, planes) = (&ctx.bodies, &ctx.planes);
+                let context = (
+                    &**bodies,
+                    &**planes,
+                    &*ctx.points,
+                    &*ctx.segments,
+                    &*ctx.curves,
+                );
+                Sketch3D::dispatch_wire_command_with_host(
+                    sketches, params, ids, context, method, request,
+                )
+            }
+        };
+        reply.map_err(|e| DomainError::Validation {
             subject: method.to_owned(),
             expected: e.0,
         })
@@ -317,6 +363,11 @@ fn append_mesh_to_context(
         sil_faces.push((mesh.key.clone(), normal, mesh.boundary_segments()));
         return;
     }
+    ctx.curved_faces.push(CurvedFace {
+        aliases: face_aliases(&mesh.key, face_ordinal),
+        ordinal: face_ordinal,
+        key: mesh.key.clone(),
+    });
     append_curved_mesh_triangles(mesh, sil_faces);
 }
 
@@ -403,6 +454,8 @@ fn hex_key(bytes: &[u8]) -> String {
 fn command_label(method: &str) -> &'static str {
     match method {
         METHOD_SKETCH3_D_CREATE => "Create 3D Sketch",
+        METHOD_SKETCH3_D_EDIT => "Edit 3D Sketch",
+        METHOD_SKETCH3_D_EXIT_EDIT => "Finish 3D Sketch",
         METHOD_SKETCH3_D_DELETE => "Delete 3D Sketch",
         METHOD_SKETCH3_D_SET_PROPERTY => "Edit 3D Sketch Property",
         METHOD_SKETCH3_D_ADD_ENTITY => "Add 3D Sketch Geometry",

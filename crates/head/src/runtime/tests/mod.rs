@@ -44,8 +44,10 @@ mod sketch_annotation_tests;
 mod sketch_grid_tests;
 mod sketch_marks_tests;
 mod sketch_overlay_tests;
+mod sketch_report_tests;
 mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
+mod spatial_sketch_tests;
 mod surface_shading_tests;
 mod theme_files_tests;
 mod updater_wire_tests;
@@ -119,10 +121,10 @@ pub(super) fn author_extruded_part(
     let sk = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [20.0, 0.0]],
-        [[20.0, 0.0], [20.0, 10.0]],
-        [[20.0, 10.0], [0.0, 10.0]],
-        [[0.0, 10.0], [0.0, 0.0]],
+        [[0.0, 0.0], [2.0, 0.0]],
+        [[2.0, 0.0], [2.0, 1.0]],
+        [[2.0, 1.0], [0.0, 1.0]],
+        [[0.0, 1.0], [0.0, 0.0]],
     ] {
         call_wire(
             rt,

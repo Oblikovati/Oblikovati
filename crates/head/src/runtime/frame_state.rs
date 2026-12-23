@@ -43,8 +43,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) front_window: Option<u64>,
     /// The sketch edits of the windows that are not in front.
     pub(super) parked_sketches: std::collections::BTreeMap<u64, edited_sketch::EditedSketch>,
-    /// The environment of the workspace is the sketch environment.
+    /// The user edits a 2D sketch of the active document.
     pub(super) in_sketch: bool,
+    /// The environment that the open sketch gave to the workspace.
+    pub(super) sketch_environment: oblikovati_api::types::Environment,
     pub(super) shown_once_prompts:
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,

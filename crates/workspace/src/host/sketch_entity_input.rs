@@ -18,42 +18,6 @@ pub(super) fn resolve_sketch_id(
     sketch.map(|item| item.id()).map_err(sketch_err)
 }
 
-/// Change the plain numbers of `sketch.addEntity` from the length unit of the document to
-/// centimetres. A pair with a wrong length stays as it is, thus the refusal shows the input.
-pub(super) fn points_to_centimetres(doc: &PartDocument, args: &mut AddSketchEntityArgs) {
-    let units = doc.parameters().units();
-    let points = args.points.iter_mut().flatten().flatten();
-    for value in points.filter(|pair| pair.len() == 2).flatten() {
-        *value = units.from_preferred(*value, Dimension::Length).value;
-    }
-}
-
-/// Refuse a size that uses a parameter when the entity cannot keep this parameter. The API
-/// contract forbids an entity that loses it without a message.
-pub(super) fn require_kept_parameters(
-    doc: &PartDocument,
-    args: &AddSketchEntityArgs,
-) -> Result<(), DomainError> {
-    let keeps_radius = args.kind == "circle" && args.variant != "threePoint";
-    let sizes = [
-        ("radius", if keeps_radius { "" } else { &args.radius }),
-        ("width", &args.width),
-        ("majorRadius", &args.major_radius),
-        ("minorRadius", &args.minor_radius),
-        ("distance2", &args.distance2),
-    ];
-    let lost = sizes
-        .into_iter()
-        .find(|(_, source)| refers_to_parameter(doc, source));
-    let Some((field, source)) = lost else {
-        return Ok(());
-    };
-    Err(sketch_err(format!(
-        "{} {field} {source:?}: expected a length without a parameter, because only the radius of a circle keeps its parameter",
-        args.kind
-    )))
-}
-
 pub(super) fn refers_to_parameter(doc: &PartDocument, source: &str) -> bool {
     let parsed = Expression::parse(source.trim(), doc.parameters().units());
     parsed.is_ok_and(|expression| !expression.references().is_empty())

@@ -15,13 +15,14 @@ use oblikovati_api::{
     wire::{
         AssemblyJointsResult, BodyInfo, ConstraintsResult, DocumentUnitsInfo,
         ListAppearancesResult, ListMaterialsResult, ListParametersResult, ListPropertiesResult,
-        ListSketchesResult, METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_CONSTRAINTS_LIST,
-        METHOD_ASSEMBLY_JOINTS_LIST, METHOD_ASSEMBLY_OCCURRENCES,
+        ListSketches3DResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
+        METHOD_ASSEMBLY_CONSTRAINTS_LIST, METHOD_ASSEMBLY_JOINTS_LIST, METHOD_ASSEMBLY_OCCURRENCES,
         METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
         METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
         METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
-        METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult, ParameterInfo,
-        PartDesignViewsResult, PropertyInfo, SketchSettingsResult, TransactionHistory,
+        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
+        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchSettingsResult,
+        TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -186,6 +187,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
         let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
         browser.sketches = browser_rows::sketches(sketches, &browser.features);
+        let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
+        let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
+        let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
+        browser.sketches.extend(spatial);
         // The rows have no use for the entity keys of `body.list`, and a mesh has very many (#4410).
         let bodies = self.active_body_rows();
         let bodies = bodies.map_err(|issue| issues.push(issue)).ok();

@@ -174,7 +174,7 @@ fn create_rect_sketch(host: &dyn Caller) -> i64 {
     let sk = call(host, METHOD_SKETCH_CREATE, json!({ "plane": "xy" }))["sketchIndex"]
         .as_i64()
         .unwrap();
-    let corners = [[0.0, 0.0], [40.0, 0.0], [40.0, 30.0], [0.0, 30.0]];
+    let corners = [[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0]];
     for i in 0..4 {
         let pts = [corners[i], corners[(i + 1) % 4]];
         let p = json!({ "sketchIndex": sk, "kind": "line", "points": pts });

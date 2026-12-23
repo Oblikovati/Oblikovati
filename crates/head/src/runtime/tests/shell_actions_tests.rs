@@ -35,7 +35,8 @@ fn browser(rt: &mut Runtime) -> GuiModelBrowser {
     rt.build_frame_commands().browser.unwrap()
 }
 
-fn sketch_with_rectangle(rt: &mut Runtime, side: f64) -> i64 {
+fn sketch_with_rectangle(rt: &mut Runtime, side_mm: f64) -> i64 {
+    let side = side_mm / 10.0;
     let created = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sketch = created["sketchIndex"].as_i64().unwrap();
     let corners = [[0.0, 0.0], [side, 0.0], [side, side], [0.0, side]];

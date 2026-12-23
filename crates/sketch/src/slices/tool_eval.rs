@@ -149,10 +149,9 @@ fn draw_lines(
     let shape = placement(recipe, aligned.points.clone(), ctx.parameters)?;
     let picked = (aligned.points.as_slice(), Some(inference));
     let made = place(recipe, &shape, picked, ctx)?;
-    let is_line = |id: &SketchEntityId| ctx.sketch.line(*id).is_ok();
-    let lines: Vec<_> = made.entities.iter().copied().filter(is_line).collect();
+    // One entity for each segment, thus the number of a segment is the place of its entity.
     aligned
-        .relate(ctx.sketch, &lines, ctx.parameters, ctx.ids)
+        .relate(ctx.sketch, &made.entities, ctx.parameters, ctx.ids)
         .map_err(refused)?;
     Ok(made)
 }
@@ -169,11 +168,14 @@ pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
         | K::Chamfer
         | K::Stretch
         | K::Scale
+        | K::Rotate
         | K::Spline
         | K::SplineControlVertex
         | K::TangentArc
         | K::TangentCircle
-        | K::Construction => false,
+        | K::Construction
+        | K::Format
+        | K::Doctor => false,
         _ => true,
     }
 }

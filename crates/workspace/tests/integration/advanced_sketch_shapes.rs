@@ -9,6 +9,7 @@ use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
+use std::f64::consts::SQRT_2;
 
 #[derive(Default)]
 struct ShapeTestGuids(u64);
@@ -74,7 +75,7 @@ fn polygon_inscribed_and_circumscribed_extrude_undo_and_roundtrip() {
             "kind": "polygon",
             "variant": "inscribed",
             "sides": 6,
-            "points": [[0.0, 0.0], [10.0, 0.0]],
+            "points": [[0.0, 0.0], [1.0, 0.0]],
         }),
     );
     assert_eq!(res["kind"], "polygon");
@@ -96,7 +97,7 @@ fn polygon_inscribed_and_circumscribed_extrude_undo_and_roundtrip() {
             "sketchIndex": sk,
             "kind": "polygon",
             "sides": 2,
-            "points": [[0.0, 0.0], [10.0, 0.0]],
+            "points": [[0.0, 0.0], [1.0, 0.0]],
         }),
     );
     assert!(err.contains("at least 3"), "unexpected error: {err}");
@@ -111,7 +112,7 @@ fn polygon_inscribed_and_circumscribed_extrude_undo_and_roundtrip() {
             "kind": "polygon",
             "variant": "circumscribed",
             "sides": 5,
-            "points": [[0.0, 0.0], [10.0, 0.0]],
+            "points": [[0.0, 0.0], [1.0, 0.0]],
         }),
     );
     assert_eq!(pent["entityIds"].as_array().unwrap().len(), 6);
@@ -143,7 +144,7 @@ fn all_five_slot_variants_extrude_and_refuse_invalid_width() {
             "sketchIndex": sk,
             "kind": "slot",
             "variant": "centerToCenter",
-            "points": [[0.0, 0.0], [20.0, 0.0]],
+            "points": [[0.0, 0.0], [2.0, 0.0]],
             "width": "10 mm",
         }),
     );
@@ -157,15 +158,15 @@ fn all_five_slot_variants_extrude_and_refuse_invalid_width() {
 
     // Remaining four slot variants: overall, slotCenter, arc, arcThreePoint, arcCenterPoint.
     let variants = [
-        ("overall", json!([[0.0, 0.0], [30.0, 0.0]]), ""),
-        ("slotCenter", json!([[10.0, 0.0], [20.0, 0.0]]), ""),
-        ("arc", json!([[0.0, 0.0], [20.0, 0.0], [0.0, 20.0]]), ""),
+        ("overall", json!([[0.0, 0.0], [3.0, 0.0]]), ""),
+        ("slotCenter", json!([[1.0, 0.0], [2.0, 0.0]]), ""),
+        ("arc", json!([[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]), ""),
         (
             "arcThreePoint",
-            json!([[20.0, 0.0], [0.0, 20.0], [14.1421, 14.1421]]),
+            json!([[2.0, 0.0], [0.0, 2.0], [SQRT_2, SQRT_2]]),
             "",
         ),
-        ("arcCenterPoint", json!([[0.0, 0.0], [20.0, 0.0]]), "90 deg"),
+        ("arcCenterPoint", json!([[0.0, 0.0], [2.0, 0.0]]), "90 deg"),
     ];
     for (variant, pts, end_angle) in variants {
         let sk_v = new_part_sketch(&host, &format!("Slot_{variant}"));
@@ -197,7 +198,7 @@ fn all_five_slot_variants_extrude_and_refuse_invalid_width() {
             "sketchIndex": sk,
             "kind": "slot",
             "variant": "overall",
-            "points": [[0.0, 0.0], [30.0, 0.0]],
+            "points": [[0.0, 0.0], [3.0, 0.0]],
             "width": "0 mm",
         }),
     );
@@ -261,14 +262,14 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
     let l1 = call(
         &host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({ "sketchIndex": sk, "kind": "line", "points": [[0.0, 20.0], [10.0, 20.0]] }),
+        json!({ "sketchIndex": sk, "kind": "line", "points": [[0.0, 2.0], [1.0, 2.0]] }),
     )["entityId"]
         .as_u64()
         .unwrap();
     let l2 = call(
         &host,
         METHOD_SKETCH_ADD_ENTITY,
-        json!({ "sketchIndex": sk, "kind": "line", "points": [[25.0, 30.0], [35.0, 30.0]] }),
+        json!({ "sketchIndex": sk, "kind": "line", "points": [[2.5, 3.0], [3.5, 3.0]] }),
     )["entityId"]
         .as_u64()
         .unwrap();
@@ -279,7 +280,7 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
             "sketchIndex": sk,
             "kind": "bridgeCurve",
             "entityRefs": [l1, l2],
-            "points": [[10.0, 20.0], [25.0, 30.0]],
+            "points": [[1.0, 2.0], [2.5, 3.0]],
         }),
     );
     assert_eq!(bridge["kind"], "bridgeCurve");

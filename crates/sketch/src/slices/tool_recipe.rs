@@ -15,6 +15,9 @@ pub(super) const TYPED_LENGTH: char = '~';
 /// Separates a picked position from the curve that it is on.
 pub(super) const ON_CURVE: char = '&';
 
+/// Marks the end of a tangent arc in a line chain; the pick after it is the end point.
+pub(super) const TANGENT_ARC: char = '^';
+
 /// Marks a mouse position, which the tool may align. A typed position stays exact.
 pub(super) const MOUSE_POSITION: char = '*';
 
@@ -23,7 +26,8 @@ pub(super) const MOUSE_POSITION: char = '*';
 /// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
 /// `"#id"` for a point of the sketch. `"*x,y"` is a mouse position, which the tool may align, and
 /// `"x,y&id"` is a position on the curve `id`. A line end can have a typed length, `"x,y~length"`: the pick
-/// then gives only the direction. An entity is `"id"`, or `"id@x,y"` with the picked position.
+/// then gives only the direction. `"^x,y"` is the end of an arc that continues the segment before
+/// it. An entity is `"id"`, or `"id@x,y"` with the picked position.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchToolRecipe {
     pub kind: SketchToolKind,
@@ -42,6 +46,12 @@ pub struct SketchToolRecipe {
     /// The point tool makes a center point and not a plain point.
     #[serde(default)]
     pub center_point: bool,
+    /// The tool works on a copy of the selection, and the selection stays.
+    #[serde(default)]
+    pub copy: bool,
+    /// The next pick of a line chain ends a tangent arc.
+    #[serde(default)]
+    pub arc: bool,
 }
 
 /// A position in the sketch, and the sketch point that the user selected there.
@@ -52,16 +62,19 @@ pub(super) struct ToolPoint {
     /// The curve that the user picked at this position.
     pub curve: Option<SketchEntityId>,
     pub freedom: Freedom,
+    /// The segment to this point is a tangent arc.
+    pub ends_arc: bool,
 }
 
 impl ToolPoint {
     /// A position that no tool moves.
-    fn exact(at: [f64; 2]) -> Self {
+    pub(super) fn exact(at: [f64; 2]) -> Self {
         Self {
             at,
             owned: None,
             curve: None,
             freedom: Freedom::Exact,
+            ends_arc: false,
         }
     }
 }
@@ -98,6 +111,8 @@ impl SketchToolRecipe {
             closed: false,
             circumscribed: false,
             center_point: false,
+            copy: false,
+            arc: false,
         }
     }
 
@@ -118,7 +133,9 @@ impl SketchToolRecipe {
             ("closed", PanelValue::Toggle(on)) => self.closed = *on,
             ("circumscribed", PanelValue::Toggle(on)) => self.circumscribed = *on,
             ("center_point", PanelValue::Toggle(on)) => self.center_point = *on,
-            (_, PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
+            ("copy", PanelValue::Toggle(on)) => self.copy = *on,
+            ("arc", PanelValue::Toggle(on)) => self.arc = *on,
+            (_, PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
             _ => {}
@@ -140,6 +157,8 @@ impl SketchToolRecipe {
             ("closed", self.closed),
             ("circumscribed", self.circumscribed),
             ("center_point", self.center_point),
+            ("copy", self.copy),
+            ("arc", self.arc),
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }
@@ -170,6 +189,12 @@ impl SketchToolRecipe {
     pub(super) fn value(&self, id: &str, sheet: &ParameterSheet) -> Result<f64, DomainError> {
         self.optional(id, sheet)?
             .ok_or_else(|| self.refused(&format!("a value for {id:?}, got an empty field")))
+    }
+
+    /// A length expression that is a part of a field, in centimeters.
+    pub(super) fn length(&self, raw: &str, sheet: &ParameterSheet) -> Result<f64, DomainError> {
+        let subject = format!("sketch tool {:?}", self.kind);
+        evaluate(sheet, raw, Dimension::Length, &subject)
     }
 
     /// A whole number in `range`, such as the number of polygon sides.
@@ -208,6 +233,12 @@ impl SketchToolRecipe {
         sketch: &Sketch2D,
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
+        if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
+            return Ok(ToolPoint {
+                ends_arc: true,
+                ..self.resolve_point(end, before, sketch, sheet)?
+            });
+        }
         if let Some((toward, length)) = raw.split_once(TYPED_LENGTH) {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
             return self.at_typed_length(picked, before, length, sheet);

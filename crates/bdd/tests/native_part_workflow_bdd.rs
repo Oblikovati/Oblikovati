@@ -13,7 +13,7 @@ use oblikovati_api::{
         CaptureViewportArgs, ParameterSetArgs, SetOrientationArgs, featureargs,
     },
 };
-use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, find_widget_by_name};
+use oblikovati_bdd::{BddWorld, KEYSYM_CONTROL_L, WireCaller, find_widget_by_name, mm_point};
 use std::path::Path;
 
 const RECT_WIDTH_MM: f64 = 20.0;
@@ -177,7 +177,7 @@ fn add_line(client: &Client<&WireCaller>, sketch: i64, p0: [f64; 2], p1: [f64; 2
     let args = AddSketchEntityArgs {
         sketch_index: sketch,
         kind: "line".into(),
-        points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+        points: Some(vec![mm_point(p0), mm_point(p1)]),
         ..Default::default()
     };
     let reply = client.sketch().add_entity(&args).expect("addEntity(line)");

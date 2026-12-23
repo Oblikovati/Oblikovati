@@ -74,7 +74,7 @@ pub(super) fn add_polygon(world: &mut BddWorld, sides: i64, variant: &str) {
             kind: "polygon".into(),
             variant: variant.into(),
             sides,
-            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![20.0, 0.0])]),
+            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![2.0, 0.0])]),
             ..Default::default()
         })
         .expect("sketch.addEntity(polygon)");

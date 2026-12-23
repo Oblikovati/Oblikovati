@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Static command, Ribbon, alias, shortcut, min-pick, and wire metadata for all 45 2D sketch tools.
+//! Static command, Ribbon, alias, shortcut, min-pick, and wire metadata for the 2D sketch tools.
 
-use super::{SketchToolKind, tool_meta_ext::EXT_TOOL_META};
+use super::{SketchToolKind, tool_meta_ext::EXT_TOOL_META, tool_meta_inspect::INSPECT_TOOL_META};
 use oblikovati_api::wire::*;
 
 /// Declarative metadata for one [`SketchToolKind`] vertical slice.
@@ -28,9 +28,9 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         category: "Create",
         primary_word: "LINE",
         aliases: &["L"],
-        syntax: "LINE <x,y> <x,y> [Close | Done | Undo]",
+        syntax: "LINE <x,y> <x,y> [Arc | Line | Close | Done | Undo]",
         prompt: "Specify line start point or enter coordinates",
-        options: &["Close", "Done", "Undo"],
+        options: &["Arc", "Line", "Close", "Done", "Undo"],
         default_chord: Some("Shift+L"),
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add sketch line entity",
@@ -347,10 +347,17 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
 ];
 
 pub(crate) fn meta_for(kind: SketchToolKind) -> &'static ToolMeta {
-    let idx = kind as usize;
-    if idx < CORE_TOOL_META.len() {
-        &CORE_TOOL_META[idx]
-    } else {
-        &EXT_TOOL_META[idx - CORE_TOOL_META.len()]
+    const EXT: usize = CORE_TOOL_META.len();
+    const INSPECT: usize = EXT + EXT_TOOL_META.len();
+    match kind as usize {
+        row @ ..EXT => &CORE_TOOL_META[row],
+        row @ EXT..INSPECT => &EXT_TOOL_META[row - EXT],
+        row => &INSPECT_TOOL_META[row - INSPECT],
     }
 }
+
+// Each tool has one row.
+const _: () = assert!(
+    CORE_TOOL_META.len() + EXT_TOOL_META.len() + INSPECT_TOOL_META.len()
+        == SketchToolKind::ALL.len()
+);

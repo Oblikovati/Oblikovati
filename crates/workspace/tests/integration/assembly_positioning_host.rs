@@ -29,7 +29,7 @@ fn cube_part(host: &WorkspaceHost<'_, MemoryDocumentFiles>) -> u64 {
     call(host, METHOD_PARAMETERS_ADD, size);
     let sketch = call(host, METHOD_SKETCH_CREATE, json!({"plane": "xy"}))["sketchIndex"].clone();
     let square = json!({
-        "sketchIndex": sketch, "kind": "rectangle", "points": [[0, 0], [10, 10]],
+        "sketchIndex": sketch, "kind": "rectangle", "points": [[0, 0], [1, 1]],
     });
     call(host, METHOD_SKETCH_ADD_ENTITY, square);
     let args = json!({"sketchIndex": sketch, "distance": "size"});

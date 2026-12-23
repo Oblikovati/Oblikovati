@@ -15,6 +15,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 mod sketch_selection;
+mod spatial_sketches;
 mod themes;
 mod view_commands;
 
@@ -50,6 +51,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The name of another command would come back to this function.
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
+            Some(GuiShellAction::OpenPreciseInput) if self.active_sketch_index().is_none() => {
+                Err("Precise Input: expected an open sketch; edit a sketch first".into())
+            }
             Some(action) if is_gui_only(&action) => {
                 self.require_model_view(&action)?;
                 self.shell.request_action(action);
@@ -73,7 +77,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(command) = panels::panel_command(action) {
             return self.start_command(command);
         }
-        if let Some(request) = requests::wire_request(action) {
+        let request = self.spatial_request(action);
+        if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
         if let Some(done) = self.selection_action(action) {
@@ -204,6 +209,7 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
             | GuiShellAction::OpenIProperties
             | GuiShellAction::OpenHistoryBrowser
             | GuiShellAction::OpenInferenceScope
+            | GuiShellAction::OpenPreciseInput
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude

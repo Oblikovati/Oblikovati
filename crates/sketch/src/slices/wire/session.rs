@@ -114,6 +114,18 @@ impl SketchWireSession {
         self.transient.host_brep_polylines = polylines;
     }
 
+    /// Supply the current planes of the planar sketches by sketch identity, for a projection.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::{SketchPlane, SketchWireSession};
+    /// let mut session = SketchWireSession::default();
+    /// session.set_host_planes([(1, SketchPlane::xz())].into());
+    /// ```
+    pub fn set_host_planes(&mut self, planes: BTreeMap<u64, SketchPlane>) {
+        self.transient.host_planes = planes;
+    }
+
     /// Supply evaluated 3D B-Rep face/body facet meshes for `sketch.projectSilhouette`.
     ///
     /// # Example

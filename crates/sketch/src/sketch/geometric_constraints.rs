@@ -27,27 +27,23 @@ impl Sketch2D {
     }
     /// Resolve an applied relation's geometric index; dimensional IDs and unknown IDs are errors.
     /// Example: `let index = sketch.geometric_constraint_index(created_constraint)?;`.
-    /// True when another relation has the same kind and the same entities as the relation `id`.
+    /// The index of another relation that has the same kind and the same entities as the
+    /// relation `id`.
     ///
     /// # Example
     /// ```
-    /// assert!(!oblikovati_sketch::Sketch2D::default().repeats_relation(1));
+    /// assert!(oblikovati_sketch::Sketch2D::default().repeated_relation(1).is_none());
     /// ```
-    pub fn repeats_relation(&self, id: u64) -> bool {
+    pub fn repeated_relation(&self, id: u64) -> Option<usize> {
         let shape = |constraint: &SketchConstraint| {
             let (kind, mut entities) = super::relation_shape(&constraint.relation)?;
             entities.sort_unstable();
             Some((kind, entities))
         };
-        let (own, others): (Vec<_>, Vec<_>) =
-            self.geometric_constraints().partition(|row| row.id.0 == id);
-        let Some(own) = own.first().and_then(|row| shape(row)) else {
-            return false;
-        };
-        others
-            .into_iter()
-            .filter_map(shape)
-            .any(|other| other == own)
+        let own = self.geometric_constraints().find(|row| row.id.0 == id);
+        let own = own.and_then(shape)?;
+        self.geometric_constraints()
+            .position(|row| row.id.0 != id && shape(row).as_ref() == Some(&own))
     }
     pub fn geometric_constraint_index(&self, id: SketchConstraintId) -> Result<usize, SketchError> {
         self.geometric_constraints().position(|constraint| constraint.id == id).ok_or_else(|| {

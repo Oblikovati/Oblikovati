@@ -132,6 +132,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         selection
     }
 
+    /// The sketch that is selected in the browser, when it is the only one.
+    pub(super) fn selected_browser_sketch(&mut self) -> Option<u64> {
+        let mut sketches = self.model_selection().numbers("sketch:");
+        let only = sketches.next()?;
+        sketches.next().is_none().then_some(only)
+    }
+
     pub(super) fn select_whole_document(&mut self) {
         self.clear_model_items();
         self.model_selection().whole_document = true;

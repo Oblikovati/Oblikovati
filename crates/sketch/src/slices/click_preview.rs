@@ -7,7 +7,7 @@ use super::{
     line_inference::LineInference,
     tool_eval::{SketchEvalContext, draws_lines, draws_shape, edit_sketch},
     tool_place::placement,
-    tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
     tool_session::SketchInteractiveTool,
 };
@@ -176,6 +176,7 @@ fn held_by(values: &PanelValues) -> Vec<SketchEntityId> {
 
 /// The entity of `"id"`, `"id@x,y"`, or `"#id"`; a free point has none.
 fn picked_entity(pick: &str) -> Option<SketchEntityId> {
+    let pick = pick.strip_prefix(TANGENT_ARC).unwrap_or(pick);
     let id = pick.split_once('@').map_or(pick, |(id, _)| id);
     let id = id.strip_prefix('#').unwrap_or(id);
     id.parse().ok().map(SketchEntityId)

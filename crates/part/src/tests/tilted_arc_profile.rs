@@ -3,7 +3,7 @@
 //! (Cut positive/negative, Join, New Solid) and contextual join-pair refusal diagnostics.
 use crate::tests::harness::oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
-    certified_sketch_region_measures, certified_sketch_regions_with_policy,
+    certified_sketch_region_properties, certified_sketch_regions_with_policy,
     retain_certified_profile_prism,
 };
 use crate::tests::harness::oblikovati_model::{
@@ -218,7 +218,7 @@ fn build_part_with_cylinder(
     .unwrap();
     assert_eq!(boundaries.len(), 1, "expected 1 closed profile");
     let measures =
-        certified_sketch_region_measures(history.snapshot(), DocumentSketchId(2), prism_policy())
+        certified_sketch_region_properties(history.snapshot(), DocumentSketchId(2), prism_policy())
             .unwrap();
     let area = measures[0].area;
     assert!(

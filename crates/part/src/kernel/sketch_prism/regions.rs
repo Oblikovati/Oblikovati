@@ -222,39 +222,7 @@ pub(super) fn classify_region_list<T>(
     Ok(hit)
 }
 
-/// Area in database square centimetres and hole count of a certified bounded region.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SketchRegionMeasure {
-    pub area: f64,
-    pub holes: usize,
-}
-
-/// Measure the regions in the order used by certified extrusion selection.
-/// Example: `certified_sketch_region_measures(&document, sketch_id, policy)?`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
-pub fn certified_sketch_region_measures<S: crate::eval_source::PartEvalSource + ?Sized>(
-    document: &S,
-    sketch_id: DocumentSketchId,
-    policy: crate::kernel::PrismResolutionPolicy,
-) -> Result<Vec<SketchRegionMeasure>, EvaluationFailure> {
-    let document = document.to_part_eval_snapshot();
-    map_regions(
-        resolve_sketch(&document, sketch_id, None)?,
-        policy,
-        |region| SketchRegionMeasure {
-            area: region.area().value,
-            holes: region.holes().len(),
-        },
-    )
-}
-
-fn resolve_sketch<'a>(
+pub(super) fn resolve_sketch<'a>(
     document: &'a DocumentSnapshot,
     sketch_id: DocumentSketchId,
     datums: Option<&WorkGeometryEvaluation>,
@@ -288,22 +256,7 @@ fn resolve_sketch<'a>(
     })
 }
 
-fn map_regions<T>(
-    mut sketch: ResolvedDocumentSketch<'_>,
-    policy: crate::kernel::PrismResolutionPolicy,
-    project: impl FnMut(&PlanarRegion) -> T,
-) -> Result<Vec<T>, EvaluationFailure> {
-    // Region topology and area are invariant under rigid 3D plane placement; canonical XY avoids
-    // tilted-plane self-join certification declines on full circles (#3918).
-    sketch.plane = crate::sketch::SketchPlane::xy();
-    Ok(
-        resolved_region_list(sketch, policy)?.map_or_else(Vec::new, |regions| {
-            regions.iter_regions().into_iter().map(project).collect()
-        }),
-    )
-}
-
-fn with_prepared_profile<T>(
+pub(super) fn with_prepared_profile<T>(
     sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
     build: impl FnOnce(
