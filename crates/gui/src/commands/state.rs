@@ -140,6 +140,8 @@ pub struct GuiCommandState {
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.
     pub degrees_of_freedom_shown: bool,
+    /// Freedom marks of the open sketch in window pixels.
+    pub freedom_marks: Vec<crate::GuiFreedomMark>,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

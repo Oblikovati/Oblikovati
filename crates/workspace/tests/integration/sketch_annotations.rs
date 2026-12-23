@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! Dimension labels and marks of the sketches, as the window gets them (#4308).
+
+use crate::sketch_bench::SketchBench;
+use oblikovati_api::wire::*;
+use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
+use serde_json::{Value, json};
+
+/// A horizontal line of 40 mm with a dimension.
+fn dimensioned(expression: &str) -> (SketchBench, u64) {
+    let mut bench = SketchBench::open();
+    let line = bench.add("line", json!({"points": [[0, 0], [40, 0]]}));
+    let width = json!({"sketchIndex": bench.sketch, "kind": "distance", "entities": [line],
+        "expression": expression});
+    bench.ok(METHOD_SKETCH_ADD_DIMENSION, width);
+    (bench, line)
+}
+
+fn annotations(bench: &mut SketchBench) -> Vec<SketchAnnotation> {
+    let rows = bench.workspace.sketch_annotations().expect("annotations");
+    let declined = |row: &&SketchAnnotation| matches!(row, SketchAnnotation::Declined { .. });
+    assert_eq!(rows.iter().find(declined), None);
+    rows
+}
+
+fn label(bench: &mut SketchBench) -> SketchDimensionLabel {
+    let mut rows = annotations(bench).into_iter();
+    let label = rows.find_map(|row| match row {
+        SketchAnnotation::Dimension(label) => Some(*label),
+        _ => None,
+    });
+    label.expect("dimension label")
+}
+
+fn settings(bench: &mut SketchBench, change: &Value) {
+    let mut view = bench.ok(METHOD_PARAMETERS_GET_SETTINGS, json!({}));
+    for (key, value) in change.as_object().expect("settings") {
+        view[key] = value.clone();
+    }
+    bench.ok(METHOD_PARAMETERS_SET_SETTINGS, view);
+}
+
+#[test]
+fn a_dimension_has_a_label_with_its_value_line_and_editor_text() {
+    let (mut bench, _) = dimensioned("40 mm");
+    let label = label(&mut bench);
+    assert_eq!((label.text.as_str(), label.unit.as_str()), ("40", "mm"));
+    assert_eq!(label.expression, "40 mm");
+    assert!(!label.driven && !label.basic_box);
+    // The user did not place the label: it stands beside the middle of the line.
+    assert!((label.at[0] - 2.0).abs() < 1.0e-6 && label.at[1].abs() > 0.1);
+    let [from, to] = label.line.expect("dimension line");
+    assert!((from[1] - label.at[1]).abs() < 1.0e-6);
+    assert!((to[0] - from[0]).abs() > 3.9);
+    assert!(label.witnesses.is_some());
+}
+
+#[test]
+fn a_label_follows_its_new_value_and_marks_a_calculation() {
+    let (mut bench, _) = dimensioned("40 mm");
+    let name = label(&mut bench).parameter;
+    let change = json!({"name": name, "expression": "20 mm * 3"});
+    bench.ok(METHOD_PARAMETERS_SET, change);
+    let changed = label(&mut bench);
+    assert_eq!(changed.text, "fx:60");
+    let [from, to] = changed.witnesses.expect("measured points");
+    assert!(((to[0] - from[0]).abs() - 6.0).abs() < 1.0e-6);
+}
+
+#[test]
+fn the_document_selects_what_a_label_shows() {
+    let (mut bench, _) = dimensioned("40 mm");
+    let name = label(&mut bench).parameter;
+    for (mode, expected) in [
+        ("name", name.clone()),
+        ("expression", format!("{name} = 40 mm")),
+        ("value", "40".to_owned()),
+    ] {
+        settings(&mut bench, &json!({"dimensionDisplayType": mode}));
+        assert_eq!(label(&mut bench).text, expected, "{mode}");
+    }
+}
+
+#[test]
+fn a_hidden_sketch_has_no_labels() {
+    let (mut bench, _) = dimensioned("40 mm");
+    let hide = json!({"index": bench.sketch, "property": "visible", "value": "false"});
+    bench.ok(METHOD_SKETCH_SET_PROPERTY, hide);
+    assert_eq!(annotations(&mut bench), Vec::new());
+}
+
+fn marks(bench: &mut SketchBench) -> Vec<(&'static str, bool)> {
+    let rows = annotations(bench).into_iter();
+    let marks = rows.filter_map(|row| match row {
+        SketchAnnotation::Relation { text, shown, .. } => Some((text, shown)),
+        _ => None,
+    });
+    marks.collect()
+}
+
+#[test]
+fn show_constraints_changes_the_marks_of_the_open_sketch() {
+    let mut bench = SketchBench::open();
+    let line = bench.add("line", json!({"points": [[0, 0], [40, 1]]}));
+    let level = json!({"sketchIndex": bench.sketch, "kind": "horizontal", "entities": [line]});
+    bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, level);
+    assert!(marks(&mut bench).contains(&("H", false)));
+    let toggle = |bench: &mut SketchBench| {
+        let shown = bench
+            .workspace
+            .toggle_sketch_marks("Sketch.ShowConstraints");
+        shown.expect("open sketch")
+    };
+    assert_eq!(toggle(&mut bench), Some(true));
+    assert!(marks(&mut bench).contains(&("H", true)));
+    assert_eq!(bench.workspace.sketch_marks_shown(), [true, false]);
+    assert_eq!(toggle(&mut bench), Some(false));
+    assert!(marks(&mut bench).contains(&("H", false)));
+}
+
+#[test]
+fn freedom_marks_show_where_a_line_can_still_move() {
+    let (mut bench, _) = dimensioned("40 mm");
+    let freedoms = |bench: &mut SketchBench| {
+        let rows = annotations(bench).into_iter();
+        rows.filter(|row| matches!(row, SketchAnnotation::Freedom { .. }))
+            .count()
+    };
+    assert_eq!(freedoms(&mut bench), 0);
+    let command = "Sketch.ShowDegreesOfFreedom";
+    let shown = bench.workspace.toggle_sketch_marks(command);
+    assert_eq!(shown.expect("open sketch"), Some(true));
+    assert!(freedoms(&mut bench) > 0);
+    bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(freedoms(&mut bench), 0);
+}
+
+#[test]
+fn a_label_shows_the_tolerance_of_its_parameter() {
+    let (mut bench, _) = dimensioned("40 mm");
+    settings(&mut bench, &json!({"dimensionDisplayType": "tolerance"}));
+    let name = label(&mut bench).parameter;
+    for (mode, sizes, expected) in [
+        ("symmetric", json!({"upper": "0.2 mm"}), "40 \u{00B1} 0.2"),
+        (
+            "deviation",
+            json!({"upper": "0.2 mm", "lower": "-0.1 mm"}),
+            "40 +0.2 / -0.1",
+        ),
+        ("max", json!({}), "40 MAX"),
+        ("min", json!({}), "40 MIN"),
+        ("basic", json!({}), "40"),
+        ("fits", json!({"hole": "H7", "shaft": "g6"}), "40 H7/g6"),
+        ("default", json!({}), "40"),
+    ] {
+        let mut body = sizes;
+        body["name"] = json!(name);
+        body["mode"] = json!(mode);
+        bench.ok(METHOD_PARAMETERS_SET_TOLERANCE, body);
+        let label = label(&mut bench);
+        assert_eq!(label.text, expected, "{mode}");
+        assert_eq!(label.basic_box, mode == "basic", "{mode}");
+    }
+}
+
+#[test]
+fn only_a_fix_that_the_user_made_is_always_visible() {
+    let mut bench = SketchBench::open();
+    assert_eq!(marks(&mut bench), [("Fix", false)]);
+    let point = bench.add("point", json!({"points": [[10, 10]]}));
+    let fix = json!({"sketchIndex": bench.sketch, "kind": "fix", "entities": [point]});
+    bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, fix);
+    assert_eq!(marks(&mut bench), [("Fix", false), ("Fix", true)]);
+}

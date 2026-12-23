@@ -7,7 +7,7 @@ use crate::{
     feature::work_geometry::WorkGeometryEvaluation,
     kernel::inspect_named_cylinder_face_with_policy,
 };
-use oblikovati_command_core::{SketchOverlaySampler, WrappedCylinderFrame};
+use oblikovati_command_core::{SketchAnnotation, SketchOverlaySampler, WrappedCylinderFrame};
 use oblikovati_sketch::{DocumentSketchId, SketchPlane, SketchPoint2D};
 use std::sync::Arc;
 
@@ -38,6 +38,23 @@ impl EvaluatedPart {
             .overlay_sampler(&snapshot.parameters, file_name, |sketch| {
                 self.sketch_frame(&snapshot, &datums, sketch.id())
             })
+    }
+
+    /// The dimension labels, relation marks, and freedom marks of the visible sketches of `part`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn labels(evaluated: &oblikovati_part::EvaluatedPart, part: &oblikovati_part::PartDocument) {
+    ///     let _ = evaluated.sketch_annotations(part);
+    /// }
+    /// ```
+    pub fn sketch_annotations(&self, part: &PartDocument) -> Vec<SketchAnnotation> {
+        let snapshot = part.to_eval_snapshot();
+        let datums = self.evaluation().datum_evaluation();
+        let frame = |id| self.sketch_frame(&snapshot, &datums, id);
+        snapshot
+            .sketches
+            .annotations(&snapshot.parameters, |sketch| frame(sketch.id()))
     }
 
     /// The origin and the two axes of a planar sketch in model space. A mouse pick needs them.

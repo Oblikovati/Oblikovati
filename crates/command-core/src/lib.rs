@@ -15,6 +15,7 @@ mod panel;
 mod panel_tests;
 mod repl;
 mod router;
+mod sketch_annotation;
 mod sketch_palette;
 mod sketch_render;
 mod sketch_selection;
@@ -64,6 +65,7 @@ pub use router::{
     RouteDecision, RouterContext, ShortcutChord, TriggerMode, is_dimension_input_key,
     is_modifier_key, is_printable_key,
 };
+pub use sketch_annotation::{SketchAnnotation, SketchDimensionLabel};
 pub use sketch_render::{
     SketchLineStyle, SketchOverlayPalette, SketchOverlaySampler, SketchPointStyle,
     SketchRenderBatch, SketchRenderDecline, SketchRenderItem, SketchRenderPlane,

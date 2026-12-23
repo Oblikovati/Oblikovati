@@ -399,6 +399,9 @@ fn upload_viewport_state(
     if desktop.take_camera_dirty() {
         view.set_camera(desktop.current_camera())?;
     }
+    if let Some(background) = desktop.viewport_background() {
+        view.set_background(background)?;
+    }
     if let Some(source) = desktop.take_sketch_overlay() {
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);

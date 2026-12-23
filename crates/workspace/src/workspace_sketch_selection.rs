@@ -177,7 +177,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    fn open_sketch(&self) -> Option<(DocumentId, DocumentSketchId)> {
+    pub(crate) fn open_sketch(&self) -> Option<(DocumentId, DocumentSketchId)> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;
         Some((document, sketch))

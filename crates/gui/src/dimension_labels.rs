@@ -164,11 +164,17 @@ fn selected_color(ui: &imgui::Ui, request: &GuiFrameRequest) -> [f32; 4] {
 }
 fn leader_color(ui: &imgui::Ui, request: &GuiFrameRequest) -> [f32; 4] {
     let [r, g, b, _] = annotation_backdrop(ui, request, ui.io().display_size[1] * 0.5);
-    crate::theme::hex_rgb(if r.max(g).max(b) > 0.5 {
+    let gray = crate::theme::hex_rgb(if r.max(g).max(b) > 0.5 {
         0x636B7E
     } else {
         0x7C8496
-    })
+    });
+    // A named scheme can have a gray background, on which gray lines are not visible.
+    request
+        .commands
+        .color_scheme
+        .as_ref()
+        .map_or(gray, |scheme| scheme.contrasting_ink(gray))
 }
 fn label_color(ui: &imgui::Ui, request: &GuiFrameRequest, role: GuiDimensionLabelRole) -> [f32; 4] {
     let token = match role {

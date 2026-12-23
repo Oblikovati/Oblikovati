@@ -15,6 +15,7 @@ pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
 mod engine_host_shell;
+pub(crate) mod freedom_marks;
 pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod operation_dialogs;
@@ -45,6 +46,7 @@ pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
 pub use engine_host::DeclarativeFrameContext;
+pub use freedom_marks::GuiFreedomMark;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::section_view::types::*;

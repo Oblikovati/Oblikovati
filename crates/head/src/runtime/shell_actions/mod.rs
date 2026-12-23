@@ -87,8 +87,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::EditSketch { document, sketch } => {
                 self.edit_sketch(*document, requests::wire_index(sketch.0))
             }
+            GuiShellAction::SetSketchOptions(options) => {
+                self.workspace.set_sketch_options(options.clone())
+            }
+            GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
             _ => self.run_file_action(action),
         }
+    }
+
+    /// One API call that changes the document, made by another part of the window.
+    pub(super) fn run_wire_change(
+        &mut self,
+        method: &'static str,
+        args: &impl serde::Serialize,
+    ) -> Result<(), String> {
+        self.run_request(&WireRequest::new(method, args)?)
     }
 
     /// Call the API as an add-in does, then show the result.

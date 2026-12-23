@@ -3,7 +3,8 @@
 
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::SketchOverlayPalette;
-use oblikovati_gui::{GuiShellAction, GuiThemeState};
+use oblikovati_gui::{GuiColorSchemeState, GuiShellAction, GuiThemeState};
+use oblikovati_viewport::ViewportBackground;
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -61,5 +62,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn sketch_palette(&self) -> Option<&SketchOverlayPalette> {
         let theme = self.frame.theme.as_ref();
         theme.map(GuiThemeState::sketch_palette)
+    }
+
+    /// The active color scheme; its default follows the theme.
+    pub(in crate::runtime) fn color_scheme(&self) -> Result<GuiColorSchemeState, String> {
+        let schemes = &self.workspace.preferences().color_schemes;
+        let palette = self.frame.theme.as_ref().map(GuiThemeState::palette);
+        GuiColorSchemeState::from_registry_and_theme(schemes, palette)
+    }
+
+    /// The background for the native viewport. When the scheme has none that the window can draw,
+    /// the status line shows the reason once and the last background stays.
+    pub(in crate::runtime) fn viewport_background(&mut self) -> Option<ViewportBackground> {
+        let refused = match self.color_scheme() {
+            Ok(scheme) => {
+                self.frame.background_refusal = None;
+                return Some(scheme.background());
+            }
+            Err(refused) => refused,
+        };
+        if self.frame.background_refusal.as_ref() != Some(&refused) {
+            self.status_message.clone_from(&refused);
+            self.frame.background_refusal = Some(refused);
+        }
+        None
     }
 }

@@ -3,6 +3,7 @@
 
 use crate::sketch_bench::SketchBench;
 use oblikovati_api::wire::*;
+use oblikovati_command_core::SketchAnnotation;
 use serde_json::{Value, json};
 
 /// A sketch with two of each shape, all separate.
@@ -55,6 +56,11 @@ impl Shapes {
         self.bench.call(METHOD_SKETCH_ADD_CONSTRAINT, body)
     }
 
+    fn annotations(&mut self) -> Vec<SketchAnnotation> {
+        let read = self.bench.workspace.sketch_annotations();
+        read.expect("annotations")
+    }
+
     fn measure(&mut self, kind: &str, entities: &[u64], size: &str) -> Result<Value, String> {
         let body = json!({
             "sketchIndex": self.bench.sketch, "kind": kind, "entities": entities, "expression": size
@@ -103,6 +109,11 @@ fn every_constraint_kind_solves_for_its_shapes() {
             .unwrap_or_else(|cause| panic!("{kind} {entities:?}: {cause}"));
         assert_eq!(reply["kind"], kind);
         assert!(reply["dof"].as_i64().unwrap() > 0, "{kind}: {reply}");
+        let marked = |row: &SketchAnnotation| matches!(row, SketchAnnotation::Relation { .. });
+        assert!(
+            s.annotations().iter().any(marked),
+            "{kind}: expected a mark"
+        );
     }
 }
 
@@ -123,9 +134,16 @@ fn every_dimension_kind_drives_its_shapes() {
         ("offsetDim", vec![p, a], "2 mm", 0.2),
         ("tangentDistance", vec![b, c], "3 mm", 0.3),
     ] {
-        let reply = Shapes::new()
+        let mut s = Shapes::new();
+        let reply = s
             .measure(kind, &entities, size)
             .unwrap_or_else(|cause| panic!("{kind}: {cause}"));
+        let labelled = |row: &SketchAnnotation| matches!(row, SketchAnnotation::Dimension(_));
+        let rows = s.annotations();
+        assert!(
+            rows.iter().any(labelled),
+            "{kind}: expected a label, got {rows:?}"
+        );
         let actual = reply["value"].as_f64().unwrap();
         assert!((actual - value).abs() < 1.0e-6, "{kind}: {reply}");
         assert_eq!(reply["kind"], kind);

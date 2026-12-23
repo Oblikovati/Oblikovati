@@ -34,9 +34,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.sketch_move = self.frame.sketch_move;
         commands.view_axes = self.view_axes();
         commands.theme.clone_from(&self.frame.theme);
+        commands.color_scheme = self.color_scheme().ok();
         self.apply_document_projection(&mut commands);
         self.apply_sketch_state(&mut commands);
         self.apply_sketch_grid(&mut commands);
+        self.apply_sketch_annotations(&mut commands);
         commands
     }
 

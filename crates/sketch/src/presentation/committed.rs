@@ -15,7 +15,7 @@ use oblikovati_parameters::ParameterSheet;
 use std::sync::Arc;
 
 /// The frame of a sketch, its projected points, and the cylinder of a wrapped sketch.
-type ResolvedFrame = (
+pub(crate) type ResolvedFrame = (
     SketchPlane,
     Vec<SketchPoint2D>,
     Option<WrappedCylinderFrame>,

@@ -6,6 +6,7 @@
 // Modules that only the deleted legacy UI used stay until the parity check of #4308 decides them.
 #![allow(dead_code, unused_imports)]
 
+mod annotation;
 mod codec;
 mod document_sketch;
 mod kernel;

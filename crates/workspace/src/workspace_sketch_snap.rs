@@ -20,6 +20,22 @@ impl<F: DocumentFiles> Workspace<F> {
         &self.state.shell.sketch_options
     }
 
+    /// Replace the sketch options of the application. Invalid options change nothing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut options = ws.sketch_options().clone();
+    /// options.grid_spacing_cm = -1.0;
+    /// assert!(ws.set_sketch_options(options).is_err());
+    /// ```
+    pub fn set_sketch_options(&mut self, options: SketchApplicationOptions) -> Result<(), String> {
+        options.validate()?;
+        self.state.shell.sketch_options = options;
+        Ok(())
+    }
+
     /// The pick that a click at `point` gives to a sketch tool.
     pub(crate) fn sketch_pick_at(&self, point: [f64; 2], radius: f64) -> ToolPick {
         let sketch = self.edited_geometry().filter(|_| self.tool_uses_entities());

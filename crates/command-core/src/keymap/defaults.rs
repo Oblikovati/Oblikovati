@@ -109,6 +109,13 @@ pub(super) fn desktop_default_actions() -> Vec<KeymapAction> {
             &[],
             KeymapContext::Global,
         ),
+        (
+            "Sketch.ShowConstraints",
+            "Show Constraints",
+            "F8",
+            &[],
+            KeymapContext::Sketch2D,
+        ),
         ("view.pan", "Pan", "F2", &[], KeymapContext::Global),
         ("view.zoom", "Zoom", "F3", &[], KeymapContext::Global),
         ("view.orbit", "Orbit", "F4", &[], KeymapContext::Global),

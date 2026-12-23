@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The straight line that shows what a sketch dimension measures.
+
+use super::anchors::{circular, line_ends, point_at, toward};
+use crate::sketch::{
+    DistanceMeasure, PlanarConstraint, Sketch2D, SketchArc2D, SketchConstraintId, SketchEntityId,
+};
+use crate::tolerances::DIRECTION_TOL;
+use std::f64::consts::TAU;
+
+type Point = [f64; 2];
+
+/// The dimension line of an arc length stays at least this far outside the arc, as a factor.
+const ARC_CLEARANCE: f64 = 1.15;
+
+/// A dimension line, and the measured points when the line is not on them.
+#[derive(Debug, PartialEq)]
+pub(super) struct MeasurementLine {
+    pub line: [Point; 2],
+    pub witnesses: Option<[Point; 2]>,
+}
+
+impl MeasurementLine {
+    fn on_geometry(line: [Point; 2]) -> Self {
+        Self {
+            line,
+            witnesses: None,
+        }
+    }
+
+    fn beside([a, b]: [Point; 2], line: [Point; 2]) -> Self {
+        Self {
+            line,
+            witnesses: Some([a, b]),
+        }
+    }
+}
+
+/// The line for the label at `label`. A dimension without a straight line gives no result.
+pub(super) fn measurement_line(
+    geometry: &Sketch2D,
+    id: SketchConstraintId,
+    label: Point,
+) -> Option<MeasurementLine> {
+    let mut rows = geometry.constraints().iter();
+    match &rows.find(|row| row.id == id)?.relation {
+        PlanarConstraint::Distance {
+            points, measure, ..
+        } => distance_line(geometry, *points, *measure, label),
+        PlanarConstraint::Offset {
+            point,
+            line,
+            linear_diameter,
+            ..
+        } => offset_line(geometry, (*point, *line), *linear_diameter, label),
+        PlanarConstraint::Radius { curve, .. } => radial_line(geometry, *curve, label),
+        PlanarConstraint::Diameter { curve, .. } => diameter_line(geometry, *curve, label),
+        PlanarConstraint::Angle { lines, .. } => angle_line(geometry, *lines, label),
+        PlanarConstraint::ArcLength { arc, .. } => arc_length_line(geometry, *arc, label),
+        PlanarConstraint::CircleOffset { source, offset, .. } => {
+            circle_offset_line(geometry, [*source, *offset], label)
+        }
+        _ => None,
+    }
+}
+
+fn distance_line(
+    geometry: &Sketch2D,
+    [a, b]: [SketchEntityId; 2],
+    measure: DistanceMeasure,
+    label: Point,
+) -> Option<MeasurementLine> {
+    let (a, b) = (point_at(geometry, a)?, point_at(geometry, b)?);
+    let line = match measure {
+        DistanceMeasure::Horizontal => [[a[0], label[1]], [b[0], label[1]]],
+        DistanceMeasure::Vertical => [[label[0], a[1]], [label[0], b[1]]],
+        DistanceMeasure::Aligned => aligned_line([a, b], label)?,
+    };
+    Some(MeasurementLine::beside([a, b], line))
+}
+
+/// A linear diameter measures to the mirror image of the point on the other side of the line.
+fn offset_line(
+    geometry: &Sketch2D,
+    (point, line): (SketchEntityId, SketchEntityId),
+    linear_diameter: bool,
+    label: Point,
+) -> Option<MeasurementLine> {
+    let point = point_at(geometry, point)?;
+    let [a, b] = line_ends(geometry, line)?;
+    let along = toward(a, b)?;
+    let distance = (point[0] - a[0]) * along[0] + (point[1] - a[1]) * along[1];
+    let foot = [a[0] + distance * along[0], a[1] + distance * along[1]];
+    let other = if linear_diameter {
+        [2.0 * foot[0] - point[0], 2.0 * foot[1] - point[1]]
+    } else {
+        foot
+    };
+    let line = aligned_line([point, other], label)?;
+    Some(MeasurementLine::beside([point, other], line))
+}
+
+/// The line between `a` and `b`, moved sideways until it goes through `label`.
+fn aligned_line([a, b]: [Point; 2], label: Point) -> Option<[Point; 2]> {
+    let [x, y] = toward(a, b)?;
+    let side = (label[1] - a[1]) * x - (label[0] - a[0]) * y;
+    Some([a, b].map(|end| [end[0] - side * y, end[1] + side * x]))
+}
+
+fn radial_line(
+    geometry: &Sketch2D,
+    curve: SketchEntityId,
+    label: Point,
+) -> Option<MeasurementLine> {
+    let (center, radius) = circular(geometry, curve)?;
+    let angle = match geometry.arc(curve) {
+        Ok(arc) => arc_leader_angle(geometry, arc, center, label)?,
+        Err(_) => toward(center, label).map_or(0.0, |[x, y]| y.atan2(x)),
+    };
+    let on_curve = polar(center, radius, angle);
+    Some(MeasurementLine::on_geometry([on_curve, label]))
+}
+
+/// A leader ends on the arc. When the label is beside the opening, it goes to the arc middle.
+fn arc_leader_angle(
+    geometry: &Sketch2D,
+    arc: &SketchArc2D,
+    center: Point,
+    label: Point,
+) -> Option<f64> {
+    let start = angle_of(center, point_at(geometry, arc.start)?);
+    let end = angle_of(center, point_at(geometry, arc.end)?);
+    let turn = |to: f64| match arc.counter_clockwise {
+        true => (to - start).rem_euclid(TAU),
+        false => -(start - to).rem_euclid(TAU),
+    };
+    let sweep = turn(end);
+    let middle = start + sweep / 2.0;
+    let Some([x, y]) = toward(center, label) else {
+        return Some(middle);
+    };
+    let wanted = turn(y.atan2(x));
+    Some(if wanted.abs() <= sweep.abs() {
+        start + wanted
+    } else {
+        middle
+    })
+}
+
+fn diameter_line(
+    geometry: &Sketch2D,
+    curve: SketchEntityId,
+    label: Point,
+) -> Option<MeasurementLine> {
+    let (center, radius) = circular(geometry, curve)?;
+    let [x, y] = toward(center, label).unwrap_or([1.0, 0.0]);
+    let reach = (label[0] - center[0]).hypot(label[1] - center[1]);
+    let far = reach.max(radius);
+    Some(MeasurementLine::on_geometry([
+        [center[0] - radius * x, center[1] - radius * y],
+        [center[0] + far * x, center[1] + far * y],
+    ]))
+}
+
+fn circle_offset_line(
+    geometry: &Sketch2D,
+    [source, offset]: [SketchEntityId; 2],
+    label: Point,
+) -> Option<MeasurementLine> {
+    let (center, first) = circular(geometry, source)?;
+    let (_, second) = circular(geometry, offset)?;
+    let [x, y] = toward(center, label).unwrap_or([1.0, 0.0]);
+    let on_ray = |radius: f64| [center[0] + radius * x, center[1] + radius * y];
+    Some(MeasurementLine::on_geometry([
+        on_ray(first),
+        on_ray(second),
+    ]))
+}
+
+fn arc_length_line(
+    geometry: &Sketch2D,
+    curve: SketchEntityId,
+    label: Point,
+) -> Option<MeasurementLine> {
+    let (center, radius) = circular(geometry, curve)?;
+    let arc = geometry.arc(curve).ok()?;
+    let ends = [point_at(geometry, arc.start)?, point_at(geometry, arc.end)?];
+    let reach = (label[0] - center[0]).hypot(label[1] - center[1]);
+    let reach = reach.max(radius * ARC_CLEARANCE);
+    let line = ends.map(|end| polar(center, reach, angle_of(center, end)));
+    Some(MeasurementLine::beside(ends, line))
+}
+
+/// The chord of the angle in the sector that contains the label.
+fn angle_line(
+    geometry: &Sketch2D,
+    [first, second]: [SketchEntityId; 2],
+    label: Point,
+) -> Option<MeasurementLine> {
+    let (first, second) = (line_ends(geometry, first)?, line_ends(geometry, second)?);
+    let (u, v) = (toward(first[0], first[1])?, toward(second[0], second[1])?);
+    let det = cross(u, v);
+    if det.abs() <= DIRECTION_TOL {
+        return None;
+    }
+    let between = [second[0][0] - first[0][0], second[0][1] - first[0][1]];
+    let along = cross(between, v) / det;
+    let corner = [first[0][0] + along * u[0], first[0][1] + along * u[1]];
+    let arm = [label[0] - corner[0], label[1] - corner[1]];
+    let reach = arm[0].hypot(arm[1]);
+    let first_tip = polar_along(corner, u, reach.copysign(cross(arm, v) / det));
+    let second_tip = polar_along(corner, v, reach.copysign(cross(u, arm) / det));
+    let witnesses = [nearest(first, first_tip), nearest(second, second_tip)];
+    Some(MeasurementLine::beside(witnesses, [first_tip, second_tip]))
+}
+
+fn nearest([a, b]: [Point; 2], target: Point) -> Point {
+    let distance = |end: Point| (end[0] - target[0]).hypot(end[1] - target[1]);
+    if distance(a) <= distance(b) { a } else { b }
+}
+
+fn cross(a: Point, b: Point) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+fn polar_along(from: Point, direction: Point, distance: f64) -> Point {
+    [
+        from[0] + direction[0] * distance,
+        from[1] + direction[1] * distance,
+    ]
+}
+
+fn polar(center: Point, radius: f64, angle: f64) -> Point {
+    polar_along(center, [angle.cos(), angle.sin()], radius)
+}
+
+fn angle_of(center: Point, point: Point) -> f64 {
+    (point[1] - center[1]).atan2(point[0] - center[0])
+}
