@@ -41,14 +41,8 @@ fn imported_block_keeps_its_volume_and_undo_removes_it() {
         assert_eq!(reply["bodyCount"], 1, "{format}: {reply}");
         let size = call(&host, METHOD_MODEL_PHYSICAL_PROPERTIES, json!({}));
         let volume = size["volume"].as_f64().unwrap();
-        // The STL reader gives loose facets, and the reply says so; only STEP gives a solid.
-        let (solid, expected) = if format == "step" {
-            (true, 8.0)
-        } else {
-            (false, 0.0)
-        };
-        assert_eq!(reply["solid"], solid, "{format}: {reply}");
-        assert!((volume - expected).abs() < 1e-6, "{format}: {size}");
+        assert_eq!(reply["solid"], true, "{format}: {reply}");
+        assert!((volume - 8.0).abs() < 1e-6, "{format}: {size}");
         call(&host, METHOD_TRANSACTION_UNDO, json!({}));
         let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"].clone();
         assert_eq!(bodies.as_array().map_or(0, Vec::len), 0, "{format}");

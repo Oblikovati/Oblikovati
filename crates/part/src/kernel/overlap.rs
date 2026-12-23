@@ -115,7 +115,7 @@ pub(crate) fn diagonal(shape: &Shape) -> Result<f64, String> {
 
 /// A box that contains the shape with its tolerance. Solids with separate boxes have no common
 /// volume, and the boxes cost much less than a Boolean operation.
-fn bounds(shape: &Shape) -> Result<BoundingBox3, String> {
+pub(super) fn bounds(shape: &Shape) -> Result<BoundingBox3, String> {
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add(shape, &mut bounds, false).map_err(|cause| format!("body bounds: {cause}"))?;
     Ok(bounds)
