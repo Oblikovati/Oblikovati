@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A client of `--automation-listen` on the real window.
+use crate::compiler::WorkflowCompiler;
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
     net::TcpStream,
+    path::Path,
     process::{Child, Command, Stdio},
+    time::{Duration, Instant},
 };
 
 /// The running application; it stops with the test.
@@ -22,8 +25,13 @@ impl Drop for Window {
 
 impl Window {
     fn open() -> Self {
+        Self::with_addins(Path::new("/absent-add-ins"))
+    }
+
+    fn with_addins(directory: &Path) -> Self {
         let mut process = Command::new(env!("CARGO_BIN_EXE_oblikovati"))
             .args(["--automation-listen", "127.0.0.1:0"])
+            .env("OBK_ADDINS_DIR", directory)
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -67,4 +75,79 @@ fn a_program_captures_each_change_of_the_window() {
     let reply = reply.unwrap();
     assert!(reply["error"].is_null(), "{reply}");
     assert_ne!(std::fs::read(empty).unwrap(), std::fs::read(block).unwrap());
+}
+
+const ADDIN: &str = "typed-rust-fixture";
+/// The load and the activation save and open documents.
+const STARTUP_LIMIT: Duration = Duration::from_secs(60);
+
+/// The entry of the fixture in the catalog, when the window has loaded it.
+fn fixture(window: &mut Window) -> Option<Value> {
+    let listed = window.call("addins.list", json!({})).unwrap();
+    let entries = listed["addIns"].as_array().unwrap();
+    entries.iter().find(|entry| entry["id"] == ADDIN).cloned()
+}
+
+fn wait_until_active(window: &mut Window) {
+    let limit = Instant::now() + STARTUP_LIMIT;
+    while fixture(window).is_none_or(|entry| entry["activated"] != true) {
+        assert!(Instant::now() < limit, "the add-in did not become active");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The activation of the fixture calls the desktop, thus the window must serve these calls while
+/// the client waits (#4308).
+#[test]
+fn a_client_controls_a_native_addin() {
+    let folder = tempfile::tempdir().unwrap();
+    let selected = folder.path().join("addins");
+    std::fs::create_dir(&selected).unwrap();
+    let saved = folder.path().join("workflow.opd");
+    let compiler = WorkflowCompiler::new();
+    let library = compiler.rust_workflow(&saved, false);
+    std::fs::copy(library, selected.join("workflow.so")).unwrap();
+    let mut window = Window::with_addins(&selected);
+    wait_until_active(&mut window);
+
+    let this = || json!({"id": ADDIN});
+    let ask = json!({"id": ADDIN, "method": "report"});
+    let report = window.call("addins.callAutomation", ask).unwrap();
+    assert!(
+        report["result"]["created"].is_object() || report["result"]["created"].is_number(),
+        "{report}"
+    );
+
+    assert_eq!(
+        window.call("addins.deactivate", this()).unwrap()["ok"],
+        true
+    );
+    assert_eq!(fixture(&mut window).unwrap()["activated"], false);
+    std::fs::remove_file(&saved).unwrap();
+    assert_eq!(window.call("addins.activate", this()).unwrap()["ok"], true);
+    assert!(saved.is_file(), "the activation runs the add-in again");
+
+    let demand = json!({"id": ADDIN, "loadBehavior": 1});
+    window.call("addins.setLoadBehavior", demand).unwrap();
+    assert_eq!(fixture(&mut window).unwrap()["loadBehavior"], 1);
+    refuse_wrong_controls(&mut window);
+}
+
+fn refuse_wrong_controls(window: &mut Window) {
+    let absent = window
+        .call("addins.activate", json!({"id": "absent"}))
+        .unwrap_err();
+    assert!(absent.contains("absent"), "{absent}");
+    let wrong = json!({"id": ADDIN, "loadBehavior": 99});
+    let wrong = window.call("addins.setLoadBehavior", wrong).unwrap_err();
+    assert!(wrong.contains("99"), "{wrong}");
+    let source = format!("oblikovati.call('addins.deactivate', {{id = '{ADDIN}'}})");
+    let nested = window
+        .call("scripts.run", json!({"source": source}))
+        .unwrap();
+    let nested = nested["error"].as_str().unwrap();
+    assert!(
+        nested.contains("cannot wait for an add-in control"),
+        "{nested}"
+    );
 }

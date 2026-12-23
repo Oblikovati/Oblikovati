@@ -3,11 +3,7 @@
 //! `logs.*` (#4217, #4308).
 
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
-use oblikovati_api::{
-    Error,
-    types::{LOAD_DISABLED, LOAD_ON_DEMAND, LOAD_ON_STARTUP},
-    wire::*,
-};
+use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::system_time_now;
 use std::{collections::BTreeMap, time::UNIX_EPOCH};
 
@@ -35,7 +31,6 @@ const MAX_LOG_RECORDS: usize = 512;
 
 /// Headless state for add-in registry, help contexts, and trace logs.
 pub(crate) struct HostServicesState {
-    addins: Vec<AddInInfo>,
     help_contexts: BTreeMap<String, String>,
     last_help_topic: Option<(String, String)>,
     logs: Vec<LogRecord>,
@@ -48,7 +43,6 @@ impl Default for HostServicesState {
         let mut help_contexts = BTreeMap::new();
         help_contexts.insert(String::new(), "https://oblikovati.org/docs".into());
         Self {
-            addins: Vec::new(),
             help_contexts,
             last_help_topic: None,
             logs: Vec::new(),
@@ -94,100 +88,15 @@ impl HostServicesState {
     ) -> Option<Result<Vec<u8>, Error>> {
         match method {
             METHOD_ADD_INS_LIST => Some(encode(&ListAddInsResult {
-                add_ins: Some(self.addins.clone()),
+                add_ins: Some(Vec::new()),
             })),
-            METHOD_ADD_INS_GET => Some(self.get_addin(request)),
-            METHOD_ADD_INS_ACTIVATE => Some(self.set_addin_active(request, true)),
-            METHOD_ADD_INS_DEACTIVATE => Some(self.set_addin_active(request, false)),
-            METHOD_ADD_INS_SET_LOAD_BEHAVIOR => Some(self.set_addin_load_behavior(request)),
-            METHOD_ADD_INS_CALL_AUTOMATION => Some(self.call_addin_automation(request)),
+            _ if ADDIN_METHODS.contains(&method) => Some(Err(no_addin_host(method))),
             METHOD_HELP_REGISTER_CONTEXT => Some(self.register_help_context(request)),
             METHOD_HELP_DISPLAY => Some(self.display_help(request)),
             METHOD_HELP_PATH => Some(self.help_path(request)),
             METHOD_LOGS_TAIL => Some(self.tail_logs(request)),
             _ => None,
         }
-    }
-
-    fn get_addin(&self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: AddInRefArgs = decode(METHOD_ADD_INS_GET, request)?;
-        let info = self
-            .addins
-            .iter()
-            .find(|item| item.id == args.id)
-            .ok_or_else(|| Error(format!("addins.get: unknown add-in {:?}", args.id)))?;
-        encode(info)
-    }
-
-    fn set_addin_active(&mut self, request: &[u8], active: bool) -> Result<Vec<u8>, Error> {
-        let method = if active {
-            METHOD_ADD_INS_ACTIVATE
-        } else {
-            METHOD_ADD_INS_DEACTIVATE
-        };
-        let args: AddInRefArgs = decode(method, request)?;
-        let info = self
-            .addins
-            .iter_mut()
-            .find(|item| item.id == args.id)
-            .ok_or_else(|| Error(format!("{method}: unknown add-in {:?}", args.id)))?;
-        info.activated = active;
-        encode(&OKResult { ok: true })
-    }
-
-    fn set_addin_load_behavior(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: SetAddInLoadBehaviorArgs = decode(METHOD_ADD_INS_SET_LOAD_BEHAVIOR, request)?;
-        if args.load_behavior != LOAD_ON_STARTUP
-            && args.load_behavior != LOAD_ON_DEMAND
-            && args.load_behavior != LOAD_DISABLED
-        {
-            return Err(Error(format!(
-                "addins.setLoadBehavior: invalid loadBehavior {:?}",
-                args.load_behavior
-            )));
-        }
-        let info = self
-            .addins
-            .iter_mut()
-            .find(|item| item.id == args.id)
-            .ok_or_else(|| {
-                Error(format!(
-                    "addins.setLoadBehavior: unknown add-in {:?}",
-                    args.id
-                ))
-            })?;
-        info.load_behavior = args.load_behavior;
-        encode(&OKResult { ok: true })
-    }
-
-    fn call_addin_automation(&self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: CallAddInAutomationArgs = decode(METHOD_ADD_INS_CALL_AUTOMATION, request)?;
-        let info = self
-            .addins
-            .iter()
-            .find(|item| item.id == args.id)
-            .ok_or_else(|| {
-                Error(format!(
-                    "addins.callAutomation: unknown add-in {:?}",
-                    args.id
-                ))
-            })?;
-        if !info.activated {
-            return Err(Error(format!(
-                "addins.callAutomation: add-in {:?} is not active",
-                args.id
-            )));
-        }
-        if !info.has_automation {
-            return Err(Error(format!(
-                "addins.callAutomation: add-in {:?} exposes no automation surface",
-                args.id
-            )));
-        }
-        Err(Error(format!(
-            "addins.callAutomation: unknown automation method {:?} on {:?}",
-            args.method, args.id
-        )))
     }
 
     fn register_help_context(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -255,6 +164,13 @@ impl HostServicesState {
             dropped: self.dropped_logs,
         })
     }
+}
+
+/// The window of the desktop owns the native add-ins and answers these methods before this host.
+fn no_addin_host(method: &str) -> Error {
+    Error(format!(
+        "{method}: this host loads no add-ins; expected the window of the desktop application"
+    ))
 }
 
 fn log_level_rank(level: &str) -> u8 {

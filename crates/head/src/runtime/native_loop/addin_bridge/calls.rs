@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Add-in calls through the complete runtime dispatch, with captures of the live window.
 
-use super::{NoModel, split_by_pick, started_pick};
+use super::{
+    NoModel,
+    controls::{AddInControl, refuse_nested},
+    split_by_pick, started_pick,
+};
 use crate::runtime::{DesktopRuntime, script_run, wire_server::dispatch_and_sync};
 use oblikovati_addin_host::NativeCatalogCaller;
 use oblikovati_api::{
@@ -95,6 +99,7 @@ impl<F: DocumentFiles> Caller for SurfaceCaller<'_, F> {
         match method {
             METHOD_SCRIPT_RUN => self.run_program(request),
             METHOD_ADD_INS_LIST | METHOD_ADD_INS_GET => self.catalog.call(method, request),
+            _ if AddInControl::decode(method, request).is_some() => Err(refuse_nested(method)),
             _ => self.call_desktop(method, request),
         }
     }

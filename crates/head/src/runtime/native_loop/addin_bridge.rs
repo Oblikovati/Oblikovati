@@ -5,6 +5,7 @@
 //! `--automation-listen`, and its state stays in the one live workspace.
 
 mod calls;
+mod controls;
 mod startup;
 #[cfg(test)]
 mod tests;
@@ -13,6 +14,7 @@ pub(super) use calls::{WindowSurface, with_settled_capture};
 
 use self::{
     calls::{AddInCatalog, PickParts, SurfaceCaller},
+    controls::{AddInControl, ClientControls, ControlAnswer},
     startup::StartupQueue,
 };
 use crate::addin_discovery::{NativeAddInDirectoryReader, addin_directory, discover_addins};
@@ -52,6 +54,7 @@ pub(in crate::runtime) struct NativeAddInBridge<W: DispatchWakeup + 'static> {
     pick: Option<String>,
     /// Events that wait for the add-in thread: the add-in ID and the JSON payload.
     events: VecDeque<(String, Vec<u8>)>,
+    controls: ClientControls,
 }
 
 impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
@@ -76,6 +79,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             startup: StartupQueue::new(libraries),
             pick: None,
             events: VecDeque::new(),
+            controls: ClientControls::default(),
         })
     }
 
@@ -95,7 +99,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
         let outcome = self.runtime.poll(CALLS_PER_FRAME, &caller);
         let parts = caller.into_parts();
         let others = self.keep_own_events(parts);
-        if let Some(completed) = outcome.map_err(|cause| cause.to_string())? {
+        let completed = outcome.map_err(|cause| cause.to_string())?;
+        if let Some(completed) = completed.and_then(|done| self.controls.complete(done)) {
             self.startup.complete(&mut self.runtime, completed)?;
         }
         self.start_next_control()?;
@@ -130,6 +135,22 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
     ) -> Option<Result<Vec<u8>, Error>> {
         matches!(method, METHOD_ADD_INS_LIST | METHOD_ADD_INS_GET)
             .then(|| self.catalog().call(method, request))
+    }
+
+    /// Queue an add-in control of a client that is not an add-in. The result is the number of the
+    /// answer, or `None` when `method` does not control an add-in.
+    pub(in crate::runtime) fn queue_control(
+        &mut self,
+        method: &str,
+        request: &[u8],
+    ) -> Option<Result<u64, Error>> {
+        let control = AddInControl::decode(method, request)?;
+        Some(control.map(|control| self.controls.queue(control)))
+    }
+
+    /// The answers of the controls that are complete.
+    pub(in crate::runtime) fn take_control_answers(&mut self) -> Vec<ControlAnswer> {
+        self.controls.take_answers()
     }
 
     fn catalog(&self) -> AddInCatalog {
@@ -191,6 +212,8 @@ impl<W: DispatchWakeup + 'static> NativeAddInBridge<W> {
             return self.startup.load_next(&mut self.runtime);
         }
         let Some((id, payload)) = self.events.pop_front() else {
+            // An event is older than a control that waits, thus the events are first.
+            self.controls.start_next(&mut self.runtime);
             return Ok(());
         };
         // SAFETY: startup admitted this active library, and one worker keeps the event order.
