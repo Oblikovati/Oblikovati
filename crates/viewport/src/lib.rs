@@ -34,7 +34,7 @@ mod view_ray;
 pub use view_ray::{ViewClip, ViewRay, ViewSpan};
 mod section_clip;
 pub use section_clip::{
-    SECTION_CAP_COLOR, SectionClipMode, SectionClipPlane, clip_scene_with_section,
+    ClippedScene, SECTION_CAP_COLOR, SectionClipMode, SectionClipPlane, clip_scene_with_section,
 };
 mod datum_axis;
 mod datum_plane;

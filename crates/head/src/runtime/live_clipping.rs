@@ -2,18 +2,20 @@
 //! Apply the live clipping planes of `view.setClippingPlanes` to the display scene.
 
 use super::DesktopRuntime;
-use oblikovati_viewport::{SectionClipPlane, ViewportScene, clip_scene_with_planes};
+use oblikovati_viewport::{ClippedScene, SectionClipPlane, clip_scene_with_planes};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Clip the scene after the stored Section View, so that both can be active together.
-    pub(super) fn clip_scene_for_live_planes(&self, scene: ViewportScene) -> ViewportScene {
+    /// Clip the scene that the stored Section View leaves.
+    pub(super) fn clip_scene_for_live_planes(&self, sectioned: ClippedScene) -> ClippedScene {
         let planes = self.live_clip_planes();
         if planes.is_empty() {
-            return scene;
+            return sectioned;
         }
         let (view, _) = self.workspace.live_clipping();
-        clip_scene_with_planes(&scene, &planes, view.cap_visible)
+        let mut clipped = clip_scene_with_planes(&sectioned.scene, &planes, view.cap_visible);
+        clipped.defects.extend(sectioned.defects);
+        clipped
     }
 
     /// The active planes with `flipped` applied; `dot(p - origin, normal) > 0` is removed.

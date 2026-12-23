@@ -5,6 +5,7 @@ mod cap;
 
 use crate::{ViewportScene, ViewportTriangle};
 pub(crate) use cap::build_cap_triangles;
+use oblikovati_foundation::Defect;
 
 /// Distinct cut-surface appearance for section caps (vivid magenta-rose tone).
 pub const SECTION_CAP_COLOR: [f32; 4] = [0.96, 0.08, 0.58, 1.0];
@@ -77,85 +78,90 @@ impl SectionClipPlane {
     }
 }
 
-/// Clip `scene` by 1 or 2 section planes and append distinct cut-surface caps.
-/// Example: `clip_scene_with_section(&scene, SectionClipMode::Half, &[plane])`.
+/// A scene after a cut, and the cuts that have no cap.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClippedScene {
+    pub scene: ViewportScene,
+    pub defects: Vec<Defect>,
+}
+
+/// Clip `scene` by 1 or 2 section planes and close the cut surfaces with caps.
+/// Example: `clip_scene_with_section(&scene, SectionClipMode::Half, &[plane]).scene`.
 pub fn clip_scene_with_section(
     scene: &ViewportScene,
     mode: SectionClipMode,
     planes: &[SectionClipPlane],
-) -> ViewportScene {
-    if planes.is_empty() || scene.triangles.is_empty() {
-        return scene.clone();
-    }
-    let p1 = effective_plane(&scene.triangles, planes[0]);
-    let mut out = Vec::with_capacity(scene.triangles.len());
-    match (mode, planes.get(1).copied()) {
-        (SectionClipMode::Half, _) | (_, None) => {
-            for tri in &scene.triangles {
-                let (kept, _) = split_triangle(*tri, p1);
-                out.extend(kept);
-            }
-            out.extend(build_cap_triangles(&scene.triangles, p1));
+) -> ClippedScene {
+    let whole = &scene.triangles;
+    let (kept, defects) = match (mode, planes) {
+        (_, []) => (whole.clone(), Vec::new()),
+        (SectionClipMode::Half, [first, ..]) | (_, [first]) => {
+            let first = effective_plane(whole, *first);
+            let (caps, defects) = build_cap_triangles(whole, first);
+            ([keep_inside(whole, first), caps].concat(), defects)
         }
-        (SectionClipMode::Quarter, Some(raw_p2)) => {
-            let p2 = effective_plane(&scene.triangles, raw_p2);
-            for tri in &scene.triangles {
-                let (in1, _) = split_triangle(*tri, p1);
-                for sub_tri in in1 {
-                    let (in12, _) = split_triangle(sub_tri, p2);
-                    out.extend(in12);
-                }
-            }
-            for cap in build_cap_triangles(&scene.triangles, p1) {
-                let (kept, _) = split_triangle(cap, p2);
-                out.extend(kept);
-            }
-            for cap in build_cap_triangles(&scene.triangles, p2) {
-                let (kept, _) = split_triangle(cap, p1);
-                out.extend(kept);
-            }
+        (SectionClipMode::Quarter, [first, second, ..]) => quarter(whole, [*first, *second]),
+        (SectionClipMode::ThreeQuarter, [first, second, ..]) => {
+            three_quarters(whole, [*first, *second])
         }
-        (SectionClipMode::ThreeQuarter, Some(raw_p2)) => {
-            let p1_cuts_interior = cuts_interior(&scene.triangles, planes[0]);
-            let p2_cuts_interior = cuts_interior(&scene.triangles, raw_p2);
-            let p2 = effective_plane(&scene.triangles, raw_p2);
-            for tri in &scene.triangles {
-                if (!p1_cuts_interior && triangle_coplanar(*tri, planes[0]))
-                    || (!p2_cuts_interior && triangle_coplanar(*tri, raw_p2))
-                {
-                    continue;
-                }
-                let (in1, out1) = split_triangle(*tri, p1);
-                out.extend(in1);
-                for sub_tri in out1 {
-                    let (in2, _) = split_triangle(sub_tri, p2);
-                    out.extend(in2);
-                }
-            }
-            let p2_flip = p2.flipped();
-            for cap in build_cap_triangles(&scene.triangles, p1) {
-                if p2_cuts_interior {
-                    let (kept, _) = split_triangle(cap, p2_flip);
-                    out.extend(kept);
-                } else {
-                    out.push(cap);
-                }
-            }
-            let p1_flip = p1.flipped();
-            for cap in build_cap_triangles(&scene.triangles, p2) {
-                if p1_cuts_interior {
-                    let (kept, _) = split_triangle(cap, p1_flip);
-                    out.extend(kept);
-                } else {
-                    out.push(cap);
-                }
-            }
+    };
+    ClippedScene {
+        scene: ViewportScene {
+            background: scene.background,
+            triangles: kept,
+        },
+        defects,
+    }
+}
+
+type Cut = (Vec<ViewportTriangle>, Vec<Defect>);
+
+pub(crate) fn keep_inside(
+    triangles: &[ViewportTriangle],
+    plane: SectionClipPlane,
+) -> Vec<ViewportTriangle> {
+    triangles
+        .iter()
+        .flat_map(|triangle| split_triangle(*triangle, plane).0)
+        .collect()
+}
+
+fn quarter(whole: &[ViewportTriangle], planes: [SectionClipPlane; 2]) -> Cut {
+    let planes = planes.map(|plane| effective_plane(whole, plane));
+    let mut kept = keep_inside(&keep_inside(whole, planes[0]), planes[1]);
+    let mut defects = Vec::new();
+    for (own, other) in [(0, 1), (1, 0)] {
+        let (caps, missing) = build_cap_triangles(whole, planes[own]);
+        kept.extend(keep_inside(&caps, planes[other]));
+        defects.extend(missing);
+    }
+    (kept, defects)
+}
+
+fn three_quarters(whole: &[ViewportTriangle], raw: [SectionClipPlane; 2]) -> Cut {
+    let cuts = raw.map(|plane| cuts_interior(whole, plane));
+    let planes = raw.map(|plane| effective_plane(whole, plane));
+    let mut kept = Vec::with_capacity(whole.len());
+    for triangle in whole {
+        let on_border = |at: usize| !cuts[at] && triangle_coplanar(*triangle, raw[at]);
+        if on_border(0) || on_border(1) {
+            continue;
+        }
+        let (inside, outside) = split_triangle(*triangle, planes[0]);
+        kept.extend(inside);
+        kept.extend(keep_inside(&outside, planes[1]));
+    }
+    let mut defects = Vec::new();
+    for (own, other) in [(0, 1), (1, 0)] {
+        let (caps, missing) = build_cap_triangles(whole, planes[own]);
+        defects.extend(missing);
+        // The cap is visible only where the other plane removes the material.
+        match cuts[other] {
+            true => kept.extend(keep_inside(&caps, planes[other].flipped())),
+            false => kept.extend(caps),
         }
     }
-    ViewportScene {
-        background: scene.background,
-        triangles: out,
-    }
+    (kept, defects)
 }
 
 fn triangle_coplanar(tri: ViewportTriangle, plane: SectionClipPlane) -> bool {
@@ -325,123 +331,7 @@ fn normalize(v: [f64; 3]) -> [f64; 3] {
 }
 
 #[cfg(test)]
-pub(crate) use tests::unit_box_scene;
-
+#[path = "section_clip_tests.rs"]
+mod tests;
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    pub(crate) fn unit_box_scene() -> ViewportScene {
-        let color = [0.7, 0.7, 0.7, 1.0];
-        let v = [
-            [-1.0_f32, -1.0, -1.0],
-            [1.0, -1.0, -1.0],
-            [1.0, 1.0, -1.0],
-            [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0],
-            [1.0, -1.0, 1.0],
-            [1.0, 1.0, 1.0],
-            [-1.0, 1.0, 1.0],
-        ];
-        let quads = [
-            ([0, 3, 2, 1], [0.0, 0.0, -1.0]),
-            ([4, 5, 6, 7], [0.0, 0.0, 1.0]),
-            ([0, 1, 5, 4], [0.0, -1.0, 0.0]),
-            ([2, 3, 7, 6], [0.0, 1.0, 0.0]),
-            ([1, 2, 6, 5], [1.0, 0.0, 0.0]),
-            ([3, 0, 4, 7], [-1.0, 0.0, 0.0]),
-        ];
-        let mut triangles = Vec::new();
-        for (q, n) in quads {
-            triangles.push(ViewportTriangle {
-                positions: [v[q[0]], v[q[1]], v[q[2]]],
-                normals: Some([n; 3]),
-                color,
-                face_index: None,
-            });
-            triangles.push(ViewportTriangle {
-                positions: [v[q[0]], v[q[2]], v[q[3]]],
-                normals: Some([n; 3]),
-                color,
-                face_index: None,
-            });
-        }
-        ViewportScene {
-            background: [0.1, 0.1, 0.1],
-            triangles,
-        }
-    }
-
-    #[test]
-    fn half_quarter_and_three_quarter_clip_and_cap_box() {
-        let box_scene = unit_box_scene();
-        let px = SectionClipPlane {
-            origin: [0.0, 0.0, 0.0],
-            normal: [1.0, 0.0, 0.0],
-            u_axis: [0.0, 1.0, 0.0],
-        };
-        let py = SectionClipPlane {
-            origin: [0.0, 0.0, 0.0],
-            normal: [0.0, 1.0, 0.0],
-            u_axis: [0.0, 0.0, 1.0],
-        };
-        let half = clip_scene_with_section(&box_scene, SectionClipMode::Half, &[px]);
-        let half_caps: Vec<_> = half
-            .triangles
-            .iter()
-            .filter(|t| t.color == SECTION_CAP_COLOR)
-            .collect();
-        assert!(
-            !half_caps.is_empty(),
-            "expected cap triangles on half section"
-        );
-        assert!(
-            half.triangles
-                .iter()
-                .all(|t| t.positions.iter().all(|p| p[0] <= 1e-4))
-        );
-
-        let quarter = clip_scene_with_section(&box_scene, SectionClipMode::Quarter, &[px, py]);
-        let quarter_caps = quarter
-            .triangles
-            .iter()
-            .filter(|t| t.color == SECTION_CAP_COLOR)
-            .count();
-        assert!(quarter_caps >= 4, "expected caps on both quarter planes");
-        assert!(
-            quarter
-                .triangles
-                .iter()
-                .all(|t| t.positions.iter().all(|p| p[0] <= 1e-4 && p[1] <= 1e-4))
-        );
-
-        let three_q = clip_scene_with_section(&box_scene, SectionClipMode::ThreeQuarter, &[px, py]);
-        let three_q_caps = three_q
-            .triangles
-            .iter()
-            .filter(|t| t.color == SECTION_CAP_COLOR)
-            .count();
-        assert!(
-            three_q_caps >= 4,
-            "expected caps on both three-quarter planes"
-        );
-        assert!(three_q.triangles.len() > quarter.triangles.len());
-    }
-
-    #[test]
-    fn boundary_face_at_zero_offset_produces_visible_cap() {
-        let box_scene = unit_box_scene();
-        let top = SectionClipPlane {
-            origin: [0.0, 0.0, 1.0],
-            normal: [0.0, 0.0, 1.0],
-            u_axis: [1.0, 0.0, 0.0],
-        };
-        let clipped = clip_scene_with_section(&box_scene, SectionClipMode::Half, &[top]);
-        let caps = clipped
-            .triangles
-            .iter()
-            .filter(|t| t.color == SECTION_CAP_COLOR)
-            .count();
-        assert!(caps >= 2, "expected cap at boundary face");
-    }
-}
+pub(crate) use tests::{cap_area, unit_box_scene};
