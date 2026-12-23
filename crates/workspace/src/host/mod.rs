@@ -270,7 +270,8 @@ fn dispatch_state(
     dispatch_shell_state(ws, method, request)
 }
 
-fn try_dispatch_modeling_state(
+/// The methods that change the model; a sketch tool sends its contract request here.
+pub(crate) fn try_dispatch_modeling_state(
     ws: &mut crate::workspace_state::WorkspaceState,
     method: &str,
     request: &[u8],

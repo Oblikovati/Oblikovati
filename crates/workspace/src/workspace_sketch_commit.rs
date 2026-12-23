@@ -180,11 +180,11 @@ fn dispatch(
     body: &serde_json::Value,
 ) -> Result<(), WorkspaceError> {
     let request = body.to_string();
-    match crate::host::sketch::try_dispatch(state, method, request.as_bytes()) {
+    match crate::host::try_dispatch_modeling_state(state, method, request.as_bytes()) {
         Some(Ok(_)) => Ok(()),
         Some(Err(cause)) => Err(WorkspaceError::Invalid(cause.0)),
         None => Err(WorkspaceError::Invalid(format!(
-            "sketch method {method:?}: expected a method of the sketch host"
+            "sketch method {method:?}: expected a method of the modeling host"
         ))),
     }
 }
