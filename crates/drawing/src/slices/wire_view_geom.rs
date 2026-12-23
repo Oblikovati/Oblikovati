@@ -95,10 +95,13 @@ pub(super) struct ViewGeometry {
     pub segments: Vec<ViewSegment>,
     pub arcs: Vec<ViewArc>,
     pub polylines: Vec<SavedDrawingLine>,
+    /// Hatching and outlines: a dimension or a note must not read them as model curves.
+    pub symbols: Vec<PlanarCurve>,
 }
 
 /// Extract all 2D curves (projected part HLR, draft box, and view sketches) in sheet mm.
 pub(super) fn extract_view_geometry(
+    views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<ViewGeometry, DomainError> {
@@ -106,7 +109,8 @@ pub(super) fn extract_view_geometry(
     if let Some([w, h]) = view.draft_size_mm {
         push_rect_segments(&mut geom.segments, view.center_x_mm, view.center_y_mm, w, h);
     } else if let Some(part) = source_part {
-        let projected = DrawingProjectionService::project_part(view, part)?;
+        let projected = DrawingProjectionService::project_part_on_sheet(views, view, part)?;
+        geom.symbols = projected.symbols;
         for placed in united_curves(projected.curves) {
             append_curve(placed, &mut geom);
         }

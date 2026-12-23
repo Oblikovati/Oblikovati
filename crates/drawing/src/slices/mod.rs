@@ -342,6 +342,6 @@ fn evaluate_drawing_slice(
     active
         .views
         .iter()
-        .map(|view| DrawingProjectionService::project_part(view, part))
+        .map(|view| DrawingProjectionService::project_part_on_sheet(&active.views, view, part))
         .collect()
 }

@@ -11,6 +11,7 @@ use oblikovati_api::types::{
     BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
     BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation,
 };
+use oblikovati_foundation::PlanarWindow;
 
 /// A right-handed frame: `right` x `up` = `toward_viewer`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,10 +22,22 @@ pub(crate) struct ViewFrame {
 }
 
 impl ViewFrame {
+    /// The frame as the sheet shows it, thus with the rotation of the view.
     pub(crate) fn of_view(view: &DrawingBaseViewDefinition) -> Result<Self, String> {
-        match view.auxiliary_frame {
-            Some(saved) => Ok(Self::from_saved(saved)),
-            None => Self::standard(view.orientation),
+        let upright = match view.auxiliary_frame {
+            Some(saved) => Self::from_saved(saved),
+            None => Self::standard(view.orientation)?,
+        };
+        Ok(upright.turned(view.rotation_deg))
+    }
+
+    /// Turn the image counterclockwise; the frame itself turns clockwise under it.
+    fn turned(self, deg: f64) -> Self {
+        let (sin, cos) = exact_sin_cos(deg);
+        Self {
+            right: self.direction([cos, -sin]),
+            up: self.direction([sin, cos]),
+            ..self
         }
     }
 
@@ -86,7 +99,6 @@ impl ViewFrame {
 pub(crate) struct SheetPlacement {
     center_mm: [f64; 2],
     scale_mm: f64,
-    sin_cos: (f64, f64),
 }
 
 impl SheetPlacement {
@@ -94,17 +106,23 @@ impl SheetPlacement {
         Self {
             center_mm: [view.center_x_mm, view.center_y_mm],
             scale_mm: view.scale * 10.0,
-            sin_cos: exact_sin_cos(view.rotation_deg),
         }
     }
 
     pub(crate) fn place(&self, [x, y]: [f64; 2]) -> [f64; 2] {
-        let [x, y] = [x * self.scale_mm, y * self.scale_mm];
-        let (sin, cos) = self.sin_cos;
         [
-            self.center_mm[0] + (x * cos - y * sin),
-            self.center_mm[1] + (x * sin + y * cos),
+            self.center_mm[0] + x * self.scale_mm,
+            self.center_mm[1] + y * self.scale_mm,
         ]
+    }
+
+    /// Sheet millimetres from the centre of the view to the view plane.
+    pub(crate) fn from_center_mm(&self, offset: [f64; 2]) -> [f64; 2] {
+        offset.map(|value| value / self.scale_mm)
+    }
+
+    pub(crate) fn window_from_center_mm(&self, window: PlanarWindow) -> PlanarWindow {
+        window.scaled(1.0 / self.scale_mm, [0.0; 2])
     }
 }
 

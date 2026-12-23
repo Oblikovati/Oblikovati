@@ -58,7 +58,7 @@ fn commit_derived_view(
     def: DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<String, DomainError> {
-    let counts = project_counts(&def, source_part)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, source_part)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addDerivedView", e))?;
     encode_json(&ViewResult {

@@ -69,7 +69,13 @@ fn handle_add_angular(
     require_finite_coords("addAngular", &[args.x1, args.y1, args.x2, args.y2])?;
     let sheet = doc.active_sheet();
     let view = find_view(doc, sheet, &args.view_name)?.clone();
-    let angle_deg = compute_angle_deg(&view, source_part, [args.x1, args.y1], [args.x2, args.y2])?;
+    let angle_deg = compute_angle_deg(
+        &doc.sheets()[doc.active_sheet()].views,
+        &view,
+        source_part,
+        [args.x1, args.y1],
+        [args.x2, args.y2],
+    )?;
     let name = next_dim_name(doc, sheet, &args.name);
     let def = build_angular_dim(name, &view, &args, angle_deg);
     doc.add_drawing_dimension(sheet, def.clone())
@@ -101,12 +107,13 @@ fn build_angular_dim(
 }
 
 fn compute_angle_deg(
+    views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
     p1: [f64; 2],
     p2: [f64; 2],
 ) -> Result<f64, DomainError> {
-    let geom = extract_view_geometry(view, source_part)?;
+    let geom = extract_view_geometry(views, view, source_part)?;
     let segments = all_straight_segments(&geom);
     let (seg_a, seg_b) = pick_two_segments(&view.name, &segments, p1, p2)?;
     angle_between_picked_segments(seg_a, seg_b, p1, p2)
@@ -234,7 +241,12 @@ fn handle_add_arc_length(
     let sheet = doc.active_sheet();
     let view = find_view(doc, sheet, &args.view_name)?.clone();
     let pick = [args.pick_xmm, args.pick_ymm];
-    let arc = find_nearest_arc(&view, source_part, pick)?;
+    let arc = find_nearest_arc(
+        &doc.sheets()[doc.active_sheet()].views,
+        &view,
+        source_part,
+        pick,
+    )?;
     let name = next_dim_name(doc, sheet, &args.name);
     let def = build_arc_length_dim(name, &view, arc, pick);
     doc.add_drawing_dimension(sheet, def.clone())
@@ -245,11 +257,12 @@ fn handle_add_arc_length(
 }
 
 fn find_nearest_arc(
+    views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
     pick: [f64; 2],
 ) -> Result<ViewArc, DomainError> {
-    let geom = extract_view_geometry(view, source_part)?;
+    let geom = extract_view_geometry(views, view, source_part)?;
     geom.arcs
         .iter()
         .copied()

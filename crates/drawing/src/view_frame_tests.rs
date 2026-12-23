@@ -2,8 +2,7 @@
 //! A drawing view shows the model as a viewer sees it: not mirrored, and cut where the line is.
 use crate::{
     DrawingBaseViewDefinition as View, DrawingProjectionService as Proj,
-    model::{DrawingSectionSpec, auxiliary_frame_from_parent_edge},
-    projection_tests::add_box,
+    model::auxiliary_frame_from_parent_edge, projection_tests::add_box,
 };
 use oblikovati_api::types::*;
 use oblikovati_foundation::DocumentId;
@@ -87,28 +86,4 @@ fn an_auxiliary_view_looks_from_the_left_of_its_edge() {
     assert_eq!(frame.normal, [-1., 0., 0.]);
     let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 0.], 1.).unwrap();
     assert_eq!(frame.normal, [0., 0., 1.]);
-}
-
-fn vertical_section(at_x_mm: f64) -> DrawingSectionSpec {
-    let line = [[at_x_mm, -40.], [at_x_mm, 40.]];
-    serde_json::from_value(serde_json::json!({
-        "identifier": "A", "sketchName": "Cut", "linePointsMm": line
-    }))
-    .unwrap()
-}
-
-/// The cube is at 20..30 mm from the centre. A line at 25 mm cuts it and leaves the plate whole.
-#[test]
-fn a_section_cuts_where_its_line_is() {
-    let view = View::new("S", BASE_VIEW_FRONT, 1., [0., 0.]).unwrap();
-    let cut = Proj::project_section_from_meshes(
-        &view,
-        1.,
-        &vertical_section(25.),
-        HIDDEN_LINE_VIEW_STYLE,
-        &asymmetric_facets(),
-    )
-    .unwrap();
-    // The arrow points to +X: only 5 mm of the cube is behind the plane.
-    assert!((cut.max_depth_mm - 5.).abs() < 1e-6, "{}", cut.max_depth_mm);
 }

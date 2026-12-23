@@ -46,6 +46,7 @@ fn arc_centroid_and_weighted_view_centroid_match_exact_geometry() {
         segments: vec![seg_a, seg_b],
         arcs: Vec::new(),
         polylines: Vec::new(),
+        ..ViewGeometry::default()
     };
     let c = view_centroid_mm(&geom, [0.0, 0.0]);
     assert!((c[0] - 8.75).abs() < 1e-9);
@@ -94,6 +95,7 @@ fn unique_arcs_deduplicates_coincident_projections_and_keeps_distinct_holes() {
             points: vec![[0.0, 0.0], [1.0, 1.0]],
             hidden: false,
         }],
+        ..ViewGeometry::default()
     };
     assert_eq!(unique_arcs(&geom).len(), 2);
 }

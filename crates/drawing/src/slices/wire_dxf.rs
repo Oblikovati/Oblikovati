@@ -6,9 +6,10 @@ use crate::{
         DrawingAnnotationDefinition, DrawingDimensionDefinition, DrawingDocument,
         DrawingMarkupAnnotation, DrawingSheetRecipe, DrawingSheetSketchEntity,
     },
+    projection::SheetCurve,
     slices::{
         wire::wire_err,
-        wire_view_geom::{ViewArc, ViewGeometry, extract_view_geometry},
+        wire_view_geom::{ViewArc, ViewGeometry, append_curve, extract_view_geometry},
     },
 };
 use oblikovati_foundation::DomainError;
@@ -56,10 +57,21 @@ fn emit_sheet_views(
     source_part: Option<&EvaluatedPart>,
 ) -> Result<(), DomainError> {
     for view in &sheet.views {
-        let geom = extract_view_geometry(view, source_part)?;
+        let geom = extract_view_geometry(&sheet.views, view, source_part)?;
         emit_view_geometry(w, &geom);
+        emit_view_geometry(w, &symbol_geometry(&geom));
     }
     Ok(())
+}
+
+/// Hatching and outlines are drawn as visible curves.
+fn symbol_geometry(geom: &ViewGeometry) -> ViewGeometry {
+    let mut symbols = ViewGeometry::default();
+    for curve in geom.symbols.iter().cloned() {
+        let hidden = false;
+        append_curve(SheetCurve { curve, hidden }, &mut symbols);
+    }
+    symbols
 }
 
 fn emit_view_geometry(w: &mut DxfWriter, geom: &ViewGeometry) {

@@ -44,7 +44,7 @@ impl EvaluatedPart {
     }
 
     /// The borders of the faces that the plane of `slice` cuts, seen in `frame`. Nothing before
-    /// or behind the plane is there.
+    /// or behind the plane is there. A plane beside the model gives no curves.
     ///
     /// # Example
     /// ```
@@ -60,7 +60,7 @@ impl EvaluatedPart {
         deflection: f64,
     ) -> Result<Vec<PlanarCurve>, DomainError> {
         let mut cut = ViewCut::new(collect_transformed_shapes(instances)?, slice);
-        cut.section(slice.origin, None)
+        cut.slice(slice.origin)
             .and_then(|()| cut_borders(&cut, frame, deflection))
             .map_err(|cause| eval_err("slice_curves", cause))
     }

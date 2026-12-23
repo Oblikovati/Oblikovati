@@ -43,6 +43,16 @@ impl ViewCut {
     /// Remove all material in front of the plane through `origin`, and all that is more than
     /// `depth` behind it.
     pub(crate) fn section(&mut self, origin: [f64; 3], depth: Option<f64>) -> Result<(), String> {
+        self.keep_behind(origin, depth)?;
+        self.require_material("section plane", &origin)
+    }
+
+    /// As a section, but a plane beside the model is not a failure: its slice is empty.
+    pub(crate) fn slice(&mut self, origin: [f64; 3]) -> Result<(), String> {
+        self.keep_behind(origin, None)
+    }
+
+    fn keep_behind(&mut self, origin: [f64; 3], depth: Option<f64>) -> Result<(), String> {
         let slab = slab_behind(&self.remaining, self.frame, origin, depth)?;
         self.replace_each(|shape| {
             if have_separate_bounds(shape, &slab)? {
@@ -53,7 +63,7 @@ impl ViewCut {
             Ok(Some(common.shape().to_shape()))
         })?;
         self.planes.push((origin, None));
-        self.require_material("section plane", &origin)
+        Ok(())
     }
 
     pub(crate) fn pocket(&mut self, (window, floor): Pocket) -> Result<(), String> {

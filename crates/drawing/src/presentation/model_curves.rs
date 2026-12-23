@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The curves of the model in a view: a projection, a section, break-outs, or slices.
+
+use super::{SheetPresenter, ViewCurves, boundary_window, hatch::hatch};
+use crate::{
+    model::{
+        DrawingBaseViewDefinition, DrawingBreakOutDepthMode, DrawingBreakOutSpec,
+        DrawingSectionSpec, DrawingSliceSpec, SectionDepthMode,
+    },
+    projection::{SheetCurve, proj_err, style_includes_hidden},
+    tolerances::MIN_SECTION_DEPTH_CM,
+    view_frame::{SheetPlacement, ViewFrame, cross, dot, normalize},
+};
+use oblikovati_api::types::WIREFRAME_VIEW_STYLE;
+use oblikovati_foundation::{Defect, DomainError, PlanarCurve, PlanarWindow};
+use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
+
+type SectionPlane = ([f64; 3], Option<f64>);
+type Pocket = (PlanarWindow, Option<f64>);
+
+/// One view on the model: its frame in model centimetres and its place on the sheet.
+struct ModelView<'a> {
+    view: &'a DrawingBaseViewDefinition,
+    frame: ViewFrame,
+    origin: [f64; 3],
+    sheet: SheetPlacement,
+    deflection: f64,
+}
+
+impl SheetPresenter<'_> {
+    pub(super) fn model_curves(
+        &self,
+        view: &DrawingBaseViewDefinition,
+        magnification: f64,
+    ) -> Result<ViewCurves, DomainError> {
+        let origin = EvaluatedPart::transformed_bounds_center(&self.instances)?;
+        let shown = ModelView {
+            view,
+            frame: frame_of(view)?,
+            origin,
+            sheet: SheetPlacement::of_view(view),
+            deflection: crate::DISPLAY_MESH.chord_error / (view.scale * magnification) / 10.0,
+        };
+        let mut defects = Vec::new();
+        let plane = match &view.section {
+            Some(spec) => Some(self.section_plane(&shown, spec, &mut defects)?),
+            None => None,
+        };
+        let mut curves = match plane {
+            Some((at, _)) if shows_only_the_cut(view) => {
+                let plane = DrawingProjectionFrame {
+                    origin: at,
+                    ..shown.projection()
+                };
+                shown.slices(&[EvaluatedPart::slice_curves(
+                    &self.instances,
+                    shown.projection(),
+                    plane,
+                    shown.deflection,
+                )?])
+            }
+            _ => match self.slice_borders(&shown, &mut defects)? {
+                slices if slices.is_empty() => self.cut_curves(&shown, plane, &mut defects)?,
+                slices => shown.slices(&slices),
+            },
+        };
+        curves.defects = defects;
+        Ok(curves)
+    }
+
+    fn cut_curves(
+        &self,
+        shown: &ModelView<'_>,
+        section: Option<SectionPlane>,
+        defects: &mut Vec<Defect>,
+    ) -> Result<ViewCurves, DomainError> {
+        let (frame, deflection) = (shown.projection(), shown.deflection);
+        let mut pockets = Vec::new();
+        for spec in &shown.view.break_outs {
+            match self.pocket(shown, spec)? {
+                Ok(pocket) => pockets.push(pocket),
+                Err(defect) => defects.push(defect),
+            }
+        }
+        let [visible, hidden, borders] = if section.is_none() && pockets.is_empty() {
+            let [visible, hidden] =
+                EvaluatedPart::transformed_hlr_curves(&self.instances, frame, deflection)?;
+            [visible, hidden, Vec::new()]
+        } else {
+            let parts = &self.instances;
+            EvaluatedPart::cut_view_curves(parts, frame, section, &pockets, deflection)?
+        };
+        let counts = [visible.len(), hidden.len()];
+        let mut curves = ViewCurves::new(shown.styled(&visible, &hidden)?, counts);
+        curves.symbols = hatch(&shown.on_sheet(&borders));
+        let outlines = shown.view.break_outs.iter().flat_map(|spec| {
+            let window = boundary_window(&spec.boundary);
+            window.scaled(1.0, super::center(shown.view)).outline()
+        });
+        curves.symbols.extend(outlines);
+        Ok(curves)
+    }
+
+    /// The cutting line is on the parent view, thus the scale of the parent gives its place.
+    fn section_plane(
+        &self,
+        shown: &ModelView<'_>,
+        spec: &DrawingSectionSpec,
+        defects: &mut Vec<Defect>,
+    ) -> Result<SectionPlane, DomainError> {
+        let parent = self.parent_of(shown.view)?;
+        report_straight_cut(shown.view, spec, defects);
+        let first = spec.line_points_mm[0];
+        let last = spec.line_points_mm[spec.line_points_mm.len() - 1];
+        let middle = [0, 1].map(|k| 0.5 * (first[k] + last[k]));
+        // The arrows show the view direction, thus an offset along them is away from the viewer.
+        let arrow = spec.arrow_direction();
+        let offset = (middle[0] * arrow[0] + middle[1] * arrow[1]) / (parent.scale * 10.0);
+        let toward = shown.frame.toward_viewer;
+        let origin = std::array::from_fn(|k| shown.origin[k] - toward[k] * offset);
+        let depth = match spec.depth_mode {
+            SectionDepthMode::Full => None,
+            SectionDepthMode::Distance => {
+                Some((spec.depth_distance_mm / 10.0).max(MIN_SECTION_DEPTH_CM))
+            }
+        };
+        Ok((origin, depth))
+    }
+
+    fn pocket(
+        &self,
+        shown: &ModelView<'_>,
+        spec: &DrawingBreakOutSpec,
+    ) -> Result<Result<Pocket, Defect>, DomainError> {
+        let outline = boundary_window(&spec.boundary);
+        let window = shown.sheet.window_from_center_mm(outline);
+        let start = match spec.depth_mode {
+            DrawingBreakOutDepthMode::ThroughPart => return Ok(Ok((window, None))),
+            DrawingBreakOutDepthMode::FromPoint => spec.depth_point_mm.unwrap_or(middle(outline)),
+            mode => return Ok(Err(unsupported_depth(shown.view, spec, mode))),
+        };
+        let at = shown.sheet.from_center_mm(start);
+        let front = EvaluatedPart::front_height(&self.instances, shown.projection(), at)?;
+        Ok(front
+            .map(|height| (window, Some(height - spec.depth_mm / 10.0)))
+            .ok_or_else(|| {
+                Defect::new(
+                    "drawing.breakOut.depthPoint",
+                    format!("{}/{}", shown.view.name, spec.name),
+                    format!("{start:?}"),
+                    "a depth point on the model",
+                )
+            }))
+    }
+
+    /// A slice line beside the model changes nothing on the sheet, and the view reports it.
+    fn slice_borders(
+        &self,
+        shown: &ModelView<'_>,
+        defects: &mut Vec<Defect>,
+    ) -> Result<Vec<Vec<PlanarCurve>>, DomainError> {
+        let mut slices = Vec::new();
+        for spec in &shown.view.slices {
+            let plane = self.slice_plane(shown, spec)?;
+            let (frame, deflection) = (shown.projection(), shown.deflection);
+            let borders = EvaluatedPart::slice_curves(&self.instances, frame, plane, deflection)?;
+            if borders.is_empty() {
+                defects.push(missed_slice(shown.view, spec));
+            } else {
+                slices.push(borders);
+            }
+        }
+        Ok(slices)
+    }
+
+    /// The plane contains the slice line and the view direction of the related view.
+    fn slice_plane(
+        &self,
+        shown: &ModelView<'_>,
+        spec: &DrawingSliceSpec,
+    ) -> Result<DrawingProjectionFrame, DomainError> {
+        let source = self.view_named(&spec.source_view).ok_or_else(|| {
+            let expected = format!("the view of slice {:?} on the sheet", spec.name);
+            proj_err("slice", format!("{expected}, got {:?}", spec.source_view))
+        })?;
+        let frame = frame_of(source)?;
+        let sheet = SheetPlacement::of_view(source);
+        let [start, end] = spec.slice_line_mm.map(|p| sheet.from_center_mm(p));
+        let along = normalize(frame.direction([end[0] - start[0], end[1] - start[1]]));
+        let normal = cross(along, frame.toward_viewer);
+        let from_center = frame.direction(start);
+        // The two sides of the plane have the same slice; the side of the viewer is the front.
+        let side = if dot(normal, shown.frame.toward_viewer) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        Ok(DrawingProjectionFrame {
+            origin: std::array::from_fn(|k| shown.origin[k] + from_center[k]),
+            normal: normal.map(|value| side * value),
+            x_direction: along,
+        })
+    }
+}
+
+impl ModelView<'_> {
+    fn projection(&self) -> DrawingProjectionFrame {
+        DrawingProjectionFrame {
+            origin: self.origin,
+            normal: self.frame.toward_viewer,
+            x_direction: self.frame.right,
+        }
+    }
+
+    fn on_sheet(&self, curves: &[PlanarCurve]) -> Vec<PlanarCurve> {
+        let place = |curve: &PlanarCurve| curve.map_similar(|point| self.sheet.place(point));
+        curves.iter().map(place).collect()
+    }
+
+    fn styled(
+        &self,
+        visible: &[PlanarCurve],
+        hidden: &[PlanarCurve],
+    ) -> Result<Vec<SheetCurve>, DomainError> {
+        let style = self.view.style;
+        let placed = |curves: &[PlanarCurve], hidden: bool| {
+            let curves = self.on_sheet(curves).into_iter();
+            curves.map(move |curve| SheetCurve { curve, hidden })
+        };
+        let mut curves: Vec<_> = placed(visible, false).collect();
+        if style_includes_hidden(style)? {
+            curves.extend(placed(hidden, style != WIREFRAME_VIEW_STYLE));
+        }
+        Ok(curves)
+    }
+
+    fn slices(&self, slices: &[Vec<PlanarCurve>]) -> ViewCurves {
+        let count = slices.iter().map(Vec::len).sum();
+        let mut shown = ViewCurves::new(Vec::new(), [count, 0]);
+        for borders in slices {
+            let borders = self.on_sheet(borders);
+            shown.symbols.extend(hatch(&borders));
+            let visible = |curve| SheetCurve {
+                curve,
+                hidden: false,
+            };
+            shown.curves.extend(borders.into_iter().map(visible));
+        }
+        shown
+    }
+}
+
+fn frame_of(view: &DrawingBaseViewDefinition) -> Result<ViewFrame, DomainError> {
+    ViewFrame::of_view(view).map_err(|cause| proj_err("orientation", cause))
+}
+
+fn shows_only_the_cut(view: &DrawingBaseViewDefinition) -> bool {
+    let is_slice = |spec: &DrawingSectionSpec| spec.include_slice && spec.slice_whole_part;
+    view.section.as_ref().is_some_and(is_slice)
+}
+
+fn middle(window: PlanarWindow) -> [f64; 2] {
+    match window {
+        PlanarWindow::Rectangle { min, max } => [0, 1].map(|k| 0.5 * (min[k] + max[k])),
+        PlanarWindow::Disc { center, .. } => center,
+    }
+}
+
+fn report_straight_cut(
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingSectionSpec,
+    defects: &mut Vec<Defect>,
+) {
+    let count = spec.line_points_mm.len();
+    if count > 2 {
+        defects.push(Defect::new(
+            "drawing.section.steppedLine",
+            view.name.as_str(),
+            format!("a cutting line with {count} points"),
+            "2 points; the view shows the straight cut between the first and the last point",
+        ));
+    }
+}
+
+fn missed_slice(view: &DrawingBaseViewDefinition, spec: &DrawingSliceSpec) -> Defect {
+    Defect::new(
+        "drawing.slice.line",
+        format!("{}/{}", view.name, spec.name),
+        format!("{:?}", spec.slice_line_mm),
+        format!(
+            "a slice line that crosses the model in {:?}",
+            spec.source_view
+        ),
+    )
+}
+
+fn unsupported_depth(
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingBreakOutSpec,
+    mode: DrawingBreakOutDepthMode,
+) -> Defect {
+    Defect::new(
+        "drawing.breakOut.depthMode",
+        format!("{}/{}", view.name, spec.name),
+        mode.label(),
+        "From Point or Through Part: the document keeps no reference to a hole or a sketch depth",
+    )
+}

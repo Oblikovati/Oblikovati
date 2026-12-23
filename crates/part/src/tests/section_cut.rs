@@ -80,6 +80,13 @@ fn a_plane_without_material_behind_it_is_refused() {
 }
 
 #[test]
+fn a_slice_beside_the_body_is_empty() {
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    cut.slice([0.0, 0.0, -1.0]).unwrap();
+    assert!(cut.borders().unwrap().is_empty());
+}
+
+#[test]
 fn a_plane_in_front_of_the_body_cuts_nothing() {
     let cut = sectioned(9.0, None).unwrap();
     assert!(cut.borders().unwrap().is_empty());

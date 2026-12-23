@@ -66,7 +66,7 @@ pub(super) fn handle_view_curves(
     let segments = if let Some([w, h]) = view.draft_size_mm {
         draft_box_segments(view.center_x_mm, view.center_y_mm, w, h)
     } else if let Some(part) = src {
-        project_view_segments(view, part)?
+        project_view_segments(&doc.sheets()[doc.active_sheet()].views, view, part)?
     } else {
         Vec::new()
     };
@@ -91,10 +91,11 @@ fn draft_box_segments(cx: f64, cy: f64, w: f64, h: f64) -> Vec<DrawingCurveSegme
 }
 
 fn project_view_segments(
-    view: &crate::model::DrawingBaseViewDefinition,
+    views: &[DrawingBaseViewDefinition],
+    view: &DrawingBaseViewDefinition,
     part: &EvaluatedPart,
 ) -> Result<Vec<DrawingCurveSegment>, DomainError> {
-    let projected = DrawingProjectionService::project_part(view, part)?;
+    let projected = DrawingProjectionService::project_part_on_sheet(views, view, part)?;
     let mut segments = Vec::new();
     for line in projected.lines {
         append_line_segments(&mut segments, &line.points, !line.hidden);
@@ -128,7 +129,7 @@ fn handle_add_auxiliary(
     let parent = find_view(doc, doc.active_sheet(), &args.parent_view)?.clone();
     let name = next_view_name(doc, &args.name);
     let def = build_auxiliary_def(&name, &parent, &args)?;
-    let counts = project_counts(&def, src)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, src)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addAuxiliary", e))?;
     encode_json(&ViewResult {
@@ -394,7 +395,7 @@ fn encode_view_reply(
     src: Option<&EvaluatedPart>,
 ) -> Result<String, DomainError> {
     let updated = find_view(doc, sheet, view_name)?;
-    let counts = project_counts(updated, src)?;
+    let counts = project_counts(&doc.sheets()[sheet].views, updated, src)?;
     encode_json(&ViewResult {
         view: to_view_info(updated, counts),
     })

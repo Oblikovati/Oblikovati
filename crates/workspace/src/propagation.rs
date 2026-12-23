@@ -418,7 +418,7 @@ fn project_sheet_part(
     active
         .views
         .iter()
-        .map(|view| DrawingProjectionService::project_part(view, part))
+        .map(|view| DrawingProjectionService::project_part_on_sheet(&active.views, view, part))
         .collect()
 }
 
@@ -430,6 +430,6 @@ fn project_sheet_assembly(
     active
         .views
         .iter()
-        .map(|view| DrawingProjectionService::project_assembly(view, asm))
+        .map(|view| DrawingProjectionService::project_assembly_on_sheet(&active.views, view, asm))
         .collect()
 }

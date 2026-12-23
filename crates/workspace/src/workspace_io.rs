@@ -308,8 +308,9 @@ fn project_all_sheets(
     let mut saved = Vec::new();
     for sheet in drawing.sheets() {
         for view in &sheet.views {
-            let projected = DrawingProjectionService::project_part(view, part)
-                .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
+            let projected =
+                DrawingProjectionService::project_part_on_sheet(&sheet.views, view, part)
+                    .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
             saved.push(SavedDrawingView {
                 sheet: sheet.name.clone(),
                 view: view.name.clone(),
