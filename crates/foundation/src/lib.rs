@@ -53,6 +53,8 @@ mod fits_tests;
 #[cfg(test)]
 mod ids_tests;
 #[cfg(test)]
+mod planar_curve_clip_tests;
+#[cfg(test)]
 mod planar_curve_tests;
 #[cfg(test)]
 mod planar_region_tests;
@@ -104,7 +106,7 @@ pub use ids::{
 pub use interest::{DocumentInterests, InterestError};
 pub use metadata_value::{same as same_metadata_value, validate as validate_metadata_value};
 pub use named_view::{NamedViewCamera, NamedViews};
-pub use planar_curve::{PlanarArc, PlanarCurve};
+pub use planar_curve::{PlanarArc, PlanarBorder, PlanarCurve};
 pub use planar_region::PlanarRegion;
 pub use property::{
     DESIGN_TRACKING, DOCUMENT_SUMMARY, DocumentProperties, DocumentProperty, DocumentPropertySet,

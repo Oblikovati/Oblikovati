@@ -5,9 +5,11 @@
 //! from the geometry of the edge. No reader fits a circle to sampled points.
 
 mod arc;
+mod clip;
 mod join;
 
 pub use arc::PlanarArc;
+pub use clip::PlanarBorder;
 
 /// One projected curve in a plane, in the length unit of its source.
 ///
@@ -108,6 +110,20 @@ impl PlanarCurve {
     /// ```
     pub fn join(curves: Vec<Self>, tolerance: f64) -> Vec<Self> {
         join::join(curves, tolerance)
+    }
+
+    /// The parts of the curve inside all borders of `region`. A curve that lies on a border in
+    /// `tolerance` is inside.
+    ///
+    /// ```
+    /// use oblikovati_foundation::{PlanarBorder, PlanarCurve};
+    /// let line = PlanarCurve::Segment { start: [0.0; 2], end: [4.0, 0.0] };
+    /// let left = PlanarBorder::HalfPlane { normal: [1.0, 0.0], offset: 1.0 };
+    /// let kept = PlanarCurve::Segment { start: [0.0; 2], end: [1.0, 0.0] };
+    /// assert_eq!(line.clip(&[left], 1e-9), [kept]);
+    /// ```
+    pub fn clip(&self, region: &[PlanarBorder], tolerance: f64) -> Vec<Self> {
+        clip::clip(self, region, tolerance)
     }
 }
 
