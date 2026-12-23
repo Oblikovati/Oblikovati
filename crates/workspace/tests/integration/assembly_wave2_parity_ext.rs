@@ -228,12 +228,16 @@ fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
     );
     assert_eq!(flex["occurrence"]["flexible"], true);
 
-    let mirrored = call(
+    // A virtual component has no document, thus nothing can be mirrored into a part.
+    let refused = call_err(
         &host,
         METHOD_ASSEMBLY_MIRROR_INTO_PART,
         json!({ "sources": [occ], "origin": [0.0, 0.0, 0.0], "normal": [0.0, 1.0, 0.0] }),
     );
-    assert_eq!(mirrored["created"].as_array().unwrap().len(), 1);
+    assert!(
+        refused.contains("expected a component with an open document"),
+        "{refused}"
+    );
 
     let sub = call(
         &host,

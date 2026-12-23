@@ -10,7 +10,7 @@ use oblikovati_assembly::{
     ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice, AssemblySources,
 };
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
 use oblikovati_storage::DocumentFiles;
@@ -84,14 +84,23 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
 ];
 
 /// The methods that place an open document, which only the workspace can look up.
-pub(super) const PLACEMENT_METHODS: &[&str] = &[METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE];
+pub(super) const PLACEMENT_METHODS: &[&str] = &[
+    METHOD_ASSEMBLY_PLACE,
+    METHOD_ASSEMBLY_REPLACE,
+    METHOD_ASSEMBLY_MIRROR_INTO_PART,
+];
 
 pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
     ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     match method {
+        METHOD_ASSEMBLY_MIRROR_INTO_PART => {
+            Some(super::opposite_hand::dispatch(ws, guids, version, request))
+        }
         METHOD_ASSEMBLY_PLACE => Some(dispatch_wire_place(ws, request)),
         METHOD_ASSEMBLY_REPLACE => Some(dispatch_wire_replace(ws, request)),
         _ => None,
@@ -367,7 +376,7 @@ fn resolve_drawing_source_part(
     Ok(ws.dependencies().part_snapshot(src).cloned())
 }
 
-fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
+pub(super) fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("assembly: no active document".into()))?;

@@ -44,6 +44,29 @@ impl<F: DocumentFiles> Workspace<F> {
         })?;
         commit_assembly_tool(self, doc_id, command_id, values)
     }
+
+    /// Copy components of an assembly, with a suffix in their names and, on request, the
+    /// relationships between them. The API request for a copy has only the components (#4428).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let missing = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(ws.copy_components(missing, &[1], "_CPY", true).is_err());
+    /// ```
+    pub fn copy_components(
+        &mut self,
+        assembly: DocumentId,
+        occurrences: &[u64],
+        suffix: &str,
+        with_relationships: bool,
+    ) -> Result<Vec<u64>, WorkspaceError> {
+        let edited = self.edit_assembly(assembly, "Copy Components", |doc| {
+            AssemblyCommandSlice::copy_components(doc, occurrences, suffix, with_relationships)
+        });
+        edited.map(|(copies, _)| copies)
+    }
 }
 
 /// Row 0, column 3 of a row-major 4 by 4 matrix.

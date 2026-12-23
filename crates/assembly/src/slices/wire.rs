@@ -16,7 +16,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 
 /// Canonical assembly mutation wire methods owned by the Assembly Bounded Context. The workspace
-/// owns `assembly.place` and `assembly.replace`, because they look up another open document.
+/// owns `assembly.place`, `assembly.replace`, and `assembly.mirrorIntoPart`, because they need another
+/// document.
 pub const ASSEMBLY_COMMAND_METHODS: [&str; 6] = [
     METHOD_ASSEMBLY_SUPPRESS,
     METHOD_ASSEMBLY_REMOVE,
@@ -29,7 +30,7 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 6] = [
 /// Extended Assembly wire methods (virtual, state, options, copy/mirror, derive/shrinkwrap,
 /// BOM, constraints, joints, patterns, assembly features, design/positional/LOD reps, contact
 /// sets, DS joints, and drive preview; #4302, #4308).
-pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 99] = [
     METHOD_ASSEMBLY_ADD_VIRTUAL,
     METHOD_ASSEMBLY_SET_VISIBLE,
     METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
@@ -42,7 +43,6 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
     METHOD_ASSEMBLY_SET_END_OF_FEATURES,
     METHOD_ASSEMBLY_COPY,
     METHOD_ASSEMBLY_MIRROR,
-    METHOD_ASSEMBLY_MIRROR_INTO_PART,
     METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
     METHOD_ASSEMBLY_DERIVE_CREATE,
     METHOD_ASSEMBLY_DERIVE_STATUS,

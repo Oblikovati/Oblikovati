@@ -40,27 +40,23 @@ fn a_copy_has_the_placement_of_its_source_and_a_free_name() {
 fn a_mirror_reflects_the_placement_about_the_plane() {
     let mut assembly = WireAssembly::with_bolts(&[[2.0, 1.0, 0.0]]);
     let plane = json!({"sources": [1], "origin": [5, 0, 0], "normal": [2, 0, 0]});
-    for method in [METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART] {
-        let mirrored: NewOccurrencesResult = assembly.call(method, &plane);
-        let mirrored = &mirrored.created.unwrap()[0];
-        assert_eq!(position(mirrored), [8.0, 1.0, 0.0], "{method}");
-        let diagonal = [0, 5, 10].map(|cell| mirrored.transform.cells[cell]);
-        assert_eq!(diagonal, [-1.0, 1.0, 1.0], "{method}");
-    }
+    let mirrored: NewOccurrencesResult = assembly.call(METHOD_ASSEMBLY_MIRROR, &plane);
+    let mirrored = &mirrored.created.unwrap()[0];
+    assert_eq!(position(mirrored), [8.0, 1.0, 0.0]);
+    let diagonal = [0, 5, 10].map(|cell| mirrored.transform.cells[cell]);
+    assert_eq!(diagonal, [-1.0, 1.0, 1.0]);
     assert_eq!(position(&assembly.component(1)), [2.0, 1.0, 0.0]);
 }
 
 #[test]
 fn a_replication_needs_known_sources_and_a_direction() {
     let mut assembly = WireAssembly::with_bolts(&[[0.0; 3]]);
-    for method in [METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART] {
-        let flat = json!({"sources": [1], "origin": [0, 0, 0], "normal": [0, 0, 0]});
-        let refused = assembly.refusal(method, flat);
-        assert!(refused.contains("non-zero direction vector"), "{refused}");
-        let none = json!({"sources": [], "origin": [0, 0, 0], "normal": [1, 0, 0]});
-        let refused = assembly.refusal(method, none);
-        assert!(refused.contains("at least one source"), "{refused}");
-    }
+    let flat = json!({"sources": [1], "origin": [0, 0, 0], "normal": [0, 0, 0]});
+    let refused = assembly.refusal(METHOD_ASSEMBLY_MIRROR, flat);
+    assert!(refused.contains("non-zero direction vector"), "{refused}");
+    let none = json!({"sources": [], "origin": [0, 0, 0], "normal": [1, 0, 0]});
+    let refused = assembly.refusal(METHOD_ASSEMBLY_MIRROR, none);
+    assert!(refused.contains("at least one source"), "{refused}");
     let refused = assembly.refusal(METHOD_ASSEMBLY_COPY, json!({"sources": [1, 77]}));
     assert!(refused.contains("77"), "{refused}");
 }

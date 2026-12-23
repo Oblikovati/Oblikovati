@@ -285,13 +285,26 @@ impl AssemblyDocument {
 
 /// Generate the next unique `:N` suffixed occurrence name for a copied or patterned instance.
 pub(crate) fn next_instance_name(existing: &[AssemblyOccurrenceRecipe], source: &str) -> String {
-    let base = match source.rsplit_once(':') {
+    free_instance_name(existing, instance_stem(source), 2)
+}
+
+/// The name without its `:N` suffix.
+pub(crate) fn instance_stem(name: &str) -> &str {
+    match name.rsplit_once(':') {
         Some((stem, suffix)) if suffix.chars().all(|c| c.is_ascii_digit()) => stem,
-        _ => source,
-    };
-    let mut n: u64 = 2;
+        _ => name,
+    }
+}
+
+/// The first name `stem:N` from `first` on that no occurrence has.
+pub(crate) fn free_instance_name(
+    existing: &[AssemblyOccurrenceRecipe],
+    stem: &str,
+    first: u64,
+) -> String {
+    let mut n = first;
     loop {
-        let candidate = format!("{base}:{n}");
+        let candidate = format!("{stem}:{n}");
         if !existing.iter().any(|r| r.name == candidate) {
             return candidate;
         }
