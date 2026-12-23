@@ -6,9 +6,7 @@
 
 use super::sample_edge_polyline;
 use crate::kernel::body_queries::collect_unique_shapes;
-use crate::tolerances::{
-    SINGULARITY_TOL, SPATIAL_CLOSURE_TOL_CM, SURFACE_CURVE_CHORD_CM,
-};
+use crate::tolerances::{SINGULARITY_TOL, SPATIAL_CLOSURE_TOL_CM, SURFACE_CURVE_CHORD_CM};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISection;
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -80,7 +78,9 @@ pub(crate) fn along_vector_on_face(
         let points = points.iter().map(|hit| *hit.coordinates());
         let nearest = points.min_by(|a, b| distance(*a, *at).total_cmp(&distance(*b, *at)));
         nearest.ok_or_else(|| {
-            format!("the line from {at:?} along {direction:?} does not meet the surface of the face")
+            format!(
+                "the line from {at:?} along {direction:?} does not meet the surface of the face"
+            )
         })
     };
     path.iter().map(pierce).collect()
@@ -111,7 +111,10 @@ pub(crate) fn uv_on_face(face: &Shape, uv: &[[f64; 2]]) -> Result<Path, String> 
 }
 
 /// The curves in which a face meets the infinite plane `[origin, normal]`.
-pub(crate) fn plane_section(face: &Shape, [origin, normal]: [Vec3; 2]) -> Result<Vec<Path>, String> {
+pub(crate) fn plane_section(
+    face: &Shape,
+    [origin, normal]: [Vec3; 2],
+) -> Result<Vec<Path>, String> {
     let [x, y, z] = normal;
     let plane = Plane3::new(point(origin), Direction3::new(x, y, z).map_err(text)?);
     let plane = plane.map_err(text)?;

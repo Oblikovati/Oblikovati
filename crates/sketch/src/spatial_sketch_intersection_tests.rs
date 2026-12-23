@@ -79,10 +79,7 @@ fn persists_intersection_curve_in_recipe_round_trip() {
     let updated = sketch
         .with_points_and_intersection_curves(pts, vec![curve.clone()])
         .expect("updated");
-    assert_eq!(
-        updated.intersection_curves(),
-        std::slice::from_ref(&curve)
-    );
+    assert_eq!(updated.intersection_curves(), std::slice::from_ref(&curve));
     let restored = SpatialSketch::from_recipe(&updated.recipe()).expect("restored");
     assert_eq!(restored.intersection_curves(), &[curve]);
 }

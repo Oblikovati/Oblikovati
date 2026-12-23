@@ -225,7 +225,13 @@ fn apply_sketch3d_command(
             }
             None => {
                 let (bodies, planes) = (&ctx.bodies, &ctx.planes);
-                let context = (&**bodies, &**planes, &*ctx.points, &*ctx.segments, &*ctx.curves);
+                let context = (
+                    &**bodies,
+                    &**planes,
+                    &*ctx.points,
+                    &*ctx.segments,
+                    &*ctx.curves,
+                );
                 Sketch3D::dispatch_wire_command_with_host(
                     sketches, params, ids, context, method, request,
                 )

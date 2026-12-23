@@ -187,9 +187,9 @@ fn eliminate(
     for step in 0..=half {
         target[half - below + step] -= factor * pivot[half + step];
     }
-    for axis in 0..2 {
-        values[col + below][axis] -= factor * values[col][axis];
-    }
+    let [x, y] = values[col];
+    values[col + below][0] -= factor * x;
+    values[col + below][1] -= factor * y;
 }
 
 fn centripetal_params_2d(pts: &[[f64; 2]]) -> Vec<f64> {

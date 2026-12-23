@@ -183,13 +183,18 @@ impl FaceCurveSolver<'_> {
         }
         match self.evaluated.item_outline(self.part, name)?.as_slice() {
             [[start, end]] if start != end => Ok(std::array::from_fn(|i| end[i] - start[i])),
-            _ => Err(refused("workRefs", format!("a line or a plane, got {name:?}"))),
+            _ => Err(refused(
+                "workRefs",
+                format!("a line or a plane, got {name:?}"),
+            )),
         }
     }
 }
 
 fn is_named(aliases: &[String], name: &str) -> bool {
-    aliases.iter().any(|it| it.eq_ignore_ascii_case(name.trim()))
+    aliases
+        .iter()
+        .any(|it| it.eq_ignore_ascii_case(name.trim()))
 }
 
 fn refused(subject: &str, expected: String) -> DomainError {

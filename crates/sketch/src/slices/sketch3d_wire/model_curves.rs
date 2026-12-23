@@ -132,7 +132,9 @@ pub(super) fn include_edge_curve(
     reference: &str,
 ) -> Result<u64, Error> {
     let (Some(first), Some(last)) = (curve.path.first(), curve.path.last()) else {
-        return Err(Error(format!("sketch3d.include: edge {reference:?} has no points")));
+        return Err(Error(format!(
+            "sketch3d.include: edge {reference:?} has no points"
+        )));
     };
     match curve.round {
         Some(round) if distance(*first, *last) <= GEOMETRIC_COINCIDENCE_TOL => {

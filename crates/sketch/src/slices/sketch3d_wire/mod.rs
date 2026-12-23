@@ -188,9 +188,8 @@ impl SpatialSketch {
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let host = SpatialHostContext::from_slices(
-            context.0, context.1, context.2, context.3, context.4,
-        );
+        let host =
+            SpatialHostContext::from_slices(context.0, context.1, context.2, context.3, context.4);
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 }

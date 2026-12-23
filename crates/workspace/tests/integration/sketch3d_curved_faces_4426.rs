@@ -95,7 +95,9 @@ fn a_plane_across_the_axis_cuts_a_cylinder_in_one_closed_curve() {
         assert_on_cylinder(path);
         assert_near(path[0], path[path.len() - 1]);
         assert!(path.iter().all(|at| (at[2] - 1.0).abs() < 1e-6));
-        let chords = path.array_windows().map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]));
+        let chords = path
+            .array_windows()
+            .map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]));
         let length: f64 = chords.sum();
         assert!((length - std::f64::consts::TAU).abs() < 1e-2, "{length} cm");
     });
@@ -144,7 +146,9 @@ fn a_wrapped_line_keeps_its_length() {
         surface_curve(host, request).expect("wrap");
         let path = &curves(host, "projectToSurface")[0];
         assert_on_cylinder(path);
-        let chords = path.array_windows().map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]));
+        let chords = path
+            .array_windows()
+            .map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]));
         let length: f64 = chords.sum();
         assert!((length - 1.0).abs() < 1e-4, "{length} cm");
     });
