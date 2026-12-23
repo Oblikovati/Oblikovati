@@ -59,6 +59,7 @@ mod sketch_overlay_host;
 mod sketch_relation_geometry;
 mod sketch_relations_host;
 mod sketch_selection;
+mod sketch_session_history;
 mod sketch_snap;
 mod sketch_tools_in_command_window;
 mod sketch_typed_sizes;
