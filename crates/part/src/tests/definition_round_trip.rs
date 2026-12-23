@@ -3,7 +3,7 @@
 use crate::kernel::{
     body_queries::shape_to_brep_model,
     export::{ExportFormat, StepSchema, encode_shapes},
-    import::read_step_shape,
+    step_bodies::read_step_shape,
     transient_brep::{build_model_definition_shape, certify_shape},
 };
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut};

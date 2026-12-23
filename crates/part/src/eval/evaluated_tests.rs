@@ -230,7 +230,7 @@ endsolid TetraSolid
     assert!((info.bounding_box[0] - 1.0).abs() < 1.0e-6);
     let missing = dir.join("does_not_exist.stl");
     assert!(crate::kernel::import::inspect_stl(&missing).is_err());
-    assert!(crate::kernel::import::inspect_step(&missing).is_err());
+    assert!(crate::kernel::step_bodies::inspect_step(&missing).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
