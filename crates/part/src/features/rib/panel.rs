@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! The fields of the Rib panel, and its `features.add` request.
+// SPDX-License-Identifier: GPL-2.0-only
+//! The fields of the Rib panel, and its `features.add` request.
 use super::wire_add::open_lines;
 use crate::{
     features::{

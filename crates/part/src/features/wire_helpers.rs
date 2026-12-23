@@ -91,6 +91,7 @@ pub(crate) fn scalar_int(index: i64, label: &str, value: f64) -> FeatureScalar {
 pub(crate) fn json_name(v: &Value, fallback: &str) -> String {
     v.get("name")
         .and_then(Value::as_str)
+        .filter(|name| !name.trim().is_empty())
         .unwrap_or(fallback)
         .into()
 }

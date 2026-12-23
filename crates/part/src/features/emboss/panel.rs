@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! The fields of the Emboss panel, and its `features.add` request.
+// SPDX-License-Identifier: GPL-2.0-only
+//! The fields of the Emboss panel, and its `features.add` request.
 use crate::features::{
     field::{choice, one_pick, quantity, size, toggle},
     panel_input::{PanelInput, PanelRequest},

@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Read the `features.add` arguments of an Emboss.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of an Emboss.
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -30,10 +31,6 @@ const NOT_AVAILABLE: &[(&str, &str)] = &[
         "the outline of a sketch text is not a profile yet",
     ),
     ("wrapToFace", "the kernel cannot bend a profile onto a face"),
-    (
-        "thickness",
-        "an emboss has a closed profile without a thin wall",
-    ),
 ];
 
 /// Make an Emboss on the only solid body of the part.

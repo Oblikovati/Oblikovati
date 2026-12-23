@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Vertical `FeatureSlice` for `Create.Unwrap`: the flat pattern of one face.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Create.Unwrap`: the flat pattern of one face.
 mod wire_add;
 
 use crate::{

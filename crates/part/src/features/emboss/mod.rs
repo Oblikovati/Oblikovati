@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Vertical `FeatureSlice` for `Create.Emboss`: raise or engrave a sketch profile.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Create.Emboss`: raise or engrave a sketch profile.
 mod panel;
 mod wire_add;
 

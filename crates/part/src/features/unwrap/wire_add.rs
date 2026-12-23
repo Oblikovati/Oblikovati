@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Read the `features.add` arguments of an Unwrap.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of an Unwrap.
 use crate::{
     feature::unwrap::{UnwrapAlignment, UnwrapDefinition, UnwrapRecipe},
     features::{

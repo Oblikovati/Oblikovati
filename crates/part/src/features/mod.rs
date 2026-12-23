@@ -3,6 +3,7 @@
 
 mod add_registry;
 mod arg_edit;
+mod arg_schema;
 mod chamfer;
 mod circular_pattern;
 mod coil;
@@ -84,6 +85,8 @@ mod work_point;
 
 #[cfg(test)]
 mod add_registry_tests;
+#[cfg(test)]
+mod arg_schema_tests;
 #[cfg(test)]
 mod args_fixture;
 #[cfg(test)]

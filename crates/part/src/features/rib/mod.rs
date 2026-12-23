@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Vertical `FeatureSlice` for `Create.Rib`: a wall from an open sketch line to the body.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Create.Rib`: a wall from an open sketch line to the body.
 mod panel;
 mod wire_add;
 

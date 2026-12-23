@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Read the `features.add` arguments of a Rib.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of a Rib.
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,

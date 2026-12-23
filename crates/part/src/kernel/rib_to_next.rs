@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! End a rib at the body: keep only the part of its tool that fills the space before the body.
+// SPDX-License-Identifier: GPL-2.0-only
+//! End a rib at the body: keep only the part of its tool that fills the space before the body.
 //!
 //! The tool goes through the full body. The body cuts it into pieces, and the piece at the profile
 //! is the rib. A piece that arrives at the end of the tool has no body behind it (#4308).

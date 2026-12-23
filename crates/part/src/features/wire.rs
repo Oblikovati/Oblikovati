@@ -149,8 +149,8 @@ fn handle_add(
     let given = args.args.0.as_ref().unwrap_or(&Value::Null);
     let (name, def) = add_feature_definition(doc, eval, &args.kind, given)?;
     let name = match given.get("name").and_then(Value::as_str) {
-        Some(_) => name,
-        None => next_feature_name(doc, &name),
+        Some(given) if !given.trim().is_empty() => given.to_owned(),
+        _ => next_feature_name(doc, &name),
     };
     let is_wrapped = is_wrapped_cylinder_prism(doc, &def);
     let kind = def.kind().to_owned();

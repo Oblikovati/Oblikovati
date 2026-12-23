@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Vertical `FeatureSlice` for `Create.Coil`: a profile that moves along a helix or a flat spiral.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vertical `FeatureSlice` for `Create.Coil`: a profile that moves along a helix or a flat spiral.
 mod panel;
 mod wire_add;
 

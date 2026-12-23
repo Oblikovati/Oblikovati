@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! The fields of the Coil panel, and its `features.add` request.
+// SPDX-License-Identifier: GPL-2.0-only
+//! The fields of the Coil panel, and its `features.add` request.
 use crate::{
     feature::sketch_coil::CoilEndTreatment,
     features::{

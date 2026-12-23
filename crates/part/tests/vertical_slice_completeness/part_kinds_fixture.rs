@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0-only//! Coil, Emboss, Rib, and Unwrap on the base box of 4 x 4 x 4 cm (#4308).
+// SPDX-License-Identifier: GPL-2.0-only
+//! Coil, Emboss, Rib, and Unwrap on the base box of 4 x 4 x 4 cm (#4308).
 use crate::{
     slice_fixture::PartFixture,
     slice_sketches::{line_sketch_2d, rect_sketch_2d, revolve_sketch_2d, xy_plane, xz_plane},
