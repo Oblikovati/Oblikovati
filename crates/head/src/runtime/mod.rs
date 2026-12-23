@@ -68,6 +68,7 @@ mod sketch_overlay;
 mod sketch_preview;
 mod sketch_tool_input;
 mod surface_shading;
+mod template_catalog;
 #[cfg(test)]
 mod tests;
 mod theme_files;
@@ -353,6 +354,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
+        self.refresh_template_catalog();
         self.refresh_shown_sheets();
         self.refresh_theme();
         self.refresh_parameter_editor();

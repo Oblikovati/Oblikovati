@@ -32,6 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_preferences(&mut commands);
         self.apply_pick_filter(&mut commands);
         self.apply_recent_files(&mut commands);
+        self.apply_template_catalog(&mut commands);
         commands
             .inspected_file
             .clone_from(&self.frame.inspected_file);

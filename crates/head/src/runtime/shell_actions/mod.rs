@@ -5,7 +5,7 @@
 
 mod browser;
 pub(in crate::runtime) mod command_names;
-mod documents;
+pub(super) mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;

@@ -23,6 +23,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::NewPart => self.create_from_template(&metric_part()),
             GuiShellAction::CreateDocument(template) => self.create_from_template(template),
+            GuiShellAction::CreateProjectTemplate(template) => {
+                self.create_from_project_template(template)
+            }
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
@@ -82,7 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn create_from_template(&mut self, template: &GuiDocumentTemplate) -> Result<(), String> {
-        let (type_, prefix) = document_kind(template.kind);
+        let (type_, prefix) = new_document_names(template.kind);
         let sheet_metal = template.kind == GuiTemplateKind::SheetMetal;
         let args = CreateDocumentArgs {
             type_: type_.into(),
@@ -109,7 +112,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// `Part1`, or the next number that no open document uses.
-    fn unused_name(&self, prefix: &str) -> String {
+    pub(in crate::runtime) fn unused_name(&self, prefix: &str) -> String {
         let open = self.workspace.documents();
         (1_u32..)
             .map(|number| format!("{prefix}{number}"))
@@ -125,7 +128,10 @@ fn metric_part() -> GuiDocumentTemplate {
     }
 }
 
-fn document_kind(kind: GuiTemplateKind) -> (&'static str, &'static str) {
+/// The API type and the first part of the name of a new document: `("part", "Part")`.
+pub(in crate::runtime) fn new_document_names(
+    kind: GuiTemplateKind,
+) -> (&'static str, &'static str) {
     match kind {
         GuiTemplateKind::Part | GuiTemplateKind::SheetMetal => ("part", "Part"),
         GuiTemplateKind::Assembly => ("assembly", "Assembly"),

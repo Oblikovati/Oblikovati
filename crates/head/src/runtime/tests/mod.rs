@@ -50,6 +50,7 @@ mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
 mod spatial_sketch_tests;
 mod surface_shading_tests;
+mod template_catalog_tests;
 mod theme_files_tests;
 mod updater_wire_tests;
 mod viewport_menu_tests;
@@ -93,8 +94,8 @@ pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     })
 }
 
-pub(super) fn call_wire(
-    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+pub(super) fn call_wire<F: oblikovati_workspace::DocumentFiles>(
+    rt: &mut DesktopRuntime<F>,
     method: &str,
     args: Value,
 ) -> Value {
@@ -242,7 +243,10 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     let project_path = Path::new("/mem/demo.opj");
     rt.workspace_mut()
         .files_mut()
-        .insert(project_path, b"name: \"DemoProject\"\n".to_vec())
+        .insert(
+            project_path,
+            b"schemaVersion: 1\nname: DemoProject\n".to_vec(),
+        )
         .unwrap();
     rt.open_initial_paths(&[project_path.to_path_buf()])
         .unwrap();
