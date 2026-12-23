@@ -7,6 +7,7 @@ pub(crate) mod sections;
 use crate::{
     document::{PartDocument, PartExtras, RestoredPartFields},
     feature::{FeatureSequence, part::PartFeatureDefinition},
+    point_cloud::{restore_point_clouds, write_point_clouds},
 };
 use oblikovati_assets::AssetCodec;
 use oblikovati_foundation::{Document, DocumentBase, DocumentId, DocumentKind, RecipeIdAllocator};
@@ -55,14 +56,16 @@ impl DocumentPackageCodec for PartDocument {
             .parameters()
             .with_exposed_properties(&self.base().metadata().properties)
             .map_err(|cause| PackageCodecError::new(cause.to_string()))?;
-        metadata::capture_from_base(
+        let mut pkg = metadata::capture_from_base(
             &pkg,
             (self.base(), &shown),
             self.named_views(),
             self.preview_picture(),
             self.preview_picture_raw(),
             self.attributes_raw(),
-        )
+        )?;
+        write_point_clouds(&mut pkg, self.point_clouds())?;
+        Ok(pkg)
     }
 
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
@@ -168,12 +171,15 @@ fn decode_part_fields(
     part_pkg: &PartPackage,
     mut core: DecodedCore,
     meta: metadata::RestoredBaseMetadata,
-    preserved_package: RawDocumentPackage,
+    mut preserved_package: RawDocumentPackage,
 ) -> Result<PartDocument, PackageCodecError> {
+    let resources = &mut core.base.metadata_mut().resources;
+    let point_clouds = restore_point_clouds(&mut preserved_package, resources)?;
     let design_views = part_pkg
         .restore_part_design_views(core.base.reservations_mut())?
         .unwrap_or_default();
-    let fields = build_restored_fields(part_pkg, core, design_views, meta, preserved_package)?;
+    let mut fields = build_restored_fields(part_pkg, core, design_views, meta, preserved_package)?;
+    fields.extras.point_clouds = point_clouds;
     Ok(PartDocument::restore(fields))
 }
 

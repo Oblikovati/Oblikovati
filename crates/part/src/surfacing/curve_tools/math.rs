@@ -85,8 +85,57 @@ pub(crate) fn build_rational_arc(
     NurbsCurve3D::from_explicit(2, poles, Some(weights), knots)
 }
 
+// tol:relative — largest ratio of the second to the first principal variance of points on one line.
+const COLLINEAR_SPREAD_RATIO: f64 = 1.0e-12;
+
+/// The centroid and the unit normal of the plane through a set of points. Points on one line have
+/// no single plane, thus they are refused. The largest-axis-first sign makes the normal stable.
+pub(crate) fn plane_through(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
+    let (centroid, evals, evecs) = principal_axes(points)?;
+    let mut spread = evals;
+    spread.sort_by(f64::total_cmp);
+    if spread[1] <= spread[2] * COLLINEAR_SPREAD_RATIO {
+        return Err(format!(
+            "{} points: expected at least 3 points that are not on one line",
+            points.len()
+        ));
+    }
+    let normal = least_axis(evals, evecs);
+    let [x, y, z] = normal;
+    let backward = [z, y, x]
+        .iter()
+        .find(|cell| **cell != 0.0)
+        .is_some_and(|cell| *cell < 0.0);
+    Ok((
+        centroid,
+        if backward {
+            vec3::scale(normal, -1.0)
+        } else {
+            normal
+        },
+    ))
+}
+
 /// Compute centroid and best-fit PCA plane normal via 3x3 symmetric Jacobi eigendecomposition.
 pub(crate) fn best_fit_plane(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
+    let (centroid, evals, evecs) = principal_axes(points)?;
+    Ok((centroid, least_axis(evals, evecs)))
+}
+
+/// The direction in which the points have the smallest variance.
+fn least_axis(evals: [f64; 3], evecs: [[f64; 3]; 3]) -> [f64; 3] {
+    let least = (1..3).fold(
+        0,
+        |least, i| if evals[i] < evals[least] { i } else { least },
+    );
+    let normal = evecs.map(|row| row[least]);
+    vec3::normalize(normal, GEOM_EPS).unwrap_or([0.0, 0.0, 1.0])
+}
+
+type PrincipalAxes = ([f64; 3], [f64; 3], [[f64; 3]; 3]);
+
+/// The centroid, the variances, and their directions as columns.
+fn principal_axes(points: &[[f64; 3]]) -> Result<PrincipalAxes, String> {
     if points.is_empty() {
         return Err("cannot compute best-fit plane of empty point set".into());
     }
@@ -107,15 +156,7 @@ pub(crate) fn best_fit_plane(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3])
     }
 
     let (evals, evecs) = jacobi_eigen_3x3(cov);
-    let mut min_idx = 0usize;
-    for i in 1..3 {
-        if evals[i] < evals[min_idx] {
-            min_idx = i;
-        }
-    }
-    let normal = [evecs[0][min_idx], evecs[1][min_idx], evecs[2][min_idx]];
-    let n_hat = vec3::normalize(normal, GEOM_EPS).unwrap_or([0.0, 0.0, 1.0]);
-    Ok((centroid, n_hat))
+    Ok((centroid, evals, evecs))
 }
 
 /// Symmetric 3x3 Jacobi eigendecomposition returning `(eigenvalues, eigenvectors_as_columns)`.
