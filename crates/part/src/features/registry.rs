@@ -12,8 +12,10 @@ use crate::{
         delete_body, delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, imate,
         loft, mark, mirror, move_body, rectangular_pattern, repair_body, replace_face, revolve,
         rib, sculpt, shell, simplify, sketch_driven_pattern, slot, source_files,
-        spec::PartSliceSpec, split, surfacing_slices, sweep, thicken_offset, thread, ucs, unwrap,
-        work_axis, work_plane, work_point,
+        spec::PartSliceSpec,
+        split,
+        surfacing_slices::{self, freeform_round},
+        sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
 };
 
@@ -296,6 +298,15 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::DerivedPart,
         &source_files::derive_panel::SPEC,
     ),
+    (
+        PartFeatureKind::FreeformCylinder,
+        &freeform_round::CYLINDER_SPEC,
+    ),
+    (
+        PartFeatureKind::FreeformSphere,
+        &freeform_round::SPHERE_SPEC,
+    ),
+    (PartFeatureKind::FreeformTorus, &freeform_round::TORUS_SPEC),
 ];
 
 const _: () = {

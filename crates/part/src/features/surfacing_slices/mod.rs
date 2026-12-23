@@ -17,6 +17,7 @@ mod edits_modify_tests;
 mod edits_stitch;
 mod freeform_mesh;
 mod freeform_panels;
+pub(crate) mod freeform_round;
 mod modify;
 mod panel_parts;
 mod primary;
@@ -143,10 +144,10 @@ fn freeform_kind_from_def(
     match ff.primitives().first()? {
         FreeformPrimitive::Box(_) => Some(PartFeatureKind::FreeformBox),
         FreeformPrimitive::Plane(_) => Some(PartFeatureKind::FreeformPlane),
-        FreeformPrimitive::Quadball(_)
-        | FreeformPrimitive::Sphere(_)
-        | FreeformPrimitive::Cylinder(_)
-        | FreeformPrimitive::Torus(_) => Some(PartFeatureKind::FreeformQuadBall),
+        FreeformPrimitive::Quadball(_) => Some(PartFeatureKind::FreeformQuadBall),
+        FreeformPrimitive::Sphere(_) => Some(PartFeatureKind::FreeformSphere),
+        FreeformPrimitive::Cylinder(_) => Some(PartFeatureKind::FreeformCylinder),
+        FreeformPrimitive::Torus(_) => Some(PartFeatureKind::FreeformTorus),
     }
 }
 

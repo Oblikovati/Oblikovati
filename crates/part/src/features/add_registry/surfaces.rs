@@ -2,10 +2,10 @@
 //! The surface and freeform features that `features.add` can make.
 use super::{AddKind, kind};
 use crate::features::{
-    arg_schema::surfaces as args, wire_ext, wire_surfacing, wire_surfacing_align,
-    wire_surfacing_curves, wire_surfacing_deform, wire_surfacing_fill, wire_surfacing_fillets,
-    wire_surfacing_mesh, wire_surfacing_network, wire_surfacing_primary, wire_surfacing_ruled,
-    wire_surfacing_subd, wire_surfacing_trim,
+    arg_schema::surfaces as args, surfacing_slices::freeform_round, wire_ext, wire_surfacing,
+    wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform, wire_surfacing_fill,
+    wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network, wire_surfacing_primary,
+    wire_surfacing_ruled, wire_surfacing_subd, wire_surfacing_trim,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -153,5 +153,23 @@ pub(super) const KINDS: &[AddKind] = &[
         "Add a triangle mesh as a feature.",
         &args::MESH,
         wire_surfacing_mesh::wire_add_mesh,
+    ),
+    kind(
+        freeform_round::KIND_CYLINDER,
+        "Make a freeform cylinder from a subdivision cage.",
+        &freeform_round::CYLINDER_ARGS,
+        freeform_round::add_cylinder,
+    ),
+    kind(
+        freeform_round::KIND_SPHERE,
+        "Make a freeform sphere from a subdivision cage.",
+        &freeform_round::SPHERE_ARGS,
+        freeform_round::add_sphere,
+    ),
+    kind(
+        freeform_round::KIND_TORUS,
+        "Make a freeform torus from a subdivision cage.",
+        &freeform_round::TORUS_ARGS,
+        freeform_round::add_torus,
     ),
 ];

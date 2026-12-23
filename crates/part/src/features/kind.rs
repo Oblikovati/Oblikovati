@@ -84,6 +84,9 @@ pub enum PartFeatureKind {
     RepairBodies,
     CopyObject,
     DerivedPart,
+    FreeformCylinder,
+    FreeformSphere,
+    FreeformTorus,
 }
 
 impl PartFeatureKind {
@@ -165,6 +168,9 @@ impl PartFeatureKind {
         Self::RepairBodies,
         Self::CopyObject,
         Self::DerivedPart,
+        Self::FreeformCylinder,
+        Self::FreeformSphere,
+        Self::FreeformTorus,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

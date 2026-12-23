@@ -27,6 +27,14 @@ impl PartFixture {
                 self.doc.register_derived_source(SOURCE, &source.doc);
                 ("derive", json!({ "sourcePath": SOURCE }))
             }
+            PartFeatureKind::FreeformCylinder => (
+                "freeformCylinder",
+                json!({ "radius": "2 cm", "height": "4 cm" }),
+            ),
+            PartFeatureKind::FreeformSphere => ("freeformSphere", json!({ "radius": "2 cm" })),
+            PartFeatureKind::FreeformTorus => {
+                ("freeformTorus", json!({ "radius": "4 cm", "ring": "1 cm" }))
+            }
             surfacing => return self.surfacing_wire_create(surfacing),
         };
         self.add_feature(name, args)
@@ -40,6 +48,9 @@ impl PartFixture {
             PartFeatureKind::RepairBodies => json!({ "operation": "stitch" }),
             PartFeatureKind::CopyObject => json!({ "output": "composite" }),
             PartFeatureKind::DerivedPart => json!({ "scale": 2.0 }),
+            PartFeatureKind::FreeformCylinder
+            | PartFeatureKind::FreeformSphere
+            | PartFeatureKind::FreeformTorus => json!({ "radius": "3 cm" }),
             _ => return false,
         };
         req.args = JsonValue(Some(args));

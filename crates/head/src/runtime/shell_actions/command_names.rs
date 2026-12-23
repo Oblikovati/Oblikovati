@@ -65,6 +65,9 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Surface.FitNurbsFromMesh", "Surface.FitSurface"),
     ("Manage.IMate", "Part.CreateIMate"),
     ("Modify.CopyObject", "Part.CopyObject"),
+    ("Part.FreeformCylinder", "Freeform.Cylinder"),
+    ("Part.FreeformSphere", "Freeform.Sphere"),
+    ("Part.FreeformTorus", "Freeform.Torus"),
 ];
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
@@ -159,7 +162,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Freeform.Convert",
     "Freeform.ConvertToNurbs",
     "Freeform.Crease",
-    "Freeform.Cylinder",
     "Freeform.EditForm",
     "Freeform.Face",
     "Freeform.Finish",
@@ -169,12 +171,10 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Freeform.MatchEdge",
     "Freeform.MergeEdges",
     "Freeform.Mirror",
-    "Freeform.Sphere",
     "Freeform.Subdivide",
     "Freeform.Symmetry",
     "Freeform.Thicken",
     "Freeform.ToggleSmooth",
-    "Freeform.Torus",
     "Freeform.WeldVertices",
     "Inspect.CurvatureComb",
     "Inspect.Measure",

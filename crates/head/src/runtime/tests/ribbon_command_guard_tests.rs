@@ -97,7 +97,7 @@ fn unknown(names: &BTreeSet<String>) -> Vec<&str> {
 }
 
 /// The scenarios of these part commands wait for the command (#4395).
-const SCENARIOS_WITHOUT_COMMAND: [&str; 34] = [
+const SCENARIOS_WITHOUT_COMMAND: [&str; 31] = [
     "Inspect.Measure",
     "Part.CreateIPart",
     "Part.Decal",
@@ -105,10 +105,7 @@ const SCENARIOS_WITHOUT_COMMAND: [&str; 34] = [
     "Part.ExtractIFeature",
     "Part.FitMeshFace",
     "Part.FreeformConvert",
-    "Part.FreeformCylinder",
     "Part.FreeformFace",
-    "Part.FreeformSphere",
-    "Part.FreeformTorus",
     "Part.Import",
     "Part.InsertIFeature",
     "Part.ShapeGenerator",
