@@ -28,6 +28,7 @@ pub mod revolve;
 pub mod rib;
 mod rib_to_next;
 pub mod sketch_prism;
+pub mod step_bodies;
 mod stl_shape;
 pub mod stored_prism;
 pub mod sweep;

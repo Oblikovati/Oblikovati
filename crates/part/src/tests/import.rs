@@ -5,8 +5,8 @@ use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::document_snapshot;
 
 use crate::tests::harness::oblikovati_martensite::{
-    CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
-    import::{inspect_step, inspect_stl},
+    CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy, import::inspect_stl,
+    step_bodies::inspect_step,
 };
 use crate::tests::harness::oblikovati_model::{
     feature::{
@@ -50,7 +50,7 @@ fn stl_and_step_fixtures_inspect_evaluate_and_roundtrip_v50() {
 
     let step_path = fixture("fixtures/cad/import/single-solid.stp");
     let step = inspect_step(&step_path).expect("inspect single-solid.stp");
-    assert_eq!(step.solid_count, 1);
+    assert_eq!(step.shell_names.len(), 0);
     assert_eq!(step.solid_names, vec!["Solid1"]);
 
     let mut history = DocumentEditHistory::new(

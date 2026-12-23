@@ -44,6 +44,13 @@ STL meshes and STEP BRep solids into a Part document through Martensite's real
   - `crates/head/src/owner_import.rs` owns file inspection, live STEP preview,
     edit seeds, link suppression/restoration, and checkpointed commit.
 
+- **Current M50 path (`crates/part`):**
+  - `kernel/step_bodies.rs` reads STEP: solids and free surface shells are both
+    imported (#4377), their names come from the entities of the STEP model, and
+    a file with neither is refused by name.
+  - `kernel/stl_shape.rs` reads STL: the exact file length selects the binary
+    reader (#4420).
+
 ## Verification
 
 - Native Wayland BDD (`import-01`..`import-12`): 12/12 passed (66/66 steps) —

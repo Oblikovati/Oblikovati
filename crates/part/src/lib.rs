@@ -56,8 +56,8 @@ mod identity {
         SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,
     };
     pub(crate) use oblikovati_foundation::{
-        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, RecipeIdAllocator,
-        ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
+        CheckedParent, DerivedReferenceName, DocumentGuid, ExactReferenceBindings,
+        RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
     };
 }
 mod sketch {

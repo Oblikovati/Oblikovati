@@ -202,6 +202,15 @@ fn encode_split_names(
     let encode = |signature: &BTreeSet<Vec<u8>>| {
         let mut parents = signature.clone();
         parents.insert(parent.to_vec());
+        // A larger set would become one digest. The witness below names the siblings of a saved
+        // document, so a set above the limit has to come to it (#4417).
+        if parents.len() > DerivedReferenceName::MAX_PARENTS {
+            return Err(format!(
+                "split parents {}: expected at most {}",
+                parents.len(),
+                DerivedReferenceName::MAX_PARENTS
+            ));
+        }
         let parents: Vec<_> = parents.into_iter().collect();
         DerivedReferenceName::new(document, feature.0, kind, "split", &parents)?.encode()
     };
