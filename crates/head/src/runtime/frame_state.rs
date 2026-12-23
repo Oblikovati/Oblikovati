@@ -3,7 +3,8 @@
 
 use super::{
     document_projection, edited_sketch, model_selection, navigation, section_view_modals,
-    sketch_marks, sketch_overlay, sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
+    sketch_marks, sketch_menu, sketch_overlay, sketch_preview, sketch_tool_input, viewport_pick,
+    work_overlay,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::BrowserFeatureRow;
@@ -52,6 +53,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) navigation: navigation::ViewNavigation,
     pub(super) sketches: sketch_overlay::SketchOverlayState,
     pub(super) marks: sketch_marks::SketchMarkState,
+    pub(super) sketch_menu: sketch_menu::SketchMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,

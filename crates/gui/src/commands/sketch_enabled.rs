@@ -2,14 +2,6 @@
 //! Admission for sketch authoring actions (#4050).
 use super::*;
 
-pub(super) fn explode_context(
-    _state: &GuiCommandState,
-    _token: u64,
-    _instance: oblikovati_foundation::SketchLocalEntityId,
-) -> bool {
-    false
-}
-
 pub(super) fn selected_face(state: &GuiCommandState, document: u64, key: &str) -> bool {
     state.document == Some(document)
         && state.authoring == GuiAuthoringContext::Part
@@ -50,30 +42,6 @@ pub(super) fn select_browser_block(
                 .iter()
                 .any(|row| row.sketch == sketch && row.id == instance)
         })
-}
-
-pub(super) fn glyph_context(
-    _state: &GuiCommandState,
-    _token: u64,
-    _expected: Option<oblikovati_foundation::SketchConstraintId>,
-) -> bool {
-    false
-}
-
-pub(super) fn context_candidate(
-    _state: &GuiCommandState,
-    _token: u64,
-    _entity: oblikovati_foundation::SketchLocalEntityId,
-) -> bool {
-    false
-}
-
-pub(super) fn context_dimension(
-    _state: &GuiCommandState,
-    _token: u64,
-    _dimension: oblikovati_foundation::SketchConstraintId,
-) -> bool {
-    false
 }
 
 pub(super) fn dimension_action(
@@ -140,23 +108,6 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SectionView(_) => state.document.is_some(),
         GuiShellAction::SketchMove(action) => {
             crate::declarative::operation_dialogs::sketch_move::sketch_move_enabled(state, *action)
-        }
-        GuiShellAction::SelectContextConstraintGlyph { token, glyph }
-        | GuiShellAction::HideContextConstraintGlyph { token, glyph }
-        | GuiShellAction::DeleteContextConstraintGlyph { token, glyph } => {
-            glyph_context(state, *token, Some(*glyph))
-        }
-        GuiShellAction::SetContextConstraintGlyphs { token, .. } => {
-            glyph_context(state, *token, None)
-        }
-        GuiShellAction::ExplodeSketchContext { token, instance } => {
-            explode_context(state, *token, *instance)
-        }
-        GuiShellAction::SelectSketchContextCandidate { token, entity } => {
-            context_candidate(state, *token, *entity)
-        }
-        GuiShellAction::SelectSketchContextDimension { token, dimension } => {
-            context_dimension(state, *token, *dimension)
         }
         GuiShellAction::DismissSketchPlacementFailure | GuiShellAction::SelectSketchHudField(_) => {
             false

@@ -72,15 +72,15 @@ pub fn left_button_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
     }
 }
 
-/// The position of a primary (left) button that the user lets go.
-pub(crate) fn left_button_release_position(event: &ViewportEvent) -> Option<[i32; 2]> {
+/// The button that the user lets go, and its position.
+pub(crate) fn released_button(event: &ViewportEvent) -> Option<(ViewportButton, [i32; 2])> {
     match event {
         ViewportEvent::Input(ViewportInput::Button {
-            button: ViewportButton::Left,
+            button,
             pressed: false,
             position,
             ..
-        }) => Some(*position),
+        }) => Some((*button, *position)),
         _ => None,
     }
 }

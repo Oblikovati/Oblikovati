@@ -6,7 +6,7 @@ use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportEvent, ViewportInput};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -51,8 +51,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_cursor(*position);
             self.drag_sketch_label(*position);
         }
-        if let Some(position) = input_routing::left_button_release_position(event) {
-            self.release_sketch_label(position);
+        match input_routing::released_button(event) {
+            Some((ViewportButton::Left, position)) => self.release_sketch_label(position),
+            Some((ViewportButton::Right, position)) => self.open_sketch_menu(position),
+            _ => {}
         }
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
@@ -260,7 +262,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.cancel_viewport_pick()
+        if self.close_sketch_menu()
+            || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
             || self.clear_sketch_selection()

@@ -10,8 +10,8 @@ use oblikovati_api::{
     wire::{
         CameraView, ContextMenuItemSpec, DisplayModeOptionsView, DisplayOptionsView,
         DisplaySettingsView, EnvironmentInfo, EnvironmentSpec, GeneralOptionsView,
-        HeadsUpDisplayOptionsView, ObjectVisibilityView, PartOptionsView, SaveOptionsView,
-        ViewFrameInfo, ViewInfo, WorkspaceLayoutSpec,
+        ObjectVisibilityView, PartOptionsView, SaveOptionsView, ViewFrameInfo, ViewInfo,
+        WorkspaceLayoutSpec,
     },
 };
 use oblikovati_command_core::SketchApplicationOptions;
@@ -63,7 +63,6 @@ pub(crate) struct ShellDocumentStores {
 
 /// Complete application-shell wire state held on `WorkspaceState`.
 pub(crate) struct ShellHostState {
-    pub(crate) hud_options: HeadsUpDisplayOptionsView,
     pub(crate) display_mode_options: DisplayModeOptionsView,
     pub(crate) general_options: GeneralOptionsView,
     pub(crate) display_options: DisplayOptionsView,
@@ -87,7 +86,6 @@ impl Default for ShellHostState {
 impl ShellHostState {
     fn with_defaults() -> Self {
         Self {
-            hud_options: default_hud_options(),
             display_mode_options: DisplayModeOptionsView::default(),
             general_options: default_general_options(),
             display_options: default_display_options(),
@@ -185,17 +183,6 @@ fn normalize_locale_tag(raw: &str) -> Option<String> {
 fn default_general_options() -> GeneralOptionsView {
     GeneralOptionsView {
         startup_action: STARTUP_NEW_PART,
-    }
-}
-
-fn default_hud_options() -> HeadsUpDisplayOptionsView {
-    HeadsUpDisplayOptionsView {
-        enabled: true,
-        pointer_input_enabled: true,
-        pointer_input_in_cartesian_coordinates: true,
-        dimension_input_enabled: true,
-        dimension_input_in_cartesian_coordinates: true,
-        create_dimensions_on_value_input: true,
     }
 }
 

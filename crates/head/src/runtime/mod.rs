@@ -53,6 +53,7 @@ mod sketch3d_picks;
 mod sketch_annotations;
 mod sketch_grid;
 mod sketch_marks;
+mod sketch_menu;
 mod sketch_move_modals;
 mod sketch_overlay;
 mod sketch_preview;

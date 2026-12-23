@@ -169,8 +169,8 @@ impl PartDocument {
         })
     }
 
-    /// Add a dimension that an interactive tool makes. When it over-constrains the sketch, the
-    /// document setting for this condition says what it becomes.
+    /// Add a dimension that an interactive tool makes. When it over-constrains the sketch,
+    /// `over_constrained` says what it becomes; the document setting is the usual value.
     ///
     /// # Example
     /// ```no_run
@@ -178,18 +178,30 @@ impl PartDocument {
     /// use oblikovati_part::PartDocument;
     /// use oblikovati_sketch::DocumentSketchId;
     /// fn twice(part: &mut PartDocument, sketch: DocumentSketchId, length: AddDimensionArgs) {
-    ///     part.add_tool_sketch_dimension(sketch, &length).unwrap();
+    ///     let usual = part.sketch_settings().over_constrained_behavior;
+    ///     part.add_tool_sketch_dimension(sketch, &length, usual).unwrap();
     ///     // The default setting makes the second one a driven dimension.
-    ///     part.add_tool_sketch_dimension(sketch, &length).unwrap();
+    ///     part.add_tool_sketch_dimension(sketch, &length, usual).unwrap();
     /// }
     /// ```
     pub fn add_tool_sketch_dimension(
         &mut self,
         sketch: DocumentSketchId,
         request: &AddDimensionArgs,
+        over_constrained: OverConstrainedDimensionBehavior,
     ) -> Result<AddDimensionResult, DomainError> {
-        let behavior = self.sketch_settings().over_constrained_behavior;
-        self.add_dimension(sketch, request, behavior)
+        self.add_dimension(sketch, request, over_constrained)
+    }
+
+    /// True for the refusal of a dimension that over-constrains the sketch. The user can make this
+    /// dimension driven.
+    ///
+    /// # Example
+    /// ```
+    /// assert!(!oblikovati_part::PartDocument::refuses_over_constraint("no open sketch"));
+    /// ```
+    pub fn refuses_over_constraint(refusal: &str) -> bool {
+        refusal.contains("sketch dimension") && refusal.contains(OVER_CONSTRAINS)
     }
 
     fn add_dimension_parameter(

@@ -43,7 +43,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
     }
 
-    fn has_sketch_selection(&self) -> bool {
+    pub(in crate::runtime) fn has_sketch_selection(&self) -> bool {
         !self.workspace.selected_sketch_entities().is_empty()
             || !self.workspace.selected_sketch_constraints().is_empty()
     }

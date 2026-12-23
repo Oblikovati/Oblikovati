@@ -52,7 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn run_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+    pub(super) fn run_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
         let handled = self.try_document_shell_action(action)
             || self.try_view_shell_action(action)
             || self.try_canvas_shell_action(action);
@@ -73,6 +73,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return done;
         }
         if let Some(done) = self.sketch_selection_action(action) {
+            return done;
+        }
+        if let Some(done) = self.relation_mark_action(action) {
             return done;
         }
         if let Some(done) = self.theme_action(action) {

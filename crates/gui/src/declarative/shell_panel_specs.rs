@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Populated [`PropertyPanelSpec`] definitions for all 11 declarative application shell panels.
+//! Populated [`PropertyPanelSpec`] definitions for all declarative application shell panels.
 
 use super::ShellPanelKind;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
@@ -17,6 +17,11 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
         ShellPanelKind::Projects => projects_sections(),
         ShellPanelKind::DocumentSettings => document_settings_sections(),
         ShellPanelKind::ApplicationOptions => application_options_sections(),
+        // The host puts the current values in the panel when it opens.
+        ShellPanelKind::SketchOptions => super::sketch_options_panel::sketch_options_sections(
+            &oblikovati_command_core::SketchApplicationOptions::default(),
+            None,
+        ),
         ShellPanelKind::RibbonCustomization => ribbon_customization_sections(),
         ShellPanelKind::KeyboardMarkingMenu => keyboard_marking_menu_sections(),
         ShellPanelKind::ThemeColorScheme => theme_color_scheme_sections(),

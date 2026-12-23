@@ -11,6 +11,7 @@ mod prompt_prefs_tests;
 mod shell_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;
+mod sketch_options_tests;
 mod surfacing_panels_tests;
 
 use super::*;

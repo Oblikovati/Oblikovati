@@ -33,7 +33,7 @@ struct LabelDrag {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The marks at `position` that no panel covers, in the order that they are drawn.
-    fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
+    pub(super) fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
         if self.frame.popup_open {
             return Vec::new();
         }
@@ -66,7 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         hits.get(next).copied()
     }
 
-    fn marks_take_the_mouse(&self) -> bool {
+    pub(super) fn marks_take_the_mouse(&self) -> bool {
         self.active_sketch_index().is_some()
             && self.frame.sketch_move.is_none()
             && self.workspace.repl().active_tool().is_none()

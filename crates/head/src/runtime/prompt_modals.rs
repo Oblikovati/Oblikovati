@@ -152,8 +152,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn maybe_open_constraint_dialog_for_error(&mut self, message: &str) {
-        let Some(kind) = constraint_dialog_kind_for_error(message) else {
-            return;
+        let kind = match constraint_dialog_kind_for_error(message) {
+            Some(GuiConstraintDialogKind::OverConstrained)
+                if self.workspace.has_refused_dimension() =>
+            {
+                GuiConstraintDialogKind::OverConstrainedDimension
+            }
+            Some(kind) => kind,
+            None => return,
         };
         self.open_constraint_dialog(kind);
     }
@@ -176,9 +182,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiConstraintDialogKind::OverConstrained => {
                 self.should_suppress_prompt(ApplicationPrompt::OverConstrainedSketch)
             }
-            GuiConstraintDialogKind::FixedOrReference | GuiConstraintDialogKind::FailedToCreate => {
-                false
-            }
+            GuiConstraintDialogKind::FixedOrReference
+            | GuiConstraintDialogKind::OverConstrainedDimension
+            | GuiConstraintDialogKind::FailedToCreate => false,
         };
         if !suppressed {
             self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });

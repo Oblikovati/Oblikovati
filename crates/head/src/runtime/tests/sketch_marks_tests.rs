@@ -15,14 +15,14 @@ use oblikovati_viewport::{
 use serde_json::json;
 
 /// The line with all marks visible: "Fix" at the origin, "H" at the line, and the label.
-fn marked_line() -> Runtime {
+pub(super) fn marked_line() -> Runtime {
     let mut rt = dimensioned_line();
     rt.start_command("Sketch.ShowConstraints").expect("marks");
     frame(&mut rt);
     rt
 }
 
-fn mark(rt: &Runtime, text: &str) -> GuiSketchMark {
+pub(super) fn mark(rt: &Runtime, text: &str) -> GuiSketchMark {
     let commands = rt.build_frame_commands();
     let mut glyphs = commands.constraint_glyphs.iter();
     let glyph = glyphs.find(|glyph| glyph.text == text);
@@ -34,13 +34,22 @@ fn mark(rt: &Runtime, text: &str) -> GuiSketchMark {
     *found.expect("a visible mark")
 }
 
-fn center(mark: GuiSketchMark) -> [i32; 2] {
+pub(super) fn center(mark: GuiSketchMark) -> [i32; 2] {
     [0, 1].map(|axis| ((mark.bounds[axis] + mark.bounds[axis + 2]) / 2.0) as i32)
 }
 
 fn button(rt: &mut Runtime, position: [i32; 2], pressed: bool) {
+    push_button(rt, ViewportButton::Left, position, pressed);
+}
+
+pub(super) fn push_button(
+    rt: &mut Runtime,
+    button: ViewportButton,
+    position: [i32; 2],
+    pressed: bool,
+) {
     let input = ViewportInput::Button {
-        button: ViewportButton::Left,
+        button,
         pressed,
         position,
         modifiers: ViewportModifiers::default(),

@@ -40,6 +40,24 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
+    /// Select the entity at `point` for a menu. A selected entity keeps the full selection, and a
+    /// point without an entity does not change the selection.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.select_sketch_entity_for_menu([0.0; 2], 0.1);
+    /// assert!(ws.selected_sketch_entities().is_empty());
+    /// ```
+    pub fn select_sketch_entity_for_menu(&mut self, point: [f64; 2], radius: f64) {
+        let entity = self.sketch_entity_near(point, radius).map(|(id, _)| id);
+        let selected = self.selected_sketch_entities();
+        if entity.is_some_and(|entity| !selected.contains(&entity)) {
+            self.select_sketch_entity_at(point, radius, false);
+        }
+    }
+
     /// The selected entities that the open sketch still has.
     ///
     /// # Example

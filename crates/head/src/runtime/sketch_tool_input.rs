@@ -60,7 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (!self.pixel_is_over_ui(cursor)).then_some(cursor)
     }
 
-    fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
+    pub(super) fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
         self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
     }
 
