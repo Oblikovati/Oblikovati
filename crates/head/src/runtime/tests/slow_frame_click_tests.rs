@@ -58,6 +58,29 @@ fn a_move_and_a_click_in_one_slow_frame_open_the_ribbon_tab() {
     );
 }
 
+/// The wheel went to the panel that the pointer had just left (#4308).
+#[test]
+fn a_move_off_a_panel_and_a_wheel_turn_in_one_slow_frame_zoom_the_view() {
+    let _gui = super::lock_gui_runtime();
+    let files = MemoryDocumentFiles::default();
+    let mut desktop = DesktopRuntime::new(files, "0.171.0").expect("runtime");
+    desktop.run_action(&GuiShellAction::NewPart).unwrap();
+    (0..6).for_each(|_| step(&mut desktop));
+    let sketch = place_of(&desktop, "Sketch").expect("the Sketch tab");
+    desktop.push_viewport_event(motion(sketch));
+    (0..3).for_each(|_| step(&mut desktop));
+    let before = desktop.workspace.camera().eye;
+    let model = [800, 500];
+    let wheel = ViewportInput::Wheel {
+        notches: 3,
+        position: model,
+    };
+    desktop.push_viewport_event(motion(model));
+    desktop.push_viewport_event(ViewportEvent::Input(wheel));
+    (0..3).for_each(|_| step(&mut desktop));
+    assert_ne!(desktop.workspace.camera().eye, before);
+}
+
 #[test]
 fn a_press_waits_one_frame_only_after_a_move() {
     let place = [40, 50];
