@@ -1,237 +1,305 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Stateful headless `InteractiveTool` for all 45 2D sketch tools with strict control validation,
-//! minimum pick enforcement, keyword validation, and live `dimension_input_focused()` signaling.
+//! The interactive session of one 2D sketch tool. Viewport picks, panel edits, and command line
+//! words all fill the same [`SketchToolRecipe`].
 
 use super::{
     SketchToolKind,
+    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
-    tool_panel::{ToolPanelState, build_tool_panel, panel_has_control},
+    tool_panel::{build_tool_panel, panel_has_control},
+    tool_prompts::next_prompt,
+    tool_recipe::{MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TYPED_LENGTH},
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
     ToolPick, ToolStepOutcome,
 };
+use std::collections::BTreeMap;
+
+/// The role of a pick on a point of the sketch, such as a line end.
+const SKETCH_POINT_ROLE: &str = "point";
 
 /// Active headless tool session for one [`SketchToolKind`].
 pub(crate) struct SketchInteractiveTool {
-    kind: SketchToolKind,
     mode: ToolLaunchMode,
-    picks: Vec<[f64; 2]>,
-    panel: ToolPanelState,
+    pub(super) recipe: SketchToolRecipe,
+    picks: ToolPicks,
+    /// How many fields the command line filled; the next number goes to the next field.
+    typed_fields: usize,
     dim_focused: bool,
-    tangent_arc_mode: bool,
 }
 
 impl SketchInteractiveTool {
     pub(crate) fn new(kind: SketchToolKind, mode: ToolLaunchMode) -> Self {
         Self {
-            kind,
             mode,
-            picks: Vec::new(),
-            panel: ToolPanelState::for_kind(kind),
+            recipe: SketchToolRecipe::new(kind),
+            picks: picks_for(kind),
+            typed_fields: 0,
             dim_focused: false,
-            tangent_arc_mode: false,
         }
     }
 
-    fn total_picks(&self) -> usize {
-        self.picks.len() + self.panel.selected_count
+    fn kind(&self) -> SketchToolKind {
+        self.recipe.kind
     }
 
-    fn update_dim_focus(&mut self) {
-        let supports = meta_for(self.kind).supports_dim_input;
-        self.dim_focused = supports && self.total_picks() > 0;
-    }
-
-    fn apply_panel_value(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        if !panel_has_control(&self.panel_spec(), field_id) {
-            return ToolStepOutcome::Rejected {
-                reason: format!("field {field_id} is not declared on {}", self.command_id()),
-            };
-        }
-        self.apply_declared_field(field_id, value)
-    }
-
-    fn apply_declared_field(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        match (field_id, value) {
-            ("primary", PanelValue::Expression(e)) => self.set_primary_expr(e),
-            ("secondary", PanelValue::Expression(e)) => self.set_secondary(e),
-            ("text", PanelValue::Text(t)) => self.set_text(t),
-            ("sides", PanelValue::Text(raw)) => self.set_sides(&raw),
-            ("construction", PanelValue::Toggle(flag)) => self.set_construction(flag),
-            ("entities", PanelValue::Selection(ids)) => self.set_selection(ids.len()),
-            _ => ToolStepOutcome::Rejected {
-                reason: format!("invalid value type for panel field {field_id}"),
-            },
+    fn reject(&self, reason: impl std::fmt::Display) -> ToolStepOutcome {
+        ToolStepOutcome::Rejected {
+            reason: format!("{}: {reason}", self.command_id()),
         }
     }
 
-    fn set_primary_expr(&mut self, expr: String) -> ToolStepOutcome {
-        self.panel.primary_expr = expr;
-        self.dim_focused = meta_for(self.kind).supports_dim_input;
-        self.continue_msg("Updated primary dimension")
-    }
-
-    fn set_secondary(&mut self, expr: String) -> ToolStepOutcome {
-        self.panel.secondary_expr = expr;
-        self.continue_msg("Updated secondary dimension")
-    }
-
-    fn set_text(&mut self, text: String) -> ToolStepOutcome {
-        self.panel.text_value = text;
-        self.continue_msg("Updated text field")
-    }
-
-    fn set_construction(&mut self, flag: bool) -> ToolStepOutcome {
-        self.panel.construction = flag;
-        self.continue_msg("Updated construction mode")
-    }
-
-    fn set_selection(&mut self, count: usize) -> ToolStepOutcome {
-        self.panel.selected_count = count;
-        self.continue_msg("Updated sketch entity selection")
-    }
-
-    fn set_sides(&mut self, raw: &str) -> ToolStepOutcome {
-        match raw.trim().parse::<u32>() {
-            Ok(n) if (3..=120).contains(&n) => {
-                self.panel.sides = n;
-                self.continue_msg("Updated polygon sides")
-            }
-            _ => ToolStepOutcome::Rejected {
-                reason: "polygon sides must be an integer in 3..=120".into(),
-            },
-        }
-    }
-
-    fn continue_msg(&self, msg: &str) -> ToolStepOutcome {
+    fn proceed(&self, message: &str) -> ToolStepOutcome {
         ToolStepOutcome::Continue {
-            prompt: meta_for(self.kind).prompt.into(),
-            message: Some(msg.into()),
+            prompt: self.prompt().into(),
+            message: Some(message.into()),
         }
     }
 
-    fn resolve_coord(&self, coord: &CommandCoord) -> [f64; 2] {
-        if coord.relative {
-            let base = self.picks.last().copied().unwrap_or([0.0, 0.0]);
-            [base[0] + coord.x, base[1] + coord.y]
-        } else {
-            [coord.x, coord.y]
-        }
-    }
-
-    fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
-        if word.eq_ignore_ascii_case("ARC") && self.kind == SketchToolKind::Line {
-            self.tangent_arc_mode = !self.tangent_arc_mode;
-            return self.continue_msg("Toggled tangent-arc sub-mode");
-        }
-        if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("CLOSE") {
+    /// Finish when this pick was the last one that the tool needs.
+    fn after_pick(&mut self, message: &str) -> ToolStepOutcome {
+        self.dim_focused = meta_for(self.kind()).supports_dim_input;
+        if self.picks.finishes && self.missing().is_none() {
             return self.on_enter();
         }
-        let allowed = meta_for(self.kind)
-            .options
-            .iter()
-            .any(|opt| opt.eq_ignore_ascii_case(word));
-        if !allowed {
-            return ToolStepOutcome::Rejected {
-                reason: format!("unknown option {word:?} for {}", self.command_id()),
-            };
+        self.proceed(message)
+    }
+
+    fn add_point(&mut self, point: String) -> ToolStepOutcome {
+        if self.picks.points == 0 {
+            return self.reject(format_args!(
+                "expected a selected entity, got point {point:?}"
+            ));
         }
-        self.continue_msg(&format!("Selected option {word}"))
+        let point = self.with_typed_length(point);
+        self.recipe.points.push(point);
+        self.after_pick("Point added")
+    }
+
+    /// A length that the user typed belongs to the next line of the chain only.
+    fn with_typed_length(&mut self, point: String) -> String {
+        let length = self.recipe.text("primary").to_owned();
+        let next_line = self.kind() == SketchToolKind::Line && !self.recipe.points.is_empty();
+        if !next_line || length.is_empty() {
+            return point;
+        }
+        self.recipe.fields.insert("primary".into(), String::new());
+        format!("{point}{TYPED_LENGTH}{length}")
+    }
+
+    fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
+        let on_point = role == SKETCH_POINT_ROLE;
+        let base_point = on_point && !self.recipe.entities.is_empty();
+        let takes_entities = self.picks.entities > 0 || self.kind() == SketchToolKind::Centerline;
+        if takes_entities && !(base_point && self.picks.points > 0) {
+            self.recipe.entities.push(id.into());
+            return self.after_pick("Entity selected");
+        }
+        let (entity, position) = id.split_once('@').unwrap_or((id, ""));
+        if on_point {
+            return self.add_point(format!("#{entity}"));
+        }
+        if position.is_empty() {
+            return self.reject(format_args!(
+                "expected a picked position, got entity {id:?}"
+            ));
+        }
+        self.add_point(format!("{position}{ON_CURVE}{entity}"))
+    }
+
+    /// What the tool still needs, or `None` when it can finish.
+    fn missing(&self) -> Option<String> {
+        Self::missing_in(&self.recipe)
+    }
+
+    pub(super) fn missing_in(recipe: &SketchToolRecipe) -> Option<String> {
+        let picks = picks_for(recipe.kind);
+        let (entities, points) = (recipe.entities.len(), recipe.points.len());
+        // Centerline changes the selected lines, or draws a new one.
+        if recipe.kind == SketchToolKind::Centerline && entities > 0 {
+            return None;
+        }
+        if entities < picks.entities {
+            let expected = picks.entities;
+            return Some(format!("{expected} selected entities, got {entities}"));
+        }
+        // Typed sizes replace all points after the first.
+        let sizes = typed_shape(recipe.kind);
+        let typed = !sizes.is_empty() && sizes.iter().all(|id| !recipe.text(id).is_empty());
+        let expected = if typed { 1 } else { picks.points };
+        (points < expected).then(|| format!("{expected} points, got {points}"))
+    }
+
+    fn set_field(&mut self, id: &str, value: String) -> ToolStepOutcome {
+        if id == "sides" && self.kind() == SketchToolKind::Polygon {
+            let sides = value.trim().parse::<u32>();
+            if !sides.is_ok_and(|sides| (3..=120).contains(&sides)) {
+                return self.reject(format_args!(
+                    "expected polygon sides as a whole number in 3..=120, got {value:?}"
+                ));
+            }
+        }
+        self.dim_focused = meta_for(self.kind()).supports_dim_input;
+        self.recipe.fields.insert(id.into(), value);
+        self.proceed("Value changed")
+    }
+
+    fn set_toggle(&mut self, id: &str, on: bool) -> ToolStepOutcome {
+        match id {
+            "construction" => self.recipe.construction = on,
+            "circumscribed" => self.recipe.circumscribed = on,
+            _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
+        }
+        self.proceed("Option changed")
+    }
+
+    fn type_value(&mut self, value: f64) -> ToolStepOutcome {
+        let fields = fields_for(self.kind());
+        let numeric = |field: &&super::tool_fields::ToolField| {
+            field.dimension != oblikovati_foundation::Dimension::Text
+        };
+        let numbers: Vec<_> = fields.iter().filter(numeric).collect();
+        let Some(field) = numbers.get(self.typed_fields.min(numbers.len().saturating_sub(1)))
+        else {
+            return self.reject(format_args!("expected no number, got {value}"));
+        };
+        let outcome = self.set_field(field.id, value.to_string());
+        if matches!(outcome, ToolStepOutcome::Rejected { .. }) {
+            return outcome;
+        }
+        self.typed_fields += 1;
+        self.after_pick("Value changed")
+    }
+
+    fn type_point(&mut self, coord: &CommandCoord) -> ToolStepOutcome {
+        let prefix = if coord.relative { "@" } else { "" };
+        self.add_point(format!("{prefix}{},{}", coord.x, coord.y))
+    }
+
+    fn type_word(&mut self, word: &str) -> ToolStepOutcome {
+        let options = self.options();
+        if !options
+            .iter()
+            .any(|option| option.eq_ignore_ascii_case(word))
+        {
+            return self.reject(format_args!("expected one of {options:?}, got {word:?}"));
+        }
+        match word.to_ascii_lowercase().as_str() {
+            "done" => self.on_enter(),
+            "close" => {
+                self.recipe.closed = true;
+                self.on_enter()
+            }
+            "undo" => self.undo_pick(),
+            "inscribed" => self.set_toggle("circumscribed", false),
+            "circumscribed" => self.set_toggle("circumscribed", true),
+            _ => self.reject(format_args!("option {word:?} is not available")),
+        }
+    }
+
+    fn undo_pick(&mut self) -> ToolStepOutcome {
+        let removed = self
+            .recipe
+            .points
+            .pop()
+            .or_else(|| self.recipe.entities.pop());
+        match removed {
+            Some(_) => self.proceed("Last pick removed"),
+            None => self.reject("expected a pick to remove, got none"),
+        }
     }
 }
 
 impl InteractiveTool for SketchInteractiveTool {
     fn command_id(&self) -> &str {
-        meta_for(self.kind).command_id
+        meta_for(self.kind()).command_id
     }
 
     fn prompt(&self) -> &str {
-        meta_for(self.kind).prompt
+        next_prompt(&self.recipe)
     }
 
     fn options(&self) -> &[&str] {
-        meta_for(self.kind).options
+        meta_for(self.kind()).options
     }
 
     fn panel_spec(&self) -> PropertyPanelSpec {
-        build_tool_panel(self.kind, &self.panel)
+        build_tool_panel(&self.recipe)
     }
 
     fn dimension_input_focused(&self) -> bool {
         self.dim_focused
     }
 
+    fn launch_mode(&self) -> ToolLaunchMode {
+        self.mode
+    }
+
+    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        self.recipe.to_values()
+    }
+
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         match pick {
-            ToolPick::Point2D(pt) => {
-                self.picks.push(pt);
-                self.update_dim_focus();
-                self.continue_msg("Recorded sketch pick")
-            }
-            ToolPick::Point3D(pt) => {
-                self.picks.push([pt[0], pt[1]]);
-                self.update_dim_focus();
-                self.continue_msg("Projected 3D pick onto sketch plane")
-            }
-            ToolPick::Entity { .. } => {
-                self.panel.selected_count += 1;
-                self.update_dim_focus();
-                self.continue_msg("Selected sketch entity")
-            }
+            // The viewport gives sketch coordinates in centimetres.
+            ToolPick::Point2D([x, y]) => self.add_point(format!("{MOUSE_POSITION}{x} cm,{y} cm")),
+            ToolPick::Point3D(point) => self.reject(format_args!(
+                "expected a point on the sketch plane, got 3D point {point:?}"
+            )),
+            ToolPick::Entity { id, role } => self.add_entity(&id, &role),
         }
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        self.apply_panel_value(field_id, value)
+        if !panel_has_control(&self.panel_spec(), field_id) {
+            return self.reject(format_args!(
+                "expected a field of this tool, got {field_id:?}"
+            ));
+        }
+        match value {
+            PanelValue::Selection(ids) if field_id == "entities" => {
+                self.recipe.entities = ids;
+                self.proceed("Selection changed")
+            }
+            PanelValue::Expression(raw) | PanelValue::Text(raw) if field_id != "entities" => {
+                self.set_field(field_id, raw)
+            }
+            PanelValue::Toggle(on) => self.set_toggle(field_id, on),
+            other => self.reject(format_args!("field {field_id:?} does not accept {other:?}")),
+        }
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
         match token {
-            CommandToken::Coord(c) => {
-                self.on_viewport_pick(ToolPick::Point2D(self.resolve_coord(c)))
-            }
-            CommandToken::Value(v) if *v > 0.0 && v.is_finite() => {
-                self.set_primary_expr(format!("{v} mm"))
-            }
-            CommandToken::Value(_) => ToolStepOutcome::Rejected {
-                reason: "dimension value must be finite and positive".into(),
-            },
-            CommandToken::Keyword(word) => self.handle_keyword(word),
+            CommandToken::Coord(coord) => self.type_point(coord),
+            CommandToken::Value(value) => self.type_value(*value),
+            CommandToken::Keyword(word) => self.type_word(word),
         }
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        let meta = meta_for(self.kind);
-        if let Some(reason) = self.enter_rejection(meta.command_id, meta.min_picks) {
-            return ToolStepOutcome::Rejected { reason };
+        if let Some(missing) = self.missing() {
+            return self.reject(format_args!("expected {missing}"));
+        }
+        let problems = self.panel_spec().validate();
+        if let Some(problem) = problems.first() {
+            return self.reject(format_args!("{problem:?}"));
         }
         self.dim_focused = false;
-        let verb = match self.mode {
-            ToolLaunchMode::Create => "Created",
-            ToolLaunchMode::Edit { .. } => "Updated",
-        };
         ToolStepOutcome::Committed {
-            message: format!("{verb} {}", meta.label),
+            message: meta_for(self.kind()).label.into(),
         }
     }
 
     fn on_escape(&mut self) -> ToolStepOutcome {
         self.dim_focused = false;
+        // Escape ends a line chain; the lines that the user drew stay.
+        if self.kind() == SketchToolKind::Line && self.missing().is_none() {
+            return self.on_enter();
+        }
         ToolStepOutcome::Cancelled {
-            message: format!("Cancelled {}", meta_for(self.kind).label),
+            message: format!("Cancelled {}", meta_for(self.kind()).label),
         }
-    }
-}
-
-impl SketchInteractiveTool {
-    fn enter_rejection(&self, command_id: &str, min_picks: usize) -> Option<String> {
-        if self.total_picks() < min_picks {
-            return Some(format!(
-                "{command_id} requires at least {min_picks} pick(s)"
-            ));
-        }
-        (!self.panel_spec().is_valid())
-            .then(|| "complete required sketch inputs before committing".into())
     }
 }

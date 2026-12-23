@@ -45,28 +45,6 @@ impl GuiParameterEditor {
     pub(crate) fn panel(&mut self, ui: &Ui) -> Vec<GuiParameterAction> {
         self.panel.draw(ui)
     }
-    pub(crate) fn snapshot(&self, document: u64) -> Option<&GuiParameterSnapshot> {
-        self.panel
-            .snapshot()
-            .filter(|view| view.document == document)
-    }
-    pub(crate) fn open_tolerance(&mut self, document: u64, parameter: u64) -> Result<(), String> {
-        self.panel.open_row_editor(
-            document,
-            parameter,
-            crate::GuiParameterRowOperation::EditTolerance,
-        )
-    }
-    pub(crate) fn open_tolerance_inspection(
-        &mut self,
-        engineering: crate::GuiParameterEngineering,
-    ) {
-        self.panel.open_tolerance_inspection(engineering);
-    }
-
-    pub(crate) fn close_tolerance_inspection(&mut self) {
-        self.panel.close_tolerance_inspection();
-    }
 
     pub(crate) fn synchronize_document(&mut self, document: Option<u64>) -> Result<(), String> {
         if self.document == document {

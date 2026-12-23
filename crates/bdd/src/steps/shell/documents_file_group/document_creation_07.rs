@@ -185,13 +185,6 @@ fn steps_details_blank(world: &mut BddWorld) {
     ops::press_ctrl(world, 'n');
 }
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/document-creation-template-content.opj` as its active project"
-)]
-fn template_content_load_geometry_project(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/document-creation-template-content.opj");
-}
-
 #[given("no model document is open")]
 fn template_content_no_open_model(world: &mut BddWorld) {
     ops::ensure_app_running(world);

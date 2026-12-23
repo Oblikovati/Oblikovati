@@ -4,6 +4,7 @@
 
 pub use crate::types::{CameraState, WorkspaceError};
 use crate::{
+    derived_sources::attach_derived_sources,
     selection::SelectionItem,
     session::SaveWarning,
     workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
@@ -81,7 +82,12 @@ impl<F: DocumentFiles> Workspace<F> {
         let (canonical, bytes) = self.read_canonical(path)?;
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
-        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
+        let (mut session, camera) =
+            decode_document(id, &bytes, canonical.clone(), version, guids, undo)?;
+        if let Some(part) = session.as_part_mut() {
+            let files = &mut self.files;
+            part.sync_derived_in_place(|part| attach_derived_sources(part, &canonical, files));
+        }
         let kind = session.kind();
         self.state
             .insert_opened_with_camera(id, kind, session, camera);
@@ -151,8 +157,24 @@ impl<F: DocumentFiles> Workspace<F> {
             files: &mut self.files,
             cached_part: snap.as_deref(),
             camera: (&cam, proj),
+            picture: self.state.session_scalars.document_pictures.get(&id),
         };
         encode_for_save(self.state.require_document(id)?, ctx)
+    }
+
+    /// Save a copy of an open document to `destination` without changing its live path or identity.
+    pub(crate) fn save_document_copy(
+        &mut self,
+        id: DocumentId,
+        destination: &Path,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<Vec<SaveWarning>, WorkspaceError> {
+        let name = save_as_display_name(self.state.require_document(id)?, destination);
+        let target = (destination, name.as_deref(), version);
+        let (_identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let _ = commit_bytes(&mut self.files, destination, &bytes)?;
+        Ok(warnings)
     }
 
     /// Switch active document focus and emit [`DomainEvent::ActiveDocumentChanged`].
@@ -229,12 +251,15 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(ws.preview_pending_sketch_move("move-1").is_none());
     /// ```
-    pub fn preview_pending_sketch_move(&self, token: &str) -> Option<crate::CertifiedMovePreview> {
+    pub fn preview_pending_sketch_move(
+        &self,
+        token: &str,
+    ) -> Option<crate::host::CertifiedMovePreview> {
         self.state
             .session_scalars
             .pending_sketch_moves
             .get(token)
-            .map(crate::CertifiedMovePreview::from_plan)
+            .map(crate::host::CertifiedMovePreview::from_plan)
     }
 
     /// Update live window frame dimensions reported by `windows.listFrames`.
@@ -279,11 +304,17 @@ impl<F: DocumentFiles> Workspace<F> {
         path: &Path,
         version: &str,
     ) -> Result<DocumentId, WorkspaceError> {
-        let mut guids = std::mem::replace(
-            &mut self.state.guid_source,
-            Box::new(oblikovati_foundation::SystemGuidSource),
-        );
-        let result = self.open_document(path, version, guids.as_mut());
+        self.with_session_guids(|ws, guids| ws.open_document(path, version, guids))
+    }
+
+    /// Lend the GUID source of the session to a call that also changes the workspace.
+    pub(crate) fn with_session_guids<R>(
+        &mut self,
+        call: impl FnOnce(&mut Self, &mut dyn GuidSource) -> R,
+    ) -> R {
+        let system = Box::new(oblikovati_foundation::SystemGuidSource);
+        let mut guids = std::mem::replace(&mut self.state.guid_source, system);
+        let result = call(self, guids.as_mut());
         self.state.guid_source = guids;
         result
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::request_state::ParameterEditRequest;
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use oblikovati_api::wire::ExpressionListInfo;
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiParameterChoiceEdit {
@@ -55,9 +56,9 @@ super::request_state::impl_parameter_modal_methods! {
     action_variant: Choices,
     clear_extra: |this| this.text.clear(),
     draw_fields: |this, ui| {
-        ui.text("One value per line (or comma-separated):");
+        ui.plain_text("One value per line (or comma-separated):");
         crate::widget_abi::input_text_multiline(ui, "##value-list", &mut this.text, [-1., 100.]);
-        ui.checkbox("Allow custom values", &mut this.allow_custom);
+        ui.check_row("Allow custom values", &mut this.allow_custom);
     }
 }
 

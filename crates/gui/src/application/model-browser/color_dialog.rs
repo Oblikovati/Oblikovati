@@ -2,6 +2,7 @@
 //! The color dialog behind Select in a line color list: swatches, slots and defined colors.
 #[path = "color_hsl.rs"]
 mod color_hsl;
+use crate::accessible_controls::AccessibleControls;
 use crate::widget_abi;
 use color_hsl::{HLS_MAX, HUE_MAX, RGB_MAX, hsl_of_rgb, rgb_of_hsl};
 use imgui::{ImColor32, StyleColor, StyleVar, Ui};
@@ -105,18 +106,6 @@ impl ColorDialog {
         self.highlighted = (SwatchGroup::Basic, BLACK_BASIC_INDEX);
     }
 
-    pub(crate) fn begin_with_color(&mut self, color: Option<[u8; 3]>) {
-        self.defining = false;
-        let rgb = color.unwrap_or([0, 0, 0]);
-        self.set_rgb(rgb);
-        self.highlighted = BASIC_COLORS
-            .iter()
-            .position(|entry| *entry == rgb)
-            .map_or((SwatchGroup::Basic, BLACK_BASIC_INDEX), |index| {
-                (SwatchGroup::Basic, index)
-            });
-    }
-
     fn set_rgb(&mut self, rgb: [u8; 3]) {
         self.color = rgb;
         self.hsl = hsl_of_rgb(rgb);
@@ -186,7 +175,7 @@ impl ColorDialog {
     }
 
     fn swatches(&mut self, ui: &Ui) {
-        ui.text("Basic colors");
+        ui.plain_text("Basic colors");
         let basic = BASIC_COLORS;
         let basic_selected =
             (self.highlighted.0 == SwatchGroup::Basic).then_some(self.highlighted.1);
@@ -194,7 +183,7 @@ impl ColorDialog {
             self.set_rgb(chosen);
             self.highlighted = (SwatchGroup::Basic, index);
         }
-        ui.text("Custom colors");
+        ui.plain_text("Custom colors");
         let custom = self.custom;
         let custom_selected =
             (self.highlighted.0 == SwatchGroup::Custom).then_some(self.highlighted.1);

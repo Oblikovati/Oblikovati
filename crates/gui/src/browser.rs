@@ -1,36 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#[path = "browser_blocks.rs"]
-mod browser_blocks;
-#[path = "browser_drawing_break_out.rs"]
-mod browser_drawing_break_out;
-#[path = "browser_drawing_crop.rs"]
-mod browser_drawing_crop;
-#[path = "browser_drawing_overlay.rs"]
-mod browser_drawing_overlay;
 #[path = "browser_drawing_sheet.rs"]
 pub(crate) mod browser_drawing_sheet;
-#[path = "browser_drawing_slice.rs"]
-mod browser_drawing_slice;
-#[path = "browser_drawing_table.rs"]
-mod browser_drawing_table;
-#[path = "browser_inline_edit.rs"]
-pub(crate) mod browser_inline_edit;
-#[path = "browser_model_state.rs"]
-pub(crate) mod browser_model_state;
-#[path = "browser_part_view.rs"]
-mod browser_part_view;
-#[path = "browser_part_view_edit.rs"]
-pub(crate) mod browser_part_view_edit;
-#[path = "browser_part_view_scale.rs"]
-pub(crate) mod browser_part_view_scale;
-#[path = "browser_sketch_images.rs"]
-mod browser_sketch_images;
 #[path = "browser_drawing_tree.rs"]
 pub(crate) mod drawing_tree;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 #[path = "browser_types.rs"]
 mod browser_types;
@@ -43,22 +20,6 @@ use crate::application::workspace_layout::{
 use sketch_rows::sketch_row;
 #[path = "browser_art.rs"]
 pub(crate) mod browser_art;
-#[path = "browser_assembly_patterns.rs"]
-mod browser_assembly_patterns;
-#[path = "browser_direct_edit.rs"]
-mod browser_direct_edit;
-#[path = "browser_finish.rs"]
-pub(crate) mod browser_finish;
-#[path = "browser_import.rs"]
-pub(crate) mod browser_import;
-#[path = "browser_layers.rs"]
-mod browser_layers;
-#[path = "browser_occurrence_suppression.rs"]
-pub(crate) mod browser_occurrence_suppression;
-#[path = "browser_occurrences.rs"]
-mod browser_occurrences;
-#[path = "browser_ucs.rs"]
-pub(crate) mod browser_ucs;
 /// Draw the browser tree, or the rows a search leaves; example: inside the Model window.
 pub(crate) fn browser_contents(
     ui: &Ui,
@@ -67,7 +28,7 @@ pub(crate) fn browser_contents(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let Some(browser) = &state.browser else {
-        ui.text("(no document)");
+        ui.plain_text("(no document)");
         return;
     };
     if ui.is_window_hovered()
@@ -113,18 +74,12 @@ struct BrowserTree<'a> {
 }
 impl BrowserTree<'_> {
     fn draw(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
-        if self.state.authoring == crate::GuiAuthoringContext::ShapeGenerator
-            && let Some(sg) = self.state.shape_generator.as_ref()
-        {
-            crate::shape_generator::browser::study_browser_tree(self.ui, sg, actions);
-            return;
-        }
         match self.browser.kind {
             GuiBrowserKind::Part => self.modeling("End of Part", view, actions),
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
             GuiBrowserKind::Assembly => self.assembly(view, actions),
             GuiBrowserKind::Drawing => self.drawing(view, actions),
-            GuiBrowserKind::Presentation => self.ui.text("Scene1"),
+            GuiBrowserKind::Presentation => self.ui.plain_text("Scene1"),
         }
     }
     fn branch(&self, label: &str, default_open: bool) -> Option<imgui::TreeNodeToken<'_>> {
@@ -142,7 +97,14 @@ impl BrowserTree<'_> {
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        self.representations(view, actions);
+        crate::declarative::browser_representations::RepresentationRows {
+            ui: self.ui,
+            state: self.state,
+            expansion: self.expansion,
+            views_open: view.design_view_expansion(),
+            name: &mut view.representation_name,
+        }
+        .draw(self.browser, actions);
         self.bodies(view, actions);
         for (title, bodies) in [
             ("Surface Bodies", &self.browser.surface_bodies),
@@ -156,49 +118,17 @@ impl BrowserTree<'_> {
                 }
             }
         }
-        crate::application::view_visibility::browser_analysis_folder(
-            self.ui,
-            &self.browser.analyses,
-            self.expansion,
-            actions,
-        );
-        browser_finish::finishes_folder(
-            self.ui,
-            self.state,
-            self.browser,
-            self.expansion,
-            view,
-            actions,
-        );
         self.origin(view, actions);
-        browser_import::third_party_folder(self.ui, self.browser, self.expansion);
-        browser_layers::layers_folder(self.ui, &self.browser.layers, self.expansion, actions);
         self.parameters();
-        self.blocks(view, actions);
         self.sketches(view, actions);
         self.features(view, actions);
-        if let Some(sg) = self.state.shape_generator.as_ref() {
-            crate::shape_generator::browser::promoted_part_row(self.ui, sg);
+        crate::declarative::browser_components::ComponentRows {
+            ui: self.ui,
+            state: self.state,
+            browser: self.browser,
+            expansion: self.expansion,
         }
-        if self.browser.kind == GuiBrowserKind::Assembly {
-            browser_occurrences::draw_occurrences(
-                self.ui,
-                self.state,
-                self.browser,
-                &self.browser.occurrences,
-                self.expansion,
-                view,
-                actions,
-            );
-            browser_assembly_patterns::draw_component_patterns(
-                self.ui,
-                self.state,
-                self.browser,
-                &self.browser.component_patterns,
-                view,
-                actions,
-            );
-        }
+        .draw(&self.browser.occurrences, actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
         }
@@ -223,16 +153,10 @@ impl BrowserTree<'_> {
             self.ui.text_disabled("Position");
         }
         if let Some(_rels) = self.branch("Relationships", true) {
-            crate::browser_assembly_relationships::draw_root_relationships(
-                self.ui,
-                self.state,
-                &self.browser.assembly_relationships,
-                actions,
-            );
+            for rel in &self.browser.assembly_relationships {
+                self.ui.bullet_text(rel);
+            }
         }
-        crate::browser_assembly_relationships::draw_assembly_work_planes(
-            self.ui, self.state, actions,
-        );
         self.modeling("End of Assembly", view, actions);
     }
     fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
@@ -261,12 +185,9 @@ impl BrowserTree<'_> {
                 let selected = view.selected_row == Some((branch, row))
                     || (branch > 0 && view.selected_drawing_view.as_deref() == Some(raw_name));
                 let children = drawing_tree::projected_children(drawing, branch, name);
-                let breaks = drawing_tree::view_breaks(drawing, branch, name);
-                let has_crop_or_sketches =
-                    browser_drawing_crop::view_has_crop_or_sketches(drawing, branch, name);
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
                     drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
-                } else if !children.is_empty() || !breaks.is_empty() || has_crop_or_sketches {
+                } else if !children.is_empty() {
                     drawing_tree::nested_view_row(
                         self.ui,
                         drawing,
@@ -279,22 +200,10 @@ impl BrowserTree<'_> {
                         view,
                         actions,
                     )
-                } else if let Some(table) = browser_drawing_table::find_table(drawing, branch, name)
-                {
-                    browser_drawing_table::draw_table_row(
-                        self.ui,
-                        self.state.document,
-                        table,
-                        (branch, row),
-                        name,
-                        selected,
-                        view,
-                        actions,
-                    )
                 } else {
                     let clicked = self
                         .ui
-                        .selectable_config(format!("     {name}###draw-row-{branch}-{row}"))
+                        .choice_row_config(format!("     {name}###draw-row-{branch}-{row}"))
                         .selected(selected)
                         .build();
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);
@@ -376,7 +285,7 @@ impl BrowserTree<'_> {
     }
     fn features(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if let Some(_features) = self.branch("Features", true) {
-            for feature in browser_finish::regular_features(&self.browser.features) {
+            for feature in &self.browser.features {
                 self.feature(feature, self.expansion, view, actions, true);
             }
         }
@@ -476,14 +385,6 @@ impl BrowserTree<'_> {
                 }
                 sketch_row(self.ui, self.state, row, view, actions);
             }
-            browser_art::browser_repair::feature_child_rows(
-                self.ui,
-                self.state,
-                self.browser,
-                feature,
-                view,
-                actions,
-            );
         }
     }
 }

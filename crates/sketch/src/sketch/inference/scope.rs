@@ -46,6 +46,16 @@ impl SketchInferenceCandidates {
     pub fn validate_geometry(&self, sketch: &Sketch2D) -> Result<(), SketchError> {
         self.resolve(sketch, &[]).map(|_| ())
     }
+    /// The same scope without the entities that the sketch does not have now. The scope stays
+    /// after the user deletes an entity, and the line tool must still work then.
+    pub(crate) fn existing_in(&self, sketch: &Sketch2D) -> Self {
+        let catalogue = crate::sketch::entity_geometry::catalogue(sketch);
+        let selected = self.selected.iter().copied();
+        Self {
+            mode: self.mode.clone(),
+            selected: selected.filter(|id| catalogue.contains_key(id)).collect(),
+        }
+    }
     pub(super) fn resolve(
         &self,
         sketch: &Sketch2D,

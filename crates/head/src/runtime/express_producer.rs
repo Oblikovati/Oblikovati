@@ -27,6 +27,13 @@ fn resolve_shared_digest(shared: &SharedProducerDigest) -> Result<String, String
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Hash the executable in the background, thus the first Express open does not wait (#4083).
+    pub(super) fn start_producer_digest(&mut self) {
+        if let Ok(mut guard) = self.producer_digest.lock() {
+            guard.start();
+        }
+    }
+
     /// Resolve the verified running-executable SHA-256 digest used to validate Express caches (#3964).
     ///
     /// # Example

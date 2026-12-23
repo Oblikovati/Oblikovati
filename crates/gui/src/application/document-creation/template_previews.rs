@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw chooser sheet thumbnails from authored page settings and layout positions.
+use super::TemplateChoice;
 use super::workspaces::{LINE_COLOR as INK, SHEET_COLOR as PAPER};
-use super::{DrawingLayout, TemplateChoice};
+use crate::accessible_controls::AccessibleControls;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
+    GuiDrawingSheetRecipe as DrawingSheetRecipe,
+};
 use imgui::{DrawListMut, SelectableFlags, StyleColor, Ui};
 use oblikovati_api::types::{
     BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK, TitleBlockLocation,
 };
-use oblikovati_model::drawing::{DrawingAnnotationDefinition, DrawingSheetRecipe};
 use std::sync::LazyLock;
+#[cfg(test)]
+#[path = "template_previews_tests.rs"]
+mod template_previews_tests;
 
 /// Settings and authored positions needed for a drawing template thumbnail.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,27 +48,10 @@ impl GuiTemplateSheet {
                 .annotations
                 .iter()
                 .filter_map(|annotation| match annotation {
-                    DrawingAnnotationDefinition::PartsList { x_mm, y_mm, .. }
-                    | DrawingAnnotationDefinition::CustomTable { x_mm, y_mm, .. }
-                    | DrawingAnnotationDefinition::RevisionTable { x_mm, y_mm, .. } => {
-                        Some(anchor(*x_mm, *y_mm))
-                    }
                     DrawingAnnotationDefinition::GeneralTable(table) => {
                         Some(anchor(table.origin_mm[0], table.origin_mm[1]))
                     }
-                    DrawingAnnotationDefinition::Note { .. }
-                    | DrawingAnnotationDefinition::RevisionTag { .. }
-                    | DrawingAnnotationDefinition::DatumFeature { .. }
-                    | DrawingAnnotationDefinition::SurfaceTexture { .. }
-                    | DrawingAnnotationDefinition::FeatureControlFrame { .. }
-                    | DrawingAnnotationDefinition::Centerlines { .. }
-                    | DrawingAnnotationDefinition::RevisionCloud { .. }
-                    | DrawingAnnotationDefinition::Dimension(_)
-                    | DrawingAnnotationDefinition::OrdinateOrigin(_)
-                    | DrawingAnnotationDefinition::OrdinateDimension(_)
-                    | DrawingAnnotationDefinition::LeaderText(_)
-                    | DrawingAnnotationDefinition::TextNote(_)
-                    | DrawingAnnotationDefinition::Markup(_) => None,
+                    DrawingAnnotationDefinition::Other(_) => None,
                 })
                 .collect(),
         })
@@ -73,32 +63,34 @@ static DEFAULT_SHEET: LazyLock<GuiTemplateSheet> = LazyLock::new(|| {
         .expect("default template has valid sheet dimensions")
 });
 
-pub(super) fn show(ui: &Ui, template: &TemplateChoice, selection: &mut Option<DrawingLayout>) {
+const NO_LAYOUT: &str = "This version makes an empty sheet. Add the views after Create.";
+
+pub(super) fn show(ui: &Ui, template: &TemplateChoice, accepted: &mut bool) {
     let sheet = match template {
         TemplateChoice::Project(template) => {
             template.sheet_preview.as_deref().unwrap_or(&DEFAULT_SHEET)
         }
         TemplateChoice::BuiltIn(_) => &DEFAULT_SHEET,
     };
-    for (label, layout) in [
-        ("Use Template", DrawingLayout::Template),
-        ("Assembly Layout", DrawingLayout::Assembly),
-    ] {
-        let selected = *selection == Some(layout);
-        let _highlight = selected.then(|| {
-            ui.push_style_color(StyleColor::Header, ui.style_color(StyleColor::HeaderActive))
-        });
-        if ui
-            .selectable_config(label)
-            .flags(SelectableFlags::DONT_CLOSE_POPUPS)
-            .size([0., ui.text_line_height() * 4.5])
-            .selected(selected)
-            .build()
-        {
-            *selection = Some(layout);
-        }
-        draw_thumbnail(ui, sheet, label, layout == DrawingLayout::Assembly);
+    *accepted |= card(ui, "Use Template", *accepted);
+    draw_thumbnail(ui, sheet, "Use Template", false);
+    let disabled = ui.begin_disabled(true);
+    card(ui, "Assembly Layout", false);
+    draw_thumbnail(ui, sheet, "Assembly Layout", true);
+    drop(disabled);
+    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+        ui.tooltip_text(NO_LAYOUT);
     }
+}
+
+fn card(ui: &Ui, label: &str, selected: bool) -> bool {
+    let _highlight = selected
+        .then(|| ui.push_style_color(StyleColor::Header, ui.style_color(StyleColor::HeaderActive)));
+    ui.choice_row_config(label)
+        .flags(SelectableFlags::DONT_CLOSE_POPUPS)
+        .size([0., ui.text_line_height() * 4.5])
+        .selected(selected)
+        .build()
 }
 
 fn draw_thumbnail(ui: &Ui, sheet: &GuiTemplateSheet, label: &str, populated: bool) {

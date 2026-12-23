@@ -17,7 +17,7 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 /// Example:
 /// ```ignore
 /// let cyl = revolve_nurbs_surface(&line, [0.0; 3], [0.0, 0.0, 1.0], std::f64::consts::TAU)?;
-/// ```
+/// ```ignore
 pub fn revolve_nurbs_surface(
     profile: &NurbsCurve3D,
     axis_origin: [f64; 3],

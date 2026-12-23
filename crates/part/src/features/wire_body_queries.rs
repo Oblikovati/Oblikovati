@@ -7,6 +7,8 @@
 //! `body.rangeBox`, `body.edgeGeometry`, `body.findUsingRay`, and `body.calculateStrokes`
 //! are owned by [`crate::features::wire_body_analysis`].
 
+pub(super) mod facet_cache;
+
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -18,12 +20,11 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BindTransientKeyArgs, BodyIndexArgs, BodyRenameArgs, BodySetVisibleArgs, CalculateFacetsArgs,
-    ConvexityEdgesArgs, FaceFacetsArgs, IsPointInsideArgs, IsPointInsideResult,
-    METHOD_BODY_BIND_TRANSIENT_KEY, METHOD_BODY_CALCULATE_FACETS, METHOD_BODY_CONVEXITY_EDGES,
-    METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS,
-    METHOD_BODY_VALIDATE, METHOD_BODY_WIRES, METHOD_FACE_CALCULATE_FACETS,
-    METHOD_FACE_CALCULATE_STROKES, ValidateBodyArgs,
+    BindTransientKeyArgs, BodyIndexArgs, BodyRenameArgs, BodySetVisibleArgs, ConvexityEdgesArgs,
+    FaceFacetsArgs, IsPointInsideArgs, IsPointInsideResult, METHOD_BODY_BIND_TRANSIENT_KEY,
+    METHOD_BODY_CONVEXITY_EDGES, METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS, METHOD_BODY_VALIDATE, METHOD_BODY_WIRES,
+    METHOD_FACE_CALCULATE_FACETS, METHOD_FACE_CALCULATE_STROKES, ValidateBodyArgs,
 };
 use oblikovati_foundation::DomainError;
 
@@ -80,14 +81,13 @@ fn try_dispatch_body_tessellation(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_BODY_CALCULATE_FACETS => handle_body_facets(doc, eval, json),
         METHOD_FACE_CALCULATE_FACETS => handle_face_facets(doc, eval, json),
         METHOD_FACE_CALCULATE_STROKES => handle_face_strokes(doc, eval, json),
         _ => return None,
     })
 }
 
-fn body_at<'a>(
+pub(super) fn body_at<'a>(
     evaluated: &'a EvaluatedPart,
     index: i64,
     key: &str,
@@ -241,25 +241,6 @@ fn handle_convexity_edges(
             &args.collection,
         )
         .map_err(|e| wire_err(METHOD_BODY_CONVEXITY_EDGES, e))?;
-    encode_json(&res)
-}
-
-fn handle_body_facets(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: CalculateFacetsArgs = decode_json(METHOD_BODY_CALCULATE_FACETS, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, "")?;
-    let res = solid
-        .body_calculate_facets(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            args.tolerance,
-            args.include_texture_map,
-        )
-        .map_err(|e| wire_err(METHOD_BODY_CALCULATE_FACETS, e))?;
     encode_json(&res)
 }
 

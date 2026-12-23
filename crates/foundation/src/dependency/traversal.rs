@@ -18,12 +18,6 @@ impl<Id: Copy + Ord> DependencyGraph<Id> {
         Ok(self.order_subset(&self.affected_set(changed)))
     }
 
-    /// Order every node with drivers first; useful after ownership changes.
-    /// Example: `let order = graph.recompute_all();` includes isolated documents.
-    pub fn recompute_all(&self) -> Vec<Id> {
-        self.order_subset(&self.nodes.keys().copied().collect())
-    }
-
     fn order_subset(&self, affected: &BTreeSet<Id>) -> Vec<Id> {
         let ranks = self.insertion_ranks();
         let mut pending = self.pending_counts(affected);

@@ -216,8 +216,8 @@ impl SpatialSketch {
     /// Return the resolved 3D endpoint coordinates of `line`.
     ///
     /// # Example
-    /// ```no_run
-    /// fn f(s: &oblikovati_sketch::Sketch3D, l: &oblikovati_sketch::legacy::spatial_sketch::SpatialSketchLine) { let _ = s.line_endpoints(l); }
+    /// ```ignore
+    /// fn f(s: &oblikovati_sketch::Sketch3D, l: &oblikovati_sketch::spatial_sketch::SpatialSketchLine) { let _ = s.line_endpoints(l); }
     /// ```
     pub fn line_endpoints(&self, line: &SpatialSketchLine) -> Option<([f64; 3], [f64; 3])> {
         let a = self.point(line.endpoints[0])?.position;

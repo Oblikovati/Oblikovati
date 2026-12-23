@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::RibbonCustomization;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::BindingInfo;
 
@@ -64,12 +65,12 @@ impl RibbonCustomization {
     }
     pub(super) fn keyboard_catalog(&mut self, ui: &Ui) {
         let Some(draft) = &self.keyboard_draft else {
-            ui.text("Keyboard shortcuts are unavailable.");
+            ui.plain_text("Keyboard shortcuts are unavailable.");
             return;
         };
         let bindings = draft.catalog();
         let mut default_aliases = draft.default_aliases();
-        ui.text("Keyboard shortcuts");
+        ui.plain_text("Keyboard shortcuts");
         ui.set_next_item_width(130.);
         ui.combo_simple_string(
             "Categories",
@@ -96,7 +97,7 @@ impl RibbonCustomization {
             .build(|| {
                 ui.columns(4, "##keyboard-columns", true);
                 for title in ["Keys", "Command Name", "Type", "Category"] {
-                    ui.text(title);
+                    ui.plain_text(title);
                     ui.next_column();
                 }
                 ui.separator();
@@ -108,12 +109,12 @@ impl RibbonCustomization {
                 ) {
                     let label = format!("{}##{}", binding.chord, binding.action_id);
                     let selected_key = ui
-                        .selectable_config(label)
+                        .choice_row_config(label)
                         .selected(self.keyboard_selected.as_deref() == Some(&binding.action_id))
                         .build();
                     ui.next_column();
                     let selected_name = ui
-                        .selectable_config(format!(
+                        .choice_row_config(format!(
                             "{}##name-{}",
                             binding.display_name, binding.action_id
                         ))
@@ -127,13 +128,13 @@ impl RibbonCustomization {
                     }
                     ui.next_column();
                     for value in [&binding.kind, &category(binding)] {
-                        ui.text(value);
+                        ui.plain_text(value);
                         ui.next_column();
                     }
                 }
                 ui.columns(1, "##keyboard-columns-end", false);
             });
-        if ui.checkbox(
+        if ui.check_row(
             "Use default multi-character command aliases",
             &mut default_aliases,
         ) && let Some(draft) = &mut self.keyboard_draft
@@ -190,7 +191,7 @@ impl RibbonCustomization {
             self.close_after_apply = false;
         }
         if let Some(error) = &self.keyboard_error {
-            ui.text_wrapped(error);
+            ui.plain_text_wrapped(error);
         }
     }
     fn stage_binding(&mut self, id: &str) -> Result<(), String> {
@@ -308,7 +309,7 @@ mod tests {
     }
     #[test]
     fn filters_and_clipboard_use_real_catalog_values() {
-        let bindings = oblikovati_model::keymap::Keymap::desktop_defaults().catalog();
+        let bindings = oblikovati_command_core::Keymap::desktop_defaults().catalog();
         assert_eq!(filtered(&bindings, "home", 2, 1).len(), 1);
         assert!(filtered(&bindings, "home", 1, 1).is_empty());
         assert_eq!(filtered(&bindings, "rectangle", 3, 2).len(), 4);
@@ -329,7 +330,7 @@ mod tests {
     }
     #[test]
     fn binding_edits_are_staged_and_acknowledged_by_owner_state() {
-        let original = oblikovati_model::keymap::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults();
         let mut dialog = RibbonCustomization::default();
         dialog.open.set_open(true);
         let mut state = crate::GuiCommandState {
@@ -342,7 +343,7 @@ mod tests {
         dialog.stage_binding("edit.undo").unwrap();
         assert!(dialog.keyboard_changed());
         assert_eq!(
-            original.resolve_chord(&oblikovati_model::keymap::parse_chord("Ctrl+Z").unwrap()),
+            original.resolve_chord(&oblikovati_command_core::parse_chord("Ctrl+Z").unwrap()),
             Some("edit.undo")
         );
         let mut actions = Vec::new();
@@ -361,7 +362,7 @@ mod tests {
     }
     #[test]
     fn shortcut_edit_preserves_a_saved_alias() {
-        let mut original = oblikovati_model::keymap::Keymap::desktop_defaults();
+        let mut original = oblikovati_command_core::Keymap::desktop_defaults();
         original.set_alias("view.pan", "move").unwrap();
         let mut dialog = RibbonCustomization {
             keyboard_draft: Some(original),
@@ -377,7 +378,7 @@ mod tests {
     }
     #[test]
     fn concurrent_keymap_change_refuses_to_submit_stale_draft() {
-        let original = oblikovati_model::keymap::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults();
         let mut state = crate::GuiCommandState {
             keymap: Some(original.clone()),
             ..Default::default()

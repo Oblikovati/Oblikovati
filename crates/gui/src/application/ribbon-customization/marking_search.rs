@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Find commands in the selected profile and stage their assignments.
 use super::{LOCATIONS, replace_slot};
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::MarkingMenuView;
 
@@ -10,7 +11,7 @@ pub(super) fn editor(
     menu: &mut MarkingMenuView,
     commands: &[(&str, &str)],
 ) -> bool {
-    ui.text("Search command");
+    ui.plain_text("Search command");
     ui.set_next_item_width(190.);
     ui.input_text("##marking-search", query)
         .hint("Type keyword")
@@ -19,7 +20,7 @@ pub(super) fn editor(
     if ui.small_button("Clear##marking-search-clear") {
         query.clear();
     }
-    ui.text("All Commands");
+    ui.plain_text("All Commands");
     let mut popup_open = false;
     ui.child_window("##marking-command-results")
         .size([255., 100.])
@@ -49,18 +50,18 @@ fn matching<'a>(
 
 fn command_row(ui: &Ui, menu: &mut MarkingMenuView, id: &str, name: &str) -> bool {
     let _command = ui.push_id(id);
-    if ui.selectable(name) {
+    if ui.choice_row(name) {
         ui.open_popup("##marking-command-location");
     }
     let Some(_popup) = ui.begin_popup("##marking-command-location") else {
         return false;
     };
     for (slot, label) in LOCATIONS.into_iter().enumerate() {
-        if ui.menu_item(format!("Assign to {label}")) {
+        if ui.menu_row(format!("Assign to {label}")) {
             replace_slot(menu, slot as u8, id);
         }
     }
-    if ui.menu_item("Add to overflow") {
+    if ui.menu_row("Add to overflow") {
         menu.overflow.get_or_insert_default().push(id.into());
     }
     true

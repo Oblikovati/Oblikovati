@@ -9,6 +9,13 @@ use std::fmt::Write as _;
 
 /// Evaluate whether a Shape Generator study is ready to run and collect warnings.
 /// Example: `let readiness = evaluate_readiness(&study, solid_bodies.len());`
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn evaluate_readiness(study: &ShapeGeneratorStudy, solid_body_count: usize) -> StudyReadiness {
     if solid_body_count != 1 {
         return StudyReadiness {
@@ -59,6 +66,13 @@ pub fn evaluate_readiness(study: &ShapeGeneratorStudy, solid_body_count: usize) 
 
 /// Run the Shape Generator solver for a single-body study.
 /// Example: `let outcome = run_study(&study, 1, 0.156, 24, 44);`
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn run_study(
     study: &ShapeGeneratorStudy,
     solid_body_count: usize,
@@ -129,6 +143,13 @@ pub fn run_study(
 
 /// Render a standalone HTML report for a Shape Generator study.
 /// Example: `let html = render_html_report(&study, &options, "Part1");`
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn render_html_report(
     study: &ShapeGeneratorStudy,
     options: &ReportOptions,
@@ -194,6 +215,13 @@ pub fn render_html_report(
 
 /// Format triangles as a valid ASCII STL solid string.
 /// Example: `let stl = write_ascii_stl("ShapeGeneratorResult", &tris);`
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn write_ascii_stl(name: &str, triangles: &[([f64; 3], [f64; 3], [f64; 3])]) -> String {
     let safe_name: String = name
         .chars()

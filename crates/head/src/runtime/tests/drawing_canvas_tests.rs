@@ -4,69 +4,72 @@
 
 use super::*;
 use oblikovati_api::{
-    types::{
-        BASE_VIEW_FRONT, DRAWING_VIEW_BASE, DRAWING_VIEW_PROJECTED, WORK_PLANE_OFFSET,
-        WORK_REF_XY_PLANE,
-    },
+    types::{WORK_PLANE_OFFSET, WORK_REF_XY_PLANE},
     wire::{
-        AddSectionViewArgs, CreateWorkPlaneArgs, CreateWorkPlaneResult,
-        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_WORK_PLANES_CREATE,
+        AddBaseViewArgs, AddProjectedViewArgs, AddSectionViewArgs, CreateWorkPlaneArgs,
+        CreateWorkPlaneResult, METHOD_DRAWING_SET_MODEL_REFERENCE, METHOD_DRAWING_VIEWS_ADD_BASE,
+        METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION,
+        METHOD_WORK_PLANES_CREATE, SetModelReferenceArgs,
     },
 };
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_drawing::DrawingBaseViewDefinition;
-use oblikovati_foundation::{DocumentKind, DomainError};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
 use oblikovati_workspace::MemoryDocumentFiles;
 
-fn add_named_view(
+fn call_drawing(
     rt: &mut DesktopRuntime<MemoryDocumentFiles>,
-    doc_id: oblikovati_foundation::DocumentId,
-    name: &str,
-    kind: oblikovati_api::types::DrawingViewType,
-    parent: Option<&str>,
-    center: [f64; 2],
+    method: &str,
+    request: &impl serde::Serialize,
 ) {
-    let mut def = DrawingBaseViewDefinition::new(name, BASE_VIEW_FRONT, 1.0, center).unwrap();
-    def.kind = kind;
-    def.parent_view = parent.map(str::to_owned);
-    rt.workspace_mut()
-        .edit_drawing(doc_id, "Add Drawing View", |doc| {
-            doc.add_base_view_definition(0, def)
-                .map_err(|e| DomainError::Validation {
-                    subject: "drawing".into(),
-                    expected: e.to_string(),
-                })
-        })
+    let payload = serde_json::to_vec(request).unwrap();
+    rt.dispatch_wire(method, &payload, &mut || Err("no capture".into()))
         .unwrap();
 }
 
-fn add_section_view(
-    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
-    _doc_id: oblikovati_foundation::DocumentId,
-    name: &str,
-    parent: &str,
-    center: [f64; 2],
-) {
-    let payload = serde_json::to_string(&AddSectionViewArgs {
+fn set_model_reference(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    let request = SetModelReferenceArgs {
+        full_document_name: "part.opd".into(),
+    };
+    call_drawing(rt, METHOD_DRAWING_SET_MODEL_REFERENCE, &request);
+}
+
+fn add_base_view(rt: &mut DesktopRuntime<MemoryDocumentFiles>, name: &str, center: [f64; 2]) {
+    let request = AddBaseViewArgs {
+        name: name.into(),
+        scale: 1.0,
+        center_xmm: center[0],
+        center_ymm: center[1],
+        ..AddBaseViewArgs::default()
+    };
+    call_drawing(rt, METHOD_DRAWING_VIEWS_ADD_BASE, &request);
+}
+
+fn add_projected_view(rt: &mut DesktopRuntime<MemoryDocumentFiles>, name: &str, base: &str) {
+    let request = AddProjectedViewArgs {
+        name: name.into(),
+        base_view: base.into(),
+        direction: "right".into(),
+        center_xmm: 240.0,
+        center_ymm: 140.0,
+    };
+    call_drawing(rt, METHOD_DRAWING_VIEWS_ADD_PROJECTED, &request);
+}
+
+fn add_section_view(rt: &mut DesktopRuntime<MemoryDocumentFiles>, name: &str, parent: &str) {
+    let request = AddSectionViewArgs {
         name: name.into(),
         parent_view: parent.into(),
         x1: 120.0,
         y1: 120.0,
         x2: 120.0,
         y2: 160.0,
-        center_xmm: center[0],
-        center_ymm: center[1],
+        center_xmm: 240.0,
+        center_ymm: 60.0,
         full_depth: true,
         ..AddSectionViewArgs::default()
-    })
-    .unwrap();
-    rt.dispatch_wire(
-        METHOD_DRAWING_VIEWS_ADD_SECTION,
-        payload.as_bytes(),
-        &mut || Err("no capture".into()),
-    )
-    .unwrap();
+    };
+    call_drawing(rt, METHOD_DRAWING_VIEWS_ADD_SECTION, &request);
 }
 
 #[test]
@@ -74,36 +77,13 @@ fn desktop_runtime_opens_drawing_panels_routes_canvas_clicks_and_emits_accesskit
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     let mut guids = DesktopGuidSource::default();
-    let doc_id = rt
-        .workspace_mut()
+    rt.workspace_mut()
         .create_document(DocumentKind::Drawing, "SheetTest", "0.170.0", &mut guids)
         .unwrap();
-    rt.workspace_mut()
-        .edit_drawing(doc_id, "Set Model Reference", |doc| {
-            doc.set_model_reference("part.opd")
-                .map_err(|e| DomainError::Validation {
-                    subject: "drawing".into(),
-                    expected: e.to_string(),
-                })
-        })
-        .unwrap();
-    add_named_view(
-        &mut rt,
-        doc_id,
-        "Front",
-        DRAWING_VIEW_BASE,
-        None,
-        [120.0, 140.0],
-    );
-    add_named_view(
-        &mut rt,
-        doc_id,
-        "Right",
-        DRAWING_VIEW_PROJECTED,
-        Some("Front"),
-        [240.0, 140.0],
-    );
-    add_section_view(&mut rt, doc_id, "Section A-A", "Front", [240.0, 60.0]);
+    set_model_reference(&mut rt);
+    add_base_view(&mut rt, "Front", [120.0, 140.0]);
+    add_projected_view(&mut rt, "Right", "Front");
+    add_section_view(&mut rt, "Section A-A", "Front");
 
     rt.set_drawing_view_hitboxes(vec![
         DrawingViewHitBox {
@@ -235,9 +215,7 @@ fn start_sketch_on_plane_supports_origin_and_custom_work_planes() {
 #[test]
 fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_handlers() {
     use oblikovati_foundation::FeatureId;
-    use oblikovati_gui::{
-        DeclarativeGuiEvent, GuiDrawingSectionAction, GuiOriginPlaneKind, GuiShellAction,
-    };
+    use oblikovati_gui::{DeclarativeGuiEvent, GuiOriginPlaneKind, GuiShellAction};
     use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 
     let _guard = lock_gui_runtime();
@@ -271,14 +249,12 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
         .unwrap()
         .parse()
         .unwrap();
-    rt.handle_shell_action(&GuiShellAction::StartSketchOnWorkPlane(
-        oblikovati_model::feature::FeatureId(wp_num),
-    ));
+    rt.start_sketch_on_plane(&format!("plane/{wp_num}"))
+        .unwrap();
     assert!(rt.status_message().contains("Started sketch on plane/"));
 
     // 2. Drawing document: ExecuteCommand, EditFeature, Viewport clicks, and Drawing shell actions.
-    let doc_id = rt
-        .workspace_mut()
+    rt.workspace_mut()
         .create_document(
             DocumentKind::Drawing,
             "ActionDrawing",
@@ -286,24 +262,9 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
             &mut guids,
         )
         .unwrap();
-    rt.workspace_mut()
-        .edit_drawing(doc_id, "Set Model Reference", |doc| {
-            doc.set_model_reference("part.opd")
-                .map_err(|e| DomainError::Validation {
-                    subject: "drawing".into(),
-                    expected: e.to_string(),
-                })
-        })
-        .unwrap();
-    add_named_view(
-        &mut rt,
-        doc_id,
-        "Front",
-        DRAWING_VIEW_BASE,
-        None,
-        [120.0, 140.0],
-    );
-    add_section_view(&mut rt, doc_id, "Section A-A", "Front", [240.0, 60.0]);
+    set_model_reference(&mut rt);
+    add_base_view(&mut rt, "Front", [120.0, 140.0]);
+    add_section_view(&mut rt, "Section A-A", "Front");
     rt.set_drawing_view_hitboxes(vec![
         DrawingViewHitBox {
             name: "Front".into(),
@@ -346,10 +307,8 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
     assert_eq!(rt.active_drawing_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
 
-    // GuiShellAction::DrawingSection -> open_drawing_panel(SectionView).
-    rt.handle_shell_action(&GuiShellAction::DrawingSection(
-        GuiDrawingSectionAction::Preview(None),
-    ));
+    // The ribbon starts a drawing view tool by its catalog ID.
+    rt.start_command("Drawing.SectionView").unwrap();
     assert_eq!(
         rt.active_drawing_panel(),
         Some(DrawingPanelKind::SectionView)

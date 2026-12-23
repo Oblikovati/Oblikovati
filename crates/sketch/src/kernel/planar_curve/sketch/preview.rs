@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::sampling::require_sampling_options;
 use super::{SketchDisplayPrimitive, SketchSamplingOptionsV1, presentation::display_primitive};
-use crate::sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe, SketchReadIndex};
+use crate::sketch::{Sketch2D, SketchEntityId, SketchReadIndex};
 mod local_model;
+pub(crate) use local_model::build as placement_geometry;
 /// One display member in recipe order; these coordinates never drive model decisions.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacementPreviewMember {
@@ -13,25 +14,7 @@ pub struct PlacementPreviewMember {
     pub center_point: bool,
     pub primitive: SketchDisplayPrimitive,
 }
-/// Sample the same authoring graph used by commit, in a private temporary namespace.
-/// Example: `sample_placement_preview(&recipe, options)?` for a transient outline.
-pub fn sample_placement_preview(
-    recipe: &SketchPlacementRecipe,
-    options: SketchSamplingOptionsV1,
-) -> Result<Vec<PlacementPreviewMember>, String> {
-    sample_placement_preview_with_policy(recipe, options, Default::default())
-}
-/// Sample a solved placement using its document's numerical policy.
-/// Example: `sample_placement_preview_with_policy(&recipe,sampling,solve_options)?`.
-pub fn sample_placement_preview_with_policy(
-    recipe: &SketchPlacementRecipe,
-    options: SketchSamplingOptionsV1,
-    solve_options: oblikovati_solve::nonlinear::SolveOptions,
-) -> Result<Vec<PlacementPreviewMember>, String> {
-    require_sampling_options(options)?;
-    let (geometry, members) = local_model::build(recipe, solve_options)?;
-    sample_sketch_preview_members(&geometry, &members, options)
-}
+
 /// Sample a verified private-copy result without solving it again or exposing entity IDs to picking.
 /// Example: `sample_sketch_preview_members(&geometry, &members, sampling)?` after document preview.
 pub fn sample_sketch_preview_members(

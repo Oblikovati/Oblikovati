@@ -53,7 +53,7 @@ impl PartFixture {
         }
     }
 
-    fn top_face_hex(&self) -> String {
+    pub(crate) fn top_face_hex(&self) -> String {
         hex_encode(&STANDARD.decode(&self.face_key_b64).unwrap())
     }
 

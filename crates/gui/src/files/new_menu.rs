@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Open a document-kind template from the File menu without creating it prematurely.
 use super::GuiDocumentFiles;
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, application::document_creation::templates::GuiTemplateKind};
 use imgui::Ui;
 
@@ -8,7 +9,7 @@ const NEW_MENU: &str = "##file-new-types";
 impl GuiDocumentFiles {
     pub(super) fn new_menu_item(&mut self, ui: &Ui, state: &GuiCommandState) {
         let selected = ui
-            .menu_item_config(super::menu_art::label("New"))
+            .menu_row_config(super::menu_art::label("New"))
             .enabled(!state.transaction_open)
             .build();
         let hover = ui.is_item_hovered() && !state.transaction_open;
@@ -33,7 +34,7 @@ impl GuiDocumentFiles {
         self.new_menu_choices(ui);
     }
     fn new_menu_choices(&mut self, ui: &Ui) {
-        ui.text("Create a file from the available templates");
+        ui.plain_text("Create a file from the available templates");
         ui.separator();
         self.new_kind(ui, "Assembly", GuiTemplateKind::Assembly);
         super::unavailable_file_item(
@@ -49,7 +50,7 @@ impl GuiDocumentFiles {
         self.new_kind(ui, "Presentation", GuiTemplateKind::Presentation);
     }
     fn new_kind(&mut self, ui: &Ui, label: &str, kind: GuiTemplateKind) {
-        if ui.menu_item(label) {
+        if ui.menu_row(label) {
             self.templates.request_kind(kind);
         }
     }

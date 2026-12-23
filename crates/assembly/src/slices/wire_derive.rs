@@ -140,7 +140,7 @@ fn mirror_source_occurrences(
             .map_err(|e| wire_err(METHOD_ASSEMBLY_MIRROR_INTO_PART, e))?
             .cells;
         let mirrored = mul_mat4(reflect, &base);
-        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec(), None)?;
+        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec())?;
         created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
     }
     Ok(created)

@@ -14,7 +14,7 @@ use martensite_tkservice::{
     },
 };
 use martensite_tkv3d::v3d::V3dViewer;
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 
 pub(super) struct SpatialPreviewOverlay {
     source: ViewportSpatialPreview,

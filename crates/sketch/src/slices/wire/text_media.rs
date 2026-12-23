@@ -51,7 +51,7 @@ fn insert_text_entity(
     let mut geom = clone_geom(ctx, sk_id)?;
     let anchor_id = alloc_entity(ctx.allocator)?;
     let text_id = alloc_entity(ctx.allocator)?;
-    geom.add_point(anchor_id, pos)
+    geom.add_defining_point(anchor_id, pos)
         .map_err(|e| Error(e.to_string()))?;
     geom.add_text(SketchText2D {
         id: text_id,

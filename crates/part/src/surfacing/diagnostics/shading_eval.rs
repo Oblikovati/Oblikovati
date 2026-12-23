@@ -36,8 +36,6 @@ pub fn eval_orientation_rgba(
 
 /// Evaluate warm matte Clay w/ AO RGBA colour (`VISUAL-ANALYSIS-MATH.md` §5.1).
 ///
-/// Pass `ao_factor = None` to use a hemisphere sky-normal occlusion proxy (`0.5 + 0.5 * n_z`).
-///
 /// Example: `let rgba = eval_clay_ao_rgba([0.0, 0.0, 1.0], [0.0, 0.0, 1.0], None, &ClayAoConfig::default());`
 pub fn eval_clay_ao_rgba(
     normal: [f64; 3],

@@ -65,7 +65,7 @@ impl ShellOrientationResult {
 /// Example:
 /// ```ignore
 /// let flipped = reverse_surface_orientation(&patch)?;
-/// ```
+/// ```ignore
 pub fn reverse_surface_orientation(
     patch: &NurbsSurfacePatch,
 ) -> Result<NurbsSurfacePatch, TrimExtendError> {
@@ -109,7 +109,7 @@ pub fn reverse_surface_orientation(
 /// let unified = unify_shell_normals(&[patch_a, patch_b_flipped], 1e-4)?;
 /// assert_eq!(unified.flipped, vec![false, true]);
 /// assert_eq!(unified.shared_edge_count, 1);
-/// ```
+/// ```ignore
 pub fn unify_shell_normals(
     patches: &[NurbsSurfacePatch],
     tolerance: f64,

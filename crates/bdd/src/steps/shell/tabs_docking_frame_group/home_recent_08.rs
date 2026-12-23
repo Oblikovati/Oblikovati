@@ -21,12 +21,12 @@ fn then_sort_and_rows_pin_offered_2(world: &mut BddWorld) {
 
 #[when("the user activates Pin")]
 fn when_sort_and_rows_activate_pin(world: &mut BddWorld) {
-    ops::click_control(world, "activates");
+    ops::click_control(world, "Pin");
 }
 
 #[when("I activate Pin")]
 fn when_sort_and_rows_activate_pin_2(world: &mut BddWorld) {
-    ops::click_control(world, "activate");
+    ops::click_control(world, "Pin");
 }
 
 #[then("the control offers Unpin")]
@@ -49,12 +49,12 @@ fn then_sort_and_rows_stays_in_grid(world: &mut BddWorld) {
 
 #[when("the user activates Unpin")]
 fn when_sort_and_rows_activate_unpin(world: &mut BddWorld) {
-    ops::click_control(world, "activates");
+    ops::click_control(world, "Unpin");
 }
 
 #[when("I activate Unpin")]
 fn when_sort_and_rows_activate_unpin_2(world: &mut BddWorld) {
-    ops::click_control(world, "activate");
+    ops::click_control(world, "Unpin");
 }
 
 #[when("the user opens Column Settings and clears Location")]

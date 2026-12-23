@@ -7,8 +7,9 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
-    sketch::{active_part, active_part_id, resolve_sketch_id, sketch_err},
+    sketch::{active_part, active_part_id, sketch_err},
     sketch_drag_policy::{DragEvalContext, PlannedMoveRelaxation, certify_move_with_policies},
+    sketch_entity_input::resolve_sketch_id,
     sketch_transform::apply_exact_transform,
 };
 use crate::workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState};
@@ -402,7 +403,6 @@ fn collect_sorted_target_points(
     point_ids.dedup();
     Ok(point_ids)
 }
-
 fn collect_entity_points(
     geom: &Sketch2D,
     id: SketchEntityId,

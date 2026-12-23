@@ -5,16 +5,6 @@ use super::ops;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/document-creation-generic-candidate.opj` as its active project"
-)]
-fn template_restart_load_generic_project(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/document-creation-generic-candidate.opj",
-    );
-}
-
 #[given("its Metric folder contains a standard part template with the material label Generic")]
 fn template_restart_generic_template_is_available(world: &mut BddWorld) {
     ops::ensure_app_running(world);

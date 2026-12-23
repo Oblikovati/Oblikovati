@@ -11,6 +11,14 @@ impl Viewport {
         Ok(self.extent)
     }
 
+    /// False while the window is minimized or hidden: the host must then not submit a frame.
+    /// Example: `if view.is_presentable() { view.redraw()?; }`.
+    pub fn is_presentable(&self) -> bool {
+        self.target
+            .as_ref()
+            .is_some_and(crate::target::ViewTarget::is_presentable)
+    }
+
     /// Atomically replace the GUI on this view; the kernel owns the compiled packet through presentation.
     /// Example: `view.submit_gui_frame(&compiler, &output.draws)?; view.redraw()?;`.
     pub fn submit_gui_frame(

@@ -253,7 +253,7 @@ fn format_preferred_expression(
     format!("{preferred:.6} {suffix}")
 }
 
-type GeomCandidate = (usize, u64, &'static str, Vec<u64>);
+type GeomCandidate = (usize, u64, String, Vec<u64>);
 
 fn try_relax_geometric(
     ctx: &DragEvalContext<'_>,
@@ -281,8 +281,8 @@ fn try_remove_subset(
     approval_required: bool,
 ) -> Option<PlannedMoveRelaxation> {
     let mut relaxed = ctx.geom.clone();
-    for &(_, cid, _, _) in subset {
-        relaxed.remove_constraint_raw(cid, false).ok()?;
+    for (_, cid, _, _) in subset {
+        relaxed.remove_constraint_raw(*cid, false).ok()?;
     }
     let cert = ctx.run_drag(ctx.doc.parameters(), &relaxed).ok()?;
     let geometric_changes = build_geometric_changes(subset, approval_required);

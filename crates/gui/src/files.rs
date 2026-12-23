@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_opening::OpenDialog;
 use crate::application::document_saving::{
     close_prompt::{CloseOutcome, ClosePrompt},
@@ -36,7 +37,6 @@ const FILE_MENU_WIDTH: f32 = 560.;
 #[derive(Default)]
 pub(crate) struct GuiDocumentFiles {
     pub(crate) templates: crate::application::document_creation::TemplateChooser,
-    projects: crate::application::project_dialog::ProjectsDialog,
     recent_menu: RecentMenu,
     open: OpenDialog,
     save_as: SaveAsDialog,
@@ -54,7 +54,6 @@ impl GuiDocumentFiles {
         &mut self,
         registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
-        self.projects.register_dockable(registry, "file-projects")?;
         self.templates.register_dockables(registry)?;
         self.open.register_dockables(registry)
     }
@@ -116,14 +115,14 @@ impl GuiDocumentFiles {
             ui.columns(1, "file-menu-layout-end", false);
             ui.separator();
             menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
-                self.options_requested |= ui.menu_item(menu_art::label("Options..."));
+                self.options_requested |= ui.menu_row(menu_art::label("Options..."));
             });
             menu_art::command(ui, icons, IconGlyph::Preferences, true, || {
                 self.check_updates_requested |=
-                    ui.menu_item(menu_art::label("Check for Updates..."));
+                    ui.menu_row(menu_art::label("Check for Updates..."));
             });
             menu_art::command(ui, icons, IconGlyph::WindowClose, true, || {
-                if ui.menu_item(menu_art::label("Exit")) {
+                if ui.menu_row(menu_art::label("Exit")) {
                     actions.push(GuiShellAction::Exit);
                 }
             });
@@ -186,7 +185,7 @@ impl GuiDocumentFiles {
     }
     fn document_properties_item(&mut self, ui: &Ui, state: &GuiCommandState) {
         self.properties_requested |= ui
-            .menu_item_config(menu_art::label("Document Properties"))
+            .menu_row_config(menu_art::label("Document Properties"))
             .enabled(state.document.is_some() && !self.home_in_front)
             .build();
     }
@@ -197,10 +196,6 @@ impl GuiDocumentFiles {
     /// Open the new-document chooser; example: from the Quick Access Toolbar.
     pub(crate) fn request_new(&mut self) {
         self.templates.request();
-    }
-    /// Open project settings; example: `files.request_projects()` from quick access.
-    pub(crate) fn request_projects(&mut self) {
-        self.projects.request();
     }
     /// Open the Open dialog; example: from the Quick Access Toolbar.
     pub(crate) fn request_open(&mut self) {
@@ -234,7 +229,7 @@ impl GuiDocumentFiles {
     }
     fn open_menu_item(&mut self, ui: &Ui, state: &GuiCommandState) {
         if ui
-            .menu_item_config(menu_art::label("Open..."))
+            .menu_row_config(menu_art::label("Open..."))
             .enabled(!state.transaction_open)
             .build()
         {
@@ -245,7 +240,7 @@ impl GuiDocumentFiles {
     fn save_as_menu_item(&mut self, ui: &Ui, state: &GuiCommandState) {
         let enabled = state.document.is_some() && !state.transaction_open && !self.home_in_front;
         ui.menu_with_enabled(menu_art::label("Save As"), enabled, || {
-            let chosen = ui.menu_item("Save As...");
+            let chosen = ui.menu_row("Save As...");
             ui.text_disabled("Save under a new name and keep working on the new file.");
             if let Some(document) = state.document.filter(|_| chosen) {
                 self.save_as
@@ -270,7 +265,6 @@ impl GuiDocumentFiles {
     ) {
         self.templates.panel(ui, state, actions, icons);
         self.open.panel(ui, state, actions);
-        self.projects.panel(ui, state, actions);
     }
     pub(crate) fn answer_close_prompt(&mut self, choice: crate::GuiClosePromptChoice) {
         self.close_prompt.answer_accessibly(choice);
@@ -334,7 +328,6 @@ impl GuiDocumentFiles {
             || self.save_as.is_opening()
             || self.open.is_opening()
             || self.templates.needs_frame()
-            || self.projects.needs_frame()
     }
 }
 fn document_name(state: &GuiCommandState, document: u64) -> &str {
@@ -350,7 +343,7 @@ fn active_name(state: &GuiCommandState) -> &str {
         .map_or("Part", |document| document_name(state, document))
 }
 fn unavailable_file_item(ui: &Ui, label: &str, reason: &str) {
-    ui.menu_item_config(label).enabled(false).build();
+    ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text(reason);
     }
@@ -358,7 +351,7 @@ fn unavailable_file_item(ui: &Ui, label: &str, reason: &str) {
 fn file_save_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let can_save = state.document.is_some() && !state.transaction_open;
     if ui
-        .menu_item_config(menu_art::label("Save"))
+        .menu_row_config(menu_art::label("Save"))
         .enabled(can_save)
         .build()
     {
@@ -367,7 +360,7 @@ fn file_save_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAc
 }
 fn file_close_item(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let chosen = ui
-        .menu_item_config(menu_art::label("Close"))
+        .menu_row_config(menu_art::label("Close"))
         .enabled(state.document.is_some() && !state.transaction_open)
         .build();
     if let Some(id) = state.document.filter(|_| chosen) {

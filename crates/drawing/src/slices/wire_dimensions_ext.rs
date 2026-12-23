@@ -50,10 +50,12 @@ pub(super) fn try_dispatch_dimensions_ext(
     Some(match method {
         METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR => handle_add_angular(doc, source_part, json),
         METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH => handle_add_arc_length(doc, source_part, json),
-        METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE => {
+        METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE if !source_params.is_empty() => {
             handle_list_retrievable(doc, source_params, json)
         }
-        METHOD_DRAWING_DIMENSIONS_RETRIEVE => handle_retrieve(doc, source_params, json),
+        METHOD_DRAWING_DIMENSIONS_RETRIEVE if !source_params.is_empty() => {
+            handle_retrieve(doc, source_params, json)
+        }
         _ => return None,
     })
 }

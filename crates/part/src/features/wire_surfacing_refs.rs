@@ -19,8 +19,8 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             CurveEditRecipe, MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
-            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, resolve_curve_ref,
-            resolve_surface_body_ref,
+            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, resolve_curve_ref_before,
+            resolve_surface_body_ref_before,
         },
     },
     features::wire_helpers::wire_err,
@@ -55,55 +55,51 @@ pub(super) struct ResolvedCurveInput {
 pub(super) fn finalize_with_refs(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    finalize_with_curve_recipe(doc, kind, requested, op, input_refs, None)
+    finalize_with_curve_recipe(doc, kind, op, input_refs, None)
 }
 
 /// Validate, bind IDs, attach an optional [`CurveEditRecipe`], and construct a surfacing feature.
 pub(super) fn finalize_with_curve_recipe(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     curve_recipe: Option<CurveEditRecipe>,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let opts = SurfacingEvalOptions::default();
-    finalize_surfacing_def(doc, kind, requested, op, input_refs, curve_recipe, opts)
+    finalize_surfacing_def(doc, kind, op, input_refs, curve_recipe, opts)
 }
 
 /// Validate, bind IDs, attach explicit [`MeshFeatureOptions`], and construct a surfacing feature.
 pub(super) fn finalize_with_mesh_options(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     mesh_options: MeshFeatureOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let opts = SurfacingEvalOptions::from_mesh(Some(mesh_options));
-    finalize_surfacing_def(doc, kind, requested, op, input_refs, None, opts)
+    finalize_surfacing_def(doc, kind, op, input_refs, None, opts)
 }
 
 /// Validate, bind IDs, attach [`SurfacingEvalOptions`], and construct a surfacing feature (#4251).
 pub(super) fn finalize_with_eval_options(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     eval_options: SurfacingEvalOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    finalize_surfacing_def(doc, kind, requested, op, input_refs, None, eval_options)
+    finalize_surfacing_def(doc, kind, op, input_refs, None, eval_options)
 }
 
+/// The name in the result has no number: `features.add` numbers it once.
 fn finalize_surfacing_def(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     curve_recipe: Option<CurveEditRecipe>,
@@ -113,22 +109,15 @@ fn finalize_surfacing_def(
     let snap = doc.to_eval_snapshot();
     let mut def = SurfacingFeatureDefinition::new_with_eval_options(op, input_refs, eval_options)
         .map_err(|e| wire_err(kind, e))?
-        .with_bound_ids(&snap);
+        .with_bound_ids(&snap)
+        .with_tool(kind);
     if let Some(recipe) = curve_recipe {
         def = def.with_curve_edit_recipe(recipe);
     }
-    let name = next_feature_name(doc, prefix, requested);
-    Ok((name, PartFeatureDefinition::Surfacing(Box::new(def))))
-}
-
-pub(super) fn next_feature_name(
-    doc: &PartDocument,
-    prefix: &str,
-    requested: Option<String>,
-) -> String {
-    requested
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1))
+    Ok((
+        prefix.to_owned(),
+        PartFeatureDefinition::Surfacing(Box::new(def)),
+    ))
 }
 
 /// Collect optional geometry refs into a `Vec<SurfacingGeometryRef>`.
@@ -164,83 +153,12 @@ fn build_resolved_surface(
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
     let snap = doc.to_eval_snapshot();
-    let (patch, body) =
-        resolve_surface_body_ref(&snap, &geom_ref).map_err(|e| wire_err(label, e))?;
+    let found = resolve_surface_body_ref_before(&snap, &geom_ref, doc.first_rolled_back());
+    let (patch, body) = found.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedSurfaceInput {
         patch,
         body,
         geom_ref: Some(geom_ref),
-    })
-}
-
-/// Resolve the latest live surface body in `doc`.
-pub(super) fn resolve_latest_surface_input(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    label: &str,
-) -> Result<ResolvedSurfaceInput, DomainError> {
-    let mut last = resolve_last_n_surfaces(doc, eval, 1, label)?;
-    Ok(last.remove(0))
-}
-
-/// Resolve the last `count` live surface bodies in `doc` (oldest-to-newest among those `count`).
-pub(super) fn resolve_last_n_surfaces(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    count: usize,
-    label: &str,
-) -> Result<Vec<ResolvedSurfaceInput>, DomainError> {
-    let selectors = collect_last_surface_selectors(doc, eval, count, label)?;
-    selectors
-        .iter()
-        .map(|sel| resolve_surface_input(doc, eval, sel, label))
-        .collect()
-}
-
-fn collect_last_surface_selectors(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    count: usize,
-    label: &str,
-) -> Result<Vec<SurfacingEntityRef>, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let slots = collect_surface_slots(&evaluated);
-    if slots.len() < count {
-        let msg = format!(
-            "at least {count} existing surface bodies, found {}",
-            slots.len()
-        );
-        return Err(wire_err(label, msg));
-    }
-    Ok(slots[slots.len() - count..].to_vec())
-}
-
-fn collect_surface_slots(evaluated: &crate::eval::EvaluatedPart) -> Vec<SurfacingEntityRef> {
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .filter_map(|((fid, _), s)| surface_selector_from_slot(fid, s, scope, guid))
-        .collect()
-}
-
-fn surface_selector_from_slot(
-    fid: FeatureId,
-    solid: &crate::kernel::NamedSolid,
-    scope: &oblikovati_foundation::EvaluationScope,
-    guid: oblikovati_foundation::DocumentGuid,
-) -> Option<SurfacingEntityRef> {
-    let raw = solid.body_reference_key(scope, guid).ok()?;
-    let topo = solid.topology_summary(scope, guid, raw).ok()?;
-    if topo.faces == 0 {
-        return None;
-    }
-    let key = hex_key(raw);
-    Some(SurfacingEntityRef {
-        feature_id: fid.0,
-        reference_key: key.clone(),
-        body_key: key,
-        ..Default::default()
     })
 }
 
@@ -272,7 +190,8 @@ fn build_resolved_curve(
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
     let snap = doc.to_eval_snapshot();
-    let curve = resolve_curve_ref(&snap, &geom_ref).map_err(|e| wire_err(label, e))?;
+    let curve = resolve_curve_ref_before(&snap, &geom_ref, doc.first_rolled_back());
+    let curve = curve.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedCurveInput {
         curve,
         geom_ref: Some(geom_ref),

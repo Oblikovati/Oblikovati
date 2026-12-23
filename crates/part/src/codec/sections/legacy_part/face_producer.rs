@@ -4,6 +4,13 @@ use super::{LegacyPartCandidate, PackageCodecError, failure};
 
 /// A role in the Go extrusion's original topological lineage.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub enum LegacyExtrusionFaceRole {
     StartCap,
     EndCap,
@@ -33,6 +40,13 @@ impl LegacyPartCandidate {
 
     /// Identify one unambiguous source extrusion; this does not resolve a Rust face.
     /// Example: `let producer = candidate.extrusion_face_producer(&key)?;`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn extrusion_face_producer(
         &self,
         key: &[u8],

@@ -409,7 +409,7 @@ oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points
 oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {40, 0}, {40, 30} } }
 oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {40, 30}, {0, 30} } }
 oblikovati.sketch.addEntity{ sketchIndex = sk.sketchIndex, kind = "line", points = { {0, 30}, {0, 0} } }
-local ext = oblikovati.features.add{ kind = "extrude", args = { name = "Ext1", sketch = sk.sketchIndex, distance = "20 mm" } }
+local ext = oblikovati.features.add{ kind = "extrude", args = { name = "Ext1", sketchIndex = sk.sketchIndex, distance = "20 mm" } }
 assert(oblikovati.features.get{ id = ext.id }.feature.name == "Ext1")
 oblikovati.features.edit{ id = ext.id, scalars = { { index = 0, value = "4" } } }
 local props = oblikovati.call("body.physicalProperties", {})

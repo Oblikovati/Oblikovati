@@ -31,6 +31,13 @@ use oblikovati_api::{
 
 impl TransientBrepRegistry {
     /// Validate a bottom-up `BrepBodyDefinition` and, when valid, construct and adopt the body.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn create_from_definition(
         &mut self,
         def: &BrepBodyDefinition,

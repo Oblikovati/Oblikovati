@@ -240,7 +240,7 @@ fn sample_browser_rows() -> Vec<BrowserFeatureRow> {
         BrowserFeatureRow {
             id: FeatureId::new(1).unwrap(),
             name: "Extrusion1".into(),
-            kind: "Extrude".into(),
+            kind: "Extrude",
             suppressed: false,
             healthy: true,
             health_summary: String::new(),
@@ -249,7 +249,7 @@ fn sample_browser_rows() -> Vec<BrowserFeatureRow> {
         BrowserFeatureRow {
             id: FeatureId::new(2).unwrap(),
             name: "Fillet1".into(),
-            kind: "Fillet".into(),
+            kind: "Fillet",
             suppressed: true,
             healthy: true,
             health_summary: String::new(),
@@ -258,7 +258,7 @@ fn sample_browser_rows() -> Vec<BrowserFeatureRow> {
         BrowserFeatureRow {
             id: FeatureId::new(3).unwrap(),
             name: "Shell1".into(),
-            kind: "Shell".into(),
+            kind: "Shell",
             suppressed: false,
             healthy: false,
             health_summary: "Degenerate face".into(),

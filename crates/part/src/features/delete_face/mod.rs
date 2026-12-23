@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.DeleteFace` (alias `"DF"`) (#3918).
 
+mod panel;
+
 use crate::{
     feature::delete_face::{DeleteFaceDefinition, DeleteFaceRecipe},
     features::spec::prelude::*,
 };
+pub(crate) use panel::panel_request;
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -49,6 +52,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 });
 
 pub(crate) fn wire_add(
@@ -84,13 +88,13 @@ fn build_delete_face_recipe(
     })
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::DeleteFace(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
     panel_map([
-        ("faces", sel_val(vec![format!("{} face(s)", r.faces.len())])),
+        ("faces", face_values(&r.faces)),
         ("heal", PanelValue::Toggle(r.heal_remaining_faces)),
         (
             "select_lump_or_void",

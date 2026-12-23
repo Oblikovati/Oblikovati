@@ -28,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(ref persist_path) = path {
             let loaded = super::prompt_preferences::load_from_path(persist_path)?;
             self.frame.prompt_preferences = loaded;
+            self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)
@@ -42,6 +43,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn reset_empty_display_scene(&mut self) {
         self.current_scene = scene_upload::empty_viewport_scene();
+        self.frame.sketches.show(None);
+        self.frame.annotations.clear();
         self.frame.browser_rows.clear();
         self.frame.window_title = "Oblikovati".into();
         self.frame.scene_dirty = true;
@@ -51,8 +54,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
         let sectioned = self.clip_scene_for_active_section(base_scene);
         self.current_scene = self.clip_scene_for_live_planes(sectioned);
+        self.frame.sketches.show(snapshot.sketches.clone());
+        self.refresh_sketch_annotations();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
+        self.name_front_window();
         self.frame.scene_dirty = true;
     }
 
@@ -74,7 +80,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SaveDocumentAs(req) => self.save_document_as_shell_action(req),
             GuiShellAction::ActivateDocument(req) => self.activate_document_shell_action(req),
             GuiShellAction::CloseDocument(req) => self.close_document_shell_action(req),
-            GuiShellAction::EditSketch { document, .. } => self.edit_sketch_shell_action(*document),
             GuiShellAction::FinishSketch => self.finish_active_sketch_shell_action(),
             GuiShellAction::Exit => self.handle_close_requested(),
             _ => return false,
@@ -127,16 +132,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// A document with several windows shows the one that was in front before.
     fn activate_document_shell_action(&mut self, req: &ActivateDocumentArgs) {
-        let Ok(doc_id) = DocumentId::new(req.id) else {
-            return;
-        };
-        if let Err(err) = self.workspace.set_active_document(doc_id) {
-            self.status_message = err.to_string();
-            return;
-        }
-        if let Err(err) = self.sync_display_from_workspace() {
-            self.status_message = err;
+        let windows = self.workspace.document_windows();
+        let mut own = windows.iter().filter(|it| it.document.raw() == req.id);
+        let front = own.find(|window| window.active);
+        let id = front.map_or(req.id, |window| window.id());
+        if let Err(cause) = self.activate_document_window(id) {
+            self.status_message = cause;
         }
     }
 
@@ -148,12 +151,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err.to_string();
             return;
         }
-        self.frame
-            .applied_sketch_constraints
-            .retain(|(id, ..)| *id != doc_id);
-        if self.frame.active_sketch_doc == Some(doc_id) {
-            self.frame.active_sketch_doc = None;
-        }
+        self.forget_closed_sketch();
+        self.forget_windows_of_closed_documents();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
@@ -193,25 +192,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn edit_sketch_shell_action(&mut self, document: u64) {
-        let Ok(doc_id) = DocumentId::new(document) else {
-            return;
-        };
-        if !self.workspace.documents().contains_key(&doc_id) {
-            return;
-        }
-        self.clear_sketch_operation_prompts();
-        self.frame.active_sketch_doc = Some(doc_id);
-        self.status_message = "Editing sketch".into();
-    }
-
     fn finish_active_sketch_shell_action(&mut self) {
-        self.frame.active_sketch_doc = None;
+        let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();
-        drop(self.sketch_panels.cancel());
-        self.shell.close_sketch_panel();
-        self.status_message = "Finished sketch".into();
+        drop(self.workspace.escape_command_line());
+        self.shell.close_property_panel();
+        self.status_message = left.err().unwrap_or_else(|| "Finished sketch".into());
     }
 }
 

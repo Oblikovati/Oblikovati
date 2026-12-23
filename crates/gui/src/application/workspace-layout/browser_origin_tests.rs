@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Headless coverage for origin folder rows, overlays, and view-click handling.
+use super::*;
+use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::{GuiAuthoringContext, GuiOriginPlane, GuiOriginPlaneKind};
+
+#[test]
+fn browser_origin_rows_and_viewport_overlays_render() {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+
+    let mut view = BrowserView::default();
+    view.selected_origin_row = Some(0);
+    view.focused_origin_row = Some(1);
+    view.hovered_origin_row = Some(3);
+    view.extra_origin_highlights.push(6);
+    view.document_area = Some(WorkspaceArea {
+        left: 0.,
+        top: 0.,
+        right: 1024.,
+        bottom: 768.,
+    });
+
+    let commands = GuiCommandState {
+        document: Some(1),
+        authoring: GuiAuthoringContext::Part,
+        origin_center: Some([400, 300]),
+        origin_planes: vec![
+            GuiOriginPlane {
+                kind: GuiOriginPlaneKind::Xy,
+                corners: [[100, 100], [200, 100], [200, 200], [100, 200]],
+                automatic_corners: [[110, 110], [210, 110], [210, 210], [110, 210]],
+                picker_corners: [[105, 105], [205, 105], [205, 205], [105, 205]],
+            },
+            GuiOriginPlane {
+                kind: GuiOriginPlaneKind::Yz,
+                corners: [[100, 100], [200, 100], [200, 200], [100, 200]],
+                automatic_corners: [[110, 110], [210, 110], [210, 210], [110, 210]],
+                picker_corners: [[105, 105], [205, 105], [205, 205], [105, 205]],
+            },
+            GuiOriginPlane {
+                kind: GuiOriginPlaneKind::Xz,
+                corners: [[100, 100], [200, 100], [200, 200], [100, 200]],
+                automatic_corners: [[110, 110], [210, 110], [210, 210], [110, 210]],
+                picker_corners: [[105, 105], [205, 105], [205, 205], [105, 205]],
+            },
+        ],
+        origin_axes: vec![
+            GuiOriginAxis {
+                label: "X Axis",
+                ends: [[100, 300], [500, 300]],
+                automatic_ends: [[120, 300], [480, 300]],
+            },
+            GuiOriginAxis {
+                label: "Y Axis",
+                ends: [[300, 100], [300, 500]],
+                automatic_ends: [[300, 120], [300, 480]],
+            },
+            GuiOriginAxis {
+                label: "Z Axis",
+                ends: [[200, 200], [400, 400]],
+                automatic_ends: [[220, 220], [380, 380]],
+            },
+        ],
+        ..Default::default()
+    };
+    let request = GuiFrameRequest {
+        extent: [1024, 768],
+        events: Vec::new(),
+        commands: commands.clone(),
+        status: None,
+        delta_seconds: 1.0 / 60.0,
+        framebuffer_scale: [1.0, 1.0],
+    };
+    view.toggle_origin_auto_resize(1, 0);
+
+    let mut actions = Vec::new();
+    let ui = ctx.frame();
+    ui.window("Origin Probe").build(|| {
+        origin_branch_menu(ui, &mut view);
+        for (idx, label) in ORIGIN_ROWS.iter().enumerate() {
+            origin_row(ui, &commands, &mut view, idx, label, &mut actions);
+        }
+        draw_selected_origin(ui, &request, Some(0), 0..ORIGIN_ROWS.len(), &view, true);
+        follow_view_click(ui, &commands, &mut view, false, false, &mut actions);
+    });
+    ctx.render();
+}

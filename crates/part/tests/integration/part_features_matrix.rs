@@ -195,7 +195,9 @@ fn fillet_chamfer_shell_cut_mirror_and_downstream_consumers_work_with_real_linea
     // Verify ADR-0021 keys & downstream Viewport, Drawing HLR, and Assembly consumers.
     assert!(e6.face_reference_keys(cut).unwrap().len() >= 10);
     assert!(!e6.subentity_reference_keys(cut).unwrap().is_empty());
-    let meshes = e6.tessellate_body(cut, default_mesh_options()).unwrap();
+    let meshes = e6
+        .tessellate_body((cut, 0), default_mesh_options())
+        .unwrap();
     assert!(!meshes.is_empty());
     let hlr = e6.project_hlr(xy_projection_frame()).unwrap();
     assert!(!hlr.visible.is_empty());

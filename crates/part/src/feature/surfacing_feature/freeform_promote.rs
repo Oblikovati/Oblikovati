@@ -7,7 +7,7 @@ use crate::feature::{
         FreeformBoxDirection, FreeformCylinderDirection, FreeformDefinition, FreeformPrimitive,
     },
     non_parametric_base::BrepBodyModel,
-    work_plane::{WorkPlaneOrigin, WorkPlaneReference, WorkPlaneResolver},
+    work_plane::{WorkPlaneReference, WorkPlaneResolver},
 };
 use crate::history::DocumentSnapshot;
 use crate::sketch::SketchPlane;
@@ -34,12 +34,12 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
         .ok();
     let resolve_plane = |plane_ref: &WorkPlaneReference| -> SketchPlane {
         match plane_ref {
-            WorkPlaneReference::Origin(o) => o.plane(),
+            WorkPlaneReference::Origin(o) => crate::sketch::SketchPlane::from_origin(*o),
             WorkPlaneReference::Feature(fid) => eval
                 .as_ref()
                 .and_then(|e| e.plane(*fid).ok())
-                .unwrap_or_else(|| WorkPlaneOrigin::XY.plane()),
-            _ => WorkPlaneOrigin::XY.plane(),
+                .unwrap_or_else(crate::sketch::SketchPlane::xy),
+            _ => crate::sketch::SketchPlane::xy(),
         }
     };
     let mut all_verts: Vec<[f64; 3]> = Vec::new();

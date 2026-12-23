@@ -5,8 +5,8 @@ use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, model_tree},
         shared::{
-            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
-            right_click_part_widget, tap_part_key,
+            assert_text_visible, assert_widget_visible, click_part_widget, ensure_live_part,
+            execute_part_command, right_click_part_widget, tap_part_key,
         },
     },
     world::BddWorld,
@@ -107,6 +107,7 @@ fn viewport_visible_alongside_panel(world: &mut BddWorld) {
 
 #[given("a feature Properties panel is floating over a part workspace")]
 fn floating_properties_panel_over_part(world: &mut BddWorld) {
+    ensure_live_part(world);
     execute_part_command(world, "Part.Extrude");
     assert_widget_visible(world, "Extrude");
 }

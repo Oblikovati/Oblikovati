@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of a Chamfer.
+use crate::{
+    document::PartDocument,
+    eval::{EvaluatedPart, PartEvaluationService},
+    feature::{
+        chamfer::ChamferDefinition,
+        chamfer_options::{
+            ChamferDrivenDimension, ChamferMode, ChamferOptions, ChamferPartialSpec,
+        },
+        part::PartFeatureDefinition,
+    },
+    features::{
+        feature_args::{contract_args, positive_length, require_choice, require_unused},
+        selection::{BodySelection, EdgeSource, edge_selection, face_at, find_body_by_key},
+        wire_helpers::{
+            dto::decode_wire_ref, json_name, json_opt_angle_rad, json_opt_length_cm, wire_err,
+        },
+    },
+};
+use oblikovati_api::wire::featureargs::{self, Chamfer, GeomFaceSel};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+
+/// Make a Chamfer from its contract arguments.
+///
+/// `referenceFaceGeom` selects the reference face by its geometry (#4237).
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: Chamfer = contract_args(v, featureargs::KIND_CHAMFER)?;
+    require_choice(v, "concaveStrategy", "outward", "chamfer")?;
+    let distance = positive_length(doc, v, "distance", "chamfer")?;
+    let part = eval.evaluate(doc)?;
+    let source = EdgeSource {
+        refs: args.edge_refs.as_deref(),
+        geometry: args.edges_geom.as_deref(),
+        args: v,
+    };
+    let picked = edge_selection(&part, &source, "chamfer")?;
+    let mut options = mode_options(doc, &part, v, &args)?;
+    options.partial = partial_span(doc, &part, v, &picked)?;
+    let def = ChamferDefinition::with_options(picked.body, picked.keys, distance, options);
+    let def = def.map_err(|cause| wire_err("chamfer", cause))?;
+    let name = json_name(v, "Chamfer");
+    Ok((name, PartFeatureDefinition::Chamfer(Box::new(def))))
+}
+
+fn mode_options(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    v: &Value,
+    args: &Chamfer,
+) -> Result<ChamferOptions, DomainError> {
+    let mode = chamfer_mode(&args.chamfer_type)?;
+    let mut options = ChamferOptions {
+        mode,
+        ..ChamferOptions::default()
+    };
+    let unused: &[&str] = match mode {
+        ChamferMode::EqualDistance => &["distance2", "angle", "referenceFace", "referenceFaceGeom"],
+        ChamferMode::TwoDistances => &["angle"],
+        ChamferMode::DistanceAndAngle => &["distance2"],
+    };
+    require_unused(v, unused, &format!("chamfer {:?}:", args.chamfer_type))?;
+    match mode {
+        ChamferMode::EqualDistance => return Ok(options),
+        ChamferMode::TwoDistances => {
+            options.distance2 = Some(positive_length(doc, v, "distance2", "chamfer")?);
+        }
+        ChamferMode::DistanceAndAngle => options.angle_deg = chamfer_angle(doc, v)?,
+    }
+    options.reference_face = reference_face(part, v, args)?;
+    Ok(options)
+}
+
+/// The spellings with a hyphen are older than the contract (#4237).
+fn chamfer_mode(text: &str) -> Result<ChamferMode, DomainError> {
+    match text.trim() {
+        "" | "distance" | "equal-distance" => Ok(ChamferMode::EqualDistance),
+        "distanceAndAngle" | "distance-angle" => Ok(ChamferMode::DistanceAndAngle),
+        "twoDistances" | "two-distance" => Ok(ChamferMode::TwoDistances),
+        other => Err(wire_err(
+            format!("chamfer chamferType {other:?}"),
+            "distance, distanceAndAngle, or twoDistances",
+        )),
+    }
+}
+
+fn chamfer_angle(doc: &PartDocument, v: &Value) -> Result<f64, DomainError> {
+    let radians = json_opt_angle_rad(doc, v, "angle")?;
+    let degrees = radians.map(f64::to_degrees);
+    let usable = degrees.filter(|angle| *angle > 0.0 && *angle < 90.0);
+    usable.ok_or_else(|| {
+        let subject = format!("chamfer angle {}", v["angle"]);
+        wire_err(subject, "more than 0 deg and less than 90 deg")
+    })
+}
+
+fn reference_face(
+    part: &EvaluatedPart,
+    v: &Value,
+    args: &Chamfer,
+) -> Result<Option<Vec<u8>>, DomainError> {
+    if !args.reference_face.trim().is_empty() {
+        return decode_wire_ref(&args.reference_face, "referenceFace").map(Some);
+    }
+    let key = "referenceFaceGeom";
+    let Some(raw) = v.get(key).filter(|raw| !raw.is_null()) else {
+        return Ok(None);
+    };
+    let selector: GeomFaceSel = contract_args(raw, key)?;
+    face_at(part, &selector, "chamfer referenceFaceGeom").map(Some)
+}
+
+/// Read the part of the edge that gets the bevel; no `partialLength` means all of it.
+fn partial_span(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    v: &Value,
+    picked: &BodySelection,
+) -> Result<Option<ChamferPartialSpec>, DomainError> {
+    let start = json_opt_length_cm(doc, v, "partialStart")?.unwrap_or(0.0);
+    if json_opt_length_cm(doc, v, "partialLength")?.is_none() {
+        require_unused(v, &["partialStart"], "chamfer without partialLength:")?;
+        return Ok(None);
+    }
+    let length = positive_length(doc, v, "partialLength", "chamfer")?;
+    let length = length.resolve(doc.parameters());
+    let length = length.map_err(|cause| wire_err("chamfer partialLength", cause))?;
+    let edge = sole_edge_length(part, picked)?;
+    let rest = edge - start - length;
+    if start < 0.0 || rest < 0.0 {
+        let subject = format!("chamfer partialStart {start} cm and partialLength {length} cm");
+        return Err(wire_err(subject, format!("a span of the {edge} cm edge")));
+    }
+    Ok(Some(ChamferPartialSpec {
+        edge_length_cm: edge,
+        to_start_cm: start,
+        chamfer_length_cm: length,
+        to_end_cm: rest,
+        driven: ChamferDrivenDimension::ToEnd,
+    }))
+}
+
+fn sole_edge_length(part: &EvaluatedPart, picked: &BodySelection) -> Result<f64, DomainError> {
+    let [edge] = picked.keys.as_slice() else {
+        let subject = format!("chamfer partialLength with {} edges", picked.keys.len());
+        return Err(wire_err(subject, "one edge"));
+    };
+    let body = find_body_by_key(part, &picked.body, "chamfer")?;
+    let length = body.edge_length(part.scope(), part.document_guid(), edge);
+    length.map_err(|cause| wire_err("chamfer partialLength", cause))
+}

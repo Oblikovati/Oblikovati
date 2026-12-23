@@ -96,7 +96,7 @@ fn verify_freeform_persists(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut
 }
 
 fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
-    let req = json!({ "definitionType": 1 });
+    let req = json!({ "definitionType": oblikovati_api::types::DIRECTIONAL_LIGHT });
     let l0 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req.clone());
     let l1 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req);
     assert_eq!(
@@ -285,52 +285,6 @@ fn stitch_edit_commit_hydrates_surfaces_and_persists_maintain_as_surface() {
     assert!(
         matches!(def, oblikovati_part::PartFeatureDefinition::Stitch(s) if !s.maintain_as_surface()),
         "maintainAsSurface edit was dropped"
-    );
-}
-
-fn flip_toggle() -> oblikovati_command_core::PanelControlSpec {
-    oblikovati_command_core::PanelControlSpec::Toggle {
-        id: "flip".into(),
-        label: "Flip".into(),
-        checked: false,
-    }
-}
-
-#[test]
-fn scalar_create_arg_prefers_the_edited_value_over_the_spec_default() {
-    use crate::workspace_tool_commit::scalar_create_arg;
-    use oblikovati_command_core::{PanelControlSpec, PanelValue};
-    let mut values = std::collections::BTreeMap::new();
-    assert_eq!(
-        scalar_create_arg(&flip_toggle(), &values),
-        Some(("flip", json!(false)))
-    );
-    values.insert("flip".to_owned(), PanelValue::Toggle(true));
-    assert_eq!(
-        scalar_create_arg(&flip_toggle(), &values),
-        Some(("flip", json!(true)))
-    );
-    let text = PanelControlSpec::TextInput {
-        id: "name".into(),
-        label: "Name".into(),
-        value: "Srf1".into(),
-        required: false,
-    };
-    assert_eq!(
-        scalar_create_arg(&text, &values),
-        Some(("name", json!("Srf1")))
-    );
-    let choice = PanelControlSpec::EnumChoice {
-        id: "mode".into(),
-        label: "Mode".into(),
-        options: vec!["a".into(), "b".into()],
-        selected: "a".into(),
-        radio: false,
-    };
-    values.insert("mode".to_owned(), PanelValue::Choice("b".into()));
-    assert_eq!(
-        scalar_create_arg(&choice, &values),
-        Some(("mode", json!("b")))
     );
 }
 

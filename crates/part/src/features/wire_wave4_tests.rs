@@ -2,6 +2,8 @@
 //! Wave 4 regression tests for `freeform.*` cage/NURBS mutations, `body.{rename,setVisible,list}`,
 //! multi-sample `analysis.measure` (`length`, `minDistance`, `angle`), and `analysis.continuity`.
 
+mod ext;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,

@@ -17,7 +17,7 @@ const MARCHING_GRID: usize = 32;
 /// Example:
 /// ```ignore
 /// let cos = surface_plane_intersection_cos(&patch, [0.0, 0.0, 0.5], [0.0, 0.0, 1.0])?;
-/// ```
+/// ```ignore
 pub fn surface_plane_intersection_cos(
     patch: &NurbsSurfacePatch,
     plane_origin: [f64; 3],

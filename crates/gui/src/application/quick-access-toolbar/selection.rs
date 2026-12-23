@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiSelectionMode, GuiShellAction};
 use imgui::Ui;
 
@@ -26,17 +27,16 @@ pub(super) fn button(
 }
 
 fn choices(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
-    if ui.menu_item("Selection Filter…") {
+    if ui.menu_row("Selection Filter…") {
         actions.push(GuiShellAction::OpenSelectionFilter);
     }
     ui.separator();
     for (label, mode) in [
         ("All Types", GuiSelectionMode::All),
         ("Faces", GuiSelectionMode::Faces),
-        ("Components", GuiSelectionMode::Components),
     ] {
         if ui
-            .menu_item_config(label)
+            .menu_row_config(label)
             .selected(state.selection_mode == mode)
             .build()
         {

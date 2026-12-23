@@ -13,7 +13,9 @@ use crate::{
         },
     },
     features::spec::prelude::*,
+    surfacing::NurbsCurve3D,
     surfacing::primary_surfaces::{SkinCrownMode, SkinOptions},
+    vec3::{add, norm, scale, sub},
 };
 
 pub(super) fn rebuild_surfacing(
@@ -75,7 +77,8 @@ pub(super) fn build_surfacing_def(
         base.input_refs().clone(),
         eval_options,
     )
-    .map_err(|e| wire_err(label, e))?;
+    .map_err(|e| wire_err(label, e))?
+    .with_tool(base.tool());
     if let Some(recipe) = curve_recipe {
         def = def.with_curve_edit_recipe(recipe);
     }
@@ -174,8 +177,8 @@ pub(super) fn ruled_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
             SurfacingOperation::Flange { spec } => {
                 vec![scalar(0, "Distance", "cm", spec.length)]
             }
-            SurfacingOperation::Rail { crown, .. } => {
-                vec![scalar(0, "Crown", "cm", *crown)]
+            SurfacingOperation::Rail { rail_1, .. } => {
+                vec![scalar(0, "Distance", "cm", norm(rail_step(rail_1)))]
             }
             _ => Vec::new(),
         },
@@ -203,6 +206,25 @@ pub(super) fn ruled_edit(
     }
 }
 
+fn rail_step(rail: &NurbsCurve3D) -> [f64; 3] {
+    match rail.control_points.as_slice() {
+        [start, .., end] => sub(*end, *start),
+        _ => [0.0; 3],
+    }
+}
+
+/// The rail of a wall is a line from the profile; its length is the distance of the wall.
+fn set_rail_length(rail: &mut NurbsCurve3D, length: f64) -> Result<(), DomainError> {
+    let length = positive_finite(length, "ruledSurface.edit", "distance")?;
+    let current = norm(rail_step(rail));
+    let factor = positive_finite(length / current, "ruledSurface.edit", "distance")?;
+    let start = rail.control_points[0];
+    for point in &mut rail.control_points {
+        *point = add(start, scale(sub(*point, start), factor));
+    }
+    Ok(())
+}
+
 fn edit_ruled_surfacing(
     s: &SurfacingFeatureDefinition,
     val: f64,
@@ -210,7 +232,7 @@ fn edit_ruled_surfacing(
     let mut op = s.operation().clone();
     match &mut op {
         SurfacingOperation::Flange { spec } => spec.length = val,
-        SurfacingOperation::Rail { crown, .. } => *crown = val,
+        SurfacingOperation::Rail { rail_1, .. } => set_rail_length(rail_1, val)?,
         _ => return Err(wire_err("ruledSurface.edit", "Flange or Rail op")),
     }
     rebuild_surfacing(s, op, "ruledSurface.edit")
@@ -228,6 +250,7 @@ pub(super) fn network_scalars(
             Some(SkinCrownMode::Absolute(v)) | Some(SkinCrownMode::Proportional(v)) => v,
             _ => 0.0,
         },
+        SurfacingOperation::Network { crown, .. } => *crown,
         SurfacingOperation::Revolve { angle_rad, .. } => *angle_rad,
         SurfacingOperation::PrimitivePlane { width, .. } => *width,
         SurfacingOperation::PrimitiveCylinder { radius, .. }
@@ -257,6 +280,7 @@ fn mutate_network_op(op: &mut SurfacingOperation, val: f64) {
         SurfacingOperation::Skin { options, .. } => {
             options.get_or_insert_with(SkinOptions::default).crown = SkinCrownMode::Absolute(val);
         }
+        SurfacingOperation::Network { crown, .. } => *crown = val,
         SurfacingOperation::Revolve { angle_rad, .. } => *angle_rad = val,
         SurfacingOperation::PrimitivePlane { width, .. } => *width = val,
         SurfacingOperation::PrimitiveCylinder { radius, .. }

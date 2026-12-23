@@ -280,7 +280,7 @@ fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
     call(
         &host,
         METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
-        json!({ "sketchIndex": 0, "profileIndex": 0, "origin": [0.0,0.0,0.0], "axis": [0.0,0.0,1.0], "angle": 180.0, "operation": "cut" }),
+        json!({ "sketchIndex": 0, "profileIndex": 0, "origin": [0.0,0.0,0.0], "axis": [0.0,0.0,1.0], "angle": std::f64::consts::PI, "operation": "cut" }),
     );
     call(
         &host,
@@ -331,9 +331,9 @@ fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
     let paths = call(
         &host,
         METHOD_ASSEMBLY_FEATURES_SET_PARTICIPANT_PATHS,
-        json!({ "id": fid, "paths": [["Sub:1", "Plate:1"]] }),
+        json!({ "id": fid, "paths": [["Plate:1", "SubPart:1"]] }),
     );
-    assert_eq!(paths["feature"]["participantPaths"][0][0], "Sub:1");
+    assert_eq!(paths["feature"]["participantPaths"][0][0], "Plate:1");
 
     let supp = call(
         &host,

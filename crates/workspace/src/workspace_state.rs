@@ -47,6 +47,9 @@ pub(crate) struct WorkspaceState {
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
     pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
     pub(crate) guid_source: Box<dyn GuidSource>,
+    pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
+    pub(crate) host_ext: crate::host::HostExtState,
+    pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
 }
 
 impl WorkspaceState {
@@ -67,6 +70,9 @@ impl WorkspaceState {
             studio_lighting: Default::default(),
             live_clipping: Default::default(),
             guid_source: Box::new(SystemGuidSource),
+            document_sub_types: BTreeMap::new(),
+            host_ext: crate::host::HostExtState::default(),
+            wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
         };
         state.sync_catalog_state();
         state
@@ -75,12 +81,10 @@ impl WorkspaceState {
     pub(crate) fn active_environment(&self) -> Environment {
         self.session_scalars.active_environment
     }
-
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
         self.session_scalars.active_environment = env;
         self.sync_catalog_state();
     }
-
     pub(crate) fn sync_catalog_state(&mut self) {
         let active_document_kind = self
             .session_scalars
@@ -95,26 +99,24 @@ impl WorkspaceState {
         };
         self.repl.catalog_mut().set_catalog_state(state);
     }
-
     pub(crate) fn catalog(&self) -> &CommandCatalog {
         self.repl.catalog()
     }
-
+    pub(crate) fn catalog_mut(&mut self) -> &mut CommandCatalog {
+        self.repl.catalog_mut()
+    }
     pub(crate) fn repl_mut(&mut self) -> &mut CommandRepl {
         if self.repl.active_tool().is_none() {
             self.refresh_part_tool_factories();
         }
         &mut self.repl
     }
-
     pub(crate) fn preferences(&self) -> &WorkspacePreferences {
         &self.preferences
     }
-
     pub(crate) fn preferences_mut(&mut self) -> &mut WorkspacePreferences {
         &mut self.preferences
     }
-
     pub(crate) fn events_mut(&mut self) -> &mut DomainEventBus {
         &mut self.events
     }
@@ -230,7 +232,7 @@ impl WorkspaceState {
             return Ok(());
         }
         self.save_active_camera();
-        self.session_scalars.active_document = Some(id);
+        self.session_scalars.note_active(id);
         self.load_camera_for(id);
         self.sync_catalog_state();
         self.events.publish(DomainEvent::ActiveDocumentChanged {
@@ -316,6 +318,15 @@ impl WorkspaceState {
         accepted
     }
 
+    /// Add `item` to the selection, or take it away.
+    pub(crate) fn toggle_selection(&mut self, item: SelectionItem) {
+        if self.selection.toggle(item) {
+            self.sync_catalog_state();
+            let count = self.selection.items().len();
+            self.events.publish(DomainEvent::SelectionChanged { count });
+        }
+    }
+
     pub(crate) fn clear_selection(&mut self) -> bool {
         if !self.selection.clear() {
             return false;
@@ -342,7 +353,7 @@ impl WorkspaceState {
         self.save_active_camera();
         let previous = self.session_scalars.active_document;
         self.documents.insert(id, session);
-        self.session_scalars.active_document = Some(id);
+        self.session_scalars.note_active(id);
         self.apply_active_camera(id, initial_camera);
         self.sync_catalog_state();
         self.events
@@ -390,6 +401,8 @@ impl WorkspaceState {
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
         self.session_scalars.document_cameras.remove(&id);
+        self.session_scalars.document_pictures.remove(&id);
+        self.shell.stores.document_views.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -400,12 +413,12 @@ impl WorkspaceState {
         if self.session_scalars.active_document == Some(id) {
             self.activate_after_close(id);
         }
+        self.session_scalars.activation_order.retain(|it| *it != id);
         self.sync_catalog_state();
     }
 
     fn activate_after_close(&mut self, closed: DocumentId) {
-        let next = self.documents.keys().next_back().copied();
-        self.session_scalars.active_document = next;
+        let next = self.session_scalars.next_after_close(closed);
         match next {
             Some(next_id) => self.load_camera_for(next_id),
             None => {

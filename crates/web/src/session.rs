@@ -1,36 +1,44 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Platform-agnostic Oblikovati Web session bridging `FileWorkspace`, `PartReplayService`, and WebGPU `Viewport`.
+//! Platform-agnostic Oblikovati Web session bridging `Workspace` and WebGPU `Viewport`.
 
 mod editing;
-mod observers;
 mod snapshot;
 
 use crate::{
-    WebCommand, WebNavigationController, WebStateSnapshot, WebTheme, empty_part_package,
-    navigation::oriented_camera, sample_prism_package,
+    WebCommand, WebFeatureSummary, WebNavigationController, WebStateSnapshot, WebTheme,
+    navigation::oriented_camera, sample_prism_bytes,
 };
-use oblikovati_automation::PartReplayService;
-use oblikovati_model::identity::SystemGuidSource;
-use oblikovati_persistence::file_access::MemoryDocumentFiles;
-use oblikovati_session::{files::FileWorkspace, workspace::OpenActivation};
+use oblikovati_foundation::{
+    DocumentGuid, DocumentId, DocumentKind, GuidSource, IdentityTransitionError,
+};
 use oblikovati_viewport::{
     Viewport, ViewportCapture, ViewportEvent, ViewportInput, ViewportKey, ViewportNavigation,
     ViewportOptions, ViewportPresentation, ViewportRuntime, ViewportScene, WebKeyEvent,
     WebPointerEvent, WebResizeEvent, WebWheelEvent, translate_web_key, translate_web_pointer,
     translate_web_resize, translate_web_wheel,
 };
-use observers::{SilentTransactionObserver, SilentWorkspaceObserver};
+use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
 use std::path::{Path, PathBuf};
 
 const WEB_APP_VERSION: &str = "0.1.0-web";
 pub(super) const DEFAULT_BODY_COLOR: [f32; 4] = [0.68, 0.75, 0.84, 1.0];
 
-/// Complete browser CAD session owning documents, BRep replay, and a WebGPU `Viewport`.
+struct WebGuidSource(u64);
+impl GuidSource for WebGuidSource {
+    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
+        self.0 += 1;
+        format!("57454253-4553-4000-8000-{:012x}", self.0)
+            .parse()
+            .map_err(|e: oblikovati_foundation::DocumentGuidError| {
+                IdentityTransitionError::Randomness(e.to_string())
+            })
+    }
+}
+
+/// Complete browser CAD session owning documents, BRep evaluation, and a WebGPU `Viewport`.
 pub struct WebSession {
-    files_handle: MemoryDocumentFiles,
-    workspace:
-        FileWorkspace<SilentTransactionObserver, SilentWorkspaceObserver, MemoryDocumentFiles>,
-    replay: PartReplayService,
+    workspace: Workspace<MemoryDocumentFiles>,
+    guids: WebGuidSource,
     runtime: ViewportRuntime,
     viewport: Viewport,
     navigation: WebNavigationController,
@@ -38,6 +46,7 @@ pub struct WebSession {
     theme: WebTheme,
     normal_debug: bool,
     current_scene: Option<ViewportScene>,
+    cached_features: Vec<WebFeatureSummary>,
     visible_bodies: usize,
     next_part_index: u64,
     status_message: String,
@@ -69,12 +78,9 @@ impl WebSession {
     fn from_runtime(runtime: ViewportRuntime, mut viewport: Viewport) -> Result<Self, String> {
         let theme = WebTheme::Dark;
         viewport.set_background(theme.viewport_background())?;
-        let files_handle = MemoryDocumentFiles::default();
-        let workspace = FileWorkspace::new(SilentWorkspaceObserver, files_handle.clone());
         Ok(Self {
-            files_handle,
-            workspace,
-            replay: PartReplayService::default(),
+            workspace: Workspace::new(MemoryDocumentFiles::default()),
+            guids: WebGuidSource(0),
             runtime,
             viewport,
             navigation: WebNavigationController::default(),
@@ -82,6 +88,7 @@ impl WebSession {
             theme,
             normal_debug: false,
             current_scene: None,
+            cached_features: Vec::new(),
             visible_bodies: 0,
             next_part_index: 1,
             status_message: "Ready".into(),
@@ -93,23 +100,19 @@ impl WebSession {
     pub fn load_sample_part(&mut self) -> Result<u64, String> {
         let name = format!("SamplePart{}", self.next_part_index);
         self.next_part_index += 1;
-        let package = sample_prism_package(&name)?;
-        let mut guids = SystemGuidSource;
-        let reg = self
-            .workspace
-            .create_unbound(
-                package,
-                SilentTransactionObserver,
-                WEB_APP_VERSION,
-                &mut guids,
-            )
-            .map_err(|err| err.to_string())?;
+        let bytes = sample_prism_bytes(&name)?;
+        let path = virtual_web_path(&ensure_opd_extension(&name));
         self.workspace
-            .activate(reg.session_id)
+            .files_mut()
+            .insert(&path, bytes)
+            .map_err(|err| err.to_string())?;
+        let id = self
+            .workspace
+            .open_document(&path, WEB_APP_VERSION, &mut self.guids)
             .map_err(|err| err.to_string())?;
         self.status_message = format!("Loaded parametric sample {name}");
         self.refresh_active_scene(true)?;
-        Ok(reg.session_id)
+        Ok(id.raw())
     }
 
     /// Create a new empty Part document and activate it.
@@ -120,23 +123,13 @@ impl WebSession {
             self.next_part_index += 1;
             format!("Part{n}")
         });
-        let package = empty_part_package(&label);
-        let mut guids = SystemGuidSource;
-        let reg = self
+        let id = self
             .workspace
-            .create_unbound(
-                package,
-                SilentTransactionObserver,
-                WEB_APP_VERSION,
-                &mut guids,
-            )
-            .map_err(|err| err.to_string())?;
-        self.workspace
-            .activate(reg.session_id)
+            .create_document(DocumentKind::Part, &label, WEB_APP_VERSION, &mut self.guids)
             .map_err(|err| err.to_string())?;
         self.status_message = format!("Created {label}");
         self.refresh_active_scene(true)?;
-        Ok(reg.session_id)
+        Ok(id.raw())
     }
 
     /// Open a `.opd` document from raw uploaded bytes into the in-memory browser store.
@@ -144,24 +137,17 @@ impl WebSession {
     pub fn open_document_bytes(&mut self, name: &str, bytes: &[u8]) -> Result<u64, String> {
         let sanitized = sanitize_virtual_name(name);
         let path = virtual_web_path(&sanitized);
-        self.files_handle
+        self.workspace
+            .files_mut()
             .insert(&path, bytes.to_vec())
             .map_err(|err| err.to_string())?;
-        let mut guids = SystemGuidSource;
-        let outcome = self
+        let id = self
             .workspace
-            .open(
-                &path,
-                SilentTransactionObserver,
-                WEB_APP_VERSION,
-                &mut guids,
-                OpenActivation::Activate,
-            )
+            .open_document(&path, WEB_APP_VERSION, &mut self.guids)
             .map_err(|err| err.to_string())?;
-        let id = outcome.session_id();
         self.status_message = format!("Opened {sanitized}");
         self.refresh_active_scene(true)?;
-        Ok(id)
+        Ok(id.raw())
     }
 
     /// Save the active document into the in-memory store and return its filename and `.opd` bytes.
@@ -169,27 +155,27 @@ impl WebSession {
     pub fn export_active_document_bytes(&mut self) -> Result<(String, Vec<u8>), String> {
         let id = self
             .workspace
-            .workspace()
-            .active_document()
+            .active_document_id()
             .ok_or_else(|| "export document: expected an active document".to_owned())?;
-        let display = self
-            .workspace
-            .workspace()
-            .display_name(id)
-            .map_err(|err| err.to_string())?
-            .to_owned();
+        let (display, existing_path) = {
+            let doc = self
+                .workspace
+                .document(id)
+                .ok_or_else(|| "export document: active document missing".to_owned())?;
+            (
+                doc.display_name().to_owned(),
+                doc.path().map(Path::to_path_buf),
+            )
+        };
         let filename = ensure_opd_extension(&display);
-        let path = self
-            .workspace
-            .path(id)
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|_| virtual_web_path(&format!("export-{id}-{filename}")));
-        let mut guids = SystemGuidSource;
+        let path = existing_path
+            .unwrap_or_else(|| virtual_web_path(&format!("export-{}-{filename}", id.raw())));
         self.workspace
-            .save_as(id, &path, WEB_APP_VERSION, &mut guids)
+            .save_document_as(id, &path, WEB_APP_VERSION, &mut self.guids)
             .map_err(|err| err.to_string())?;
         let bytes = self
-            .files_handle
+            .workspace
+            .files()
             .get(&path)
             .ok_or_else(|| format!("export {path:?}: expected persisted package bytes"))?;
         self.status_message = format!("Exported {filename} ({} bytes)", bytes.len());
@@ -216,13 +202,17 @@ impl WebSession {
                 self.load_sample_part()?;
             }
             WebCommand::ActivateDocument { id } => {
-                self.workspace.activate(id).map_err(|err| err.to_string())?;
+                let doc_id = DocumentId::new(id).map_err(|err| err.to_string())?;
+                self.workspace
+                    .set_active_document(doc_id)
+                    .map_err(|err| err.to_string())?;
                 self.status_message = format!("Activated document #{id}");
                 self.refresh_active_scene(true)?;
             }
             WebCommand::CloseDocument { id } => {
+                let doc_id = DocumentId::new(id).map_err(|err| err.to_string())?;
                 self.workspace
-                    .close_discarding_changes(id)
+                    .close_document(doc_id, true)
                     .map_err(|err| err.to_string())?;
                 self.status_message = format!("Closed document #{id}");
                 self.refresh_active_scene(true)?;

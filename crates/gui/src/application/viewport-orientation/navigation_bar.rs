@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The navigation bar beside the orientation control: Pan, Zoom and Orbit as running commands.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 #[path = "navigation_buttons.rs"]
 mod navigation_buttons;
 use imgui::{Key, MouseButton, StyleColor, Ui};
 
+#[cfg(test)]
+#[path = "navigation_bar_coverage_tests.rs"]
+mod navigation_bar_coverage_tests;
 #[path = "rotate_dialog.rs"]
 mod rotate_dialog;
 use rotate_dialog::DEFAULT_INCREMENT;
@@ -156,6 +160,10 @@ impl NavigationBar {
     pub(super) fn is_running(&self) -> bool {
         self.mode.is_some() || self.wheel.is_open()
     }
+    #[cfg(test)]
+    pub(super) fn open_test_wheel(&mut self) {
+        self.wheel.request();
+    }
     /// The wheel over the view; example: each frame, after the bar.
     pub(super) fn wheel_panel(
         &mut self,
@@ -189,7 +197,7 @@ impl NavigationBar {
             ("Rotate at Angle", OrbitAction::RotateAtAngle),
         ] {
             let row = ui
-                .menu_item_config(label)
+                .menu_row_config(label)
                 .selected(self.orbit_action == action)
                 .build();
             if row {
@@ -225,7 +233,7 @@ impl NavigationBar {
         };
         for action in ZoomAction::ALL {
             let row = ui
-                .menu_item_config(action.label())
+                .menu_row_config(action.label())
                 .selected(self.zoom_action == action)
                 .build();
             if row {
@@ -288,14 +296,9 @@ impl NavigationBar {
             _ => self.drag(ui, mode, over_panel, actions),
         }
     }
+    #[cfg(test)]
     pub(super) fn owns_viewport_input(&self) -> bool {
         self.mode.is_some()
-    }
-    pub(super) fn can_repeat_wheel(&self) -> bool {
-        self.wheel.can_repeat()
-    }
-    pub(super) fn repeat_wheel(&mut self) {
-        self.wheel.request();
     }
     /// With nothing running, a right-click on the view offers the wheel that was last up.
     fn repeat_menu(&mut self, ui: &Ui) {
@@ -310,7 +313,7 @@ impl NavigationBar {
         let Some(_menu) = ui.begin_popup(REPEAT_MENU) else {
             return;
         };
-        if ui.menu_item("Repeat Navigation Wheel") {
+        if ui.menu_row("Repeat Navigation Wheel") {
             self.wheel.request();
         }
     }
@@ -385,10 +388,10 @@ impl NavigationBar {
         let Some(_menu) = ui.begin_popup(VIEW_MENU) else {
             return;
         };
-        if ui.menu_item("Done") || ui.menu_item("OK") {
+        if ui.menu_row("Done") || ui.menu_row("OK") {
             self.end(actions);
         }
-        if ui.menu_item("Home View") {
+        if ui.menu_row("Home View") {
             actions.push(GuiShellAction::Home);
         }
         for (label, other) in [
@@ -399,11 +402,11 @@ impl NavigationBar {
             let running = other == mode
                 || (other == GuiNavigationMode::Orbit
                     && mode == GuiNavigationMode::ConstrainedOrbit);
-            if !running && ui.menu_item(label) {
+            if !running && ui.menu_row(label) {
                 self.start(other, actions);
             }
         }
-        if ui.menu_item("Previous View") {
+        if ui.menu_row("Previous View") {
             actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Previous));
         }
     }

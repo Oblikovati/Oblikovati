@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::GuiDocumentStorage;
-use oblikovati_model::application_prompts::PromptPreferences;
+use oblikovati_command_core::PromptPreferences;
 impl ClosePrompt {
     fn is_waiting(&self) -> bool {
         !self.asking.is_empty() || !self.leaving.is_empty()

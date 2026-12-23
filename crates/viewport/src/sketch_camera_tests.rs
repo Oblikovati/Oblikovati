@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
+use crate::{ViewportCamera, ViewportPlaneFrame};
+
+fn plane(x_axis: [f64; 3], y_axis: [f64; 3]) -> ViewportPlaneFrame {
+    ViewportPlaneFrame::new([0.; 3], x_axis, y_axis).unwrap()
+}
 
 #[test]
 fn planar_reference_uses_its_y_axis_and_preserves_the_viewer_side() {
-    let plane =
-        SketchPlane::new([2., 3., 4.], [0., 1., 0.], [0., 0., 1.], Default::default()).unwrap();
+    let plane = ViewportPlaneFrame::new([2., 3., 4.], [0., 1., 0.], [0., 0., 1.]).unwrap();
     let camera = ViewportCamera {
         eye: [-8., 3., 4.],
         target: [2., 3., 4.],
@@ -26,8 +29,7 @@ fn a_perspective_view_shows_the_same_height_at_the_target() {
 
 #[test]
 fn facing_preserves_viewer_side_distance_scale_and_projection() {
-    let plane =
-        SketchPlane::new([2., 3., 4.], [1., 0., 0.], [0., 0., 1.], Default::default()).unwrap();
+    let plane = ViewportPlaneFrame::new([2., 3., 4.], [1., 0., 0.], [0., 0., 1.]).unwrap();
     let front = ViewportCamera {
         eye: [2., -7., 4.],
         target: [2., 3., 4.],
@@ -53,16 +55,16 @@ fn facing_preserves_viewer_side_distance_scale_and_projection() {
 #[test]
 fn model_y_stays_up_when_the_sketch_plane_holds_it() {
     let right = ViewportCamera::default()
-        .facing_sketch(SketchPlane::yz())
+        .facing_sketch(plane([0., 1., 0.], [0., 0., 1.]))
         .unwrap();
     assert_eq!(right.up, [0., 1., 0.]);
     let top = ViewportCamera::default()
-        .facing_sketch(SketchPlane::xz())
+        .facing_sketch(plane([1., 0., 0.], [0., 0., -1.]))
         .unwrap();
     assert_eq!(top.up, [0., 0., -1.]);
     assert_eq!(top.eye, [0., 20., 0.]);
     let front = ViewportCamera::default()
-        .facing_sketch(SketchPlane::xy())
+        .facing_sketch(plane([1., 0., 0.], [0., 1., 0.]))
         .unwrap();
     assert_eq!(front.up, [0., 1., 0.]);
 }
@@ -74,21 +76,22 @@ fn facing_retains_go_small_distance_policy_and_refuses_overflow() {
         ..Default::default()
     };
     assert_eq!(
-        camera.facing_sketch(SketchPlane::xy()).unwrap().eye,
+        camera
+            .facing_sketch(plane([1., 0., 0.], [0., 1., 0.]))
+            .unwrap()
+            .eye,
         [0., 0., 1.]
     );
     let invalid = ViewportCamera {
         eye: [f64::NAN; 3],
         ..camera
     };
-    assert!(invalid.facing_sketch(SketchPlane::xy()).is_err());
-    let plane = SketchPlane::new(
-        [f64::MAX; 3],
-        [1., 0., 0.],
-        [0., 1., 0.],
-        Default::default(),
-    )
-    .unwrap();
+    assert!(
+        invalid
+            .facing_sketch(plane([1., 0., 0.], [0., 1., 0.]))
+            .is_err()
+    );
+    let plane = ViewportPlaneFrame::new([f64::MAX; 3], [1., 0., 0.], [0., 1., 0.]).unwrap();
     assert!(camera.facing_sketch(plane).is_err());
 }
 

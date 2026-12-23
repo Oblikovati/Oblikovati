@@ -3,11 +3,15 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
+    sketch_entity_input::{
+        apply_reference_flags, extract_points, points_to_centimetres, refers_to_parameter,
+        require_kept_parameters, resolve_sketch_id, size_cm,
+    },
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_foundation::{DatumFeatureId, Dimension, Document, DocumentId, DomainError};
+use oblikovati_foundation::{DatumFeatureId, Document, DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId, SketchPlane};
 
@@ -23,6 +27,7 @@ pub(super) const SKETCH_SOLVE_TOL_CM: f64 = 1.0e-9;
 pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_CREATE,
     METHOD_SKETCH_ADD_ENTITY,
+    METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_ENTITIES,
     METHOD_SKETCH_DIMENSIONS,
     METHOD_SKETCH_CONSTRAINT_STATUS,
@@ -41,7 +46,9 @@ pub(crate) fn try_dispatch(
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
         METHOD_SKETCH_CREATE => sketch_create(ws, request),
-        METHOD_SKETCH_ADD_ENTITY => sketch_add_entity(ws, request),
+        METHOD_SKETCH_ADD_ENTITY | METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY => {
+            sketch_add_entity(ws, method, request)
+        }
         METHOD_SKETCH_ENTITIES => sketch_entities(ws, request),
         METHOD_SKETCH_DIMENSIONS => sketch_dimensions(ws, request),
         METHOD_SKETCH_CONSTRAINT_STATUS => sketch_constraint_status(ws, request),
@@ -108,7 +115,9 @@ fn resolve_sketch_plane_target(
     args: &CreateSketchArgs,
 ) -> Result<SketchPlaneTarget, DomainError> {
     if let Some(wp) = args.work_plane_index.as_deref().copied().filter(|&v| v > 0) {
-        return Ok(SketchPlaneTarget::WorkPlane(DatumFeatureId(wp as u64)));
+        let spec = format!("workPlaneIndex {wp}");
+        return find_work_plane_by_id(doc, DatumFeatureId(wp as u64), &spec)
+            .map(SketchPlaneTarget::WorkPlane);
     }
     let trimmed = args.plane.trim();
     if let Some(origin) = parse_origin_plane(trimmed) {
@@ -172,11 +181,20 @@ fn find_work_plane_by_id(
         })
 }
 
-fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: AddSketchEntityArgs = decode_wire_arguments(METHOD_SKETCH_ADD_ENTITY, request)?;
+/// The two methods make the same entities. Only the unit of plain point numbers is different.
+fn sketch_add_entity(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let mut args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws
         .edit_part(id, "Add Sketch Entity", |doc| {
+            if method == METHOD_SKETCH_ADD_ENTITY {
+                points_to_centimetres(doc, &mut args);
+            }
+            require_kept_parameters(doc, &args)?;
             add_entity_to_part(doc, &args)
         })
         .map_err(|e| Error(e.to_string()))?;
@@ -195,6 +213,7 @@ fn add_entity_to_part(
         .geometry()
         .clone();
     let res = dispatch_entity_kind(doc, &mut geom, args)?;
+    apply_reference_flags(&mut geom, args, &res)?;
     doc.replace_sketch_geometry(sketch_id, geom)?;
     Ok(res)
 }
@@ -261,7 +280,7 @@ fn find_or_add_point(
         return Ok(existing.id);
     }
     let id = alloc_entity(doc)?;
-    geom.add_point(id, pos).map_err(sketch_err)?;
+    geom.add_defining_point(id, pos).map_err(sketch_err)?;
     Ok(id)
 }
 
@@ -289,7 +308,8 @@ fn insert_circle(
     bound_param: Option<u64>,
 ) -> Result<AddSketchEntityResult, DomainError> {
     let (center, circle_id) = (alloc_entity(doc)?, alloc_entity(doc)?);
-    geom.add_point(center, center_pos).map_err(sketch_err)?;
+    geom.add_defining_point(center, center_pos)
+        .map_err(sketch_err)?;
     geom.add_circle(circle_id, center, radius_cm)
         .map_err(sketch_err)?;
     if let Some(param_id) = bound_param {
@@ -325,7 +345,7 @@ fn add_arc_entity(
         let (c, _) = circumcircle_cm(pts[0], pts[1], pts[2])?;
         (c, pts[0], pts[2], arc_is_ccw(c, pts[0], pts[1], pts[2]))
     } else {
-        (pts[0], pts[1], pts[2], true)
+        (pts[0], pts[1], pts[2], args.ccw)
     };
     insert_arc_geometry(doc, geom, [center_pt, start_pt, end_pt], ccw)
 }
@@ -338,9 +358,9 @@ fn insert_arc_geometry(
 ) -> Result<AddSketchEntityResult, DomainError> {
     let (pc, ps, pe) = (alloc_entity(doc)?, alloc_entity(doc)?, alloc_entity(doc)?);
     let arc_id = alloc_entity(doc)?;
-    geom.add_point(pc, pts[0]).map_err(sketch_err)?;
-    geom.add_point(ps, pts[1]).map_err(sketch_err)?;
-    geom.add_point(pe, pts[2]).map_err(sketch_err)?;
+    geom.add_defining_point(pc, pts[0]).map_err(sketch_err)?;
+    geom.add_defining_point(ps, pts[1]).map_err(sketch_err)?;
+    geom.add_defining_point(pe, pts[2]).map_err(sketch_err)?;
     geom.add_arc(arc_id, pc, [ps, pe], ccw)
         .map_err(sketch_err)?;
     Ok(entity_reply(arc_id, "arc", vec![pc.0, ps.0, pe.0]))
@@ -356,36 +376,12 @@ fn entity_reply(id: SketchEntityId, kind: &str, pts: Vec<u64>) -> AddSketchEntit
 }
 
 fn resolve_radius(doc: &mut PartDocument, raw: &str) -> Result<(f64, Option<u64>), DomainError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok((1.0, None));
+    let radius = size_cm(doc, "radius", raw)?;
+    if !refers_to_parameter(doc, raw) {
+        return Ok((radius, None));
     }
-    let parsed = oblikovati_parameters::Expression::parse(trimmed, doc.parameters().units())
-        .map_err(|e| sketch_err(format!("invalid circle radius {trimmed:?}: {e}")))?;
-    let val = evaluate_radius_cm(doc, trimmed)?;
-    if !parsed.references().is_empty() {
-        let (pid, _, bound_val) = doc.add_model_parameter(trimmed)?;
-        return Ok((bound_val, Some(pid)));
-    }
-    Ok((val, None))
-}
-
-fn evaluate_radius_cm(doc: &PartDocument, trimmed: &str) -> Result<f64, DomainError> {
-    let qty = doc
-        .parameters()
-        .evaluate_expression(trimmed)
-        .map_err(|e| sketch_err(format!("invalid circle radius {trimmed:?}: {e}")))?;
-    match qty.dimension {
-        Dimension::Length => Ok(qty.value),
-        Dimension::Unitless => Ok(doc
-            .parameters()
-            .units()
-            .from_preferred(qty.value, Dimension::Length)
-            .value),
-        other => Err(sketch_err(format!(
-            "circle radius {trimmed:?} evaluated to {other:?}, expected Length"
-        ))),
-    }
+    let (parameter, _, value) = doc.add_model_parameter(raw.trim())?;
+    Ok((value, Some(parameter)))
 }
 
 fn circumcircle_cm(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<([f64; 2], f64), DomainError> {
@@ -409,43 +405,6 @@ fn arc_is_ccw(c: [f64; 2], s: [f64; 2], m: [f64; 2], e: [f64; 2]) -> bool {
     let tau = std::f64::consts::TAU;
     let norm = |a: f64| a.rem_euclid(tau);
     norm(ang(m) - ang(s)) < norm(ang(e) - ang(s))
-}
-
-pub(super) fn extract_points(
-    doc: &PartDocument,
-    args: &AddSketchEntityArgs,
-) -> Result<Vec<[f64; 2]>, DomainError> {
-    let units = doc.parameters().units();
-    let mut out = Vec::new();
-    for entry in args.points.as_deref().unwrap_or_default() {
-        let Some(coords) = entry else { continue };
-        if coords.len() < 2 {
-            continue;
-        }
-        let x = units.from_preferred(coords[0], Dimension::Length).value;
-        let y = units.from_preferred(coords[1], Dimension::Length).value;
-        if !coords[0].is_finite() || !coords[1].is_finite() || !x.is_finite() || !y.is_finite() {
-            return Err(sketch_err("finite sketch point coordinates"));
-        }
-        out.push([x, y]);
-    }
-    Ok(out)
-}
-
-pub(super) fn resolve_sketch_id(
-    doc: &PartDocument,
-    raw: i64,
-) -> Result<DocumentSketchId, DomainError> {
-    let sketches = doc.sketches().sketches();
-    if raw > 0
-        && let Some(found) = sketches.iter().find(|s| s.id().0 == raw as u64)
-    {
-        return Ok(found.id());
-    }
-    sketches
-        .last()
-        .map(|s| s.id())
-        .ok_or_else(|| sketch_err("an existing sketch"))
 }
 
 fn alloc_entity(doc: &mut PartDocument) -> Result<SketchEntityId, DomainError> {

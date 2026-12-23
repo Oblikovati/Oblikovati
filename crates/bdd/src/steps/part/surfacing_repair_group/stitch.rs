@@ -4,30 +4,29 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count_at_least, assert_feature_exists, select_refs, set_body_visible,
-            work_surface_count,
+            PlanarFace, assert_body_count_at_least, assert_feature_exists, dot, planar_faces,
+            select_refs, set_body_visible, thicken_face, work_surface_count,
         },
         shared::{
-            add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
+            assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, execute_part_command, type_part_text,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[given(
     "the user creates separate zero-offset surface bodies from two adjacent planar faces of the block"
 )]
 fn create_two_adjacent_zero_offset_surfaces(world: &mut BddWorld) {
-    for i in 0..2 {
-        add_feature_wire(
-            world,
-            "thicken_offset",
-            json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
-        );
-    }
+    let faces = planar_faces(world, 0);
+    let first = &faces[0];
+    let square = |face: &&PlanarFace| dot(face.normal, first.normal).abs() < 0.5;
+    let adjacent = faces.iter().find(square);
+    let adjacent = adjacent.unwrap_or_else(|| panic!("no face beside {first:?}"));
+    thicken_face(world, &first.key, "0 mm", "surface");
+    thicken_face(world, &adjacent.key, "0 mm", "surface");
 }
 
 #[given("the user hides the original solid so the two surfaces are selectable")]

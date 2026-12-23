@@ -45,7 +45,7 @@ fn controls_off(world: &mut BddWorld) {
 #[when("I check If")]
 #[when("the user checks If")]
 fn check_if(world: &mut BddWorld) {
-    ops::click_control(world, "check");
+    ops::click_control(world, "If");
 }
 
 #[then("the parameter selector, comparison operator and value field are enabled")]
@@ -114,7 +114,7 @@ fn dialog_open(world: &mut BddWorld) {
 #[when("I check Always again")]
 #[when("the user checks Always again")]
 fn check_always(world: &mut BddWorld) {
-    ops::click_control(world, "check");
+    ops::click_control(world, "Always");
 }
 
 #[then("Always is checked and If is unchecked")]

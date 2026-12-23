@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Circular` (alias `"CPAT"`).
 
+mod panel;
+
+use crate::features::panel_values::{angle_value, axis_values, choice_value, feature_values};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -13,14 +16,15 @@ use crate::{
         work_geometry::DatumAngle,
     },
     features::{
+        feature_args::{datum_angle, vector_arg},
+        pattern_args::{
+            occurrence_count, pattern_args, require_supported_placement, suppressed_elements,
+        },
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
-        wire_helpers::{
-            json_angle_rad, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
-            scalar_int, wire_err,
-        },
+        wire_helpers::{json_name, scalar, scalar_f64_at, scalar_int, wire_err},
     },
 };
 use oblikovati_api::{
@@ -28,13 +32,14 @@ use oblikovati_api::{
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
         METHOD_FEATURES_GET,
+        featureargs::{self, PatternCircular},
     },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
-use std::collections::BTreeSet;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Circular Pattern feature"),
@@ -114,73 +119,69 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
 pub(crate) fn wire_add(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let source = FeatureId(resolve_source_feature_id(doc, v)?);
-    let recipe = build_circular_recipe(doc, source, v)?;
-    let def = CircularPatternDefinition::new(recipe).map_err(|e| wire_err("circularPattern", e))?;
-    Ok((
-        json_name(v, "CircularPattern"),
-        PartFeatureDefinition::CircularPattern(Box::new(def)),
-    ))
+    let kind = featureargs::KIND_PATTERN_CIRCULAR;
+    let (sources, args) = pattern_args::<PatternCircular>(doc, v, kind)?;
+    let full = DatumAngle::constant(std::f64::consts::TAU);
+    let full = full.map_err(|cause| wire_err("angle", cause))?;
+    let angle = datum_angle(doc, v, "angle")?.unwrap_or(full);
+    let recipe = circular_recipe(sources, angle, args)?;
+    let def = CircularPatternDefinition::new(recipe);
+    let def = def.map_err(|cause| wire_err("circular pattern", cause))?;
+    let def = PartFeatureDefinition::CircularPattern(Box::new(def));
+    Ok((json_name(v, "CircularPattern"), def))
 }
 
-fn build_circular_recipe(
-    doc: &PartDocument,
-    source: FeatureId,
-    v: &Value,
+fn circular_recipe(
+    sources: Vec<FeatureId>,
+    angle: DatumAngle,
+    args: PatternCircular,
 ) -> Result<CircularPatternRecipe, DomainError> {
-    let count = json_u64(v, "count").unwrap_or(4) as u32;
-    let rad = json_angle_rad(doc, v, "angleDeg", 360.0)?;
-    let angle = DatumAngle::constant(rad).map_err(|e| wire_err("circular angle", e))?;
+    let placement = &args.pattern_placement;
+    require_supported_placement(placement, &[&args.count_expr])?;
     Ok(CircularPatternRecipe::v1(
-        vec![source],
-        count,
+        sources,
+        occurrence_count(args.count, "count", 4)?,
         angle,
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-        false,
-        CircularPatternSpacing::Sweep,
-        BTreeSet::new(),
+        vector_arg(args.axis_point, "axisPoint")?.unwrap_or([0.0; 3]),
+        vector_arg(args.axis_dir, "axisDir")?.unwrap_or([0.0, 0.0, 1.0]),
+        args.mid_plane,
+        angular_spacing(&placement.spacing_type)?,
+        suppressed_elements(placement)?,
     ))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn angular_spacing(spacing: &str) -> Result<CircularPatternSpacing, DomainError> {
+    match spacing {
+        "" | "spacing" => Ok(CircularPatternSpacing::Sweep),
+        "between" => Ok(CircularPatternSpacing::Between),
+        "fitted" => Ok(CircularPatternSpacing::Fitted),
+        other => Err(wire_err(
+            format!("spacingType {other:?}"),
+            "spacing, between, or fitted",
+        )),
+    }
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::CircularPattern(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let angle = r
-        .angle
-        .resolve(params)
-        .unwrap_or(std::f64::consts::TAU)
-        .to_degrees();
-    let space = spacing_label(r.spacing);
     panel_map([
-        ("sources", sel_val(source_tags(&r.sources))),
-        ("axis", sel_val(vec![axis_tag(r)])),
+        ("sources", feature_values(&r.sources)),
+        ("axis", axis_values(r.origin, r.direction)),
         ("count", PanelValue::Expression(r.count.to_string())),
-        ("angle", expr_val(angle, "deg")),
-        ("spacing", PanelValue::Choice(space.into())),
+        ("angle", angle_value(&r.angle, doc)),
+        ("spacing", choice_value(spacing_label(r.spacing))),
         ("mid_plane", PanelValue::Toggle(r.mid_plane)),
     ])
-}
-
-fn source_tags(sources: &[FeatureId]) -> Vec<String> {
-    sources
-        .iter()
-        .map(|id| format!("feature:{}", id.0))
-        .collect()
-}
-
-fn axis_tag(r: &CircularPatternRecipe) -> String {
-    r.axis_ref
-        .as_ref()
-        .map_or_else(|| format!("dir:{:?}", r.direction), |a| format!("{a:?}"))
 }
 
 fn spacing_label(spacing: CircularPatternSpacing) -> &'static str {

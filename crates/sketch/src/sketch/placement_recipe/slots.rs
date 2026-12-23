@@ -52,16 +52,6 @@ fn slot_recipe(
 }
 
 impl SketchPlacementRecipe {
-    /// Build the constrained straight-slot graph; example: `SketchPlacementRecipe::straight_slot([[0.0,0.0],[10.0,0.0]],2.0)?`.
-    pub fn straight_slot(centers: [[f64; 2]; 2], width: f64) -> Result<Self, SketchError> {
-        let layout = SketchSlotPlacement::Centers(centers).layout(width)?;
-        let (members, relations) = straight_slot_base(
-            layout.members,
-            &[SketchPlacementRelation::EqualRadius([1, 3])],
-        );
-        let fields = straight_fields(centers, width, &layout.points);
-        Ok(slot_recipe(layout.points, members, relations, fields))
-    }
     /// Build a center-to-center straight slot from two cap centers and a point on its boundary.
     /// Uses tangent and parallel relations and binds Length, Angle, and Width as driving dimensions.
     pub fn center_to_center_slot(
@@ -358,18 +348,7 @@ fn arc(center: usize, endpoints: [usize; 2], counter_clockwise: bool) -> SketchP
         counter_clockwise,
     }
 }
-fn straight_fields(
-    centers: [[f64; 2]; 2],
-    width: f64,
-    points: &[[f64; 2]],
-) -> Vec<SketchPlacementField> {
-    let delta = [centers[1][0] - centers[0][0], centers[1][1] - centers[0][1]];
-    vec![
-        field("Length", distance(centers), centers, Distance([5, 4])),
-        field("Angle", delta[1].atan2(delta[0]), centers, SteeringAngle),
-        field("Width", width, [points[0], points[3]], Diameter(3)),
-    ]
-}
+
 fn curved_fields(
     center: [f64; 2],
     [start, end]: [[f64; 2]; 2],

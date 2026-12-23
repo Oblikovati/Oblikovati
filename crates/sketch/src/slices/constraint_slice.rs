@@ -4,7 +4,7 @@
 
 use super::{
     SketchConstraintKind, SketchEvalContext, SketchEvalOutput, constraint_meta::constraint_meta,
-    tool_eval::solve_sketch_output,
+    constraint_session::create_constraint_tool, tool_eval::solve_sketch_output,
 };
 use crate::sketch::{
     DistanceMeasure, LineContactSide, LineRelation, PlanarConstraint, SketchConstraintId,
@@ -13,11 +13,10 @@ use crate::sketch::{
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH_ENVIRONMENT};
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    CommandSlice, CommandToken, FeatureSlice, InteractiveTool, PanelControlSpec, PanelSection,
-    PanelValue, PropertyPanelSpec, RecipeCodec, SelectorKind, ShortcutChord, Surface,
-    ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode, WireEndpoint,
+    CommandSlice, FeatureSlice, InteractiveTool, PropertyPanelSpec, RecipeCodec, ShortcutChord,
+    Surface, ToolLaunchMode, TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{Dimension, DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId};
 use serde::{Deserialize, Serialize};
 
 /// Typed recipe for applying one [`SketchConstraintKind`] vertical slice to [`crate::Sketch2D`].
@@ -57,13 +56,6 @@ impl SketchConstraintSlice {
     pub const fn kind(&self) -> SketchConstraintKind {
         self.kind
     }
-}
-
-pub(super) fn create_constraint_tool(
-    kind: SketchConstraintKind,
-    mode: ToolLaunchMode,
-) -> Box<dyn InteractiveTool> {
-    Box::new(SketchConstraintTool::new(kind, mode))
 }
 
 impl CommandSlice for SketchConstraintSlice {
@@ -106,7 +98,8 @@ impl CommandSlice for SketchConstraintSlice {
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        Surface::Provided(constraint_panel(self.kind, 0, "10 mm"))
+        let tool = create_constraint_tool(self.kind, ToolLaunchMode::Create);
+        Surface::Provided(tool.panel_spec())
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
@@ -272,176 +265,6 @@ fn build_distance(
         measure: DistanceMeasure::Aligned,
         parameter,
     })
-}
-
-fn constraint_panel(
-    kind: SketchConstraintKind,
-    selected_count: usize,
-    expr: &str,
-) -> PropertyPanelSpec {
-    let meta = constraint_meta(kind);
-    let mut spec = PropertyPanelSpec::new(meta.command_id, meta.label);
-    spec.sections.push(PanelSection {
-        id: "constraint_inputs".into(),
-        title: meta.label.into(),
-        collapsed: false,
-        controls: constraint_controls(kind, meta.min_entities, selected_count, expr),
-    });
-    spec.validate();
-    spec
-}
-
-fn constraint_controls(
-    kind: SketchConstraintKind,
-    min_count: usize,
-    selected_count: usize,
-    expr: &str,
-) -> Vec<PanelControlSpec> {
-    let mut controls = vec![entity_selector(min_count, selected_count)];
-    if kind == SketchConstraintKind::GeneralDimension {
-        controls.push(dimension_input(expr));
-    }
-    controls
-}
-
-fn entity_selector(min_count: usize, selected_count: usize) -> PanelControlSpec {
-    PanelControlSpec::Selector {
-        id: "entities".into(),
-        label: "Entities".into(),
-        kind: SelectorKind::SketchEntity,
-        min_count,
-        max_count: Some(min_count.max(2)),
-        selected_count,
-    }
-}
-
-fn dimension_input(expr: &str) -> PanelControlSpec {
-    PanelControlSpec::QuantityInput {
-        id: "value".into(),
-        label: "Dimension".into(),
-        dimension: Dimension::Length,
-        expression: expr.into(),
-        parameter_menu: true,
-    }
-}
-
-struct SketchConstraintTool {
-    kind: SketchConstraintKind,
-    mode: ToolLaunchMode,
-    selected_count: usize,
-    value_expr: String,
-    dim_focused: bool,
-}
-
-impl SketchConstraintTool {
-    fn new(kind: SketchConstraintKind, mode: ToolLaunchMode) -> Self {
-        Self {
-            kind,
-            mode,
-            selected_count: 0,
-            value_expr: "10 mm".into(),
-            dim_focused: false,
-        }
-    }
-
-    fn continue_step(&self, message: &str) -> ToolStepOutcome {
-        ToolStepOutcome::Continue {
-            prompt: self.prompt().into(),
-            message: Some(message.into()),
-        }
-    }
-}
-
-impl InteractiveTool for SketchConstraintTool {
-    fn command_id(&self) -> &str {
-        constraint_meta(self.kind).command_id
-    }
-
-    fn prompt(&self) -> &str {
-        "Select sketch entities to constrain"
-    }
-
-    fn options(&self) -> &[&str] {
-        &["Done"]
-    }
-
-    fn panel_spec(&self) -> PropertyPanelSpec {
-        constraint_panel(self.kind, self.selected_count, &self.value_expr)
-    }
-
-    fn dimension_input_focused(&self) -> bool {
-        self.dim_focused
-    }
-
-    fn on_viewport_pick(&mut self, _pick: ToolPick) -> ToolStepOutcome {
-        self.selected_count += 1;
-        if self.kind == SketchConstraintKind::GeneralDimension && self.selected_count >= 2 {
-            self.dim_focused = true;
-        }
-        self.continue_step("Selected sketch entity for constraint")
-    }
-
-    fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        match (field_id, value) {
-            ("entities", PanelValue::Selection(ids)) => {
-                self.selected_count = ids.len();
-                self.dim_focused =
-                    self.kind == SketchConstraintKind::GeneralDimension && self.selected_count >= 2;
-                self.continue_step("Updated constraint selection")
-            }
-            ("value", PanelValue::Expression(expr))
-                if self.kind == SketchConstraintKind::GeneralDimension =>
-            {
-                self.value_expr = expr;
-                self.dim_focused = true;
-                self.continue_step("Updated dimension value")
-            }
-            _ => ToolStepOutcome::Rejected {
-                reason: format!("unsupported constraint field {field_id}"),
-            },
-        }
-    }
-
-    fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
-        match token {
-            CommandToken::Value(v)
-                if *v > 0.0
-                    && v.is_finite()
-                    && self.kind == SketchConstraintKind::GeneralDimension =>
-            {
-                self.value_expr = format!("{v} mm");
-                self.dim_focused = true;
-                self.continue_step("Updated dimension expression")
-            }
-            CommandToken::Keyword(w) if w.eq_ignore_ascii_case("DONE") => self.on_enter(),
-            _ => ToolStepOutcome::Rejected {
-                reason: "expected positive dimension value or Done".into(),
-            },
-        }
-    }
-
-    fn on_enter(&mut self) -> ToolStepOutcome {
-        if !self.panel_spec().is_valid() {
-            return ToolStepOutcome::Rejected {
-                reason: "select required sketch entities before applying constraint".into(),
-            };
-        }
-        self.dim_focused = false;
-        let verb = match self.mode {
-            ToolLaunchMode::Create => "Applied",
-            ToolLaunchMode::Edit { .. } => "Updated",
-        };
-        ToolStepOutcome::Committed {
-            message: format!("{verb} {}", constraint_meta(self.kind).label),
-        }
-    }
-
-    fn on_escape(&mut self) -> ToolStepOutcome {
-        self.dim_focused = false;
-        ToolStepOutcome::Cancelled {
-            message: format!("Cancelled {}", constraint_meta(self.kind).label),
-        }
-    }
 }
 
 fn encode_constraint(recipe: &SketchConstraintRecipe) -> Result<Vec<u8>, DomainError> {

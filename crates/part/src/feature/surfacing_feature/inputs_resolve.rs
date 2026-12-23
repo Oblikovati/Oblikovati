@@ -5,15 +5,16 @@
 use super::analytic_promote::promote_feature_face_by_ref;
 use super::inputs::SurfacingGeometryRef;
 use super::inputs_face_key::{resolve_body_face_index, validate_single_patch_ref_key};
-use super::sketch_curves::{extract_sketch2d_curves, extract_spatial_sketch_curves};
+use super::sketch_curves::{
+    extract_sketch2d_entity_curve, extract_spatial_sketch_curves, sketch2d_curves,
+};
 use crate::document_sketch::DocumentSketchId;
 use crate::feature::{
-    AuthoredFeature, FeatureId,
-    non_parametric_base::BrepBodyModel,
-    work_geometry::WorkGeometryDefinition,
-    work_plane::{WorkPlaneOrigin, WorkPlaneResolver},
+    AuthoredFeature, FeatureId, non_parametric_base::BrepBodyModel,
+    work_geometry::WorkGeometryDefinition, work_plane::WorkPlaneResolver,
 };
 use crate::history::DocumentSnapshot;
+use crate::sketch::SketchEntityId;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
@@ -37,8 +38,14 @@ pub(crate) fn resolve_curve_ref_before(
             sketch,
             sketch_id,
             entity_index,
-            ..
-        } => resolve_sketch_curve(snapshot, sketch, *sketch_id, entity_index.unwrap_or(0)),
+            reference_key,
+        } => {
+            let place = (
+                entity_index.unwrap_or(0),
+                entity_of(reference_key.as_deref()),
+            );
+            resolve_sketch_curve(snapshot, sketch, *sketch_id, place)
+        }
         SurfacingGeometryRef::ModelEdge {
             feature,
             feature_id,
@@ -186,15 +193,15 @@ pub fn resolve_work_plane_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
     }
     match plane_name.to_ascii_lowercase().as_str() {
         "xy plane" | "xy" => {
-            let p = WorkPlaneOrigin::XY.plane();
+            let p = crate::sketch::SketchPlane::xy();
             return Ok((p.recipe().origin, p.normal()));
         }
         "yz plane" | "yz" => {
-            let p = WorkPlaneOrigin::YZ.plane();
+            let p = crate::sketch::SketchPlane::yz();
             return Ok((p.recipe().origin, p.normal()));
         }
         "xz plane" | "xz" => {
-            let p = WorkPlaneOrigin::XZ.plane();
+            let p = crate::sketch::SketchPlane::xz();
             return Ok((p.recipe().origin, p.normal()));
         }
         _ => {}
@@ -277,11 +284,18 @@ fn follow_surfacing_chain(
     current_def.map(|def| (current_rec, def))
 }
 
+/// The entity in `entity/<n>`. It selects the same curve after the sketch changes; a position
+/// does not.
+fn entity_of(reference_key: Option<&str>) -> Option<SketchEntityId> {
+    let number = reference_key?.strip_prefix("entity/")?;
+    number.parse().ok().map(SketchEntityId)
+}
+
 fn resolve_sketch_curve(
     snapshot: &DocumentSnapshot,
     sketch_name: &str,
     sketch_id: Option<DocumentSketchId>,
-    entity_index: usize,
+    (entity_index, entity): (usize, Option<SketchEntityId>),
 ) -> Result<NurbsCurve3D, String> {
     let placed_2d = match sketch_id {
         Some(sid) => snapshot.sketches.get(sid).ok(),
@@ -302,13 +316,19 @@ fn resolve_sketch_curve(
                     .map(|e| e as &dyn crate::document_sketch::SketchPlaneResolver),
             )
             .map_err(|e| format!("resolve plane of sketch {:?}: {e}", placed.name()))?;
-        let curves = extract_sketch2d_curves(placed.geometry(), plane)?;
-        return curves.into_iter().nth(entity_index).ok_or_else(|| {
-            format!(
-                "sketch {:?} has no curve at entityIndex {entity_index}",
-                placed.name()
-            )
-        });
+        if let Some(entity) = entity {
+            return extract_sketch2d_entity_curve(placed.geometry(), plane, entity);
+        }
+        let mut curves = sketch2d_curves(placed.geometry(), plane)?.into_iter();
+        return curves
+            .nth(entity_index)
+            .map(|(_, curve)| curve)
+            .ok_or_else(|| {
+                format!(
+                    "sketch {:?} has no curve at entityIndex {entity_index}",
+                    placed.name()
+                )
+            });
     }
     let spatial = match sketch_id {
         Some(sid) => snapshot.sketches.spatial(sid),

@@ -295,36 +295,16 @@ fn compiled_bdd_reachability_ignores_dead_orphans_and_enforces_bdd_hygiene() {
 }
 
 #[test]
-fn frozen_legacy_surfaces_block_new_prod_files_but_allow_m50_subtrees_and_tests() {
+fn retired_legacy_crates_ratchet_blocks_reintroduction() {
     let tree = FixtureTree::new();
-    for i in 0..=171 {
-        tree.put(&format!("crates/model/src/file_{i}.rs"), "");
-    }
+    tree.put("crates/model/src/lib.rs", "");
     let mut violations = Vec::new();
-    ratchets::check_frozen_legacy_surfaces(tree.root(), &mut violations).unwrap();
+    ratchets::check_retired_legacy_crates(tree.root(), &mut violations);
     assert!(
         violations
             .iter()
-            .any(|v| v.contains("crates/model/src") && v.contains("#4298")),
+            .any(|v| v.contains("crates/model") && v.contains("#4308")),
         "{violations:?}"
-    );
-
-    let clean = FixtureTree::new();
-    clean.put("crates/gui/src/legacy.rs", "");
-    clean.put("crates/gui/src/declarative/new_panel.rs", "");
-    clean.put("crates/gui/src/legacy_tests.rs", "");
-    clean.put("crates/head/src/owner.rs", "");
-    clean.put("crates/head/src/runtime/new_loop.rs", "");
-    clean.put("crates/head/src/owner_tests.rs", "");
-    assert_eq!(
-        ratchets::count_frozen_surface_prod_files(clean.root(), "crates/gui", Some("declarative"))
-            .unwrap(),
-        1
-    );
-    assert_eq!(
-        ratchets::count_frozen_surface_prod_files(clean.root(), "crates/head", Some("runtime"))
-            .unwrap(),
-        1
     );
 }
 
@@ -334,14 +314,22 @@ fn live_repository_passes_hardened_archguard_with_all_ratchets() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    for &(pkg_rel, excluded_subdir, ceiling) in ratchets::FROZEN_LEGACY_SURFACES {
-        let actual =
-            ratchets::count_frozen_surface_prod_files(&repo_root, pkg_rel, excluded_subdir)
-                .unwrap();
+    for &rel in ratchets::RETIRED_LEGACY_CRATES {
         assert!(
-            actual <= ceiling,
-            "frozen #4298 surface {pkg_rel} ({actual}) exceeded ceiling ({ceiling})"
+            !repo_root.join(rel).exists(),
+            "{rel} must remain deleted (#4308)"
         );
     }
+    let bdd = crate::archguard::bdd_reachability::count_compiled_crate(
+        &repo_root.join("crates/bdd"),
+        ratchets::count_step_attrs_in_source,
+    )
+    .unwrap();
+    assert!(
+        bdd.bindings >= ratchets::MIN_BDD_STEP_BINDINGS,
+        "crates/bdd bindings ({}) dropped below {}",
+        bdd.bindings,
+        ratchets::MIN_BDD_STEP_BINDINGS
+    );
     check(&repo_root, &SystemRunner).unwrap();
 }

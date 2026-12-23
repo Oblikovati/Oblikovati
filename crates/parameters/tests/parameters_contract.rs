@@ -32,6 +32,8 @@ mod parameter_derived;
 mod parameter_derived_edit;
 #[path = "parameters_contract/parameter_diagnostics.rs"]
 mod parameter_diagnostics;
+#[path = "parameters_contract/parameter_editor.rs"]
+mod parameter_editor;
 #[path = "parameters_contract/parameter_fits.rs"]
 mod parameter_fits;
 #[path = "parameters_contract/parameter_groups.rs"]

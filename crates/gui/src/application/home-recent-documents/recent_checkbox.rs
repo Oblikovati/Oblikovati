@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep a standard keyboard and pointer checkbox with a fixed visual footprint.
+use crate::accessible_controls::AccessibleControls;
 use imgui::{StyleColor, StyleVar, Ui};
 
 const HALF_BOX: f32 = 7.;
@@ -14,7 +15,7 @@ pub(super) fn checkbox(ui: &Ui, label: &str, checked: &mut bool, partial: bool) 
             StyleColor::CheckMark,
         ]
         .map(|color| ui.push_style_color(color, [0.; 4]));
-        ui.checkbox(label, checked)
+        ui.check_row(label, checked)
     };
     if ui.is_item_visible() {
         paint(ui, *checked, partial && !changed);

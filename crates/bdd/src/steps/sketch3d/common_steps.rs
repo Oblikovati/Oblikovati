@@ -5,11 +5,7 @@ use super::{
     constraint_ops::{current_sketch3d, ids_of_kind, status_text, tap_key_live},
     shared_live::{assert_accessible_contains, assert_command_idle},
 };
-use crate::{
-    KEYSYM_CONTROL_L,
-    steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
-    world::BddWorld,
-};
+use crate::{KEYSYM_CONTROL_L, steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
 
@@ -38,13 +34,6 @@ pub(crate) fn given_no_sketch_command_and_glyphs_hidden(world: &mut BddWorld) {
 pub(crate) fn given_no_sketch_command_and_glyphs_shown(world: &mut BddWorld) {
     given_no_command_or_modal_dialog_active(world);
     tap_key_live(world, "F8");
-}
-
-#[given(
-    regex = r"^a disposable copy of `(fixtures/cad/[^`]+\.opd|features/sketch3d/[^`]+\.opd)` is open$"
-)]
-fn given_disposable_backtick_opd_open(world: &mut BddWorld, relative: String) {
-    open_pinned_in_live_window(world, &relative);
 }
 
 #[when("the user right-clicks empty viewport space")]
@@ -91,9 +80,7 @@ fn then_sketch3d_tooltip_titled(world: &mut BddWorld, title: String) {
     assert_accessible_contains(world, &title);
 }
 
-#[then(
-    regex = r#"^a pick cue identifies "(1\. Point \(3D Sketch3\)|1\. Point \(3D Sketch1\)|1\. Curve \(3D Sketch3\)|1\. Edge|1\. Vertex)"$"#
-)]
+#[then(expr = "a pick cue identifies {string}")]
 fn then_pick_cue_identifies_specific(world: &mut BddWorld, cue: String) {
     assert_accessible_contains(world, &cue);
     capture_and_verify_vulkan_frame(world, "sketch3d-pick-cue");
@@ -123,15 +110,12 @@ pub(crate) fn then_no_dialog_opens(world: &mut BddWorld) {
     );
 }
 
-#[then("no sketch object is selected")]
 #[given("no sketch object is selected")]
 pub(crate) fn then_sketch3d_selection_empty(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "sketch3d-empty-selection");
 }
 
-#[given("the spline curve is the only selected object")]
 #[when("the spline curve is the only selected object")]
-#[when("the user clicks the spline body without a modifier")]
 pub(crate) fn given_or_when_click_spline_body_or_handle(world: &mut BddWorld) {
     super::shared_live::click_viewport_offset(world, 0, 0);
 }

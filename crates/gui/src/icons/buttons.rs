@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Go chrome_ribbon.go button styles through the existing scalar widget ABI.
 use super::{GuiRibbonIcons, IconGlyph, IconSize, action_glyph};
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
@@ -146,7 +147,7 @@ impl GuiRibbonIcons {
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
             // Glyphs can overhang their measured size, including descenders (#4062).
             ui.tooltip(|| {
-                ui.text(format!("{label} "));
+                ui.plain_text(format!("{label} "));
                 ui.dummy([0., 2.]);
             });
         }

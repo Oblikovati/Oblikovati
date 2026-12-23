@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The work of each [`GuiShellAction`] on the live workspace (#4308).
+//!
+//! An action does its work, or the status line says by name that it is not available.
+
+mod browser;
+pub(in crate::runtime) mod command_names;
+mod documents;
+mod drawing_sheets;
+mod panels;
+mod parameters;
+mod preferences;
+pub(in crate::runtime) mod properties;
+mod representations;
+mod requests;
+mod sketch_selection;
+mod themes;
+
+use super::DesktopRuntime;
+use oblikovati_api::wire::{
+    METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN, METHOD_TRANSACTION_END,
+    TransactionBeginArgs,
+};
+use oblikovati_gui::{GuiShellAction, GuiSketchLineStyle, GuiViewCommand};
+use oblikovati_workspace::DocumentFiles;
+use requests::WireRequest;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiOriginPlaneKind, GuiShellAction};
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.handle_shell_action(&GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy));
+    /// ```
+    pub fn handle_shell_action(&mut self, action: &GuiShellAction) {
+        if let Err(issue) = self.run_action(action) {
+            self.status_message = issue;
+        }
+    }
+
+    /// Commands that are one GUI action, for example `Sketch.Finish` and `Manage.Update`.
+    pub(super) fn try_catalog_action(&mut self, command: &str) -> Result<bool, String> {
+        match GuiShellAction::from_command_id(command) {
+            // The name of another command would come back to this function.
+            None | Some(GuiShellAction::Command(_)) => Ok(false),
+            Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
+            Some(action) if is_gui_only(&action) => {
+                self.shell.request_action(action);
+                Ok(true)
+            }
+            Some(action) => self.run_action(&action).map(|()| true),
+        }
+    }
+
+    pub(super) fn run_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        let handled = self.try_document_shell_action(action)
+            || self.try_view_shell_action(action)
+            || self.try_canvas_shell_action(action);
+        if handled {
+            return Ok(());
+        }
+        self.run_shell_action(action)
+    }
+
+    fn run_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        if let Some(command) = panels::panel_command(action) {
+            return self.start_command(command);
+        }
+        if let Some(request) = requests::wire_request(action) {
+            return self.run_request(&request?);
+        }
+        if let Some(done) = self.selection_action(action) {
+            return done;
+        }
+        if let Some(done) = self.sketch_selection_action(action) {
+            return done;
+        }
+        if let Some(done) = self.relation_mark_action(action) {
+            return done;
+        }
+        if let Some(done) = self.property_action(action) {
+            return done;
+        }
+        if let Some(done) = self.pick_filter_action(action) {
+            return done;
+        }
+        if let Some(done) = self.selection_view_action(action) {
+            return done;
+        }
+        if let Some(done) = self.preference_action(action) {
+            return done;
+        }
+        if let Some(done) = self.theme_action(action) {
+            return done;
+        }
+        match action {
+            GuiShellAction::SetSketchLineStyle {
+                document,
+                sketch,
+                style,
+            } => self.set_sketch_line_style(*document, sketch.0, style),
+            GuiShellAction::BrowserChoice { document, choice } => {
+                self.run_browser_choice(*document, choice)
+            }
+            GuiShellAction::EditSketch { document, sketch } => {
+                self.edit_sketch(*document, requests::wire_index(sketch.0))
+            }
+            GuiShellAction::SetSketchOptions(options) => {
+                self.workspace.set_sketch_options(options.clone())
+            }
+            GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
+            _ => self.run_file_action(action),
+        }
+    }
+
+    /// One API call that changes the document, made by another part of the window.
+    pub(super) fn run_wire_change(
+        &mut self,
+        method: &'static str,
+        args: &impl serde::Serialize,
+    ) -> Result<(), String> {
+        self.run_request(&WireRequest::new(method, args)?)
+    }
+
+    /// Call the API as an add-in does, then show the result.
+    fn run_request(&mut self, request: &WireRequest) -> Result<(), String> {
+        self.request_reply(request)?;
+        self.sync_display_from_workspace().map(|_| ())
+    }
+
+    /// Several calls that the user sees as one change are one undo step.
+    fn run_as_one_step(&mut self, label: &str, requests: &[WireRequest]) -> Result<(), String> {
+        let begin = TransactionBeginArgs {
+            label: label.into(),
+        };
+        self.request_reply(&WireRequest::new(METHOD_TRANSACTION_BEGIN, &begin)?)?;
+        let done = requests
+            .iter()
+            .try_for_each(|request| self.request_reply(request).map(|_| ()));
+        let close = match &done {
+            Ok(()) => METHOD_TRANSACTION_END,
+            Err(_) => METHOD_TRANSACTION_ABORT,
+        };
+        let closed = self.request_reply(&WireRequest::without_arguments(close));
+        self.sync_display_from_workspace()?;
+        done.and(closed.map(|_| ()))
+    }
+
+    fn set_sketch_line_style(
+        &mut self,
+        document: u64,
+        sketch: u64,
+        style: &GuiSketchLineStyle,
+    ) -> Result<(), String> {
+        self.require_active(document)?;
+        let requests = requests::line_style_requests(sketch, style)?;
+        self.run_as_one_step("Sketch Line Style", &requests)
+    }
+
+    fn request_reply(&mut self, request: &WireRequest) -> Result<Vec<u8>, String> {
+        let method = request.method;
+        let mut no_capture = || Err(format!("{method}: a GUI action takes no picture"));
+        self.dispatch_wire(method, &request.body, &mut no_capture)
+            .map_err(|cause| cause.0)
+    }
+
+    /// The API works on the active document. A late action must not change another document.
+    pub(in crate::runtime) fn require_active(&self, document: u64) -> Result<(), String> {
+        let active = self.workspace.active_document_id().map(|id| id.raw());
+        if active == Some(document) {
+            return Ok(());
+        }
+        Err(format!(
+            "document {document}: expected the active document, which is {active:?}"
+        ))
+    }
+}
+
+/// Say which action has no implementation in this version.
+pub(super) fn unavailable(action: &impl std::fmt::Debug) -> String {
+    let text = format!("{action:?}");
+    let end = text.find(|c: char| !c.is_alphanumeric());
+    let name = &text[..end.unwrap_or(text.len())];
+    format!("{name} is not available in this version")
+}
+
+/// Actions that the GUI does itself; the host has no work for them.
+fn is_gui_only(action: &GuiShellAction) -> bool {
+    matches!(
+        action,
+        GuiShellAction::ShowHome
+            | GuiShellAction::OpenIProperties
+            | GuiShellAction::OpenHistoryBrowser
+            | GuiShellAction::OpenSelectionFilter
+            | GuiShellAction::ChooseSketchPlane
+            | GuiShellAction::ChooseSketchPlaneForExtrude
+            | GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None))
+    )
+}

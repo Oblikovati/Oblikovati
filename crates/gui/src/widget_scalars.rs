@@ -11,15 +11,6 @@ unsafe extern "C" {
     fn oblikovati_gui_invisible_button(label: *const std::ffi::c_char, width: f32, height: f32);
     fn oblikovati_gui_filled_rect(x1: f32, y1: f32, x2: f32, y2: f32, color: u32);
     fn oblikovati_gui_document_tab_underline();
-    fn oblikovati_gui_foreground_dimension(
-        x1: f32,
-        y1: f32,
-        x2: f32,
-        y2: f32,
-        color: u32,
-        label: *const u8,
-        length: usize,
-    );
 }
 
 pub(crate) struct StyleVector<'ui> {
@@ -102,25 +93,4 @@ pub(crate) fn filled_rect(_: &Ui, [x1, y1]: [f32; 2], [x2, y2]: [f32; 2], color:
 pub(crate) fn document_tab_underline(_: &Ui) {
     // The current tab item and strip window stay live for the native draw call.
     unsafe { oblikovati_gui_document_tab_underline() };
-}
-
-/// Draw the extrusion distance guide, tip and literal label in the foreground layer.
-pub(crate) fn foreground_dimension(
-    _: &Ui,
-    [[x1, y1], [x2, y2]]: [[f32; 2]; 2],
-    color: [f32; 4],
-    label: &str,
-) {
-    // The active frame owns the draw list, which copies the borrowed label synchronously.
-    unsafe {
-        oblikovati_gui_foreground_dimension(
-            x1,
-            y1,
-            x2,
-            y2,
-            ImColor32::from(color).to_bits(),
-            label.as_ptr(),
-            label.len(),
-        )
-    };
 }

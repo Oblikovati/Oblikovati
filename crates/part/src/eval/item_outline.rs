@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The lines that show which items a panel has in its selection (#4308).
+
+use super::{
+    default_part_policy,
+    evaluated::{EvaluatedPart, eval_err},
+};
+use crate::{
+    document::PartDocument,
+    features::panel_input::{SelectedItem, selected_item},
+    kernel::{NamedSolid, sketch_prism::sketch_region_outline},
+    tolerances::DEFAULT_DISPLAY_CHORDAL_TOL_CM as DEFLECTION,
+};
+use oblikovati_foundation::DomainError;
+use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
+
+type Segments = Vec<[[f64; 3]; 2]>;
+
+impl EvaluatedPart {
+    /// The border of a selected item as line segments; a point gives one segment without length.
+    /// `item` is a panel reference, such as `edge:<key>`, `body/0`, or `sketch:2/profile/1`, or
+    /// `entity:<id>` for a curve of the edited 3D sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert_eq!(evaluated.item_outline(&part, "origin/plane/xy").unwrap().len(), 4);
+    /// assert!(evaluated.item_outline(&part, "edge:00").is_err());
+    /// ```
+    pub fn item_outline(&self, part: &PartDocument, item: &str) -> Result<Segments, DomainError> {
+        if let Some(shape) = self.datum_outline(part, item) {
+            return Ok(shape);
+        }
+        if let Some(id) = item.strip_prefix("entity:") {
+            return spatial_curve_lines(part, id);
+        }
+        match selected_item(part, self, item)? {
+            SelectedItem::Point(at) => Ok(vec![[at, at]]),
+            SelectedItem::Edge(key) => self.first_of_body(item, |body| self.edge_lines(body, &key)),
+            SelectedItem::Face(key) => self.first_of_body(item, |body| self.face_lines(body, &key)),
+            SelectedItem::Body(key) => self.first_of_body(item, |body| self.body_lines(body, &key)),
+            SelectedItem::Sketch(sketch) => self.sketch_lines(part, sketch, |it| {
+                SketchKernelService::sample_curves(it, DEFLECTION)
+            }),
+            SelectedItem::Curve(sketch, curve) => self.sketch_lines(part, sketch, |it| {
+                SketchKernelService::sample_curve(it, curve, DEFLECTION).map(|path| vec![path])
+            }),
+            SelectedItem::Profile(sketch, index) => self.profile_lines(part, sketch, index),
+        }
+    }
+
+    fn datum_outline(&self, part: &PartDocument, item: &str) -> Option<Segments> {
+        let mut datums = self.datum_shapes(part).into_iter();
+        let (_, _, shape) = datums.find(|(reference, _, _)| reference == item)?;
+        Some(match shape.as_slice() {
+            [at] => vec![[*at, *at]],
+            [start, end] => vec![[*start, *end]],
+            ring => (0..ring.len())
+                .map(|i| [ring[i], ring[(i + 1) % ring.len()]])
+                .collect(),
+        })
+    }
+
+    /// A key does not tell its body, thus each body gets the question.
+    fn first_of_body(
+        &self,
+        item: &str,
+        lines: impl Fn(&NamedSolid) -> Result<Segments, String>,
+    ) -> Result<Segments, DomainError> {
+        let mut bodies = self.evaluation().ordered_bodies();
+        let found = bodies.find_map(|body| lines(body).ok());
+        found.ok_or_else(|| eval_err(format!("selected item {item:?}"), "an item of this part"))
+    }
+
+    fn edge_lines(&self, body: &NamedSolid, key: &[u8]) -> Result<Segments, String> {
+        body.edge_display_segments(self.scope(), self.document_guid(), key, DEFLECTION)
+    }
+
+    fn face_lines(&self, body: &NamedSolid, key: &[u8]) -> Result<Segments, String> {
+        let edges = body.face_boundary_edges(self.scope(), self.document_guid(), key)?;
+        self.lines_of(body, &edges)
+    }
+
+    fn body_lines(&self, body: &NamedSolid, key: &[u8]) -> Result<Segments, String> {
+        let (scope, guid) = (self.scope(), self.document_guid());
+        if body.body_reference_key(scope, guid)? != key {
+            return Err("another body".into());
+        }
+        self.lines_of(body, &body.edge_reference_keys(scope, guid)?)
+    }
+
+    fn lines_of(&self, body: &NamedSolid, edges: &[Vec<u8>]) -> Result<Segments, String> {
+        let mut lines = Vec::new();
+        for edge in edges {
+            lines.extend(self.edge_lines(body, edge)?);
+        }
+        Ok(lines)
+    }
+
+    /// Paths in a sketch as segments in the model.
+    fn sketch_lines(
+        &self,
+        part: &PartDocument,
+        sketch: DocumentSketchId,
+        paths: impl Fn(&Sketch2D) -> Result<Vec<Vec<[f64; 2]>>, String>,
+    ) -> Result<Segments, DomainError> {
+        let failed = |cause: String| eval_err(format!("sketch {} curves", sketch.0), cause);
+        let snapshot = part.to_eval_snapshot();
+        let datums = self.evaluation().datum_evaluation();
+        let plane = snapshot.resolve_sketch_plane_with_replay_datums(sketch, &datums);
+        let plane = plane.map_err(|cause| failed(cause.to_string()))?;
+        let placed = snapshot.sketches.get(sketch);
+        let placed = placed.map_err(|cause| failed(cause.to_string()))?;
+        let place = |at| {
+            plane
+                .to_model(at)
+                .map_err(|cause| failed(cause.to_string()))
+        };
+        let mut lines = Vec::new();
+        for path in paths(placed.geometry()).map_err(failed)? {
+            for pair in path.windows(2) {
+                lines.push([place(pair[0])?, place(pair[1])?]);
+            }
+        }
+        Ok(lines)
+    }
+
+    fn profile_lines(
+        &self,
+        part: &PartDocument,
+        sketch: DocumentSketchId,
+        index: usize,
+    ) -> Result<Segments, DomainError> {
+        let subject = || format!("sketch {} profile {index}", sketch.0);
+        let snapshot = part.to_eval_snapshot();
+        let datums = self.evaluation().datum_evaluation();
+        let solved = snapshot.require_converged_resolved_sketch_with_datums(sketch, &datums);
+        let solved = solved.map_err(|cause| eval_err(subject(), cause))?;
+        let lines = sketch_region_outline(solved, default_part_policy(), index, DEFLECTION);
+        lines.map_err(|cause| eval_err(subject(), cause))
+    }
+}
+
+fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {
+    let number = id.parse().ok();
+    let path = number.and_then(|id| part.sketches().spatial_curve_path(id));
+    let path = path.ok_or_else(|| {
+        eval_err(
+            format!("item \"entity:{id}\""),
+            "a curve of the edited 3D sketch",
+        )
+    })?;
+    Ok(path.array_windows().copied().collect())
+}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Context help for the direct ribbon panel selector.
+use crate::accessible_controls::AccessibleControls;
 use imgui::{Key, Ui};
 
 const HELP: &str = "Ribbon Panel Help";
@@ -13,13 +14,13 @@ pub(super) fn draw(ui: &Ui, show_hint: bool) {
             ui.open_popup(HELP);
         } else {
             ui.tooltip(|| {
-                ui.text("Show Panels");
+                ui.plain_text("Show Panels");
                 ui.separator();
-                ui.text(ARROW);
-                ui.text(SHOW);
-                ui.text(HIDE);
+                ui.plain_text(ARROW);
+                ui.plain_text(SHOW);
+                ui.plain_text(HIDE);
                 ui.spacing();
-                ui.text("Press F1 for more help.");
+                ui.plain_text("Press F1 for more help.");
             });
         }
     }
@@ -30,12 +31,12 @@ pub(super) fn draw(ui: &Ui, show_hint: bool) {
     else {
         return;
     };
-    ui.text(SHOW);
-    ui.text(HIDE);
+    ui.plain_text(SHOW);
+    ui.plain_text(HIDE);
     ui.spacing();
-    ui.text("Arrow keys move between panels.");
-    ui.text("Space changes the focused checkbox.");
-    ui.text("Escape closes the panel list and keeps your choices.");
+    ui.plain_text("Arrow keys move between panels.");
+    ui.plain_text("Space changes the focused checkbox.");
+    ui.plain_text("Escape closes the panel list and keeps your choices.");
     ui.spacing();
     if ui.button("Close") || ui.is_key_pressed_no_repeat(Key::Escape) {
         ui.close_current_popup();

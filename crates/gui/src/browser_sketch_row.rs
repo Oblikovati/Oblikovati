@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One sketch's browser row: choosing, opening and its menu.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
 pub(super) fn sketch_row(
     ui: &Ui,
@@ -12,7 +13,7 @@ pub(super) fn sketch_row(
     let _sketch = ui.push_id(format!("sketch-{}", row.id.0));
     let is_spatial = row.inspection.as_ref().is_ok_and(|info| info.plane == "3D");
     let action = if is_spatial {
-        GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Edit(row.id))
+        GuiShellAction::Command("Sketch3D.Edit")
     } else {
         GuiShellAction::EditSketch {
             document: state.document.unwrap_or(0),
@@ -37,27 +38,10 @@ pub(super) fn sketch_row(
         .insert(row.id.0, [ui.item_rect_min(), ui.item_rect_max()]);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TreeItem, &row.name, true);
     sketch_context_menu(ui, state, row, view, action, actions);
-    sketch_blocks::block_instances(ui, state, row.id, view, actions);
-    super::browser_sketch_images::sketch_images(ui, state, row.id, actions);
     rectangular_patterns(ui, state, row.id, actions);
     circular_patterns(ui, state, row.id, actions);
     curves_on_face(ui, state, row.id, actions);
-    sketch_child_rows_curves(ui, state, row.id, actions);
-}
-#[path = "browser_sketch_curves.rs"]
-mod curves;
-#[path = "browser_sketch_blocks.rs"]
-pub(crate) mod sketch_blocks;
-
-fn sketch_child_rows_curves(
-    ui: &Ui,
-    state: &GuiCommandState,
-    sketch: DocumentSketchId,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    curves::projected_curves(ui, state, sketch, actions);
-    curves::silhouette_curves(ui, state, sketch, actions);
-    curves::equation_curves(ui, state, sketch, actions);
+    let _ = view;
 }
 fn curves_on_face(
     ui: &Ui,
@@ -76,12 +60,7 @@ fn curves_on_face(
     {
         let _id = ui.push_id(format!("curve-on-face-{}", row.id.0));
         let position = ui.cursor_screen_pos();
-        let selected = state
-            .spatial_line
-            .as_ref()
-            .and_then(|l| l.curve_on_face.selected_curve)
-            == Some((sketch, row.id));
-        let _ = crate::widget_abi::selectable(ui, "##curve-on-face", selected, true);
+        let _ = crate::widget_abi::selectable(ui, "##curve-on-face", false, true);
         crate::widget_abi::literal_text(
             ui,
             position,
@@ -89,56 +68,11 @@ fn curves_on_face(
             &format!("Curve On Face{}", row.ordinal),
         );
         if let Some(_popup) = ui.begin_popup_context_item() {
-            if ui.menu_item("Repeat Curve on Face") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::StartCurveOnFace,
-                ));
+            if ui.menu_row("Repeat Curve on Face") {
+                actions.push(GuiShellAction::Command("Sketch3D.CurveOnFace"));
             }
-            if ui.menu_item("Insert Point") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::InsertCurveOnFacePoint {
-                        sketch,
-                        curve: row.id,
-                    },
-                ));
-            }
-            if ui
-                .menu_item_config("Close Spline")
-                .selected(row.closed)
-                .build()
-            {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::ToggleCurveOnFaceClosed {
-                        sketch,
-                        curve: row.id,
-                    },
-                ));
-            }
-            if ui
-                .menu_item_config("Break Link")
-                .enabled(!row.link_broken)
-                .build()
-            {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::BreakCurveOnFaceLink {
-                        sketch,
-                        curve: row.id,
-                    },
-                ));
-            }
-            ui.separator();
-            if ui.menu_item("Delete") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::DeleteCurveOnFace {
-                        sketch,
-                        curve: row.id,
-                    },
-                ));
-            }
-            if ui.menu_item("Finish 3D Sketch") {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::Finish,
-                ));
+            if ui.menu_row("Finish 3D Sketch") {
+                actions.push(GuiShellAction::Command("Sketch3D.Finish"));
             }
         }
     }
@@ -161,23 +95,12 @@ fn circular_patterns(
     {
         let _id = ui.push_id(format!("circular-pattern-{}", row.pattern.id.0));
         let position = ui.cursor_screen_pos();
-        let edit_action =
-            GuiShellAction::SketchCircularPattern(crate::GuiSketchCircularPatternAction::Edit {
-                sketch,
-                pattern: row.pattern.id,
-            });
-        let select_action = GuiShellAction::SketchCircularPattern(
-            crate::GuiSketchCircularPatternAction::SelectBrowserEntry {
-                sketch,
-                pattern: row.pattern.id,
-            },
-        );
-        if crate::widget_abi::selectable(ui, "##circular-pattern", false, true) {
-            if ui.is_mouse_double_clicked(MouseButton::Left) && edit_action.dispatchable(state) {
-                actions.push(edit_action.clone());
-            } else if select_action.dispatchable(state) {
-                actions.push(select_action);
-            }
+        let edit_action = GuiShellAction::Command("Sketch.CircularPattern");
+        if crate::widget_abi::selectable(ui, "##circular-pattern", false, true)
+            && ui.is_mouse_double_clicked(MouseButton::Left)
+            && edit_action.dispatchable(state)
+        {
+            actions.push(edit_action.clone());
         }
         crate::widget_abi::literal_text(
             ui,
@@ -187,7 +110,7 @@ fn circular_patterns(
         );
         if let Some(_popup) = ui.begin_popup_context_item()
             && ui
-                .menu_item_config("Edit Pattern")
+                .menu_row_config("Edit Pattern")
                 .enabled(edit_action.dispatchable(state))
                 .build()
         {
@@ -213,10 +136,7 @@ fn rectangular_patterns(
     {
         let _id = ui.push_id(format!("rectangular-pattern-{}", row.pattern.id.0));
         let position = ui.cursor_screen_pos();
-        let action = GuiShellAction::OpenSketchPattern {
-            sketch,
-            pattern: row.pattern.id,
-        };
+        let action = GuiShellAction::Command("Sketch.RectangularPattern");
         if crate::widget_abi::selectable(ui, "##pattern", false, true)
             && ui.is_mouse_double_clicked(MouseButton::Left)
             && action.dispatchable(state)
@@ -231,7 +151,7 @@ fn rectangular_patterns(
         );
         if let Some(_popup) = ui.begin_popup_context_item()
             && ui
-                .menu_item_config("Edit Pattern")
+                .menu_row_config("Edit Pattern")
                 .enabled(action.dispatchable(state))
                 .build()
         {
@@ -357,7 +277,7 @@ fn sketch_context_menu(
         "Edit Sketch"
     };
     let edit_selected = ui
-        .menu_item_config(edit_label)
+        .menu_row_config(edit_label)
         .enabled(action.dispatchable(state))
         .build();
     #[cfg(test)]
@@ -367,12 +287,9 @@ fn sketch_context_menu(
     if edit_selected {
         actions.push(action);
     }
-    let edit_coord = GuiShellAction::SketchCoordinateSystem(crate::GuiSketchCoordAction::Start {
-        document: state.document.unwrap_or(0),
-        sketch: row.id,
-    });
+    let edit_coord = GuiShellAction::Command("Sketch.EditCoordinateSystem");
     if ui
-        .menu_item_config("Edit Coordinate System")
+        .menu_row_config("Edit Coordinate System")
         .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok())
         .build()
     {
@@ -388,7 +305,7 @@ fn sketch_context_menu(
             "Share Sketch"
         },
     );
-    if ui.menu_item("Properties") {
+    if ui.menu_row("Properties") {
         view.geometry.request(row.id, row.line_style.clone());
     }
     crate::sketch_delete::sketch_delete_menu(ui, state, row, view, actions);
@@ -399,7 +316,7 @@ fn sketch_context_menu(
         visible: !row.visible,
     };
     if ui
-        .menu_item_config("Visibility")
+        .menu_row_config("Visibility")
         .selected(row.visible)
         .enabled(visibility.dispatchable(state))
         .build()
@@ -411,7 +328,7 @@ fn sketch_context_menu(
         view.test_visibility_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
     }
     if ui
-        .menu_item_config("Dimension Visibility")
+        .menu_row_config("Dimension Visibility")
         .selected(row.dimensions_shown)
         .enabled(row.visible)
         .build()
@@ -424,7 +341,7 @@ fn sketch_context_menu(
             },
         });
     }
-    if ui.menu_item("Show Input")
+    if ui.menu_row("Show Input")
         && let Some(RelatedRow::Origin(place)) = state.browser.as_ref().and_then(|browser| {
             crate::application::model_browser::relationships::plane_of_sketch(browser, row.id)
         })
@@ -435,7 +352,7 @@ fn sketch_context_menu(
             choice: crate::GuiBrowserChoice::Nothing,
         });
     }
-    if ui.menu_item("Relationships") {
+    if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Sketch(row.id));
     }
     muted_menu_item(ui, "Export Sketch As");

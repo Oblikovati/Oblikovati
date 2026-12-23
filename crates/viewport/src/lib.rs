@@ -23,15 +23,16 @@ pub use input::{
     ViewportButton, ViewportInput, ViewportKey, ViewportModifiers, ViewportNavigation,
 };
 pub use keyboard::ViewportPhysicalKey;
-pub use oblikovati_model::viewport_keyboard_keys;
+pub use oblikovati_command_core::viewport_keyboard_keys;
 mod live_clipping;
+mod plane_frame;
+pub use plane_frame::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 mod presentation;
 mod scene_placement;
 pub use live_clipping::clip_scene_with_planes;
 mod view_ray;
 pub use view_ray::{ViewClip, ViewRay, ViewSpan};
 mod section_clip;
-pub use presentation::{PartPresentation, PartPresentationDecline};
 pub use section_clip::{
     SECTION_CAP_COLOR, SectionClipMode, SectionClipPlane, clip_scene_with_section,
 };
@@ -184,8 +185,8 @@ mod gui_render;
 ))]
 pub use gui_render::{GuiFrameCompiler, compile_gui_frame};
 
-mod sketch_preview;
-pub use sketch_preview::ViewportSketchPreview;
+mod sketch_overlay;
+pub use sketch_overlay::{ViewportSketchOverlaySource, ViewportSketchPreviewSource};
 mod spatial_preview;
 pub use spatial_preview::ViewportSpatialPreview;
 
@@ -197,6 +198,8 @@ pub use spatial_preview::ViewportSpatialPreview;
 ))]
 mod camera_transition;
 mod sketch_camera;
+#[cfg(test)]
+mod sketch_camera_tests;
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",
@@ -204,15 +207,6 @@ mod sketch_camera;
     target_arch = "wasm32"
 ))]
 pub use camera_transition::ViewportCameraTransition;
-
-mod sketch_display;
-pub use sketch_display::{
-    ViewportSketchBlock, ViewportSketchCurvature, ViewportSketchDecline, ViewportSketchDisplay,
-    ViewportSketchFeedback, ViewportSketchHover, ViewportSketchSelection,
-};
-
-mod sketch_palette;
-pub use sketch_palette::ViewportSketchPalette;
 
 pub mod assembly_presentation;
 

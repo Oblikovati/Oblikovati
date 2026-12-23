@@ -78,8 +78,18 @@ fn all_origin_orientations_place_the_plane_at_the_current_point() {
             .unwrap();
         let recipe = frame(&program, &parameters()).recipe();
         assert_eq!(recipe.origin, [5.0, 6.0, 7.0]);
-        assert_eq!(recipe.x_axis, origin.plane().recipe().x_axis);
-        assert_eq!(recipe.y_axis, origin.plane().recipe().y_axis);
+        assert_eq!(
+            recipe.x_axis,
+            crate::sketch::SketchPlane::from_origin(origin)
+                .recipe()
+                .x_axis
+        );
+        assert_eq!(
+            recipe.y_axis,
+            crate::sketch::SketchPlane::from_origin(origin)
+                .recipe()
+                .y_axis
+        );
     }
 }
 #[test]

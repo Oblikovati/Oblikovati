@@ -4,7 +4,8 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count_at_least, assert_feature_exists, select_refs,
+            assert_body_count_at_least, assert_feature_exists, circular_end_face, planar_faces,
+            select_refs, thicken_face,
         },
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
@@ -60,11 +61,8 @@ fn identical_is_selected(world: &mut BddWorld) {
     "the user creates a separate disk by thickening the exposed circular end face by 1 mm as a New Solid"
 )]
 fn create_separate_disk_by_thickening(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "newSolid": true }),
-    );
+    let face = circular_end_face(world);
+    thicken_face(world, &face.key, "1 mm", "newSolid");
     assert_body_count_at_least(world, 2);
 }
 
@@ -101,11 +99,8 @@ fn mirror1_and_separate_mirrored_disk_visible(world: &mut BddWorld) {
 
 #[given("the user creates OffsetSrf1 by offsetting a planar block face by 1 mm")]
 fn create_offsetsrf1_1mm(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "output": "surface" }),
-    );
+    let face = planar_faces(world, 0).swap_remove(0);
+    thicken_face(world, &face.key, "1 mm", "surface");
     assert_feature_exists(world, "OffsetSrf1");
 }
 
@@ -116,7 +111,7 @@ fn mirror_disk_across_xz_creating_mirror1(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "mirror",
-        json!({ "solids": ["body/1"], "plane": "origin/plane/xz", "removeOriginal": false }),
+        json!({ "mode": "body", "workPlaneRef": "origin/plane/xz", "removeOriginal": false }),
     );
     assert_feature_exists(world, "Mirror1");
 }
@@ -150,7 +145,7 @@ fn create_mirror1_from_emboss1_yz(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "mirror",
-        json!({ "features": ["Emboss1"], "plane": "origin/plane/yz" }),
+        json!({ "sourceFeatures": ["Emboss1"], "workPlaneRef": "origin/plane/yz" }),
     );
     assert_feature_exists(world, "Mirror1");
 }

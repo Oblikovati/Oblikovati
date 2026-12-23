@@ -2,13 +2,10 @@
 //! Application HUD, display options, option groups, themes, keymap, language, and font
 //! wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::{preferences::ThemeDefinition, workspace_state::WorkspaceState};
+use super::{decode_wire_arguments, encode_wire_reply, ok_reply, sketch_options};
+use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 const ALL_OPTION_GROUPS: [&str; 5] = [
     OPTION_GROUP_GENERAL,
@@ -59,7 +56,9 @@ fn try_misc_prefs(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
-        METHOD_APPLICATION_GET_HUD_OPTIONS => encode_wire_reply(&ws.shell.hud_options),
+        METHOD_APPLICATION_GET_HUD_OPTIONS => {
+            encode_wire_reply(&sketch_options::hud_view(&ws.shell.sketch_options))
+        }
         METHOD_APPLICATION_SET_HUD_OPTIONS => set_hud_options(ws, request),
         METHOD_DISPLAY_GET_OPTIONS => encode_wire_reply(&ws.shell.display_mode_options),
         METHOD_DISPLAY_SET_OPTIONS => set_display_mode_options(ws, request),
@@ -80,9 +79,9 @@ fn language_info(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: HeadsUpDisplayOptionsView =
         decode_wire_arguments(METHOD_APPLICATION_SET_HUD_OPTIONS, request)?;
-    ws.shell.hud_options = args;
-    ws.shell.status_text = format!("HUD enabled={}", ws.shell.hud_options.enabled);
-    encode_wire_reply(&ws.shell.hud_options)
+    ws.shell.sketch_options = sketch_options::with_hud(&ws.shell.sketch_options, &args);
+    ws.shell.status_text = format!("HUD enabled={}", args.enabled);
+    encode_wire_reply(&args)
 }
 
 fn set_display_mode_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -92,56 +91,25 @@ fn set_display_mode_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<V
 }
 
 fn list_themes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
-    let active_id = ws.preferences().themes.active_id();
-    let themes = ws
-        .preferences()
-        .themes
-        .list()
-        .into_iter()
-        .map(|t| theme_summary(t, active_id))
-        .collect();
+    let library = &ws.preferences().themes;
+    let active = library.active().name();
+    let themes = library.themes().iter().map(|theme| ThemeSummary {
+        name: theme.name().into(),
+        kind: theme.kind().0.to_string(),
+        active: theme.name() == active,
+    });
     encode_wire_reply(&ListThemesResult {
-        themes: Some(themes),
+        themes: Some(themes.collect()),
     })
-}
-
-fn theme_summary(theme: &ThemeDefinition, active_id: &str) -> ThemeSummary {
-    ThemeSummary {
-        name: theme.label.clone(),
-        kind: theme_kind(theme.dark),
-        active: theme.id == active_id,
-    }
-}
-
-fn theme_kind(dark: bool) -> String {
-    if dark { "dark".into() } else { "light".into() }
 }
 
 fn active_theme(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
-    let (name, dark) = ws
-        .preferences()
-        .themes
-        .active()
-        .map(|t| (t.label.clone(), t.dark))
-        .unwrap_or_else(|| ("Dark".into(), true));
-    let colors = theme_palette(dark);
+    let active = ws.preferences().themes.active();
     encode_wire_reply(&ThemeView {
-        name,
-        kind: theme_kind(dark),
-        colors: Some(colors),
+        name: active.name().into(),
+        kind: active.kind().0.to_string(),
+        colors: Some(active.hex_colors()),
     })
-}
-
-fn theme_palette(dark: bool) -> BTreeMap<String, String> {
-    let (surface, text) = if dark {
-        ("#1E1F22", "#E6E8EC")
-    } else {
-        ("#F7F8FA", "#1A1D21")
-    };
-    BTreeMap::from([
-        ("surface".into(), surface.into()),
-        ("text".into(), text.into()),
-    ])
 }
 
 fn list_fonts() -> Result<Vec<u8>, Error> {
@@ -259,7 +227,9 @@ fn fill_option_group(
     match group {
         OPTION_GROUP_GENERAL => view.general = Some(Box::new(ws.shell.general_options.clone())),
         OPTION_GROUP_DISPLAY => view.display = Some(Box::new(ws.shell.display_options.clone())),
-        OPTION_GROUP_SKETCH => view.sketch = Some(Box::new(ws.shell.sketch_options.clone())),
+        OPTION_GROUP_SKETCH => {
+            view.sketch = Some(Box::new(sketch_options::view(&ws.shell.sketch_options)));
+        }
         OPTION_GROUP_PART => view.part = Some(Box::new(ws.shell.part_options.clone())),
         OPTION_GROUP_SAVE => view.save = Some(Box::new(ws.shell.save_options.clone())),
         other => {
@@ -280,8 +250,11 @@ fn set_option_group(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<(), Error> {
     match view.group.as_str() {
         OPTION_GROUP_GENERAL => ws.shell.general_options = require_group(view.general, "general")?,
-        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?),
-        OPTION_GROUP_SKETCH => ws.shell.sketch_options = require_group(view.sketch, "sketch")?,
+        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?)?,
+        OPTION_GROUP_SKETCH => {
+            let view = require_group(view.sketch, "sketch")?;
+            ws.shell.sketch_options = sketch_options::merged(&ws.shell.sketch_options, &view)?;
+        }
         OPTION_GROUP_PART => ws.shell.part_options = require_group(view.part, "part")?,
         OPTION_GROUP_SAVE => ws.shell.save_options = require_group(view.save, "save")?,
         other => {
@@ -293,12 +266,14 @@ fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<
     Ok(())
 }
 
-fn apply_display_group(ws: &mut WorkspaceState, display: DisplayOptionsView) {
-    let target = display.color_scheme.trim().to_ascii_lowercase();
-    if !target.is_empty() {
-        let _ = ws.preferences_mut().themes.set_active(&target);
+fn apply_display_group(ws: &mut WorkspaceState, display: DisplayOptionsView) -> Result<(), Error> {
+    let name = display.color_scheme.trim();
+    if !name.is_empty() {
+        let library = &mut ws.preferences_mut().themes;
+        library.select(name).map_err(Error)?;
     }
     ws.shell.display_options = display;
+    Ok(())
 }
 
 fn require_group<T>(payload: Option<Box<T>>, name: &str) -> Result<T, Error> {

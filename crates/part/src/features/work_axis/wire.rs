@@ -8,6 +8,7 @@ use crate::{
         FeatureId, part::PartFeatureDefinition, work_axis::WorkAxisLine,
         work_geometry::WorkAxisPoints,
     },
+    features::feature_args::refuse_unused,
     features::wire_helpers::{
         json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
@@ -16,7 +17,7 @@ use oblikovati_api::{
     types::{WORK_AXIS_LINE, WORK_AXIS_TWO_POINTS},
     wire::{
         CreateWorkAxisArgs, CreateWorkAxisResult, EditFeatureArgs, FeatureScalar,
-        ListWorkAxesResult, WorkAxisInfo,
+        ListWorkAxesResult, METHOD_WORK_AXES_CREATE, WorkAxisInfo,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -44,13 +45,14 @@ pub(crate) fn create(
 
 /// Collect evaluated origins, unit directions, constructor kinds, and health for all work axes.
 pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResult {
-    let axes = doc
+    let user_axes = doc
         .features()
         .features()
         .iter()
         .filter(|f| f.definition().kind() == "work-axis")
-        .map(|f| axis_info(f.id(), f.name(), f.definition(), eval))
-        .collect();
+        .map(|f| axis_info(f.id(), f.name(), f.definition(), eval));
+    let mut axes = super::super::work_plane::origin_frame::axes();
+    axes.extend(user_axes);
     ListWorkAxesResult { axes: Some(axes) }
 }
 
@@ -189,6 +191,10 @@ fn flip_axis_direction(
 }
 
 fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {
+    refuse_unused(
+        METHOD_WORK_AXES_CREATE,
+        &[("construction", req.construction)],
+    )?;
     match req.kind.as_str() {
         k if k == WORK_AXIS_LINE.0 => parse_axis_line(req),
         k if k == WORK_AXIS_TWO_POINTS.0 => parse_axis_points(req.refs.as_deref().unwrap_or(&[])),

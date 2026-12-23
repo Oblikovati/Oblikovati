@@ -2,6 +2,7 @@
 //! Drawing dimension wire handlers (`addLinear`, `addRadial`, `addBaseline`, `addChain`,
 //! `addOrdinate`, `list`, `delete`, `setTolerance`, `setInspection`, `setTextStyle`) (#4301).
 
+pub(super) use crate::slices::wire_dimensions_fmt::{next_dim_name, safe_scale, to_dim_info};
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingDimensionDefinition, DrawingDimensionKind,
@@ -11,8 +12,8 @@ use crate::{
     slices::{
         wire::{decode_json, encode_json, find_view, wire_err},
         wire_dimensions_fmt::{
-            extract_point_pairs, map_tolerance_method, measure_linear_mm, next_dim_name,
-            ordinate_to_info, parse_linear_kind, safe_scale, to_dim_info,
+            extract_point_pairs, map_tolerance_method, measure_linear_mm, ordinate_to_info,
+            parse_linear_kind,
         },
     },
 };

@@ -60,14 +60,18 @@ pub(super) fn scroll_arrows(
     ]);
     {
         let _at_start = ui.begin_disabled(*first == 0);
-        if ui.button("<##tabs-left") {
+        let pressed = ui.button("<##tabs-left");
+        crate::accessibility::record_button(ui, "Earlier tabs", *first > 0);
+        if pressed {
             *first = first.saturating_sub(1);
             *moved = true;
         }
     }
     ui.same_line();
     let _at_end = ui.begin_disabled(!more_to_the_right);
-    if ui.button(">##tabs-right") {
+    let pressed = ui.button(">##tabs-right");
+    crate::accessibility::record_button(ui, "Later tabs", more_to_the_right);
+    if pressed {
         *first += 1;
         *moved = true;
     }

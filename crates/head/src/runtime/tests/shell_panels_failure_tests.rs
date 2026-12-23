@@ -45,11 +45,11 @@ fn unknown_theme_keeps_application_options_open_with_error() {
     let kind = ShellPanelKind::ApplicationOptions;
     assert_ok_keeps_panel_open(&mut rt, kind, "theme", choice("Solarized"));
     assert!(
-        rt.status_message().contains("\"solarized\""),
+        rt.status_message().contains("\"Solarized\""),
         "{}",
         rt.status_message()
     );
-    assert_eq!(rt.workspace().preferences().themes.active_id(), "dark");
+    assert_eq!(rt.workspace().preferences().themes.active().name(), "Dark");
 }
 
 #[test]
@@ -94,11 +94,12 @@ fn invalid_ui_scale_keeps_window_layout_open_with_error() {
     assert!(rt.status_message().contains("ui scale \"huge\""));
     assert_ok_keeps_panel_open(&mut rt, kind, "ui_scale", choice("9.0"));
     assert!(
-        rt.status_message().contains("ui scale 9"),
+        rt.status_message()
+            .contains("expected a factor from 0.5 to 2"),
         "{}",
         rt.status_message()
     );
-    assert!((rt.workspace().preferences().ui_scale.factor() - 1.0).abs() < f64::EPSILON);
+    assert!((rt.workspace().preferences().ui_scale.font() - 1.0).abs() < f32::EPSILON);
 }
 
 #[test]

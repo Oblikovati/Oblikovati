@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The bottom status line: the current prompt, and how much an edited sketch still needs.
 use crate::GuiFrameRequest;
+use crate::accessible_controls::AccessibleControls;
 use imgui::{StyleColor, Ui, WindowFlags};
 use oblikovati_api::types::{TOKEN_CHROME_WINDOW_BG, TOKEN_DIMENSION_DRIVEN};
 
@@ -43,27 +44,12 @@ pub(crate) fn status_bar(
     ui.window("##status-bar")
         .flags(status_flags(update_badge.is_some()))
         .build(|| {
-            let copy_prompt = request
-                .commands
-                .copy_components
-                .as_ref()
-                .filter(|copy| copy.stage == crate::GuiCopyComponentsStage::Placing)
-                .map(|_| "Place components");
-            let spatial_prompt = request
-                .commands
-                .spatial_line
-                .as_ref()
-                .and_then(|line| line.status_prompt.as_deref())
-                .or_else(|| request.commands.active_spatial_sketch.map(|_| "Ready"));
+            let spatial_prompt = request.commands.active_spatial_sketch.map(|_| "Ready");
             let prompt = if home {
                 command_status(request.status.as_deref(), None)
             } else {
                 command_status(
-                    copy_prompt
-                        .or(spatial_prompt)
-                        .or(tool_prompt)
-                        .or(request.commands.work_axis_prompt.as_deref())
-                        .or(request.status.as_deref()),
+                    spatial_prompt.or(tool_prompt).or(request.status.as_deref()),
                     alias,
                 )
             };
@@ -80,7 +66,7 @@ pub(crate) fn status_bar(
             );
             let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
             crate::widget_abi::cursor_position(ui, [prompt_x, y]);
-            ui.text(&prompt);
+            ui.plain_text(&prompt);
             crate::accessibility::record_current_window(
                 ui,
                 crate::GuiAccessibleRole::StatusBar,
@@ -118,12 +104,7 @@ fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_righ
         .viewport_zoom_percent
         .map(|percent| format!("{percent}%"));
     let selection_or_constraint = commands.dimensions_needed.map_or_else(
-        || {
-            selected_entities_text(
-                commands.selected_face_appearances.len(),
-                commands.selected_edge_count,
-            )
-        },
+        || selected_entities_text(commands.selected_face_count, commands.selected_edge_count),
         |needed| Some(dimensions_needed_text(needed)),
     );
     let dof = commands
@@ -213,7 +194,7 @@ fn draw_telemetry(
                 ui.style_color(StyleColor::NavHighlight),
             )),
         };
-        ui.text(cell);
+        ui.plain_text(cell);
         right = left - 2. * CELL_GAP;
     }
 }

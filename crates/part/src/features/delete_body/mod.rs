@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.DeleteBody` (alias `"DB"`).
 
+mod panel;
+
+use crate::features::panel_values::body_values;
+use crate::features::panel_values::choice_value;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -8,7 +12,7 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map, sel_val,
+            panel_map,
         },
         wire_helpers::{
             dto::{json_selector_str, reject_unsupported_choice, resolve_body_selector},
@@ -23,9 +27,10 @@ use oblikovati_api::{
         METHOD_FEATURES_EDIT, METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_BODY_DELETE, "Delete a solid body"),
@@ -82,6 +87,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
 pub(crate) fn wire_delete(
@@ -101,13 +107,13 @@ pub(crate) fn wire_delete(
     Ok(PartFeatureDefinition::DeleteBody(def))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::DeleteBody(d) = def else {
         return InitialPanelValues::new();
     };
     panel_map([
-        ("bodies", sel_val(vec![format!("body:{}", d.source().0)])),
-        ("scope", PanelValue::Choice("SingleBody".into())),
+        ("bodies", body_values([d.key()])),
+        ("scope", choice_value("SingleBody")),
     ])
 }
 

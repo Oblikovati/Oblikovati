@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A press on a widget of the real frame asks the host for the change that the widget names.
+
+use crate::declarative::operation_dialogs::constraint_dialog::{
+    GuiConstraintDialogKind, GuiConstraintDialogState,
+};
+use crate::declarative::view_models::part_views::{GuiModelStateMembers, GuiPartDesignViews};
+use crate::*;
+
+struct Probe {
+    engine: GuiFrameEngine,
+    request: GuiFrameRequest,
+}
+
+impl Probe {
+    fn new(commands: GuiCommandState) -> Self {
+        let mut probe = Self {
+            engine: GuiFrameEngine::new().unwrap(),
+            request: GuiFrameRequest {
+                extent: [1280, 900],
+                status: None,
+                events: Vec::new(),
+                delta_seconds: 1. / 60.,
+                framebuffer_scale: [1.; 2],
+                commands,
+            },
+        };
+        for _ in 0..4 {
+            probe.frame(Vec::new());
+        }
+        probe
+    }
+
+    fn frame(&mut self, events: Vec<GuiInputEvent>) -> GuiFrameOutput {
+        self.request.events = events;
+        self.engine.frame(&self.request).unwrap()
+    }
+
+    fn find(&mut self, label: &str) -> GuiAccessibleWidget {
+        self.frame(Vec::new());
+        let widgets = self.frame(Vec::new()).accessible_widgets;
+        let labels: Vec<_> = widgets.iter().map(|it| it.label.clone()).collect();
+        let found = widgets.into_iter().rfind(|it| it.label == label);
+        found.unwrap_or_else(|| panic!("no {label:?} in {labels:?}"))
+    }
+
+    fn press(&mut self, label: &str, button: GuiPointerButton) -> Vec<GuiShellAction> {
+        let [left, top, right, bottom] = self.find(label).bounds;
+        // A row of the browser is as wide as its panel; its text is on the left.
+        let at = [left + ((right - left) / 2.).min(60.), (top + bottom) / 2.];
+        let mut actions = self.frame(vec![GuiInputEvent::PointerMoved(at)]).actions;
+        for pressed in [true, false] {
+            let event = GuiInputEvent::PointerButton { button, pressed };
+            actions.extend(self.frame(vec![event]).actions);
+        }
+        actions
+    }
+
+    fn choose(&mut self, row: &str, item: &str) -> Vec<GuiShellAction> {
+        self.press(row, GuiPointerButton::Right);
+        self.press(item, GuiPointerButton::Left)
+    }
+}
+
+fn asks(actions: &[GuiShellAction], expected: &GuiBrowserChoice) -> bool {
+    actions.iter().any(|action| {
+        matches!(action, GuiShellAction::BrowserChoice { document: 12, choice } if choice == expected)
+    })
+}
+
+fn state(browser: GuiModelBrowser, authoring: GuiAuthoringContext) -> GuiCommandState {
+    GuiCommandState {
+        document: Some(12),
+        authoring,
+        browser: Some(browser),
+        ..Default::default()
+    }
+}
+
+fn bolt() -> GuiBrowserOccurrence {
+    GuiBrowserOccurrence {
+        path: vec![(12, 1, 0)],
+        name: "Bolt:1".into(),
+        component: "Bolt".into(),
+        suppressed: false,
+        hidden: false,
+        disabled: false,
+        grounded: true,
+        virtual_: false,
+        bom_default: String::new(),
+        bom_override: String::new(),
+        deferred: false,
+        error: None,
+        relationships: Vec::new(),
+        children: Vec::new(),
+    }
+}
+
+fn assembly() -> Probe {
+    let browser = GuiModelBrowser {
+        name: "Frame".into(),
+        kind: GuiBrowserKind::Assembly,
+        occurrences: vec![bolt()],
+        ..Default::default()
+    };
+    Probe::new(state(browser, GuiAuthoringContext::OtherDocument))
+}
+
+#[test]
+fn a_component_row_selects_and_its_menu_changes_the_component() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let path = bolt().path;
+    let chosen = probe.press("Bolt:1", GuiPointerButton::Left);
+    assert!(asks(&chosen, &GuiBrowserChoice::Occurrence(path.clone())));
+    let hide = GuiBrowserChoice::SetOccurrenceVisible {
+        path: path.clone(),
+        visible: false,
+    };
+    assert!(asks(&probe.choose("Bolt:1", "Visibility"), &hide));
+    let free = GuiBrowserChoice::SetOccurrenceGrounded {
+        path,
+        grounded: false,
+    };
+    assert!(asks(&probe.choose("Bolt:1", "Grounded"), &free));
+}
+
+#[test]
+fn the_menu_waits_while_a_group_of_changes_is_open() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.transaction_open = true;
+    assert!(probe.choose("Bolt:1", "Suppress").is_empty());
+    assert!(!probe.find("Suppress").enabled);
+}
+
+fn part() -> Probe {
+    let mut states = GuiModelStateMembers::default();
+    states.insert(2, "Short").unwrap();
+    let browser = GuiModelBrowser {
+        name: "Plate".into(),
+        model_states: Some(states),
+        part_design_views: Some(GuiPartDesignViews::default()),
+        ..Default::default()
+    };
+    Probe::new(state(browser, GuiAuthoringContext::Part))
+}
+
+/// The arrow opens a closed branch.
+fn open_branch(probe: &mut Probe, label: &str) {
+    let [left, top, _, bottom] = probe.find(label).bounds;
+    probe.frame(vec![GuiInputEvent::PointerMoved([
+        left + 8.,
+        (top + bottom) / 2.,
+    ])]);
+    for pressed in [true, false] {
+        let button = GuiPointerButton::Left;
+        probe.frame(vec![GuiInputEvent::PointerButton { button, pressed }]);
+    }
+}
+
+#[test]
+fn a_model_state_can_be_activated_and_duplicated() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part();
+    open_branch(&mut probe, "Model State");
+    let actions = probe.choose("Short", "Activate");
+    assert!(asks(&actions, &GuiBrowserChoice::ActivateModelState(2)));
+    let actions = probe.choose("Short", "Duplicate");
+    assert!(asks(&actions, &GuiBrowserChoice::CopyModelState(2)));
+}
+
+#[test]
+fn a_design_view_can_be_activated_saved_and_locked() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part();
+    open_branch(&mut probe, "View");
+    let actions = probe.choose("Front", "Activate");
+    assert!(asks(&actions, &GuiBrowserChoice::ActivatePartView(3)));
+    let actions = probe.choose("Front", "Save Camera");
+    assert!(asks(&actions, &GuiBrowserChoice::SavePartViewCamera(3)));
+    let lock = GuiBrowserChoice::LockPartView {
+        id: 3,
+        locked: true,
+    };
+    assert!(asks(&probe.choose("Front", "Lock"), &lock));
+}
+
+#[test]
+fn the_constraint_dialog_closes_with_each_of_its_buttons() {
+    let _lease = crate::test_context::acquire();
+    for (kind, button) in [
+        (GuiConstraintDialogKind::OverConstrained, "OK"),
+        (GuiConstraintDialogKind::AlreadyExists, "Cancel"),
+        (GuiConstraintDialogKind::FixedOrReference, "Cancel"),
+        (GuiConstraintDialogKind::FailedToCreate, "Cancel"),
+    ] {
+        let mut probe = Probe::new(GuiCommandState {
+            constraint_dialog: Some(GuiConstraintDialogState { kind }),
+            ..Default::default()
+        });
+        if button == "OK" {
+            probe.press("Prompts >>", GuiPointerButton::Left);
+            probe.find("Prompts <<");
+        }
+        let actions = probe.press(button, GuiPointerButton::Left);
+        assert_eq!(
+            actions,
+            [GuiShellAction::DismissConstraintDialog],
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn the_tool_aids_draw_a_mark_at_the_pointer_and_the_axis_of_the_ellipse() {
+    let _lease = crate::test_context::acquire();
+    let vertices = |choice, axis| {
+        let mut probe = Probe::new(GuiCommandState {
+            active_sketch_constraint: choice,
+            sketch_ellipse_axis_preview: axis,
+            ..Default::default()
+        });
+        let moved = vec![GuiInputEvent::PointerMoved([600., 500.])];
+        let batches = probe.frame(moved).draws.batches;
+        batches
+            .iter()
+            .map(|batch| batch.vertices.len())
+            .sum::<usize>()
+    };
+    let plain = vertices(None, None);
+    assert!(vertices(Some(GuiSketchConstraint::Horizontal), None) > plain);
+    assert!(vertices(Some(GuiSketchConstraint::Vertical), None) > plain);
+    assert!(vertices(None, Some([[400, 400], [700, 500]])) > plain);
+}
+
+#[test]
+fn each_shell_panel_has_controls_with_their_own_names() {
+    for &kind in ShellPanelKind::ALL {
+        let spec = crate::declarative::shell_panel_specs::build_shell_panel_spec(kind);
+        let controls = spec.sections.iter().flat_map(|section| &section.controls);
+        let ids: Vec<_> = controls.map(control_id).collect();
+        let unique: std::collections::BTreeSet<_> = ids.iter().collect();
+        assert!(!ids.is_empty() && unique.len() == ids.len(), "{kind:?}");
+    }
+}
+
+fn control_id(control: &oblikovati_command_core::PanelControlSpec) -> &str {
+    use oblikovati_command_core::PanelControlSpec as Control;
+    match control {
+        Control::Toggle { id, .. }
+        | Control::TextInput { id, .. }
+        | Control::EnumChoice { id, .. } => id,
+        other => panic!("{other:?}: expected a toggle, a text, or a choice"),
+    }
+}

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Fillet` (alias `"F"`, shortcut `"Shift+F"`).
 
+mod panel;
+mod wire_add;
+use crate::features::panel_values::{edge_values, length_value};
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -8,12 +13,9 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
-        wire_helpers::{
-            first_scalar_f64, json_datum_length, json_name, resolve_body_and_edges, scalar,
-            wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
 };
 use oblikovati_api::{
@@ -26,7 +28,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-use serde_json::Value;
+pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Fillet feature"),
@@ -48,13 +50,6 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "2 mm",
     },
-    FieldBlueprint::Choice {
-        id: "continuity",
-        label: "Continuity",
-        options: &["Tangent", "SmoothG2", "Inverted"],
-        default_selected: "Tangent",
-        radio: false,
-    },
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -73,9 +68,9 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         alias: "F",
         primary_word: "FILLETEDGE",
         aliases: &["FILLET"],
-        syntax: "FILLETEDGE (edges) <radius> [Tangent|SmoothG2|Inverted]",
+        syntax: "FILLETEDGE (edges) <radius>",
         prompt: "Select solid edges and enter fillet radius",
-        options: &["Tangent", "SmoothG2", "Inverted"],
+        options: &[],
         default_chord: Some("Shift+F"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,
@@ -88,38 +83,17 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, edges) = resolve_body_and_edges(doc, eval, v)?;
-    let radius = json_datum_length(doc, v, "radius", 0.2)?;
-    let resolved = radius
-        .resolve(doc.parameters())
-        .map_err(|e| wire_err("fillet radius", e))?;
-    let mut def = PartFeatureDefinition::fillet_constant(body, edges, resolved)?;
-    if let PartFeatureDefinition::Fillet(f) = &mut def {
-        let mut recipe = f.recipe();
-        recipe.radius = radius;
-        let updated =
-            FilletDefinition::from_recipe(&recipe).map_err(|e| wire_err("fillet radius", e))?;
-        **f = updated;
-    }
-    Ok((json_name(v, "Fillet"), def))
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Fillet(d) = def else {
         return InitialPanelValues::new();
     };
-    let radius = d.radius().resolve(params).unwrap_or(0.2);
-    let edges = (0..d.edges().len()).map(|i| format!("edge:{i}")).collect();
+    let r = d.recipe();
     panel_map([
-        ("edges", sel_val(edges)),
-        ("radius", expr_val(radius, "cm")),
+        ("edges", edge_values(&r.edges)),
+        ("radius", length_value(&r.radius, doc)),
     ])
 }
 

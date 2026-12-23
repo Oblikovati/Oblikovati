@@ -168,9 +168,15 @@ fn basis_axes(count: i64) -> Option<Vec<Vector>> {
     })
 }
 
+/// A reference key has the digits of a document ID at least; a plane or axis name is shorter.
+const SHORTEST_KEY_DIGITS: usize = 32;
+
 /// Solve active wire constraints against assembly occurrences and return updated health.
 pub(super) fn handle_constraints_solve(doc: &mut AssemblyDocument) -> Result<String, DomainError> {
     let constraints = doc.wire_state().constraints.clone();
+    for constraint in constraints.iter().filter(|c| !c.suppressed) {
+        require_solvable(constraint)?;
+    }
     let mut applied = Vec::new();
     let mut healths = Vec::with_capacity(constraints.len());
     for c in &constraints {
@@ -184,6 +190,25 @@ pub(super) fn handle_constraints_solve(doc: &mut AssemblyDocument) -> Result<Str
     }
     doc.mutate_wire_state(|st| apply_constraint_healths(&mut st.constraints, &healths));
     encode_json(&compute_health(doc))
+}
+
+/// The solver reads origin planes and axes only. It has no geometry for the reference key of a face
+/// or an edge, thus it would move a component to a wrong position.
+fn require_solvable(constraint: &AssemblyConstraintInfo) -> Result<(), DomainError> {
+    let entities = [&constraint.a.entity, &constraint.b.entity];
+    let Some(key) = entities.into_iter().find(|entity| is_reference_key(entity)) else {
+        return Ok(());
+    };
+    let name = &constraint.name;
+    let reason = format!(
+        "constraint {name:?} on geometry {key:?}: expected origin planes or axes, \
+         because this version cannot solve faces and edges"
+    );
+    Err(wire_err(METHOD_ASSEMBLY_CONSTRAINTS_SOLVE, reason))
+}
+
+fn is_reference_key(entity: &str) -> bool {
+    entity.len() >= SHORTEST_KEY_DIGITS && entity.bytes().all(|digit| digit.is_ascii_hexdigit())
 }
 
 fn apply_solved_constraint(

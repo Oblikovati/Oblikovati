@@ -9,6 +9,32 @@ use std::{collections::BTreeSet, error::Error, fmt, sync::Arc};
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct DatumFeatureId(pub u64);
 
+/// Saved sketch identity, in a namespace distinct from entity and constraint IDs.
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct DocumentSketchId(pub u64);
+
+/// Persistent local sketch entity identity supplied by the owning document, never by solver order.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SketchLocalEntityId(pub u64);
+
+impl fmt::Debug for SketchLocalEntityId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SketchEntityId").field(&self.0).finish()
+    }
+}
+
+/// Stable sketch constraint identity, separate from the point/curve identity namespace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SketchConstraintId(pub u64);
+
+/// Origin construction frames, independent of collection positions or wire strings.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum WorkPlaneOrigin {
+    XY,
+    XZ,
+    YZ,
+}
+
 impl fmt::Debug for DatumFeatureId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("FeatureId").field(&self.0).finish()
@@ -130,6 +156,16 @@ pub enum WorkAxisReference {
 pub enum WorkPointReference {
     Origin,
     Feature(DatumFeatureId),
+}
+
+/// Stable plane reference resolved by feature or face identity, never by nearest geometry.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum WorkPlaneReference {
+    Origin(WorkPlaneOrigin),
+    Feature(DatumFeatureId),
+    Face(WorkPlaneFaceReference),
+    /// A migrated Go prism face using the Go surface frame convention (#3882).
+    GoPrismFace(WorkPlaneFaceReference),
 }
 
 /// Cloneable, `PartialEq`-compatible error wrapper preserving concrete `.source()` downcasting.

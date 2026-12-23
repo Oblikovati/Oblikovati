@@ -38,7 +38,7 @@ pub struct SquareBoundarySpec {
 ///     continuities: [ContinuityOrder::G0Position; 4],
 /// };
 /// let patch = square_patch_from_boundaries(&spec)?;
-/// ```
+/// ```ignore
 pub fn square_patch_from_boundaries(
     spec: &SquareBoundarySpec,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
@@ -152,7 +152,7 @@ fn reverse_curve(curve: &NurbsCurve3D) -> NurbsCurve3D {
 /// Example:
 /// ```ignore
 /// let patch = square_coons_patch(&c0, &c1, &d0, &d1)?;
-/// ```
+/// ```ignore
 pub fn square_coons_patch(
     c0: &NurbsCurve3D,
     c1: &NurbsCurve3D,

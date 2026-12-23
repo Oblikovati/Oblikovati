@@ -148,37 +148,15 @@ impl Sketch2D {
         )
     }
 
-    /// List `(constraint_id, kind, parameter_id)` tuples for all dimensional constraints.
+    /// List `(constraint_id, parameter_id)` pairs for all dimensional constraints.
     ///
     /// # Example
     /// ```no_run
     /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.dimension_parameters().is_empty());
     /// ```
-    pub fn dimension_parameters(&self) -> Vec<(u64, &'static str, u64)> {
+    pub fn dimension_parameters(&self) -> Vec<(u64, u64)> {
         self.dimensional_constraints()
-            .map(|(c, param)| {
-                (
-                    c.id.0,
-                    super::part_helpers_dim::dimension_relation_kind(&c.relation),
-                    param,
-                )
-            })
-            .collect()
-    }
-
-    /// List `(constraint_id, parameter_id)` pairs for all radius dimensions on this sketch.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.radius_dimension_parameters().is_empty());
-    /// ```
-    pub fn radius_dimension_parameters(&self) -> Vec<(u64, u64)> {
-        self.constraints()
-            .iter()
-            .filter_map(|c| match c.relation {
-                PlanarConstraint::Radius { parameter, .. } => Some((c.id.0, parameter)),
-                _ => None,
-            })
+            .map(|(constraint, parameter)| (constraint.id.0, parameter))
             .collect()
     }
 
@@ -242,18 +220,19 @@ impl Sketch2D {
     pub fn geometric_constraints_touching(
         &self,
         points: &[SketchEntityId],
-    ) -> Vec<(usize, u64, &'static str, Vec<u64>)> {
+    ) -> Vec<(usize, u64, String, Vec<u64>)> {
         self.geometric_constraints()
             .enumerate()
             .filter(|(_, c)| self.relation_touches_points(&c.relation, points))
-            .map(|(idx, c)| {
+            .filter_map(|(idx, c)| {
+                let (kind, _) = super::relation_shape(&c.relation)?;
                 let ids = self
                     .constraint_points(&c.relation)
                     .unwrap_or_default()
                     .into_iter()
                     .map(|id| id.0)
                     .collect();
-                (idx, c.id.0, constraint_kind_label(&c.relation), ids)
+                Some((idx, c.id.0, kind.0.into_owned(), ids))
             })
             .collect()
     }
@@ -325,35 +304,6 @@ impl Sketch2D {
             }
             _ => false,
         }
-    }
-}
-
-fn constraint_kind_label(relation: &PlanarConstraint) -> &'static str {
-    use PlanarConstraint as C;
-    match relation {
-        C::Coincident { .. } => "coincident",
-        C::Horizontal { .. } | C::LineHorizontal { .. } => "horizontal",
-        C::Vertical { .. } | C::LineVertical { .. } => "vertical",
-        C::Fix { .. } | C::FixCircle { .. } => "fix",
-        C::Ground { .. } => "ground",
-        C::Midpoint { .. } | C::ArcMidpoint { .. } => "midpoint",
-        C::PointOnLine { .. } => "pointOnLine",
-        C::PointOnCircularCurve { .. } => "pointOnCircle",
-        C::Concentric { .. } => "concentric",
-        C::EqualRadius { .. } => "equalRadius",
-        C::Symmetric { .. } => "symmetric",
-        C::Smooth { .. } => "smooth",
-        C::Lines { relation, .. } => line_relation_label(*relation),
-        _ => "geometric",
-    }
-}
-
-fn line_relation_label(relation: super::LineRelation) -> &'static str {
-    match relation {
-        super::LineRelation::Parallel => "parallel",
-        super::LineRelation::Perpendicular => "perpendicular",
-        super::LineRelation::Collinear => "collinear",
-        super::LineRelation::EqualLength => "equal",
     }
 }
 

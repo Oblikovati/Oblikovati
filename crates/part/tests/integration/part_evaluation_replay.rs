@@ -91,7 +91,7 @@ fn zero_duplicate_replay_on_cache_hit_preview_commit_and_downstream_queries() {
 
     // Downstream queries (tessellate, pick, properties, HLR, assembly) -> 0 extra replays.
     let _ = cached
-        .tessellate_body(fillet, default_mesh_options())
+        .tessellate_body((fillet, 0), default_mesh_options())
         .unwrap();
     let _ = cached
         .pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])

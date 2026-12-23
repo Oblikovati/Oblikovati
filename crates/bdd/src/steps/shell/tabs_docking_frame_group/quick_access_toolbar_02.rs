@@ -123,22 +123,22 @@ fn given_steps_extrude_absent(world: &mut BddWorld) {
 
 #[when("I right-click Extrude on the ribbon")]
 fn when_steps_right_click_extrude(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-click");
+    ops::right_click_control(world, "Extrude");
 }
 
 #[when("the user right-clicks Extrude on the ribbon")]
 fn when_steps_right_click_extrude_2(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-clicks");
+    ops::right_click_control(world, "Extrude");
 }
 
 #[when("I right-click Extrude on the ribbon again")]
 fn when_steps_right_click_extrude_3(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-click");
+    ops::right_click_control(world, "Extrude");
 }
 
 #[when("the user right-clicks Extrude on the ribbon again")]
 fn when_steps_right_click_extrude_4(world: &mut BddWorld) {
-    ops::right_click_control(world, "right-clicks");
+    ops::right_click_control(world, "Extrude");
 }
 
 #[then("its context menu offers Add to Quick Access Toolbar")]

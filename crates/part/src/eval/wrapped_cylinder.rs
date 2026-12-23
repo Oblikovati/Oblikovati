@@ -93,7 +93,10 @@ impl EvaluatedPart {
             .map_err(|e| wrapped_err("wrapped preview build", e))
     }
 
-    fn find_solid_owning_face(&self, face_key: &[u8]) -> Result<&NamedSolid, DomainError> {
+    pub(super) fn find_solid_owning_face(
+        &self,
+        face_key: &[u8],
+    ) -> Result<&NamedSolid, DomainError> {
         for body in self.evaluation().ordered_bodies() {
             if body.is_surface() {
                 continue;

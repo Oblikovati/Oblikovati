@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How a file dialog's list draws one entry, by the view it is in.
 use super::{FileListView, row_label};
-use crate::application::document_saving::save_as::draw_preview_cells;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::FolderEntry;
 use crate::application::home_recent_documents::recent_rows::fit_recent_cell;
+use crate::declarative::preview_picture::draw_preview_cells;
 use imgui::Ui;
 use std::path::Path;
 
@@ -16,13 +17,13 @@ const CELL_GAP: f32 = 4.;
 
 /// True when a press landed on the Size heading.
 pub(in super::super) fn details_heading(ui: &Ui) -> bool {
-    ui.text("Name");
+    ui.plain_text("Name");
     ui.same_line_with_pos(DATE_COLUMN);
-    ui.text("Date modified");
+    ui.plain_text("Date modified");
     ui.same_line_with_pos(TYPE_COLUMN);
-    ui.text("Type");
+    ui.plain_text("Type");
     ui.same_line_with_pos(SIZE_COLUMN);
-    ui.text("Size");
+    ui.plain_text("Size");
     ui.is_item_clicked()
 }
 pub(in super::super) fn details_row(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
@@ -113,7 +114,7 @@ pub(in super::super) fn cell_row(
     picture: Option<&crate::GuiPreviewImage>,
 ) -> bool {
     let chosen = ui
-        .selectable_config(format!("##cell-{}", row.name))
+        .choice_row_config(format!("##cell-{}", row.name))
         .flags(imgui::SelectableFlags::DONT_CLOSE_POPUPS)
         .selected(highlighted)
         .size(cell.size)

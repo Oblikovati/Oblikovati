@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! `import`: the bodies of a STEP or STL file.
+use super::{KIND_IMPORT, source_name, source_path, source_table};
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        imported_model::{
+            ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
+            StlImportUnits,
+        },
+        part::PartFeatureDefinition,
+    },
+    features::{
+        add_registry::AddedFeature,
+        arg_schema::{ArgTable, NO_ARGS},
+        feature_args::named_arg,
+        wire_helpers::wire_err,
+    },
+};
+use oblikovati_foundation::DomainError;
+use serde_json::{Value, json};
+use std::path::Path;
+
+/// Only a copy of the bodies is possible: the engine has no link to the file, and it reads all
+/// bodies. Thus `importMode` has one value and `bodyNames` is not an argument.
+pub(crate) const ARGS: ArgTable = source_table(ArgTable {
+    number: &["unitScale"],
+    choice: &[
+        ("fileKind", &["Step", "Stl"]),
+        ("importMode", &["ConvertModel"]),
+        (
+            "stlUnits",
+            &[
+                "templateUnits",
+                "inch",
+                "foot",
+                "centimeter",
+                "millimeter",
+                "meter",
+                "micron",
+            ],
+        ),
+    ],
+    ..NO_ARGS
+});
+
+const FILE_KINDS: [(&str, ImportedFileKind); 2] = [
+    ("Step", ImportedFileKind::Step),
+    ("Stl", ImportedFileKind::Stl),
+];
+
+const STL_UNITS: [(&str, StlImportUnits); 7] = [
+    ("templateUnits", StlImportUnits::TemplateUnits),
+    ("inch", StlImportUnits::Inch),
+    ("foot", StlImportUnits::Foot),
+    ("centimeter", StlImportUnits::Centimeter),
+    ("millimeter", StlImportUnits::Millimeter),
+    ("meter", StlImportUnits::Meter),
+    ("micron", StlImportUnits::Micron),
+];
+
+/// The STEP reader converts the units of the file to millimetres; the part stores centimetres.
+pub(crate) const MILLIMETRES_TO_CENTIMETRES: f64 = 0.1;
+
+/// Read the `features.add` arguments of an import.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
+    args: &Value,
+) -> AddedFeature {
+    named_arg(args, "importMode", &[("ConvertModel", ())], KIND_IMPORT)?;
+    let path = source_path(args, KIND_IMPORT)?;
+    let kind = file_kind(args, path)?;
+    let name = source_name(args, path, KIND_IMPORT)?;
+    let model = definition(path, name, kind, unit_scale(doc, args, kind)?)?;
+    let model = PartFeatureDefinition::ImportedModel(Box::new(model));
+    Ok(("Import".into(), model))
+}
+
+/// Make the definition of an import; the file must exist.
+pub(crate) fn definition(
+    path: &str,
+    source_name: String,
+    file_kind: ImportedFileKind,
+    unit_scale: f64,
+) -> Result<ImportedModelDefinition, DomainError> {
+    if !Path::new(path).is_file() {
+        return Err(wire_err(
+            format!("import sourcePath {path:?}"),
+            "an existing file",
+        ));
+    }
+    ImportedModelDefinition::from_recipe(&ImportedModelRecipe {
+        version: 1,
+        source_path: path.to_owned(),
+        source_name,
+        file_kind,
+        import_mode: ImportMode::ConvertModel,
+        body_names: Vec::new(),
+        link_suppressed: false,
+        link_broken: false,
+        unit_scale,
+        stl_options: None,
+        step_options: None,
+    })
+    .map_err(|cause| wire_err(KIND_IMPORT, cause))
+}
+
+/// Without `fileKind` the extension selects the reader; an unknown one is not a guess.
+fn file_kind(args: &Value, path: &str) -> Result<ImportedFileKind, DomainError> {
+    if !args["fileKind"].is_null() {
+        return named_arg(args, "fileKind", &FILE_KINDS, KIND_IMPORT);
+    }
+    let extension = Path::new(path).extension().unwrap_or_default();
+    match extension.to_string_lossy().to_ascii_lowercase().as_str() {
+        "step" | "stp" => Ok(ImportedFileKind::Step),
+        "stl" => Ok(ImportedFileKind::Stl),
+        _ => Err(wire_err(
+            format!("import sourcePath {path:?}"),
+            "a .step, .stp, or .stl file, or the argument fileKind",
+        )),
+    }
+}
+
+/// The factor from a number in the file to centimetres.
+fn unit_scale(
+    doc: &PartDocument,
+    args: &Value,
+    kind: ImportedFileKind,
+) -> Result<f64, DomainError> {
+    let is_step = kind == ImportedFileKind::Step;
+    let units = &args["stlUnits"];
+    let scale = &args["unitScale"];
+    if !units.is_null() && (is_step || !scale.is_null()) {
+        let expected = "no stlUnits for a STEP file or together with unitScale";
+        return Err(wire_err(format!("import stlUnits {units}"), expected));
+    }
+    if !scale.is_null() {
+        let refusal = || wire_err(format!("import unitScale {scale}"), "a positive number");
+        let positive = scale.as_f64().filter(|factor| *factor > 0.0);
+        return positive.ok_or_else(refusal);
+    }
+    if is_step {
+        return Ok(MILLIMETRES_TO_CENTIMETRES);
+    }
+    let units = named_arg(args, "stlUnits", &STL_UNITS, KIND_IMPORT)?;
+    Ok(units.scale_to_cm(doc.parameters().units().working_scale()))
+}
+
+/// The arguments that make this import again.
+pub(super) fn args(recipe: &ImportedModelRecipe) -> Value {
+    let mut kinds = FILE_KINDS.iter();
+    let kind = kinds.find(|(_, kind)| *kind == recipe.file_kind);
+    json!({
+        "sourcePath": recipe.source_path,
+        "sourceName": recipe.source_name,
+        "fileKind": kind.map(|(name, _)| *name),
+        "unitScale": recipe.unit_scale,
+    })
+}

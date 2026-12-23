@@ -2,12 +2,13 @@
 //! Dockable Command Bar widget with rolling transcript, prompt pills, and ranked autocomplete (ADR-0037).
 pub mod types;
 
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandBarAction, GuiCommandState, GuiShellAction};
 use imgui::{Key, StyleColor, Ui};
 use oblikovati_api::types::{DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING};
-use oblikovati_model::cmdline::{CommandContext, CommandSeverity, CommandVocabulary};
+use oblikovati_command_core::{CommandContext, CommandSeverity, CommandVocabulary};
 
 const COMMAND_BAR_TITLE: &str = "Command Bar";
 const MAX_COMPLETIONS: usize = 8;
@@ -191,7 +192,7 @@ impl CommandBarPanel {
         } else {
             state.command_bar.prompt.as_str()
         };
-        ui.text(prompt);
+        ui.plain_text(prompt);
         if !state.command_bar.active_chord_prefix.is_empty() {
             ui.same_line();
             let badge = format!("[Chord: {}]", state.command_bar.active_chord_prefix);
@@ -200,7 +201,7 @@ impl CommandBarPanel {
                 StyleColor::Text,
                 ui.style_color(StyleColor::NavHighlight),
             );
-            ui.text(&badge);
+            ui.plain_text(&badge);
         }
         for (idx, option) in state.command_bar.options.iter().enumerate() {
             ui.same_line();
@@ -244,7 +245,7 @@ impl CommandBarPanel {
                     let _color = severity_color(ui, line.severity).map(|rgba| {
                         crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba)
                     });
-                    ui.text_wrapped(&line.text);
+                    ui.plain_text_wrapped(&line.text);
                 }
                 if grew {
                     ui.set_scroll_here_y_with_ratio(1.0);
@@ -288,7 +289,7 @@ impl CommandBarPanel {
                 "{} [{}] — {}##cmd-comp-{idx}",
                 row.canonical, row.context, row.summary
             );
-            if ui.selectable_config(label).selected(selected).build() {
+            if ui.choice_row_config(label).selected(selected).build() {
                 clicked = Some(row.canonical);
             }
         }

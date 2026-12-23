@@ -3,7 +3,32 @@ use super::*;
 struct NameReader<'a> {
     remaining: &'a [u8],
 }
-pub(super) fn payload(envelope: ReferenceEnvelope<'_>) -> Result<SemanticReferenceName, String> {
+struct NameParts<'a> {
+    document: DocumentGuid,
+    operation: &'a str,
+    role: &'a str,
+    sources: Vec<u64>,
+}
+pub(super) fn name(envelope: ReferenceEnvelope<'_>) -> Result<SemanticReferenceName, String> {
+    let parts = parts(&envelope)?;
+    SemanticReferenceName::new(
+        parts.document,
+        envelope.context,
+        envelope.kind,
+        parts.operation,
+        parts.role,
+        &parts.sources,
+    )
+}
+/// Apply every check of [`name`] and give only the document.
+pub(super) fn document(envelope: ReferenceEnvelope<'_>) -> Result<DocumentGuid, String> {
+    let parts = parts(&envelope)?;
+    require_semantic_tag(parts.operation)?;
+    require_semantic_tag(parts.role)?;
+    require_semantic_sources(envelope.context, envelope.kind, &parts.sources)?;
+    Ok(parts.document)
+}
+fn parts<'a>(envelope: &ReferenceEnvelope<'a>) -> Result<NameParts<'a>, String> {
     let mut reader = NameReader {
         remaining: envelope.payload,
     };
@@ -11,24 +36,19 @@ pub(super) fn payload(envelope: ReferenceEnvelope<'_>) -> Result<SemanticReferen
         .take(16)?
         .try_into()
         .expect("sixteen validated UUID bytes");
-    let document = DocumentGuid::from_bytes(guid);
-    let operation = reader.tag()?;
-    let role = reader.tag()?;
-    let sources = reader.sources()?;
+    let parts = NameParts {
+        document: DocumentGuid::from_bytes(guid),
+        operation: reader.tag()?,
+        role: reader.tag()?,
+        sources: reader.sources()?,
+    };
     if !reader.remaining.is_empty() {
         return Err(format!(
             "semantic payload trailing bytes {}: expected none",
             reader.remaining.len()
         ));
     }
-    SemanticReferenceName::new(
-        document,
-        envelope.context,
-        envelope.kind,
-        operation,
-        role,
-        &sources,
-    )
+    Ok(parts)
 }
 impl<'a> NameReader<'a> {
     fn take(&mut self, count: usize) -> Result<&'a [u8], String> {

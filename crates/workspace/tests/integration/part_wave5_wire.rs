@@ -266,3 +266,34 @@ fn part_wave5_thread_table_and_resolve_handlers() {
         assert_eq!(resolved["pitch"], 1.25);
     });
 }
+
+#[test]
+fn features_perf_reports_the_telemetry_of_the_last_evaluation() {
+    with_box_part(|host, feature| {
+        let one = call(host, "features.perf", json!({ "id": feature }));
+        assert_eq!(one["perf"]["outputFaceCount"], 6, "{one}");
+        assert!(one["perf"]["wallMs"].as_f64().unwrap() >= 0.0, "{one}");
+        let all = call(host, "features.perf", json!({}));
+        assert_eq!(all["features"][0]["perf"]["outputFaceCount"], 6, "{all}");
+        let unknown = host.call("features.perf", br#"{"name":"Nope"}"#);
+        let error = unknown.unwrap_err();
+        assert!(error.0.contains("Nope"), "{error}");
+    });
+}
+
+#[test]
+fn brep_operations_on_a_document_body_leave_only_their_result_handle() {
+    with_box_part(|host, _| {
+        let section = json!({
+            "source": {"bodyIndex": 0},
+            "planeOrigin": [0, 0, 1],
+            "planeNormal": [0, 0, 1],
+        });
+        let result = call(host, METHOD_BREP_SECTION_WITH_PLANE, section);
+        let live = call(host, METHOD_BREP_LIST, json!({}));
+        assert_eq!(live["handles"], json!([result["handle"]]), "{live}");
+        let offset = json!({"handle": result["handle"], "wireIndex": 0, "distance": 1.0, "normal": [0, 0, 1]});
+        let refused = host.call(METHOD_WIRE_OFFSET_PLANAR, offset.to_string().as_bytes());
+        assert!(refused.unwrap_err().0.contains("not supported yet"));
+    });
+}

@@ -2,23 +2,25 @@
 //! Prompt-frequency, sketch-constraint dialog, and GUI constraint/dimension routing
 //! on [`DesktopRuntime`] (#4307).
 
-use super::{DesktopRuntime, sketch_panel_commit::call_host_raw};
-use oblikovati_api::{
-    client::Caller,
-    wire::{
-        AddConstraintArgs, AddDimensionArgs, ConstraintStatusResult, DriveDimensionArgs,
-        METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_CONSTRAINT_STATUS,
-        METHOD_SKETCH_DRIVE_DIMENSION, SketchArgs,
-    },
+use super::DesktopRuntime;
+use oblikovati_api::wire::{
+    METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_DRIVE_DIMENSION,
 };
-use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::{ApplicationPrompt, DocumentId, PromptFrequency};
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use oblikovati_gui::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiDimensionAction, GuiShellAction,
-    GuiSketchConstraint, SketchPanelKind,
+    GuiSketchConstraint,
 };
 use oblikovati_viewport::ViewportCapture;
-use oblikovati_workspace::{DocumentFiles, UiScale, WorkspaceHost};
+use oblikovati_workspace::DocumentFiles;
+
+const SKETCH_DIMENSION: &str = "Sketch.Dimension";
+const RELATION_METHODS: [&str; 3] = [
+    METHOD_SKETCH_ADD_CONSTRAINT,
+    METHOD_SKETCH_ADD_DIMENSION,
+    METHOD_SKETCH_DRIVE_DIMENSION,
+];
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
@@ -26,15 +28,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.apply_prompt_frequency_action(*prompt, *frequency);
             return true;
         }
-        if let Some(factor) = action.ui_scale_factor() {
-            self.apply_ui_scale_shell_action(factor);
-            return true;
-        }
         match action {
             GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
             GuiShellAction::DismissConstraintDialog => self.frame.constraint_dialog = None,
             GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
-            GuiShellAction::ConstrainSketch(c) => self.apply_gui_constrain_sketch(*c),
+            GuiShellAction::ConstrainSketch(c) => {
+                self.start_sketch_relation(constraint_command(*c))
+            }
             GuiShellAction::Dimension(d) => self.apply_gui_dimension_action(d),
             _ => return false,
         }
@@ -42,7 +42,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn clear_sketch_operation_prompts(&mut self) {
-        self.frame.last_constraint_command = None;
         for kind in [
             ApplicationPrompt::ExitEnvironment,
             ApplicationPrompt::DuplicateSketchConstraint,
@@ -54,7 +53,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn reset_constraint_once_prompts(&mut self) {
-        self.frame.last_constraint_command = None;
         self.frame
             .shown_once_prompts
             .remove(&ApplicationPrompt::DuplicateSketchConstraint);
@@ -64,7 +62,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn clear_active_sketch_for_part_feature(&mut self) {
-        self.frame.active_sketch_doc = None;
+        if let Err(cause) = self.leave_edited_sketch() {
+            self.status_message = cause;
+        }
         self.frame.sketch_move = None;
         self.frame.sketch_move_picked.clear();
         self.frame.sketch_move_base = None;
@@ -89,211 +89,66 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.prompt_preferences = self.frame.prompt_preferences.with(kind, frequency);
     }
 
-    fn apply_ui_scale_shell_action(&mut self, factor: f32) {
-        match UiScale::new(f64::from(factor)) {
-            Ok(scale) => self.workspace.preferences_mut().ui_scale = scale,
-            Err(err) => self.status_message = err,
-        }
-    }
-
-    fn apply_gui_constrain_sketch(&mut self, constraint: GuiSketchConstraint) {
-        self.reset_constraint_once_prompts();
-        let Some(sk) = self.active_sketch_index() else {
-            return;
-        };
-        let Ok(ids) = super::sketch_panel_commit_ops::ensure_curve_ids(self, sk) else {
-            return;
-        };
-        let args = AddConstraintArgs {
-            sketch_index: sk,
-            kind: gui_constraint_wire_kind(constraint).to_owned(),
-            entities: Some(ids),
-            ..Default::default()
-        };
-        if let Err(err) = call_host_raw(self, METHOD_SKETCH_ADD_CONSTRAINT, &args) {
-            self.status_message = err;
-        }
-    }
-
     fn apply_gui_dimension_action(&mut self, action: &GuiDimensionAction) {
-        self.reset_constraint_once_prompts();
         match action {
             GuiDimensionAction::Start | GuiDimensionAction::OpenProperties => {
-                self.open_sketch_panel(
-                    SketchPanelKind::DimensionProperties,
-                    ToolLaunchMode::Create,
-                );
+                self.start_sketch_relation(SKETCH_DIMENSION);
             }
             GuiDimensionAction::Apply {
                 expression, driven, ..
             } => self.apply_gui_dimension_value(expression, *driven),
-            _ => {}
+            other => self.status_message = super::shell_actions::unavailable(other),
         }
+    }
+
+    /// Start a constraint tool. Each start can show its notice one time.
+    fn start_sketch_relation(&mut self, command: &str) {
+        self.reset_constraint_once_prompts();
+        self.run_command_or_status(command);
     }
 
     fn apply_gui_dimension_value(&mut self, expression: &str, driven: bool) {
-        let Some(sk) = self.active_sketch_index() else {
+        if self.active_sketch_tool().as_deref() != Some(SKETCH_DIMENSION) {
+            self.status_message = format!(
+                "dimension value {expression:?}: expected an active Dimension tool with a selection"
+            );
             return;
-        };
-        let Ok(ids) = super::sketch_panel_commit_ops::ensure_curve_ids(self, sk) else {
-            return;
-        };
-        let args = AddDimensionArgs {
-            sketch_index: sk,
-            kind: "distance".into(),
-            entities: Some(vec![ids[0]]),
-            expression: expression.to_owned(),
-            driven,
-            ..Default::default()
-        };
-        if let Err(err) = call_host_raw(self, METHOD_SKETCH_ADD_DIMENSION, &args) {
-            self.status_message = err;
         }
+        let values = [
+            ("value", PanelValue::Expression(expression.to_owned())),
+            ("driven", PanelValue::Toggle(driven)),
+        ];
+        for (field, value) in values {
+            self.workspace.edit_active_tool_field(field, value);
+        }
+        self.finish_sketch_tool(false);
     }
 
+    /// Call the host, and show the notice when it refuses a constraint or a dimension.
     pub(super) fn call_display_host_checked(
         &mut self,
         method: &str,
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let probe = self.begin_constraint_wire_probe(method, request);
         let result = self.call_display_host(method, request, capture);
-        match &result {
-            Err(err) if probe.is_some() => self.maybe_open_constraint_dialog_for_error(&err.0),
-            Ok(_) => self.finish_constraint_wire_probe(probe),
-            Err(_) => {}
+        if let Err(cause) = &result
+            && RELATION_METHODS.contains(&method)
+        {
+            self.maybe_open_constraint_dialog_for_error(&cause.0);
         }
         result
     }
 
-    pub(super) fn begin_constraint_wire_probe(
-        &mut self,
-        method: &str,
-        request: &[u8],
-    ) -> Option<ConstraintProbe> {
-        match method {
-            METHOD_SKETCH_ADD_CONSTRAINT => self.probe_add_constraint(request),
-            METHOD_SKETCH_ADD_DIMENSION => self.probe_add_dimension(request),
-            METHOD_SKETCH_DRIVE_DIMENSION => self.probe_drive_dimension(request),
-            _ => None,
-        }
-    }
-
-    fn probe_add_constraint(&mut self, request: &[u8]) -> Option<ConstraintProbe> {
-        let args: AddConstraintArgs = serde_json::from_slice(request).ok()?;
-        self.begin_constraint_command(&args.kind);
-        let before_redundant = self.sketch_redundant_count(args.sketch_index);
-        let entities = args.entities.as_deref().unwrap_or_default();
-        let key = self.constraint_key(args.sketch_index, &args.kind, Some(entities));
-        let duplicate =
-            self.workspace
-                .sketch_has_constraint_kind(args.sketch_index, &args.kind, entities)
-                || key
-                    .as_ref()
-                    .is_some_and(|k| self.frame.applied_sketch_constraints.contains(k));
-        Some(ConstraintProbe {
-            sketch_index: args.sketch_index,
-            before_redundant,
-            key,
-            duplicate,
-        })
-    }
-
-    fn probe_add_dimension(&mut self, request: &[u8]) -> Option<ConstraintProbe> {
-        let args: AddDimensionArgs = serde_json::from_slice(request).ok()?;
-        self.begin_constraint_command("dimension");
-        let before_redundant = self.sketch_redundant_count(args.sketch_index);
-        Some(ConstraintProbe {
-            sketch_index: args.sketch_index,
-            before_redundant,
-            key: None,
-            duplicate: false,
-        })
-    }
-
-    fn probe_drive_dimension(&mut self, request: &[u8]) -> Option<ConstraintProbe> {
-        let args: DriveDimensionArgs = serde_json::from_slice(request).ok()?;
-        self.begin_constraint_command("dimension");
-        let before_redundant = self.sketch_redundant_count(args.sketch_index);
-        Some(ConstraintProbe {
-            sketch_index: args.sketch_index,
-            before_redundant,
-            key: None,
-            duplicate: false,
-        })
-    }
-
-    fn begin_constraint_command(&mut self, command: &str) {
-        if self.frame.last_constraint_command.as_deref() == Some(command) {
-            return;
-        }
-        self.frame.last_constraint_command = Some(command.to_owned());
-        self.frame
-            .shown_once_prompts
-            .remove(&ApplicationPrompt::DuplicateSketchConstraint);
-        self.frame
-            .shown_once_prompts
-            .remove(&ApplicationPrompt::OverConstrainedSketch);
-    }
-
-    pub(super) fn finish_constraint_wire_probe(&mut self, probe: Option<ConstraintProbe>) {
-        let Some(probe) = probe else {
-            return;
-        };
-        if probe.duplicate {
-            self.rollback_last_sketch_edit();
-            self.open_constraint_dialog(GuiConstraintDialogKind::AlreadyExists);
-            return;
-        }
-        if self.sketch_redundant_count(probe.sketch_index) > probe.before_redundant {
-            self.rollback_last_sketch_edit();
-            self.open_constraint_dialog(GuiConstraintDialogKind::OverConstrained);
-            return;
-        }
-        if let Some(key) = probe.key {
-            self.frame.applied_sketch_constraints.insert(key);
-        }
-    }
-
-    fn rollback_last_sketch_edit(&mut self) {
-        if let Some(doc_id) = self.workspace.active_document_id()
-            && let Err(err) = self.workspace.undo(doc_id)
-        {
-            self.status_message = err.to_string();
-        }
-        self.frame.scene_dirty = true;
-    }
-
-    fn constraint_key(
-        &self,
-        sketch_index: i64,
-        kind: &str,
-        entities: Option<&[u64]>,
-    ) -> Option<(DocumentId, i64, String, Vec<u64>)> {
-        let doc_id = self.workspace.active_document_id()?;
-        let mut ids = entities.unwrap_or_default().to_vec();
-        ids.sort_unstable();
-        Some((doc_id, sketch_index, kind.to_owned(), ids))
-    }
-
-    fn sketch_constraint_status(&mut self, sketch_index: i64) -> Option<ConstraintStatusResult> {
-        let req = serde_json::to_vec(&SketchArgs { sketch_index }).ok()?;
-        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
-        let raw = host.call(METHOD_SKETCH_CONSTRAINT_STATUS, &req).ok()?;
-        serde_json::from_slice(&raw).ok()
-    }
-
-    fn sketch_redundant_count(&mut self, sketch_index: i64) -> i64 {
-        let Some(status) = self.sketch_constraint_status(sketch_index) else {
-            return 0;
-        };
-        status.redundant
-    }
-
     pub(super) fn maybe_open_constraint_dialog_for_error(&mut self, message: &str) {
-        let Some(kind) = constraint_dialog_kind_for_error(message) else {
-            return;
+        let kind = match constraint_dialog_kind_for_error(message) {
+            Some(GuiConstraintDialogKind::OverConstrained)
+                if self.workspace.has_refused_dimension() =>
+            {
+                GuiConstraintDialogKind::OverConstrainedDimension
+            }
+            Some(kind) => kind,
+            None => return,
         };
         self.open_constraint_dialog(kind);
     }
@@ -316,9 +171,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiConstraintDialogKind::OverConstrained => {
                 self.should_suppress_prompt(ApplicationPrompt::OverConstrainedSketch)
             }
-            GuiConstraintDialogKind::FixedOrReference | GuiConstraintDialogKind::FailedToCreate => {
-                false
-            }
+            GuiConstraintDialogKind::FixedOrReference
+            | GuiConstraintDialogKind::OverConstrainedDimension
+            | GuiConstraintDialogKind::FailedToCreate => false,
         };
         if !suppressed {
             self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });
@@ -406,27 +261,21 @@ fn repl_committed_part_feature(prev_cmd: Option<&str>, line: &str) -> bool {
     )
 }
 
-pub(super) struct ConstraintProbe {
-    sketch_index: i64,
-    before_redundant: i64,
-    key: Option<(DocumentId, i64, String, Vec<u64>)>,
-    duplicate: bool,
-}
-
-fn gui_constraint_wire_kind(constraint: GuiSketchConstraint) -> &'static str {
+/// The tool of a constraint button.
+fn constraint_command(constraint: GuiSketchConstraint) -> &'static str {
     match constraint {
-        GuiSketchConstraint::Horizontal => "horizontal",
-        GuiSketchConstraint::Vertical => "vertical",
-        GuiSketchConstraint::Coincident => "coincident",
-        GuiSketchConstraint::Fix => "fix",
-        GuiSketchConstraint::Parallel => "parallel",
-        GuiSketchConstraint::Perpendicular => "perpendicular",
-        GuiSketchConstraint::Collinear => "collinear",
-        GuiSketchConstraint::Equal => "equal",
-        GuiSketchConstraint::Concentric => "concentric",
-        GuiSketchConstraint::Tangent => "tangent",
-        GuiSketchConstraint::Symmetric => "symmetric",
-        GuiSketchConstraint::Smooth => "smooth",
+        GuiSketchConstraint::Horizontal => "Sketch.Horizontal",
+        GuiSketchConstraint::Vertical => "Sketch.Vertical",
+        GuiSketchConstraint::Coincident => "Sketch.Coincident",
+        GuiSketchConstraint::Fix => "Sketch.Fix",
+        GuiSketchConstraint::Parallel => "Sketch.Parallel",
+        GuiSketchConstraint::Perpendicular => "Sketch.Perpendicular",
+        GuiSketchConstraint::Collinear => "Sketch.Collinear",
+        GuiSketchConstraint::Equal => "Sketch.Equal",
+        GuiSketchConstraint::Concentric => "Sketch.Concentric",
+        GuiSketchConstraint::Tangent => "Sketch.Tangent",
+        GuiSketchConstraint::Symmetric => "Sketch.Symmetric",
+        GuiSketchConstraint::Smooth => "Sketch.Smooth",
     }
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Explain Bend Part prerequisites without claiming the feature is available (#4109).
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAuthoringContext, GuiCommandState};
 use imgui::Ui;
 
@@ -51,7 +52,7 @@ impl BendNotice {
         let Some(_notice) = ui.begin_modal_popup(TITLE) else {
             return false;
         };
-        ui.text_wrapped(message);
+        ui.plain_text_wrapped(message);
         if !ui.button("OK") && !ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             return false;
         }
@@ -65,7 +66,7 @@ impl BendNotice {
 mod tests {
     use super::*;
     use crate::{GuiBrowserSketch, GuiModelBrowser};
-    use oblikovati_model::document_sketch::DocumentSketchId;
+    use oblikovati_foundation::DocumentSketchId;
 
     fn state() -> GuiCommandState {
         GuiCommandState {

@@ -158,7 +158,7 @@ macro_rules! impl_parameter_modal_methods {
                     self.close();
                 }
                 if let Some(issue) = &self.request.issue {
-                    ui.text_wrapped(issue.replace('\0', "\\0"));
+                    ui.plain_text_wrapped(issue.replace('\0', "\\0"));
                 }
             }
 

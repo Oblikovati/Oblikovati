@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Work planes, work axes, work points, and the outline of the selected items (#4308).
+
+use super::DesktopRuntime;
+use oblikovati_api::{
+    types::{Rgba, TOKEN_PLANE_FAINT, TOKEN_PLANE_FILL, TOKEN_PLANE_SELECTED, ThemeToken},
+    wire::ObjectVisibilityView,
+};
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::DocumentId;
+use oblikovati_viewport::{ViewportDatumAxis, ViewportDatumPlane};
+use oblikovati_workspace::DocumentFiles;
+
+/// The color of a work axis; a theme has no token for it.
+const AXIS_COLOR: Rgba = Rgba {
+    r: 0.85,
+    g: 0.65,
+    b: 0.25,
+    a: 0.9,
+};
+const AXIS_WIDTH: f32 = 1.5;
+const SELECTED_WIDTH: f32 = 3.0;
+/// Half the size of the cross of a point, as a part of the view height.
+const CROSS_RATIO: f64 = 0.008;
+
+/// What the overlay depends on.
+#[derive(Clone, Debug, PartialEq)]
+struct OverlayKey {
+    document: Option<(DocumentId, u64)>,
+    selected: Vec<String>,
+    theme: Option<u64>,
+    in_sketch: bool,
+    visible: ObjectVisibilityView,
+    /// The height of the view, when the overlay has crosses. Their size on the screen is constant.
+    view_height: Option<u64>,
+}
+
+/// The planes and the lines to draw over the model.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct WorkOverlay {
+    pub(super) planes: Vec<ViewportDatumPlane>,
+    pub(super) lines: Vec<ViewportDatumAxis>,
+    has_crosses: bool,
+}
+
+#[derive(Default)]
+pub(super) struct WorkOverlayState {
+    shown: Option<OverlayKey>,
+    has_crosses: bool,
+}
+
+struct Palette {
+    fill: Rgba,
+    border: Rgba,
+    selected: Rgba,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The overlay when it is not the one that the window shows, else `None`.
+    pub(super) fn take_work_overlay(&mut self) -> Option<WorkOverlay> {
+        let key = self.overlay_key();
+        if self.frame.work_overlay.shown.as_ref() == Some(&key) {
+            return None;
+        }
+        let overlay = self.build_work_overlay(&key.selected);
+        let overlay = overlay.unwrap_or_else(|cause| {
+            self.status_message = format!("Work features cannot be shown: {cause}");
+            WorkOverlay::default()
+        });
+        self.frame.work_overlay.has_crosses = overlay.has_crosses;
+        self.frame.work_overlay.shown = Some(self.overlay_key());
+        Some(overlay)
+    }
+
+    fn overlay_key(&self) -> OverlayKey {
+        let document = self.workspace.active_document();
+        let crosses = self.frame.work_overlay.has_crosses;
+        OverlayKey {
+            document: document.map(|document| (document.id(), document.generation())),
+            selected: self.outlined_items(),
+            theme: self.frame.theme_revision,
+            in_sketch: self.frame.in_sketch,
+            visible: self.workspace.object_visibility().clone(),
+            view_height: crosses.then(|| self.current_camera.scale.to_bits()),
+        }
+    }
+
+    fn outlined_items(&self) -> Vec<String> {
+        if self.sketch3d_panels.active_panel().is_some() {
+            return self.sketch3d_outlined_items();
+        }
+        if self.part_panel.is_active() || self.panel_takes_items() {
+            return self.tool_selection();
+        }
+        self.selected_model_items().to_vec()
+    }
+
+    /// The items in all selection fields of the open panel.
+    fn tool_selection(&self) -> Vec<String> {
+        let Some(tool) = self.workspace.repl().active_tool() else {
+            return self.assembly_viewport.all_items().cloned().collect();
+        };
+        let values = tool.commit_values();
+        let items = values.into_values().filter_map(|value| match value {
+            PanelValue::Selection(items) => Some(items),
+            _ => None,
+        });
+        items.flatten().collect()
+    }
+
+    fn build_work_overlay(&mut self, selected: &[String]) -> Result<WorkOverlay, String> {
+        let Some(palette) = self.overlay_palette() else {
+            return Ok(WorkOverlay::default());
+        };
+        let mut overlay = WorkOverlay::default();
+        let cross = self.current_camera.scale * CROSS_RATIO;
+        // A sketch has its own axes; work features in front of it make it hard to read.
+        if !self.frame.in_sketch {
+            let datums = self.workspace.shown_datums();
+            let visible = self.workspace.object_visibility().clone();
+            for (_, shape) in datums.map_err(|cause| cause.to_string())? {
+                if shows_shape(&visible, &shape) {
+                    overlay.add_datum(&shape, &palette, cross);
+                }
+            }
+        }
+        for item in selected {
+            match self.workspace.item_outline(item) {
+                Ok(lines) => overlay.add_outline(&lines, &palette, cross),
+                Err(cause) => self.status_message = format!("The selection is not shown: {cause}"),
+            }
+        }
+        Ok(overlay)
+    }
+
+    fn overlay_palette(&self) -> Option<Palette> {
+        let colors = self.frame.theme.as_ref()?.palette();
+        let color = |token: &ThemeToken| colors.get(token).cloned();
+        Some(Palette {
+            fill: color(&TOKEN_PLANE_FILL)?,
+            border: color(&TOKEN_PLANE_FAINT)?,
+            selected: color(&TOKEN_PLANE_SELECTED)?,
+        })
+    }
+}
+
+/// Object Visibility hides all work planes, all work axes, or all work points.
+fn shows_shape(visible: &ObjectVisibilityView, shape: &[[f64; 3]]) -> bool {
+    match shape.len() {
+        4 => visible.work_planes,
+        2 => visible.work_axes,
+        _ => visible.work_points,
+    }
+}
+
+impl WorkOverlay {
+    fn add_datum(&mut self, shape: &[[f64; 3]], palette: &Palette, cross: f64) {
+        match shape {
+            &[a, b, c, d] => self.planes.push(ViewportDatumPlane {
+                corners: [a, b, c, d],
+                fill: palette.fill.clone(),
+                border: palette.border.clone(),
+            }),
+            &[start, end] => self.lines.push(ViewportDatumAxis {
+                endpoints: [start, end],
+                color: AXIS_COLOR,
+                width: AXIS_WIDTH,
+                selected: false,
+            }),
+            points => {
+                self.has_crosses = true;
+                let arms = points.iter().flat_map(|at| cross_at(*at, cross));
+                self.lines.extend(arms.map(|arm| solid(arm, &AXIS_COLOR)));
+            }
+        }
+    }
+
+    fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], palette: &Palette, cross: f64) {
+        for line in lines {
+            if line[0] != line[1] {
+                self.lines.push(solid(*line, &palette.selected));
+                continue;
+            }
+            self.has_crosses = true;
+            let arms = cross_at(line[0], cross).into_iter();
+            self.lines
+                .extend(arms.map(|arm| solid(arm, &palette.selected)));
+        }
+    }
+}
+
+fn solid(endpoints: [[f64; 3]; 2], color: &Rgba) -> ViewportDatumAxis {
+    ViewportDatumAxis {
+        endpoints,
+        color: color.clone(),
+        width: SELECTED_WIDTH,
+        selected: true,
+    }
+}
+
+fn cross_at(at: [f64; 3], half: f64) -> [[[f64; 3]; 2]; 3] {
+    std::array::from_fn(|axis| {
+        let moved = |by: f64| {
+            let mut end = at;
+            end[axis] += by;
+            end
+        };
+        [moved(-half), moved(half)]
+    })
+}

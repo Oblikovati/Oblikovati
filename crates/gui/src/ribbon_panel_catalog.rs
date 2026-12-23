@@ -209,32 +209,25 @@ impl RibbonPanel {
             Self::Exit => ("Finish Sketch", GuiShellAction::FinishSketch),
             Self::Sketch3DExit => (
                 "Finish 3D Sketch",
-                GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Finish),
+                GuiShellAction::Command("Sketch3D.Finish"),
             ),
             Self::FreeformExit => (
                 "Finish Freeform",
-                GuiShellAction::Freeform(crate::GuiFreeformAction::Finish),
+                GuiShellAction::Command("Freeform.Finish"),
             ),
-            Self::RepairExit => (
-                "Finish Repair",
-                GuiShellAction::RepairBodies(crate::GuiRepairBodiesAction::FinishRepair),
-            ),
+            Self::RepairExit => ("Finish Repair", GuiShellAction::Command("Repair.Finish")),
             Self::AnalysisExit => (
                 "Finish Analysis",
-                GuiShellAction::ShapeGenerator(crate::GuiShapeGeneratorAction::FinishAnalysis),
+                GuiShellAction::Command("Part.FinishAnalysis"),
             ),
-            Self::InPlaceReturn => (
-                "Return",
-                GuiShellAction::AssemblyInPlace(crate::GuiAssemblyInPlaceAction::ReturnToParent),
-            ),
+            Self::InPlaceReturn => ("Return", GuiShellAction::Command("Assembly.Return")),
             Self::Modify => ("Delete", GuiShellAction::DeleteSketchSelection),
             Self::Navigate => ("Home", GuiShellAction::Home),
             Self::ManageUpdate => ("Update", GuiShellAction::UpdatePart),
             Self::ManageDocument => ("iProperties", GuiShellAction::OpenIProperties),
-            Self::ToolMeasure | Self::PartExplore => (
-                "Measure",
-                GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
-            ),
+            Self::ToolMeasure | Self::PartExplore => {
+                ("Measure", GuiShellAction::Command("Inspect.Measure"))
+            }
             _ => return None,
         })
     }
@@ -311,11 +304,8 @@ fn floating_groups(panel: RibbonPanel) -> impl Iterator<Item = RibbonPanel> {
     entries.into_iter().flatten()
 }
 
-fn in_place_editing(state: &GuiCommandState) -> bool {
-    state
-        .assembly_in_place
-        .as_ref()
-        .is_some_and(|s| s.editing_occurrence.is_some())
+fn in_place_editing(_state: &GuiCommandState) -> bool {
+    false
 }
 
 /// Every panel a tab offers, hidden ones included.

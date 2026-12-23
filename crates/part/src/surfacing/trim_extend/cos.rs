@@ -100,7 +100,7 @@ impl CurveOnSurface2D {
 /// ```ignore
 /// let cos = project_curve_onto_surface(&curve, &patch, None)?;
 /// assert!(cos.max_3d_residual < 1e-5);
-/// ```
+/// ```ignore
 pub fn project_curve_onto_surface(
     curve: &NurbsCurve3D,
     patch: &NurbsSurfacePatch,

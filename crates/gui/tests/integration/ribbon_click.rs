@@ -6,6 +6,7 @@ use oblikovati_gui::*;
 #[path = "support/rendered_ribbon.rs"]
 mod rendered_ribbon;
 use rendered_ribbon::{expect_caption, open_collapsed_panel, open_tool_choices, ribbon_caption};
+mod home_menu;
 mod tab_underline;
 
 fn ribbon_request() -> GuiFrameRequest {
@@ -317,7 +318,7 @@ fn dimension_editor_enter_uses_the_current_seed_and_escape_cancels() {
 
 fn annotation_theme() -> GuiThemeState {
     use oblikovati_api::types::*;
-    let mut library = oblikovati_model::theme::ThemeLibrary::new(Vec::new(), "Dark").unwrap();
+    let mut library = oblikovati_command_core::ThemeLibrary::new(Vec::new(), "Dark").unwrap();
     library.duplicate("Dark", "Dimension test").unwrap();
     library.set_active("Dimension test");
     for (token, [r, g, b]) in [
@@ -478,8 +479,5 @@ mod panel_overflow;
 mod ellipse_dimensions;
 
 mod icon_commands;
-
-mod extrude;
-mod fillet;
 
 mod dimension_draft;

@@ -4,9 +4,11 @@
 //! canonical `.opd` sketch codecs (`model.planarSketches`, `sketchSettings`, legacy import),
 //! and exhaustive vertical `FeatureSlice` registrations for all 45 tools and 13 constraints.
 
+mod annotation;
 mod codec;
 mod document_sketch;
 mod kernel;
+mod presentation;
 mod reservations;
 mod settings;
 mod sketch;
@@ -104,35 +106,5 @@ pub use slices::{
 };
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 
-/// Transitional Strangler-Fig bridge for staying legacy crates (`model`, `persistence`,
-/// `martensite`, `session`, `automation`, `viewport`, `gui`, `head`); retired in M50 T10.
-#[doc(hidden)]
-pub mod legacy {
-    pub mod sketch {
-        pub use crate::sketch::*;
-    }
-    pub mod document_sketch {
-        pub use crate::document_sketch::*;
-    }
-    pub mod spatial_sketch {
-        pub use crate::spatial_sketch::*;
-    }
-    pub mod reservations {
-        pub use crate::reservations::*;
-    }
-    pub mod planar_curve {
-        pub use crate::kernel::planar_curve::*;
-    }
-    pub mod planar_spline {
-        pub use crate::kernel::planar_spline::*;
-    }
-    pub mod projection {
-        pub use crate::kernel::projection::*;
-    }
-    pub mod sketch_region {
-        pub use crate::kernel::sketch_region::*;
-    }
-    pub mod slices {
-        pub use crate::slices::*;
-    }
-}
+#[cfg(test)]
+mod tests;

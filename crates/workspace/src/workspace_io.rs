@@ -2,6 +2,7 @@
 //! Atomic document load, save, identity stamping, and drawing-view persistence helpers.
 
 use crate::{
+    derived_sources::attach_derived_sources,
     session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning},
     types::CameraState,
     workspace::WorkspaceError,
@@ -16,9 +17,14 @@ use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, FileIdentityRecord, GuidSource, RecipeDigest,
 };
 use oblikovati_part::{EvaluatedPart, PartCodec, PartEvaluationService};
-use oblikovati_storage::{DocumentFiles, DocumentPackageCodec, RawDocumentPackage, replace_file};
+use oblikovati_storage::{
+    DocumentFiles, DocumentPackageCodec, RawDocumentPackage, SavedPicture, encode_preview_section,
+    replace_file,
+};
 use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
+
+const PREVIEW_PICTURE: &str = "previewPicture";
 
 /// Decode a raw package into a typed [`OpenDocument`], restoring its [`FileIdentity`] and saved camera.
 pub(crate) fn decode_document(
@@ -83,7 +89,7 @@ fn build_open_session(
     undo_depth: usize,
 ) -> Result<OpenDocument, WorkspaceError> {
     match kind {
-        DocumentKind::Part => open_part(bytes, pkg, path, version, guids, undo_depth),
+        DocumentKind::Part => open_part(id, bytes, pkg, path, version, guids, undo_depth),
         DocumentKind::Assembly => open_assembly(id, pkg, path, version, guids, undo_depth),
         DocumentKind::Drawing => open_drawing(id, pkg, path, version, guids, undo_depth),
         DocumentKind::Presentation => open_presentation(id, pkg, path, version, guids, undo_depth),
@@ -91,6 +97,7 @@ fn build_open_session(
 }
 
 fn open_part(
+    document: DocumentId,
     bytes: &[u8],
     pkg: &RawDocumentPackage,
     path: PathBuf,
@@ -100,6 +107,8 @@ fn open_part(
 ) -> Result<OpenDocument, WorkspaceError> {
     let mut doc = PartCodec::load_opd(bytes).map_err(codec_err)?;
     let id = restore_identity(pkg, version, guids)?;
+    // The codec gives each part the same identifier; the workspace keeps this one under `document`.
+    doc.base_mut().set_id(document);
     doc.base_mut().set_guid(id.internal_name);
     let _ = doc.on_parameters_changed(&[]);
     doc.base_mut().mark_clean();
@@ -178,6 +187,8 @@ pub(crate) struct SaveEncodeContext<'a, F: DocumentFiles> {
     pub(crate) files: &'a mut F,
     pub(crate) cached_part: Option<&'a EvaluatedPart>,
     pub(crate) camera: (&'a CameraState, ProjectionTypeEnum),
+    /// `None` keeps the picture of the file, `Some(None)` removes it.
+    pub(crate) picture: Option<&'a Option<SavedPicture>>,
 }
 
 pub(crate) fn encode_for_save<F: DocumentFiles>(
@@ -198,6 +209,7 @@ pub(crate) fn encode_for_save<F: DocumentFiles>(
         .prepare_save(Some(digest), ctx.version, ctx.guids)
         .map_err(id_err)?;
     stamp_identity(&mut pkg, &next)?;
+    apply_picture(&mut pkg, ctx.picture);
     Ok((next, pkg.encode().map_err(codec_err)?, warnings))
 }
 
@@ -268,12 +280,13 @@ fn resolve_drawing_part<F: DocumentFiles>(
         .read(&ref_path)
         .map_err(|e| WorkspaceError::Io(format!("referenced model {model_ref:?}: {e}")))?;
     let mut part = PartCodec::load_opd(&bytes).map_err(codec_err)?;
+    attach_derived_sources(&mut part, &ref_path, files);
     let mut svc = PartEvaluationService::new();
     svc.evaluate(&mut part)
         .map_err(|e| WorkspaceError::Domain(e.to_string()))
 }
 
-fn resolve_referenced_model_path(
+pub(crate) fn resolve_referenced_model_path(
     model_ref: &str,
     source_path: Option<&Path>,
     destination: &Path,
@@ -366,6 +379,18 @@ fn placeholder_identity(version: &str) -> FileIdentity {
     }
 }
 
+/// The picture is a view of the document, so it changes no identity.
+fn apply_picture(pkg: &mut RawDocumentPackage, picture: Option<&Option<SavedPicture>>) {
+    match picture {
+        None => {}
+        Some(None) => drop(pkg.root_mut().remove(PREVIEW_PICTURE)),
+        Some(Some(picture)) => {
+            let section = encode_preview_section(picture);
+            pkg.root_mut().insert(PREVIEW_PICTURE.into(), section);
+        }
+    }
+}
+
 fn stamp_identity(
     pkg: &mut RawDocumentPackage,
     identity: &FileIdentity,
@@ -382,13 +407,14 @@ fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceErro
     normalized.root_mut().remove("identity");
     normalized.root_mut().remove("displayName");
     normalized.root_mut().remove("displaySettings");
+    normalized.root_mut().remove(PREVIEW_PICTURE);
     let canonical = normalized.without_caches().map_err(codec_err)?.0;
     let encoded =
         serde_yaml_ng::to_string(&Value::Mapping(canonical.root().clone())).map_err(codec_err)?;
     Ok(RecipeDigest::of_recipe(encoded.as_bytes()))
 }
 
-fn codec_err(e: impl std::fmt::Display) -> WorkspaceError {
+pub(crate) fn codec_err(e: impl std::fmt::Display) -> WorkspaceError {
     WorkspaceError::Codec(e.to_string())
 }
 

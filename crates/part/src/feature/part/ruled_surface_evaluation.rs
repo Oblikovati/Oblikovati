@@ -28,9 +28,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         })?;
         let (vector_direction, vector_edge) = match definition.vector() {
             None => (None, None),
-            Some(RuledSurfaceVector::OriginX) => (Some([1.0, 0.0, 0.0]), None),
-            Some(RuledSurfaceVector::OriginY) => (Some([0.0, 1.0, 0.0]), None),
-            Some(RuledSurfaceVector::OriginZ) => (Some([0.0, 0.0, 1.0]), None),
             Some(RuledSurfaceVector::WorkAxis(axis_id)) => {
                 let axis = self
                     .datums
@@ -39,6 +36,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 (Some(axis.direction()), None)
             }
             Some(RuledSurfaceVector::Edge { edge, .. }) => (None, Some(edge.clone())),
+            Some(fixed) => (fixed.origin_direction(), None),
         };
         let resolved = definition.resolve_with_direction(vector_direction, vector_edge);
         let result = backend.evaluate_ruled_surface(feature, target, resolved)?;

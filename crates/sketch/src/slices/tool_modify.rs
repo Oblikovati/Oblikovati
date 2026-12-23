@@ -1,0 +1,395 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The 2D sketch tools that change or continue the geometry of the sketch.
+
+use super::{
+    SketchToolKind,
+    tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
+};
+use crate::{
+    kernel::planar_curve::{
+        MartensiteSketchConstruction,
+        sketch::{
+            default_extend_options, default_split_options, default_trim_options,
+            plan_sketch_extend, plan_sketch_split, plan_sketch_trim,
+        },
+    },
+    sketch::{
+        Sketch2D, SketchArcLineFillet, SketchConstructionPolicy, SketchCornerEdit,
+        SketchCornerSize, SketchCurveFormat, SketchEntityId, SketchError, SketchLineEnd,
+        SketchPointInput, SketchPrimitiveCreation, SketchSelectionTransform, SketchSplineKind,
+        SketchTFillet, SketchTangentArc, SketchTangentCircle, append_primitive, entity_id,
+    },
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+};
+use oblikovati_api::types::SPLINE_FIT_SMOOTH;
+use oblikovati_foundation::{DomainError, RecipeIdAllocator};
+use oblikovati_parameters::ParameterSheet;
+
+/// One edit of the sketch, with evaluated picks.
+pub(super) struct SketchModification<'a> {
+    pub recipe: &'a SketchToolRecipe,
+    pub points: Vec<ToolPoint>,
+    pub entities: Vec<ToolEntity>,
+    pub sheet: &'a ParameterSheet,
+    pub sketch: &'a mut Sketch2D,
+    pub ids: &'a mut RecipeIdAllocator,
+}
+
+fn invalid(cause: SketchError) -> DomainError {
+    cause.into_domain_error()
+}
+
+impl SketchModification<'_> {
+    /// Apply the edit; returns the entities that it made or changed.
+    pub(super) fn apply(mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        use SketchToolKind as K;
+        match self.recipe.kind {
+            K::Trim => self.trim(),
+            K::Extend => self.extend(),
+            K::Split => self.split(),
+            K::Fillet => self.fillet(),
+            K::Chamfer => self.chamfer(),
+            K::Stretch | K::Scale => self.transform(),
+            K::Spline | K::SplineControlVertex => self.spline(),
+            K::TangentArc => self.tangent_arc(),
+            K::TangentCircle => self.tangent_circle(),
+            K::Construction => self.toggle(SketchCurveFormat::Construction),
+            K::Centerline => self.toggle(SketchCurveFormat::Centerline),
+            other => Err(self
+                .recipe
+                .refused(&format!("a tool that changes the sketch, got {other:?}"))),
+        }
+    }
+
+    fn ids(&self) -> Vec<SketchEntityId> {
+        self.entities.iter().map(|entity| entity.id).collect()
+    }
+
+    fn entity(&self, index: usize) -> Result<ToolEntity, DomainError> {
+        self.entities.get(index).copied().ok_or_else(|| {
+            self.recipe.refused(&format!(
+                "at least {} selected entities, got {}",
+                index + 1,
+                self.entities.len()
+            ))
+        })
+    }
+
+    /// The picked position tells which part of the curve the user wants.
+    fn picked(&self, index: usize) -> Result<(SketchEntityId, [f64; 2]), DomainError> {
+        let entity = self.entity(index)?;
+        let expected = "an entity with its picked position \"id@x,y\"";
+        let at = entity.at.ok_or_else(|| self.recipe.refused(expected))?;
+        Ok((entity.id, at))
+    }
+
+    fn trim(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let (curve, at) = self.picked(0)?;
+        let plan = plan_sketch_trim(self.sketch, curve, at, default_trim_options())
+            .map_err(|cause| self.recipe.refused(&cause.to_string()))?
+            .ok_or_else(|| self.recipe.refused("a curve that another curve crosses"))?;
+        let ids = &mut *self.ids;
+        self.sketch
+            .apply_trim_edit(&plan, &mut || entity_id(ids))
+            .map(|report| report.created_curves)
+            .map_err(|cause| self.recipe.refused(&cause.to_string()))
+    }
+
+    fn extend(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let (curve, at) = self.picked(0)?;
+        let plan = plan_sketch_extend(self.sketch, curve, at, default_extend_options())
+            .map_err(|cause| self.recipe.refused(&cause.to_string()))?
+            .ok_or_else(|| self.recipe.refused("a curve that can reach another curve"))?;
+        let ids = &mut *self.ids;
+        self.sketch
+            .apply_extend_edit(&plan, &mut || entity_id(ids))
+            .map(|()| vec![curve])
+            .map_err(|cause| self.recipe.refused(&cause.to_string()))
+    }
+
+    fn split(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let (curve, at) = self.picked(0)?;
+        let plan = plan_sketch_split(self.sketch, curve, at, default_split_options())
+            .map_err(|cause| self.recipe.refused(&cause.to_string()))?
+            .ok_or_else(|| self.recipe.refused("a curve that another curve crosses"))?;
+        let ids = &mut *self.ids;
+        self.sketch
+            .apply_split_edit(&plan.edit, &mut || entity_id(ids))
+            .map(|report| report.created_curves)
+            .map_err(|cause| self.recipe.refused(&cause.to_string()))
+    }
+
+    fn residual_bound(&self) -> Result<f64, DomainError> {
+        SketchConstructionPolicy::default()
+            .in_working_units(1.0)
+            .map(|options| options.maximum_point_residual)
+            .map_err(invalid)
+    }
+
+    fn chamfer(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let distance = self.recipe.value("primary", self.sheet)?;
+        let lines = [self.entity(0)?.id, self.entity(1)?.id];
+        let ends = shared_line_ends(self.sketch, lines)
+            .map_err(invalid)?
+            .ok_or_else(|| self.recipe.refused("two lines that meet at a corner"))?;
+        self.corner(lines, ends, SketchCornerSize::Chamfer([distance; 2]))
+    }
+
+    fn corner(
+        &mut self,
+        lines: [SketchEntityId; 2],
+        ends: [SketchLineEnd; 2],
+        size: SketchCornerSize,
+    ) -> Result<Vec<SketchEntityId>, DomainError> {
+        let bound = self.residual_bound()?;
+        SketchCornerEdit {
+            lines,
+            ends,
+            size,
+            construction: self.recipe.construction,
+        }
+        .commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids)
+        .map(|blend| vec![blend])
+        .map_err(invalid)
+    }
+
+    fn fillet(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let radius = self.recipe.value("primary", self.sheet)?;
+        let (first, second) = (self.entity(0)?, self.entity(1)?);
+        match (
+            self.sketch.arc(first.id).is_ok(),
+            self.sketch.arc(second.id).is_ok(),
+        ) {
+            (true, false) => self.arc_line_fillet(first.id, second.id, radius),
+            (false, true) => self.arc_line_fillet(second.id, first.id, radius),
+            (true, true) => Err(self.recipe.refused("two lines, or an arc and a line")),
+            (false, false) => self.line_fillet([first, second], radius),
+        }
+    }
+
+    fn line_fillet(
+        &mut self,
+        [first, second]: [ToolEntity; 2],
+        radius: f64,
+    ) -> Result<Vec<SketchEntityId>, DomainError> {
+        let lines = [first.id, second.id];
+        if let Some(ends) = shared_line_ends(self.sketch, lines).map_err(invalid)? {
+            return self.corner(lines, ends, SketchCornerSize::Fillet(radius));
+        }
+        for (through, stem) in [(first, second), (second, first)] {
+            let end = end_inside_line(self.sketch, stem.id, through.id).map_err(invalid)?;
+            if let Some(stem_end) = end {
+                return self.t_fillet(through, stem.id, stem_end, radius);
+            }
+        }
+        Err(self
+            .recipe
+            .refused("two lines that meet at a corner or at a T junction"))
+    }
+
+    fn t_fillet(
+        &mut self,
+        through: ToolEntity,
+        stem: SketchEntityId,
+        stem_end: SketchLineEnd,
+        radius: f64,
+    ) -> Result<Vec<SketchEntityId>, DomainError> {
+        let expected = "the picked position on the through line";
+        let side_point = through.at.ok_or_else(|| self.recipe.refused(expected))?;
+        let bound = self.residual_bound()?;
+        SketchTFillet {
+            through: through.id,
+            stem,
+            stem_end,
+            side_point,
+            radius,
+            construction: self.recipe.construction,
+        }
+        .commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids)
+        .map(|arc| vec![arc])
+        .map_err(invalid)
+    }
+
+    fn arc_line_fillet(
+        &mut self,
+        arc: SketchEntityId,
+        line: SketchEntityId,
+        radius: f64,
+    ) -> Result<Vec<SketchEntityId>, DomainError> {
+        let (arc_end, line_end) = shared_arc_line_ends(self.sketch, arc, line)
+            .map_err(invalid)?
+            .ok_or_else(|| {
+                self.recipe
+                    .refused("an arc and a line that meet at one point")
+            })?;
+        SketchArcLineFillet {
+            arc,
+            arc_end,
+            line,
+            line_end,
+            radius,
+            construction: self.recipe.construction,
+        }
+        .commit(self.sketch, self.ids)
+        .map(|blend| vec![blend])
+        .map_err(invalid)
+    }
+
+    fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let entities = self.ids();
+        let base = self.point(0)?;
+        let transform = if self.recipe.kind == SketchToolKind::Scale {
+            let factor = self.recipe.value("primary", self.sheet)?;
+            SketchSelectionTransform::Scale { base, factor }
+        } else {
+            let target = self.point(1)?;
+            SketchSelectionTransform::Move([target[0] - base[0], target[1] - base[1]])
+        };
+        self.entity(0)?;
+        self.sketch
+            .transform_entities(&entities, transform)
+            .map(|_| entities)
+            .map_err(invalid)
+    }
+
+    fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
+        self.points.get(index).map(|point| point.at).ok_or_else(|| {
+            self.recipe.refused(&format!(
+                "at least {} points, got {}",
+                index + 1,
+                self.points.len()
+            ))
+        })
+    }
+
+    fn spline(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let kind = if self.recipe.kind == SketchToolKind::SplineControlVertex {
+            SketchSplineKind::Control
+        } else {
+            SketchSplineKind::Fit {
+                method: SPLINE_FIT_SMOOTH,
+            }
+        };
+        let input = SketchPrimitiveCreation::Spline {
+            points: self
+                .points
+                .iter()
+                .map(|point| point_input(*point))
+                .collect(),
+            kind,
+            closed: self.recipe.closed,
+            construction: self.recipe.construction,
+        };
+        let mut candidate = self.sketch.clone();
+        let spline = append_primitive(&mut candidate, &input, self.ids).map_err(invalid)?;
+        *self.sketch = candidate;
+        Ok(vec![spline])
+    }
+
+    fn tangent_arc(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        self.point(1)?;
+        let expected = "the end point of a line or an arc as the first point";
+        let start = self.points[0]
+            .owned
+            .ok_or_else(|| self.recipe.refused(expected))?;
+        SketchTangentArc {
+            start,
+            end: point_input(self.points[1]),
+            construction: self.recipe.construction,
+        }
+        .commit(self.sketch, self.ids)
+        .map(|arc| vec![arc])
+        .map_err(invalid)
+    }
+
+    fn tangent_circle(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        let (first, near_first) = self.picked(0)?;
+        let (second, near_second) = self.picked(1)?;
+        let (third, near_third) = self.picked(2)?;
+        SketchTangentCircle {
+            lines: [first, second, third],
+            near: [near_first, near_second, near_third],
+            construction: self.recipe.construction,
+        }
+        .commit(self.sketch, self.ids)
+        .map(|circle| vec![circle])
+        .map_err(invalid)
+    }
+
+    fn toggle(&mut self, format: SketchCurveFormat) -> Result<Vec<SketchEntityId>, DomainError> {
+        self.entity(0)?;
+        let curves = self.ids();
+        self.sketch
+            .toggle_curve_format(&curves, format)
+            .map(|_| curves)
+            .map_err(invalid)
+    }
+}
+
+fn point_input(point: ToolPoint) -> SketchPointInput {
+    point
+        .owned
+        .map_or(SketchPointInput::New(point.at), SketchPointInput::Owned)
+}
+
+const ENDS: [SketchLineEnd; 2] = [SketchLineEnd::First, SketchLineEnd::Last];
+
+/// The ends where two lines meet, or `None` when they do not meet at an end.
+fn shared_line_ends(
+    sketch: &Sketch2D,
+    lines: [SketchEntityId; 2],
+) -> Result<Option<[SketchLineEnd; 2]>, SketchError> {
+    let first = sketch.line(lines[0])?.endpoints;
+    let second = sketch.line(lines[1])?.endpoints;
+    Ok(shared_ends(sketch, first, second)?.map(|(a, b)| [a, b]))
+}
+
+fn shared_arc_line_ends(
+    sketch: &Sketch2D,
+    arc: SketchEntityId,
+    line: SketchEntityId,
+) -> Result<Option<(SketchLineEnd, SketchLineEnd)>, SketchError> {
+    let arc = sketch.arc(arc)?;
+    let ends = [arc.start, arc.end];
+    shared_ends(sketch, ends, sketch.line(line)?.endpoints)
+}
+
+fn shared_ends(
+    sketch: &Sketch2D,
+    first: [SketchEntityId; 2],
+    second: [SketchEntityId; 2],
+) -> Result<Option<(SketchLineEnd, SketchLineEnd)>, SketchError> {
+    for (a, end_a) in first.into_iter().zip(ENDS) {
+        for (b, end_b) in second.into_iter().zip(ENDS) {
+            if sketch.points_coincident(a, b)? {
+                return Ok(Some((end_a, end_b)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The end of `stem` that lies on `through`, but not at an end of `through`.
+fn end_inside_line(
+    sketch: &Sketch2D,
+    stem: SketchEntityId,
+    through: SketchEntityId,
+) -> Result<Option<SketchLineEnd>, SketchError> {
+    let at = |id| sketch.point(id).map(|point| point.position);
+    let [a, b] = sketch.line(through)?.endpoints;
+    let (a, b) = (at(a)?, at(b)?);
+    let direction = [b[0] - a[0], b[1] - a[1]];
+    let length = direction[0].hypot(direction[1]);
+    for (point, end) in sketch.line(stem)?.endpoints.into_iter().zip(ENDS) {
+        let point = at(point)?;
+        let offset = [point[0] - a[0], point[1] - a[1]];
+        let along = (offset[0] * direction[0] + offset[1] * direction[1]) / length;
+        let beside = (offset[0] * direction[1] - offset[1] * direction[0]).abs() / length;
+        let inside =
+            along > GEOMETRIC_COINCIDENCE_TOL && along < length - GEOMETRIC_COINCIDENCE_TOL;
+        if inside && beside <= GEOMETRIC_COINCIDENCE_TOL {
+            return Ok(Some(end));
+        }
+    }
+    Ok(None)
+}

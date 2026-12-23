@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Make a feature from the values of its property panel.
+use super::{
+    PartFeatureSlice, panel_input::PanelInput, spec::InitialPanelValues, spec_for,
+    wire_helpers::wire_err,
+};
+use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+
+impl PartFeatureSlice {
+    /// Make the feature that the values of its panel describe.
+    ///
+    /// The values go through the same contract arguments as an API call.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureKind, PartFeatureSlice};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut eval = PartEvaluationService::new();
+    /// let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
+    /// let made = slice.create_from_panel(&mut doc, &mut eval, &Default::default());
+    /// assert!(made.is_err(), "the part has no sketch");
+    /// ```
+    pub fn create_from_panel(
+        &self,
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        values: &InitialPanelValues,
+    ) -> Result<String, DomainError> {
+        let spec = spec_for(self.kind());
+        let part = eval.evaluate(doc)?;
+        let input = PanelInput::new(doc, &part, spec, values);
+        let request = input.request(spec.panel_request)?;
+        let reply = Self::dispatch_wire(doc, eval, request.method, &request.body.to_string())?;
+        require_healthy(doc, eval, &reply, spec.meta.command_id)?;
+        Ok(reply)
+    }
+}
+
+/// A panel stays open with the reason when the kernel cannot make the feature.
+fn require_healthy(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    reply: &str,
+    command: &str,
+) -> Result<(), DomainError> {
+    let reply: Value = serde_json::from_str(reply).map_err(|cause| wire_err(command, cause))?;
+    if reply["healthy"] != false {
+        return Ok(());
+    }
+    if let Some(reason) = reply["reason"].as_str() {
+        return Err(wire_err(command, reason));
+    }
+    // The reply for a work plane has no reason.
+    let plane = FeatureId(reply["index"].as_u64().unwrap_or_default());
+    let part = eval.evaluate(doc)?;
+    let cause = part.feature_health_summary(plane);
+    match cause.is_empty() {
+        true => Err(wire_err(command, "a feature that has geometry")),
+        false => Err(wire_err(command, cause)),
+    }
+}

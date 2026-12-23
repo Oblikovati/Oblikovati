@@ -23,7 +23,6 @@ mod shaded;
 mod slice_view;
 mod slices;
 mod tolerances;
-
 // --- Narrow Public Bounded-Context Facade (29 items <= 30 ceiling) ---
 pub use break_out::{BreakOutBoundaryGeometry, build_break_out_boundaries};
 pub use break_view::{BreakBoundaryLines, apply_view_breaks, build_break_boundary_polyline};
@@ -39,12 +38,3 @@ pub use section::SectionProjectionOutput;
 pub use shaded::ShadedDrawingTriangle;
 pub use slice_view::{SliceLineGeometry, build_slice_lines};
 pub use slices::{DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice};
-
-/// Temporary narrow bridge for legacy horizontal crates (`model`, `persistence`, `automation`)
-/// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.
-#[doc(hidden)]
-pub mod legacy {
-    pub mod model {
-        pub use crate::model::*;
-    }
-}

@@ -1,163 +1,66 @@
 // SPDX-License-Identifier: GPL-2.0-only
+//! Pure transient sketch preview overlay consuming `ViewportSketchPreviewSource` (#4308).
+
 use super::sketch_structure::{self, SketchStructure};
-use crate::ViewportSketchPreview;
+use crate::ViewportSketchPreviewSource;
+use martensite_tkservice::graphic3d::Graphic3dStructureSource;
 use martensite_tkv3d::v3d::V3dViewer;
-use oblikovati_martensite::planar_curve::sketch::{
-    SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_placement_preview_with_policy,
-    sample_sketch_preview_members,
-};
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
+
 #[derive(Default)]
 pub(super) struct SketchPreviewOverlay {
-    pub(super) source: Option<(ViewportSketchPreview, f64)>,
+    pub(super) source: Option<Box<dyn ViewportSketchPreviewSource>>,
+    pub(super) last_revision: Option<u64>,
+    pub(super) last_deflection: f64,
     structures: Vec<SketchStructure>,
     color: Option<Rgba>,
 }
+
 impl SketchPreviewOverlay {
-    pub(super) fn submit(
-        &mut self,
-        viewer: &V3dViewer,
-        source: Option<&ViewportSketchPreview>,
-        deflection: f64,
-        color: &Rgba,
-    ) -> Result<bool, String> {
-        let key = source.map(|source| (source.clone(), deflection));
-        if self.source == key && (source.is_none() || self.color.as_ref() == Some(color)) {
-            return Ok(false);
+    pub(super) fn matches(&self, revision: Option<u64>, deflection: f64, color: &Rgba) -> bool {
+        if self.last_revision.is_none() && revision.is_none() {
+            return true;
         }
-        let replacement = Self::replacement(viewer, source, deflection, color)?;
-        replacement.show();
-        *self = replacement;
-        Ok(true)
+        self.last_revision == revision
+            && self.last_deflection == deflection
+            && self.color.as_ref() == Some(color)
     }
-    pub(super) fn replacement(
+
+    pub(super) fn build_from_source(
         viewer: &V3dViewer,
-        source: Option<&ViewportSketchPreview>,
+        source: Option<&dyn ViewportSketchPreviewSource>,
         deflection: f64,
         color: &Rgba,
     ) -> Result<Self, String> {
-        let structures = source
-            .map(|source| build(viewer, source, deflection, color))
-            .transpose()?
-            .unwrap_or_default();
+        let structures = match source {
+            Some(item) => item
+                .sample_preview(deflection, color)?
+                .iter()
+                .map(|primitive| sketch_structure::build_primitive(viewer, primitive))
+                .collect::<Result<Vec<_>, _>>()?,
+            None => Vec::new(),
+        };
         Ok(Self {
-            source: source.map(|source| (source.clone(), deflection)),
+            source: None,
+            last_revision: source.map(ViewportSketchPreviewSource::revision),
+            last_deflection: deflection,
             structures,
             color: Some(color.clone()),
         })
     }
+
     pub(super) fn show(&self) {
         for structure in &self.structures {
             structure.0.display();
         }
     }
+
     pub(super) fn clear(&mut self) {
         self.structures.clear();
         self.source = None;
+        self.last_revision = None;
     }
-}
-fn build(
-    viewer: &V3dViewer,
-    source: &ViewportSketchPreview,
-    deflection: f64,
-    color: &Rgba,
-) -> Result<Vec<SketchStructure>, String> {
-    let options = SketchSamplingOptionsV1 {
-        working_scale: 1.,
-        deflection,
-        maximum_curve_points: 4096,
-    };
-    let sampled = match source {
-        ViewportSketchPreview::Recipe {
-            recipe,
-            solve_options,
-            ..
-        } => sample_placement_preview_with_policy(recipe, options, *solve_options)?,
-        ViewportSketchPreview::Resolved {
-            geometry, members, ..
-        } => sample_sketch_preview_members(geometry, members, options)?,
-        ViewportSketchPreview::Text {
-            plane,
-            anchor,
-            style,
-            working_scale,
-            ..
-        } => {
-            return text_preview(
-                viewer,
-                *plane,
-                *anchor,
-                style,
-                SketchSamplingOptionsV1 {
-                    working_scale: *working_scale,
-                    ..options
-                },
-                color,
-            );
-        }
-    };
-    sampled
-        .iter()
-        .map(|member| build_member(viewer, source.plane(), member, color))
-        .collect()
-}
-fn build_member(
-    viewer: &V3dViewer,
-    plane: oblikovati_model::sketch::SketchPlane,
-    member: &oblikovati_martensite::planar_curve::sketch::PlacementPreviewMember,
-    color: &Rgba,
-) -> Result<SketchStructure, String> {
-    let kind = super::sketch_display::curve_role_line_style(member.construction, member.centerline);
-    match &member.primitive {
-        SketchDisplayPrimitive::Point(point) => {
-            let glyph =
-                super::sketch_marker::SketchPointGlyph::from_center_role(member.center_point);
-            sketch_structure::point(viewer, plane, *point, glyph, color, true)
-        }
-        SketchDisplayPrimitive::Curve(points) => {
-            sketch_structure::curve(viewer, plane, points, color, kind, true)
-        }
-        SketchDisplayPrimitive::GlyphEdges(edges) => {
-            sketch_structure::curve_paths(viewer, plane, edges, color, kind, true)
-        }
-    }
-}
 
-fn text_preview(
-    viewer: &V3dViewer,
-    plane: oblikovati_model::sketch::SketchPlane,
-    anchor: [f64; 2],
-    style: &oblikovati_api::types::SketchTextStyle,
-    options: SketchSamplingOptionsV1,
-    color: &Rgba,
-) -> Result<Vec<SketchStructure>, String> {
-    let edges =
-        oblikovati_martensite::planar_curve::sketch::sample_sketch_text(style, anchor, options)?;
-    if edges.is_empty() {
-        return Ok(Vec::new());
-    }
-    let kind = super::sketch_display::curve_role_line_style(false, false);
-    let override_color =
-        super::sketch_display::sketch_text_color(style)?.map(super::sketch_display::api_color);
-    Ok(vec![sketch_structure::curve_paths(
-        viewer,
-        plane,
-        &edges,
-        override_color.as_ref().unwrap_or(color),
-        kind,
-        true,
-    )?])
-}
-
-struct HiddenPreview<'a>(&'a [SketchStructure]);
-impl Drop for HiddenPreview<'_> {
-    fn drop(&mut self) {
-        for structure in self.0 {
-            structure.0.display();
-        }
-    }
-}
-impl SketchPreviewOverlay {
     pub(super) fn without_preview<T>(&self, operation: impl FnOnce() -> T) -> T {
         // v0.2.5 ZFitAll includes infinite structures in its graphic depth bounds.
         // Exclude transient presentation for the whole fit, including error returns.
@@ -169,4 +72,61 @@ impl SketchPreviewOverlay {
     }
 }
 
-use martensite_tkservice::graphic3d::Graphic3dStructureSource;
+struct HiddenPreview<'a>(&'a [SketchStructure]);
+impl Drop for HiddenPreview<'_> {
+    fn drop(&mut self) {
+        for structure in self.0 {
+            structure.0.display();
+        }
+    }
+}
+
+impl super::RenderView {
+    pub(crate) fn set_sketch_preview_source(
+        &mut self,
+        source: Option<Box<dyn ViewportSketchPreviewSource>>,
+    ) -> Result<bool, String> {
+        let deflection = self.sketch_deflection()?;
+        let revision = source.as_ref().map(|item| item.revision());
+        let replacement_text = source.as_ref().and_then(|item| item.replaced_text());
+        let changed = if self
+            .preview
+            .matches(revision, deflection, &self.sketch_palette.preview)
+        {
+            self.preview.source = source;
+            false
+        } else {
+            let mut next = SketchPreviewOverlay::build_from_source(
+                &self.viewer,
+                source.as_deref(),
+                deflection,
+                &self.sketch_palette.preview,
+            )?;
+            next.source = source;
+            next.show();
+            self.preview = next;
+            true
+        };
+        Ok(self.sketches.replace_text(replacement_text) || changed)
+    }
+
+    pub(crate) fn refresh_sketch_preview(&mut self) -> Result<bool, String> {
+        let deflection = self.sketch_deflection()?;
+        let Some(source) = self.preview.source.as_ref() else {
+            return Ok(false);
+        };
+        if self.preview.last_deflection == deflection {
+            return Ok(false);
+        }
+        let mut next = SketchPreviewOverlay::build_from_source(
+            &self.viewer,
+            Some(source.as_ref()),
+            deflection,
+            &self.sketch_palette.preview,
+        )?;
+        next.source = self.preview.source.take();
+        next.show();
+        self.preview = next;
+        Ok(true)
+    }
+}

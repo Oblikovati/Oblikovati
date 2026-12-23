@@ -8,7 +8,7 @@ use crate::{
         parse_coord, parse_distance, tokenize_line,
     },
     panel::PanelValue,
-    tool::{InteractiveTool, ToolStepOutcome},
+    tool::{InteractiveTool, ToolPick, ToolStepOutcome},
 };
 use oblikovati_api::wire::{CommandLineResult, METHOD_COMMAND_LINE_SUBMIT, SubmitCommandLineArgs};
 use std::collections::BTreeMap;
@@ -57,6 +57,30 @@ impl CommandRepl {
         self.window.scrollback()
     }
 
+    /// Change the Command Window: its lines, its prompt, and its focus request.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// repl.window_mut().append_info("Saved part1");
+    /// assert_eq!(repl.scrollback().len(), 1);
+    /// ```
+    pub fn window_mut(&mut self) -> &mut CommandWindowState {
+        &mut self.window
+    }
+
+    /// Tell if a tool is registered for `command_id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// assert!(!CommandRepl::new(CommandCatalog::new()).has_tool("Edit.Undo"));
+    /// ```
+    pub fn has_tool(&self, command_id: &str) -> bool {
+        self.factories.contains_key(command_id)
+    }
+
     pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
         self.active_tool.as_deref()
     }
@@ -100,6 +124,24 @@ impl CommandRepl {
             return self.error_result("no active interactive tool", output);
         };
         let outcome = tool.on_panel_edit(field_id, value);
+        self.apply_outcome(tool, outcome, &mut output)
+    }
+
+    /// Forward one viewport pick to the single active tool and log feedback.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl, ToolPick};
+    /// let mut repl = CommandRepl::new(CommandCatalog::default());
+    /// let refused = repl.apply_viewport_pick(ToolPick::Point2D([1.0, 2.0]));
+    /// assert_eq!(refused.error, "no active interactive tool");
+    /// ```
+    pub fn apply_viewport_pick(&mut self, pick: ToolPick) -> CommandLineResult {
+        let mut output = Vec::new();
+        let Some(mut tool) = self.active_tool.take() else {
+            return self.error_result("no active interactive tool", output);
+        };
+        let outcome = tool.on_viewport_pick(pick);
         self.apply_outcome(tool, outcome, &mut output)
     }
 
@@ -204,9 +246,10 @@ impl CommandRepl {
         self.last_command = Some(command_id.to_owned());
         self.window.scrollback_mut().record_command(command_id);
         let Some(factory) = self.factories.get(command_id) else {
-            let msg = format!("Executed {command_id}");
-            self.push_entry(CommandSeverity::Info, &msg, out);
-            return self.result(out.clone(), String::new());
+            let reason = format!(
+                "command {command_id:?} is not available: expected a command that has a tool"
+            );
+            return self.error_result(&reason, out.clone());
         };
         let tool = factory();
         let prompt = tool.prompt().to_owned();

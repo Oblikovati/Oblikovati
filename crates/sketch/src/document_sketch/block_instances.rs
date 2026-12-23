@@ -172,6 +172,7 @@ impl DocumentSketches {
             .filter(|instance| instance.definition() == definition)
             .count()
     }
+
     /// Insert a reserved instance after checking its owner and definition.
     /// Example: `sketches.insert_block_instance(sketch, instance)?;`.
     pub fn insert_block_instance(

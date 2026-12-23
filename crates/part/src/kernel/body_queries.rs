@@ -35,7 +35,7 @@ pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod differential;
 mod evaluate;
 mod geometry_readback;
-mod nurbs_extract;
+pub(crate) mod nurbs_extract;
 mod range_box;
 mod spatial;
 mod strokes;
@@ -43,9 +43,13 @@ mod strokes;
 mod w2a_tests;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
-    EDGE_EVAL_SECOND_DERIVATIVE, EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE,
-    FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample, FaceDifferentialOutput,
-    FaceSecondDerivativeSample, compute_surface_curvature, curve_curvature_and_normal,
+    EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE, FaceCurvatureSample, FaceDifferentialOutput,
+    FaceSecondDerivativeSample,
+};
+#[cfg(test)]
+pub use differential::{
+    EDGE_EVAL_SECOND_DERIVATIVE, FACE_EVAL_SECOND_DERIVATIVES, compute_surface_curvature,
+    curve_curvature_and_normal,
 };
 pub use geometry_readback::{BodyEdgeGeometryOutput, BodyFaceGeometryOutput, shape_to_brep_model};
 pub(crate) use spatial::shape_distance_cm;

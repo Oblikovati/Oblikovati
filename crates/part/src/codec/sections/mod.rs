@@ -66,14 +66,6 @@ impl PartPackage {
         }
     }
 
-    /// Wrap a `RawDocumentPackage` together with its decoded resources.
-    pub fn from_raw_with_resources(
-        raw: RawDocumentPackage,
-        resources: BTreeMap<String, PackageResource>,
-    ) -> Self {
-        Self { raw, resources }
-    }
-
     /// Construct a fresh schema-3 empty package of the requested document type.
     pub fn empty(kind: oblikovati_api::types::DocumentType, display_name: &str) -> Self {
         let doc_kind = oblikovati_foundation::DocumentKind::from_wire(kind)
@@ -82,11 +74,25 @@ impl PartPackage {
     }
 
     /// Decode YAML package bytes into a `PartPackage`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn decode(bytes: &[u8]) -> Result<Self, PackageCodecError> {
         Ok(Self::from_raw(RawDocumentPackage::decode(bytes)?))
     }
 
     /// Encode the YAML package root back to bytes.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn encode(&self) -> Result<Vec<u8>, PackageCodecError> {
         self.raw.encode()
     }
@@ -131,6 +137,13 @@ impl PartPackage {
     }
 
     /// Capture the legacy `designViews` name list.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn with_design_views(&self, names: &[String]) -> Result<Self, PackageCodecError> {
         if self.restore_design_views()? == names {
             return Ok(self.clone());
@@ -165,20 +178,14 @@ impl PartPackage {
     }
 }
 
-pub use inventor_part::{
-    INVENTOR_SOURCE_RESOURCE, INVENTOR_UNSUPPORTED_RESOURCE, decode_inventor_part_package,
-};
-pub use inventor_spatial::{
-    InventorSpatialLine, InventorSpatialPoint, InventorSpatialSketch,
-    project_inventor_point_and_line_sketch, read_inventor_spatial_lines_and_points,
-};
+#[cfg(test)]
 pub use legacy_cap_stage::{
-    LegacyCapStageVerifier, LegacyPartStageVerifier, LegacySketchCandidateExt,
-    LegacyStagedFeatureIdentity,
+    LegacyCapStageVerifier, LegacyPartStageVerifier, LegacyStagedFeatureIdentity,
 };
 pub use legacy_face_offset::LegacyFaceOffsetCandidate;
+#[cfg(test)]
+pub use legacy_part::LegacyProfileResolver;
 pub use legacy_part::{
-    LegacyCapBindingVerifier, LegacyExtrusionCandidate, LegacyExtrusionFaceProducer,
-    LegacyExtrusionFaceRole, LegacyPartCandidate, LegacyProfileResolver, LegacySideLineageWitness,
+    LegacyCapBindingVerifier, LegacyExtrusionCandidate, LegacyExtrusionFaceRole,
+    LegacyPartCandidate, LegacySideLineageWitness,
 };
-pub use work_planes::RestoredWorkGeometry;

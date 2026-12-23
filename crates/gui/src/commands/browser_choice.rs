@@ -18,32 +18,6 @@ pub enum GuiBrowserChoice {
     },
     /// Store the current camera in the active part view.
     SavePartViewCamera(u64),
-    /// Restore a view's saved camera to the viewport.
-    RestorePartViewCamera(u64),
-    /// Change automatic camera capture for a part view.
-    PartViewAutosave {
-        id: u64,
-        enabled: bool,
-    },
-    /// Set whether a part view is published.
-    PublishPartView {
-        id: u64,
-        published: bool,
-    },
-    /// Set the active view's annotation ratio; zero numerator selects Auto.
-    PartViewAnnotationScale {
-        id: u64,
-        numerator: u32,
-        denominator: u32,
-        custom: bool,
-    },
-    /// Show or hide every resolved body in the active part view.
-    PartViewBodyVisibility {
-        id: u64,
-        visible: bool,
-    },
-    /// Create and activate a new model-state member.
-    CreateModelState,
     /// Copy a member without activating the copy.
     CopyModelState(u64),
     /// Rename one document-owned member.
@@ -53,20 +27,18 @@ pub enum GuiBrowserChoice {
     },
     /// Activate a document-owned model state.
     ActivateModelState(u64),
-    /// Activate a member row from the document's iPart Table.
-    ActivateIpartMember(u64),
-    /// Change whether a feature edit affects one member or all members.
-    ToggleModelStateEditScope,
     /// No row stays chosen, as after a click on empty space.
     Nothing,
     /// Show this feature's dimensions in the view, or none.
-    ShowFeatureDimensions(Option<oblikovati_model::feature::FeatureId>),
+    ShowFeatureDimensions(Option<oblikovati_foundation::DatumFeatureId>),
     /// Whether a sketch shows its dimensions while it is visible.
     SketchDimensionsShown {
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
     Root,
+    /// Choose a plane, an axis, or the center point of the origin.
+    Origin(oblikovati_command_core::OriginItem),
     /// Choose a placed component by its generation-scoped owner path.
     Occurrence(crate::GuiOccurrencePath),
     /// Change the suppression state of an assembly-owned occurrence.
@@ -94,19 +66,13 @@ pub enum GuiBrowserChoice {
         first: crate::GuiOccurrencePath,
         second: crate::GuiOccurrencePath,
     },
-    /// Open Select Other for the overlapping assembly occurrences at the last viewport pick.
-    SelectOtherOpen,
-    /// Toggle the dropdown candidate list in the assembly Select Other control.
-    SelectOtherToggleList,
-    /// Choose a specific occurrence from the assembly Select Other candidate list.
-    SelectOtherChoose(crate::GuiOccurrencePath),
     /// Choose a specific hit entity from the part Precision Selection ("Select Other") popup (#4364).
     PartSelectOtherChoose(usize),
     /// Dismiss the part Precision Selection ("Select Other") popup (#4364).
     PartSelectOtherDismiss,
     Body {
         key: String,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
         toggle: bool,
     },
     BodyVisible {
@@ -115,21 +81,21 @@ pub enum GuiBrowserChoice {
     },
     /// Toggle visibility of an authored datum feature (Work Plane / Axis / Point).
     DatumVisible {
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
         visible: bool,
     },
     /// Track the hovered Work Plane / Work Axis / Work Point row for viewport highlighting (#4194).
-    HoverDatumFeature(Option<oblikovati_model::feature::FeatureId>),
+    HoverDatumFeature(Option<oblikovati_foundation::DatumFeatureId>),
     /// Change one built-in origin item's document-owned visibility.
     OriginVisible {
-        item: oblikovati_model::origin_visibility::OriginItem,
+        item: oblikovati_command_core::OriginItem,
         visible: bool,
     },
     /// Toggle a feature row in the browser's multi-selection without clearing sketches.
-    ToggleFeatureSelection(oblikovati_model::feature::FeatureId),
+    ToggleFeatureSelection(oblikovati_foundation::DatumFeatureId),
     /// Delete one or more browser-selected sketches and/or features in one undoable step.
     DeleteItems {
-        sketches: Vec<oblikovati_model::document_sketch::DocumentSketchId>,
-        features: Vec<oblikovati_model::feature::FeatureId>,
+        sketches: Vec<oblikovati_foundation::DocumentSketchId>,
+        features: Vec<oblikovati_foundation::DatumFeatureId>,
     },
 }

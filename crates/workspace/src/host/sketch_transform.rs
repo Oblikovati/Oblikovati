@@ -3,8 +3,9 @@
 
 use super::{
     encode_wire_reply,
-    sketch::{active_part, active_part_id, resolve_sketch_id, sketch_err},
+    sketch::{active_part, active_part_id, sketch_err},
     sketch_drag::decode_vector_cm,
+    sketch_entity_input::resolve_sketch_id,
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The File Open Options dialog: how one recent file would open.
 use super::GuiRecentDocument;
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiShellAction, GuiTemplateKind};
 use imgui::Ui;
@@ -89,7 +90,7 @@ impl FileOpenOptions {
                 .target
                 .as_mut()
                 .expect("expected file open options draft");
-            ui.text(&target.name);
+            ui.plain_text(&target.name);
             option_rows(ui, target);
             closed = option_buttons(ui, target, actions);
         });
@@ -103,16 +104,16 @@ fn option_rows(ui: &Ui, target: &mut OpenTarget) {
         mode_row(ui, target);
     }
     if target.kind != GuiTemplateKind::Drawing {
-        ui.text(format!("Model State: {PRIMARY}"));
+        ui.plain_text(format!("Model State: {PRIMARY}"));
         view_row(ui, target);
     }
     if target.kind == GuiTemplateKind::Assembly {
         let _disabled = ui.begin_disabled(!target.full());
-        ui.text(format!("Position View: {PRIMARY}"));
+        ui.plain_text(format!("Position View: {PRIMARY}"));
     }
     if target.kind != GuiTemplateKind::Part {
         let _disabled = ui.begin_disabled(!target.full());
-        ui.checkbox("Skip all unresolved files", &mut target.skip_unresolved);
+        ui.check_row("Skip all unresolved files", &mut target.skip_unresolved);
     }
 }
 fn mode_row(ui: &Ui, target: &mut OpenTarget) {

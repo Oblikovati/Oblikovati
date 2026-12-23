@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Each word of the Command Manual starts its command, or the reply names the command (#4308).
+
+use super::*;
+use oblikovati_api::{types::BASE_ENVIRONMENT, wire::*};
+use oblikovati_command_core::{CommandVocabulary, PanelControlSpec};
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+fn runtime_with(kind: &str) -> Runtime {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": kind, "name": "Words"}),
+    );
+    rt
+}
+
+fn active_tool(rt: &Runtime) -> Option<&str> {
+    rt.workspace()
+        .repl()
+        .active_tool()
+        .map(|tool| tool.command_id())
+}
+
+#[test]
+fn no_word_of_the_command_manual_is_unknown() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    let window_words = ["GetStarted.", "View.Close"];
+    for spec in CommandVocabulary::default_vocabulary().entries() {
+        if window_words.iter().any(|id| spec.action_id.starts_with(id)) {
+            continue;
+        }
+        let reply = rt.submit_repl_line(spec.canonical);
+        assert!(
+            !reply.error.contains("unknown command"),
+            "{}: {}",
+            spec.canonical,
+            reply.error
+        );
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+}
+
+#[test]
+fn sketch_words_work_only_while_a_sketch_is_open() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    assert!(rt.submit_repl_line("LINE").error.contains("disabled"));
+    rt.start_sketch_on_plane("XY").unwrap();
+    assert_eq!(rt.submit_repl_line("LINE").error, "");
+    assert_eq!(active_tool(&rt), Some("Sketch.Line"));
+    rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    assert_eq!(rt.submit_repl_line("FINISHSKETCH").error, "");
+    assert_eq!(rt.workspace().active_environment(), BASE_ENVIRONMENT);
+    assert!(rt.submit_repl_line("LINE").error.contains("disabled"));
+}
+
+#[test]
+fn undo_and_an_empty_line_that_repeats_it_change_the_document() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    for name in ["first", "second"] {
+        let parameter = json!({"name": name, "expression": "10 mm"});
+        call_wire(&mut rt, METHOD_PARAMETERS_ADD, parameter);
+    }
+    let parameters =
+        |rt: &mut Runtime| call_wire(rt, METHOD_PARAMETERS_LIST, json!({})).to_string();
+    let reply = rt.submit_repl_line("undo");
+    assert_eq!(reply.error, "");
+    assert_eq!(reply.output.unwrap()[0], "undo");
+    assert!(!parameters(&mut rt).contains("second"));
+    assert_eq!(rt.submit_repl_line("").error, "");
+    assert!(!parameters(&mut rt).contains("first"));
+    let refused = rt.submit_repl_line("REDO 3").error;
+    assert!(
+        refused.contains("expected no arguments, got \"3\""),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_word_starts_the_command_of_the_open_document() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    // A drawing has a Slice view too.
+    assert_eq!(rt.submit_repl_line("SLICE").error, "");
+    assert_eq!(active_tool(&rt), Some("Modify.Split"));
+}
+
+#[test]
+fn a_constraint_word_opens_the_panel_with_its_type() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("assembly");
+    for (word, expected) in [("FLUSH", "Flush"), ("JOINTSLIDER", "Slider")] {
+        assert_eq!(rt.submit_repl_line(word).error, "");
+        let panel = rt.shell().property_panel().active_spec().unwrap();
+        let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+        let shown = controls.find_map(|control| match control {
+            PanelControlSpec::EnumChoice { id, selected, .. } if id == "type" => Some(selected),
+            _ => None,
+        });
+        assert_eq!(shown.map(String::as_str), Some(expected), "{word}");
+    }
+}
+
+#[test]
+fn local_words_write_only_to_the_command_window() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    let mut output = |line: &str| rt.submit_repl_line(line).output.unwrap().join("\n");
+    assert!(output("HELP LINE").contains("Aliases"));
+    assert!(output("status").contains("Environment"));
+    assert!(output("PARAMETERS").contains("Parameters"));
+    assert!(output("HISTORY").contains("PARAMETERS"));
+    assert_eq!(output("CLEAR"), "");
+}
+
+#[test]
+fn the_update_word_opens_the_dialog_and_an_assembly_sketch_is_refused() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("assembly");
+    assert_eq!(rt.submit_repl_line("UPD").error, "");
+    assert!(rt.shell().software_update().is_open());
+    assert!(active_tool(&rt).is_none());
+    let refused = rt.submit_repl_line("ASMSKETCH").error;
+    assert_eq!(
+        refused,
+        "Assembly.CreateSketch is not available in this version"
+    );
+}

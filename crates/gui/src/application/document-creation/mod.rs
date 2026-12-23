@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod chooser_modal;
-#[path = "component_dialog.rs"]
-pub(crate) mod component_dialog;
 mod kind_selection;
 mod template_catalog;
 mod template_material;
@@ -13,7 +11,8 @@ mod template_tiles;
 pub(crate) mod templates;
 #[path = "workspaces.rs"]
 pub(crate) mod workspaces;
-use crate::{GuiCommandState, GuiDrawingLayoutAction, GuiShellAction};
+use crate::accessible_controls::AccessibleControls;
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use template_catalog::TemplateChoice;
 use template_sort::{TemplateSort, size_heading};
@@ -36,8 +35,7 @@ pub(crate) struct TemplateChooser {
     active_project_location: Option<String>,
     project_template_revision: u64,
     /// A drawing template offers previews, and one must be accepted before it can be created.
-    drawing_layout: Option<DrawingLayout>,
-    component: component_dialog::ComponentDialog,
+    sheet_accepted: bool,
     view: TemplateView,
     ungrouped: bool,
     sort: TemplateSort,
@@ -47,16 +45,6 @@ pub(crate) struct TemplateChooser {
     gallery_scroll_y: Option<f32>,
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
-    projects: crate::application::project_dialog::ProjectsDialog,
-    projects_return_geometry: Option<([f32; 2], [f32; 2])>,
-}
-/// What a drawing template's previews offer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DrawingLayout {
-    /// The bare sheet: Create makes the drawing.
-    Template,
-    /// A layout with a view: Create first asks which component it shows.
-    Assembly,
 }
 fn size_text(bytes: Option<u64>) -> String {
     bytes.map_or_else(|| "-".to_string(), |bytes| format!("{bytes} B"))
@@ -92,10 +80,9 @@ impl TemplateView {
 impl TemplateChooser {
     pub(crate) fn register_dockables(
         &mut self,
-        registry: &mut crate::dockable_lifecycle::DockRegistry,
+        _registry: &mut crate::dockable_lifecycle::DockRegistry,
     ) -> Result<(), String> {
-        self.projects
-            .register_dockable(registry, "template-projects")
+        Ok(())
     }
     fn details_layout(&self, ui: &Ui, state: &GuiCommandState) -> DetailsLayout {
         let mut widths = [
@@ -120,7 +107,7 @@ impl TemplateChooser {
         ui.columns(3, "template-layout", true);
         ui.set_column_width(0, FOLDER_COLUMN_WIDTH);
         ui.set_column_width(1, gallery_width);
-        ui.text("Template folders");
+        ui.plain_text("Template folders");
         self.folders(ui);
         ui.next_column();
         self.navigation_bar(ui);
@@ -212,7 +199,7 @@ impl TemplateChooser {
         };
         for view in TemplateView::ALL {
             let chosen = ui
-                .menu_item_config(view.label())
+                .menu_row_config(view.label())
                 .selected(self.view == view)
                 .build();
             if chosen {
@@ -221,7 +208,7 @@ impl TemplateChooser {
         }
         ui.separator();
         if ui
-            .menu_item_config("Grouped by Type")
+            .menu_row_config("Grouped by Type")
             .selected(!self.ungrouped)
             .build()
         {
@@ -277,7 +264,7 @@ impl TemplateChooser {
             self.sort = self.sort.toggle_size();
         }
         ui.same_line_with_pos(layout.type_column);
-        ui.text("Type");
+        ui.plain_text("Type");
         ui.separator();
     }
     fn tiles(
@@ -312,7 +299,7 @@ impl TemplateChooser {
         if self.tile_row(ui, state, &template, layout, icons, width) {
             if self.selected.as_ref() != Some(&template) {
                 self.selected = Some(template);
-                self.drawing_layout = None;
+                self.sheet_accepted = false;
             }
             self.gallery_keyboard = true;
         }
@@ -358,33 +345,33 @@ impl TemplateChooser {
         chosen || secondary
     }
     fn details(&mut self, ui: &Ui, state: &GuiCommandState) {
-        ui.text("Template details");
+        ui.plain_text("Template details");
         if let Some(cause) = &state.template_size_issue {
-            ui.text_wrapped(format!("Template sizes unavailable: {cause}"));
+            ui.plain_text_wrapped(format!("Template sizes unavailable: {cause}"));
         }
         if let Some(cause) = &state.project_template_issue {
-            ui.text_wrapped(cause);
+            ui.plain_text_wrapped(cause);
         }
         let Some(selected) = self.selected.as_ref() else {
-            ui.text_wrapped("Select a template.");
+            ui.plain_text_wrapped("Select a template.");
             return;
         };
-        ui.text_wrapped(selected.title());
+        ui.plain_text_wrapped(selected.title());
         let doc_type = format!("Document type: {}", selected.type_label());
-        ui.text(&doc_type);
+        ui.plain_text(&doc_type);
         let role = crate::GuiAccessibleRole::StaticText;
         crate::accessibility::record_last_item(ui, role, &doc_type, true);
         let units = selected.unit_label();
-        ui.text(&units);
+        ui.plain_text(&units);
         crate::accessibility::record_last_item(ui, role, &units, true);
         template_material::material_detail(ui, state, selected);
         if selected.kind() == GuiTemplateKind::Drawing {
-            template_previews::show(ui, selected, &mut self.drawing_layout);
+            template_previews::show(ui, selected, &mut self.sheet_accepted);
         }
     }
     fn can_create(&self, state: &GuiCommandState) -> bool {
         let accepted = self.selected.as_ref().is_some_and(|template| {
-            template.kind() != GuiTemplateKind::Drawing || self.drawing_layout.is_some()
+            template.kind() != GuiTemplateKind::Drawing || self.sheet_accepted
         });
         accepted && !state.transaction_open
     }
@@ -403,18 +390,7 @@ impl TemplateChooser {
             && (pressed || entered || doubled)
             && let Some(template) = self.selected.as_ref()
         {
-            if self.drawing_layout == Some(DrawingLayout::Assembly)
-                && template.kind() == GuiTemplateKind::Drawing
-            {
-                let project = match template {
-                    TemplateChoice::Project(template) => Some(template.clone()),
-                    TemplateChoice::BuiltIn(_) => None,
-                };
-                self.component
-                    .request_layout(active_document_name(state), state.document, project);
-            } else {
-                actions.push(template.create_action());
-            }
+            actions.push(template.create_action());
             ui.close_current_popup();
         }
         ui.same_line();
@@ -422,23 +398,12 @@ impl TemplateChooser {
         crate::accessibility::record_button(ui, "Cancel", true);
         let cancelled = cancel_btn || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape));
         if cancelled {
-            if has_layout_sources(state) {
-                actions.push(GuiShellAction::DrawingLayout(
-                    GuiDrawingLayoutAction::Cancel,
-                ));
-            }
             ui.close_current_popup();
-        }
-        ui.same_line();
-        let proj_clicked = crate::widget_abi::button(ui, "Projects", [0.; 2]);
-        crate::accessibility::record_button(ui, "Project File", true);
-        if proj_clicked {
-            self.projects.request();
         }
         if let Some(active) = state.projects.iter().find(|project| project.active) {
             ui.same_line();
             let proj_text = format!("Project: {}", active.name);
-            ui.text(&proj_text);
+            ui.plain_text(&proj_text);
             crate::accessibility::record_last_item(
                 ui,
                 crate::GuiAccessibleRole::StaticText,
@@ -447,20 +412,6 @@ impl TemplateChooser {
             );
         }
     }
-}
-fn has_layout_sources(state: &GuiCommandState) -> bool {
-    state
-        .documents
-        .iter()
-        .any(|document| document.type_ == "part")
-}
-
-fn active_document_name(state: &GuiCommandState) -> &str {
-    state
-        .documents
-        .iter()
-        .find(|row| Some(row.id) == state.document)
-        .map_or("", |row| row.name.as_str())
 }
 const GALLERY_HEIGHT: f32 = 280.;
 const FOLDER_COLUMN_WIDTH: f32 = 130.;

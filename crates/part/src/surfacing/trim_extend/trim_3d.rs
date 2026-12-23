@@ -27,7 +27,7 @@ const DEDUP_TOL: f64 = 1e-7;
 /// Example:
 /// ```ignore
 /// let body = trim_surface_by_3d_curve(&patch, &curve, Some([0.0, 0.0, -1.0]), TrimKeepRegion::KeepInside)?;
-/// ```
+/// ```ignore
 pub fn trim_surface_by_3d_curve(
     patch: &NurbsSurfacePatch,
     curve_3d: &NurbsCurve3D,
@@ -102,7 +102,7 @@ pub fn trim_surface_by_cos_strict(
 /// Example:
 /// ```ignore
 /// let body = trim_surface_by_plane(&patch, [5.0, 0.0, 0.0], [1.0, 0.0, 0.0], TrimKeepRegion::KeepInside)?;
-/// ```
+/// ```ignore
 pub fn trim_surface_by_plane(
     patch: &NurbsSurfacePatch,
     plane_origin: [f64; 3],

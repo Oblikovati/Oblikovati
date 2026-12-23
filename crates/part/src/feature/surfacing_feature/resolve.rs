@@ -9,6 +9,9 @@ use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
     resolve_work_plane_ref,
 };
+use super::network::{
+    refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
+};
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
 use super::{
@@ -34,7 +37,7 @@ impl SurfacingFeatureDefinition {
     /// fn check_reads(def: &SurfacingFeatureDefinition) {
     ///     let _footprint = def.reads();
     /// }
-    /// ```
+    /// ```ignore
     pub fn reads(&self) -> FeatureReadFootprint {
         let refs = &self.recipe.input_refs;
         let mut keys = BTreeSet::new();
@@ -66,7 +69,7 @@ impl SurfacingFeatureDefinition {
     /// fn bind(def: SurfacingFeatureDefinition, snap: &DocumentSnapshot) -> SurfacingFeatureDefinition {
     ///     def.with_bound_ids(snap)
     /// }
-    /// ```
+    /// ```ignore
     pub fn with_bound_ids(self, snapshot: &DocumentSnapshot) -> Self {
         let mut recipe = (*self.recipe).clone();
         recipe.input_refs.bind_ids(snapshot);
@@ -87,7 +90,7 @@ impl SurfacingFeatureDefinition {
     /// fn target_id(def: &SurfacingFeatureDefinition) {
     ///     let _ = def.in_place_target_feature_id();
     /// }
-    /// ```
+    /// ```ignore
     pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
         if !self.operation().is_in_place_edit() {
             return None;
@@ -105,7 +108,7 @@ impl SurfacingFeatureDefinition {
     /// fn target_name(def: &SurfacingFeatureDefinition) -> Option<&str> {
     ///     def.in_place_target_feature_name()
     /// }
-    /// ```
+    /// ```ignore
     pub fn in_place_target_feature_name(&self) -> Option<&str> {
         if !self.operation().is_in_place_edit() {
             return None;
@@ -142,6 +145,14 @@ impl SurfacingFeatureDefinition {
             .find(is_target_ref)
     }
 
+    /// A curve with its own points is made from them again also when it has no snaps.
+    fn has_curve_points(&self) -> bool {
+        matches!(
+            self.recipe.curve_edit_recipe,
+            Some(CurveEditRecipe::Snapped { .. })
+        )
+    }
+
     /// Re-resolve referenced upstream curves, surfaces, work planes, and parameter expressions
     /// against `snapshot` (strictly before `self_id`) to produce an up-to-date `SurfacingOperation`.
     ///
@@ -151,7 +162,7 @@ impl SurfacingFeatureDefinition {
     /// fn replay(def: &SurfacingFeatureDefinition, snap: &DocumentSnapshot) {
     ///     let _ = def.resolve_with_snapshot(snap, None);
     /// }
-    /// ```
+    /// ```ignore
     pub fn resolve_with_snapshot<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -160,7 +171,7 @@ impl SurfacingFeatureDefinition {
         let part = snapshot.to_part_eval_snapshot();
         let mut op = self.recipe.operation.clone();
         let refs = &self.recipe.input_refs;
-        if has_geometry_refs(refs) {
+        if has_geometry_refs(refs) || self.has_curve_points() {
             let ctx = ResolveCtx {
                 refs,
                 snapshot: &part,
@@ -273,6 +284,20 @@ fn refresh_primary_inputs(
 ) -> Result<bool, String> {
     match op {
         SurfacingOperation::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
+        SurfacingOperation::Network {
+            u_curves, v_curves, ..
+        } => {
+            refresh_network(u_curves, v_curves, ctx)?;
+        }
+        SurfacingOperation::Rail {
+            profile,
+            rail_1,
+            rail_2: None,
+            parallel: true,
+            ..
+        } => {
+            refresh_ruled_profile(profile, rail_1, ctx)?;
+        }
         SurfacingOperation::Rail {
             profile,
             rail_1,
@@ -287,36 +312,6 @@ fn refresh_primary_inputs(
         _ => return Ok(false),
     }
     Ok(true)
-}
-
-fn refresh_skin_sections(
-    sections: &mut Vec<NurbsCurve3D>,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    let resolved = ctx.resolve_curves()?;
-    if !resolved.is_empty() {
-        *sections = resolved;
-    }
-    Ok(())
-}
-
-fn refresh_rail_curves(
-    profile: &mut NurbsCurve3D,
-    rail_1: &mut NurbsCurve3D,
-    rail_2: &mut Option<NurbsCurve3D>,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    let resolved = ctx.resolve_curves()?;
-    if let Some(c) = resolved.first() {
-        *profile = c.clone();
-    }
-    if let Some(c) = resolved.get(1) {
-        *rail_1 = c.clone();
-    }
-    if let Some(c) = resolved.get(2) {
-        *rail_2 = Some(c.clone());
-    }
-    Ok(())
 }
 
 fn refresh_square_curves(

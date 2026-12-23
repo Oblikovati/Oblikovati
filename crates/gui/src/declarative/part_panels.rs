@@ -100,7 +100,7 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
     meta(
         PartPanelKind::Coil,
         "Part.Coil",
-        None,
+        Some("Create.Coil"),
         "Coil",
         "Select closed profile and coil axis",
     ),
@@ -240,16 +240,16 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
     meta(
         PartPanelKind::Rib,
         "Part.Rib",
-        None,
+        Some("Create.Rib"),
         "Rib",
-        "Select open sketch profile for rib web",
+        "Select open sketch line for rib",
     ),
     meta(
         PartPanelKind::Emboss,
         "Part.Emboss",
-        None,
+        Some("Create.Emboss"),
         "Emboss",
-        "Select sketch profile or text to emboss",
+        "Select sketch profile to emboss",
     ),
     meta(
         PartPanelKind::Decal,
@@ -289,9 +289,9 @@ const PART_PANEL_META: &[PartPanelMeta] = &[
     meta(
         PartPanelKind::Unwrap,
         "Part.Unwrap",
-        None,
+        Some("Create.Unwrap"),
         "Unwrap",
-        "Select faces to unwrap onto a planar surface",
+        "Select planar or cylindrical face to unwrap",
     ),
     meta(
         PartPanelKind::WorkPlane,

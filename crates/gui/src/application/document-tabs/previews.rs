@@ -2,6 +2,7 @@
 //! The picture and label shown above a hovered tab, kept from each window's last frame.
 use super::preview_placement::preview_placement;
 use crate::GuiPreviewImage;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_viewport::ViewportPreviewPixels;
 use std::collections::{BTreeMap, BTreeSet};
@@ -257,9 +258,9 @@ impl TabPreviews {
             )
             .build(|| {
                 for label in &tab.labels {
-                    ui.text_wrapped(label);
+                    ui.plain_text_wrapped(label);
                 }
-                self.picture(ui, tab.key, image_size);
+                self.picture(ui, tab, image_size);
             });
     }
     fn needs_clean_front_capture(&self, front: Option<PreviewKey>) -> bool {
@@ -270,9 +271,13 @@ impl TabPreviews {
     pub(crate) fn needs_frame(&self) -> bool {
         self.deferred_preview
     }
-    fn picture(&mut self, ui: &Ui, key: PreviewKey, size: [f32; 2]) {
-        if self.texture.bind(key) {
+    fn picture(&mut self, ui: &Ui, tab: &HoveredTab, size: [f32; 2]) {
+        if self.texture.bind(tab.key) {
             crate::widget_abi::image(ui, crate::GuiTextureKey::TAB_PREVIEW.raw(), size);
+            // The last label is the name; a path can stand before it.
+            let name = tab.labels.last().map_or("document", String::as_str);
+            let role = crate::GuiAccessibleRole::StaticText;
+            crate::accessibility::record_last_item(ui, role, &format!("Preview of {name}"), true);
         } else {
             crate::widget_abi::dummy(ui, size);
         }

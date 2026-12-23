@@ -91,7 +91,7 @@ impl TemplateChooser {
         let next = move_index(index, entries.len(), movement);
         if next != index {
             self.selected = Some(entries[next].clone());
-            self.drawing_layout = None;
+            self.sheet_accepted = false;
         }
         Some(next)
     }

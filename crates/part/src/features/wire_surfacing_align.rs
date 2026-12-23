@@ -10,12 +10,14 @@ use crate::{
         surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     },
     features::{
+        feature_args::refuse_unused,
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
             eval_scalar_expr_or, finalize_with_refs, parse_continuity_str,
-            resolve_canonical_surface, resolve_latest_surface_input, single_body_refs,
+            resolve_canonical_surface, single_body_refs,
         },
+        wire_surfacing_selected::resolve_latest_surface_input,
     },
     surfacing::{
         align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
@@ -43,7 +45,7 @@ pub(crate) fn wire_add_align_surface(
         body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
         ..Default::default()
     };
-    finalize_with_refs(doc, KIND_ALIGN_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_ALIGN_SURFACE, op, refs)
 }
 
 type AlignSurfacePair = (ResolvedSurfaceInput, ResolvedSurfaceInput);
@@ -78,22 +80,29 @@ fn build_align_op(
 ) -> Result<SurfacingOperation, DomainError> {
     Ok(SurfacingOperation::AlignSurface {
         master_surface,
-        master_edge: parse_boundary_edge(&args.master_edge_key, SurfaceBoundaryEdge::UMax),
+        master_edge: parse_boundary_edge(&args.master_edge_key, SurfaceBoundaryEdge::UMax)?,
         slave_surface,
-        slave_edge: parse_boundary_edge(&args.slave_edge_key, SurfaceBoundaryEdge::UMin),
+        slave_edge: parse_boundary_edge(&args.slave_edge_key, SurfaceBoundaryEdge::UMin)?,
         continuity: parse_continuity_str(&args.continuity, "alignSurface.continuity")?,
         gap: None,
         options: parse_align_options(doc, args)?,
     })
 }
 
-fn parse_boundary_edge(key: &str, default: SurfaceBoundaryEdge) -> SurfaceBoundaryEdge {
+fn parse_boundary_edge(
+    key: &str,
+    default: SurfaceBoundaryEdge,
+) -> Result<SurfaceBoundaryEdge, DomainError> {
     match key.trim().to_ascii_lowercase().as_str() {
-        "umin" => SurfaceBoundaryEdge::UMin,
-        "umax" => SurfaceBoundaryEdge::UMax,
-        "vmin" => SurfaceBoundaryEdge::VMin,
-        "vmax" => SurfaceBoundaryEdge::VMax,
-        _ => default,
+        "" => Ok(default),
+        "umin" => Ok(SurfaceBoundaryEdge::UMin),
+        "umax" => Ok(SurfaceBoundaryEdge::UMax),
+        "vmin" => Ok(SurfaceBoundaryEdge::VMin),
+        "vmax" => Ok(SurfaceBoundaryEdge::VMax),
+        _ => Err(wire_err(
+            format!("alignSurface edge {key:?}"),
+            "uMin, uMax, vMin, or vMax",
+        )),
     }
 }
 
@@ -111,11 +120,13 @@ fn parse_align_options(
         1.0,
         "alignSurface.curvatureScale",
     )?;
-    Ok(Some(AlignSurfaceOptions {
+    let options = AlignSurfaceOptions {
         modify: parse_modify_mode(&args.modify_mode)?,
         tangent_scale: ts,
         curvature_scale: cs,
-    }))
+    };
+    // The default values and no values are one recipe, so an edit finds no difference.
+    Ok((options != AlignSurfaceOptions::default()).then_some(options))
 }
 
 fn align_options_blank(args: &AlignSurface) -> bool {
@@ -152,7 +163,7 @@ pub(crate) fn wire_add_rebuild_surface(
     )?;
     let op = build_rebuild_op(doc, p, &args, base.patch)?;
     let refs = single_body_refs(base.geom_ref);
-    finalize_with_refs(doc, KIND_REBUILD_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_REBUILD_SURFACE, op, refs)
 }
 
 fn build_rebuild_op(
@@ -213,15 +224,13 @@ pub(crate) fn wire_add_fair_surface(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: FairSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FAIR_SURFACE, e))?;
+    refuse_unused(
+        KIND_FAIR_SURFACE,
+        &[("continuity", !args.continuity.is_empty())],
+    )?;
     let base = resolve_fair_target(doc, eval, &args)?;
     let op = build_fair_op(doc, p, &args, base.patch)?;
-    finalize_with_refs(
-        doc,
-        KIND_FAIR_SURFACE,
-        None,
-        op,
-        single_body_refs(base.geom_ref),
-    )
+    finalize_with_refs(doc, KIND_FAIR_SURFACE, op, single_body_refs(base.geom_ref))
 }
 
 fn resolve_fair_target(

@@ -99,7 +99,7 @@ pub(crate) fn wire_add_cv_curve(
         kind: SurfacingCurveKind::CvCurve,
         curve,
     };
-    finalize_with_curve_recipe(doc, KIND_CV_CURVE, None, op, refs, recipe)
+    finalize_with_curve_recipe(doc, KIND_CV_CURVE, op, refs, recipe)
 }
 
 fn build_cv_nurbs(
@@ -161,7 +161,7 @@ pub(crate) fn wire_add_edit_point_curve(
         kind: SurfacingCurveKind::EditPointCurve,
         curve,
     };
-    finalize_with_curve_recipe(doc, KIND_EDIT_POINT_CURVE, None, op, refs, recipe)
+    finalize_with_curve_recipe(doc, KIND_EDIT_POINT_CURVE, op, refs, recipe)
 }
 
 fn build_edit_point_nurbs(
@@ -220,15 +220,13 @@ fn build_snapped_ep(
         .map_err(|e| wire_err(KIND_EDIT_POINT_CURVE, e))
 }
 
+/// The recipe keeps the points; the curve of an edit-point feature does not have them.
 fn pack_snapped_recipe(
     meta: CurveSnapRecipeMeta,
     start: Option<ResolvedCurveSnap>,
     end: Option<ResolvedCurveSnap>,
 ) -> (SurfacingInputRefs, Option<CurveEditRecipe>) {
     let (refs, start_snap, end_snap) = collect_snap_refs_and_recipes(start, end);
-    if start_snap.is_none() && end_snap.is_none() {
-        return (refs, None);
-    }
     (refs, Some(meta.into_snapped_recipe(start_snap, end_snap)))
 }
 
@@ -268,7 +266,7 @@ pub(crate) fn wire_add_blend_curve(
     let op = build_blend_curve_op(&a.curve, &b.curve, &opts)?;
     let refs = curve_pair_refs(a.geom_ref, b.geom_ref);
     let recipe = Some(CurveEditRecipe::Blend { options: opts });
-    finalize_with_curve_recipe(doc, KIND_BLEND_CURVE, None, op, refs, recipe)
+    finalize_with_curve_recipe(doc, KIND_BLEND_CURVE, op, refs, recipe)
 }
 
 fn build_blend_curve_op(

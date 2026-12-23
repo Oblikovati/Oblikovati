@@ -40,24 +40,6 @@ impl PlacedSketch {
     }
 }
 impl DocumentSketches {
-    /// Apply supplied aspects without losing existing ones; example: `sketches.patch_frame_edit(id, patch)?`.
-    pub fn patch_frame_edit(
-        &mut self,
-        id: DocumentSketchId,
-        patch: SketchFrameEditDefinition,
-    ) -> Result<(), SketchError> {
-        patch.validate()?;
-        let previous = self.get(id)?.frame_edit();
-        let edit = SketchFrameEditDefinition {
-            origin: patch
-                .origin
-                .or_else(|| previous.and_then(|value| value.origin.clone())),
-            alignment: patch
-                .alignment
-                .or_else(|| previous.and_then(|value| value.alignment)),
-        };
-        self.set_frame_edit(id, Some(edit))
-    }
     /// Replace the authored edit after validation; example: `sketches.set_frame_edit(id, Some(edit))?`.
     pub fn set_frame_edit(
         &mut self,

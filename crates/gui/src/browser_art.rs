@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::icons::{IconGlyph, IconSize};
 use imgui::{StyleColor, TextureId, Ui};
-
-#[path = "browser_repair.rs"]
-pub(crate) mod browser_repair;
 
 pub(crate) fn tree_label_anchor(ui: &Ui) -> [f32; 2] {
     let [left, top] = ui.item_rect_min();
@@ -35,7 +33,7 @@ pub(super) fn rollback_marker(ui: &Ui, text: &str) {
         x += 7.;
     }
     ui.dummy([0., 4.]);
-    ui.text(text);
+    ui.plain_text(text);
 }
 
 pub(crate) fn strike_feature_name(ui: &Ui, name: &str, start: f32) {
@@ -101,11 +99,11 @@ pub(crate) fn feature_glyph(kind: &str) -> Option<IconGlyph> {
 }
 
 pub(crate) const ORIGIN_ROWS: [&str; 7] = [
-    oblikovati_model::origin_visibility::OriginItem::ALL[0].label(),
-    oblikovati_model::origin_visibility::OriginItem::ALL[1].label(),
-    oblikovati_model::origin_visibility::OriginItem::ALL[2].label(),
-    oblikovati_model::origin_visibility::OriginItem::ALL[3].label(),
-    oblikovati_model::origin_visibility::OriginItem::ALL[4].label(),
-    oblikovati_model::origin_visibility::OriginItem::ALL[5].label(),
-    oblikovati_model::origin_visibility::OriginItem::ALL[6].label(),
+    oblikovati_command_core::OriginItem::ALL[0].label(),
+    oblikovati_command_core::OriginItem::ALL[1].label(),
+    oblikovati_command_core::OriginItem::ALL[2].label(),
+    oblikovati_command_core::OriginItem::ALL[3].label(),
+    oblikovati_command_core::OriginItem::ALL[4].label(),
+    oblikovati_command_core::OriginItem::ALL[5].label(),
+    oblikovati_command_core::OriginItem::ALL[6].label(),
 ];

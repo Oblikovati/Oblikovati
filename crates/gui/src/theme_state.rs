@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use oblikovati_model::theme::{ThemeLibrary, ThemePalette};
+use oblikovati_command_core::{ThemeLibrary, ThemePalette};
 
 /// An immutable application theme snapshot; the GUI never edits its own library.
 #[derive(Clone, Debug, PartialEq)]
@@ -11,7 +11,7 @@ pub struct GuiThemeState {
     deletion_available: bool,
     names: Vec<String>,
     palette: ThemePalette,
-    sketch_palette: oblikovati_viewport::ViewportSketchPalette,
+    sketch_palette: oblikovati_command_core::SketchOverlayPalette,
     revision: u64,
 }
 impl GuiThemeState {
@@ -29,9 +29,9 @@ impl GuiThemeState {
                 .map(|theme| theme.name().into())
                 .collect(),
             palette: library.active().palette().clone(),
-            sketch_palette: oblikovati_viewport::ViewportSketchPalette::from_theme(
-                library.active(),
-            ),
+            sketch_palette: oblikovati_command_core::SketchOverlayPalette::from_tokens(|token| {
+                library.active().color(token)
+            }),
             revision: library.revision(),
         }
     }
@@ -62,7 +62,7 @@ impl GuiThemeState {
         self.save_available
     }
     /// Read the same sketch palette used by native rendering; example: `viewport.set_sketch_palette(state.sketch_palette())?`.
-    pub fn sketch_palette(&self) -> &oblikovati_viewport::ViewportSketchPalette {
+    pub fn sketch_palette(&self) -> &oblikovati_command_core::SketchOverlayPalette {
         &self.sketch_palette
     }
     /// Read semantic colours without mutable ownership; example: `state.palette()[&TOKEN_CHROME_TEXT]`.
@@ -97,7 +97,9 @@ mod tests {
         assert_eq!(after.palette(), library.active().palette());
         assert_eq!(
             after.sketch_palette(),
-            &oblikovati_viewport::ViewportSketchPalette::from_theme(library.active())
+            &oblikovati_command_core::SketchOverlayPalette::from_tokens(|token| {
+                library.active().color(token)
+            })
         );
     }
 }

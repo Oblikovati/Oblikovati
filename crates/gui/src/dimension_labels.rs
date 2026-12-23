@@ -34,7 +34,8 @@ pub(crate) fn draw_dimension_labels(
     ui: &imgui::Ui,
     request: &GuiFrameRequest,
     positions: &[Option<LabelPosition>],
-) {
+) -> Vec<crate::GuiSketchMark> {
+    let mut marks = Vec::new();
     let _numeric = crate::ui_scale::numeric_font(ui);
     let scale = request.layout_scale();
     let point = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
@@ -83,13 +84,15 @@ pub(crate) fn draw_dimension_labels(
         }
         let top_left = std::array::from_fn(|axis| position.center[axis] - position.size[axis] / 2.);
         let lower = std::array::from_fn(|axis| top_left[axis] + position.size[axis] + 2.);
+        let bounds = [top_left[0] - 2., top_left[1] - 2., lower[0], lower[1]];
         crate::accessibility::record_widget(
             crate::GuiAccessibleRole::StaticText,
             &label.text,
-            [top_left[0] - 2., top_left[1] - 2., lower[0], lower[1]],
+            bounds,
             true,
             false,
         );
+        marks.extend(label.mark(bounds, scale));
         draw.add_rect(
             [top_left[0] - 2., top_left[1] - 2.],
             lower,
@@ -119,8 +122,18 @@ pub(crate) fn draw_dimension_labels(
             );
         }
     }
+    marks
 }
 impl GuiDimensionLabel {
+    /// Only a dimension of the open sketch can be selected.
+    fn mark(&self, bounds: [f32; 4], scale: [f32; 2]) -> Option<crate::GuiSketchMark> {
+        self.edit.as_ref().map(|edit| crate::GuiSketchMark {
+            sketch: edit.sketch,
+            constraint: edit.constraint,
+            bounds: crate::sketch::constraint_glyphs::framebuffer_bounds(bounds, scale),
+            dimension: true,
+        })
+    }
     fn caption(&self) -> std::borrow::Cow<'_, str> {
         match self.unit.as_deref() {
             Some("°") => format!("{}°", self.text).into(),
@@ -164,11 +177,17 @@ fn selected_color(ui: &imgui::Ui, request: &GuiFrameRequest) -> [f32; 4] {
 }
 fn leader_color(ui: &imgui::Ui, request: &GuiFrameRequest) -> [f32; 4] {
     let [r, g, b, _] = annotation_backdrop(ui, request, ui.io().display_size[1] * 0.5);
-    crate::theme::hex_rgb(if r.max(g).max(b) > 0.5 {
+    let gray = crate::theme::hex_rgb(if r.max(g).max(b) > 0.5 {
         0x636B7E
     } else {
         0x7C8496
-    })
+    });
+    // A named scheme can have a gray background, on which gray lines are not visible.
+    request
+        .commands
+        .color_scheme
+        .as_ref()
+        .map_or(gray, |scheme| scheme.contrasting_ink(gray))
 }
 fn label_color(ui: &imgui::Ui, request: &GuiFrameRequest, role: GuiDimensionLabelRole) -> [f32; 4] {
     let token = match role {

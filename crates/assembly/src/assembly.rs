@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::assembly_constraint::{
-    AssemblyConstraintRef, AssemblyConstraintTab, AssemblyConstraintUnit, AssemblyDriveSettings,
-    AssemblyRelationshipLimits, format_constraint_value,
+    AssemblyConstraintRef, AssemblyDriveSettings, AssemblyRelationshipLimits,
 };
 
 /// Supported assembly relationship kinds listed in the model browser.
@@ -31,40 +30,6 @@ pub enum AssemblyRelationshipKind {
 }
 
 impl AssemblyRelationshipKind {
-    /// Whether this relationship kind represents an Assembly Joint.
-    pub fn is_joint(self) -> bool {
-        matches!(
-            self,
-            Self::Rigid
-                | Self::Rotational
-                | Self::Slider
-                | Self::Cylindrical
-                | Self::Planar
-                | Self::Ball
-        )
-    }
-
-    /// Dialog tab and type index corresponding to this relationship kind.
-    pub fn dialog_tab_and_type(self) -> (AssemblyConstraintTab, u8) {
-        match self {
-            Self::Mate
-            | Self::Flush
-            | Self::Rigid
-            | Self::Rotational
-            | Self::Slider
-            | Self::Cylindrical
-            | Self::Planar
-            | Self::Ball => (AssemblyConstraintTab::Assembly, 0),
-            Self::Angle => (AssemblyConstraintTab::Assembly, 1),
-            Self::Tangent => (AssemblyConstraintTab::Assembly, 2),
-            Self::Insert => (AssemblyConstraintTab::Assembly, 3),
-            Self::Symmetry => (AssemblyConstraintTab::Assembly, 4),
-            Self::Rotation => (AssemblyConstraintTab::Motion, 0),
-            Self::RotationTranslation => (AssemblyConstraintTab::Motion, 1),
-            Self::Transitional => (AssemblyConstraintTab::Transitional, 0),
-        }
-    }
-
     /// Parses a stored or wire constraint type name (`"mate"`, `"angle"`, ...),
     /// case-insensitively. Unknown names fall back to `Flush`, the default kind,
     /// so one parser serves both the wire DTO and the legacy automation state.
@@ -105,46 +70,6 @@ impl AssemblyRelationshipKind {
             (Self::Tangent, "outside") => 1,
             (Self::Insert | Self::Mate, "aligned") => 1,
             _ => 0,
-        }
-    }
-
-    /// Primary parameter unit for this relationship kind.
-    pub fn unit(self) -> AssemblyConstraintUnit {
-        match self {
-            Self::Mate | Self::Flush | Self::Tangent | Self::Insert | Self::RotationTranslation => {
-                AssemblyConstraintUnit::Millimeters
-            }
-            Self::Angle => AssemblyConstraintUnit::Degrees,
-            Self::Rotation => AssemblyConstraintUnit::Unitless,
-            Self::Symmetry
-            | Self::Transitional
-            | Self::Rigid
-            | Self::Rotational
-            | Self::Slider
-            | Self::Cylindrical
-            | Self::Planar
-            | Self::Ball => AssemblyConstraintUnit::None,
-        }
-    }
-
-    /// Default name prefix when numbering newly created relationships.
-    pub fn name_prefix(self) -> &'static str {
-        match self {
-            Self::Mate => "Mate",
-            Self::Flush => "Flush",
-            Self::Angle => "Angle",
-            Self::Tangent => "Tangent",
-            Self::Insert => "Insert",
-            Self::Symmetry => "Symmetry",
-            Self::Rotation => "Rotation",
-            Self::RotationTranslation => "Rotation-Translation",
-            Self::Transitional => "Transitional",
-            Self::Rigid => "Rigid",
-            Self::Rotational => "Rotational",
-            Self::Slider => "Slider",
-            Self::Cylindrical => "Cylindrical",
-            Self::Planar => "Planar",
-            Self::Ball => "Ball",
         }
     }
 }
@@ -192,28 +117,6 @@ fn is_zero_u8(v: &u8) -> bool {
 
 fn is_zero_f64(v: &f64) -> bool {
     *v == 0.0
-}
-
-impl AssemblyRelationshipRecipe {
-    /// Browser display label including value or `+/-` limit marker when applicable.
-    /// Example: `recipe.browser_label()`.
-    pub fn browser_label(&self) -> String {
-        if self.kind.is_joint() {
-            return crate::assembly_joint::format_joint_browser_label(self);
-        }
-        if self.limits.any_enabled() {
-            return format!("{} (+/-)", self.name);
-        }
-        let unit = self.kind.unit();
-        if unit == AssemblyConstraintUnit::None {
-            return self.name.clone();
-        }
-        format!(
-            "{} ({})",
-            self.name,
-            format_constraint_value(self.offset, unit)
-        )
-    }
 }
 
 /// One Go-compatible occurrence recipe; example: `AssemblyOccurrenceRecipe::default()`.
@@ -315,15 +218,6 @@ impl AssemblyOccurrenceRecipe {
     }
 }
 
-/// Return each external component once, in placement order; example: `component_references(&occurrences)`.
-pub fn component_references(records: &[AssemblyOccurrenceRecipe]) -> Vec<&str> {
-    let mut seen = std::collections::BTreeSet::new();
-    records
-        .iter()
-        .filter_map(AssemblyOccurrenceRecipe::component_reference)
-        .filter(|name| seen.insert(*name))
-        .collect()
-}
 fn validate_cells(
     name: &str,
     field: &str,

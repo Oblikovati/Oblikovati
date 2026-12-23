@@ -408,7 +408,7 @@ fn seed_extruded_cylinder_part(host: &WorkspaceHost<'_, MemoryDocumentFiles>) {
     );
     let feat_bytes = serde_json::to_vec(&serde_json::json!({
         "kind": "extrude",
-        "args": { "sketch": sk, "distance": "20 mm" }
+        "args": { "sketchIndex": sk, "distance": "20 mm" }
     }))
     .unwrap();
     host.call(METHOD_FEATURES_ADD, &feat_bytes)

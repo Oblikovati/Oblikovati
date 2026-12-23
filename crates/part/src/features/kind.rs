@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The kinds of Part features and datums that have a vertical slice.
+use super::registry::{self, datum_kind_from_def, solid_kind_from_def, spec_for};
+use super::surfacing_slices;
+use crate::feature::part::PartFeatureDefinition;
+use serde::{Deserialize, Serialize};
+
+/// Exhaustive catalog of every user-facing Part feature and Datum constructor vertical slice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PartFeatureKind {
+    Extrude,
+    Revolve,
+    Sweep,
+    Loft,
+    Fillet,
+    Chamfer,
+    Draft,
+    Hole,
+    Shell,
+    ThickenOffset,
+    Combine,
+    Split,
+    DirectEdit,
+    DeleteFace,
+    ReplaceFace,
+    Sculpt,
+    MoveBody,
+    DeleteBody,
+    RectangularPattern,
+    CircularPattern,
+    Mirror,
+    WorkPlaneOffset,
+    WorkPlaneParallelThroughPoint,
+    WorkPlaneThroughThreePoints,
+    WorkPlaneLineThroughPoint,
+    WorkPlaneNormalToAxis,
+    WorkPlaneAtAngleAboutAxis,
+    WorkPlaneThroughTwoAxes,
+    WorkAxisLine,
+    WorkAxisThroughPoints,
+    WorkPointCoordinates,
+    WorkPointAtReference,
+    BoundaryPatch,
+    RuledSurface,
+    NetworkSurface,
+    FillSurface,
+    FitSurface,
+    BridgeSurface,
+    SurfaceOffset,
+    SurfaceFillet,
+    Trim,
+    Extend,
+    AlignSurface,
+    RebuildSurface,
+    FairSurface,
+    CvCurve,
+    EditPointCurve,
+    BlendCurve,
+    CvSculpt,
+    Deform,
+    FreeformBox,
+    FreeformPlane,
+    FreeformQuadBall,
+    ConvertToBaseFeature,
+    Mesh,
+    Stitch,
+    Coil,
+    Emboss,
+    Rib,
+    Unwrap,
+}
+
+impl PartFeatureKind {
+    /// Complete ordered catalog of all 60 Part feature, Datum, and Surfacing constructor variants.
+    pub const ALL: &'static [Self] = &[
+        Self::Extrude,
+        Self::Revolve,
+        Self::Sweep,
+        Self::Loft,
+        Self::Fillet,
+        Self::Chamfer,
+        Self::Draft,
+        Self::Hole,
+        Self::Shell,
+        Self::ThickenOffset,
+        Self::Combine,
+        Self::Split,
+        Self::DirectEdit,
+        Self::DeleteFace,
+        Self::ReplaceFace,
+        Self::Sculpt,
+        Self::MoveBody,
+        Self::DeleteBody,
+        Self::RectangularPattern,
+        Self::CircularPattern,
+        Self::Mirror,
+        Self::WorkPlaneOffset,
+        Self::WorkPlaneParallelThroughPoint,
+        Self::WorkPlaneThroughThreePoints,
+        Self::WorkPlaneLineThroughPoint,
+        Self::WorkPlaneNormalToAxis,
+        Self::WorkPlaneAtAngleAboutAxis,
+        Self::WorkPlaneThroughTwoAxes,
+        Self::WorkAxisLine,
+        Self::WorkAxisThroughPoints,
+        Self::WorkPointCoordinates,
+        Self::WorkPointAtReference,
+        Self::BoundaryPatch,
+        Self::RuledSurface,
+        Self::NetworkSurface,
+        Self::FillSurface,
+        Self::FitSurface,
+        Self::BridgeSurface,
+        Self::SurfaceOffset,
+        Self::SurfaceFillet,
+        Self::Trim,
+        Self::Extend,
+        Self::AlignSurface,
+        Self::RebuildSurface,
+        Self::FairSurface,
+        Self::CvCurve,
+        Self::EditPointCurve,
+        Self::BlendCurve,
+        Self::CvSculpt,
+        Self::Deform,
+        Self::FreeformBox,
+        Self::FreeformPlane,
+        Self::FreeformQuadBall,
+        Self::ConvertToBaseFeature,
+        Self::Mesh,
+        Self::Stitch,
+        Self::Coil,
+        Self::Emboss,
+        Self::Rib,
+        Self::Unwrap,
+    ];
+
+    /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
+    pub const fn command_id(self) -> &'static str {
+        spec_for(self).meta.command_id
+    }
+
+    /// Resolve the canonical display label (e.g. `"Extrude"`, `"Loft"`).
+    pub const fn label(self) -> &'static str {
+        spec_for(self).meta.label
+    }
+
+    /// Resolve the primary Command Bar alias (e.g. `"E"`, `"R"`, `"SW"`, `"LOFT"`).
+    pub const fn alias(self) -> &'static str {
+        spec_for(self).meta.alias
+    }
+
+    /// Resolve the canonical `features.add` / `features.list` wire kind string.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartFeatureKind;
+    /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
+    /// ```
+    pub const fn wire_kind(self) -> &'static str {
+        registry::wire_kind_for(self)
+    }
+
+    /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartFeatureKind;
+    /// assert!(PartFeatureKind::WorkPlaneOffset.is_datum());
+    /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
+    /// ```
+    pub const fn is_datum(self) -> bool {
+        matches!(
+            self,
+            Self::DeleteBody
+                | Self::WorkPlaneOffset
+                | Self::WorkPlaneParallelThroughPoint
+                | Self::WorkPlaneThroughThreePoints
+                | Self::WorkPlaneLineThroughPoint
+                | Self::WorkPlaneNormalToAxis
+                | Self::WorkPlaneAtAngleAboutAxis
+                | Self::WorkPlaneThroughTwoAxes
+                | Self::WorkAxisLine
+                | Self::WorkAxisThroughPoints
+                | Self::WorkPointCoordinates
+                | Self::WorkPointAtReference
+        )
+    }
+
+    /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{PartFeatureDefinition, PartFeatureKind};
+    /// fn classify(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+    ///     PartFeatureKind::from_definition(def)
+    /// }
+    /// ```
+    pub fn from_definition(def: &PartFeatureDefinition) -> Option<Self> {
+        solid_kind_from_def(def)
+            .or_else(|| datum_kind_from_def(def))
+            .or_else(|| surfacing_slices::surfacing_kind_from_def(def))
+    }
+}

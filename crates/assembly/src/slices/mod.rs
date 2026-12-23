@@ -13,6 +13,7 @@ mod wire_patterns;
 mod wire_relations;
 mod wire_relations_extra;
 mod wire_relations_health;
+pub(crate) mod wire_reps;
 
 pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 
@@ -46,7 +47,6 @@ use tool::AssemblyInteractiveTool;
 pub enum AssemblyCommandKind {
     Place,
     PlaceByDefinition,
-    CreateSketch,
     LoadFull,
     Suppress,
     Remove,
@@ -60,7 +60,6 @@ impl AssemblyCommandKind {
     pub const ALL: &'static [Self] = &[
         Self::Place,
         Self::PlaceByDefinition,
-        Self::CreateSketch,
         Self::LoadFull,
         Self::Suppress,
         Self::Remove,
@@ -298,7 +297,6 @@ const fn spec_for(kind: AssemblyCommandKind) -> &'static AssemblySliceSpec {
     match kind {
         AssemblyCommandKind::Place => &PLACE_SPEC,
         AssemblyCommandKind::PlaceByDefinition => &PLACE_BY_DEF_SPEC,
-        AssemblyCommandKind::CreateSketch => &CREATE_SKETCH_SPEC,
         AssemblyCommandKind::LoadFull => &LOAD_FULL_SPEC,
         AssemblyCommandKind::Suppress => &SUPPRESS_SPEC,
         AssemblyCommandKind::Remove => &REMOVE_SPEC,
@@ -408,30 +406,6 @@ const PLACE_BY_DEF_SPEC: AssemblySliceSpec = AssemblySliceSpec {
         ],
     },
     sections: PLACE_BY_DEF_SECTIONS,
-    primary_quantity_id: None,
-};
-
-const CREATE_SKETCH_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.CreateSketch",
-        label: "Start Assembly Sketch",
-        tab: "Assemble",
-        category: "Sketch",
-        alias: "ASK",
-        primary_word: "ASMSKETCH",
-        aliases: &["CREATESKETCH"],
-        syntax: "ASMSKETCH <plane>",
-        prompt: "Select assembly work plane or planar face",
-        options: &["XY", "XZ", "YZ", "DONE"],
-        default_chord: None,
-        button_style: LARGE_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_OCCURRENCES,
-            "Inspect assembly context",
-        )],
-    },
-    sections: OCC_SECTIONS,
     primary_quantity_id: None,
 };
 

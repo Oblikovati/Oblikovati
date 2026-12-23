@@ -40,7 +40,7 @@ pub(crate) fn wire_add_surface_fillet(
     let op = SurfacingOperation::SurfaceFillet {
         spec: Box::new(spec),
     };
-    finalize_with_refs(doc, KIND_SURFACE_FILLET, None, op, refs)
+    finalize_with_refs(doc, KIND_SURFACE_FILLET, op, refs)
 }
 
 fn resolve_set_surface(

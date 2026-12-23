@@ -19,6 +19,13 @@ use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
 /// Offset the certified outer boundary and author a polyline witness for each result wire.
 /// Example: `offset_sketch_profile(snapshot, id, policy, 0, 0.1, 8)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn offset_sketch_profile<S: crate::eval_source::PartEvalSource + ?Sized>(
     snapshot: &S,
     sketch: DocumentSketchId,

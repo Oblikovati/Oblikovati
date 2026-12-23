@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assign an existing physical material from the quick access toolbar.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiPartAssetKind, GuiShellAction};
 use imgui::Ui;
 
@@ -33,17 +34,17 @@ fn choices(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) 
         let selected = browser.part_material.as_deref() == Some(material.id.as_str());
         let _id = ui.push_id(&material.id);
         if ui
-            .menu_item_config(&material.name)
+            .menu_row_config(&material.name)
             .selected(selected)
             .build()
             && !selected
+            && let Some(document) = state.document
         {
-            crate::ribbon_part_assets::queue_asset(
-                state,
-                GuiPartAssetKind::Material,
-                &material.id,
-                actions,
-            );
+            actions.push(GuiShellAction::AssignPartAsset {
+                document,
+                kind: GuiPartAssetKind::Material,
+                id: material.id.clone(),
+            });
         }
     }
 }

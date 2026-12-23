@@ -2,9 +2,9 @@
 //! The customizable command row: which commands each document kind shows, and where the row sits.
 mod clear_appearance;
 mod materials;
-mod return_button;
 mod standard_buttons;
 mod standard_commands;
+use crate::accessible_controls::AccessibleControls;
 use standard_commands::{STANDARD, StandardCommand};
 #[path = "plane_selection.rs"]
 pub(crate) mod plane_selection;
@@ -13,6 +13,9 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, Ui};
 use oblikovati_api::types::DocumentType;
 use std::collections::BTreeMap;
+#[cfg(test)]
+#[path = "quick_access_coverage_tests.rs"]
+mod quick_access_coverage_tests;
 mod settings_export;
 
 const CUSTOMIZE_MENU: &str = "##quick-access-customize";
@@ -164,10 +167,11 @@ impl QuickAccessToolbar {
             Some(StandardCommand::Update) => GuiShellAction::UpdatePart,
             Some(StandardCommand::IProperties) => GuiShellAction::OpenIProperties,
             Some(StandardCommand::Return) => {
-                let Some(action) = return_button::primary_action(state) else {
+                if state.authoring == crate::GuiAuthoringContext::Sketch {
+                    GuiShellAction::FinishSketch
+                } else {
                     return;
-                };
-                action
+                }
             }
             Some(StandardCommand::ClearAppearance) => {
                 let Some(action) = clear_appearance::action(state) else {
@@ -175,9 +179,7 @@ impl QuickAccessToolbar {
                 };
                 action
             }
-            Some(StandardCommand::Measure) => {
-                GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure)
-            }
+            Some(StandardCommand::Measure) => GuiShellAction::Command("Inspect.Measure"),
             Some(StandardCommand::Select)
                 if GuiShellAction::SetSelectionMode(crate::GuiSelectionMode::All)
                     .enabled(state) =>
@@ -234,8 +236,8 @@ impl QuickAccessToolbar {
             })
             .nth(index);
         let action = match label {
-            Some(crate::move_body_ribbon::LABEL) => GuiShellAction::OpenMoveBody,
-            Some(crate::shell_ribbon::LABEL) => GuiShellAction::OpenShellFeature,
+            Some("Move Bodies") => GuiShellAction::OpenMoveBody,
+            Some("Shell") => GuiShellAction::OpenShellFeature,
             _ => return,
         };
         if action.dispatchable(state) {
@@ -259,11 +261,11 @@ impl QuickAccessToolbar {
         let Some(_menu) = ui.begin_popup(UNDO_HISTORY) else {
             return;
         };
-        if ui.menu_item("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
+        if ui.menu_row("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
             actions.push(GuiShellAction::OpenHistoryBrowser);
         }
         for label in state.undo_labels.iter().rev() {
-            ui.text(label);
+            ui.plain_text(label);
         }
         // The last row's descenders must fit inside the popup clip (#4068).
         ui.dummy([0., 2.]);
@@ -287,7 +289,7 @@ impl QuickAccessToolbar {
                 actions.push(action);
             }
             drop(disabled);
-        } else if label == crate::shell_ribbon::LABEL {
+        } else if label == "Shell" {
             let action = GuiShellAction::OpenShellFeature;
             let _disabled = ui.begin_disabled(!action.dispatchable(state));
             if icons.compact_button(ui, label, crate::icons::IconGlyph::Shell) {
@@ -296,13 +298,7 @@ impl QuickAccessToolbar {
         } else if label == EXTRUDE {
             let _disabled = ui.begin_disabled(!extrude_can_start(state));
             if icons.compact_button(ui, label, crate::icons::IconGlyph::Extrude) {
-                match crate::extrude_dialog::start_action(state) {
-                    GuiShellAction::ChooseSketchPlaneForExtrude => {
-                        self.requests.choose_plane_for_extrude = true
-                    }
-                    GuiShellAction::OpenExtrude => self.requests.open_extrude = true,
-                    _ => unreachable!(),
-                }
+                self.requests.open_extrude = true;
             }
         } else {
             muted_button(ui, label);
@@ -323,10 +319,10 @@ impl QuickAccessToolbar {
         let Some(label) = self.shortcut_under_menu.clone() else {
             return;
         };
-        if ui.menu_item("Remove from Quick Access Toolbar") {
+        if ui.menu_row("Remove from Quick Access Toolbar") {
             self.selection(state).remove_command(&label);
         }
-        if ui.menu_item("Add Separator") {
+        if ui.menu_row("Add Separator") {
             add_separator_after(self.selection(state), &label);
         }
         // Leave room for the last menu row's descenders.
@@ -342,7 +338,7 @@ impl QuickAccessToolbar {
         for command in STANDARD {
             let shown = self.selection(state).shows(command);
             if ui
-                .menu_item_config(command.label())
+                .menu_row_config(command.label())
                 .selected(shown)
                 .enabled(command.implemented())
                 .build()
@@ -361,7 +357,7 @@ impl QuickAccessToolbar {
         } else {
             "Show Below the Ribbon"
         };
-        if ui.menu_item(placement) {
+        if ui.menu_row(placement) {
             self.below_ribbon = !self.below_ribbon;
         }
     }
@@ -405,7 +401,7 @@ impl QuickAccessToolbar {
     ) {
         let present = self.has_ribbon_command(state, label);
         if ui
-            .menu_item_config("Add to Quick Access Toolbar")
+            .menu_row_config("Add to Quick Access Toolbar")
             .enabled(supported && !present)
             .build()
         {

@@ -15,7 +15,7 @@ use oblikovati_api::wire::{METHOD_BREP_CREATE_PRIMITIVE, METHOD_FEATURES_ADD};
 use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
 
-fn part_with(primitive: &Value) -> EvaluatedPart {
+fn part_with(primitive: &Value) -> (PartDocument, EvaluatedPart) {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Pick");
     let mut eval = PartEvaluationService::new();
     let mut call = |method, request: Value| -> Value {
@@ -26,10 +26,11 @@ fn part_with(primitive: &Value) -> EvaluatedPart {
     let handle = call(METHOD_BREP_CREATE_PRIMITIVE, primitive.clone())["handle"].clone();
     let args = json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": handle}});
     call(METHOD_FEATURES_ADD, args);
-    eval.evaluate(&mut doc).unwrap()
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    (doc, evaluated)
 }
 
-fn block() -> EvaluatedPart {
+fn block() -> (PartDocument, EvaluatedPart) {
     part_with(&json!({"kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]}))
 }
 
@@ -38,9 +39,12 @@ const fn span(enter: f64, leave: f64, capped: bool) -> VisibleSpan {
 }
 
 /// Look down on the point (0.5, 1.5) from z = 10.
-fn look_down(part: &EvaluatedPart, spans: &[VisibleSpan]) -> Option<SurfacePick> {
+fn look_down(
+    (doc, part): &(PartDocument, EvaluatedPart),
+    spans: &[VisibleSpan],
+) -> Option<SurfacePick> {
     let line = [[0.5, 1.5, 10.0], [0.0, 0.0, -1.0]];
-    part.nearest_pick(line, spans).unwrap()
+    part.nearest_pick(doc, line, spans).unwrap()
 }
 
 fn close(a: [f64; 3], b: [f64; 3]) -> bool {
@@ -56,10 +60,10 @@ fn nearest_face_gives_its_point_outward_normal_and_keys() {
     let miss = [[5.0, 5.0, 10.0], [0.0, 0.0, -1.0]];
     let all = [span(0.0, f64::INFINITY, false)];
     let line = [[0.5, 1.5, 10.0], [0.0, 0.0, -1.0]];
-    let event = part.pick_surface(line, &all).unwrap().unwrap();
+    let event = part.1.pick_surface(&part.0, line, &all).unwrap().unwrap();
     assert!(!event.body_key.is_empty() && !event.face_key.is_empty());
     assert_ne!(event.body_key, event.face_key);
-    assert!(part.pick_surface(miss, &all).unwrap().is_none());
+    assert!(part.1.pick_surface(&part.0, miss, &all).unwrap().is_none());
 }
 
 #[test]
@@ -80,7 +84,7 @@ fn clipped_view_picks_the_inner_side_and_a_cap_hides_it() {
 
 #[test]
 fn cylinder_uv_is_the_native_angle_and_height() {
-    let part = block();
+    let (_, part) = block();
     let shape = BRepPrimAPIMakeCylinder::with_axes(Axis2::default(), 1.0, 4.0)
         .solid()
         .unwrap();

@@ -58,22 +58,6 @@ fn default_stretch_percent() -> f64 {
     100.0
 }
 
-impl SketchGeometryTextLayout {
-    /// Construct a default Geometry Text layout attached to `path`.
-    pub fn for_path(path: SketchEntityId) -> Self {
-        Self {
-            path,
-            direction: GeometryTextDirection::Forward,
-            position: GeometryTextPosition::First,
-            fit_to_path: false,
-            offset_cm: 0.0,
-            stretch_percent: 100.0,
-            start_angle_rad: 0.0,
-            character_runs: Vec::new(),
-        }
-    }
-}
-
 /// Validate that a Geometry Text layout references an existing line or arc and finite metrics.
 pub(super) fn validate_geometry_text_layout(
     sketch: &Sketch2D,

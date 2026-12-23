@@ -47,14 +47,6 @@ impl AsyncProducerDigest {
         !matches!(self.state, ProducerDigestState::Idle)
     }
 
-    pub(crate) fn is_ready(&self) -> bool {
-        matches!(self.state, ProducerDigestState::Ready(_))
-    }
-
-    pub(crate) fn is_pending(&self) -> bool {
-        matches!(self.state, ProducerDigestState::Pending { .. })
-    }
-
     /// Advance a running background digest job without blocking; returns true on completion.
     pub(crate) fn poll(&mut self) -> bool {
         let ProducerDigestState::Pending { receiver } = &self.state else {
@@ -75,8 +67,8 @@ impl AsyncProducerDigest {
         }
     }
 
-    /// Start hashing on a background worker once and invoke `wake` when the digest finishes.
-    pub(crate) fn start(&mut self, wake: impl FnOnce() + Send + 'static) {
+    /// Start hashing on a background worker once.
+    pub(crate) fn start(&mut self) {
         let _ = self.poll();
         if !matches!(self.state, ProducerDigestState::Idle) {
             return;
@@ -94,7 +86,6 @@ impl AsyncProducerDigest {
             .spawn(move || {
                 let result = job();
                 let _ = sender.send(result);
-                wake();
             }) {
             Ok(_) => self.state = ProducerDigestState::Pending { receiver },
             Err(error) => {

@@ -138,56 +138,6 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         borrowed.try_map_bodies(|_, body| Ok::<_, String>(body.clone()))
     }
 }
-impl<Body, Failure> PartReplayCheckpoints<Body, Failure> {
-    /// Restore captured bodies across all boundaries as one fallible operation.
-    /// Example: `captured.try_map_owned_bodies(|feature, body| restore(feature, body))?`.
-    pub fn try_map_owned_bodies<Mapped, E>(
-        self,
-        mut restore: impl FnMut(crate::feature::FeatureId, Body) -> Result<Mapped, E>,
-    ) -> Result<PartReplayCheckpoints<Mapped, Failure>, E> {
-        let states = self
-            .states
-            .into_iter()
-            .map(|state| {
-                Arc::into_inner(state)
-                    .expect("captured checkpoint state must be uniquely owned")
-                    .try_map_owned_bodies(&mut restore)
-                    .map(Arc::new)
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(PartReplayCheckpoints { states })
-    }
-}
-impl<B: crate::history::PreparedPublication, F> crate::history::PreparedPublication
-    for PartReplayCheckpoints<B, F>
-{
-    type Output = PartReplayCheckpoints<B::Output, F>;
-    fn validate(&self, edit: &dyn oblikovati_foundation::SealedCandidate) -> Result<(), String> {
-        for state in &self.states {
-            for body in state.bodies.values() {
-                body.validate(edit)?;
-            }
-        }
-        Ok(())
-    }
-    fn validate_target(&self, source: &crate::history::EvaluationScope) -> Result<(), String> {
-        for state in &self.states {
-            for body in state.bodies.values() {
-                body.validate_target(source)?;
-            }
-        }
-        Ok(())
-    }
-    fn install(self, token: &crate::history::PublicationToken) -> Self::Output {
-        let mapped = self
-            .try_map_owned_bodies(|_, body| Ok::<_, std::convert::Infallible>(body.install(token)));
-        match mapped {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-}
-
 impl DocumentSnapshot {
     /// Evaluate once and retain each ordered prefix; example: `snapshot.evaluate_part_with_checkpoints(&mut backend)?`.
     /// Native bodies must clone as immutable handles, and the caller owns generation and policy checks.

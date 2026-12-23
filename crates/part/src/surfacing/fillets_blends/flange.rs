@@ -11,7 +11,8 @@ use super::super::{
     },
 };
 use super::edge_eval::{
-    SurfaceEdgeSide, clamped_bezier_knots, eval_edge_frame, extract_edge_curve_primary,
+    EdgePointFrame, SurfaceEdgeSide, clamped_bezier_knots, eval_edge_frame,
+    extract_edge_curve_primary,
 };
 use crate::vec3;
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,8 @@ pub enum FlangeDirection {
     PullDirection([f64; 3]),
     /// Local unit normal of the base surface along the boundary edge.
     SurfaceNormal,
+    /// Continuation of the base surface across the boundary edge.
+    SurfaceTangent,
 }
 
 /// Specification for an automotive flange along a surface boundary edge.
@@ -139,7 +142,7 @@ pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
     let mut sections: Vec<Vec<[f64; 3]>> = Vec::with_capacity(nu);
     for &u in &greville_u {
         let frame = eval_edge_frame(&spec.base_surface, spec.edge, u)?;
-        let pull = resolve_pull_vector(spec, frame.normal)?;
+        let pull = resolve_pull_vector(spec, &frame)?;
         let tilt = resolve_tilt_vector(pull, frame.outward_tangent, frame.edge_tangent)?;
         let ruling = vec3::normalize(
             vec3::add(vec3::scale(pull, cos_t), vec3::scale(tilt, sin_t)),
@@ -205,7 +208,7 @@ pub fn verify_flange_metrics(
         let s = (i as f64) / (n as f64);
         let u = u0 + (u1 - u0) * s;
         let frame = eval_edge_frame(&spec.base_surface, spec.edge, s)?;
-        let pull = resolve_pull_vector(spec, frame.normal)?;
+        let pull = resolve_pull_vector(spec, &frame)?;
 
         let p0 = flange.eval(u, v0);
         let p1 = flange.eval(u, v1);
@@ -286,10 +289,11 @@ pub fn build_tube_flange(spec: &TubeFlangeSpec) -> Result<NurbsSurfacePatch, Str
     skin_surface(&sections).map_err(|e| e.to_string())
 }
 
-fn resolve_pull_vector(spec: &FlangeSpec, surface_normal: [f64; 3]) -> Result<[f64; 3], String> {
+fn resolve_pull_vector(spec: &FlangeSpec, frame: &EdgePointFrame) -> Result<[f64; 3], String> {
     let raw = match spec.direction {
         FlangeDirection::PullDirection(v) => v,
-        FlangeDirection::SurfaceNormal => surface_normal,
+        FlangeDirection::SurfaceNormal => frame.normal,
+        FlangeDirection::SurfaceTangent => frame.outward_tangent,
     };
     let unit = vec3::normalize(raw, GEOM_EPS)
         .ok_or_else(|| "flange pull/normal direction must be non-zero".to_string())?;

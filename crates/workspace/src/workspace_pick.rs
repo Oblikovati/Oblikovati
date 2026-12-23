@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pick the visible surface point of the active Part under a view line.
+//! Pick what the active Part shows under a view line.
 
-use crate::{DocumentFiles, Workspace, WorkspaceError};
+use crate::{DocumentFiles, Workspace, WorkspaceError, workspace_component_pick::ViewSight};
 use oblikovati_api::wire::ViewportPickedEvent;
+use oblikovati_command_core::SelectorKind;
+use oblikovati_foundation::DocumentId;
+use oblikovati_part::{EvaluatedPart, PartDocument};
+use std::sync::Arc;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Return the nearest exact surface point on `line` (point, direction) as a pick event without
@@ -21,14 +25,111 @@ impl<F: DocumentFiles> Workspace<F> {
         line: [[f64; 3]; 2],
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.pick_surface(part, line, spans)?)
+    }
+
+    /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
+    /// panel selector takes. An Assembly gives `occurrence/<number>` for a component, with
+    /// `/face:<key>` or `/edge:<key>` after it for the geometry of its part. `aperture` is the pick radius at the start of `line` and its growth
+    /// per centimeter; `line` and `spans` are as in [`Self::pick_active_surface`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.pick_active_item(SelectorKind::Face, line, &[], [0.1, 0.0]).is_err());
+    /// ```
+    pub fn pick_active_item(
+        &mut self,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<String>, WorkspaceError> {
+        if self.active_assembly().is_some() {
+            let spans = spans.to_vec();
+            return self.pick_component_item(
+                kind,
+                &ViewSight {
+                    line,
+                    spans,
+                    aperture,
+                },
+            );
+        }
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
+    }
+
+    /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the
+    /// click found it. The items are as in [`EvaluatedPart::pick_spatial_item`], and the other
+    /// arguments are as in [`Self::pick_active_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// let picked = ws.pick_spatial_item(SelectorKind::Vertex, line, &[], [0.1, 0.0]);
+    /// assert!(picked.is_err(), "no part is open");
+    /// ```
+    pub fn pick_spatial_item(
+        &mut self,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<(String, [f64; 3])>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.pick_spatial_item(part, kind, line, spans, aperture)?)
+    }
+
+    /// Change a Model Browser row of the active Part into the item that a selector of `kind`
+    /// takes. The rows are as in [`EvaluatedPart::row_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.row_item(SelectorKind::Axis, "origin/axis/x").is_err(), "no part is open");
+    /// ```
+    pub fn row_item(&mut self, kind: SelectorKind, row: &str) -> Result<String, WorkspaceError> {
+        if self.active_assembly().is_some() {
+            return self.component_row_item(kind, row);
+        }
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.row_item(part, kind, row)?)
+    }
+
+    pub(crate) fn part_with_result(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<(Arc<EvaluatedPart>, &PartDocument), WorkspaceError> {
+        let evaluated = self.evaluate_part(id)?;
+        let part = self.document(id).and_then(|doc| doc.as_part());
+        let part = part.ok_or_else(|| {
+            WorkspaceError::Invalid(format!("pick in document {id:?}: expected an open Part"))
+        })?;
+        Ok((evaluated, part.document()))
+    }
+
+    pub(crate) fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
         let document = self.active_document();
         let part = document.filter(|doc| doc.as_part().is_some());
-        let id = part.map(|doc| doc.id()).ok_or_else(|| {
+        part.map(|doc| doc.id()).ok_or_else(|| {
             let kind = document.map(|doc| doc.kind());
             WorkspaceError::Invalid(format!(
                 "surface pick in active document {kind:?}: expected a Part"
             ))
-        })?;
-        Ok(self.evaluate_part(id)?.pick_surface(line, spans)?)
+        })
     }
 }

@@ -208,52 +208,6 @@ pub fn sync_runs_with_text(
     out
 }
 
-/// Toggle bold, italic, or underline across a character index range `[start_char, end_char)`.
-pub fn apply_style_to_char_range(
-    text: &str,
-    runs: &[DrawingTextStyleRun],
-    start_char: usize,
-    end_char: usize,
-    toggle_bold: bool,
-    toggle_italic: bool,
-    toggle_underline: bool,
-) -> Vec<DrawingTextStyleRun> {
-    let synced = sync_runs_with_text(runs, text);
-    let mut chars: Vec<(char, bool, bool, bool)> = synced
-        .iter()
-        .flat_map(|r| {
-            r.text
-                .chars()
-                .map(move |c| (c, r.bold, r.italic, r.underline))
-        })
-        .collect();
-    let total = chars.len();
-    let lo = start_char.min(end_char).min(total);
-    let hi = start_char.max(end_char).min(total);
-    if lo == hi {
-        return synced;
-    }
-    let set_bold = toggle_bold && !chars[lo..hi].iter().all(|c| c.1);
-    let set_italic = toggle_italic && !chars[lo..hi].iter().all(|c| c.2);
-    let set_underline = toggle_underline && !chars[lo..hi].iter().all(|c| c.3);
-    for item in &mut chars[lo..hi] {
-        if toggle_bold {
-            item.1 = set_bold;
-        }
-        if toggle_italic {
-            item.2 = set_italic;
-        }
-        if toggle_underline {
-            item.3 = set_underline;
-        }
-    }
-    let mut out = Vec::new();
-    for (ch, b, i, u) in chars {
-        push_styled_char(&mut out, ch, b, i, u);
-    }
-    out
-}
-
 fn push_styled_char(
     out: &mut Vec<DrawingTextStyleRun>,
     ch: char,

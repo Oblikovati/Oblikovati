@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Shell` (alias `"SH"`).
 
+mod panel;
+mod wire_add;
+use crate::features::panel_values::{choice_value, face_values, length_value};
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -12,11 +17,9 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
-        wire_helpers::{
-            first_scalar_f64, json_length_cm, json_name, resolve_body_and_face, scalar, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
 };
 use oblikovati_api::{
@@ -26,10 +29,10 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-use serde_json::Value;
+pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Shell feature"),
@@ -91,36 +94,23 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, face) = resolve_body_and_face(doc, eval, v)?;
-    let thickness = json_length_cm(doc, v, "thickness", 0.2)?;
-    let def = PartFeatureDefinition::shell_open_faces(body, vec![face], thickness)?;
-    Ok((json_name(v, "Shell"), def))
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Shell(d) = def else {
         return InitialPanelValues::new();
     };
-    let thickness = d.resolved_thickness(params).unwrap_or(0.2);
-    let dir = match d.recipe().direction {
+    let r = d.recipe();
+    let direction = match r.direction {
         ShellDirection::Inside => "Inside",
         ShellDirection::Outside => "Outside",
         ShellDirection::Both => "Both",
     };
-    let faces = (0..d.openings().len().max(1))
-        .map(|i| format!("face:{i}"))
-        .collect();
     panel_map([
-        ("remove_faces", sel_val(faces)),
-        ("thickness", expr_val(thickness, "cm")),
-        ("direction", PanelValue::Choice(dir.into())),
+        ("remove_faces", face_values(&r.openings)),
+        ("thickness", length_value(&r.thickness, doc)),
+        ("direction", choice_value(direction)),
     ])
 }
 

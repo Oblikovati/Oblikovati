@@ -2,6 +2,9 @@
 //! Single authoritative checkpointed `PartEvaluationService` backed by the concrete
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
+pub(crate) mod body_wire;
+mod datum_pick;
+mod datum_shapes;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
@@ -9,7 +12,16 @@ mod export;
 #[cfg(test)]
 mod export_tests;
 mod face_wire;
+mod item_outline;
+mod item_pick;
+mod item_plane;
 mod mass;
+mod overlap;
+#[cfg(test)]
+mod overlap_tests;
+mod row_item;
+mod sketch_overlay;
+mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
@@ -19,17 +31,21 @@ pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedF
 pub(crate) use face_wire::to_wire_edge_geometry;
 
 use crate::{
-    document::PartDocument,
+    document::{DerivedSources, PartDocument},
     eval_source::{PartEvalSnapshot, SketchSolveLimits},
     feature::part::PartReplayCheckpoints,
     kernel::{
         EvaluationFailure, NamedSolid, PartKernelEvaluator, PrismResolution, PrismResolutionPolicy,
     },
 };
+use oblikovati_api::wire::{FacetSetResult, StrokeSetResult};
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 /// Single authoritative Part evaluation service owning per-feature checkpoints and replay counts.
@@ -39,10 +55,13 @@ pub struct PartEvaluationService {
     scope_epoch: u64,
     document_guid: Option<DocumentGuid>,
     checkpoints: Option<PartReplayCheckpoints<NamedSolid, EvaluationFailure>>,
-    published_generation: Option<u64>,
+    published_revision: Option<Arc<()>>,
+    published_sources: Option<Arc<DerivedSources>>,
     published_result: Option<EvaluatedPart>,
     total_feature_evaluations: u64,
     transient_brep: crate::kernel::TransientBrepRegistry,
+    facet_cache: BTreeMap<(usize, u64), FacetSetResult>,
+    stroke_cache: BTreeMap<(usize, u64), StrokeSetResult>,
 }
 
 pub(crate) fn default_part_policy() -> PrismResolutionPolicy {
@@ -82,10 +101,13 @@ impl PartEvaluationService {
             scope_epoch: 1,
             document_guid: None,
             checkpoints: None,
-            published_generation: None,
+            published_revision: None,
+            published_sources: None,
             published_result: None,
             total_feature_evaluations: 0,
             transient_brep: crate::kernel::TransientBrepRegistry::new(),
+            facet_cache: BTreeMap::new(),
+            stroke_cache: BTreeMap::new(),
         }
     }
 
@@ -101,13 +123,6 @@ impl PartEvaluationService {
             .map_or(0, PartReplayCheckpoints::len)
     }
 
-    /// Return the latest published evaluation if it still matches `generation`.
-    pub fn cached_for_generation(&self, generation: u64) -> Option<&EvaluatedPart> {
-        (self.published_generation == Some(generation))
-            .then_some(self.published_result.as_ref())
-            .flatten()
-    }
-
     /// Borrow the session-scoped transient B-Rep handle registry owned by this evaluation service.
     pub(crate) fn transient_brep(&self) -> &crate::kernel::TransientBrepRegistry {
         &self.transient_brep
@@ -118,14 +133,55 @@ impl PartEvaluationService {
         &mut self.transient_brep
     }
 
+    pub(crate) fn cached_facets(&self, body: usize, tolerance: f64) -> Option<&FacetSetResult> {
+        self.facet_cache.get(&(body, tolerance.to_bits()))
+    }
+
+    pub(crate) fn store_facets(&mut self, body: usize, tolerance: f64, res: FacetSetResult) {
+        self.facet_cache.insert((body, tolerance.to_bits()), res);
+    }
+
+    pub(crate) fn facet_tolerances(&self, body: usize) -> Vec<f64> {
+        let mut tols: Vec<f64> = self
+            .facet_cache
+            .keys()
+            .filter(|(b, _)| *b == body)
+            .map(|(_, bits)| f64::from_bits(*bits))
+            .collect();
+        tols.sort_by(f64::total_cmp);
+        tols
+    }
+
+    pub(crate) fn cached_strokes(&self, body: usize, tolerance: f64) -> Option<&StrokeSetResult> {
+        self.stroke_cache.get(&(body, tolerance.to_bits()))
+    }
+
+    pub(crate) fn store_strokes(&mut self, body: usize, tolerance: f64, res: StrokeSetResult) {
+        self.stroke_cache.insert((body, tolerance.to_bits()), res);
+    }
+
+    pub(crate) fn stroke_tolerances(&self, body: usize) -> Vec<f64> {
+        let mut tols: Vec<f64> = self
+            .stroke_cache
+            .keys()
+            .filter(|(b, _)| *b == body)
+            .map(|(_, bits)| f64::from_bits(*bits))
+            .collect();
+        tols.sort_by(f64::total_cmp);
+        tols
+    }
+
     /// Clear all cached checkpoints and published results.
     pub fn clear(&mut self) {
         self.scope_epoch = self.scope_epoch.saturating_add(1);
         self.scope_owner.store(self.scope_epoch, Ordering::Release);
         self.document_guid = None;
         self.checkpoints = None;
-        self.published_generation = None;
+        self.published_revision = None;
+        self.published_sources = None;
         self.published_result = None;
+        self.facet_cache.clear();
+        self.stroke_cache.clear();
     }
 
     /// Evaluate `doc` incrementally, solving dirty parameterized sketches first so
@@ -145,8 +201,11 @@ impl PartEvaluationService {
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
         self.checkpoints = Some(checkpoints);
-        self.published_generation = Some(doc.generation());
+        self.published_revision = Some(doc.revision().clone());
+        self.published_sources = Some(Arc::clone(doc.derived_sources()));
         self.published_result = Some(result.clone());
+        self.facet_cache.clear();
+        self.stroke_cache.clear();
         Ok(result)
     }
 
@@ -166,7 +225,10 @@ impl PartEvaluationService {
 
     fn is_exact_cache_hit(&self, doc: &PartDocument) -> bool {
         self.document_guid == Some(doc.guid())
-            && self.published_generation == Some(doc.generation())
+            && self
+                .published_revision
+                .as_ref()
+                .is_some_and(|revision| Arc::ptr_eq(revision, doc.revision()))
             && self.checkpoints.is_some()
     }
 
@@ -194,7 +256,7 @@ impl PartEvaluationService {
     fn run_incremental(
         &self,
         guid: DocumentGuid,
-        derived: &std::collections::BTreeMap<String, PartEvalSnapshot>,
+        derived: &Arc<DerivedSources>,
         snapshot: &PartEvalSnapshot,
     ) -> Result<ReplayOutput, DomainError> {
         let scope = self.current_scope();
@@ -205,11 +267,19 @@ impl PartEvaluationService {
         if let Some(prev) = self
             .checkpoints
             .as_ref()
-            .filter(|_| self.document_guid == Some(guid))
+            .filter(|_| self.document_guid == Some(guid) && self.has_checkpoints_of(derived))
         {
             return replay_from_checkpoints(prev, snapshot, &mut kernel);
         }
         replay_full(snapshot, &mut kernel)
+    }
+
+    /// A checkpoint keeps the body of its source, so another source needs a full evaluation.
+    fn has_checkpoints_of(&self, derived: &Arc<DerivedSources>) -> bool {
+        let evaluated = self.published_sources.as_ref();
+        evaluated.is_some_and(|sources| {
+            Arc::ptr_eq(sources, derived) || (sources.is_empty() && derived.is_empty())
+        })
     }
 
     fn build_result(

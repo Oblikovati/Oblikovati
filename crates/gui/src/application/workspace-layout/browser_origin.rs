@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Origin branch's rows: their menus, what a chosen row shows in the view, and clearing them.
 use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
 use crate::browser::ORIGIN_ROWS;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
@@ -30,11 +31,11 @@ pub(crate) fn origin_branch_menu(ui: &Ui, view: &mut BrowserView) {
     let Some(_menu) = ui.begin_popup(ORIGIN_MENU) else {
         return;
     };
-    if ui.menu_item("Expand All Children") {
+    if ui.menu_row("Expand All Children") {
         view.open_branch(BrowserBranch::Origin);
     }
     // Origin's rows have nothing below them, so there is nothing for this to fold yet.
-    ui.menu_item("Collapse All Children");
+    ui.menu_row("Collapse All Children");
 }
 /// One origin row; a press on it, with either button, chooses it.
 pub(crate) fn origin_row(
@@ -57,7 +58,7 @@ pub(crate) fn origin_row(
     ui.same_line_with_spacing(0., 4.);
     let selected =
         view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
-    let clicked = ui.selectable_config(label).selected(selected).build();
+    let clicked = ui.choice_row_config(label).selected(selected).build();
     crate::accessibility::record_tree_item(ui, label, true);
     if clicked {
         choose_origin_row(state, view, row, actions);
@@ -65,81 +66,6 @@ pub(crate) fn origin_row(
         let picked_axis = origin_axis_at_row(row);
         view.picked_plane_reference = picked_plane.map(|plane| plane.work_reference().to_owned());
         view.picked_axis_reference = picked_axis;
-        if state.work_axis_prompt.is_some() {
-            if let Some(plane) = picked_plane {
-                actions.push(GuiShellAction::WorkAxis(
-                    crate::GuiWorkAxisAction::PickOriginPlane(plane),
-                ));
-            } else if let Some(axis) = picked_axis {
-                actions.push(GuiShellAction::WorkAxis(
-                    crate::GuiWorkAxisAction::PickOriginAxis(axis),
-                ));
-            } else {
-                actions.push(GuiShellAction::WorkAxis(
-                    crate::GuiWorkAxisAction::PickOriginPoint,
-                ));
-            }
-        }
-        forward_origin_pick_to_work_point(state, picked_plane, picked_axis, row, actions);
-        if state.rectangular_pattern_active {
-            if let Some(axis) = picked_axis {
-                actions.push(GuiShellAction::RectangularPattern(
-                    crate::GuiRectangularPatternAction::PickOriginAxis(axis),
-                ));
-            } else if *crate::browser::ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point" {
-                actions.push(GuiShellAction::RectangularPattern(
-                    crate::GuiRectangularPatternAction::PickOriginCenter,
-                ));
-            }
-        }
-        forward_origin_pick_to_circular_pattern(picked_axis, row, actions);
-        crate::sketch::project_geometry::forward_origin_pick(state, picked_axis, row, actions);
-        crate::sketch::edit_coordinate_system::forward_origin_pick(state, picked_axis, actions);
-        crate::assembly_pattern_dialog::forward_origin_pick(state, picked_axis, row, actions);
-        crate::assembly_in_place_dialog::forward_origin_pick(
-            state,
-            picked_plane.is_some(),
-            label,
-            actions,
-        );
-        if let Some(plane) = picked_plane {
-            super::browser_origin_plane::forward_origin_plane_picks(state, plane, actions);
-        }
-        if state.freeform_thicken_active
-            && let Some(axis) = picked_axis
-        {
-            actions.push(GuiShellAction::FreeformThicken(
-                crate::GuiFreeformThickenAction::PickOriginAxis(axis),
-            ));
-        }
-        if let Some(axis) = picked_axis
-            && state.spatial_line.as_ref().is_some_and(|l| {
-                l.transform.active
-                    && l.transform.pick_mode == crate::GuiSpatialTransformPickMode::Orient
-            })
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                crate::GuiSpatialSketchAction::PickTransformOriginAxis(axis),
-            ));
-        }
-        if let Some(axis) = picked_axis {
-            if state.spatial_line.as_ref().is_some_and(|l| {
-                l.project_to_surface.active && l.project_to_surface.direction_enabled
-            }) {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::PickProjectToSurfaceDirection(axis),
-                ));
-            }
-            if state
-                .spatial_line
-                .as_ref()
-                .is_some_and(|l| l.silhouette.active && l.silhouette.update_error.is_none())
-            {
-                actions.push(GuiShellAction::SpatialSketch(
-                    crate::GuiSpatialSketchAction::PickSilhouetteOriginAxis(axis),
-                ));
-            }
-        }
     }
     if ui.is_item_hovered() {
         view.hovered_origin_row = Some(row);
@@ -169,10 +95,8 @@ pub(super) fn origin_plane_at_row(row: usize) -> Option<crate::GuiOriginPlaneKin
         .into_iter()
         .find(|plane| plane.label() == label)
 }
-pub(super) fn origin_axis_at_row(
-    row: usize,
-) -> Option<oblikovati_model::feature::work_axis::WorkAxisReference> {
-    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
+pub(super) fn origin_axis_at_row(row: usize) -> Option<oblikovati_foundation::WorkAxisReference> {
+    use oblikovati_foundation::WorkAxisReference::{OriginX, OriginY, OriginZ};
     match *crate::browser::ORIGIN_ROWS.get(row)? {
         "X Axis" => Some(OriginX),
         "Y Axis" => Some(OriginY),
@@ -190,10 +114,15 @@ fn choose_origin_row(
     view.selected_origin_row = Some(row);
     view.focused_origin_row = Some(row);
     view.origin_folder_chosen = false;
-    actions.push(GuiShellAction::BrowserChoice {
+    actions.push(origin_choice(state, Some(row)));
+}
+fn origin_choice(state: &GuiCommandState, row: Option<usize>) -> GuiShellAction {
+    let item = row.and_then(|row| oblikovati_command_core::OriginItem::ALL.get(row));
+    let origin = item.copied().map(crate::GuiBrowserChoice::Origin);
+    GuiShellAction::BrowserChoice {
         document: state.document.unwrap_or(0),
-        choice: crate::GuiBrowserChoice::Nothing,
-    });
+        choice: origin.unwrap_or(crate::GuiBrowserChoice::Nothing),
+    }
 }
 fn origin_row_commands(
     ui: &Ui,
@@ -205,7 +134,7 @@ fn origin_row_commands(
 ) {
     let plane = origin_plane_at_row(row);
     if let Some(plane) = plane {
-        if ui.menu_item("New Sketch") {
+        if ui.menu_row("New Sketch") {
             actions.push(GuiShellAction::StartSketchOn(plane));
         }
         muted_menu_item(ui, "Measure");
@@ -223,20 +152,17 @@ fn origin_row_commands(
         }
         visibility_row(ui, state, row, actions);
     }
-    if ui.menu_item("Relationships") {
+    if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Origin(row));
     }
 }
 /// The browser requests the same document command used by typed clients.
 fn visibility_row(ui: &Ui, state: &GuiCommandState, row: usize, actions: &mut Vec<GuiShellAction>) {
-    let Some(item) = oblikovati_model::origin_visibility::OriginItem::ALL
-        .get(row)
-        .copied()
-    else {
+    let Some(item) = oblikovati_command_core::OriginItem::ALL.get(row).copied() else {
         return;
     };
     let visible = state.origin_visibility.is_visible(item);
-    if ui.menu_item_config("Visibility").selected(visible).build() {
+    if ui.menu_row_config("Visibility").selected(visible).build() {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: crate::GuiBrowserChoice::OriginVisible {
@@ -273,10 +199,7 @@ pub(crate) fn follow_keys(
     view.origin_folder_chosen = step.cursor.folder;
     view.set_origin_open(step.set_open);
     if step.cursor.row != cursor.row {
-        actions.push(GuiShellAction::BrowserChoice {
-            document: state.document.unwrap_or(0),
-            choice: crate::GuiBrowserChoice::Nothing,
-        });
+        actions.push(origin_choice(state, step.cursor.row));
     }
 }
 /// Auto-sized datums follow the visible scene; fixed datums keep the standard display extent.
@@ -285,11 +208,7 @@ fn auto_resize_row(ui: &Ui, state: &GuiCommandState, view: &mut BrowserView, row
         return;
     };
     let selected = view.origin_auto_resize(document, row);
-    if ui
-        .menu_item_config("Auto-Resize")
-        .selected(selected)
-        .build()
-    {
+    if ui.menu_row_config("Auto-Resize").selected(selected).build() {
         view.toggle_origin_auto_resize(document, row);
     }
 }
@@ -325,13 +244,11 @@ pub(crate) fn follow_view_click(
     if !on_view
         || !on_document
         || view.view_clicks_taken
-        || (assembly && context_click && !left_click && state.assembly_placement.is_some())
         || (!matches!(
             state.authoring,
             crate::GuiAuthoringContext::Part | crate::GuiAuthoringContext::Freeform
         ) && !assembly)
     {
-        crate::work_axis_action::cancel_on_escape(ui, state, actions);
         return;
     }
     view.selected_origin_row = None;
@@ -339,7 +256,7 @@ pub(crate) fn follow_view_click(
     let scale = view.layout_scale;
     let document = state.document.unwrap_or(0);
     let pixel = [(x * scale[0]) as i32, (y * scale[1]) as i32];
-    if context_click && (!assembly || state.assembly_placement.is_none()) {
+    if context_click {
         actions.push(GuiShellAction::ContextClickModel { document, pixel });
     } else if left_click {
         actions.push(GuiShellAction::ClickModel {
@@ -357,9 +274,8 @@ pub(crate) fn draw_selected_origin(
     selected: Option<usize>,
     visible: impl Iterator<Item = usize>,
     view: &BrowserView,
-    show_user_points: bool,
+    _show_user_points: bool,
 ) {
-    crate::work_axis_action::draw_work_axes(ui, request, view.hovered_datum_feature);
     for row in visible {
         draw_origin_row(ui, request, row, false, view);
     }
@@ -369,38 +285,6 @@ pub(crate) fn draw_selected_origin(
         .chain(view.extra_origin_highlights.iter().copied())
     {
         draw_origin_row(ui, request, row, true, view);
-    }
-    let hovered = view.hovered_datum_feature;
-    crate::work_point::overlay::draw_viewport_overlays(ui, request, show_user_points, hovered);
-}
-fn forward_origin_pick_to_work_point(
-    state: &GuiCommandState,
-    plane: Option<crate::GuiOriginPlaneKind>,
-    axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
-    row: usize,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(wp) = state.work_point.as_ref() else {
-        return;
-    };
-    if let Some(plane) = plane
-        && wp.mode.accepts_plane()
-    {
-        actions.push(GuiShellAction::WorkPoint(
-            crate::GuiWorkPointAction::PickOriginPlane(plane),
-        ));
-    } else if let Some(axis) = axis
-        && wp.mode.accepts_axis()
-    {
-        actions.push(GuiShellAction::WorkPoint(
-            crate::GuiWorkPointAction::PickOriginAxis(axis),
-        ));
-    } else if *crate::browser::ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point"
-        && wp.mode.accepts_point()
-    {
-        actions.push(GuiShellAction::WorkPoint(
-            crate::GuiWorkPointAction::PickOriginCenter,
-        ));
     }
 }
 fn draw_origin_row(
@@ -419,7 +303,10 @@ fn draw_origin_row(
     let commands = &request.commands;
     if *label == "Center Point" {
         if let Some(point) = commands.origin_center {
-            crate::work_point::overlay::draw_work_point_marker(&list, logical(point), highlighted);
+            let color = if highlighted { ACCENT } else { MUTED_LINE };
+            list.add_circle(logical(point), 4., color)
+                .filled(true)
+                .build();
         }
         return;
     }
@@ -468,32 +355,9 @@ fn draw_origin_row(
     }
 }
 
-fn forward_origin_pick_to_circular_pattern(
-    picked_axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
-    row: usize,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    use crate::GuiCircularPatternOriginAxis;
-    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
-    if let Some(axis) = picked_axis {
-        let origin_axis = match axis {
-            OriginX => Some(GuiCircularPatternOriginAxis::X),
-            OriginY => Some(GuiCircularPatternOriginAxis::Y),
-            OriginZ => Some(GuiCircularPatternOriginAxis::Z),
-            _ => None,
-        };
-        if let Some(origin_axis) = origin_axis {
-            actions.push(GuiShellAction::CircularPattern(
-                crate::GuiCircularPatternAction::PickOriginAxis(origin_axis),
-            ));
-        }
-    } else if *ORIGIN_ROWS.get(row).unwrap_or(&"") == "Center Point" {
-        actions.push(GuiShellAction::CircularPattern(
-            crate::GuiCircularPatternAction::PickOriginCenter,
-        ));
-    }
-}
-
+#[cfg(test)]
+#[path = "browser_origin_tests.rs"]
+mod browser_origin_tests;
 #[cfg(test)]
 #[path = "browser_origin/focus_tests.rs"]
 mod focus_tests;

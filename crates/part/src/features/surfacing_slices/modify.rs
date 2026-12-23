@@ -4,208 +4,22 @@
 
 use super::{
     SurfacingSliceConfig,
-    edits_ext::hydrate_single_scalar,
+    cut_panels::{
+        EXTEND_MODE_OPTS, EXTEND_SECTIONS, KEEP_OPTS, STITCH_SECTIONS, TRIM_SECTIONS,
+        hydrate_extend, hydrate_stitch, hydrate_trim,
+    },
     edits_modify::{
         align_edit, align_scalars, extend_edit, extend_scalars, fair_edit, fair_scalars,
         fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, stitch_edit, stitch_scalars,
         trim_edit, trim_scalars,
     },
+    refine_panels::{
+        ALIGN_SECTIONS, FAIR_SECTIONS, FILLET_SECTIONS, REBUILD_SECTIONS, SECTION_MODE_OPTS,
+        hydrate_align, hydrate_fair, hydrate_fillet, hydrate_rebuild,
+    },
     surfacing_slice_spec,
 };
 use crate::features::spec::prelude::*;
-
-const FILLET_MODES: &[&str] = &["Circular", "Chordal", "G2Curvature", "G3"];
-const TRIM_MODES: &[&str] = &["KeepInside", "KeepOutside", "Divide"];
-const EXTEND_MODES: &[&str] = &["Linear", "Extrapolate", "Circular"];
-const ALIGN_MODES: &[&str] = &["G0", "G1", "G2", "G3"];
-
-const FILLET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "surface_fillet",
-    title: "Surface Fillet",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Support Surfaces",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: None,
-        },
-        FieldBlueprint::Quantity {
-            id: "radius",
-            label: "Radius",
-            dimension: Dimension::Length,
-            default_expr: "1.0 cm",
-        },
-        FieldBlueprint::Choice {
-            id: "sectionMode",
-            label: "Section Mode",
-            options: FILLET_MODES,
-            default_selected: "Circular",
-            radio: false,
-        },
-    ],
-}];
-
-const TRIM_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "surface_trim",
-    title: "Surface Trim",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "target",
-            label: "Target Surface",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: Some(1),
-        },
-        FieldBlueprint::Quantity {
-            id: "modeIndex",
-            label: "Trim Mode",
-            dimension: Dimension::Unitless,
-            default_expr: "0",
-        },
-        FieldBlueprint::Choice {
-            id: "trimMode",
-            label: "Keep Region",
-            options: TRIM_MODES,
-            default_selected: "KeepInside",
-            radio: true,
-        },
-    ],
-}];
-
-const EXTEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "surface_extend",
-    title: "Surface Extend",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "edges",
-            label: "Boundary Edges",
-            kind: SelectorKind::Edge,
-            min_count: 1,
-            max_count: None,
-        },
-        FieldBlueprint::Quantity {
-            id: "distance",
-            label: "Distance",
-            dimension: Dimension::Length,
-            default_expr: "1.5 cm",
-        },
-        FieldBlueprint::Choice {
-            id: "extendMode",
-            label: "Extend Mode",
-            options: EXTEND_MODES,
-            default_selected: "Linear",
-            radio: false,
-        },
-    ],
-}];
-
-const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "align_surface",
-    title: "Align Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Master & Slave",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: Some(2),
-        },
-        FieldBlueprint::Quantity {
-            id: "tangentScale",
-            label: "Tangent Scale",
-            dimension: Dimension::Unitless,
-            default_expr: "1.0",
-        },
-        FieldBlueprint::Choice {
-            id: "continuity",
-            label: "Continuity",
-            options: ALIGN_MODES,
-            default_selected: "G2",
-            radio: false,
-        },
-    ],
-}];
-
-const REBUILD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "rebuild_surface",
-    title: "Rebuild Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surface",
-            label: "Target Surface",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: Some(1),
-        },
-        FieldBlueprint::Quantity {
-            id: "spansU",
-            label: "Spans U",
-            dimension: Dimension::Unitless,
-            default_expr: "2",
-        },
-    ],
-}];
-
-const FAIR_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "fair_surface",
-    title: "Fair Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surface",
-            label: "Target Surface",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: Some(1),
-        },
-        FieldBlueprint::Quantity {
-            id: "smoothingFactor",
-            label: "Smoothing Factor",
-            dimension: Dimension::Unitless,
-            default_expr: "0.4",
-        },
-    ],
-}];
-
-fn hydrate_fillet(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("surfaces", "radius", "cm", fillet_scalars(def, p))
-}
-
-fn hydrate_trim(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let val = trim_scalars(def, p).first().map_or(0.0, |s| s.value);
-    let mode = match val.round() as i64 {
-        1 => "KeepOutside",
-        2 => "Divide",
-        _ => "KeepInside",
-    };
-    panel_map([
-        ("target", sel_val(vec!["target:0".into()])),
-        ("modeIndex", expr_val(val, "")),
-        ("trimMode", PanelValue::Choice(mode.into())),
-    ])
-}
-
-fn hydrate_extend(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("edges", "distance", "cm", extend_scalars(def, p))
-}
-
-fn hydrate_align(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("surfaces", "tangentScale", "", align_scalars(def, p))
-}
-
-fn hydrate_rebuild(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("surface", "spansU", "", rebuild_scalars(def, p))
-}
-
-fn hydrate_fair(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("surface", "smoothingFactor", "", fair_scalars(def, p))
-}
 
 pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
     command_id: "Surface.Fillet",
@@ -215,17 +29,18 @@ pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     alias: "SFIL",
     primary_word: "SURFFILLET",
     aliases: &["SFILLET"],
-    syntax: "SURFFILLET <setA> <setB> <radius> [Circular|Chordal|G2Curvature]",
+    syntax: "SURFFILLET (surfaces) <radius> [Circular|Chordal|G2Curvature|G3|G1Tangent|Chamfer]",
     prompt: "Select two support surface sets and radius",
-    options: FILLET_MODES,
+    options: SECTION_MODE_OPTS,
     button_style: LARGE_ICON_BUTTON,
-    min_picks: 1,
+    min_picks: 2,
     sections: FILLET_SECTIONS,
     primary_quantity_id: Some("radius"),
     require_positive_primary: true,
     hydrate_edit: hydrate_fillet,
     scalars: fillet_scalars,
     apply_edit: fillet_edit,
+    panel_request: super::refine_panels::fillet_request,
 });
 
 pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -236,17 +51,18 @@ pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceC
     alias: "STRM",
     primary_word: "SURFTRIM",
     aliases: &["TRIMSRF"],
-    syntax: "SURFTRIM <target> <tool> [KeepInside|KeepOutside|Divide]",
+    syntax: "SURFTRIM (surface) (tool) [KeepInside|KeepOutside|Divide]",
     prompt: "Select surface and cutting tool",
-    options: TRIM_MODES,
+    options: KEEP_OPTS,
     button_style: LARGE_ICON_BUTTON,
-    min_picks: 1,
+    min_picks: 2,
     sections: TRIM_SECTIONS,
-    primary_quantity_id: Some("modeIndex"),
+    primary_quantity_id: None,
     require_positive_primary: false,
     hydrate_edit: hydrate_trim,
     scalars: trim_scalars,
     apply_edit: trim_edit,
+    panel_request: super::cut_panels::trim_request,
 });
 
 pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -257,9 +73,9 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     alias: "SEXT",
     primary_word: "SURFEXTEND",
     aliases: &["EXTENDSRF"],
-    syntax: "SURFEXTEND <edges> <distance> [Linear|Extrapolate|Circular]",
+    syntax: "SURFEXTEND (edge) <distance> [Linear|Extrapolate|Circular|AlongEdge]",
     prompt: "Select boundary edges and extension distance",
-    options: EXTEND_MODES,
+    options: EXTEND_MODE_OPTS,
     button_style: LARGE_ICON_BUTTON,
     min_picks: 1,
     sections: EXTEND_SECTIONS,
@@ -268,6 +84,7 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     hydrate_edit: hydrate_extend,
     scalars: extend_scalars,
     apply_edit: extend_edit,
+    panel_request: super::cut_panels::extend_request,
 });
 
 pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -278,17 +95,18 @@ pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     alias: "ALNS",
     primary_word: "ALIGNSURF",
     aliases: &["ALIGN"],
-    syntax: "ALIGNSURF <master> <slave> [G0|G1|G2|G3]",
+    syntax: "ALIGNSURF (surfaces) [G0|G1|G2|G3]",
     prompt: "Select master and slave surface edges",
-    options: ALIGN_MODES,
+    options: &["G0", "G1", "G2", "G3"],
     button_style: LARGE_ICON_BUTTON,
-    min_picks: 1,
+    min_picks: 2,
     sections: ALIGN_SECTIONS,
     primary_quantity_id: Some("tangentScale"),
     require_positive_primary: true,
     hydrate_edit: hydrate_align,
     scalars: align_scalars,
     apply_edit: align_edit,
+    panel_request: super::refine_panels::align_request,
 });
 
 pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -299,7 +117,7 @@ pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     alias: "RBDS",
     primary_word: "REBUILDSURF",
     aliases: &["REBUILD"],
-    syntax: "REBUILDSURF <surface> [spansU] [spansV]",
+    syntax: "REBUILDSURF (surface) [spansU] [spansV]",
     prompt: "Select surface and target degree/spans",
     options: &["NonRational"],
     button_style: SMALL_ICON_BUTTON,
@@ -310,6 +128,7 @@ pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     hydrate_edit: hydrate_rebuild,
     scalars: rebuild_scalars,
     apply_edit: rebuild_edit,
+    panel_request: super::refine_panels::rebuild_request,
 });
 
 pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -320,7 +139,7 @@ pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     alias: "FAIRS",
     primary_word: "FAIRSURF",
     aliases: &["FAIR"],
-    syntax: "FAIRSURF <surface> [smoothingFactor] [iterations]",
+    syntax: "FAIRSURF (surface) [smoothingFactor] [iterations]",
     prompt: "Select surface to fair curvature wrinkles",
     options: &["LockBoundary"],
     button_style: SMALL_ICON_BUTTON,
@@ -331,55 +150,8 @@ pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fair,
     scalars: fair_scalars,
     apply_edit: fair_edit,
+    panel_request: super::refine_panels::fair_request,
 });
-
-const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "stitch_settings",
-    title: "Stitch",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Surfaces",
-            kind: SelectorKind::Body,
-            min_count: 2,
-            max_count: None,
-        },
-        FieldBlueprint::Quantity {
-            id: "tolerance",
-            label: "Tolerance",
-            dimension: Dimension::Length,
-            default_expr: "0.01 cm",
-        },
-        FieldBlueprint::Toggle {
-            id: "maintainAsSurface",
-            label: "Maintain as Surface",
-            default_checked: true,
-        },
-    ],
-}];
-
-fn stitch_surface_tokens(s: &crate::feature::stitch::StitchDefinition) -> Vec<String> {
-    let sources = s.surface_sources();
-    s.surfaces()
-        .iter()
-        .enumerate()
-        .map(|(i, raw)| crate::features::wire_helpers::dto::body_selector_token(sources, i, raw))
-        .collect()
-}
-
-fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let val = stitch_scalars(def, p).first().map_or(0.01, |s| s.value);
-    let (keys, maintain) = match def {
-        PartFeatureDefinition::Stitch(s) => (stitch_surface_tokens(s), s.maintain_as_surface()),
-        _ => (Vec::new(), true),
-    };
-    panel_map([
-        ("surfaces", sel_val(keys)),
-        ("tolerance", expr_val(val, "cm")),
-        ("maintainAsSurface", PanelValue::Toggle(maintain)),
-    ])
-}
 
 pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
     command_id: "Surface.Stitch",
@@ -400,4 +172,5 @@ pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     hydrate_edit: hydrate_stitch,
     scalars: stitch_scalars,
     apply_edit: stitch_edit,
+    panel_request: super::cut_panels::stitch_request,
 });

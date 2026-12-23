@@ -6,9 +6,8 @@ use super::{
     ActiveDomainPanels, BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow,
     DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess,
     DeclarativeRibbon, DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel,
-    PartPanelKind, PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction,
-    SoftwareUpdateSnapshot, SurfacingPanelKind, assembly_panels::AssemblyPanelKind,
-    sketch3d_panels::Sketch3DPanelKind,
+    PartPanelKind, PropertyPanelEvent, ShellPanelInteraction, SoftwareUpdateSnapshot,
+    assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -42,7 +41,6 @@ impl EngineDeclarativeDocks {
             quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
-            sketch_panels: SketchPanelInteraction::default(),
             show_key_tips: false,
             customize_open: false,
             shell_panels: ShellPanelInteraction::default(),
@@ -51,6 +49,7 @@ impl EngineDeclarativeDocks {
             active_panels: ActiveDomainPanels::default(),
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
+            operation_dialogs: Default::default(),
         }
     }
 
@@ -99,7 +98,6 @@ impl EngineDeclarativeDocks {
         let mut panel_events = Vec::new();
         self.property_panel.draw(ui, None, &mut panel_events);
         self.sync_shell_panel_events(&panel_events);
-        self.sketch_panels.sync_panel_events(&panel_events);
         if !self.property_panel.is_open() {
             self.active_panels.part = None;
         }
@@ -196,7 +194,6 @@ impl GuiFrameEngine {
         // The shell panels share the one property panel with the domain
         // panels, so opening any panel must also close the shell state.
         self.declarative.shell_panels.cancel();
-        drop(self.declarative.sketch_panels.cancel());
         self.declarative.last_committed_shell_spec = None;
         self.declarative.last_cancelled_shell_panel = None;
         self.declarative.active_panels = ActiveDomainPanels::default();
@@ -286,23 +283,6 @@ impl GuiFrameEngine {
     pub fn close_property_panel(&mut self) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.close();
-    }
-
-    /// Open a declarative Surfacing or diagnostic panel inside `GuiFrameEngine`.
-    pub fn open_surfacing_panel(&mut self, kind: SurfacingPanelKind, spec: PropertyPanelSpec) {
-        self.clear_active_domain_panels();
-        self.declarative.active_panels.surfacing = Some(kind);
-        self.declarative.property_panel.open(spec);
-    }
-
-    /// Return the currently open declarative Surfacing or diagnostic panel kind, if any.
-    pub fn active_surfacing_panel(&self) -> Option<SurfacingPanelKind> {
-        self.declarative.active_panels.surfacing
-    }
-
-    /// Close any active declarative Surfacing or diagnostic panel.
-    pub fn close_surfacing_panel(&mut self) {
-        self.close_property_panel();
     }
 
     pub fn property_panel(&self) -> &GenericPropertyPanel {
@@ -462,8 +442,7 @@ impl GuiFrameEngine {
             std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
         ),
     ) -> Result<GuiFrameOutput, String> {
-        let sketch_active = self.declarative.sketch_panels.active_panel().is_some()
-            || self.declarative.active_panels.sketch3d.is_some();
+        let sketch_active = self.declarative.active_panels.sketch3d.is_some();
         let commands = self.build_workspace_commands(
             active_document,
             open_documents,

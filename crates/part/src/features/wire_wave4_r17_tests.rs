@@ -344,8 +344,9 @@ fn sculpt_prefix_edit_rejects_downstream_and_surface_target_solid() {
     );
     let (mut doc2, mut eval2) = empty_part(17, "SculptCreatePanel");
     let _b = add_box(&mut doc2, &mut eval2);
-    let pl = add_plane(&mut doc2, &mut eval2);
-    let v = json!({"surfaces": [format!("body:{}", pl.0)], "operation": "NewSolid"});
+    add_plane(&mut doc2, &mut eval2);
+    let v =
+        json!({"surfaces": [{"bodyIndex": 1, "direction": "positive"}], "operation": "newSolid"});
     assert!(sculpt::wire_add(&mut doc2, &mut eval2, &v).is_ok());
 }
 
@@ -380,7 +381,7 @@ fn sculpt_hydrate_emits_distinct_hex_tokens_for_multi_output_producer() {
     let doc = PartDocument::new(DocumentId::new(19).unwrap(), "SculptMulti");
     let (k1, k2) = (multi_body_key(5, 1), multi_body_key(5, 2));
     let def = sculpt_from_keys(&[k1.clone(), k2.clone()]);
-    let hyd = (sculpt::SPEC.hydrate_edit)(&def, doc.parameters());
+    let hyd = (sculpt::SPEC.hydrate_edit)(&def, &doc);
     let exp = PanelValue::Selection(vec![hex_key(&k1), hex_key(&k2)]);
     assert_eq!(hyd.get("surfaces"), Some(&exp));
 }
@@ -437,21 +438,10 @@ fn partial_multi_pick_datum_edits_preserve_unmodified_refs() {
 #[test]
 fn hydrate_work_axis_and_work_point_choice_controls() {
     let doc = PartDocument::new(DocumentId::new(12).unwrap(), "HydrateChoice1");
-    let p = doc.parameters();
     let wa = PartFeatureDefinition::Axis(WorkAxisLine::new([0.0; 3], [0.0, 0.0, 1.0]).unwrap());
     assert_eq!(
-        (work_axis::LINE_SPEC.hydrate_edit)(&wa, p).get("axis_direction"),
+        (work_axis::LINE_SPEC.hydrate_edit)(&wa, &doc).get("axis_direction"),
         Some(&PanelValue::Choice("Z".into()))
-    );
-    let wp = PartFeatureDefinition::Point([DatumLength::Constant(0.0); 3]);
-    assert_eq!(
-        (work_point::COORDINATES_SPEC.hydrate_edit)(&wp, p).get("frame"),
-        Some(&PanelValue::Choice("ModelOrigin".into()))
-    );
-    let pr = PartFeatureDefinition::PointAtReference(WorkPointReference::Origin);
-    assert_eq!(
-        (work_point::AT_REFERENCE_SPEC.hydrate_edit)(&pr, p).get("mode"),
-        Some(&PanelValue::Choice("Associative".into()))
     );
 }
 
@@ -459,14 +449,13 @@ fn hydrate_work_axis_and_work_point_choice_controls() {
 fn hydrate_work_plane_choice_controls() {
     use PanelValue::Choice;
     let doc = PartDocument::new(DocumentId::new(13).unwrap(), "HydrateChoice2");
-    let p = doc.parameters();
     let off = PartFeatureDefinition::Offset {
         base: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
         distance: WorkPlaneDistance::Constant(1.0),
     };
-    let h1 = (work_plane::OFFSET_SPEC.hydrate_edit)(&off, p);
-    let h2 = (work_plane::THREE_POINTS_SPEC.hydrate_edit)(&three_pts(1, 2, 3), p);
-    let h3 = (work_plane::TWO_AXES_SPEC.hydrate_edit)(&two_axes(1, 2), p);
+    let h1 = (work_plane::OFFSET_SPEC.hydrate_edit)(&off, &doc);
+    let h2 = (work_plane::THREE_POINTS_SPEC.hydrate_edit)(&three_pts(1, 2, 3), &doc);
+    let h3 = (work_plane::TWO_AXES_SPEC.hydrate_edit)(&two_axes(1, 2), &doc);
     assert_eq!(h1.get("direction"), Some(&Choice("Positive".into())));
     assert_eq!(h2.get("normal"), Some(&Choice("RightHanded".into())));
     assert_eq!(h3.get("normal"), Some(&Choice("RightHanded".into())));

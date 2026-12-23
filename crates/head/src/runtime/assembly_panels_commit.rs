@@ -6,21 +6,21 @@ use super::{
     DesktopRuntime,
     assembly_constraint_requests::constraint_request,
     assembly_panels_helpers::{
-        build_pattern_args, first_pick_occurrence, identity_matrix, joint_method_for_choice,
-        picked_occurrence_ids, remove_style_for_min_volume, shrinkwrap_envelope_style,
+        build_pattern_args, component_number, geometry_ref, identity_matrix,
+        joint_method_for_choice, remove_style_for_min_volume, shrinkwrap_envelope_style,
         simplify_envelope_style, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw,
-        spec_text, spec_toggle, two_geom_refs,
+        spec_text, spec_toggle, turned_about_z,
     },
 };
 use oblikovati_api::{
     types::{BOM_NORMAL, BOM_PARTS_ONLY, BOM_STRUCTURED, Matrix, REMOVE_INTERNAL_PARTS},
     wire::{
-        AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, CopyComponentsArgs,
-        METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_COPY,
-        METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, SetAssemblyOptionsArgs,
-        ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, ConstraintGeomRef,
+        CopyComponentsArgs, METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW,
+        METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_OCCURRENCES,
+        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
+        OccurrencesResult, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -42,25 +42,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .unwrap_or_else(|| {
                 kind.default_panel_spec(oblikovati_command_core::ToolLaunchMode::Create)
             });
-        let picks = self.assembly_viewport.picks().to_vec();
-        self.dispatch_assembly_panel_kind(kind, &spec, &picks)
+        self.dispatch_assembly_panel_kind(kind, &spec)
     }
 
     fn dispatch_assembly_panel_kind(
         &mut self,
         kind: AssemblyPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
     ) -> Result<String, String> {
         match kind {
             AssemblyPanelKind::Place => self.commit_panel_place(spec),
-            AssemblyPanelKind::Constraint => self.commit_panel_constraint(spec, picks),
-            AssemblyPanelKind::Joint => self.commit_panel_joint(spec, picks),
-            AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec, picks),
-            AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec, picks),
-            AssemblyPanelKind::Copy => self.commit_panel_copy(picks),
+            AssemblyPanelKind::Constraint => self.commit_panel_constraint(spec),
+            AssemblyPanelKind::Joint => self.commit_panel_joint(spec),
+            AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec),
+            AssemblyPanelKind::Mirror => self.commit_panel_mirror(),
+            AssemblyPanelKind::Copy => self.commit_panel_copy(),
             AssemblyPanelKind::Bom => self.commit_panel_bom(spec),
-            _ => self.dispatch_secondary_assembly_panel(kind, spec, picks),
+            _ => self.dispatch_secondary_assembly_panel(kind, spec),
         }
     }
 
@@ -68,12 +66,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         kind: AssemblyPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::FreeMove => self.commit_panel_free_move(spec, picks),
-            AssemblyPanelKind::FreeRotate => self.commit_panel_free_rotate(spec, picks),
-            AssemblyPanelKind::Replace => self.commit_panel_replace(spec, picks),
+            AssemblyPanelKind::FreeMove => self.commit_panel_free_move(spec),
+            AssemblyPanelKind::FreeRotate => self.commit_panel_free_rotate(spec),
+            AssemblyPanelKind::Replace => self.commit_panel_replace(spec),
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
             AssemblyPanelKind::InPlaceEdit => self.commit_panel_in_place(spec),
             AssemblyPanelKind::Simplify => self.commit_panel_simplify(spec),
@@ -100,22 +97,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|e| e.to_string())
     }
 
-    fn commit_panel_constraint(
-        &mut self,
-        spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
-        let (a, b) = two_geom_refs(picks, "Place Constraint")?;
+    fn commit_panel_constraint(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let [a, b] = self.two_geometry_refs(["first_ref", "second_ref"])?;
         let (method, payload, msg) = constraint_request(spec, a, b)?;
         self.send_ok(method, &payload, msg)
     }
 
-    fn commit_panel_joint(
-        &mut self,
-        spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
-        let (a, b) = two_geom_refs(picks, "Place Joint")?;
+    fn commit_panel_joint(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let [a, b] = self.two_geometry_refs(["origin_one", "origin_two"])?;
         let gap = spec_scalar_cm(spec, "gap")?;
         let method = joint_method_for_choice(&spec_choice(spec, "type", "Rigid"));
         let args = AddJointArgs {
@@ -127,12 +116,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.send_ok(method, &args, "Placed assembly joint")
     }
 
-    fn commit_panel_pattern(
-        &mut self,
-        spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
-        let seed = first_pick_occurrence(picks, "Pattern Component")?;
+    fn commit_panel_pattern(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let seed = self.first_component("components")?;
         let mode = spec_choice(spec, "mode", "Rectangular");
         let count = (spec_scalar_raw(spec, "count")? as i64).max(1);
         let spacing = spec_scalar_cm(spec, "spacing")?.max(0.1);
@@ -145,22 +130,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_mirror(
-        &mut self,
-        _spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
+    fn commit_panel_mirror(&mut self) -> Result<String, String> {
+        let plane = self
+            .assembly_viewport
+            .items("mirror_plane")
+            .first()
+            .cloned();
+        let plane = plane.ok_or("Mirror Components: no mirror plane, expected a selected plane")?;
+        let plane = self.workspace.item_plane(&plane);
+        let [origin, normal] = plane.map_err(|cause| cause.to_string())?;
         let args = MirrorComponentsArgs {
-            sources: picked_occurrence_ids(picks),
-            origin: [0.0, 0.0, 0.0],
-            normal: [1.0, 0.0, 0.0],
+            sources: Some(self.chosen_components("components")?),
+            origin,
+            normal,
         };
         self.send_ok(METHOD_ASSEMBLY_MIRROR, &args, "Mirrored components")
     }
 
-    fn commit_panel_copy(&mut self, picks: &[(u64, String)]) -> Result<String, String> {
+    fn commit_panel_copy(&mut self) -> Result<String, String> {
         let args = CopyComponentsArgs {
-            sources: picked_occurrence_ids(picks),
+            sources: Some(self.chosen_components("components")?),
         };
         self.send_ok(METHOD_ASSEMBLY_COPY, &args, "Copied components")
     }
@@ -178,16 +167,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_free_move(
-        &mut self,
-        spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
-        let id = first_pick_occurrence(picks, "Free Move")?;
-        let mut transform = identity_matrix();
-        transform.cells[3] = spec_scalar_cm(spec, "dx")?;
-        transform.cells[7] = spec_scalar_cm(spec, "dy")?;
-        transform.cells[11] = spec_scalar_cm(spec, "dz")?;
+    fn commit_panel_free_move(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let id = self.first_component("occurrence")?;
+        let mut transform = self.present_placement(id)?;
+        transform.cells[3] += spec_scalar_cm(spec, "dx")?;
+        transform.cells[7] += spec_scalar_cm(spec, "dy")?;
+        transform.cells[11] += spec_scalar_cm(spec, "dz")?;
         self.send_ok(
             METHOD_ASSEMBLY_TRANSFORM,
             &TransformOccurrenceArgs { id, transform },
@@ -195,19 +180,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_free_rotate(
-        &mut self,
-        spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
-        let id = first_pick_occurrence(picks, "Free Rotate")?;
-        let rad = spec_scalar_deg(spec, "angle")?.to_radians();
-        let (c, s) = (rad.cos(), rad.sin());
-        let transform = Matrix {
-            cells: [
-                c, -s, 0.0, 0.0, s, c, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-            ],
-        };
+    fn commit_panel_free_rotate(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let id = self.first_component("occurrence")?;
+        let angle = spec_scalar_deg(spec, "angle")?.to_radians();
+        let transform = turned_about_z(&self.present_placement(id)?, angle);
         self.send_ok(
             METHOD_ASSEMBLY_TRANSFORM,
             &TransformOccurrenceArgs { id, transform },
@@ -215,12 +191,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_replace(
-        &mut self,
-        spec: &PropertyPanelSpec,
-        picks: &[(u64, String)],
-    ) -> Result<String, String> {
-        let id = first_pick_occurrence(picks, "Replace Component")?;
+    fn commit_panel_replace(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
+        let id = self.first_component("occurrence")?;
         let mut values = BTreeMap::new();
         values.insert(
             "occurrence".into(),
@@ -309,6 +281,41 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             },
             "Updated Express Mode settings",
         )
+    }
+
+    /// The components in a selection field; an empty field is refused.
+    fn chosen_components(&self, field: &str) -> Result<Vec<u64>, String> {
+        let items = self.assembly_viewport.items(field);
+        if items.is_empty() {
+            return Err(format!(
+                "{field}: nothing is selected, expected a component"
+            ));
+        }
+        items.iter().map(|item| component_number(item)).collect()
+    }
+
+    fn first_component(&self, field: &str) -> Result<u64, String> {
+        Ok(self.chosen_components(field)?[0])
+    }
+
+    fn two_geometry_refs(&self, fields: [&str; 2]) -> Result<[ConstraintGeomRef; 2], String> {
+        let geometry = |field: &str| {
+            let item = self.assembly_viewport.items(field).first();
+            let missing = || format!("{field}: nothing is selected, expected a face");
+            geometry_ref(item.ok_or_else(missing)?)
+        };
+        Ok([geometry(fields[0])?, geometry(fields[1])?])
+    }
+
+    fn present_placement(&mut self, id: u64) -> Result<Matrix, String> {
+        let none = serde_json::json!({});
+        let reply = self.call_assembly_wire(METHOD_ASSEMBLY_OCCURRENCES, &none)?;
+        let placed: OccurrencesResult =
+            serde_json::from_slice(&reply).map_err(|e| e.to_string())?;
+        let mut rows = placed.occurrences.unwrap_or_default().into_iter();
+        let row = rows.find(|row| row.id == id);
+        row.map(|row| row.transform)
+            .ok_or_else(|| format!("component {id}: expected a component of this assembly"))
     }
 
     /// Raw id of the active document that Shrinkwrap and Simplify read as their source.

@@ -149,7 +149,7 @@ pub struct StudioCheckpoint {
     pub surfaces: BTreeMap<String, StudioSurfaceRecord>,
 }
 
-/// Live Studio scene workspace owned by `DesktopOwner` for Edit, Delete, Hierarchy,
+/// Live Studio scene workspace of the desktop window for Edit, Delete, Hierarchy,
 /// Clipboard, Cleanup, Checkpoints, References, and Export operations (#4260).
 #[derive(Clone, Debug)]
 pub struct StudioSceneState {

@@ -129,11 +129,6 @@ fn options_listed(world: &mut BddWorld) {
     ops::assert_sketch_healthy(world);
 }
 
-#[when("the user choose Close")]
-fn choose_close(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
-}
-
 #[then("the toolbar and triad disappear while Point remains active")]
 fn toolbar_gone(world: &mut BddWorld) {
     ops::assert_entities_present(world);

@@ -105,8 +105,8 @@ impl SpatialSketchHelix {
     /// Compare authored fields by exact bit representation.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
+    /// ```ignore
+    /// # use oblikovati_sketch::spatial_sketch::SpatialSketchHelix;
     /// # fn cmp(a: &SpatialSketchHelix, b: &SpatialSketchHelix) -> bool { a.same_recipe(b) }
     /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
@@ -153,28 +153,6 @@ impl SpatialSketchHelix {
         Some(add3(axis_start, scale3(radial, (diameter * 0.5) / r_len)))
     }
 
-    /// 3D anchor position for the helix diameter annotation text.
-    pub fn diameter_annotation_position(&self) -> Option<[f64; 3]> {
-        let f = self.frame().ok()?;
-        let r = self.diameter * 0.5;
-        let mid_rise = self.pitch * self.revolutions * 0.5;
-        Some(add3(
-            add3(f.foot, scale3(f.axis, mid_rise)),
-            scale3(f.u, r + 0.45),
-        ))
-    }
-
-    /// Display label for the helix diameter annotation in millimeters.
-    pub fn diameter_display_label(&self) -> String {
-        let mm = self.diameter * 10.0;
-        let rounded = (mm * 1000.0).round() / 1000.0;
-        if (rounded - rounded.round()).abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
-            format!("Ø{} mm", rounded.round() as i64)
-        } else {
-            format!("Ø{rounded:.3} mm")
-        }
-    }
-
     /// Compute the orthonormal cylindrical frame anchored at the projection of `start_point`.
     /// Example: `let frame = helix.frame()?;`.
     pub fn frame(&self) -> Result<HelixFrame, String> {
@@ -213,8 +191,8 @@ impl SpatialSketchHelix {
     /// Evaluate the unit tangent vector at turn parameter `turn`.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
+    /// ```ignore
+    /// # use oblikovati_sketch::spatial_sketch::SpatialSketchHelix;
     /// # fn tan(h: &SpatialSketchHelix) { let _ = h.tangent_at(0.0); }
     /// ```
     pub fn tangent_at(&self, turn: f64) -> Result<[f64; 3], String> {

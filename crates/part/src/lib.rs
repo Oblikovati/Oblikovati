@@ -19,6 +19,9 @@ mod prism_name;
 mod shape_generator;
 mod sketch_placement;
 mod sketch_projection;
+// The commands Surface.* and Freeform.* have no slice yet, and this is the only implementation of
+// their geometry. The parity check of #4308 decides which modules get a slice and which go.
+#[allow(dead_code, unused_imports)]
 mod surfacing;
 #[cfg(test)]
 mod tests;
@@ -53,8 +56,8 @@ mod identity {
         SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,
     };
     pub(crate) use oblikovati_foundation::{
-        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, PreparedExactReferenceBindings,
-        RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
+        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, RecipeIdAllocator,
+        ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
     };
 }
 mod sketch {
@@ -79,16 +82,10 @@ mod spatial_sketch {
 mod history {
     pub(crate) use crate::eval_source::{PartEvalSnapshot as DocumentSnapshot, SnapshotReplay};
     pub(crate) type DocumentEditHistory = dyn oblikovati_foundation::HasEvaluationScope;
-    pub(crate) type PreparedPrivateEdit<'a> = dyn crate::eval_source::PartPreparedCandidate + 'a;
-    pub(crate) type PreparedDependentRefresh<'a> =
-        dyn crate::eval_source::PartPreparedCandidate + 'a;
     pub(crate) use crate::sketch_placement::{
         DocumentSketchPlacementError, ResolvedDocumentSketch,
     };
-    pub(crate) use oblikovati_foundation::{
-        EvaluationScope, EvaluationTransition, PreparedChoice, PreparedMapped, PreparedPublication,
-        PreparedValue, PublicationToken,
-    };
+    pub(crate) use oblikovati_foundation::EvaluationScope;
 }
 
 // --- Clean Bounded-Context Public Facade (40 items <= 40 ceiling, zero leaked Martensite handles) ---
@@ -109,55 +106,11 @@ pub use feature::{
 };
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
+pub use kernel::SolidOverlap;
 pub use kernel::{
     DrawingProjection, DrawingProjectionFrame, EvaluationFailure, MassRollup, NamedEdgeHit,
-    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy, SketchRegionBoundary,
+    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
 };
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use shape_generator::ShapeGeneratorStudy;
-
-/// Temporary narrow bridge for legacy horizontal crates (`model`, `martensite`, `persistence`)
-/// during the M50 Strangler-Fig cutover; forbidden in all non-legacy crates by `archguard`.
-#[doc(hidden)]
-pub mod legacy {
-    pub mod codec {
-        pub use crate::codec::sections::*;
-    }
-    pub mod design_view {
-        pub use crate::design_view::*;
-    }
-    pub mod eval_source {
-        pub use crate::eval_source::*;
-    }
-    pub mod feature {
-        pub use crate::feature::*;
-    }
-    pub mod ipart_factory {
-        pub use crate::ipart_factory::*;
-    }
-    pub mod kernel {
-        pub use crate::kernel::*;
-    }
-    pub mod model_state {
-        pub use crate::model_state::*;
-    }
-    pub mod origin_visibility {
-        pub use crate::origin_visibility::*;
-    }
-    pub mod prism_name {
-        pub use crate::prism_name::*;
-    }
-    pub mod shape_generator {
-        pub use crate::shape_generator::*;
-    }
-    pub mod sketch_placement {
-        pub use crate::sketch_placement::*;
-    }
-    pub mod sketch_projection {
-        pub use crate::sketch_projection::*;
-    }
-    pub mod surfacing {
-        pub use crate::surfacing::*;
-    }
-}

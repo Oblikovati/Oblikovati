@@ -3,18 +3,23 @@
 
 use super::{
     SketchEvalContext, SketchEvalOutput, SketchToolKind, SketchToolRecipe,
-    tool_eval::evaluate_tool_recipe,
+    line_inference::LineInference,
+    tool_eval::{draws_shape, edit_sketch, evaluate_tool_recipe},
     tool_meta::meta_for,
-    tool_panel::{ToolPanelState, build_tool_panel},
+    tool_panel::build_tool_panel,
+    tool_request::{project_request, tool_request, uses_contract},
     tool_session::SketchInteractiveTool,
 };
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH_ENVIRONMENT};
+use oblikovati_api::wire::AddDimensionArgs;
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    CommandSlice, FeatureSlice, InteractiveTool, PropertyPanelSpec, RecipeCodec, ShortcutChord,
-    Surface, ToolLaunchMode, TriggerMode, WireEndpoint,
+    CommandSlice, FeatureSlice, InteractiveTool, PanelValue, PropertyPanelSpec, RecipeCodec,
+    ShortcutChord, Surface, ToolLaunchMode, TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId, RecipeIdAllocator};
+use oblikovati_parameters::ParameterSheet;
+use std::collections::BTreeMap;
 
 /// Exhaustive vertical feature slice for one [`SketchToolKind`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,10 +48,22 @@ impl SketchToolSlice {
         self.kind
     }
 
-    /// All 60 extended 2D sketch and exchange wire methods dispatched by [`Self::dispatch_extra_wire`].
+    /// All 59 extended 2D sketch and exchange wire methods dispatched by [`Self::dispatch_extra_wire`].
     pub const EXTRA_WIRE_METHODS: &'static [&'static str] = super::wire::EXTRA_WIRE_METHODS;
 
-    /// Dispatch any of the 60 extended 2D sketch and exchange wire methods against `sketches`.
+    /// The part of [`Self::EXTRA_WIRE_METHODS`] that leaves the document unchanged; a host must
+    /// not record an undo step for them.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// assert!(SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&"sketch.list"));
+    /// assert!(!SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&"sketch.delete"));
+    /// ```
+    pub const DOCUMENT_QUERY_METHODS: &'static [&'static str] =
+        super::wire::queries::DOCUMENT_QUERY_METHODS;
+
+    /// Dispatch any of the 59 extended 2D sketch and exchange wire methods against `sketches`.
     ///
     /// # Example
     /// ```no_run
@@ -71,6 +88,140 @@ impl SketchToolSlice {
     ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
         super::wire::dispatch_extra_wire(sketches, allocator, guid, units, session, method, request)
     }
+    /// True when the tool draws new geometry; the other tools change the geometry that the user
+    /// selects.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// assert!(SketchToolSlice::new(SketchToolKind::Circle).draws_geometry());
+    /// assert!(!SketchToolSlice::new(SketchToolKind::Trim).draws_geometry());
+    /// ```
+    pub fn draws_geometry(&self) -> bool {
+        let empty = SketchToolRecipe::from_values(self.kind, &BTreeMap::new());
+        !uses_contract(self.kind) && draws_shape(&empty)
+    }
+
+    /// True when a contract method does the work of this tool; see [`Self::contract_request`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// assert!(SketchToolSlice::new(SketchToolKind::Offset).uses_contract());
+    /// assert!(!SketchToolSlice::new(SketchToolKind::Line).uses_contract());
+    /// ```
+    pub fn uses_contract(&self) -> bool {
+        uses_contract(self.kind)
+    }
+
+    /// The contract method and arguments that do what the user gave to this tool.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// use std::collections::BTreeMap;
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let slice = SketchToolSlice::new(SketchToolKind::AutoDimension);
+    /// let (method, _) = slice
+    ///     .contract_request(1, &BTreeMap::new(), &Sketch2D::default(), &sheet)
+    ///     .unwrap();
+    /// assert_eq!(method, "sketch.autoDimension");
+    /// ```
+    pub fn contract_request(
+        &self,
+        sketch_index: u64,
+        values: &BTreeMap<String, PanelValue>,
+        sketch: &crate::Sketch2D,
+        parameters: &ParameterSheet,
+    ) -> Result<(&'static str, serde_json::Value), DomainError> {
+        let recipe = SketchToolRecipe::from_values(self.kind, values);
+        let (method, mut arguments) = if self.kind == SketchToolKind::ProjectGeometry {
+            project_request(&recipe)
+        } else {
+            let points = recipe.resolve_points(sketch, parameters)?;
+            let entities = recipe.resolve_entities(parameters)?;
+            tool_request(&recipe, &points, &entities, parameters)?
+        };
+        let index = if self.kind == SketchToolKind::CreateBlock {
+            "sourceSketchIndex"
+        } else {
+            "sketchIndex"
+        };
+        arguments[index] = sketch_index.into();
+        Ok((method, arguments))
+    }
+
+    /// Do in `sketch` what the user gave to this tool. The first list has the entities that it made
+    /// or changed; the second has the typed sizes, as dimensions of these entities. The sketch stays unchanged when the tool refuses an input.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// use std::collections::BTreeMap;
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let mut sketch = Sketch2D::default();
+    /// let points = PanelValue::Selection(vec!["0,0".into(), "10 mm,0".into()]);
+    /// let values = BTreeMap::from([("points".to_owned(), points)]);
+    /// SketchToolSlice::new(SketchToolKind::Line)
+    ///     .edit_sketch(&values, &mut sketch, &sheet, &mut Default::default(), None)
+    ///     .unwrap();
+    /// assert_eq!(sketch.lines().len(), 1);
+    /// ```
+    pub fn edit_sketch(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        sketch: &mut crate::Sketch2D,
+        parameters: &ParameterSheet,
+        ids: &mut RecipeIdAllocator,
+        session: Option<(&super::SketchWireSession, u64)>,
+    ) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+        let recipe = SketchToolRecipe::from_values(self.kind, values);
+        let mut context = SketchEvalContext {
+            sketch,
+            parameters,
+            ids,
+            inference: inference_of(session)?,
+        };
+        let edit = edit_sketch(&recipe, &mut context)?;
+        let entities = edit.entities.into_iter().map(|id| id.0).collect();
+        Ok((entities, edit.sizes))
+    }
+
+    /// The position where a click closes the shape: the start of a line chain with two lines or
+    /// more. The start is not in the sketch before the tool ends, thus a pick cannot find it there.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let points = ["1 cm,0", "2 cm,0", "2 cm,1 cm"].map(String::from).to_vec();
+    /// let values = [("points".to_owned(), PanelValue::Selection(points))].into();
+    /// let line = SketchToolSlice::new(SketchToolKind::Line);
+    /// assert_eq!(line.closing_point(&values, &Sketch2D::default(), &sheet), Some([1.0, 0.0]));
+    /// ```
+    pub fn closing_point(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        sketch: &crate::Sketch2D,
+        parameters: &ParameterSheet,
+    ) -> Option<[f64; 2]> {
+        let recipe = SketchToolRecipe::from_values(self.kind, values);
+        if self.kind != SketchToolKind::Line || recipe.points.len() < 3 {
+            return None;
+        }
+        let points = recipe.resolve_points(sketch, parameters).ok()?;
+        points.first().map(|start| start.at)
+    }
+}
+
+fn inference_of(
+    session: Option<(&super::SketchWireSession, u64)>,
+) -> Result<Option<LineInference>, DomainError> {
+    let inference = session.map(|(session, sketch)| LineInference::of(session, sketch));
+    let inference = inference.transpose().map(Option::flatten);
+    inference.map_err(crate::sketch::SketchError::into_domain_error)
 }
 
 pub(super) fn create_sketch_tool(
@@ -124,8 +275,7 @@ impl CommandSlice for SketchToolSlice {
     }
 
     fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        let state = ToolPanelState::for_kind(self.kind);
-        Surface::Provided(build_tool_panel(self.kind, &state))
+        Surface::Provided(build_tool_panel(&SketchToolRecipe::new(self.kind)))
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {

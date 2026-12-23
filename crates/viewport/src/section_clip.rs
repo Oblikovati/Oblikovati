@@ -9,7 +9,7 @@ pub(crate) use cap::build_cap_triangles;
 /// Distinct cut-surface appearance for section caps (vivid magenta-rose tone).
 pub const SECTION_CAP_COLOR: [f32; 4] = [0.96, 0.08, 0.58, 1.0];
 
-/// Sectioning mode matching `oblikovati_model::part_design_view::SectionViewMode`.
+/// Sectioning mode for half, quarter, and three-quarter viewport clips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SectionClipMode {
     Half,

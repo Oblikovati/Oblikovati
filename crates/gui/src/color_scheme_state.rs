@@ -3,7 +3,7 @@ use oblikovati_api::{
     types::{GRADIENT_BACKGROUND, ONE_COLOR_BACKGROUND, TOKEN_VIEWPORT_BG},
     wire::SetColorSchemeArgs,
 };
-use oblikovati_model::{color_scheme::ColorSchemeRegistry, theme::ThemePalette};
+use oblikovati_command_core::{ColorSchemeRegistry, ThemePalette};
 use oblikovati_viewport::ViewportBackground;
 
 /// A palette snapshot shares one owner with API selection and geometry-independent background.
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn studio_default_follows_the_theme_and_named_schemes_override_it() {
         let mut registry = ColorSchemeRegistry::default();
-        let light = oblikovati_model::theme::ThemeDefinition::light().unwrap();
+        let light = oblikovati_command_core::ThemeDefinition::light().unwrap();
         let snapshot = |registry: &ColorSchemeRegistry| {
             GuiColorSchemeState::from_registry_and_theme(registry, Some(light.palette())).unwrap()
         };

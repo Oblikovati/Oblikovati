@@ -28,7 +28,7 @@ use crate::{
         wire_surfacing_fill::{wire_add_fill_surface, wire_add_fit_surface},
         wire_surfacing_fillets::wire_add_surface_fillet,
         wire_surfacing_mesh::wire_add_mesh,
-        wire_surfacing_primary::wire_add_network_surface,
+        wire_surfacing_network::wire_add_network_surface,
         wire_surfacing_subd::{wire_add_convert_to_base_feature, wire_add_freeform_box},
     },
     kernel::body_queries::hex_key,

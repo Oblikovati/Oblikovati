@@ -10,7 +10,6 @@ mod edits;
 mod section;
 mod validation;
 pub use section::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
-pub use validation::validate_camera as validate_part_camera;
 
 /// One view's authored display state. Example: `view.name()` identifies it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

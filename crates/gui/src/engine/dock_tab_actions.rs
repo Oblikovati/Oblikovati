@@ -5,8 +5,6 @@ use crate::widget_abi::DockTabAction;
 
 pub(super) struct DockTabOwners<'a> {
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
-    pub material: &'a mut crate::material_browser::MaterialBrowser,
-    pub appearance: &'a mut crate::material_browser::MaterialBrowser,
     pub parameters: &'a mut crate::parameters::GuiParameterEditor,
     pub selection: &'a mut crate::selection_filter::SelectionFilterPanel,
     pub history: &'a mut crate::history_browser::HistoryBrowser,
@@ -58,10 +56,8 @@ impl super::GuiFrameEngine {
             pop,
             over,
         );
-        activity.pending_layout |= dock_lifecycle_changed
-            || extra_layout
-            || self.plane_selection.active
-            || self.create_dialogs.is_opening();
+        activity.pending_layout |=
+            dock_lifecycle_changed || extra_layout || self.plane_selection.active;
         Ok((capture, activity))
     }
 }
@@ -104,8 +100,7 @@ pub(super) fn apply(
         DockTabAction::ModelBrowser => owners.workspace.panels.open_panel(DockPanel::Model),
         DockTabAction::LogPanel => owners.workspace.panels.open_panel(DockPanel::Log),
         DockTabAction::Favorites => owners.workspace.panels.open_panel(DockPanel::Favorites),
-        DockTabAction::MaterialBrowser => owners.material.open(),
-        DockTabAction::AppearanceBrowser => owners.appearance.open(),
+        DockTabAction::MaterialBrowser | DockTabAction::AppearanceBrowser => {}
         DockTabAction::Parameters => owners.parameters.set_open(true),
         DockTabAction::SelectionFilter => owners.selection.open(),
         DockTabAction::HistoryBrowser => owners.history.open(),
@@ -127,8 +122,6 @@ mod tests {
             true,
             DockTabOwners {
                 workspace: &mut engine.workspace,
-                material: &mut engine.material_browser,
-                appearance: &mut engine.appearance_browser,
                 parameters: &mut engine.parameter_editor,
                 selection: &mut engine.selection_filter,
                 history: &mut engine.history_browser,
@@ -136,18 +129,5 @@ mod tests {
         );
         assert!(engine.workspace.panels.favorites_visible());
         assert!(engine.workspace.pending_layout);
-        apply(
-            Some(DockTabAction::AppearanceBrowser),
-            true,
-            DockTabOwners {
-                workspace: &mut engine.workspace,
-                material: &mut engine.material_browser,
-                appearance: &mut engine.appearance_browser,
-                parameters: &mut engine.parameter_editor,
-                selection: &mut engine.selection_filter,
-                history: &mut engine.history_browser,
-            },
-        );
-        assert!(engine.appearance_browser.is_open());
     }
 }

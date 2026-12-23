@@ -155,38 +155,6 @@ impl SpatialSketch {
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 
-    /// Dispatch a mutating or session `sketch3d.*` wire command with evaluated host bodies and planes.
-    ///
-    /// Each body entry is `(body_name, vec_of_(face_key, normal, boundary_segments))`.
-    /// Each plane entry is `(aliases, face_index, [origin, u_axis, v_axis, normal])`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_api::wire::METHOD_SKETCH3_D_CREATE;
-    /// use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
-    /// use oblikovati_parameters::ParameterSheet;
-    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
-    /// let mut sketches = DocumentSketches::default();
-    /// let params = ParameterSheet::new(UnitsOfMeasure::default());
-    /// let mut ids = RecipeIdAllocator::default();
-    /// let _ = Sketch3D::dispatch_wire_command_with_context(
-    ///     &mut sketches, &params, &mut ids, &[], &[], METHOD_SKETCH3_D_CREATE, b"{}"
-    /// );
-    /// ```
-    #[allow(clippy::type_complexity)]
-    pub fn dispatch_wire_command_with_context(
-        sketches: &mut DocumentSketches,
-        params: &ParameterSheet,
-        ids: &mut RecipeIdAllocator,
-        bodies: &[(String, Vec<(Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>)>)],
-        planes: &[(Vec<String>, usize, [[f64; 3]; 4])],
-        method: &str,
-        request: &[u8],
-    ) -> Result<Vec<u8>, Error> {
-        let host = SpatialHostContext::from_slices(bodies, planes, &[], &[]);
-        dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
-    }
-
     /// Dispatch a mutating or session `sketch3d.*` wire command with evaluated bodies, planes, and 3D include refs.
     ///
     /// # Example

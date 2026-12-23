@@ -21,7 +21,7 @@ use std::f64::consts::{FRAC_1_SQRT_2, TAU};
 /// Example:
 /// ```ignore
 /// let plane = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 5.0)?;
-/// ```
+/// ```ignore
 pub fn primitive_plane(
     origin: [f64; 3],
     u_vec: [f64; 3],
@@ -74,7 +74,7 @@ pub fn primitive_plane(
 /// Example:
 /// ```ignore
 /// let cyl = primitive_cylinder([0.0; 3], [0.0, 0.0, 1.0], 2.0, 5.0)?;
-/// ```
+/// ```ignore
 pub fn primitive_cylinder(
     origin: [f64; 3],
     axis: [f64; 3],
@@ -109,7 +109,7 @@ pub fn primitive_cylinder(
 /// Example:
 /// ```ignore
 /// let sphere = primitive_sphere([0.0; 3], 3.0)?;
-/// ```
+/// ```ignore
 pub fn primitive_sphere(
     center: [f64; 3],
     radius: f64,
@@ -255,7 +255,7 @@ pub fn primitive_torus(
 /// ```ignore
 /// let faces = primitive_cube([0.0; 3], 4.0, 3.0, 2.0)?;
 /// assert_eq!(faces.len(), 6);
-/// ```
+/// ```ignore
 pub fn primitive_cube(
     origin: [f64; 3],
     size_x: f64,
@@ -338,7 +338,7 @@ pub fn primitive_cube(
 /// ```ignore
 /// let body = primitive_cube_brep_body([0.0; 3], 4.0, 3.0, 2.0)?;
 /// assert_eq!(body.faces.len(), 6);
-/// ```
+/// ```ignore
 pub fn primitive_cube_brep_body(
     origin: [f64; 3],
     size_x: f64,

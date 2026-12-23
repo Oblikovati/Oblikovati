@@ -97,6 +97,9 @@ pub(crate) fn dispatch_query(
     {
         return reply;
     }
+    if method == METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE && !source_params.is_empty() {
+        return handle_list_retrievable(doc, source_params, request_json);
+    }
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),

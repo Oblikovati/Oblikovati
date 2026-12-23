@@ -45,7 +45,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
     let editable_row = BrowserFeatureRow {
         id: feat_id,
         name: "Extrusion1".into(),
-        kind: "Extrude".into(),
+        kind: "Extrude",
         editable: true,
         suppressed: false,
         healthy: true,
@@ -54,7 +54,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
     let occurrence_row = BrowserFeatureRow {
         id: FeatureId::new(1).unwrap(),
         name: "Bracket:1".into(),
-        kind: "Occurrence".into(),
+        kind: "Occurrence",
         editable: false,
         suppressed: false,
         healthy: true,
@@ -132,7 +132,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
         BrowserFeatureRow {
             id: feat_id,
             name: "Suppressed1".into(),
-            kind: "Fillet".into(),
+            kind: "Fillet",
             editable: true,
             suppressed: true,
             healthy: true,
@@ -141,7 +141,7 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
         BrowserFeatureRow {
             id: FeatureId::new(8).unwrap(),
             name: "Broken1".into(),
-            kind: "Shell".into(),
+            kind: "Shell",
             editable: true,
             suppressed: false,
             healthy: false,
@@ -373,22 +373,4 @@ fn title_bar_close_without_event_clears_shell_panel_state() {
         Some(ShellPanelKind::Projects)
     );
     assert_eq!(engine.peek_cancelled_shell_panel(), None);
-}
-
-#[test]
-fn opening_a_shell_panel_cancels_active_sketch_panel() {
-    use crate::declarative::SketchPanelKind;
-    use oblikovati_command_core::ToolLaunchMode;
-    let mut engine = GuiFrameEngine::new().unwrap();
-    engine.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
-    assert_eq!(
-        engine.sketch_panels().active_panel(),
-        Some(SketchPanelKind::Line)
-    );
-    engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
-    assert_eq!(engine.sketch_panels().active_panel(), None);
-    assert_eq!(
-        engine.active_shell_panel(),
-        Some(ShellPanelKind::ApplicationOptions)
-    );
 }

@@ -136,32 +136,6 @@ impl Sketch2D {
         Ok(())
     }
 
-    pub fn set_geometry_text(
-        &mut self,
-        id: SketchEntityId,
-        mut style: SketchTextStyle,
-        parameter_bindings: Vec<SketchTextParameterBinding>,
-        layout: super::SketchGeometryTextLayout,
-    ) -> Result<(), SketchError> {
-        let anchor = super::geometry_text_path_anchor(self, layout.path)?;
-        normalize_bound_text_style(&mut style, &parameter_bindings)?;
-        super::geometry_text::validate_geometry_text_layout(self, &style.content, &layout)?;
-        let text = self
-            .texts
-            .iter_mut()
-            .find(|text| text.id == id)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "sketch text {id:?}: expected an existing text entity"
-                ))
-            })?;
-        text.anchor = anchor;
-        text.style = style;
-        text.parameter_bindings = parameter_bindings;
-        text.geometry_path = Some(layout);
-        Ok(())
-    }
-
     pub(super) fn capture_text_recipe(&self, recipe: &mut SketchRecipe) {
         if !self.texts.is_empty() {
             self.capture_point_ownership_metadata(recipe);

@@ -17,7 +17,7 @@ const SURFACE_COARSE_GRID: usize = 24;
 /// Example:
 /// ```ignore
 /// let (t, pt, dist) = closest_point_on_curve(&curve, [1.0, 2.0, 0.0], None);
-/// ```
+/// ```ignore
 pub fn closest_point_on_curve(
     curve: &NurbsCurve3D,
     query: [f64; 3],
@@ -35,7 +35,7 @@ pub fn closest_point_on_curve(
 /// Example:
 /// ```ignore
 /// let ([u, v], pt, dist) = closest_point_on_surface(&patch, [0.5, 0.5, 1.0], None);
-/// ```
+/// ```ignore
 pub fn closest_point_on_surface(
     patch: &NurbsSurfacePatch,
     query: [f64; 3],

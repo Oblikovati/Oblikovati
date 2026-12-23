@@ -185,7 +185,7 @@ fn drawing_fixture_deferred_controls(world: &mut BddWorld) {
 
 #[when("the user acknowledges the message")]
 fn drawing_fixture_acknowledge_deferred_message(world: &mut BddWorld) {
-    ops::click_control(world, "acknowledges");
+    ops::click_control(world, "OK");
 }
 
 #[then("the drawing opens in a new active document tab")]

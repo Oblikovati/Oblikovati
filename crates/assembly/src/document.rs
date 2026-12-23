@@ -405,7 +405,7 @@ impl AssemblyDocument {
         &mut self,
         recipe: AssemblyOccurrenceRecipe,
     ) -> Result<(), DomainError> {
-        recipe.validate().map_err(|e| doc_err("occurrence", e))?;
+        crate::document_ops::require_placement(&recipe)?;
         self.occurrences.push(recipe);
         self.touch();
         Ok(())
@@ -418,6 +418,14 @@ impl AssemblyDocument {
     ) -> Result<R, DomainError> {
         let row = self.find_occurrence_mut(session_id)?;
         Ok(f(row))
+    }
+    pub(crate) fn occurrences_and_wire_mut(
+        &mut self,
+    ) -> (
+        &mut Vec<AssemblyOccurrenceRecipe>,
+        &mut crate::document_ops::AssemblyWireState,
+    ) {
+        (&mut self.occurrences, &mut self.wire_state)
     }
 }
 

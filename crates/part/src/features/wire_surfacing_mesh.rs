@@ -27,14 +27,7 @@ pub(crate) fn wire_add_mesh(
     let args: Mesh = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_MESH, e))?;
     let mesh = parse_ascii_stl_mesh(&load_ascii_stl(&args.path)?)?;
     let (op, opts) = placed_mesh_op(mesh, args.solid);
-    finalize_with_mesh_options(
-        doc,
-        KIND_MESH,
-        None,
-        op,
-        SurfacingInputRefs::default(),
-        opts,
-    )
+    finalize_with_mesh_options(doc, KIND_MESH, op, SurfacingInputRefs::default(), opts)
 }
 
 fn placed_mesh_op(mesh: TriangleMesh, solid: bool) -> (SurfacingOperation, MeshFeatureOptions) {

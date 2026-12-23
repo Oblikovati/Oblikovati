@@ -21,8 +21,9 @@ use crate::{
             AdjacentSurface, ResolvedSurfaceInput, collect_refs, eval_length_expr,
             finalize_with_eval_options, finalize_with_mesh_options, finalize_with_refs,
             locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
-            resolve_last_n_surfaces, resolve_latest_surface_input, single_body_refs,
+            single_body_refs,
         },
+        wire_surfacing_selected::selected_surfaces,
     },
     surfacing::{
         ContinuityOrder, NurbsCurve3D,
@@ -50,14 +51,14 @@ pub(crate) fn wire_add_fill_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FILL_SURFACE, e))?;
     let cont = parse_continuity_str(&args.continuity, "fillSurface.continuity")?;
     let n = validate_fill_sides(args.sides)?;
-    let surfaces = resolve_last_n_surfaces(doc, eval, n, KIND_FILL_SURFACE)?;
+    let surfaces = selected_surfaces(doc, eval, p, n, KIND_FILL_SURFACE)?;
     let (op, b_opts) = build_n_sided_fill_op(&surfaces, cont)?;
     let refs = fill_surface_refs(surfaces);
     let opts = SurfacingEvalOptions {
         mesh_options: None,
         boundary_options: Some(b_opts),
     };
-    finalize_with_eval_options(doc, KIND_FILL_SURFACE, None, op, refs, opts)
+    finalize_with_eval_options(doc, KIND_FILL_SURFACE, op, refs, opts)
 }
 
 fn fill_surface_refs(surfaces: Vec<ResolvedSurfaceInput>) -> SurfacingInputRefs {
@@ -304,14 +305,7 @@ pub(crate) fn wire_add_fit_surface(
     let (deg, nu, nv) = validate_fit_dims(p, &args)?;
     let (mesh, geom_ref) = resolve_fit_cloud_mesh(doc, eval, args.cloud.trim(), nu, nv)?;
     let (op, opts) = fit_surface_mesh_op(mesh, deg, nu, nv);
-    finalize_with_mesh_options(
-        doc,
-        KIND_FIT_SURFACE,
-        None,
-        op,
-        single_body_refs(geom_ref),
-        opts,
-    )
+    finalize_with_mesh_options(doc, KIND_FIT_SURFACE, op, single_body_refs(geom_ref), opts)
 }
 
 fn fit_surface_mesh_op(
@@ -440,7 +434,7 @@ pub(crate) fn wire_add_bridge_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_BRIDGE_SURFACE, e))?;
     let cont_a = parse_continuity_str(&args.continuity_a, "bridgeSurface.continuityA")?;
     let cont_b = parse_continuity_str(&args.continuity_b, "bridgeSurface.continuityB")?;
-    let mut pair = resolve_last_n_surfaces(doc, eval, 2, KIND_BRIDGE_SURFACE)?;
+    let mut pair = selected_surfaces(doc, eval, p, 2, KIND_BRIDGE_SURFACE)?;
     let (b, a) = (pair.remove(1), pair.remove(0));
     let refs = SurfacingInputRefs {
         body_refs: collect_refs([a.geom_ref, b.geom_ref]),
@@ -449,7 +443,7 @@ pub(crate) fn wire_add_bridge_surface(
     let op = SurfacingOperation::FreeformBlend {
         spec: Box::new(default_bridge_spec(a.patch, b.patch, cont_a, cont_b)),
     };
-    finalize_with_refs(doc, KIND_BRIDGE_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_BRIDGE_SURFACE, op, refs)
 }
 
 fn default_bridge_spec(
@@ -481,11 +475,11 @@ pub(crate) fn wire_add_surface_offset(
     let args: SurfaceOffset =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
     let distance = eval_length_expr(doc, &args.distance, "surfaceOffset.distance")?;
-    let resolved = resolve_latest_surface_input(doc, eval, KIND_SURFACE_OFFSET)?;
+    let resolved = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?.remove(0);
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: resolved.patch,
         distance,
     };
     let refs = single_body_refs(resolved.geom_ref);
-    finalize_with_refs(doc, KIND_SURFACE_OFFSET, None, op, refs)
+    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, refs)
 }

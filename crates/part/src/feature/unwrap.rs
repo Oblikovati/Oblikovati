@@ -70,10 +70,9 @@ pub struct UnwrapDefinition {
 #[derive(Clone, Debug)]
 pub struct ResolvedUnwrap<'a> {
     pub faces: &'a [Vec<u8>],
-    pub alignment_vertex: Option<&'a [u8]>,
-    pub auto_face_chain: bool,
-    pub merge_result_body: bool,
     pub alignment: UnwrapAlignment,
+    /// An input that asks for more than the unfold of one face, which the kernel cannot do.
+    pub unsupported_option: Option<&'static str>,
 }
 
 impl UnwrapDefinition {
@@ -152,11 +151,22 @@ impl UnwrapDefinition {
     pub fn resolve(&self) -> ResolvedUnwrap<'_> {
         ResolvedUnwrap {
             faces: &self.recipe.faces,
-            alignment_vertex: self.recipe.alignment_vertex.as_deref(),
-            auto_face_chain: self.recipe.auto_face_chain,
-            merge_result_body: self.recipe.merge_result_body,
             alignment: self.recipe.alignment,
+            unsupported_option: self.unsupported_option(),
         }
+    }
+
+    fn unsupported_option(&self) -> Option<&'static str> {
+        let recipe = &self.recipe;
+        let options = [
+            ("face chain", recipe.auto_face_chain),
+            ("alignment vertex", recipe.alignment_vertex.is_some()),
+            ("linear edges", !recipe.linear_result_edges.is_empty()),
+            ("rigid edges", !recipe.rigid_result_edges.is_empty()),
+            ("seam edges", !recipe.seam_edges.is_empty()),
+        ];
+        let mut set = options.into_iter().filter(|(_, is_set)| *is_set);
+        set.next().map(|(name, _)| name)
     }
 }
 

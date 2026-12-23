@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The sheets of the active drawing for the Model Browser (#4308).
+
+use super::DesktopRuntime;
+use oblikovati_api::{
+    types::{
+        DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_DRAFT,
+        DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION, DrawingViewType, SHEET_LANDSCAPE,
+        SHEET_PORTRAIT, SHEET_SIZE_CUSTOM,
+    },
+    wire::{
+        DrawingViewInfo, ListDrawingViewsResult, ListSheetsResult, METHOD_DRAWING_LIST_SHEETS,
+        METHOD_DRAWING_VIEWS_LIST, SheetInfo,
+    },
+};
+use oblikovati_foundation::DocumentKind;
+use oblikovati_gui::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition, GuiDrawingDocument, GuiDrawingSheetRecipe,
+};
+use oblikovati_workspace::DocumentFiles;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn read_drawing(&mut self, issues: &mut Vec<String>) -> Option<GuiDrawingDocument> {
+        let active = self.workspace.active_document()?;
+        if active.kind() != DocumentKind::Drawing {
+            return None;
+        }
+        let listed: ListSheetsResult = self.query(METHOD_DRAWING_LIST_SHEETS, issues)?;
+        let sheets = listed.sheets.unwrap_or_default();
+        let active_sheet = sheets.iter().position(|sheet| sheet.active).unwrap_or(0);
+        let mut sheets: Vec<_> = sheets.into_iter().map(sheet_recipe).collect();
+        // The API lists only the views of the active sheet.
+        let views: Option<ListDrawingViewsResult> = self.query(METHOD_DRAWING_VIEWS_LIST, issues);
+        if let Some(sheet) = sheets.get_mut(active_sheet) {
+            let views = views.and_then(|reply| reply.views).unwrap_or_default();
+            let rows = views.into_iter().map(view_row);
+            sheet.views = rows.filter_map(|row| note(row, issues)).collect();
+        }
+        Some(GuiDrawingDocument {
+            sheets,
+            active_sheet,
+            model_reference: listed.model_reference,
+        })
+    }
+}
+
+fn note<T>(row: Result<T, String>, issues: &mut Vec<String>) -> Option<T> {
+    row.map_err(|cause| issues.push(cause)).ok()
+}
+
+fn sheet_recipe(sheet: SheetInfo) -> GuiDrawingSheetRecipe {
+    let portrait = sheet.height_mm > sheet.width_mm;
+    GuiDrawingSheetRecipe {
+        // The real size is in the two lengths, also for a standard sheet.
+        size: SHEET_SIZE_CUSTOM,
+        width_mm: sheet.width_mm,
+        height_mm: sheet.height_mm,
+        orientation: if portrait {
+            SHEET_PORTRAIT
+        } else {
+            SHEET_LANDSCAPE
+        },
+        border: sheet.has_border,
+        border_h_zones: sheet.border_h_zones,
+        border_v_zones: sheet.border_v_zones,
+        title_block: if sheet.has_title_block {
+            "Default".into()
+        } else {
+            String::new()
+        },
+        revision: sheet.revision,
+        ..GuiDrawingSheetRecipe::a3_landscape(&sheet.name)
+    }
+}
+
+fn view_row(view: DrawingViewInfo) -> Result<GuiDrawingBaseViewDefinition, String> {
+    let center = [view.center_xmm, view.center_ymm];
+    let mut row = GuiDrawingBaseViewDefinition::new(&view.name, view.scale, center)?;
+    let kind = VIEW_KINDS.iter().find(|(name, _)| *name == view.type_);
+    row.kind = kind.map(|(_, kind)| *kind).ok_or_else(|| {
+        let (name, kind) = (&view.name, &view.type_);
+        format!("drawing view {name:?} type {kind:?}: expected a view type of the API")
+    })?;
+    row.parent_view = Some(view.base_view).filter(|parent| !parent.is_empty());
+    Ok(row)
+}
+
+const VIEW_KINDS: [(&str, DrawingViewType); 6] = [
+    ("base", DRAWING_VIEW_BASE),
+    ("projected", DRAWING_VIEW_PROJECTED),
+    ("section", DRAWING_VIEW_SECTION),
+    ("detail", DRAWING_VIEW_DETAIL),
+    ("auxiliary", DRAWING_VIEW_AUXILIARY),
+    ("draft", DRAWING_VIEW_DRAFT),
+];

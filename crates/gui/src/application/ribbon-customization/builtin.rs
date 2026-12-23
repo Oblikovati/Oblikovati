@@ -4,6 +4,7 @@ use super::{
     Command, GuiRibbonSettingsStore, RibbonCustomization,
     settings_xml::{self, SettingsDocument},
 };
+use crate::accessible_controls::AccessibleControls;
 use crate::ribbon::RibbonTab;
 use std::collections::BTreeSet;
 
@@ -274,14 +275,6 @@ impl RibbonCustomization {
         self.command_error = Some(error);
         self.command_error_opening = true;
     }
-    pub(crate) fn relocate_builtin_reported(&mut self, id: &str, expanded: bool) -> bool {
-        if let Err(error) = self.relocate_builtin(id, expanded) {
-            self.command_error = Some(error);
-            self.command_error_opening = true;
-            return false;
-        }
-        true
-    }
     /// Draw a built-in command and its location menu; example: `layout.builtin_draw(ui, id, false, draw)`.
     pub(crate) fn builtin_draw(
         &mut self,
@@ -298,15 +291,6 @@ impl RibbonCustomization {
             |_| draw(),
             || unavailable_shortcut(ui),
         )
-    }
-    pub(crate) fn builtin_draw_with_shortcut(
-        &mut self,
-        ui: &imgui::Ui,
-        id: &str,
-        draw: impl FnOnce(),
-        shortcut: impl FnOnce(),
-    ) -> bool {
-        self.draw_builtin_with_menu(ui, id, false, false, |_| draw(), shortcut)
     }
     pub(crate) fn builtin_group_draw(
         &mut self,
@@ -361,7 +345,7 @@ impl RibbonCustomization {
         } else {
             "Move to Expanded Panel"
         };
-        if ui.menu_item(label)
+        if ui.menu_row(label)
             && let Err(error) = self.relocate_builtin(id, !expanded)
         {
             self.command_error = Some(error);
@@ -374,19 +358,19 @@ impl RibbonCustomization {
             } else {
                 "Ungroup Commands from Drop-Down Menu"
             };
-            if ui.menu_item(label)
+            if ui.menu_row(label)
                 && let Err(error) = self.set_builtin_ungrouped(id, !ungrouped)
             {
                 self.report_command_error(error);
             }
         }
-        if id == crate::shell_ribbon::ID
+        if id == "builtin.part.modify.shell"
             && !expanded
             && let Some(_size) = ui.begin_menu("Button Size")
         {
             for (label, large) in [("Standard", false), ("Large", true)] {
                 if ui
-                    .menu_item_config(label)
+                    .menu_row_config(label)
                     .selected(self.builtin_large(id) == large)
                     .build()
                     && let Err(error) = self.set_builtin_large(id, large)
@@ -400,7 +384,7 @@ impl RibbonCustomization {
 }
 
 fn unavailable_shortcut(ui: &imgui::Ui) {
-    ui.menu_item_config("Add to Quick Access Toolbar")
+    ui.menu_row_config("Add to Quick Access Toolbar")
         .enabled(false)
         .build();
 }

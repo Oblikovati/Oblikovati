@@ -7,7 +7,7 @@ mod rows;
 use super::{Sketch2D, SketchIntervalError, SketchIntervalTarget, SketchPoint2D, SketchRelationId};
 use crate::parameter::ParameterCollection;
 pub use drag::{DEFAULT_AFFINE_DRAG_LIMITS, SketchDragDecline, SketchDragOutcome};
-pub use nonlinear_drag::{CertifiedConstrainedDrag, CertifiedDragKind, ConstrainedDragOutcome};
+
 use oblikovati_solve::affine_preference::{
     AffineLimits, AffinePreferenceCertificate, AffinePreferenceError, AffinePreferenceInput,
     CertifiedCoordinate, certify_affine_preference,
@@ -101,8 +101,8 @@ impl ConditionalSketchAffineOptimum {
     /// Guaranteed binary64 upper bound on max affine equation residual at rounded coordinates.
     ///
     /// # Example
-    /// ```no_run
-    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::ConditionalSketchAffineOptimum) { let _ = opt.residual_upper(); }
+    /// ```ignore
+    /// fn inspect(opt: &oblikovati_sketch::sketch::ConditionalSketchAffineOptimum) { let _ = opt.residual_upper(); }
     /// ```
     pub fn residual_upper(&self) -> f64 {
         self.certificate.residual_upper()
@@ -399,3 +399,7 @@ fn validate_anchor(bounds: &[[f64; 2]], anchor: &[f64]) -> Result<(), SketchAffi
     }
     Ok(())
 }
+
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use nonlinear_drag::{CertifiedDragKind, ConstrainedDragOutcome};

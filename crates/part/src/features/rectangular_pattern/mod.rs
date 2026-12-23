@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Rectangular` (alias `"RPAT"`).
 
+mod panel;
+
+use crate::features::panel_values::{choice_value, feature_values, step_values};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
         FeatureId,
         part::PartFeatureDefinition,
-        rectangular_pattern::{RectangularPatternDefinition, RectangularPatternRecipe},
+        rectangular_pattern::{
+            PatternTargetMode, RectangularPatternDefinition, RectangularPatternRecipe,
+        },
     },
     features::{
+        feature_args::vector_arg,
+        pattern_args::{
+            occurrence_count, pattern_args, require_supported_placement, suppressed_elements,
+        },
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map,
         },
-        wire_helpers::{
-            json_length_cm, json_name, json_u64, resolve_source_feature_id, scalar, scalar_f64_at,
-            scalar_int, wire_err,
-        },
+        wire_helpers::{json_name, scalar, scalar_f64_at, scalar_int, wire_err},
     },
 };
 use oblikovati_api::{
@@ -25,11 +31,13 @@ use oblikovati_api::{
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
         METHOD_FEATURES_GET,
+        featureargs::{self, PatternRectangular},
     },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+pub(crate) use panel::panel_request;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
@@ -46,6 +54,13 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
+    FieldBlueprint::Selector {
+        id: "direction1",
+        label: "Direction 1 (default: X axis)",
+        kind: SelectorKind::Axis,
+        min_count: 0,
+        max_count: Some(1),
+    },
     FieldBlueprint::PositiveQuantity {
         id: "spacing1",
         label: "Direction 1 Spacing",
@@ -57,6 +72,13 @@ const FIELDS: &[FieldBlueprint] = &[
         label: "Direction 1 Count",
         dimension: Dimension::Unitless,
         default_expr: "2",
+    },
+    FieldBlueprint::Selector {
+        id: "direction2",
+        label: "Direction 2 (default: Y axis)",
+        kind: SelectorKind::Axis,
+        min_count: 0,
+        max_count: Some(1),
     },
     FieldBlueprint::Quantity {
         id: "spacing2",
@@ -110,35 +132,103 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
 pub(crate) fn wire_add(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let source = FeatureId(resolve_source_feature_id(doc, v)?);
-    let count = json_u64(v, "count").unwrap_or(2) as u32;
-    let step = json_length_cm(doc, v, "spacing", 1.5)?;
-    let def = PartFeatureDefinition::rectangular_pattern_solid(source, count, [step, 0.0, 0.0])?;
+    let kind = featureargs::KIND_PATTERN_RECTANGULAR;
+    let (sources, args) = pattern_args::<PatternRectangular>(doc, v, kind)?;
+    let mut recipe = rectangular_recipe(sources, args)?;
+    recipe.options.pattern_mode = pattern_mode(doc, &recipe.sources)?;
+    let def = RectangularPatternDefinition::from_parts(recipe);
+    let def = def.map_err(|cause| wire_err("rectangular pattern", cause))?;
+    let def = PartFeatureDefinition::RectangularPattern(Box::new(def));
     Ok((json_name(v, "RectangularPattern"), def))
 }
 
-fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
+/// Sources that made bodies of their own repeat as bodies; the others repeat their operation.
+fn pattern_mode(
+    doc: &PartDocument,
+    sources: &[FeatureId],
+) -> Result<PatternTargetMode, DomainError> {
+    for source in sources {
+        let feature = doc.features().get(*source);
+        let feature = feature.map_err(|cause| wire_err("sourceFeatures", cause))?;
+        match feature.definition() {
+            PartFeatureDefinition::SketchPrism(prism) if prism.boolean_operation().is_none() => {}
+            _ => return Ok(PatternTargetMode::Features),
+        }
+    }
+    Ok(PatternTargetMode::Solid)
+}
+
+fn rectangular_recipe(
+    sources: Vec<FeatureId>,
+    args: PatternRectangular,
+) -> Result<RectangularPatternRecipe, DomainError> {
+    let placement = &args.pattern_placement;
+    require_supported_placement(placement, &[&args.count_x_expr, &args.count_y_expr])?;
+    let counts = [
+        occurrence_count(args.count_x, "countX", 2)?,
+        occurrence_count(args.count_y, "countY", 1)?,
+    ];
+    Ok(RectangularPatternRecipe {
+        version: 1,
+        sources,
+        counts,
+        fitted: is_fitted(&placement.spacing_type)?,
+        suppressed: suppressed_elements(placement)?,
+        steps: [
+            grid_step(args.step_x, "stepX", counts[0])?,
+            grid_step(args.step_y, "stepY", counts[1])?,
+        ],
+        mid_plane: [args.mid_plane_x, args.mid_plane_y],
+        options: Default::default(),
+    })
+}
+
+fn is_fitted(spacing: &str) -> Result<bool, DomainError> {
+    match spacing {
+        "" | "spacing" => Ok(false),
+        "fitted" => Ok(true),
+        other => Err(wire_err(
+            format!("spacingType {other:?}"),
+            "spacing or fitted",
+        )),
+    }
+}
+
+fn grid_step(step: Option<Vec<f64>>, key: &str, count: u32) -> Result<[f64; 3], DomainError> {
+    match vector_arg(step, key)? {
+        Some(step) => Ok(step),
+        None if count == 1 => Ok([0.0; 3]),
+        None => Err(wire_err(key, format!("three components for count {count}"))),
+    }
+}
+
+fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::RectangularPattern(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let sources = r
-        .sources
-        .iter()
-        .map(|id| format!("feature:{}", id.0))
-        .collect();
+    let mode = match (r.fitted, r.mid_plane[0]) {
+        (true, _) => "Distance",
+        (false, true) => "MidPlane",
+        (false, false) => "Spacing",
+    };
+    let [(first, spacing1), (second, spacing2)] = r.steps.map(step_values);
     panel_map([
-        ("sources", sel_val(sources)),
+        ("sources", feature_values(&r.sources)),
+        ("direction1", first),
+        ("spacing1", spacing1),
         ("count1", PanelValue::Expression(r.counts[0].to_string())),
-        ("spacing1", expr_val(crate::vec3::norm(r.steps[0]), "cm")),
+        ("direction2", second),
+        ("spacing2", spacing2),
         ("count2", PanelValue::Expression(r.counts[1].to_string())),
-        ("spacing2", expr_val(crate::vec3::norm(r.steps[1]), "cm")),
+        ("spacing_mode", choice_value(mode)),
     ])
 }
 

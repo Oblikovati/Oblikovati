@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{RibbonDrawOwners, request_context_menu_when_clicked};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplayState, RibbonPlacement};
 use crate::ribbon::{DocumentRibbon, RibbonFrame};
 use crate::{GuiFrameRequest, GuiShellAction};
@@ -110,7 +111,7 @@ fn side_tabs(
         let mut hovered = false;
         for tab in &frame.tabs {
             let chosen = ui
-                .selectable_config(tab.label())
+                .choice_row_config(tab.label())
                 .selected(ribbon.active == *tab)
                 .size([width - SIDE_TABS_PADDING, 0.])
                 .build();
@@ -196,11 +197,7 @@ pub(super) fn with_ribbon_panel_owners(
         preferences: owners.preferences,
         editor: owners.theme_editor,
         workspace: owners.workspace,
-        workspaces: owners.workspaces,
         quick_access: owners.quick_access,
-        precise_input: owners.precise_input,
-        sketch_pattern: owners.sketch_pattern,
-        create_block: owners.create_block,
         customization: &mut ribbon.customization,
         team_web: &mut ribbon.team_web,
         active_tab: active,

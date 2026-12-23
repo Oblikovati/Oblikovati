@@ -21,7 +21,7 @@ use oblikovati_command_core::{
     CommandSlice, CommandToken as Tok, FeatureSlice, PanelValue as PV, Surface, ToolLaunchMode,
     ToolPick, ToolStepOutcome, parse_coord,
 };
-use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DomainError, FeatureId};
+use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureSlice};
 use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
 use oblikovati_storage::RawDocumentPackage;
@@ -62,7 +62,7 @@ fn add_box(p: &mut PartDocument, ev: &mut PartEvaluationService, id: u64, b: [f6
     });
     let sk_2d = Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap();
     let sk = p.add_sketch(&format!("S{id}"), plane, sk_2d).unwrap();
-    let ext = json!({"sketch": sk.0, "distance": d});
+    let ext = json!({"sketchIndex": sk.0, "distance": d});
     add_feat(p, ev, featureargs::KIND_EXTRUDE, ext)
 }
 fn build_two_box_part() -> EvaluatedPart {
@@ -75,14 +75,13 @@ fn build_two_box_part() -> EvaluatedPart {
 fn build_unhealthy_part() -> EvaluatedPart {
     let mut part = PartDocument::new(DocumentId::new(802).unwrap(), "BadPart");
     let mut ev = PartEvaluationService::new();
-    let bid = add_box(&mut part, &mut ev, 50, [0., 0., 0., 4., 3., 2.]);
+    add_box(&mut part, &mut ev, 50, [0., 0., 0., 4., 3., 2.]);
     let e1 = ev.evaluate(&mut part).unwrap();
-    let bk = STANDARD.encode(e1.body_reference_key(DatumFeatureId(bid)).unwrap());
     let hit = e1
         .pick_edge([4., 1.5, 10.], [0., 0., -1.], 0.05)
         .unwrap()
         .unwrap();
-    let fp = json!({"bodyKey": bk, "edgeKeys": [STANDARD.encode(hit.key)], "radius": 50.});
+    let fp = json!({"edgeRefs": [STANDARD.encode(hit.key)], "radius": "500 mm"});
     add_feat(&mut part, &mut ev, featureargs::KIND_FILLET, fp);
     ev.evaluate(&mut part).unwrap()
 }

@@ -16,6 +16,9 @@ pub use sketch_region::{SketchRegionFailure, SketchRegionPick as SolvedSketchPro
 
 use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane};
 
+/// The established point limit of a sampled sketch curve.
+const MAXIMUM_CURVE_POINTS: u32 = 4096;
+
 /// Service facade wrapping Martensite 2D sketch evaluation, picking, and region extraction.
 pub struct SketchKernelService;
 
@@ -62,6 +65,88 @@ impl SketchKernelService {
             query,
             planar_curve::PlanarPickOptionsV1::default(),
         )
+    }
+
+    /// The entity nearest to `query` and at most `radius` away. A sketch point wins over a curve,
+    /// because the curve covers the points on it.
+    pub fn pick_nearest(
+        sketch: &Sketch2D,
+        query: [f64; 2],
+        radius: f64,
+    ) -> Option<SketchPickWitness> {
+        let near = entities_near(sketch, query, radius);
+        near.into_iter().min_by(|a, b| {
+            let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
+            on_curve.then(a.distance.total_cmp(&b.distance))
+        })
+    }
+
+    /// The point or, with `curves`, the curve nearest to `query` and at most `radius` away.
+    pub fn pick_nearest_of(
+        sketch: &Sketch2D,
+        query: [f64; 2],
+        radius: f64,
+        curves: bool,
+    ) -> Option<SketchPickWitness> {
+        let near = entities_near(sketch, query, radius).into_iter();
+        near.filter(|found| found.curve.is_some() == curves)
+            .min_by(|a, b| a.distance.total_cmp(&b.distance))
+    }
+
+    /// Sample one curve for display with at most `deflection` between the curve and its chords.
+    pub fn sample_curve(
+        sketch: &Sketch2D,
+        curve: SketchEntityId,
+        deflection: f64,
+    ) -> Result<Vec<[f64; 2]>, String> {
+        use planar_curve::sketch::{SketchDisplayPrimitive, sample_sketch_entity};
+        match sample_sketch_entity(sketch, curve, display_sampling(deflection))?.primitive {
+            SketchDisplayPrimitive::Curve(points) => Ok(points),
+            SketchDisplayPrimitive::Point(point) => Ok(vec![point, point]),
+            SketchDisplayPrimitive::GlyphEdges(_) => Err(format!(
+                "sketch entity {}: expected a curve, got text",
+                curve.0
+            )),
+        }
+    }
+
+    /// Sample all curves and text of a sketch for display, one polyline for each path.
+    pub fn sample_curves(sketch: &Sketch2D, deflection: f64) -> Result<Vec<Vec<[f64; 2]>>, String> {
+        use planar_curve::sketch::{SketchDisplayPrimitive, sample_sketch_display};
+        let report = sample_sketch_display(sketch, display_sampling(deflection))?;
+        let paths = report.entities.into_iter().map(|it| match it.primitive {
+            SketchDisplayPrimitive::Curve(points) => vec![points],
+            SketchDisplayPrimitive::GlyphEdges(paths) => paths,
+            SketchDisplayPrimitive::Point(_) => Vec::new(),
+        });
+        Ok(paths.flatten().collect())
+    }
+
+    /// The point of a segment that is nearest to an endless line with a unit direction.
+    ///
+    /// # Example
+    /// ```
+    /// let down = [[1.0, 5.0, 9.0], [0.0, 0.0, -1.0]];
+    /// let at = oblikovati_sketch::SketchKernelService::nearest_on_segment(down, [0.0; 3], [4.0, 0.0, 0.0]);
+    /// assert_eq!(at, [1.0, 0.0, 0.0]);
+    /// ```
+    pub fn nearest_on_segment(line: [[f64; 3]; 2], start: [f64; 3], end: [f64; 3]) -> [f64; 3] {
+        let [origin, direction] = line;
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let across = |from: [f64; 3], to: [f64; 3]| {
+            let vector: [f64; 3] = std::array::from_fn(|i| to[i] - from[i]);
+            let along = dot(vector, direction);
+            std::array::from_fn(|i| vector[i] - direction[i] * along)
+        };
+        let (side, offset) = (across(start, end), across(start, origin));
+        let at = dot(offset, side) / dot(side, side);
+        // A segment along the view is one point on the screen, thus each of its points is correct.
+        let at = if at.is_finite() {
+            at.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        std::array::from_fn(|i| start[i] + (end[i] - start[i]) * at)
     }
 
     /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.
@@ -136,5 +221,27 @@ impl SketchKernelService {
     ) -> Result<f64, String> {
         let witness = Self::pick_entity(sketch, entity, query).map_err(|c| c.to_string())?;
         Ok(witness.distance)
+    }
+}
+
+/// A curve that the kernel cannot measure is not selectable, and the others stay selectable.
+fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
+    let options = planar_curve::PlanarPickOptionsV1::default();
+    let Ok(pick) = planar_curve::sketch::SketchPickQuery::new(sketch, query, options) else {
+        return Vec::new();
+    };
+    let index = sketch.read_index();
+    let entities = index.entity_ids().iter();
+    entities
+        .filter_map(|id| pick.candidate(*id).ok())
+        .filter(|found| found.distance <= radius)
+        .collect()
+}
+
+fn display_sampling(deflection: f64) -> planar_curve::sketch::SketchSamplingOptionsV1 {
+    planar_curve::sketch::SketchSamplingOptionsV1 {
+        working_scale: 1.0,
+        deflection,
+        maximum_curve_points: MAXIMUM_CURVE_POINTS,
     }
 }

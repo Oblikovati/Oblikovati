@@ -44,17 +44,20 @@ mod thicken_offset_chain;
 pub(super) mod thread;
 mod thread_overlay;
 mod tolerances;
-pub use fillet_topology::{SharedFilletVertex, SolidFilletEdgeGroups};
-pub use finish::{finish_appearance_rgb_u8, finish_appearance_rgba};
+
+#[cfg(test)]
+pub use finish::finish_appearance_rgba;
+#[cfg(test)]
 pub use mark::{MarkEligibility, check_mark_eligibility};
-pub use repair_bodies_diag::{RepairBodyDiagnostic, RepairFaceNormalArrow};
+
 pub use rigid_motion::RigidMotion;
-pub use ruled_surface::RuledSurfaceArrow;
-pub use sculpt::{SculptPreviewReport, preview_sculpt_curves};
+
+#[cfg(test)]
+pub use sculpt::preview_sculpt_curves;
+#[cfg(test)]
+pub use stitch::analyze_stitch_surfaces;
 pub(crate) use stitch::stitch_shapes;
-pub use stitch::{StitchAnalysisReport, StitchFreeEdgeReport, analyze_stitch_surfaces};
-pub use surface_trim::SurfaceTrimRegionPreview;
-pub use thread::ThreadableFaceInfo;
+
 mod naming;
 pub(super) use delete_face::DeleteFaceRequest;
 pub(super) use draft::DraftRequest;
@@ -62,7 +65,6 @@ pub(super) use hole::{HoleRequest, build_hole_tool};
 pub(super) use slot::{SlotRequest, build_slot_tools};
 mod queries;
 pub use naming::BlendNamedTopology;
-pub(super) use naming::CapturedBlendTopology;
 pub(crate) use naming::{MirrorTopologySpec, PreservedDerivedBody};
 type SplitTopologyNames = std::collections::BTreeMap<Vec<u8>, Vec<Vec<u8>>>;
 

@@ -270,8 +270,10 @@ pub(super) fn insert_line_or_point(
         alloc_entity(ctx.allocator)?,
         alloc_entity(ctx.allocator)?,
     );
-    dst.add_point(p0, a).map_err(|e| Error(e.to_string()))?;
-    dst.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
+    dst.add_defining_point(p0, a)
+        .map_err(|e| Error(e.to_string()))?;
+    dst.add_defining_point(p1, b)
+        .map_err(|e| Error(e.to_string()))?;
     dst.add_line(lid, [p0, p1])
         .map_err(|e| Error(e.to_string()))?;
     Ok(vec![lid.0])
@@ -284,7 +286,7 @@ pub(super) fn insert_circle(
     radius: f64,
 ) -> Result<Vec<u64>, Error> {
     let (cid, id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    dst.add_point(cid, center)
+    dst.add_defining_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
     dst.add_circle(id, cid, radius)
         .map_err(|e| Error(e.to_string()))?;
@@ -305,11 +307,11 @@ pub(super) fn insert_arc(
         alloc_entity(ctx.allocator)?,
         alloc_entity(ctx.allocator)?,
     );
-    dst.add_point(c, center)
+    dst.add_defining_point(c, center)
         .map_err(|err| Error(err.to_string()))?;
-    dst.add_point(s, start)
+    dst.add_defining_point(s, start)
         .map_err(|err| Error(err.to_string()))?;
-    dst.add_point(e, end)
+    dst.add_defining_point(e, end)
         .map_err(|err| Error(err.to_string()))?;
     dst.add_arc(aid, c, [s, e], ccw)
         .map_err(|err| Error(err.to_string()))?;
@@ -324,7 +326,7 @@ pub(super) fn insert_ellipse(
     radii: [f64; 2],
 ) -> Result<Vec<u64>, Error> {
     let (cid, eid) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    dst.add_point(cid, center)
+    dst.add_defining_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
     let ellipse = SketchEllipse2D::new(eid, cid, axis, radii).map_err(|e| Error(e.to_string()))?;
     dst.add_ellipse(ellipse).map_err(|e| Error(e.to_string()))?;
@@ -347,7 +349,8 @@ pub(super) fn insert_spline(
     let mut pt_ids = Vec::with_capacity(pts.len());
     for &p in pts {
         let pid = alloc_entity(ctx.allocator)?;
-        dst.add_point(pid, p).map_err(|e| Error(e.to_string()))?;
+        dst.add_defining_point(pid, p)
+            .map_err(|e| Error(e.to_string()))?;
         pt_ids.push(pid);
     }
     let sid = alloc_entity(ctx.allocator)?;

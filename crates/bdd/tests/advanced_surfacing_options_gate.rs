@@ -29,7 +29,7 @@ fn surfacing_freeform_curve_and_diagnostic_options_are_live_and_distinct() {
     verify_distinct_freeform_box_options(&proc);
     verify_distinct_freeform_plane_areas(&proc);
     verify_distinct_cv_curve_lengths(&proc);
-    verify_diagnostic_shading_and_panel_capture(&proc);
+    verify_diagnostic_shading_and_stripe_capture(&proc);
 }
 
 fn verify_distinct_quad_ball_options(proc: &AppProcess) {
@@ -179,7 +179,7 @@ fn measure_latest_body(proc: &AppProcess, measure_type: &str, collection: &str) 
     val
 }
 
-fn verify_diagnostic_shading_and_panel_capture(proc: &AppProcess) {
+fn verify_diagnostic_shading_and_stripe_capture(proc: &AppProcess) {
     cycle_diagnostic_shading_modes(proc);
     let tmp = tempfile::tempdir().expect("options capture tempdir");
     let _ = wire_json(proc, METHOD_COMMANDS_EXECUTE, json!({ "id": "Cancel" }));
@@ -189,10 +189,10 @@ fn verify_diagnostic_shading_and_panel_capture(proc: &AppProcess) {
         METHOD_COMMANDS_EXECUTE,
         json!({ "id": "Surface.ZebraAnalysis" }),
     );
-    let zebra_img = capture_gate_window(proc, tmp.path(), "02_zebra_panel");
+    let zebra_img = capture_gate_window(proc, tmp.path(), "02_zebra_stripes");
     assert!(
         count_differing_pixels(&closed_img, &zebra_img) > 500,
-        "Zebra Analysis declarative Properties panel must visibly render in live window capture"
+        "the Zebra Analysis command must draw stripes on the body in the live window"
     );
 }
 

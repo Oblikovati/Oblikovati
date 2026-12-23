@@ -227,7 +227,7 @@ fn sketch_entities_curves_constraints_dimensions_and_dof_status() {
         json!({"sketchIndex": sid, "kind": "circle", "points": [[2.0, 2.0]], "radius": "10 mm"}),
         json!({"sketchIndex": sid, "kind": "circle", "points": [[3.0, 3.0]], "radius": "0.02 m"}),
         json!({"sketchIndex": sid, "kind": "circle", "points": [[4.0, 4.0]], "radius": "1 in"}),
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[6.0, 6.0]], "radius": ""}),
+        json!({"sketchIndex": sid, "kind": "circle", "points": [[6.0, 6.0]], "radius": "1 cm"}),
         json!({"sketchIndex": sid, "kind": "circle", "variant": "threePoint", "points": [[0.0, 0.0], [10.0, 0.0], [0.0, 10.0]]}),
         json!({"sketchIndex": sid, "kind": "arc", "points": [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]}),
         json!({"sketchIndex": sid, "kind": "arc", "variant": "threePoint", "points": [[0.0, 0.0], [5.0, 5.0], [10.0, 0.0]]}),
@@ -335,7 +335,7 @@ fn multi_kind_save_reopen_update_auto_link_and_io_rejections() {
         call_json(
             &host,
             "features.add",
-            json!({"kind": "extrude", "args": {"name": "E1", "sketch": sk, "distance": 1.0}}),
+            json!({"kind": "extrude", "args": {"name": "E1", "sketchIndex": sk, "distance": 1.0}}),
         );
         call_json(
             &host,

@@ -148,6 +148,8 @@ fn shell_prefs_hud_and_display_options_round_trip() {
         assert!(hud.enabled);
         hud.enabled = false;
         assert!(!client.application().set_hud_options(&hud).unwrap().enabled);
+        // The sketch options are the only store of these values.
+        assert_eq!(client.application().hud_options().unwrap(), hud);
 
         let mut disp = client.display().options().unwrap();
         disp.use_ray_tracing = true;
@@ -371,7 +373,7 @@ fn shell_document_properties_set_get_and_list() {
         assert_eq!(prop.property.value, value);
         let list = ListPropertiesArgs { document };
         let listed = client.documents().list_properties(&list).unwrap();
-        assert_eq!(listed.properties.unwrap().len(), 2);
+        assert_eq!(listed.properties.unwrap().len(), 1);
     });
 }
 

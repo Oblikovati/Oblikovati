@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The values that the boundary, ruled, and network panels show for a feature (#4308).
+use super::panel_parts::{number, shown_choice, shown_continuity, shown_reference};
+use crate::{
+    feature::{
+        part::PartFeatureDefinition,
+        ruled_surface::{RuledSurfaceDefinition, RuledSurfaceType},
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation},
+    },
+    features::{
+        panel_values::axis_values, spec::prelude::*,
+        wire_helpers::dto::resolve_open_or_closed_profile,
+    },
+    kernel::body_queries::hex_key,
+    surfacing::{fillets_blends::FlangeDirection, tool_contract::ContinuityOrder},
+    vec3,
+};
+use oblikovati_sketch::DocumentSketchId;
+use std::collections::BTreeSet;
+
+pub(super) const RULINGS: &[(&str, &str)] = &[
+    ("Normal", "normal"),
+    ("Tangent", "tangent"),
+    ("Sweep", "sweep"),
+];
+
+/// The profile of the sketch that has exactly these curves.
+fn profile_with(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    curves: &BTreeSet<u64>,
+) -> Option<String> {
+    let profile = |index| resolve_open_or_closed_profile(doc, sketch, index, None, true).ok();
+    let mut profiles = (0..).map_while(profile);
+    let index = profiles.position(|profile| {
+        let own = profile.outer.iter().chain(profile.holes.iter().flatten());
+        own.map(|curve| curve.curve.0).collect::<BTreeSet<_>>() == *curves
+    })?;
+    Some(format!("sketch:{}/profile/{index}", sketch.0))
+}
+
+fn shown_list(references: &[SurfacingGeometryRef]) -> PanelValue {
+    sel_val(references.iter().filter_map(shown_reference).collect())
+}
+
+pub(super) fn hydrate_boundary(
+    def: &PartFeatureDefinition,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    match def {
+        PartFeatureDefinition::BoundaryPatch(patch) => {
+            let edges = patch.edge_sets().iter().flat_map(|set| &set.edges);
+            let edges: Vec<_> = edges.copied().collect();
+            let curves = edges.iter().map(|edge| edge.entity().0).collect();
+            let sketch = edges.first().map(|edge| edge.sketch());
+            let profile = sketch.and_then(|sketch| profile_with(doc, sketch, &curves));
+            panel_map([("edges", sel_val(profile.into_iter().collect()))])
+        }
+        PartFeatureDefinition::Surfacing(surface) => boundary_of_edges(surface),
+        _ => InitialPanelValues::new(),
+    }
+}
+
+/// Edges with different conditions show nothing, and the edit then refuses the feature.
+fn boundary_of_edges(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
+    let refs = surface.input_refs();
+    let all = [refs.sketch_curve_refs.as_slice(), refs.body_refs.as_slice()].concat();
+    let options = surface.boundary_options().cloned().unwrap_or_default();
+    let rails = &options.guide_rail_refs;
+    let mut edges = all[..all.len().saturating_sub(rails.len())].to_vec();
+    edges.dedup();
+    let crown = match surface.operation() {
+        SurfacingOperation::Square { crown, .. } => *crown,
+        _ => 0.0,
+    };
+    let condition = |index: usize| {
+        let constraint = options.constraints.get(index);
+        constraint.map_or((ContinuityOrder::G0Position, 1.0), |constraint| {
+            (constraint.continuity, constraint.tangent_scale)
+        })
+    };
+    let first = condition(0);
+    if (0..options.constraints.len()).any(|index| condition(index) != first) {
+        return InitialPanelValues::new();
+    }
+    panel_map([
+        ("edges", shown_list(&edges)),
+        ("condition", shown_continuity(first.0)),
+        ("weight", number(first.1)),
+        ("crown", expr_val(crown, "cm")),
+        ("guideRails", shown_list(rails)),
+    ])
+}
+
+pub(super) fn hydrate_ruled(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    match def {
+        PartFeatureDefinition::RuledSurface(ruled) => ruled_of_edges(ruled),
+        PartFeatureDefinition::Surfacing(surface) => match surface.operation() {
+            SurfacingOperation::Flange { .. } => ruled_of_side(surface),
+            _ => ruled_of_sketch(surface, doc),
+        },
+        _ => InitialPanelValues::new(),
+    }
+}
+
+fn shown_direction(direction: Option<[f64; 3]>) -> PanelValue {
+    direction.map_or(sel_val(Vec::new()), |direction| {
+        axis_values([0.0; 3], direction)
+    })
+}
+
+fn ruled_of_edges(ruled: &RuledSurfaceDefinition) -> InitialPanelValues {
+    let ruling = match ruled.ruled_type() {
+        RuledSurfaceType::Normal => "normal",
+        RuledSurfaceType::Tangent => "tangent",
+        RuledSurfaceType::Sweep => "sweep",
+    };
+    let direction = ruled.vector().and_then(|vector| vector.origin_direction());
+    panel_map([
+        (
+            "edges",
+            sel_val(ruled.edges().iter().map(|edge| hex_key(edge)).collect()),
+        ),
+        ("type", shown_choice(RULINGS, ruling)),
+        ("distance", expr_val(ruled.distance(), "cm")),
+        ("draftAngle", expr_val(ruled.angle_deg(), "deg")),
+        ("direction", shown_direction(direction)),
+        ("flip", PanelValue::Toggle(ruled.flip())),
+    ])
+}
+
+fn ruled_of_side(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
+    let SurfacingOperation::Flange { spec } = surface.operation() else {
+        return InitialPanelValues::new();
+    };
+    let (ruling, direction) = match spec.direction {
+        FlangeDirection::SurfaceNormal => ("normal", None),
+        FlangeDirection::SurfaceTangent => ("tangent", None),
+        FlangeDirection::PullDirection(direction) => ("sweep", Some(direction)),
+    };
+    panel_map([
+        ("edges", shown_list(&surface.input_refs().sketch_curve_refs)),
+        ("type", shown_choice(RULINGS, ruling)),
+        ("distance", expr_val(spec.length, "cm")),
+        ("draftAngle", expr_val(spec.draft_angle_deg, "deg")),
+        ("direction", shown_direction(direction)),
+        ("flip", PanelValue::Toggle(spec.flip)),
+    ])
+}
+
+/// The wall keeps its line, not the ruling type; a line on an axis is a sweep.
+fn ruled_of_sketch(surface: &SurfacingFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
+    let SurfacingOperation::Rail {
+        rail_1, crown: 0.0, ..
+    } = surface.operation()
+    else {
+        return InitialPanelValues::new();
+    };
+    let [start, .., end] = rail_1.control_points.as_slice() else {
+        return InitialPanelValues::new();
+    };
+    let step = vec3::sub(*end, *start);
+    let forward = axis_values([0.0; 3], step);
+    let flip = matches!(&forward, PanelValue::Selection(axes) if axes.is_empty());
+    let direction = match flip {
+        true => axis_values([0.0; 3], vec3::scale(step, -1.0)),
+        false => forward,
+    };
+    panel_map([
+        (
+            "edges",
+            sel_val(sketch_item(surface, doc).into_iter().collect()),
+        ),
+        ("type", shown_choice(RULINGS, "sweep")),
+        ("distance", expr_val(vec3::norm(step), "cm")),
+        ("direction", direction),
+        ("flip", PanelValue::Toggle(flip)),
+    ])
+}
+
+/// One curve, or the profile that has all the curves.
+fn sketch_item(surface: &SurfacingFeatureDefinition, doc: &PartDocument) -> Option<String> {
+    let references = surface.input_refs().sketch_curve_refs.as_slice();
+    if let [only] = references {
+        return shown_reference(only);
+    }
+    let entity = |reference: &SurfacingGeometryRef| {
+        let text = shown_reference(reference)?;
+        text.split_once("/entity/")?.1.parse().ok()
+    };
+    let curves: Option<BTreeSet<u64>> = references.iter().map(entity).collect();
+    let sketch = references
+        .first()
+        .and_then(SurfacingGeometryRef::bound_sketch_id)?;
+    profile_with(doc, sketch, &curves?)
+}
+
+pub(super) fn hydrate_network(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let PartFeatureDefinition::Surfacing(surface) = def else {
+        return InitialPanelValues::new();
+    };
+    let curves = surface.input_refs().sketch_curve_refs.as_slice();
+    let along = match surface.operation() {
+        SurfacingOperation::Network {
+            u_curves,
+            crown: 0.0,
+            ..
+        } => u_curves.len(),
+        SurfacingOperation::Skin { options: None, .. } => curves.len(),
+        _ => return InitialPanelValues::new(),
+    };
+    let (along, across) = curves.split_at(along.min(curves.len()));
+    panel_map([
+        ("uCurves", shown_list(along)),
+        ("vCurves", shown_list(across)),
+    ])
+}

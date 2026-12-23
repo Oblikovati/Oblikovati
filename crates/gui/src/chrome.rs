@@ -30,11 +30,7 @@ pub(crate) struct RibbonDrawOwners<'a> {
     pub files: &'a mut crate::files::GuiDocumentFiles,
     pub theme_editor: &'a mut crate::theme_editor::GuiThemeEditor,
     pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
-    pub precise_input: &'a mut crate::sketch::precise_input::PreciseInputBar,
-    pub sketch_pattern: &'a mut crate::sketch::rectangular_pattern::RectangularPatternDialog,
-    pub create_block: &'a mut crate::sketch::create_block::CreateBlockDialog,
     pub workspace: &'a mut crate::application::workspace_layout::WorkspaceLayout,
-    pub workspaces: &'a mut crate::application::document_creation::workspaces::DocumentWorkspaces,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
     pub command_search: &'a mut crate::command_search::CommandSearch,
     pub plane_selection_active: bool,
@@ -92,7 +88,7 @@ pub(crate) fn ribbon_band(
                 crate::ribbon::RibbonTab::Tools,
                 crate::ribbon_panels::RibbonPanel::ToolOptions,
             ))
-            && request.commands.selected_face_appearances.len() == 1,
+            && request.commands.selected_face_count == 1,
     );
     let action =
         process_ribbon_key_tips(ui, request, &mut owners, &frame, blocked, grouped, height);
@@ -224,7 +220,7 @@ fn apply_key_tip(
                 && crate::application::quick_access_toolbar::extrude_can_start(state) =>
         {
             owners.ribbon.display.temporary = None;
-            actions.push(crate::extrude_dialog::start_action(state));
+            actions.push(GuiShellAction::OpenExtrude);
         }
         Some(KeyTipAction::MoveBody) => {
             let action = GuiShellAction::OpenMoveBody;
@@ -234,7 +230,7 @@ fn apply_key_tip(
             }
         }
         Some(KeyTipAction::Hole) => {
-            let action = GuiShellAction::Hole(crate::GuiHoleAction::Open);
+            let action = GuiShellAction::Command("Modify.Hole");
             if !owners.home_active && action.enabled(state) {
                 owners.ribbon.display.temporary = None;
                 actions.push(action);
@@ -480,6 +476,7 @@ pub(crate) fn command_control(
     let clicked = draw();
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
     if ui.is_item_hovered()
         && let Some(next) = action.next_label(state)
     {

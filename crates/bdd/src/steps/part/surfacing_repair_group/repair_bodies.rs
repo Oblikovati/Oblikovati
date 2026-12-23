@@ -3,16 +3,18 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_body_count, select_refs, work_surface_count},
+        patterns_work_group::ops::{
+            assert_body_count, copy_planar_faces, select_refs, thicken_face, top_planar_face,
+            work_surface_count,
+        },
         shared::{
-            add_feature_wire, assert_text_visible, assert_widget_disabled, assert_widget_visible,
-            click_part_widget, double_click_part_widget, execute_part_command, open_part_fixture,
+            assert_text_visible, assert_widget_disabled, assert_widget_visible, click_part_widget,
+            double_click_part_widget, execute_part_command, open_part_fixture,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[when("Repair Bodies is opened from the Surface panel")]
 #[given("the user opens Repair Bodies from the Surface panel")]
@@ -33,22 +35,13 @@ fn ok_disabled_before_body_selected(world: &mut BddWorld) {
 
 #[given("the user creates a separate zero-offset surface from each of the six planar block faces")]
 fn zero_offset_surfaces_created(world: &mut BddWorld) {
-    for i in 0..6 {
-        add_feature_wire(
-            world,
-            "thicken_offset",
-            json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
-        );
-    }
+    copy_planar_faces(world, 6);
 }
 
 #[given("the user creates a seventh surface by offsetting the block top face outward by 1 mm")]
 fn seventh_offset_surface_created(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "output": "surface" }),
-    );
+    let face = top_planar_face(world, 0);
+    thicken_face(world, &face.key, "1 mm", "surface");
 }
 
 #[given("the toroidal solid and a surface body named Srf7 are visible")]

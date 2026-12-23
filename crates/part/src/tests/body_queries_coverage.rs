@@ -21,8 +21,7 @@ use crate::kernel::prism::named::base_view::{
 };
 use crate::kernel::{
     AnalyticEdgeAxisKind, CertifiedNamedSolidEvaluator, CutEdgeCurve2D, NamedSolid,
-    PrismResolution, PrismResolutionPolicy, capture_full_named_candidate,
-    validate_full_named_snapshot,
+    PrismResolution, PrismResolutionPolicy,
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPlaneOptions};
 use crate::tests::harness::{TestHistory, document_snapshot};
@@ -362,8 +361,6 @@ fn differential_nurbs_work_plane_cut_edges_and_face_match() {
     let ca = cs.edge_axis(&ch, cg, &cek_r).unwrap().unwrap();
     assert_eq!(ba.kind, AnalyticEdgeAxisKind::Straight);
     assert_eq!(ca.kind, AnalyticEdgeAxisKind::CircularOrElliptical);
-    assert_eq!(bs.vertex_positions(&bh, bg).unwrap().len(), 8);
-    assert!(!bs.vertex_hits_on_ray(&bh, bg, ray, 0.1).unwrap().is_empty());
     let _ = bs.subentity_point(&bh, bg, &vh[0].key).unwrap();
     assert!(cs.revolved_face_axis(&ch, cg, &cfk_r).unwrap().is_some());
     assert!(cs.revolved_face_axis(&ch, cg, &cap_r).unwrap().is_none());
@@ -453,10 +450,6 @@ fn drawing_base_view_and_captured_scope_rebind() {
     let vb = drawing_base_view_bodies(&h, g, &[pr], &spec).unwrap();
     assert!(!vp.curves.visible.is_empty() && !vb.curves.visible.is_empty());
 
-    let _ = s.capture_detached(&h, g).unwrap();
-    validate_full_named_snapshot(h.snapshot(), g, Some(policy())).unwrap();
-    let _ = capture_full_named_candidate(1, &h, h.snapshot(), g, Some(policy())).unwrap();
-
     h.refresh(|_| Ok::<_, String>(())).unwrap();
     assert!(s.body_range_box(&h, g, false, false).is_err());
     let g2 = DocumentGuid::from_str("22222222-2222-4333-8444-555555555502").unwrap();
@@ -470,7 +463,6 @@ fn drawing_base_view_and_captured_scope_rebind() {
     let (mut fh, fg, fs) = build_fillet();
     let tan = fs.body_convexity_edges(&fh, fg, "tangentiallyConnected");
     assert!(tan.unwrap().edges.is_some_and(|e| e.len() >= 2));
-    let _ = fs.capture_detached(&fh, fg).unwrap();
     fh.refresh(|_| Ok::<_, String>(())).unwrap();
     assert!(fs.body_range_box(&fh, fg, false, false).is_err());
     let rbf = fs.rebind_scope(&fh, fg).unwrap();

@@ -1,29 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Sweep` (alias `"SW"`).
 
+use crate::features::panel_values::{
+    boolean_value, choice_value, optional_angle_value, profile_tag,
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::{PrismBoolean, SketchDirectedCurve},
-        sketch_sweep::{SketchSweepDefinition, SketchSweepOrientation, SketchSweepRecipe},
+        sketch_prism::PrismBoolean,
+        sketch_sweep::{SketchSweepDefinition, SketchSweepOrientation},
         work_geometry::DatumAngle,
     },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map, sel_val,
         },
-        wire_helpers::{
-            dto::{
-                parse_thin_feature_value, resolve_open_or_closed_profile, resolve_solid_target_body,
-            },
-            json_bool, json_name, json_opt_angle_rad, json_u64, resolve_profile, scalar,
-            scalar_f64_at, wire_err,
-        },
+        wire_helpers::{dto::resolve_solid_target_body, scalar, scalar_f64_at, wire_err},
     },
-    sketch::SketchEntityId,
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
@@ -32,11 +28,16 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_sketch::DocumentSketchId;
+
 use serde_json::Value;
+
+mod panel;
+mod wire_add;
+pub(crate) use panel::panel_request;
+pub(crate) use wire_add::wire_add;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Sweep feature"),
@@ -129,156 +130,29 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
-pub(crate) fn wire_add(
-    doc: &PartDocument,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let thin = parse_thin_feature_value(doc, v)?;
-    let profile = resolve_sweep_profile(doc, v, thin.is_some())?;
-    let (path_sketch, path) = resolve_wire_path(doc, v)?;
-    let twist = opt_angle_rad(json_opt_angle_rad(doc, v, "twistDeg")?, "sweep twist")?;
-    let surface = json_bool(v, "surface").unwrap_or(false);
-    let recipe = sweep_recipe(profile, path_sketch, path, twist, surface);
-    let def = SketchSweepDefinition::from_recipe(recipe)
-        .map_err(|e| wire_err("sweep", e))?
-        .with_thin_feature(thin)
-        .map_err(|e| wire_err("sweep thin", e))?;
-    Ok((
-        json_name(v, "Sweep"),
-        PartFeatureDefinition::SketchSweep(Box::new(def)),
-    ))
-}
-
-fn resolve_sweep_profile(
-    doc: &PartDocument,
-    v: &Value,
-    allow_open: bool,
-) -> Result<SweepProfile, DomainError> {
-    if !allow_open {
-        return resolve_profile(doc, v);
-    }
-    let raw_sk = json_u64(v, "sketch")
-        .or_else(|| json_u64(v, "sketchIndex"))
-        .filter(|&id| id > 0)
-        .ok_or_else(|| wire_err("sketch", "positive sketch id"))?;
-    let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
-    let sk = DocumentSketchId(raw_sk);
-    let sel = resolve_open_or_closed_profile(doc, sk, idx, None, true)?;
-    Ok((sk, sel))
-}
-
-fn resolve_wire_path(
-    doc: &PartDocument,
-    v: &Value,
-) -> Result<(DocumentSketchId, Vec<SketchDirectedCurve>), DomainError> {
-    if let Some(sk_idx) = v.get("pathSketchIndex").and_then(Value::as_i64) {
-        let path_idx = v.get("pathIndex").and_then(Value::as_i64).unwrap_or(0);
-        return crate::feature::sketch_sweep::resolve_sweep_path_by_index(
-            &doc.to_eval_snapshot(),
-            sk_idx,
-            path_idx,
-        )
-        .map_err(|e| wire_err("sweep", e));
-    }
-    let sketch = DocumentSketchId(req_u64(v, "pathSketch")?);
-    if let Some(items) = v.get("pathEntities").and_then(Value::as_array) {
-        return parse_entity_list(sketch, items);
-    }
-    Ok((
-        sketch,
-        vec![directed_curve(SketchEntityId(req_u64(v, "pathEntity")?))],
-    ))
-}
-
-fn parse_entity_list(
-    sketch: DocumentSketchId,
-    items: &[Value],
-) -> Result<(DocumentSketchId, Vec<SketchDirectedCurve>), DomainError> {
-    let curves = items
-        .iter()
-        .map(|item| {
-            item.as_u64()
-                .map(|id| directed_curve(SketchEntityId(id)))
-                .ok_or_else(|| wire_err("sweep", format!("pathEntities item {item}: expected u64")))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok((sketch, curves))
-}
-
-fn req_u64(v: &Value, key: &str) -> Result<u64, DomainError> {
-    json_u64(v, key).ok_or_else(|| wire_err("sweep", key))
-}
-
-type SweepProfile = (
-    DocumentSketchId,
-    crate::feature::sketch_prism::SketchPrismSelection,
-);
-
-fn sweep_recipe(
-    profile: SweepProfile,
-    path_sketch: DocumentSketchId,
-    path: Vec<SketchDirectedCurve>,
-    twist: Option<DatumAngle>,
-    surface: bool,
-) -> SketchSweepRecipe {
-    let mut recipe = SketchSweepRecipe {
-        version: 1,
-        profile_sketch: profile.0,
-        profile: profile.1,
-        path_sketch,
-        path,
-        taper: None,
-        twist,
-        orientation: SketchSweepOrientation::FollowPath,
-        join_target: None,
-        boolean_target: None,
-        surface,
-        thin_feature: None,
-    };
-    recipe.version = recipe.canonical_version();
-    recipe
-}
-
-fn directed_curve(curve: SketchEntityId) -> SketchDirectedCurve {
-    SketchDirectedCurve {
-        curve,
-        reversed: false,
-    }
-}
-
-fn opt_angle_rad(rad: Option<f64>, label: &str) -> Result<Option<DatumAngle>, DomainError> {
-    rad.map(DatumAngle::constant)
-        .transpose()
-        .map_err(|e| wire_err(label, e))
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchSweep(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let orient = sweep_orientation_label(r.orientation);
-    let boolean = sweep_boolean_label(d);
-    let prof = format!("sketch:{}", r.profile_sketch.0);
+    let profile = profile_tag(doc, r.profile_sketch, &r.profile);
+    let curves = r.path.iter().map(|part| part.curve.0);
+    let curves = curves.map(|curve| format!("sketch:{}/entity/{curve}", r.path_sketch.0));
+    let operation = d.boolean_target().map(|(operation, _, _)| operation);
     panel_map([
-        ("profile", sel_val(vec![prof])),
-        ("path", sel_val(sweep_path_tags(&r.path))),
-        ("orientation", PanelValue::Choice(orient.into())),
-        ("boolean", PanelValue::Choice(boolean.into())),
-        ("taper", expr_val(angle_deg_or_zero(r.taper, params), "deg")),
-        ("twist", expr_val(angle_deg_or_zero(r.twist, params), "deg")),
+        ("profile", sel_val(profile.into_iter().collect())),
+        ("path", sel_val(curves.collect())),
+        (
+            "orientation",
+            choice_value(sweep_orientation_label(r.orientation)),
+        ),
+        ("boolean", boolean_value(operation)),
+        ("taper", optional_angle_value(r.taper.as_ref(), doc)),
+        ("twist", optional_angle_value(r.twist.as_ref(), doc)),
     ])
-}
-
-fn sweep_boolean_label(def: &SketchSweepDefinition) -> &'static str {
-    match def.boolean_target().map(|(op, _, _)| op) {
-        Some(PrismBoolean::Join) => "Join",
-        Some(PrismBoolean::Cut) => "Cut",
-        Some(PrismBoolean::Intersect) => "Intersect",
-        None => "NewBody",
-    }
 }
 
 fn sweep_orientation_label(orient: SketchSweepOrientation) -> &'static str {
@@ -287,10 +161,6 @@ fn sweep_orientation_label(orient: SketchSweepOrientation) -> &'static str {
     } else {
         "FollowPath"
     }
-}
-
-fn sweep_path_tags(path: &[SketchDirectedCurve]) -> Vec<String> {
-    path.iter().map(|c| format!("path:{}", c.curve.0)).collect()
 }
 
 fn angle_deg_or_zero(angle: Option<DatumAngle>, params: &ParameterSheet) -> f64 {

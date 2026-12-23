@@ -59,17 +59,13 @@ pub(super) fn sketch_constraint_controls(
     icons.command_button(
         ui,
         "Auto Dimension",
-        GuiShellAction::Dimension(crate::GuiDimensionAction::AutoDimension(
-            crate::GuiAutoDimensionAction::Start,
-        )),
+        GuiShellAction::Command("Sketch.AutoDimension"),
         state,
         [108., 20.],
         actions,
     );
     icons.cursor(ui, origin, [464., 44.]);
-    let show_action = GuiShellAction::Inspect(crate::GuiInspectAction::SetConstraintsShown(
-        !state.sketch_constraints_shown,
-    ));
+    let show_action = GuiShellAction::Command("Sketch.ShowConstraints");
     crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
         crate::widget_abi::toggle_button(
             ui,
@@ -79,7 +75,7 @@ pub(super) fn sketch_constraint_controls(
         )
     });
     if ui.is_item_hovered() {
-        ui.tooltip_text("Show Constraints (F8 / F9)\nToggle visibility of sketch relation glyphs.");
+        ui.tooltip_text("Show Constraints (F8)\nToggle visibility of sketch relation glyphs.");
     }
 }
 pub(super) fn sketch_create_controls(
@@ -137,7 +133,14 @@ pub(super) fn sketch_create_controls(
         icons,
     );
     icons.cursor(ui, origin, [472., 0.]);
-    crate::sketch::project_geometry::projection_flyout(ui, state, icons, [150., 20.], actions);
+    icons.command_button(
+        ui,
+        "Project Geometry",
+        GuiShellAction::Command("Sketch.ProjectGeometry"),
+        state,
+        [150., 20.],
+        actions,
+    );
     icons.cursor(ui, origin, [472., 22.]);
     icons.command_button(
         ui,
@@ -149,15 +152,6 @@ pub(super) fn sketch_create_controls(
     );
     if ui.is_item_hovered() {
         ui.tooltip_text("Create a regular polygon (3 to 120 sides).");
-        if state
-            .sketch_polygon
-            .as_ref()
-            .is_some_and(|p| p.dialog_visible && !p.has_center)
-        {
-            actions.push(GuiShellAction::SketchPolygon(
-                crate::GuiSketchPolygonAction::NoteRibbonTooltip,
-            ));
-        }
     }
     icons.cursor(ui, origin, [472., 44.]);
     crate::sketch_flyouts::sketch_tool_flyout_button(
@@ -195,10 +189,7 @@ pub(super) fn draw_start_sketch_split(
     };
     let items = [
         ("Start 2D Sketch", GuiShellAction::ChooseSketchPlane),
-        (
-            "Start 3D Sketch",
-            GuiShellAction::SpatialSketch(crate::GuiSpatialSketchAction::Start),
-        ),
+        ("Start 3D Sketch", GuiShellAction::Command("Sketch3D.Start")),
     ];
     for (label, action) in items {
         let disabled = ui.begin_disabled(!action.dispatchable(state));

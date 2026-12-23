@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Stage the Part settings until the user applies them.
 use crate::GuiShellAction;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
-use oblikovati_model::application_options::PartApplicationOptions;
-use oblikovati_model::feature::work_plane::WorkPlaneOrigin;
+use oblikovati_command_core::PartApplicationOptions;
+use oblikovati_foundation::WorkPlaneOrigin;
 
 const STARTUP_PLANES: [(Option<WorkPlaneOrigin>, &str); 4] = [
     (None, "No new sketch"),
@@ -57,9 +58,9 @@ impl PartOptionsDraft {
         ui.separator();
         {
             let _semi = crate::ui_scale::ui_semibold_font(ui);
-            ui.text("Part");
+            ui.plain_text("Part");
         }
-        ui.checkbox("Look at sketch plane", &mut edited.look_at_sketch_plane);
+        ui.check_row("Look at sketch plane", &mut edited.look_at_sketch_plane);
         draw_startup_plane(ui, &mut edited.startup_sketch_plane);
         if self.original != Some(accepted) {
             ui.text_colored(
@@ -83,7 +84,7 @@ fn draw_startup_plane(ui: &Ui, plane: &mut Option<WorkPlaneOrigin>) {
         return;
     };
     for (value, name) in STARTUP_PLANES {
-        if ui.selectable_config(name).selected(value == *plane).build() {
+        if ui.choice_row_config(name).selected(value == *plane).build() {
             *plane = value;
         }
     }

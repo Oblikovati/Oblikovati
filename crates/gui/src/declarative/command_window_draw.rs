@@ -2,6 +2,7 @@
 //! ImGui rendering and keyboard navigation helpers for [`DeclarativeCommandWindow`].
 
 use super::{DECLARATIVE_COMMAND_WINDOW_TITLE, DeclarativeCommandWindow};
+use crate::accessible_controls::AccessibleControls;
 use crate::declarative::DeclarativeGuiEvent;
 use crate::dockable_window::DockableWindow;
 use imgui::{InputTextCallback, InputTextCallbackHandler, Key, StyleColor, TextCallbackData, Ui};
@@ -62,10 +63,10 @@ fn draw_prompt_row(
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
     let Some(tool) = repl.active_tool() else {
-        ui.text("Command:");
+        ui.plain_text("Command:");
         return;
     };
-    ui.text(tool.prompt());
+    ui.plain_text(tool.prompt());
     draw_tool_option_buttons(window_state, ui, tool.options(), events);
     draw_prompt_action_buttons(window_state, ui, events);
 }
@@ -137,7 +138,7 @@ fn pick_autocomplete_row(ui: &Ui, rows: &[String], selected_index: usize) -> Opt
     let mut chosen = None;
     for (idx, cmd_id) in rows.iter().enumerate() {
         if ui
-            .selectable_config(format!("{cmd_id}##repl-ac-{idx}"))
+            .choice_row_config(format!("{cmd_id}##repl-ac-{idx}"))
             .selected(idx == selected_index)
             .build()
         {
@@ -238,7 +239,7 @@ fn draw_scrollback_entries(
     for entry in entries {
         let _col = severity_rgba(ui, entry.severity)
             .map(|rgba| crate::widget_abi::push_style_color(ui, StyleColor::Text, rgba));
-        ui.text_wrapped(&entry.text);
+        ui.plain_text_wrapped(&entry.text);
     }
     if grew {
         ui.set_scroll_here_y_with_ratio(1.0);

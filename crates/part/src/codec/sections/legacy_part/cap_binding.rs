@@ -13,6 +13,13 @@ use crate::{
 };
 
 /// Check the proposed name against the current named body and its expected role.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub trait LegacyCapBindingVerifier {
     /// Verify one name and role in the current result; example: `verifier.verify(&key, role)?`.
     fn verify(&self, key: &[u8], role: LegacyExtrusionFaceRole) -> Result<(), String>;
@@ -21,6 +28,13 @@ pub trait LegacyCapBindingVerifier {
 impl LegacyPartCandidate {
     /// Migrate a verified Go cap name into the matching authored prism.
     /// Example: `candidate.migrate_cap_face(&key, document, feature, verifier)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn migrate_cap_face(
         &self,
         legacy_key: &[u8],
@@ -39,6 +53,13 @@ impl LegacyPartCandidate {
     }
     /// Convert one saved cap-offset plane without changing the source package.
     /// Example: `candidate.migrate_cap_offset(sequence, document, feature, verifier)?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "#4308: the parity check decides the command that needs it"
+        )
+    )]
     pub fn migrate_cap_offset(
         &self,
         sequence: u64,

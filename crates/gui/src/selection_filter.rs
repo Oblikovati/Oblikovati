@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -8,13 +9,10 @@ use imgui::Ui;
 pub enum GuiSelectionKind {
     WorkPoint,
     WorkAxis,
-    PointCloudPoint,
     Vertex,
     Edge,
-    Occurrence,
     Body,
     Face,
-    MeshFace,
     WorkPlane,
     Profile,
     SketchEntity,
@@ -25,13 +23,10 @@ impl GuiSelectionKind {
         match self {
             Self::WorkPoint => "Work points",
             Self::WorkAxis => "Work axes",
-            Self::PointCloudPoint => "Point cloud points",
             Self::Vertex => "Vertices",
             Self::Edge => "Edges",
-            Self::Occurrence => "Occurrences",
             Self::Body => "Bodies",
             Self::Face => "Faces",
-            Self::MeshFace => "Mesh faces",
             Self::WorkPlane => "Work planes",
             Self::Profile => "Profiles",
             Self::SketchEntity => "Sketch entities",
@@ -78,10 +73,10 @@ impl SelectionFilterPanel {
     }
 }
 fn draw_filter(ui: &Ui, filter: Option<&GuiSelectionFilter>, actions: &mut Vec<GuiShellAction>) {
-    ui.text("Priority applies to part faces and bodies.");
-    ui.text("Other pick categories are not yet complete.");
+    ui.plain_text("A click selects the first category in this list");
+    ui.plain_text("that has an item at the cursor.");
     let Some(filter) = filter else {
-        ui.text("No active document");
+        ui.plain_text("No active part");
         return;
     };
     if ui.button("Reset") {
@@ -106,7 +101,7 @@ fn draw_entry(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let mut enabled = entry.enabled;
-    let clicked = ui.checkbox(entry.kind.label(), &mut enabled);
+    let clicked = ui.check_row(entry.kind.label(), &mut enabled);
     if clicked {
         actions.push(GuiShellAction::SetSelectionEnabled {
             kind: entry.kind,

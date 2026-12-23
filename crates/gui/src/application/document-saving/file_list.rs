@@ -2,6 +2,7 @@
 //! The dialogs' file list: its rows, their order, and how they are chosen, one or several.
 use super::folder_browser::file_rows::{FileCell, RowHit, cell_row, details_heading, details_row};
 use super::folder_browser::{FileFilter, FileListView, FolderBrowser, listed};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::FolderEntry;
 use imgui::{MouseButton, Ui};
 
@@ -145,14 +146,14 @@ impl FolderBrowser {
         let name = self.menu_row.clone()?;
         let origin = ui.window_pos();
         let size = ui.window_size();
-        if ui.menu_item("Open") {
+        if ui.menu_row("Open") {
             self.request = FileRequest::Open(name.clone());
         }
         for listed in ["Copy", "Rename"] {
             let _muted = ui.begin_disabled(true);
-            ui.menu_item(listed);
+            ui.menu_row(listed);
         }
-        if self.show_file_properties && ui.menu_item("Properties") {
+        if self.show_file_properties && ui.menu_row("Properties") {
             self.request = FileRequest::Properties(name);
         }
         Some((origin, size))

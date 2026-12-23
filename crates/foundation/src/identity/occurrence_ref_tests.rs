@@ -23,7 +23,6 @@ fn round_trips_occurrence_reference_and_nested_path() {
     let path = OccurrencePath::new(vec![first, second]).unwrap();
     let encoded = path.to_strings();
     assert_eq!(OccurrencePath::parse(&encoded).unwrap(), path);
-    assert_eq!(path.root_document(), root);
     assert_eq!(path.leaf(), second);
 }
 

@@ -113,3 +113,20 @@ fn desktop_runtime_producer_digest_matches_linux_running_executable() {
     let opened: DocumentInfo = serde_json::from_slice(&opened_bytes).unwrap();
     assert!(opened.express);
 }
+
+#[test]
+fn window_start_hashes_the_executable_before_the_first_express_open() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    let (release, wait) = std::sync::mpsc::channel::<()>();
+    rt.producer_digest.lock().unwrap().set_test_loader(move || {
+        wait.recv().map_err(|error| error.to_string())?;
+        Ok("a".repeat(64))
+    });
+    assert!(!rt.producer_digest.lock().unwrap().is_started());
+    // The loader waits, thus a start on this thread would block here.
+    rt.start_producer_digest();
+    assert!(rt.producer_digest.lock().unwrap().is_started());
+    release.send(()).unwrap();
+    assert_eq!(rt.producer_digest(), Ok("a".repeat(64)));
+}

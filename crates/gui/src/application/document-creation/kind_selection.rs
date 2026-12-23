@@ -12,7 +12,7 @@ impl TemplateChooser {
         };
         self.go_to(TemplateFolder::Units(units));
         self.selected = Some(GuiDocumentTemplate { kind, units }.into());
-        self.drawing_layout = None;
+        self.sheet_accepted = false;
         self.request();
     }
 }

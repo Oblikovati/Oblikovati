@@ -20,6 +20,7 @@ mod imate;
 mod insert_ifeature;
 mod mirror;
 mod mirror_2;
+mod mirror_fixtures;
 mod mirror_priority;
 mod rectangular_pattern;
 mod rectangular_pattern_extents;

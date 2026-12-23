@@ -59,8 +59,8 @@ pub(crate) fn collect_evaluated_part_triangles(
     part: &EvaluatedPart,
 ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
     let mut tris = Vec::new();
-    for (fid, _) in part.live_body_slots() {
-        for face in part.tessellate_body(fid, crate::DISPLAY_MESH)? {
+    for body in part.live_body_slots() {
+        for face in part.tessellate_body(body, crate::DISPLAY_MESH)? {
             tris.extend(face.triangles);
         }
     }

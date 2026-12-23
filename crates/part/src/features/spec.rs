@@ -2,6 +2,8 @@
 //! Shared declarative specification, slice callbacks, panel builder, and real `RecipeCodec`
 //! used by all vertical Part `FeatureSlice` modules.
 
+pub(crate) use super::field::FieldBlueprint;
+use super::{field::build_control, panel_input::PanelRequestFn};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -13,10 +15,10 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, RecipeCodec, SelectorKind,
-    ShortcutChord, ToolLaunchMode, TriggerMode, WireEndpoint,
+    PanelSection, PanelValue, PropertyPanelSpec, RecipeCodec, ShortcutChord, ToolLaunchMode,
+    TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
@@ -40,42 +42,6 @@ pub(crate) struct PartSliceMeta {
     pub(crate) wire_endpoints: &'static [WireEndpoint],
 }
 
-/// Declarative control blueprint owned by a feature slice's `PropertyPanelSpec`.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum FieldBlueprint {
-    Selector {
-        id: &'static str,
-        label: &'static str,
-        kind: SelectorKind,
-        min_count: usize,
-        max_count: Option<usize>,
-    },
-    Quantity {
-        id: &'static str,
-        label: &'static str,
-        dimension: Dimension,
-        default_expr: &'static str,
-    },
-    PositiveQuantity {
-        id: &'static str,
-        label: &'static str,
-        dimension: Dimension,
-        default_expr: &'static str,
-    },
-    Choice {
-        id: &'static str,
-        label: &'static str,
-        options: &'static [&'static str],
-        default_selected: &'static str,
-        radio: bool,
-    },
-    Toggle {
-        id: &'static str,
-        label: &'static str,
-        default_checked: bool,
-    },
-}
-
 /// Declarative section grouping controls in a feature's `PropertyPanelSpec`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SectionBlueprint {
@@ -85,8 +51,22 @@ pub(crate) struct SectionBlueprint {
     pub(crate) fields: &'static [FieldBlueprint],
 }
 
+/// A section that is open when the panel opens.
+pub(crate) const fn open_section(
+    id: &'static str,
+    title: &'static str,
+    fields: &'static [FieldBlueprint],
+) -> SectionBlueprint {
+    SectionBlueprint {
+        id,
+        title,
+        collapsed: false,
+        fields,
+    }
+}
+
 /// Slice-owned Browser Edit hydration callback.
-pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &ParameterSheet) -> InitialPanelValues;
+pub(crate) type HydrateEditFn = fn(&PartFeatureDefinition, &PartDocument) -> InitialPanelValues;
 
 /// Slice-owned `METHOD_FEATURES_GET` scalar extraction callback.
 pub(crate) type FeatureScalarsFn =
@@ -110,6 +90,7 @@ pub(crate) struct PartSliceSpec {
     pub(crate) hydrate_edit: HydrateEditFn,
     pub(crate) scalars: FeatureScalarsFn,
     pub(crate) apply_edit: ApplyEditFn,
+    pub(crate) panel_request: PanelRequestFn,
 }
 
 /// Hydrated panel values used when opening a slice in `ToolLaunchMode::Edit`.
@@ -121,8 +102,11 @@ pub(crate) fn panel_map<const N: usize>(pairs: [(&str, PanelValue); N]) -> Initi
 }
 
 /// Format a numeric scalar as a `PanelValue::Expression` with `unit`.
+///
+/// Twelve digits keep the authored value and hide the noise of a unit conversion.
 pub(crate) fn expr_val(value: f64, unit: &str) -> PanelValue {
-    PanelValue::Expression(format!("{value:.4} {unit}"))
+    let rounded: f64 = format!("{value:.11e}").parse().unwrap_or(value);
+    PanelValue::Expression(format!("{rounded} {unit}").trim_end().to_owned())
 }
 
 /// Wrap one or more selection tags as a `PanelValue::Selection`.
@@ -232,140 +216,6 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
     }
 }
 
-#[derive(Clone, Copy)]
-struct FieldHeader {
-    id: &'static str,
-    label: &'static str,
-}
-
-impl FieldBlueprint {
-    fn header(self) -> FieldHeader {
-        let (id, label) = match self {
-            Self::Selector { id, label, .. }
-            | Self::Quantity { id, label, .. }
-            | Self::PositiveQuantity { id, label, .. }
-            | Self::Choice { id, label, .. }
-            | Self::Toggle { id, label, .. } => (id, label),
-        };
-        FieldHeader { id, label }
-    }
-
-    fn bounds(self) -> (usize, Option<usize>) {
-        match self {
-            Self::Selector {
-                min_count,
-                max_count,
-                ..
-            } => (min_count, max_count),
-            _ => (0, None),
-        }
-    }
-
-    fn default_str(self) -> &'static str {
-        match self {
-            Self::Quantity { default_expr, .. } | Self::PositiveQuantity { default_expr, .. } => {
-                default_expr
-            }
-            Self::Choice {
-                default_selected, ..
-            } => default_selected,
-            _ => "",
-        }
-    }
-}
-
-fn build_control(field: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
-    use FieldBlueprint::*;
-    let h = field.header();
-    match field {
-        Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
-        Quantity { dimension, .. } | PositiveQuantity { dimension, .. } => {
-            quantity_control(h, dimension, field.default_str(), v)
-        }
-        Choice { options, radio, .. } => choice_control(h, options, field.default_str(), radio, v),
-        Toggle {
-            default_checked, ..
-        } => toggle_control(h, default_checked, v),
-    }
-}
-
-fn selector_control(
-    h: FieldHeader,
-    kind: SelectorKind,
-    (min_count, max_count): (usize, Option<usize>),
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let selected_count = match values.get(h.id) {
-        Some(PanelValue::Selection(items)) => items.len(),
-        _ => 0,
-    };
-    PanelControlSpec::Selector {
-        id: h.id.into(),
-        label: h.label.into(),
-        kind,
-        min_count,
-        max_count,
-        selected_count,
-    }
-}
-
-fn quantity_control(
-    h: FieldHeader,
-    dimension: Dimension,
-    default_expr: &'static str,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let expression = match values.get(h.id) {
-        Some(PanelValue::Expression(expr)) => expr.clone(),
-        Some(PanelValue::Quantity(q)) => q.format_expr(),
-        _ => default_expr.into(),
-    };
-    PanelControlSpec::QuantityInput {
-        id: h.id.into(),
-        label: h.label.into(),
-        dimension,
-        expression,
-        parameter_menu: true,
-    }
-}
-
-fn choice_control(
-    h: FieldHeader,
-    options: &'static [&'static str],
-    default_selected: &'static str,
-    radio: bool,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let selected = match values.get(h.id) {
-        Some(PanelValue::Choice(choice)) => choice.clone(),
-        _ => default_selected.into(),
-    };
-    let options = options.iter().map(|s| (*s).into()).collect();
-    PanelControlSpec::EnumChoice {
-        id: h.id.into(),
-        label: h.label.into(),
-        options,
-        selected,
-        radio,
-    }
-}
-
-fn toggle_control(
-    h: FieldHeader,
-    default_checked: bool,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let checked = match values.get(h.id) {
-        Some(PanelValue::Toggle(flag)) => *flag,
-        _ => default_checked,
-    };
-    PanelControlSpec::Toggle {
-        id: h.id.into(),
-        label: h.label.into(),
-        checked,
-    }
-}
-
 /// Real `RecipeCodec<PartFeatureDefinition>` delegating to the versioned `WorkPlaneRecipe`.
 pub(crate) fn part_recipe_codec() -> RecipeCodec<PartFeatureDefinition> {
     RecipeCodec {
@@ -428,6 +278,7 @@ pub(crate) struct ModifySliceConfig {
     pub(crate) hydrate_edit: HydrateEditFn,
     pub(crate) scalars: FeatureScalarsFn,
     pub(crate) apply_edit: ApplyEditFn,
+    pub(crate) panel_request: PanelRequestFn,
 }
 
 /// Compact `PartSliceSpec` constructor for `3D Model / Modify` vertical slices.
@@ -440,6 +291,7 @@ pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
         hydrate_edit: cfg.hydrate_edit,
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
+        panel_request: cfg.panel_request,
     }
 }
 
@@ -469,6 +321,10 @@ pub(crate) mod prelude {
         FieldBlueprint, InitialPanelValues, ModifySliceConfig, PartSliceSpec, SectionBlueprint,
         expr_val, modify_slice_spec, panel_map, sel_val,
     };
+    pub(crate) use crate::features::panel_values::{
+        angle_value, axis_values, body_values, boolean_value, choice_value, face_values,
+        length_value, profile_tag, step_values,
+    };
     pub(crate) use crate::{
         document::PartDocument,
         eval::PartEvaluationService,
@@ -478,10 +334,10 @@ pub(crate) mod prelude {
             dto::{
                 body_key_in_evaluated, decode_wire_ref, decode_wire_refs, deserialize_dto,
                 eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
-                primary_solid_body_key, resolve_solid_target_body,
+                resolve_solid_target_body,
             },
             first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
-            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, vec3_from, wire_err,
+            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{

@@ -158,3 +158,26 @@ fn delete_feature_refuses_work_plane_still_hosting_a_sketch() {
     doc.delete_sketch(sk).unwrap();
     doc.delete_feature(wp).unwrap();
 }
+
+#[test]
+fn a_new_feature_of_a_rolled_back_part_goes_to_the_marker() {
+    let mut doc = part_doc(14, "RolledBack");
+    let plane = |height| PartFeatureDefinition::work_plane_fixed(xy_at_z(height));
+    let first = doc.append_feature("First", plane(1.0)).unwrap();
+    let last = doc.append_feature("Last", plane(2.0)).unwrap();
+    doc.set_end_of_part(Some(1)).unwrap();
+    let middle = doc.append_feature("Middle", plane(3.0)).unwrap();
+    let order = |doc: &oblikovati_part::PartDocument| -> Vec<_> {
+        let features = doc.features().features().iter();
+        features.map(|feature| feature.id()).collect()
+    };
+    assert_eq!(order(&doc), [first, middle, last]);
+    assert_eq!(doc.features().end_of_part(), Some(2));
+    let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    assert!(evaluated.datum_plane(middle).is_ok());
+    // A feature cannot use a plane that comes after the marker.
+    let behind = PartFeatureDefinition::work_plane_offset_from_plane(last, 1.0);
+    assert!(doc.append_feature("Behind", behind).is_err());
+    assert_eq!(order(&doc), [first, middle, last]);
+    assert_eq!(doc.features().end_of_part(), Some(2));
+}

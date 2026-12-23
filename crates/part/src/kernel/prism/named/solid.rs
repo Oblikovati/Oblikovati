@@ -384,6 +384,13 @@ impl NamedSolid {
 /// Integrate current named solids as one unit-density system, reusing cached per-body
 /// analytic integrals (#4366).
 /// Example: `named_solid_part_properties(&history, document, replay.ordered_bodies())?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn named_solid_part_properties<'a>(
     history: &'a DocumentEditHistory,
     document: DocumentGuid,
@@ -464,7 +471,9 @@ mod multibody_extrude;
 mod multibody_merge;
 mod pattern_flip_cut;
 mod prism_naming;
-pub use prism_naming::{PartEvalCounts, retain_certified_named_sketch_prism};
+pub use prism_naming::PartEvalCounts;
+#[cfg(test)]
+pub use prism_naming::retain_certified_named_sketch_prism;
 mod repair_bodies_evaluation;
 mod replace_face_evaluation;
 mod ruled_surface_evaluation;

@@ -5,7 +5,6 @@ use super::common;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[then("the prompt says Select point to insert")]
 #[then("the insertion prompt remains active")]
 fn prompt_select_point_to_insert(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);

@@ -111,7 +111,7 @@ fn grouped_body_names_follow_one_replacement_and_preserve_its_sibling() {
     assert_eq!(resolve("left"), replacement.into());
     assert_eq!(resolve("right"), sibling);
     let mut restored = captured
-        .try_map_owned_bodies(|_, (_, body)| Ok::<_, ()>(body))
+        .try_map_bodies(|_, (_, body)| Ok::<_, ()>(*body))
         .unwrap();
 
     restored.body_lineage.retire(sibling);

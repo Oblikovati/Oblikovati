@@ -293,17 +293,33 @@ pub fn dispatch_wire_request<F: DocumentFiles>(
         Ok(bytes) => bytes,
         Err(err) => return WireResponse::err(req.id, format!("wire encode params: {err}")),
     };
-    match desktop.dispatch_wire(&req.method, &payload, capture) {
-        Ok(reply_bytes) => {
-            let _ = desktop.sync_display_from_workspace();
-            decode_wire_reply(req.id, &reply_bytes)
-        }
-        Err(err) => WireResponse::err(req.id, err.to_string()),
-    }
+    decode_wire_reply(
+        req.id,
+        dispatch_and_sync(desktop, &req.method, &payload, capture),
+    )
 }
 
-fn decode_wire_reply(id: u64, reply_bytes: &[u8]) -> WireResponse {
-    match serde_json::from_slice::<Value>(reply_bytes) {
+/// Run one method and show its result, for clients of the wire and for native add-ins.
+pub(super) fn dispatch_and_sync<F: DocumentFiles>(
+    desktop: &mut DesktopRuntime<F>,
+    method: &str,
+    payload: &[u8],
+    capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
+) -> Result<Vec<u8>, oblikovati_api::Error> {
+    let reply = desktop.dispatch_wire(method, payload, capture)?;
+    let _ = desktop.sync_display_from_workspace();
+    Ok(reply)
+}
+
+pub(super) fn decode_wire_reply(
+    id: u64,
+    reply: Result<Vec<u8>, oblikovati_api::Error>,
+) -> WireResponse {
+    let reply_bytes = match reply {
+        Ok(bytes) => bytes,
+        Err(err) => return WireResponse::err(id, err.to_string()),
+    };
+    match serde_json::from_slice::<Value>(&reply_bytes) {
         Ok(val) => WireResponse::ok(id, val),
         Err(err) => WireResponse::err(id, format!("wire decode reply: {err}")),
     }

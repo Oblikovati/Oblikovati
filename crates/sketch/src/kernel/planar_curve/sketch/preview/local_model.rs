@@ -10,7 +10,8 @@ use crate::{
 };
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 
-pub(super) fn build(
+/// Build and solve only this shape, in its own sketch; returns the entities that the user sees.
+pub(crate) fn build(
     recipe: &SketchPlacementRecipe,
     options: SolveOptions,
 ) -> Result<(Sketch2D, Vec<SketchEntityId>), String> {
@@ -102,13 +103,9 @@ fn append_primitive_curve(
 ) -> Result<SketchEntityId, String> {
     let mut pts = Vec::new();
     for point in input.defining_points() {
-        pts.push(resolve_point_input(geometry, point, input, next_id)?);
+        pts.push(resolve_point_input(geometry, point, next_id)?);
     }
-    let entity = if matches!(input, SketchPrimitiveCreation::Point { .. }) {
-        pts[0]
-    } else {
-        alloc_entity(next_id)
-    };
+    let entity = alloc_entity(next_id);
     input
         .append_curve(geometry, entity, &pts)
         .map_err(|cause| cause.to_string())?;
@@ -118,19 +115,14 @@ fn append_primitive_curve(
 fn resolve_point_input(
     geometry: &mut Sketch2D,
     point: SketchPointInput,
-    input: &SketchPrimitiveCreation,
     next_id: &mut u64,
 ) -> Result<SketchEntityId, String> {
     match point {
         SketchPointInput::Owned(id) => Ok(id),
         SketchPointInput::New(position) => {
             let id = alloc_entity(next_id);
-            if matches!(input, SketchPrimitiveCreation::Point { .. }) {
-                geometry.add_point(id, position)
-            } else {
-                geometry.add_defining_point(id, position)
-            }
-            .map_err(|cause| cause.to_string())?;
+            let added = geometry.add_defining_point(id, position);
+            added.map_err(|cause| cause.to_string())?;
             Ok(id)
         }
     }

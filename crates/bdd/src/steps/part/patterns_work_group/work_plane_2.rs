@@ -4,8 +4,8 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count_at_least, assert_body_valid, create_work_plane, select_refs,
-            set_work_feature_visible, work_plane_count,
+            assert_body_count_at_least, assert_body_valid, create_angled_work_plane,
+            create_work_plane, select_refs, set_work_feature_visible, work_plane_count,
         },
         shared::{
             add_feature_wire, assert_text_visible, click_part_widget, execute_part_command,
@@ -16,7 +16,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{
-    types::{WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_OFFSET},
+    types::WORK_PLANE_OFFSET,
     wire::{AddSketchEntityArgs, CreateSketchArgs},
 };
 use serde_json::json;
@@ -104,12 +104,7 @@ fn part_with_work_axis_and_reference_plane(world: &mut BddWorld) {
 
 #[when("the user creates a work plane at 20 degrees to the reference plane about the work axis")]
 fn create_work_plane_20_deg_about_work_axis(world: &mut BddWorld) {
-    create_work_plane(
-        world,
-        &WORK_PLANE_LINE_PLANE_ANGLE.0,
-        &["origin/plane/xy", "origin/axis/x"],
-        "20 deg",
-    );
+    create_angled_work_plane(world, &["origin/axis/x", "origin/plane/xy"], "20 deg");
 }
 
 #[then("the plane contains the axis and makes 20 degrees with the reference plane")]

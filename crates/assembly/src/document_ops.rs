@@ -2,6 +2,7 @@
 //! Assembly wire-level state (options, constraints, joints, patterns) and occurrence
 //! helper methods on [`AssemblyDocument`] (#4302).
 
+use crate::tolerances::TRANSFORM_DET_TOL;
 use crate::{
     assembly::{AssemblyOccurrenceRecipe, assign_open_occurrence_ids},
     document::{AssemblyDocument, identity_transform},
@@ -105,6 +106,7 @@ pub(crate) struct AssemblyWireState {
     pub(crate) features: Vec<AssemblyFeatureInfo>,
     pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
     pub(crate) end_of_features: Option<usize>,
+    pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
     pub(crate) flexible_children: BTreeMap<(u64, String), Matrix>,
@@ -128,6 +130,7 @@ impl Default for AssemblyWireState {
             features: Vec::new(),
             feature_ops: BTreeMap::new(),
             end_of_features: None,
+            reps: crate::slices::wire_reps::AssemblyRepsState::default(),
             next_derive_id: 1,
             derives: Vec::new(),
             flexible_children: BTreeMap::new(),
@@ -149,6 +152,52 @@ impl AssemblyDocument {
         let out = f(&mut self.wire_state);
         self.touch_public();
         out
+    }
+
+    /// Mutate representation, contact, and DS joint state together with occurrences and relations.
+    pub(crate) fn mutate_reps_state<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut crate::slices::wire_reps::AssemblyRepsState,
+            &mut [AssemblyOccurrenceRecipe],
+            &mut [(u64, f64)],
+            &mut [(u64, String, u64, f64, f64)],
+        ) -> Result<R, DomainError>,
+    ) -> Result<R, DomainError> {
+        let (occurrences, wire_state) = self.occurrences_and_wire_mut();
+        let mut constraints: Vec<(u64, f64)> = wire_state
+            .constraints
+            .iter()
+            .map(|c| (c.id, c.value))
+            .collect();
+        let mut joints: Vec<(u64, String, u64, f64, f64)> = wire_state
+            .joints
+            .iter()
+            .map(|j| {
+                (
+                    j.id,
+                    j.type_.clone(),
+                    j.b.occurrence,
+                    j.linear_position,
+                    j.angular_position,
+                )
+            })
+            .collect();
+        let out = f(
+            &mut wire_state.reps,
+            occurrences.as_mut_slice(),
+            constraints.as_mut_slice(),
+            joints.as_mut_slice(),
+        )?;
+        for (c, (_, value)) in wire_state.constraints.iter_mut().zip(constraints.iter()) {
+            c.value = *value;
+        }
+        for (j, (_, _, _, linear, angular)) in wire_state.joints.iter_mut().zip(joints.iter()) {
+            j.linear_position = *linear;
+            j.angular_position = *angular;
+        }
+        self.touch_public();
+        Ok(out)
     }
 
     /// Add a virtual component occurrence and return its assigned `session_id`.
@@ -189,12 +238,10 @@ impl AssemblyDocument {
         &mut self,
         source_id: u64,
         transform: Vec<f64>,
-        name_override: Option<String>,
     ) -> Result<u64, DomainError> {
         let src = self.find_occurrence(source_id)?.clone();
         let id = self.allocate_occurrence_id();
-        let name =
-            name_override.unwrap_or_else(|| next_instance_name(self.occurrences(), &src.name));
+        let name = next_instance_name(self.occurrences(), &src.name);
         let mut copy = src;
         copy.session_id = id;
         copy.name = name;
@@ -251,8 +298,32 @@ pub(crate) fn init_base(id: DocumentId, name: impl Into<String>) -> DocumentBase
     base
 }
 
+/// Refuse a placement without volume: the component would have no geometry, and the evaluation
+/// would fail for the complete assembly.
+pub(crate) fn require_placement(row: &AssemblyOccurrenceRecipe) -> Result<(), DomainError> {
+    let cells = row.placement().map_err(|e| doc_err("occurrence", e))?.cells;
+    if is_singular(&cells) {
+        return Err(doc_err(
+            "transform",
+            format!(
+                "occurrence {:?} {cells:?}: expected a rotation or scale that has an inverse",
+                row.name
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// True when the 3 by 3 part of the row-major matrix has no usable inverse.
+pub(crate) fn is_singular(m: &[f64; 16]) -> bool {
+    let determinant = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8])
+        + m[2] * (m[4] * m[9] - m[5] * m[8]);
+    !determinant.is_finite() || determinant.abs() < TRANSFORM_DET_TOL
+}
+
+/// A client that sends no transform gives an empty or a zero matrix: use the origin.
 pub(crate) fn normalize_transform(transform: Vec<f64>) -> Vec<f64> {
-    if transform.is_empty() {
+    if transform.iter().all(|&cell| cell == 0.0) {
         identity_transform()
     } else {
         transform

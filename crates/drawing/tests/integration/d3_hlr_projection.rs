@@ -127,64 +127,60 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
     let sk = part
         .add_sketch("BoxSk", xy_plane(0.0), rect_sketch(0.0, 0.0, 4.0, 4.0))
         .unwrap();
-    let box_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
-        json!({ "sketch": sk.0, "distance": 4.0 }),
+        json!({ "sketchIndex": sk.0, "distance": 4.0 }),
     );
 
     // 2. Fillet top-right edge.
     let ev1 = eval.evaluate(&mut part).unwrap();
-    let body_b64 = STANDARD.encode(ev1.body_reference_key(box_id).unwrap());
     let edge_fillet = STANDARD.encode(
         ev1.pick_edge([4.0, 2.0, 10.0], [0.0, 0.0, -1.0], 0.05)
             .unwrap()
             .unwrap()
             .key,
     );
-    let fillet_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_FILLET,
-        json!({ "bodyKey": body_b64, "edgeKeys": [edge_fillet], "radius": 0.25 }),
+        json!({ "edgeRefs": [edge_fillet], "radius": "2.5 mm" }),
     );
 
     // 3. Chamfer opposite top-left edge.
     let ev2 = eval.evaluate(&mut part).unwrap();
-    let body_b64_2 = STANDARD.encode(ev2.body_reference_key(fillet_id).unwrap());
     let edge_chamfer = STANDARD.encode(
         ev2.pick_edge([0.0, 2.0, 10.0], [0.0, 0.0, -1.0], 0.05)
             .unwrap()
             .unwrap()
             .key,
     );
-    let chamfer_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_CHAMFER,
-        json!({ "bodyKey": body_b64_2, "edgeKeys": [edge_chamfer], "distance": 0.2 }),
+        json!({ "edgeRefs": [edge_chamfer], "distance": "2 mm" }),
     );
 
     // 4. Hole through top face.
     let ev3 = eval.evaluate(&mut part).unwrap();
-    let body_b64_3 = STANDARD.encode(ev3.body_reference_key(chamfer_id).unwrap());
     let top_face = STANDARD.encode(
         ev3.pick_face([2.0, 2.0, 10.0], [0.0, 0.0, -1.0])
             .unwrap()
             .unwrap()
             .face_key,
     );
-    let hole_id = add_part_feature(
+    add_part_feature(
         &mut part,
         &mut eval,
         featureargs::KIND_HOLE,
-        json!({ "bodyKey": body_b64_3, "faceKey": top_face, "diameter": 0.6 }),
+        json!({ "faceRef": top_face, "diameter": "6 mm" }),
     );
 
     // 5. Shell removing bottom face.
     let ev4 = eval.evaluate(&mut part).unwrap();
-    let body_b64_4 = STANDARD.encode(ev4.body_reference_key(hole_id).unwrap());
     let bottom_face = STANDARD.encode(
         ev4.pick_face([1.0, 1.0, -10.0], [0.0, 0.0, 1.0])
             .unwrap()
@@ -195,7 +191,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_SHELL,
-        json!({ "bodyKey": body_b64_4, "faceKey": bottom_face, "thickness": 0.2 }),
+        json!({ "faceRefs": [bottom_face], "thickness": "2 mm" }),
     );
 
     // 6. Revolve second solid body (ring beside shelled block).
@@ -205,7 +201,7 @@ pub(crate) fn build_complex_d3_part() -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_REVOLVE,
-        json!({ "sketch": rev_sk.0, "axisEntity": axis_id, "angleDeg": 360.0 }),
+        json!({ "sketchIndex": rev_sk.0, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "360 deg" }),
     );
 
     let evaluated = eval.evaluate(&mut part).unwrap();
@@ -324,7 +320,7 @@ fn build_box_part(doc_id: u64, w: f64, d: f64, h: f64) -> EvaluatedPart {
         &mut part,
         &mut eval,
         featureargs::KIND_EXTRUDE,
-        json!({ "sketch": sk.0, "distance": h }),
+        json!({ "sketchIndex": sk.0, "distance": h }),
     );
     eval.evaluate(&mut part).unwrap()
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Working Tools controls retain their actions in icon-only layouts.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::IconGlyph;
 
 /// Draw the main-panel menu and report whether the pointer is on its trigger or popup.
@@ -30,7 +31,7 @@ pub(crate) fn highlight_new(
     let Some(_popup) = ui.begin_popup(MENU) else {
         return trigger_hovered;
     };
-    ui.text("No release highlights available");
+    ui.plain_text("No release highlights available");
     trigger_hovered || ui.is_window_hovered()
 }
 

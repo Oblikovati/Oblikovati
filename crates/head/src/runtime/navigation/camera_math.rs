@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Pure camera moves of the 3D view: orient, pan, orbit, zoom, roll, and frame (#4308).
+//! The model is Y-up; Front looks along -Z. The distance to the target gives the view scale.
+
+use oblikovati_foundation::Vec3;
+use oblikovati_gui::{GuiCubeFace, GuiOrientCommand, GuiViewAxes, GuiViewStep};
+use oblikovati_workspace::CameraState;
+
+type Vector = [f64; 3];
+
+fn dot(a: Vector, b: Vector) -> f64 {
+    Vec3::dot(a, b)
+}
+
+fn cross(a: Vector, b: Vector) -> Vector {
+    Vec3::cross(a, b)
+}
+
+/// Smallest vector length that still gives a direction.
+const MIN_DIRECTION_LENGTH: f64 = 1.0e-12; // tol:camera degenerate view direction guard
+
+/// The directions of the screen in the model, and the distance from the target to the eye.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ViewFrame {
+    right: Vector,
+    up: Vector,
+    toward: Vector,
+    distance: f64,
+}
+
+impl ViewFrame {
+    /// Return `None` when the eye is at the target, or when `up` is along the view direction.
+    pub(super) fn of(camera: &CameraState) -> Option<Self> {
+        let delta = difference(camera.eye, camera.target);
+        let toward = unit(delta)?;
+        let right = unit(cross(camera.up, toward))?;
+        Some(Self {
+            right,
+            up: cross(toward, right),
+            toward,
+            distance: dot(delta, delta).sqrt(),
+        })
+    }
+
+    pub(super) fn axes(&self) -> GuiViewAxes {
+        let narrow = |value: Vector| value.map(|part| part as f32);
+        GuiViewAxes {
+            right: narrow(self.right),
+            up: narrow(self.up),
+            toward: narrow(self.toward),
+        }
+    }
+
+    /// Model vector for a move of the pointer by `pixels`, in the plane of the target.
+    fn pixels_to_model(&self, pixels: [f64; 2], units_per_pixel: f64) -> Vector {
+        let [x, y] = pixels.map(|part| part * units_per_pixel);
+        std::array::from_fn(|axis| self.right[axis] * x - self.up[axis] * y)
+    }
+}
+
+fn difference(a: Vector, b: Vector) -> Vector {
+    std::array::from_fn(|axis| a[axis] - b[axis])
+}
+
+fn along(origin: Vector, direction: Vector, distance: f64) -> Vector {
+    std::array::from_fn(|axis| origin[axis] + direction[axis] * distance)
+}
+
+fn unit(value: Vector) -> Option<Vector> {
+    let length = dot(value, value).sqrt();
+    (length.is_finite() && length > MIN_DIRECTION_LENGTH).then(|| value.map(|part| part / length))
+}
+
+fn units_per_pixel(camera: &CameraState, extent: [u32; 2]) -> f64 {
+    camera.frustum_bounds().0 / f64::from(extent[1].max(1))
+}
+
+fn looking(camera: &CameraState, frame: &ViewFrame, toward: Vector, up: Vector) -> CameraState {
+    CameraState {
+        eye: along(camera.target, toward, frame.distance),
+        up,
+        ..camera.clone()
+    }
+}
+
+/// Move the model with the pointer.
+pub(super) fn panned(camera: &CameraState, pixels: [i32; 2], extent: [u32; 2]) -> CameraState {
+    let Some(frame) = ViewFrame::of(camera) else {
+        return camera.clone();
+    };
+    let shift = frame.pixels_to_model(pixels.map(f64::from), units_per_pixel(camera, extent));
+    translated(camera, shift.map(|part| -part))
+}
+
+fn translated(camera: &CameraState, shift: Vector) -> CameraState {
+    CameraState {
+        eye: along(camera.eye, shift, 1.0),
+        target: along(camera.target, shift, 1.0),
+        ..camera.clone()
+    }
+}
+
+/// Scale the view height by `factor`; the model point below `anchor` stays at that pixel.
+pub(super) fn zoomed(
+    camera: &CameraState,
+    factor: f64,
+    anchor: Option<[i32; 2]>,
+    extent: [u32; 2],
+) -> CameraState {
+    let Some(frame) = ViewFrame::of(camera).filter(|_| factor.is_finite() && factor > 0.0) else {
+        return camera.clone();
+    };
+    let scaled = CameraState {
+        eye: along(camera.target, frame.toward, frame.distance * factor),
+        ..camera.clone()
+    };
+    let Some(pixel) = anchor else {
+        return scaled;
+    };
+    let offset = [0, 1].map(|axis| f64::from(pixel[axis]) - f64::from(extent[axis]) / 2.0);
+    let shift = frame.pixels_to_model(offset, units_per_pixel(camera, extent));
+    translated(&scaled, shift.map(|part| part * (1.0 - factor)))
+}
+
+/// Turn the eye about the target: `yaw` about the screen's up, then `pitch` about its right.
+pub(super) fn orbited(camera: &CameraState, yaw: f64, pitch: f64) -> CameraState {
+    let Some(frame) = ViewFrame::of(camera) else {
+        return camera.clone();
+    };
+    let (yaw_sin, yaw_cos) = yaw.sin_cos();
+    let combine = |a: Vector, s: f64, b: Vector, t: f64| -> Vector {
+        std::array::from_fn(|axis| a[axis] * s + b[axis] * t)
+    };
+    let level = combine(frame.toward, yaw_cos, frame.right, yaw_sin);
+    let (pitch_sin, pitch_cos) = pitch.sin_cos();
+    let toward = combine(level, pitch_cos, frame.up, -pitch_sin);
+    let up = combine(frame.up, pitch_cos, level, pitch_sin);
+    looking(camera, &frame, toward, up)
+}
+
+/// Turn the picture on the screen by `angle` radians; the eye stays.
+pub(super) fn rolled(camera: &CameraState, angle: f64) -> CameraState {
+    let Some(frame) = ViewFrame::of(camera) else {
+        return camera.clone();
+    };
+    let (sin, cos) = angle.sin_cos();
+    let up = std::array::from_fn(|axis| frame.up[axis] * cos + frame.right[axis] * sin);
+    looking(camera, &frame, frame.toward, up)
+}
+
+/// The camera that a press on the orientation control asks for. Scale and target stay.
+pub(super) fn oriented(camera: &CameraState, command: GuiOrientCommand) -> CameraState {
+    let Some(frame) = ViewFrame::of(camera) else {
+        return camera.clone();
+    };
+    let ViewFrame {
+        right, up, toward, ..
+    } = frame;
+    let negated = |value: Vector| value.map(|part| -part);
+    let (toward, up) = match command {
+        GuiOrientCommand::Face(face) => face_view(face),
+        GuiOrientCommand::Corner { right: r, up: u } => {
+            let across = if r { right } else { negated(right) };
+            let over = if u { up } else { negated(up) };
+            let sum = std::array::from_fn(|axis| toward[axis] + across[axis] + over[axis]);
+            (unit(sum).unwrap_or(toward), up)
+        }
+        GuiOrientCommand::Bevel(normal) => {
+            let direction = unit(normal.map(|axis| f64::from(axis.signum())));
+            (direction.unwrap_or(toward), [0.0, 1.0, 0.0])
+        }
+        GuiOrientCommand::Step(GuiViewStep::Right) => (right, up),
+        GuiOrientCommand::Step(GuiViewStep::Left) => (negated(right), up),
+        GuiOrientCommand::Step(GuiViewStep::Up) => (up, negated(toward)),
+        GuiOrientCommand::Step(GuiViewStep::Down) => (negated(up), toward),
+        GuiOrientCommand::Roll { clockwise: true } => (toward, negated(right)),
+        GuiOrientCommand::Roll { clockwise: false } => (toward, right),
+    };
+    looking(camera, &frame, toward, up)
+}
+
+/// Top and Bottom keep Front on the side nearest to the viewer.
+fn face_view(face: GuiCubeFace) -> (Vector, Vector) {
+    let up = match face {
+        GuiCubeFace::Top => [0.0, 0.0, -1.0],
+        GuiCubeFace::Bottom => [0.0, 0.0, 1.0],
+        _ => [0.0, 1.0, 0.0],
+    };
+    (face.normal().map(f64::from), up)
+}
+
+/// Move and scale the view so that `points` fill `fill` of the pixel rectangle `area`.
+/// `area` is `[left, top, right, bottom]` in a drawable of size `extent`.
+pub(super) fn framed(
+    camera: &CameraState,
+    points: impl Iterator<Item = Vector>,
+    area: [u32; 4],
+    extent: [u32; 2],
+    fill: f64,
+) -> Option<CameraState> {
+    let frame = ViewFrame::of(camera)?;
+    let [low, high] = projected_bounds(&frame, points)?;
+    let [left, top, right, bottom] = area.map(f64::from);
+    let [width, height] = [right - left, bottom - top];
+    let size = [high[0] - low[0], high[1] - low[1]];
+    let pixel = (size[0] / width.max(1.0)).max(size[1] / height.max(1.0)) / fill;
+    let depth = high[2] - low[2];
+    let factor = (pixel / units_per_pixel(camera, extent)).max(MIN_DIRECTION_LENGTH);
+    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+    let target = std::array::from_fn(|axis| {
+        frame.right[axis] * centre[0] + frame.up[axis] * centre[1] + frame.toward[axis] * centre[2]
+    });
+    // A single point has no size: keep the scale and only centre it.
+    let distance = if pixel > 0.0 {
+        frame.distance * factor
+    } else {
+        frame.distance.max(depth)
+    };
+    let centred = CameraState {
+        eye: along(target, frame.toward, distance),
+        target,
+        ..camera.clone()
+    };
+    let middle = [
+        left + width / 2.0 - f64::from(extent[0]) / 2.0,
+        top + height / 2.0 - f64::from(extent[1]) / 2.0,
+    ];
+    let shift = frame.pixels_to_model(middle, units_per_pixel(&centred, extent));
+    Some(translated(&centred, shift.map(|part| -part)))
+}
+
+/// Bounds of the points along right, up, and toward; `None` without a finite point.
+fn projected_bounds(
+    frame: &ViewFrame,
+    points: impl Iterator<Item = Vector>,
+) -> Option<[Vector; 2]> {
+    let axes = [frame.right, frame.up, frame.toward];
+    let start = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
+    let bounds = points.fold(start, |[low, high], point| {
+        let at = axes.map(|axis| dot(point, axis));
+        [
+            std::array::from_fn(|axis| low[axis].min(at[axis])),
+            std::array::from_fn(|axis| high[axis].max(at[axis])),
+        ]
+    });
+    let finite = bounds.iter().flatten().all(|value| value.is_finite());
+    finite.then_some(bounds)
+}
+
+#[cfg(test)]
+#[path = "camera_math_tests.rs"]
+mod tests;

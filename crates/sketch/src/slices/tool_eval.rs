@@ -1,23 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Typed `SketchToolRecipe` and real production `Sketch2D` evaluation for all 45 2D sketch tools.
+//! Evaluation of a [`SketchToolRecipe`] in one sketch.
 
-use super::{SketchToolKind, tool_eval_ops};
-use crate::kernel::planar_curve::{CircumcircleOptions, construct_planar_circumcircle};
-use crate::sketch::{
-    LineContactSide, PlanarConstraint, Sketch2D, SketchConstraintId, SketchCurveFormat,
-    SketchEllipse2D, SketchEntityId, SketchError, SketchSpline2D, SketchSplineKind, SketchText2D,
+use super::{
+    SketchToolKind,
+    curve_picks::keep_on_curves,
+    line_inference::LineInference,
+    tool_modify::SketchModification,
+    tool_place::placement,
+    tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_request::uses_contract,
+    tool_sizes::{fillet_radius, typed_sizes},
 };
-use oblikovati_api::types::{SPLINE_FIT_SMOOTH, SketchTextStyle};
-use oblikovati_foundation::{DomainError, FeatureId};
+use crate::sketch::{Sketch2D, SketchEntityId, SketchError, SketchPlacementRecipe};
+use oblikovati_api::wire::AddDimensionArgs;
+use oblikovati_foundation::{DomainError, FeatureId, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
-use serde::{Deserialize, Serialize};
-use std::f64::consts::{FRAC_PI_2, TAU};
 
 /// Mutable context passed into sketch vertical-slice `FeatureSlice::evaluate`.
 pub struct SketchEvalContext<'a> {
     pub sketch: &'a mut Sketch2D,
     pub parameters: &'a ParameterSheet,
+    /// The identities of the document; an entity never gets an identity that was used before.
+    pub ids: &'a mut RecipeIdAllocator,
+    /// The relations that lines drawn with the mouse get; `None` gives no relations.
+    pub(crate) inference: Option<LineInference>,
 }
 
 /// Output produced by evaluating one sketch tool or constraint vertical slice on [`Sketch2D`].
@@ -30,48 +37,133 @@ pub struct SketchEvalOutput {
     pub degrees_of_freedom: usize,
 }
 
-/// Typed authored recipe for one [`SketchToolKind`] vertical slice.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SketchToolRecipe {
-    pub kind: SketchToolKind,
-    pub points: Vec<[f64; 2]>,
-    #[serde(default)]
-    pub target_ids: Vec<u64>,
-    pub primary_value: f64,
-    pub secondary_value: f64,
-    pub count: u32,
-    pub construction: bool,
-    pub text: String,
-}
-
-impl SketchToolRecipe {
-    /// Deterministic default recipe for one tool kind.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let recipe = oblikovati_sketch::legacy::slices::SketchToolRecipe::default_for(oblikovati_sketch::SketchToolKind::Line); assert_eq!(recipe.kind, oblikovati_sketch::SketchToolKind::Line);
-    /// ```
-    pub fn default_for(kind: SketchToolKind) -> Self {
-        Self {
-            kind,
-            points: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]],
-            target_ids: Vec::new(),
-            primary_value: 5.0,
-            secondary_value: 3.0,
-            count: 6,
-            construction: false,
-            text: "Oblikovati".into(),
-        }
-    }
-}
-
 pub(crate) fn evaluate_tool_recipe(
     feature_id: FeatureId,
     recipe: &SketchToolRecipe,
     ctx: &mut SketchEvalContext<'_>,
 ) -> Result<SketchEvalOutput, DomainError> {
-    let ids = apply_tool(recipe, ctx)?;
-    solve_sketch_output(feature_id, ctx, ids)
+    let edit = edit_sketch(recipe, ctx)?;
+    let entities = edit.entities.into_iter().map(|id| id.0).collect();
+    solve_sketch_output(feature_id, ctx, (entities, Vec::new()))
+}
+
+/// What a tool did in the sketch.
+pub(crate) struct ToolEdit {
+    /// The entities that the tool made or changed.
+    pub entities: Vec<SketchEntityId>,
+    /// The sizes that the user typed, as dimensions of these entities.
+    pub sizes: Vec<AddDimensionArgs>,
+}
+
+/// Apply the tool to the sketch, without a solve.
+/// The sketch stays unchanged when the tool refuses an input.
+pub(crate) fn edit_sketch(
+    recipe: &SketchToolRecipe,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    if uses_contract(recipe.kind) {
+        return Err(recipe.refused("a document that sends the contract request of this tool"));
+    }
+    let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
+    if draws_shape(recipe) {
+        return draw_shape(recipe, points, ctx);
+    }
+    let entities = SketchModification {
+        recipe,
+        points,
+        entities: recipe.resolve_entities(ctx.parameters)?,
+        sheet: ctx.parameters,
+        sketch: ctx.sketch,
+        ids: ctx.ids,
+    }
+    .apply()?;
+    Ok(ToolEdit {
+        sizes: fillet_radius(recipe, &entities),
+        entities,
+    })
+}
+
+/// Draw the shape. With inference, lines are aligned, and a point picked on a curve stays there.
+fn draw_shape(
+    recipe: &SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    let inference = ctx.inference.take();
+    if let Some(inference) = inference.as_ref().filter(|_| draws_lines(recipe)) {
+        return draw_lines(recipe, points, inference, ctx);
+    }
+    let shape = placement(recipe, points.clone(), ctx.parameters)?;
+    place(recipe, &shape, (&points, inference.as_ref()), ctx)
+}
+
+fn place(
+    recipe: &SketchToolRecipe,
+    shape: &SketchPlacementRecipe,
+    (picked, inference): (&[ToolPoint], Option<&LineInference>),
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    let placed = shape
+        .commit(ctx.sketch, ctx.ids)
+        .map_err(SketchError::into_domain_error)?;
+    if inference.is_some_and(LineInference::keeps_picked_curves) {
+        let made = (shape, &placed);
+        keep_on_curves(made, picked, ctx.sketch, ctx.parameters, ctx.ids)
+            .map_err(SketchError::into_domain_error)?;
+    }
+    Ok(ToolEdit {
+        sizes: typed_sizes(recipe, shape, &placed),
+        entities: placed.members,
+    })
+}
+
+/// Only a tool that draws separate lines infers relations; the other shapes have their own.
+pub(super) fn draws_lines(recipe: &SketchToolRecipe) -> bool {
+    use SketchToolKind as K;
+    matches!(recipe.kind, K::Line | K::Centerline) && draws_shape(recipe)
+}
+
+fn draw_lines(
+    recipe: &SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    inference: &LineInference,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    let refused = SketchError::into_domain_error;
+    let units = ctx.parameters.units();
+    let aligned = inference
+        .align(ctx.sketch, points, units)
+        .map_err(refused)?;
+    let shape = placement(recipe, aligned.points.clone(), ctx.parameters)?;
+    let picked = (aligned.points.as_slice(), Some(inference));
+    let made = place(recipe, &shape, picked, ctx)?;
+    let is_line = |id: &SketchEntityId| ctx.sketch.line(*id).is_ok();
+    let lines: Vec<_> = made.entities.iter().copied().filter(is_line).collect();
+    aligned
+        .relate(ctx.sketch, &lines, ctx.parameters, ctx.ids)
+        .map_err(refused)?;
+    Ok(made)
+}
+
+pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
+    use SketchToolKind as K;
+    match recipe.kind {
+        // Centerline draws a line, or changes the selected lines.
+        K::Centerline => recipe.entities.is_empty(),
+        K::Trim
+        | K::Extend
+        | K::Split
+        | K::Fillet
+        | K::Chamfer
+        | K::Stretch
+        | K::Scale
+        | K::Spline
+        | K::SplineControlVertex
+        | K::TangentArc
+        | K::TangentCircle
+        | K::Construction => false,
+        _ => true,
+    }
 }
 
 pub(crate) fn solve_sketch_output(
@@ -93,383 +185,4 @@ pub(crate) fn solve_sketch_output(
         converged,
         degrees_of_freedom,
     })
-}
-
-pub(crate) fn next_entity_id(sketch: &Sketch2D) -> SketchEntityId {
-    let max_id = sketch.entity_ids().iter().map(|id| id.0).max().unwrap_or(0);
-    SketchEntityId(max_id + 1)
-}
-
-pub(crate) fn next_constraint_id(sketch: &Sketch2D) -> SketchConstraintId {
-    let max_id = sketch
-        .constraints()
-        .iter()
-        .map(|c| c.id.0)
-        .max()
-        .unwrap_or(0);
-    SketchConstraintId(max_id + 1)
-}
-
-pub(crate) fn add_pt(sketch: &mut Sketch2D, pos: [f64; 2]) -> Result<SketchEntityId, SketchError> {
-    let id = next_entity_id(sketch);
-    sketch.add_point(id, pos)?;
-    Ok(id)
-}
-
-pub(crate) fn add_seg(
-    sketch: &mut Sketch2D,
-    a: SketchEntityId,
-    b: SketchEntityId,
-    construction: bool,
-) -> Result<SketchEntityId, SketchError> {
-    let id = next_entity_id(sketch);
-    sketch.add_line(id, [a, b])?;
-    if construction {
-        sketch.set_curve_construction(&[id], true)?;
-    }
-    Ok(id)
-}
-
-pub(crate) fn pt(recipe: &SketchToolRecipe, idx: usize) -> [f64; 2] {
-    recipe
-        .points
-        .get(idx)
-        .copied()
-        .unwrap_or([idx as f64 * 10.0, 0.0])
-}
-
-fn apply_tool(
-    recipe: &SketchToolRecipe,
-    ctx: &mut SketchEvalContext<'_>,
-) -> Result<(Vec<u64>, Vec<u64>), DomainError> {
-    use SketchToolKind as K;
-    let r = match recipe.kind {
-        K::Line | K::Centerline => eval_line(recipe, ctx.sketch),
-        K::MidpointLine => eval_midpoint_line(recipe, ctx.sketch),
-        K::Rectangle
-        | K::CenterRectangle
-        | K::ThreePointRectangle
-        | K::ThreePointCenterRectangle => eval_rectangle(recipe, ctx.sketch),
-        K::Circle | K::ThreePointCircle => eval_circle(recipe, ctx.sketch),
-        K::TangentCircle => return eval_tangent_circle(recipe, ctx.sketch),
-        K::ThreePointArc | K::CenterPointArc | K::TangentArc => eval_arc(recipe, ctx.sketch),
-        K::Point => Ok(vec![add_pt(ctx.sketch, pt(recipe, 0)).map_err(err)?.0]),
-        _ => return apply_extended_tool(recipe, ctx),
-    };
-    r.map(|e| (e, Vec::new())).map_err(err)
-}
-
-fn apply_extended_tool(
-    recipe: &SketchToolRecipe,
-    ctx: &mut SketchEvalContext<'_>,
-) -> Result<(Vec<u64>, Vec<u64>), DomainError> {
-    use SketchToolKind as K;
-    let r = match recipe.kind {
-        K::Ellipse => eval_ellipse(recipe, ctx.sketch),
-        K::Polygon => eval_polygon(recipe, ctx.sketch),
-        K::StraightSlot
-        | K::SlotOverall
-        | K::SlotCenterPoint
-        | K::ArcSlot
-        | K::SlotCenterPointArc => eval_slot(recipe, ctx.sketch),
-        K::Spline | K::SplineControlVertex => eval_spline(recipe, ctx.sketch),
-        K::EquationCurve => eval_equation_curve(recipe, ctx),
-        K::Text => eval_text(recipe, ctx.sketch),
-        K::Construction => eval_toggle_construction(recipe, ctx.sketch),
-        _ => return tool_eval_ops::apply_modify_or_host_tool(recipe, ctx),
-    };
-    r.map(|e| (e, Vec::new())).map_err(err)
-}
-
-fn err(cause: SketchError) -> DomainError {
-    cause.into_domain_error()
-}
-
-fn eval_line(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let p0 = add_pt(sketch, pt(recipe, 0))?;
-    let p1 = add_pt(sketch, pt(recipe, 1))?;
-    let line = add_seg(sketch, p0, p1, recipe.construction)?;
-    if recipe.kind == SketchToolKind::Centerline {
-        sketch.toggle_curve_format(&[line], SketchCurveFormat::Centerline)?;
-    }
-    Ok(vec![p0.0, p1.0, line.0])
-}
-
-fn eval_midpoint_line(
-    recipe: &SketchToolRecipe,
-    sketch: &mut Sketch2D,
-) -> Result<Vec<u64>, SketchError> {
-    let (mid, end) = (pt(recipe, 0), pt(recipe, 1));
-    let (dx, dy) = (end[0] - mid[0], end[1] - mid[1]);
-    let p0 = add_pt(sketch, [mid[0] - dx, mid[1] - dy])?;
-    let p1 = add_pt(sketch, [mid[0] + dx, mid[1] + dy])?;
-    let line = add_seg(sketch, p0, p1, recipe.construction)?;
-    Ok(vec![p0.0, p1.0, line.0])
-}
-
-fn eval_rectangle(
-    recipe: &SketchToolRecipe,
-    sketch: &mut Sketch2D,
-) -> Result<Vec<u64>, SketchError> {
-    let (o, b) = rectangle_bounds(recipe);
-    let coords = [o, [b[0], o[1]], b, [o[0], b[1]]];
-    let mut p = Vec::with_capacity(4);
-    for c in coords {
-        p.push(add_pt(sketch, c)?);
-    }
-    let mut ids = Vec::with_capacity(4);
-    for i in 0..4 {
-        ids.push(add_seg(sketch, p[i], p[(i + 1) % 4], recipe.construction)?.0);
-    }
-    Ok(ids)
-}
-
-fn rectangle_bounds(recipe: &SketchToolRecipe) -> ([f64; 2], [f64; 2]) {
-    let a = pt(recipe, 0);
-    let (dx, dy) = (
-        recipe.primary_value.abs().max(1.0),
-        recipe.secondary_value.abs().max(1.0),
-    );
-    let centered = matches!(
-        recipe.kind,
-        SketchToolKind::CenterRectangle | SketchToolKind::ThreePointCenterRectangle
-    );
-    let o = if centered { [a[0] - dx, a[1] - dy] } else { a };
-    (o, [a[0] + dx, a[1] + dy])
-}
-
-fn eval_circle(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let (center_pos, radius) = circle_spec(recipe)?;
-    let center = add_pt(sketch, center_pos)?;
-    let cid = next_entity_id(sketch);
-    sketch.add_circle(cid, center, radius)?;
-    if recipe.construction {
-        sketch.set_curve_construction(&[cid], true)?;
-    }
-    Ok(vec![center.0, cid.0])
-}
-
-fn circle_spec(recipe: &SketchToolRecipe) -> Result<([f64; 2], f64), SketchError> {
-    if recipe.kind == SketchToolKind::ThreePointCircle && recipe.points.len() >= 3 {
-        let pts = [recipe.points[0], recipe.points[1], recipe.points[2]];
-        let opts = CircumcircleOptions {
-            maximum_point_residual: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        };
-        let cc = construct_planar_circumcircle(pts, opts)
-            .map_err(|e| SketchError::Definition(e.to_string()))?;
-        return Ok((cc.center, cc.radius));
-    }
-    Ok((pt(recipe, 0), recipe.primary_value))
-}
-
-fn eval_tangent_circle(
-    recipe: &SketchToolRecipe,
-    sketch: &mut Sketch2D,
-) -> Result<(Vec<u64>, Vec<u64>), DomainError> {
-    let target = tool_eval_ops::require_targets(recipe, 1)?[0];
-    let (mid, normal) = line_frame(sketch, target).map_err(err)?;
-    let r = recipe.primary_value.abs().max(0.5);
-    let center = add_pt(sketch, [mid[0] + normal[0] * r, mid[1] + normal[1] * r]).map_err(err)?;
-    let cid = next_entity_id(sketch);
-    sketch.add_circle(cid, center, r).map_err(err)?;
-    let rel_id = next_constraint_id(sketch);
-    let rel = PlanarConstraint::LineTangent {
-        line: target,
-        curve: cid,
-        side: LineContactSide::Left,
-    };
-    sketch.add_constraint(rel_id, rel).map_err(err)?;
-    Ok((vec![center.0, cid.0], vec![rel_id.0]))
-}
-
-fn line_frame(sketch: &Sketch2D, id: SketchEntityId) -> Result<([f64; 2], [f64; 2]), SketchError> {
-    let line = sketch.line(id)?;
-    let p0 = sketch.point(line.endpoints[0])?.position;
-    let p1 = sketch.point(line.endpoints[1])?.position;
-    line_midpoint_and_normal(p0, p1)
-}
-
-pub(crate) fn line_midpoint_and_normal(
-    p0: [f64; 2],
-    p1: [f64; 2],
-) -> Result<([f64; 2], [f64; 2]), SketchError> {
-    let (dx, dy) = (p1[0] - p0[0], p1[1] - p0[1]);
-    let len = dx.hypot(dy);
-    if len <= crate::tolerances::DIRECTION_TOL {
-        return Err(SketchError::Definition(
-            "degenerate line for tangent".into(),
-        ));
-    }
-    Ok((
-        [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5],
-        [-dy / len, dx / len],
-    ))
-}
-
-fn eval_arc(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let c = pt(recipe, 0);
-    let r = recipe.primary_value.abs().max(1.0);
-    let center = add_pt(sketch, c)?;
-    let start = add_pt(sketch, [c[0] + r, c[1]])?;
-    let end = add_pt(sketch, [c[0], c[1] + r])?;
-    let aid = next_entity_id(sketch);
-    sketch.add_arc(aid, center, [start, end], true)?;
-    if recipe.construction {
-        sketch.set_curve_construction(&[aid], true)?;
-    }
-    Ok(vec![center.0, start.0, end.0, aid.0])
-}
-
-fn eval_ellipse(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let center = add_pt(sketch, pt(recipe, 0))?;
-    let major = recipe.primary_value.abs().max(1.0);
-    let minor = recipe.secondary_value.abs().max(0.5).min(major);
-    let eid = next_entity_id(sketch);
-    let ellipse = SketchEllipse2D::new(eid, center, [1.0, 0.0], [major, minor])?;
-    sketch.add_ellipse(ellipse)?;
-    Ok(vec![center.0, eid.0])
-}
-
-fn eval_polygon(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let sides = recipe.count.clamp(3, 64) as usize;
-    let (c, r) = (pt(recipe, 0), recipe.primary_value.abs().max(1.0));
-    let mut pts = Vec::with_capacity(sides);
-    for i in 0..sides {
-        let theta = TAU * (i as f64) / (sides as f64);
-        pts.push(add_pt(
-            sketch,
-            [c[0] + r * theta.cos(), c[1] + r * theta.sin()],
-        )?);
-    }
-    let mut ids = Vec::with_capacity(sides);
-    for i in 0..sides {
-        ids.push(add_seg(sketch, pts[i], pts[(i + 1) % sides], recipe.construction)?.0);
-    }
-    Ok(ids)
-}
-
-/// Build straight or curved closed slots from real `Sketch2D::insert_slot`.
-fn eval_slot(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let width_cm = recipe.secondary_value.abs().max(1.0);
-    let (variant, pts) = slot_variant_and_points(recipe)?;
-    let mut next_id = next_entity_id(sketch).0;
-    let (_, entities) = sketch.insert_slot(
-        variant,
-        &pts,
-        width_cm,
-        (true, FRAC_PI_2),
-        recipe.construction,
-        || alloc_seq_id(&mut next_id),
-    )?;
-    Ok(entities.into_iter().map(|id| id.0).collect())
-}
-
-fn slot_variant_and_points(
-    recipe: &SketchToolRecipe,
-) -> Result<(&'static str, Vec<[f64; 2]>), SketchError> {
-    let (a, b) = (pt(recipe, 0), pt(recipe, 1));
-    match recipe.kind {
-        SketchToolKind::StraightSlot => Ok(("centerToCenter", vec![a, b])),
-        SketchToolKind::SlotOverall => Ok(("overall", vec![a, b])),
-        SketchToolKind::SlotCenterPoint => Ok(("slotCenter", vec![a, b])),
-        SketchToolKind::ArcSlot => Ok(("arc", vec![a, b, pt(recipe, 2)])),
-        SketchToolKind::SlotCenterPointArc => Ok(("arcCenterPoint", vec![a, b])),
-        _ => Err(SketchError::Definition("not a slot tool".into())),
-    }
-}
-
-fn alloc_seq_id(next_id: &mut u64) -> Result<SketchEntityId, SketchError> {
-    let out = SketchEntityId(*next_id);
-    *next_id += 1;
-    Ok(out)
-}
-
-fn eval_spline(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let fallback = [[0.0, 0.0], [5.0, 2.0], [10.0, 0.0]];
-    let raw = if recipe.points.len() >= 2 {
-        &recipe.points[..]
-    } else {
-        &fallback[..]
-    };
-    let mut ids = Vec::with_capacity(raw.len());
-    for &p in raw {
-        ids.push(add_pt(sketch, p)?);
-    }
-    let kind = spline_kind_for(recipe.kind);
-    let sid = next_entity_id(sketch);
-    sketch.add_spline(SketchSpline2D::new(sid, ids, false, kind)?)?;
-    Ok(vec![sid.0])
-}
-
-fn spline_kind_for(kind: SketchToolKind) -> SketchSplineKind {
-    if kind == SketchToolKind::SplineControlVertex {
-        SketchSplineKind::Control
-    } else {
-        SketchSplineKind::Fit {
-            method: SPLINE_FIT_SMOOTH,
-        }
-    }
-}
-
-fn eval_equation_curve(
-    recipe: &SketchToolRecipe,
-    ctx: &mut SketchEvalContext<'_>,
-) -> Result<Vec<u64>, SketchError> {
-    let (x_expr, y_expr) = recipe
-        .text
-        .split_once(';')
-        .map_or(("10 mm * t", "5 mm * sin(t)"), |(x, y)| {
-            (x.trim(), y.trim())
-        });
-    let mut next_id = next_entity_id(ctx.sketch).0;
-    let (id, pts) = ctx.sketch.insert_equation_curve(
-        "parametric",
-        (x_expr, y_expr),
-        [0.0, recipe.primary_value.abs().max(1.0)],
-        recipe.construction,
-        ctx.parameters,
-        || alloc_seq_id(&mut next_id),
-    )?;
-    let mut created: Vec<u64> = pts.into_iter().map(|p| p.0).collect();
-    created.push(id.0);
-    Ok(created)
-}
-
-fn eval_text(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let anchor = add_pt(sketch, pt(recipe, 0))?;
-    let tid = next_entity_id(sketch);
-    let style = text_style_from_recipe(recipe);
-    sketch.add_text(SketchText2D {
-        id: tid,
-        anchor,
-        style,
-        parameter_bindings: Vec::new(),
-        geometry_path: None,
-    })?;
-    Ok(vec![anchor.0, tid.0])
-}
-
-fn text_style_from_recipe(recipe: &SketchToolRecipe) -> SketchTextStyle {
-    let content = if recipe.text.trim().is_empty() {
-        "Text".into()
-    } else {
-        recipe.text.clone()
-    };
-    let size = recipe.primary_value.abs().max(0.1);
-    SketchTextStyle {
-        content,
-        height: size,
-        font_size: size,
-        ..Default::default()
-    }
-}
-
-fn eval_toggle_construction(
-    recipe: &SketchToolRecipe,
-    sketch: &mut Sketch2D,
-) -> Result<Vec<u64>, SketchError> {
-    let targets = tool_eval_ops::require_targets(recipe, 1)
-        .map_err(|e| SketchError::Definition(e.to_string()))?;
-    sketch.set_curve_construction(&targets, recipe.construction)?;
-    Ok(targets.into_iter().map(|id| id.0).collect())
 }

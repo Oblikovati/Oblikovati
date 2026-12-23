@@ -102,49 +102,13 @@ impl FileTypeList {
         rows.push((ALL_FILES, FileFilter::Everything));
         Self { rows }
     }
-    /// Exchange CAD and mesh files offered by the Import file picker.
-    pub(crate) fn importing() -> Self {
-        let mut rows = vec![(
-            "CAD and Mesh Files (*.stp;*.step;*.stl;*.igs;*.iges)",
-            FileFilter::Extensions(&["stp", "step", "stl", "igs", "iges"]),
-        )];
-        rows.extend(EXCHANGE_FILES);
-        rows.push((ALL_FILES, FileFilter::Everything));
-        Self { rows }
-    }
-    /// Reusable iFeature files offered by Extract iFeature Save As.
-    pub(crate) fn ifeatures() -> Self {
+    #[cfg(test)]
+    pub(crate) fn any() -> Self {
         Self {
-            rows: vec![
-                (
-                    "iFeature Files (*.oif;*.ide)",
-                    FileFilter::Extensions(&["oif", "ide"]),
-                ),
-                (ALL_FILES, FileFilter::Everything),
-            ],
+            rows: vec![(ALL_FILES, FileFilter::Everything)],
         }
     }
-    /// Component files (parts and assemblies) offered by Place Component.
-    pub(crate) fn components() -> Self {
-        Self {
-            rows: vec![
-                (
-                    "Component Files (*.opd;*.oad)",
-                    FileFilter::Extensions(&["opd", "oad"]),
-                ),
-                (
-                    PART_FILES.label,
-                    FileFilter::Extension(PART_FILES.extension),
-                ),
-                (
-                    ASSEMBLY_FILES.label,
-                    FileFilter::Extension(ASSEMBLY_FILES.extension),
-                ),
-                (ALL_FILES, FileFilter::Everything),
-            ],
-        }
-    }
-    /// Only assemblies; example: inserting a model into a presentation.
+    #[cfg(test)]
     pub(crate) fn assemblies() -> Self {
         Self {
             rows: vec![(
@@ -153,50 +117,12 @@ impl FileTypeList {
             )],
         }
     }
-    /// All files, for choices that are not documents; example: a preview image.
-    pub(crate) fn any() -> Self {
-        Self {
-            rows: vec![(ALL_FILES, FileFilter::Everything)],
-        }
-    }
-    /// AutoCAD DWG drawing files offered by 3D Sketch Insert ACAD.
-    pub(crate) fn autocad_dwg() -> Self {
-        Self {
-            rows: vec![
-                ("AutoCAD DWG Files (*.dwg)", FileFilter::Extension("dwg")),
-                (ALL_FILES, FileFilter::Everything),
-            ],
-        }
-    }
-    /// AutoCAD DWG/DXF drawing files offered by 2D Sketch Insert ACAD.
-    pub(crate) fn autocad_drawing() -> Self {
-        Self {
-            rows: vec![
-                (
-                    "AutoCAD Files (*.dwg;*.dxf)",
-                    FileFilter::Extensions(&["dwg", "dxf"]),
-                ),
-                ("AutoCAD DWG Files (*.dwg)", FileFilter::Extension("dwg")),
-                ("AutoCAD DXF Files (*.dxf)", FileFilter::Extension("dxf")),
-                (ALL_FILES, FileFilter::Everything),
-            ],
-        }
-    }
     /// Image formats accepted by the appearance image chooser.
     pub(crate) fn appearance_images() -> Self {
         Self {
             rows: vec![(
                 "Image Files (*.png;*.jpg;*.jpeg;*.bmp)",
                 FileFilter::Extensions(&["png", "jpg", "jpeg", "bmp"]),
-            )],
-        }
-    }
-    /// Excel spreadsheet formats accepted by the 3D Sketch Insert Points picker.
-    pub(crate) fn excel_points() -> Self {
-        Self {
-            rows: vec![(
-                "Excel Files (*.xls;*.xlsx)",
-                FileFilter::Extensions(&["xls", "xlsx"]),
             )],
         }
     }

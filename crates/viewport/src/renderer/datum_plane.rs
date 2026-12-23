@@ -8,7 +8,7 @@ use martensite_tkernel::{
 };
 use martensite_tkservice::{aspect::AspectTypeOfLine, graphic3d::*};
 use martensite_tkv3d::v3d::V3dViewer;
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 
 #[derive(Default)]
 pub(super) struct DatumOverlay {
@@ -75,15 +75,19 @@ fn build_axes(
     viewer: &V3dViewer,
     axes: &[ViewportDatumAxis],
 ) -> Result<Vec<SketchStructure>, String> {
-    let mut structures = Vec::with_capacity(axes.len());
     for axis in axes {
         axis.validate()?;
-        structures.push(axis_line(viewer, axis)?);
     }
-    Ok(structures)
+    // The outline of a curved edge has hundreds of segments; one structure for each is slow.
+    let runs = axes.chunk_by(|a, b| {
+        (a.selected, a.width.to_bits(), &a.color) == (b.selected, b.width.to_bits(), &b.color)
+    });
+    runs.map(|run| axis_lines(viewer, run)).collect()
 }
 
-fn axis_line(viewer: &V3dViewer, axis: &ViewportDatumAxis) -> Result<SketchStructure, String> {
+/// Draw segments that have the style of the first one; `chunk_by` never gives an empty run.
+fn axis_lines(viewer: &V3dViewer, run: &[ViewportDatumAxis]) -> Result<SketchStructure, String> {
+    let axis = &run[0];
     let (structure, group) = new_group(viewer)?;
     let rgba = color(&axis.color)?;
     let line_type = if axis.selected {
@@ -98,12 +102,13 @@ fn axis_line(viewer: &V3dViewer, axis: &ViewportDatumAxis) -> Result<SketchStruc
     style.set_interior_color_rgba(rgba);
     style.set_alpha_mode(Graphic3dAlphaMode::MaskBlend, 0.);
     group.set_group_primitives_aspect(&style.cast());
+    let count = i32::try_from(run.len() * 2)
+        .map_err(|cause| format!("{} overlay segments: {cause}", run.len()))?;
     let vertices = Handle::new(
-        Graphic3dArrayOfPrimitives::new(Graphic3dTypeOfPrimitiveArray::Polylines, 2, 1, 0, 0)
+        Graphic3dArrayOfPrimitives::new(Graphic3dTypeOfPrimitiveArray::Segments, count, 0, 0, 0)
             .map_err(|cause| cause.to_string())?,
     );
-    vertices.add_bound(2).map_err(|cause| cause.to_string())?;
-    for point in axis.endpoints {
+    for point in run.iter().flat_map(|axis| axis.endpoints) {
         vertices
             .add_vertex_f64(point[0], point[1], point[2])
             .map_err(|cause| cause.to_string())?;

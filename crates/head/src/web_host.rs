@@ -1,39 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Step-driven browser desktop host running the exact `oblikovati-gui` and `oblikovati-head` UI.
-use crate::{
-    DesktopDispatchOptions, DesktopObservations, DesktopOwner, HeadOptions, HeadWindow, HeadWork,
-    NativeHeadWindow,
-    frames::{FrameControl, run_owner_frame},
-};
-use oblikovati_automation::dispatch::DispatchWakeup;
-use oblikovati_model::identity::SystemGuidSource;
-use oblikovati_persistence::file_access::MemoryDocumentFiles;
-use oblikovati_session::files::FileWorkspace;
+//! Step-driven browser desktop host running the canonical `DesktopRuntime` and `GuiFrameEngine`
+//! over a worker-owned WebGPU viewport (`#4308`, `#4326`).
+
+use crate::runtime::{DesktopRuntime, view_upload::upload_viewport_state};
+use oblikovati_gui::GuiWindowChrome;
 use oblikovati_viewport::{
-    Viewport, ViewportCapture, ViewportEvent, ViewportRuntime, ViewportWake,
+    GuiFrameCompiler, GuiTextureResources, Viewport, ViewportCapture, ViewportEvent,
+    ViewportRuntime,
 };
+use oblikovati_workspace::MemoryDocumentFiles;
 use std::path::PathBuf;
 
 const MAX_SETTLE_TICKS: usize = 8;
-
-#[derive(Clone)]
-pub struct WebOwnerWake(ViewportWake);
-
-impl DispatchWakeup for WebOwnerWake {
-    fn wake(&self) -> Result<(), String> {
-        self.0.wake()
-    }
-}
-
-/// Document owner wired to in-memory `.opd` storage for the browser desktop host.
-pub type WebDesktopOwner = DesktopOwner<
-    DesktopObservations,
-    DesktopObservations,
-    MemoryDocumentFiles,
-    SystemGuidSource,
-    DesktopObservations,
-    WebOwnerWake,
->;
+const WEB_FRAME_DT_SECONDS: f32 = 1.0 / 60.0;
 
 /// Result of advancing the browser desktop host by one event/animation step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -44,12 +23,15 @@ pub struct WebStepOutcome {
     pub closed: bool,
 }
 
-/// Owns the full Oblikovati desktop window, Dear ImGui UI engine, and CAD document owner in WASM.
+/// Owns the full Oblikovati desktop UI (`DesktopRuntime` + `GuiFrameEngine`) and WebGPU viewport in WASM.
 pub struct WebDesktopHost {
-    window: NativeHeadWindow,
-    owner: WebDesktopOwner,
-    control: FrameControl,
+    _runtime: ViewportRuntime,
+    view: Viewport,
+    desktop: DesktopRuntime<MemoryDocumentFiles>,
+    compiler: GuiFrameCompiler,
+    resources: GuiTextureResources,
     files: MemoryDocumentFiles,
+    last_title: String,
 }
 
 impl WebDesktopHost {
@@ -58,27 +40,25 @@ impl WebDesktopHost {
     pub fn new(
         runtime: ViewportRuntime,
         view: Viewport,
-        validate_webgpu: bool,
+        _validate_webgpu: bool,
     ) -> Result<Self, String> {
-        let window = NativeHeadWindow::open_web(runtime, view, validate_webgpu)?;
-        let observations = DesktopObservations::default();
-        let mem_files = MemoryDocumentFiles::default();
-        let files = FileWorkspace::new(observations.clone(), mem_files.clone());
-        let version = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)?.version;
-        let owner = DesktopOwner::new(
-            files,
-            SystemGuidSource,
-            observations,
-            version,
-            WebOwnerWake(window.wake_handle()),
-            DesktopDispatchOptions::default(),
-        )
-        .with_extrusion_policy(crate::part_scene::resolution_policy::desktop_policy())?;
+        let files = MemoryDocumentFiles::default();
+        let version = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
+            .map(|id| id.version)
+            .unwrap_or_else(|_| "0.1.0".into());
+        let mut desktop = DesktopRuntime::new(files.clone(), version)?;
+        desktop.set_window_chrome(GuiWindowChrome::Browser);
+        desktop.set_auto_update_check(false);
+        let resources = desktop.shell().resources().clone();
+        let compiler = GuiFrameCompiler::with_resources(&resources)?;
         let mut host = Self {
-            window,
-            owner,
-            control: FrameControl::new(HeadOptions { frames: None }),
-            files: mem_files,
+            _runtime: runtime,
+            view,
+            desktop,
+            compiler,
+            resources,
+            files,
+            last_title: String::new(),
         };
         let _ = host.step()?;
         Ok(host)
@@ -86,52 +66,58 @@ impl WebDesktopHost {
 
     /// Push a translated DOM input or resize event into the desktop window queue.
     pub fn push_event(&mut self, event: ViewportEvent) {
-        self.window.push_web_event(event);
+        self.desktop.push_viewport_event(event);
     }
 
     /// Resize the browser WebGPU canvas backing store, update its DPR, and enqueue a resize event.
     pub fn resize(&mut self, extent: [u32; 2], device_pixel_ratio: f64) -> Result<(), String> {
-        self.window.resize_web(extent, device_pixel_ratio)
+        self.view.resize_with_scale(extent, device_pixel_ratio)?;
+        self.desktop
+            .push_viewport_event(ViewportEvent::Resized(extent));
+        Ok(())
     }
 
     /// Return the active backing scale factor (browser device pixel ratio).
     pub fn backing_scale(&self) -> f32 {
-        self.window.backing_scale()
+        self.view.backing_scale()
     }
 
-    /// Advance the desktop owner/GUI/viewport loop by a single animation frame.
-    /// Returns `wake_after_ms: Some(0)` when more work is pending so the browser schedules
-    /// the next `requestAnimationFrame` without blocking the current frame.
+    /// Advance the desktop runtime/GUI/viewport loop by a single animation frame.
     pub fn step_frame(&mut self) -> Result<WebStepOutcome, String> {
-        let activity = run_owner_frame(&mut self.window, &mut self.owner, &mut self.control)?;
-        let wake_after_ms = if activity.pending || self.control.has_pending_frame() {
+        let extent = self.view.drawable_extent()?;
+        let scale = [self.view.backing_scale(), self.view.backing_scale()];
+        let output = self
+            .desktop
+            .step_frame(extent, scale, WEB_FRAME_DT_SECONDS)?;
+        let next_res = self.desktop.shell().resources();
+        if &self.resources != next_res {
+            self.compiler = self.compiler.with_updated_resources(next_res)?;
+            self.resources = next_res.clone();
+        }
+        upload_viewport_state(&mut self.view, &mut self.desktop, &mut self.last_title)?;
+        self.view.submit_gui_frame(&self.compiler, &output.draws)?;
+        let _ = self.view.present()?;
+        let wake_after_ms = if output.activity.needs_frame() {
             Some(0)
         } else {
-            activity
-                .wake_after
-                .map(|d| d.as_millis().min(u32::MAX as u128) as u32)
+            None
         };
         Ok(WebStepOutcome {
             wake_after_ms,
-            closed: false,
+            closed: self.desktop.exit_requested(),
         })
     }
 
-    /// Advance the exact desktop owner/GUI/viewport frame loop until settled (up to `MAX_SETTLE_TICKS`).
+    /// Advance the desktop runtime/GUI/viewport frame loop until settled (up to `MAX_SETTLE_TICKS`).
     pub fn step(&mut self) -> Result<WebStepOutcome, String> {
-        let mut wake_after = None;
+        let mut outcome = WebStepOutcome::default();
         for _ in 0..MAX_SETTLE_TICKS {
-            let activity = run_owner_frame(&mut self.window, &mut self.owner, &mut self.control)?;
-            wake_after = activity.wake_after;
-            if !activity.pending && !self.control.has_pending_frame() {
+            outcome = self.step_frame()?;
+            if outcome.wake_after_ms != Some(0) || outcome.closed {
                 break;
             }
         }
-        let wake_after_ms = wake_after.map(|d| d.as_millis().min(u32::MAX as u128) as u32);
-        Ok(WebStepOutcome {
-            wake_after_ms,
-            closed: false,
-        })
+        Ok(outcome)
     }
 
     /// Stage an uploaded `.opd` file into virtual `/web/` storage and open it in the desktop UI.
@@ -152,44 +138,43 @@ impl WebDesktopHost {
             sanitized
         };
         let virtual_path = PathBuf::from(format!("/web/{file_name}"));
-        self.files
+        let stored_path = self
+            .files
             .insert(&virtual_path, bytes.to_vec())
             .map_err(|cause| format!("upload {file_name:?}: {cause}"))?;
-        self.owner.begin_document_loading(&file_name);
-        crate::startup::open_startup_documents(&mut self.owner, &[virtual_path])?;
+        self.desktop.open_initial_paths(&[stored_path])?;
         Ok(())
     }
 
     /// Capture the current composed WebGPU framebuffer asynchronously for verification.
     pub async fn capture_async(&self) -> Result<ViewportCapture, String> {
-        self.window.capture_web_async().await
+        self.view.capture_async().await
     }
 
     /// Return the active WebGPU adapter/device name.
     pub fn device_name(&self) -> String {
-        self.window.device_name()
+        self._runtime.device_name()
     }
 
     /// Return accumulated WebGPU validation errors.
     pub fn validation_errors(&self) -> Result<Vec<String>, String> {
-        self.window.validation_errors()
+        self._runtime.validation_errors()
     }
 
     /// Return the current drawable framebuffer extent.
     pub fn drawable_extent(&mut self) -> Result<[u32; 2], String> {
-        self.window.drawable_extent()
+        self.view.drawable_extent()
     }
 
-    /// Return the current GUI command state summary for diagnostics.
+    /// Return the current open document count for diagnostics.
     pub fn open_document_count(&mut self) -> Result<usize, String> {
-        Ok(self.owner.gui_command_state()?.documents.len())
+        Ok(self.desktop.workspace().documents().len())
     }
 
-    /// Cleanly retire the desktop owner and WebGPU viewport.
+    /// Cleanly retire the WebGPU viewport.
     pub fn finish(&mut self) -> Result<(), String> {
-        let owner_res = self.owner.finish();
-        let win_res = self.window.finish();
-        owner_res.and(win_res)
+        self.view.close();
+        Ok(())
     }
 
     /// Return the Oblikovati public API major and minor version supported by this host.
@@ -208,30 +193,23 @@ impl WebDesktopHost {
     }
 
     /// Install a previously persisted portable icon bank before or during desktop initialization.
-    /// Example: `let hit = WebDesktopHost::install_cached_icon_bank(&bytes);`.
     pub fn install_cached_icon_bank(bytes: &[u8]) -> bool {
         oblikovati_gui::install_portable_icon_bank(bytes)
     }
 
     /// Drain the most recently composed `(cache_key, bytes)` icon bank for browser IndexedDB persistence.
-    /// Example: `if let Some((key, bytes)) = WebDesktopHost::take_composed_icon_bank() { ... }`.
     pub fn take_composed_icon_bank() -> Option<(String, Vec<u8>)> {
         oblikovati_gui::take_newly_composed_icon_bank()
     }
 
     /// Dispatch a public JSON automation call from a browser WebAssembly add-in.
     pub fn call_api(&mut self, method: &str, request: &[u8]) -> Result<Vec<u8>, String> {
-        let slots = self.owner.document_camera_slots();
-        let (reply, changed) = {
-            let caller =
-                crate::window_caller::WindowCaller::new(&mut self.owner, &mut self.window, slots);
-            let reply = oblikovati_api::client::Caller::call(&caller, method, request)
-                .map_err(|cause| cause.to_string())?;
-            (reply, caller.window_changed())
-        };
-        if changed {
-            let _ = self.step()?;
-        }
+        let mut capture = || self.view.capture();
+        let reply = self
+            .desktop
+            .dispatch_wire(method, request, &mut capture)
+            .map_err(|cause| cause.to_string())?;
+        let _ = self.step()?;
         Ok(reply)
     }
 }

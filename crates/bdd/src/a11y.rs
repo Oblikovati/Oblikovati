@@ -81,6 +81,8 @@ pub(crate) const ROLE_ALIASES: &[(&str, &[&str])] = &[
         &[
             "list item",
             "menu item",
+            // A menu row with a check mark is still a menu row.
+            "check menu item",
             "controltype.listitem",
             "controltype.menuitem",
             "axmenuitem",

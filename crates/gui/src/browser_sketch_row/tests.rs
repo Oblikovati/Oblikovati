@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 fn sample_row() -> GuiBrowserSketch {
     GuiBrowserSketch {
         id: DocumentSketchId(7),
@@ -116,7 +116,7 @@ fn block_browser_entries_require_a_valid_owner_definition_and_identity() {
         .block_instances
         .push(crate::GuiBrowserBlockInstance {
             sketch: DocumentSketchId(7),
-            id: oblikovati_model::sketch::SketchEntityId(8),
+            id: oblikovati_foundation::SketchLocalEntityId(8),
             definition: "Rib".into(),
             ordinal: 1,
             style: Default::default(),
@@ -128,59 +128,14 @@ fn block_browser_entries_require_a_valid_owner_definition_and_identity() {
     browser.block_instances[0].definition = "Missing".into();
     assert!(browser.validate().is_err());
     browser.block_instances[0].definition = "Rib".into();
-    browser.block_instances[0].id = oblikovati_model::sketch::SketchEntityId(0);
+    browser.block_instances[0].id = oblikovati_foundation::SketchLocalEntityId(0);
     assert!(browser.validate().is_err());
-}
-
-#[test]
-fn block_browser_selection_requires_a_current_instance_and_idle_sketch() {
-    let mut state = sample_state();
-    state.sketch_at_ready = true;
-    state.authoring = crate::GuiAuthoringContext::Sketch;
-    let browser = state.browser.as_mut().unwrap();
-    browser.block_definitions.push("Rib".into());
-    browser
-        .block_instances
-        .push(crate::GuiBrowserBlockInstance {
-            sketch: DocumentSketchId(7),
-            id: oblikovati_model::sketch::SketchEntityId(8),
-            definition: "Rib".into(),
-            ordinal: 1,
-            style: Default::default(),
-        });
-    let action = GuiShellAction::SelectBrowserBlock {
-        document: 1,
-        sketch: DocumentSketchId(7),
-        instance: oblikovati_model::sketch::SketchEntityId(8),
-        toggle: false,
-    };
-    assert!(action.enabled(&state));
-    state.sketch_at_ready = false;
-    assert!(!action.enabled(&state));
-    state.sketch_at_ready = true;
-    state.browser.as_mut().unwrap().block_instances.clear();
-    assert!(!action.enabled(&state));
-}
-
-#[test]
-fn place_block_requires_the_definition_and_an_editable_sketch() {
-    let mut state = sample_state();
-    state.sketch_block_names.push("Rib".into());
-    let action = GuiShellAction::PlaceSketchBlock("Rib".into());
-    assert!(!action.enabled(&state));
-    state.authoring = crate::GuiAuthoringContext::Sketch;
-    assert!(action.enabled(&state));
-    state.transaction_open = true;
-    assert!(!action.enabled(&state));
-    state.transaction_open = false;
-    state.sketch_block_names.clear();
-    assert!(!action.enabled(&state));
 }
 
 #[test]
 fn model_state_labels_reject_nul_before_browser_adoption() {
     let mut browser = sample_state().browser.unwrap();
-    let mut states = oblikovati_model::model_state::ModelStateMembers::default();
+    let mut states = crate::declarative::view_models::part_views::GuiModelStateMembers::default();
     assert!(states.insert(2, "bad\0state").is_err());
     states.insert(2, "Valid State").unwrap();
     browser.model_states = Some(states);
@@ -228,9 +183,11 @@ fn selection_has_its_own_enablement_and_requires_a_current_row() {
 
 #[test]
 fn pattern_rows_require_unique_identities_current_sketches_and_safe_text() {
-    use oblikovati_model::sketch::{
-        SketchEntityId, SketchRectangularPattern, SketchRectangularPatternDefinition,
+    use crate::declarative::view_models::sketch::{
+        GuiSketchRectangularPattern as SketchRectangularPattern,
+        GuiSketchRectangularPatternDefinition as SketchRectangularPatternDefinition,
     };
+    use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
     use std::collections::BTreeSet;
     let mut browser = sample_state().browser.unwrap();
     browser.block_definitions.push("Rib".into());

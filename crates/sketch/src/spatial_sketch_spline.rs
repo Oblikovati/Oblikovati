@@ -2,7 +2,7 @@
 //! 3D spatial control-vertex spline geometry, B-spline evaluation, and validation.
 use std::collections::BTreeSet;
 
-use super::{SpatialSketch, SpatialSketchPoint};
+use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
@@ -174,40 +174,6 @@ impl SpatialSketch {
             || self.center_points.contains(&point_id);
         !visible_elsewhere
     }
-
-    /// Replace points and splines while preserving all other sketch entities.
-    pub fn with_splines_and_points(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-    ) -> Result<Self, String> {
-        let constraints = self.constraints.clone();
-        self.with_splines_points_and_constraints(points, splines, constraints)
-    }
-
-    /// Replace points, splines, and coincident constraints while preserving all other sketch entities.
-    pub fn with_splines_points_and_constraints(
-        self,
-        points: Vec<SpatialSketchPoint>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-        constraints: Vec<super::SpatialSketchCoincident>,
-    ) -> Result<Self, String> {
-        Self::with_complete_spatial_geometry(
-            self.id,
-            self.name,
-            points,
-            self.lines,
-            self.arcs,
-            splines,
-            self.center_points,
-            self.helices,
-            constraints,
-            self.axis_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
-    }
 }
 
 /// Evaluate `segments + 1` points along a clamped open-uniform B-spline curve.
@@ -250,7 +216,13 @@ pub fn sample_interpolation_spline(positions: &[[f64; 3]], segments: usize) -> V
     out
 }
 
-fn catmull_rom(p0: [f64; 3], p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], t: f64) -> [f64; 3] {
+pub(super) fn catmull_rom(
+    p0: [f64; 3],
+    p1: [f64; 3],
+    p2: [f64; 3],
+    p3: [f64; 3],
+    t: f64,
+) -> [f64; 3] {
     let t2 = t * t;
     let t3 = t2 * t;
     let mut out = [0.0; 3];

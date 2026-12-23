@@ -40,7 +40,9 @@ pub(crate) fn take_reusable(mode: LaunchMode) -> Option<(AppProcess, Option<OsWi
 
 /// Return a live [`AppProcess`] to the thread-local pool after cleaning open documents.
 pub(crate) fn park_reusable(mut process: AppProcess, window: Option<OsWindowInfo>) {
-    if force_fresh_process() || reset_live_process(&process).is_err() {
+    // A dialog that a scenario leaves open covers the window of the next one.
+    let reusable = reset_live_process(&process).and_then(|()| refuse_open_dialog(&process));
+    if force_fresh_process() || reusable.is_err() {
         process.shutdown();
         return;
     }
@@ -49,6 +51,14 @@ pub(crate) fn park_reusable(mut process: AppProcess, window: Option<OsWindowInfo
             old.process.shutdown();
         }
     });
+}
+
+fn refuse_open_dialog(process: &AppProcess) -> Result<(), String> {
+    let nodes = crate::a11y::query_accessible_widgets(process.pid())?;
+    match nodes.iter().find(|node| node.role == "dialog") {
+        Some(dialog) => Err(format!("expected no open dialog, got {:?}", dialog.name)),
+        None => Ok(()),
+    }
 }
 
 fn force_fresh_process() -> bool {

@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session display categories in the View ribbon.
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use imgui::Ui;
+use oblikovati_api::wire::ObjectVisibilityView;
 
 const MENU: &str = "##object-visibility";
-const RENDERER_SWITCHES: [(usize, GuiOverlayCategory); 2] = [
+/// Rows that the host stores, thus the API can change them too.
+const RENDERER_SWITCHES: [(usize, GuiOverlayCategory); 4] = [
     (3, GuiOverlayCategory::UserWorkPlanes),
+    (4, GuiOverlayCategory::UserWorkAxes),
+    (5, GuiOverlayCategory::UserWorkPoints),
     (7, GuiOverlayCategory::Sketches2D),
 ];
 const SKETCH_DIMENSIONS: usize = 9;
+/// Rows for objects that this version does not draw apart.
+const NOT_DRAWN: [usize; 7] = [6, 8, 10, 11, 12, 13, 14];
+const NOT_DRAWN_REASON: &str = "This version cannot hide this category.";
 const UCS_START: usize = 11;
 // The second column identifies the categories controlled by All Workfeatures.
 const CATEGORIES: [(&str, bool); 15] = [
@@ -40,7 +48,8 @@ pub(crate) struct ObjectVisibility {
 pub enum GuiOverlayCategory {
     Sketches2D,
     UserWorkPlanes,
-    ConstructionSurfaces,
+    UserWorkAxes,
+    UserWorkPoints,
 }
 
 impl Default for ObjectVisibility {
@@ -57,9 +66,12 @@ impl ObjectVisibility {
         &mut self,
         ui: &Ui,
         icons: &GuiRibbonIcons,
-        size: [f32; 2],
+        (stored, size): (Option<&ObjectVisibilityView>, [f32; 2]),
         actions: &mut Vec<crate::GuiShellAction>,
     ) -> bool {
+        if let Some(stored) = stored {
+            self.adopt(stored);
+        }
         if icons.button(ui, "Object Visibility", IconGlyph::SketchVisibility, size) {
             ui.open_popup(MENU);
             crate::widget_abi::next_window_position(
@@ -83,8 +95,19 @@ impl ObjectVisibility {
         changed
     }
 
+    fn adopt(&mut self, stored: &ObjectVisibilityView) {
+        for (index, category) in RENDERER_SWITCHES {
+            self.categories[index] = match category {
+                GuiOverlayCategory::Sketches2D => stored.sketches,
+                GuiOverlayCategory::UserWorkPlanes => stored.work_planes,
+                GuiOverlayCategory::UserWorkAxes => stored.work_axes,
+                GuiOverlayCategory::UserWorkPoints => stored.work_points,
+            };
+        }
+    }
+
     fn checklist(&mut self, ui: &Ui) -> bool {
-        let mut changed = ui.checkbox("All Workfeatures", &mut self.workfeatures);
+        let mut changed = ui.check_row("All Workfeatures", &mut self.workfeatures);
         if changed {
             for ((_, follows_master), shown) in CATEGORIES.iter().zip(&mut self.categories) {
                 if *follows_master {
@@ -96,7 +119,15 @@ impl ObjectVisibility {
             if index == UCS_START {
                 ui.separator();
             }
-            changed |= ui.checkbox(name, shown);
+            let not_drawn = NOT_DRAWN.contains(&index);
+            let muted = ui.begin_disabled(not_drawn);
+            changed |= ui.check_row(name, shown);
+            drop(muted);
+            let hovered =
+                ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);
+            if not_drawn && hovered {
+                ui.tooltip_text(NOT_DRAWN_REASON);
+            }
         }
         changed
     }

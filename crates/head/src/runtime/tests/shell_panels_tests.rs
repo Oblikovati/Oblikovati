@@ -76,7 +76,7 @@ fn assert_tab_selection_and_apply(rt: &mut DesktopRuntime<MemoryDocumentFiles>) 
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::Apply,
     ));
-    assert_eq!(rt.workspace().preferences().themes.active_id(), "light");
+    assert_eq!(rt.workspace().preferences().themes.active().name(), "Light");
     assert_eq!(
         rt.active_shell_panel(),
         Some(ShellPanelKind::ApplicationOptions)
@@ -256,7 +256,7 @@ fn verify_search_and_docking_shell_panels(rt: &mut DesktopRuntime<MemoryDocument
     commit_text(rt, ShellPanelKind::CommandSearch, "query", "extrude");
     assert_eq!(rt.shell().command_search_declarative().query(), "extrude");
     commit_choice(rt, ShellPanelKind::WindowLayoutDocking, "ui_scale", "1.5");
-    assert!((rt.workspace().preferences().ui_scale.factor() - 1.5).abs() < f64::EPSILON);
+    assert!((rt.workspace().preferences().ui_scale.font() - 1.5).abs() < f32::EPSILON);
 }
 
 fn commit_text(rt: &mut DesktopRuntime<MemoryDocumentFiles>, k: ShellPanelKind, f: &str, v: &str) {
@@ -334,138 +334,4 @@ fn assert_wire_status_text_sync(rt: &mut DesktopRuntime<MemoryDocumentFiles>, te
         .unwrap();
     assert_eq!(rt.status_message(), text);
     assert_eq!(rt.workspace().status_text(), text);
-}
-
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-mod native_surfaces_tests {
-    use crate::runtime::{native_shell_surfaces::NativeShellSurfaces, wire_server::WireRequest};
-    use oblikovati_api::wire::*;
-    use serde_json::json;
-
-    struct FakeWin;
-    impl crate::HeadWindow for FakeWin {
-        fn events(&mut self, _: usize) -> Result<Vec<oblikovati_viewport::ViewportEvent>, String> {
-            Ok(Vec::new())
-        }
-        fn present(&mut self) -> Result<crate::HeadPresentation, String> {
-            Ok(crate::HeadPresentation::Completed)
-        }
-        fn wait(&mut self, _: Option<std::time::Duration>) -> Result<bool, String> {
-            Ok(false)
-        }
-        fn finish(&mut self) -> Result<(), String> {
-            Ok(())
-        }
-        fn window_capture_extent(&mut self) -> Result<Option<[u32; 2]>, String> {
-            Ok(Some([1440, 900]))
-        }
-    }
-
-    struct FakeCaller;
-    impl oblikovati_api::client::Caller for FakeCaller {
-        fn call(&self, _: &str, _: &[u8]) -> Result<Vec<u8>, oblikovati_api::Error> {
-            Ok(b"{}".to_vec())
-        }
-    }
-
-    struct FakeOwner;
-    impl crate::HeadSketchWork for FakeOwner {}
-    impl crate::HeadWork for FakeOwner {
-        fn poll(&mut self, _: usize) -> Result<crate::HeadWorkStatus, String> {
-            Ok(Default::default())
-        }
-        fn close_allowed(&mut self) -> Result<bool, String> {
-            Ok(true)
-        }
-        fn finish(&mut self) -> Result<(), String> {
-            Ok(())
-        }
-    }
-    impl crate::ScriptDocumentOwner for FakeOwner {
-        type Host<'a> = FakeCaller;
-        fn script_host(&mut self) -> Self::Host<'_> {
-            FakeCaller
-        }
-    }
-
-    #[test]
-    fn native_shell_surfaces_persists_dockable_windows_layout_status_and_frames() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("shell-layout.json");
-        let mut s = NativeShellSurfaces::with_persist_path(Some(path.clone()));
-        exercise_dockable_mutations(&mut s);
-        exercise_layout_and_status_mutations(&mut s);
-        let mut restored = NativeShellSurfaces::with_persist_path(Some(path));
-        verify_restored_surfaces(&mut restored);
-        verify_delete_and_error_paths(&mut restored);
-    }
-
-    fn exercise_dockable_mutations(s: &mut NativeShellSurfaces) {
-        assert_err(
-            s,
-            METHOD_DOCKABLE_WINDOWS_SET,
-            json!({"window": {"id": "", "title": ""}}),
-        );
-        let win = json!({"window": {"id": "mat", "title": "Material", "dock": 4, "visible": true}});
-        let _ = call_ok(s, METHOD_DOCKABLE_WINDOWS_SET, win.clone());
-        let _ = call_ok(s, METHOD_DOCKABLE_WINDOWS_SET, win);
-        let vis = json!({"id": "mat", "visible": false});
-        let _ = call_ok(s, METHOD_DOCKABLE_WINDOWS_SET_VISIBLE, vis);
-    }
-
-    fn exercise_layout_and_status_mutations(s: &mut NativeShellSurfaces) {
-        let layout = json!({"layout": {"leftWidthPx": 280, "bottomHeightPx": 200}});
-        let _ = call_ok(s, METHOD_UI_SET_WORKSPACE_LAYOUT, layout);
-        let _ = call_ok(s, METHOD_STATUS_SET_TEXT, json!({"text": "Docked"}));
-        assert_eq!(
-            call_ok(s, METHOD_STATUS_GET_TEXT, json!({}))["text"],
-            "Docked"
-        );
-    }
-
-    fn verify_restored_surfaces(s: &mut NativeShellSurfaces) {
-        let list = call_ok(s, METHOD_DOCKABLE_WINDOWS_LIST, json!({}));
-        assert_eq!(list["windows"].as_array().unwrap().len(), 1);
-        let layout = call_ok(s, METHOD_UI_GET_WORKSPACE_LAYOUT, json!({}));
-        assert_eq!(layout["bottomHeightPx"], 200);
-        let frames = call_ok(s, METHOD_WINDOWS_LIST_FRAMES, json!({}));
-        assert_eq!(frames["frames"][0]["width"], 1440);
-    }
-
-    fn verify_delete_and_error_paths(s: &mut NativeShellSurfaces) {
-        let _ = call_ok(s, METHOD_DOCKABLE_WINDOWS_DELETE, json!({"id": "mat"}));
-        assert_err(s, METHOD_DOCKABLE_WINDOWS_DELETE, json!({"id": "mat"}));
-        assert_err(
-            s,
-            METHOD_DOCKABLE_WINDOWS_SET_VISIBLE,
-            json!({"id": "x", "visible": true}),
-        );
-    }
-
-    fn call_ok(
-        s: &mut NativeShellSurfaces,
-        method: &str,
-        params: serde_json::Value,
-    ) -> serde_json::Value {
-        call(s, method, params).ok.expect("expected ok reply")
-    }
-
-    fn assert_err(s: &mut NativeShellSurfaces, method: &str, params: serde_json::Value) {
-        assert!(call(s, method, params).error.is_some());
-    }
-
-    fn call(
-        s: &mut NativeShellSurfaces,
-        method: &str,
-        params: serde_json::Value,
-    ) -> crate::runtime::wire_server::WireResponse {
-        let req = WireRequest {
-            id: 1,
-            method: method.into(),
-            params: params.clone(),
-        };
-        let bytes = serde_json::to_vec(&params).unwrap();
-        s.try_dispatch(&req, &bytes, &mut FakeWin, &mut FakeOwner)
-            .unwrap()
-    }
 }

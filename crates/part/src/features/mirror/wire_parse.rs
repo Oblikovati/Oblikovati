@@ -9,13 +9,13 @@ use crate::{
         FeatureId,
         mirror::{MirrorMode, MirrorRecipe, MirrorSolidOperation, select_solid_or_surface_bodies},
     },
+    features::feature_args::{source_features, vector_arg},
     features::wire_helpers::{
-        decode_base64_body_key, dto::resolve_body_selector, json_length_cm, resolve_body_key,
-        wire_err,
+        decode_base64_body_key, dto::decode_wire_ref, resolve_body_key, wire_err,
     },
 };
 use oblikovati_foundation::DomainError;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const EXPECTED_MODE: &str = "\"features\", \"body\", \"solid\", or \"\"";
 const EXPECTED_BODY_KEYS: &str = "non-empty array of base64 body reference keys";
@@ -42,13 +42,12 @@ pub(super) fn parse_mirror_mode(v: &Value) -> Result<MirrorMode, DomainError> {
 }
 
 pub(super) fn build_feature_mirror_recipe(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
+    doc: &PartDocument,
     v: &Value,
     (origin, normal): ([f64; 3], [f64; 3]),
 ) -> Result<MirrorRecipe, DomainError> {
     reject_feature_mode_body_options(v)?;
-    let sources = resolve_mirror_source_features(doc, eval, v)?;
+    let sources = mirrored_features(doc, v)?;
     let recipe = MirrorRecipe::v1_features(sources, origin, normal);
     Ok(recipe)
 }
@@ -102,104 +101,61 @@ fn reject_body_only_surface_keys(v: &Value) -> Result<(), DomainError> {
     ))
 }
 
-fn resolve_mirror_source_features(
+/// The identifiers of the contract have priority over the names, which can change.
+fn mirrored_features(doc: &PartDocument, v: &Value) -> Result<Vec<FeatureId>, DomainError> {
+    let ids = v.get("sourceFeatureIds").and_then(Value::as_array);
+    match ids.filter(|ids| !ids.is_empty()) {
+        Some(ids) => source_features(doc, &json!({ "sourceFeatures": ids })),
+        None => source_features(doc, v),
+    }
+}
+
+/// The plane of the mirror: a plane of the part, or a point and a normal.
+pub(super) fn mirror_plane_args(v: &Value) -> Result<MirrorPlaneArgs, DomainError> {
+    let vector = |key: &str| {
+        let raw: Option<Vec<f64>> = serde_json::from_value(v.get(key).cloned().unwrap_or_default())
+            .map_err(|_| wire_err(format!("mirror {key} {}", v[key]), "three finite numbers"))?;
+        vector_arg(raw.filter(|raw| !raw.is_empty()), key)
+    };
+    let plane = v.get("workPlaneRef").and_then(Value::as_str);
+    let plane = plane.map(str::trim).filter(|plane| !plane.is_empty());
+    match (plane, vector("origin")?, vector("normal")?) {
+        (Some(plane), _, _) => Ok(MirrorPlaneArgs::Reference(plane.to_owned())),
+        (None, origin, Some(normal)) => {
+            Ok(MirrorPlaneArgs::Frame(origin.unwrap_or_default(), normal))
+        }
+        (None, _, None) => Err(wire_err("mirror plane", "a workPlaneRef or a normal")),
+    }
+}
+
+pub(super) enum MirrorPlaneArgs {
+    Reference(String),
+    Frame([f64; 3], [f64; 3]),
+}
+
+fn included_surfaces(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<Vec<FeatureId>, DomainError> {
-    let mut sources = parse_source_feature_list(doc, v, "sourceFeatures", true)?;
-    sources.extend(parse_source_feature_list(
-        doc,
-        v,
-        "sourceFeatureIds",
-        false,
-    )?);
-    if let Some(raw) = v.get("sources").filter(|val| !val.is_null()) {
-        for tag in parse_selector_list(raw, "sources")? {
-            sources.push(resolve_feature_selector(doc, eval, tag)?);
-        }
-    }
-    if sources.is_empty() {
-        return Err(wire_err(
-            "sourceFeatures",
-            "got []; expected at least one existing feature name or numeric id",
-        ));
-    }
-    Ok(sources)
-}
-
-fn parse_source_feature_list(
-    doc: &PartDocument,
-    v: &Value,
-    key: &str,
-    allow_names: bool,
-) -> Result<Vec<FeatureId>, DomainError> {
-    let Some(raw) = v.get(key).filter(|val| !val.is_null()) else {
+    let Some(keys) = v.get("includedSurfaceKeys").filter(|raw| !raw.is_null()) else {
         return Ok(Vec::new());
     };
-    let arr = raw.as_array().ok_or_else(|| {
-        wire_err(
-            key,
-            format!("got {raw}; expected array of feature names or numeric IDs"),
-        )
-    })?;
-    arr.iter()
-        .map(|item| resolve_one_source_feature(doc, key, item, allow_names))
-        .collect()
-}
-
-fn resolve_one_source_feature(
-    doc: &PartDocument,
-    key: &str,
-    item: &Value,
-    allow_names: bool,
-) -> Result<FeatureId, DomainError> {
-    if let Some(id) = item.as_u64() {
-        return find_feature_by_id(doc, key, FeatureId(id));
-    }
-    if allow_names && let Some(name) = item.as_str() {
-        return find_feature_by_name(doc, key, name);
-    }
-    Err(wire_err(
-        key,
-        format!("got {item}; expected existing feature name or numeric feature id"),
-    ))
-}
-
-fn find_feature_by_id(
-    doc: &PartDocument,
-    key: &str,
-    id: FeatureId,
-) -> Result<FeatureId, DomainError> {
-    doc.features()
-        .features()
-        .iter()
-        .find(|f| f.id() == id)
-        .map(|f| f.id())
-        .ok_or_else(|| {
-            wire_err(
-                key,
-                format!("got {}; expected an existing feature id", id.0),
-            )
-        })
-}
-
-fn find_feature_by_name(
-    doc: &PartDocument,
-    key: &str,
-    name: &str,
-) -> Result<FeatureId, DomainError> {
-    doc.features()
-        .features()
-        .iter()
-        .find(|f| f.name() == name)
-        .map(|f| f.id())
-        .ok_or_else(|| {
-            wire_err(
-                key,
-                format!("got {name:?}; expected an existing feature name"),
-            )
-        })
+    let expected = "surface body keys";
+    let keys: Vec<String> = serde_json::from_value(keys.clone())
+        .map_err(|_| wire_err(format!("includedSurfaceKeys {keys}"), expected))?;
+    let part = eval.evaluate(doc)?;
+    let (scope, guid) = (part.scope(), part.document_guid());
+    let maker = |key: &String| {
+        let bytes = decode_wire_ref(key, "includedSurfaceKeys")?;
+        let mut slots = part.evaluation().ordered_body_slots();
+        let slot = slots.find(|(_, body)| {
+            body.is_surface() && body.body_reference_key(scope, guid).ok() == Some(bytes.as_slice())
+        });
+        let found = slot.map(|((feature, _), _)| feature);
+        found.ok_or_else(|| wire_err(format!("includedSurfaceKeys {key:?}"), expected))
+    };
+    keys.iter().map(maker).collect()
 }
 
 pub(super) fn build_solid_mirror_from_wire(
@@ -211,12 +167,12 @@ pub(super) fn build_solid_mirror_from_wire(
     let bodies = resolve_mirror_body_keys(doc, eval, v)?;
     let solid_operation = parse_solid_operation(v)?;
     let remove_original = parse_remove_original(v)?;
-    Ok(build_solid_mirror_recipe(
-        bodies,
-        plane,
-        solid_operation,
-        remove_original,
-    ))
+    let included_surfaces = included_surfaces(doc, eval, v)?;
+    let recipe = build_solid_mirror_recipe(bodies, plane, solid_operation, remove_original);
+    Ok(MirrorRecipe {
+        included_surfaces,
+        ..recipe
+    })
 }
 
 fn build_solid_mirror_recipe(
@@ -243,15 +199,6 @@ fn resolve_mirror_body_keys(
 ) -> Result<(Vec<u8>, Vec<Vec<u8>>), DomainError> {
     if let Some(raw) = v.get("bodyKeys").filter(|x| !x.is_null()) {
         return decode_body_key_array(raw);
-    }
-    if let Some(raw) = v.get("sources").filter(|x| !x.is_null()) {
-        let tags = parse_selector_list(raw, "sources")?;
-        let ev = eval.evaluate(doc)?;
-        let keys: Vec<Vec<u8>> = tags
-            .iter()
-            .map(|t| resolve_body_selector(&ev, t, "sources"))
-            .collect::<Result<_, _>>()?;
-        return split_primary_key(keys, "sources", "at least one body selector");
     }
     let has_single = v.get("bodyKey").is_some_and(|x| !x.is_null())
         || v.get("bodyFeature").is_some_and(|x| !x.is_null());
@@ -302,51 +249,6 @@ fn split_primary_key(
     }
     let primary = keys.remove(0);
     Ok((primary, keys))
-}
-
-pub(super) fn parse_mirror_plane(
-    doc: &PartDocument,
-    v: &Value,
-) -> Result<([f64; 3], [f64; 3]), DomainError> {
-    let normal = json_opt_vec3(v, "normal")?.unwrap_or([1.0, 0.0, 0.0]);
-    let has_normal = v.get("normal").is_some_and(|val| !val.is_null());
-    let origin = match json_opt_vec3(v, "origin")? {
-        Some(o) => o,
-        None if has_normal => [0.0, 0.0, 0.0],
-        None => [json_length_cm(doc, v, "planeX", 6.0)?, 0.0, 0.0],
-    };
-    Ok((origin, normal))
-}
-
-fn json_opt_vec3(v: &Value, key: &str) -> Result<Option<[f64; 3]>, DomainError> {
-    let Some(raw) = v.get(key).filter(|val| !val.is_null()) else {
-        return Ok(None);
-    };
-    let arr = raw.as_array().ok_or_else(|| {
-        wire_err(
-            key,
-            format!("got {raw}; expected array of 3 finite numbers"),
-        )
-    })?;
-    let vals = parse_finite_coords(arr, key)?;
-    let len = vals.len();
-    let vec3 = <[f64; 3]>::try_from(vals).map_err(|_| {
-        wire_err(
-            key,
-            format!("got {len} coordinates ({raw}); expected 3 finite coordinates"),
-        )
-    })?;
-    Ok(Some(vec3))
-}
-
-fn parse_finite_coords(arr: &[Value], key: &str) -> Result<Vec<f64>, DomainError> {
-    arr.iter()
-        .map(|item| {
-            item.as_f64()
-                .filter(|n| n.is_finite())
-                .ok_or_else(|| wire_err(key, format!("got {item}; expected finite coordinate")))
-        })
-        .collect()
 }
 
 fn parse_solid_operation(v: &Value) -> Result<MirrorSolidOperation, DomainError> {

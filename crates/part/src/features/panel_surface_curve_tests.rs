@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The curve, sculpt, and deform panels use each of their fields (#4308).
+use super::{
+    PartFeatureKind as Kind, PartFeatureSlice,
+    args_fixture::{Fixture, chosen, fixture, selected, typed},
+};
+use crate::{
+    feature::{
+        FeatureId,
+        part::PartFeatureDefinition as Definition,
+        surfacing_feature::{SurfacingDeformKind, SurfacingFeatureDefinition, SurfacingOperation},
+    },
+    surfacing::NurbsCurve3D,
+};
+use oblikovati_command_core::PanelValue;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+
+fn surfacing(part: &Fixture) -> &SurfacingFeatureDefinition {
+    match part.last() {
+        Definition::Surfacing(surface) => surface,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn curve(part: &Fixture) -> &NurbsCurve3D {
+    match surfacing(part).operation() {
+        SurfacingOperation::Curve3D { curve, .. } => curve,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn is_near(a: [f64; 3], b: [f64; 3]) -> bool {
+    crate::vec3::dist(a, b) < crate::tolerances::COARSE_SOLVER_TOL
+}
+
+const POINTS: [&str; 4] = ["0,0,0", "1,2,0", "3,2,1", "4,0,0"];
+
+fn last_id(part: &Fixture) -> FeatureId {
+    part.doc.features().features().last().unwrap().id()
+}
+
+#[test]
+fn a_control_vertex_curve_has_the_given_vertices_and_degree() {
+    let mut part = fixture();
+    let values = [("points", selected(POINTS)), ("degree", typed("2"))];
+    part.panel(Kind::CvCurve, &values);
+    let made = curve(&part);
+    assert_eq!((made.degree, made.control_points[1]), (2, [1.0, 2.0, 0.0]));
+}
+
+#[test]
+fn an_edit_point_curve_goes_through_its_points_also_after_an_edit() {
+    let mut part = fixture();
+    let values = [
+        ("points", selected(POINTS)),
+        ("parametrization", chosen("Uniform")),
+    ];
+    part.panel(Kind::EditPointCurve, &values);
+    assert!(is_near(curve(&part).eval(1.0 / 3.0), [1.0, 2.0, 0.0]));
+    let id = last_id(&part);
+    let points = selected(["0,0,0", "1,3,0", "3,2,1", "4,0,0"]);
+    let values = [("points".to_owned(), points)].into_iter().collect();
+    let edit = PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values);
+    assert!(edit.unwrap());
+    assert!(is_near(curve(&part).eval(1.0 / 3.0), [1.0, 3.0, 0.0]));
+}
+
+#[test]
+fn a_curve_point_can_be_a_datum_point_but_not_a_word() {
+    let mut part = fixture();
+    let values = [("x", typed("10 mm")), ("z", typed("30 mm"))];
+    let point = part.panel(Kind::WorkPointCoordinates, &values)["index"]
+        .as_u64()
+        .unwrap();
+    let point = format!("point/{point}");
+    let points = selected(["origin/point/center", &point]);
+    part.panel(Kind::CvCurve, &[("points", points), ("degree", typed("1"))]);
+    assert_eq!(curve(&part).control_points[1], [1.0, 0.0, 3.0]);
+    let wrong = [("points", selected(["0,0,0", "1,2"]))];
+    part.assert_panel_refused(Kind::CvCurve, &wrong, "x,y,z in cm");
+}
+
+#[test]
+fn a_blend_joins_the_selected_ends_of_two_sketch_curves() {
+    let mut part = fixture();
+    let mut lines = Sketch2D::default();
+    for (id, at) in [
+        (51, [0.0, 5.0]),
+        (52, [2.0, 5.0]),
+        (61, [4.0, 6.0]),
+        (62, [6.0, 6.0]),
+    ] {
+        lines.add_point(SketchEntityId(id), at).unwrap();
+    }
+    for (id, ends) in [(53, [51, 52]), (63, [61, 62])] {
+        lines
+            .add_line(SketchEntityId(id), ends.map(SketchEntityId))
+            .unwrap();
+    }
+    let sketch = part
+        .doc
+        .add_sketch("Lines", SketchPlane::xy(), lines)
+        .unwrap()
+        .0;
+    let [first, second] = [53, 63].map(|line| format!("sketch:{sketch}/entity/{line}"));
+    let values = [
+        ("curves", selected([&first, &second])),
+        ("continuityA", chosen("G1")),
+        ("atA", chosen("Start")),
+        ("atB", chosen("End")),
+        ("scaleB", typed("1.5")),
+        ("flipA", PanelValue::Toggle(true)),
+    ];
+    part.panel(Kind::BlendCurve, &values);
+    let made = curve(&part);
+    let ends = (made.eval(0.0), made.eval(1.0));
+    assert!(is_near(ends.0, [0.0, 5.0, 0.0]), "{ends:?}");
+    assert!(is_near(ends.1, [6.0, 6.0, 0.0]), "{ends:?}");
+}
+
+#[test]
+fn a_sculpt_moves_the_selected_vertex() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let values = [
+        ("surfaces", selected([&surface])),
+        ("u", typed("2")),
+        ("v", typed("0")),
+        ("deltaU", typed("1 mm")),
+        ("deltaN", typed("4 mm")),
+    ];
+    part.panel(Kind::CvSculpt, &values);
+    let SurfacingOperation::CvSculpt { offsets, .. } = surfacing(&part).operation() else {
+        panic!("{:?}", part.last());
+    };
+    let moved = &offsets[0];
+    assert_eq!((moved.u_index, moved.v_index), (2, 0));
+    assert!(is_near(moved.delta_uvn, [0.1, 0.0, 0.4]));
+    let outside = [("surfaces", selected([&surface])), ("u", typed("-1"))];
+    part.assert_panel_refused(Kind::CvSculpt, &outside, "0 or more");
+}
+
+#[test]
+fn a_deform_uses_its_axis_origin_range_and_lattice() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let mut values = vec![
+        ("surfaces", selected([&surface])),
+        ("mode", chosen("Twist")),
+        ("magnitude", typed("30")),
+        ("axis", chosen("Y")),
+        ("axisOrigin", selected(["3,0,0"])),
+        ("rangeMax", typed("0.5")),
+    ];
+    part.panel(Kind::Deform, &values);
+    let SurfacingOperation::DeformSurface {
+        kind,
+        magnitude,
+        axis,
+        axis_origin,
+        range_max,
+        ..
+    } = surfacing(&part).operation()
+    else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!((*kind, *axis), (SurfacingDeformKind::Twist, 1));
+    assert_eq!((*magnitude, *range_max), (30.0, 0.5));
+    assert_eq!(*axis_origin, Some([3.0, 0.0, 0.0]));
+    values[1] = ("mode", chosen("Lattice"));
+    values.push(("latticeU", typed("4")));
+    part.panel(Kind::Deform, &values);
+    let SurfacingOperation::DeformSurface { lattice_counts, .. } = surfacing(&part).operation()
+    else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(*lattice_counts, Some([4, 3, 2]));
+}

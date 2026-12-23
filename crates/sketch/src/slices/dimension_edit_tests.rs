@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Each contract dimension measures the quantity that its name says (#4308).
+
+use super::{SketchConstraintKind, SketchConstraintSlice};
+use crate::sketch::Sketch2D;
+use crate::tests::shape_fixture::*;
+use oblikovati_api::wire::{AddDimensionArgs, DimensionInfo};
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::Dimension;
+
+fn request(kind: &str, entities: &[u64]) -> AddDimensionArgs {
+    AddDimensionArgs {
+        kind: kind.into(),
+        entities: Some(entities.to_vec()),
+        ..Default::default()
+    }
+}
+
+fn add(sketch: &mut Sketch2D, request: &AddDimensionArgs) -> Result<(), String> {
+    let done = SketchConstraintSlice::add_dimension(sketch, request, 90, 91);
+    done.map_err(|cause| cause.to_string())
+}
+
+fn row(request: &AddDimensionArgs) -> DimensionInfo {
+    let mut sketch = sketch_of_each_shape();
+    add(&mut sketch, request).unwrap_or_else(|cause| panic!("{}: {cause}", request.kind));
+    let source = |id| (id == 91).then(|| ("d0".to_owned(), "1 cm".to_owned()));
+    let mut rows = sketch.dimension_rows(source).expect("rows");
+    assert_eq!(rows.len(), 1);
+    rows.remove(0)
+}
+
+#[test]
+fn every_kind_measures_the_present_geometry() {
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let cases: [(&str, &[u64], f64); 11] = [
+        ("distance", &[FLAT_LINE], 4.0_f64.hypot(0.2)),
+        ("distance", &[1, FREE_POINT], 2.5),
+        ("radius", &[CIRCLE], 1.0),
+        ("diameter", &[BIG_CIRCLE], 3.0),
+        ("arcLength", &[ARC], 2.0 * quarter),
+        ("ellipseRadius", &[ELLIPSE], 3.0),
+        ("ellipseMinorRadius", &[ELLIPSE], 1.0),
+        ("offsetSplineDim", &[OFFSET_SPLINE], 0.5),
+        (
+            "angle",
+            &[FLAT_LINE, STEEP_LINE],
+            3.0_f64.atan2(0.2) - 0.2_f64.atan2(4.0),
+        ),
+        ("threePointAngle", &[14, 15, 16], quarter),
+        (
+            "offsetDim",
+            &[14, UPPER_LINE],
+            6.0 * 3.8 / 3.8_f64.hypot(0.5),
+        ),
+    ];
+    for (kind, entities, expected) in cases {
+        let row = row(&request(kind, entities));
+        assert_eq!((row.kind.as_str(), row.name.as_str()), (kind, "d0"));
+        assert!(
+            (row.value - expected).abs() < 1e-9,
+            "{kind}: {}, expected {expected}",
+            row.value
+        );
+    }
+}
+
+#[test]
+fn the_options_of_a_dimension_are_kept() {
+    let mut level = request("distance", &[1, FREE_POINT]);
+    level.orientation = "horizontal".into();
+    level.driven = true;
+    level.text_point = Some(vec![1.0, 3.0]);
+    let level = row(&level);
+    assert_eq!(
+        (level.orientation.as_str(), level.value),
+        ("horizontal", 2.0)
+    );
+    assert_eq!(
+        (level.driven, level.text_point),
+        (true, Some(vec![1.0, 3.0]))
+    );
+    let mut upright = request("distance", &[1, FREE_POINT]);
+    upright.orientation = "vertical".into();
+    assert_eq!(row(&upright).value, 1.5);
+    let mut far = request("tangentDistance", &[STEEP_LINE, CIRCLE]);
+    let close = row(&far).value;
+    far.far_side = true;
+    let distant = row(&far).value;
+    assert!((distant - close - 2.0).abs() < 1e-9, "one diameter away");
+    far.linear_diameter = true;
+    let double = row(&far);
+    assert!(double.linear_diameter && (double.value - 2.0 * distant).abs() < 1e-9);
+}
+
+#[test]
+fn quantities_are_lengths_or_angles() {
+    let sketch = sketch_of_each_shape();
+    let quantity = |request: &AddDimensionArgs| {
+        SketchConstraintSlice::dimension_quantity(&sketch, request).expect("quantity")
+    };
+    assert_eq!(quantity(&request("radius", &[ARC])), Dimension::Length);
+    let angle = request("angle", &[FLAT_LINE, UPPER_LINE]);
+    assert_eq!(quantity(&angle), Dimension::Angle);
+}
+
+#[test]
+fn a_wrong_request_is_refused_and_changes_nothing() {
+    let mut tilted = request("distance", &[FLAT_LINE]);
+    tilted.orientation = "tilted".into();
+    let mut single = request("distance", &[FLAT_LINE]);
+    single.text_point = Some(vec![1.0]);
+    let cases = [
+        (
+            request("radius", &[FLAT_LINE]),
+            "measures entities of these shapes",
+        ),
+        (
+            request("angle", &[CIRCLE, FLAT_LINE]),
+            "measures entities of these shapes",
+        ),
+        (
+            request("threePointAngle", &[1, 2, CIRCLE]),
+            "measures entities of these shapes",
+        ),
+        (
+            request("distance", &[]),
+            "measures entities of these shapes",
+        ),
+        (tilted, "\"tilted\""),
+        (single, "two sketch coordinates"),
+    ];
+    for (request, expected) in cases {
+        let mut sketch = sketch_of_each_shape();
+        let reason = add(&mut sketch, &request).expect_err(expected);
+        assert!(reason.contains(expected), "{reason}");
+        assert_eq!(sketch.dimensional_constraints().count(), 0);
+    }
+    let sketch = {
+        let mut sketch = sketch_of_each_shape();
+        add(&mut sketch, &request("radius", &[CIRCLE])).expect("radius");
+        sketch
+    };
+    let lost = sketch
+        .dimension_rows(|_| None)
+        .expect_err("no parameter")
+        .to_string();
+    assert!(lost.contains("91"), "{lost}");
+}
+
+fn tool_request(entities: &[u64], value: &str) -> Result<serde_json::Value, String> {
+    let ids = entities.iter().map(u64::to_string).collect();
+    let values = [
+        ("entities".to_owned(), PanelValue::Selection(ids)),
+        ("value".to_owned(), PanelValue::Text(value.into())),
+        ("driven".to_owned(), PanelValue::Toggle(true)),
+    ]
+    .into();
+    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+    let sent = slice.contract_request(5, &values, &sketch_of_each_shape());
+    let (method, body) = sent.map_err(|cause| cause.to_string())?;
+    assert_eq!(method, "sketch.addDimension");
+    Ok(body)
+}
+
+#[test]
+fn the_dimension_tool_selects_the_kind_from_the_shapes() {
+    let cases: [(&[u64], &str, &[u64]); 13] = [
+        (&[FLAT_LINE], "distance", &[FLAT_LINE]),
+        (&[1, 2], "distance", &[1, 2]),
+        (&[CIRCLE], "diameter", &[CIRCLE]),
+        (&[ARC], "radius", &[ARC]),
+        (&[ELLIPSE], "ellipseRadius", &[ELLIPSE]),
+        (&[OFFSET_SPLINE], "offsetSplineDim", &[OFFSET_SPLINE]),
+        (
+            &[FREE_POINT, FLAT_LINE],
+            "offsetDim",
+            &[FREE_POINT, FLAT_LINE],
+        ),
+        (
+            &[FLAT_LINE, FREE_POINT],
+            "offsetDim",
+            &[FREE_POINT, FLAT_LINE],
+        ),
+        (&[FLAT_LINE, STEEP_LINE], "angle", &[FLAT_LINE, STEEP_LINE]),
+        (&[FLAT_LINE, FLAT_LINE], "offsetDim", &[1, FLAT_LINE]),
+        (
+            &[STEEP_LINE, CIRCLE],
+            "tangentDistance",
+            &[STEEP_LINE, CIRCLE],
+        ),
+        (
+            &[CIRCLE, STEEP_LINE],
+            "tangentDistance",
+            &[STEEP_LINE, CIRCLE],
+        ),
+        (&[1, 2, 4], "threePointAngle", &[1, 2, 4]),
+    ];
+    for (picked, kind, sent) in cases {
+        let body = tool_request(picked, " 12 mm ").expect(kind);
+        assert_eq!(body["kind"], kind);
+        assert_eq!(body["entities"], serde_json::json!(sent), "{kind}");
+        assert_eq!(
+            (&body["expression"], &body["driven"]),
+            (&"12 mm".into(), &true.into())
+        );
+    }
+}
+
+#[test]
+fn an_empty_value_keeps_the_present_size() {
+    let size = |entities: &[u64]| tool_request(entities, "").expect("size")["expression"].clone();
+    assert_eq!(size(&[BIG_CIRCLE]), "3 cm");
+    let angle = size(&[14, 15, 16]);
+    let angle = angle.as_str().and_then(|text| text.strip_suffix(" rad"));
+    let angle: f64 = angle.expect("radians").parse().expect("number");
+    assert!((angle - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    let reason = tool_request(&[SPLINE, SPLINE], "").expect_err("two splines");
+    assert!(reason.contains("Spline"), "{reason}");
+}

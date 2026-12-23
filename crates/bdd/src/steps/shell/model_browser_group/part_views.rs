@@ -149,7 +149,7 @@ fn toggle_camera_autosave(world: &mut BddWorld) {
 
 #[when("the user dismisses the menus")]
 fn dismiss_view_menus(world: &mut BddWorld) {
-    ops::click_control(world, "dismisses");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("Primary remains the active view")]

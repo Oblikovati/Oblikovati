@@ -10,6 +10,7 @@ use crate::{
         CvSculptOffset, SurfacingInputRefs, SurfacingOperation, local_cv_uvn_frame,
     },
     features::{
+        feature_args::refuse_unused,
         wire_helpers::wire_err,
         wire_surfacing_refs::{eval_length_expr, resolve_canonical_surface, single_body_refs},
     },
@@ -28,6 +29,15 @@ pub(super) fn parse_cv_sculpt_args(
 ) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
     let args: CvSculpt =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_SCULPT, e))?;
+    let deltas = args.deltas.as_deref().unwrap_or_default();
+    let unused = [
+        (
+            "symmetryWorkPlaneRef",
+            !args.symmetry_work_plane_ref.is_empty(),
+        ),
+        ("weight", deltas.iter().any(|moved| moved.weight.is_some())),
+    ];
+    refuse_unused(KIND_CV_SCULPT, &unused)?;
     let world_frame = parse_sculpt_frame(&args.frame)?;
     let resolved = resolve_canonical_surface(
         doc,

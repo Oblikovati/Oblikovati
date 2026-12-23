@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Which point or curve of a 3D sketch is at the cursor (#4308).
+
+use super::spatial::SpatialStrokes;
+use crate::{document_sketch::DocumentSketches, kernel::SketchKernelService};
+
+/// Chords this near to a curve are exact enough for a click of some pixels.
+const PICK_DEFLECTION: f64 = 0.01;
+
+/// The identity of a point or a curve, and its position that is nearest to the view line.
+type SpatialHit = (u64, [f64; 3]);
+
+impl DocumentSketches {
+    /// The curve of the edited 3D sketch that is nearest to a view line. The dimensions, the
+    /// relations, and the changes of an entity are possible only in the edited sketch.
+    /// `near` gives the distance of a position from the line when a click there selects it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.spatial_curve_at(line, |_| Some(0.0)).is_none());
+    /// ```
+    pub fn spatial_curve_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Option<SpatialHit> {
+        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
+        let mut hits = Vec::new();
+        for (entity, stroke) in SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION) {
+            // A curve without a shape is not drawn, thus no click can find it.
+            let Ok(path) = stroke else { continue };
+            for pair in path.windows(2) {
+                let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
+                hits.extend(near(at).map(|distance| (distance, (entity.0, at))));
+            }
+        }
+        nearest(hits)
+    }
+
+    /// The chords of one curve of the edited 3D sketch; `None` when the sketch has no such curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// assert!(DocumentSketches::default().spatial_curve_path(1).is_none());
+    /// ```
+    pub fn spatial_curve_path(&self, id: u64) -> Option<Vec<[f64; 3]>> {
+        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
+        let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
+        let curve = strokes.into_iter().find(|(entity, _)| entity.0 == id)?;
+        curve.1.ok()
+    }
+
+    /// The point of a visible 3D sketch that is nearest to a view line; `near` is as in
+    /// [`Self::spatial_curve_at`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// assert!(DocumentSketches::default().spatial_point_at(|_| Some(0.0)).is_none());
+    /// ```
+    pub fn spatial_point_at(&self, near: impl Fn([f64; 3]) -> Option<f64>) -> Option<SpatialHit> {
+        let shown = self.spatial_sketches().iter().filter(|it| it.visible());
+        let points = shown.flat_map(|sketch| sketch.points());
+        let hits = points.filter_map(|point| {
+            let distance = near(point.position)?;
+            Some((distance, (point.id.0, point.position)))
+        });
+        nearest(hits.collect())
+    }
+}
+
+fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
+    let first = hits.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
+    first.map(|(_, hit)| hit)
+}

@@ -39,6 +39,13 @@ pub struct StitchAnalysisReport {
 
 /// Analyze edge conditions and sew selected surface bodies with `BRepBuilderAPISewing`.
 /// Example: `analyze_stitch_surfaces(&[srf1, srf2], history, guid, 0.05)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 pub fn analyze_stitch_surfaces(
     surfaces: &[&NamedSolid],
     history: &DocumentEditHistory,
@@ -282,6 +289,13 @@ fn edge_length_mm(edge: &Edge) -> f64 {
     0.0
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "#4308: the parity check decides the command that needs it"
+    )
+)]
 fn sample_edge_polyline(edge: &Edge) -> Vec<[f64; 3]> {
     let Ok(curve) = BRepAdaptorCurve::with_edge(edge) else {
         return Vec::new();

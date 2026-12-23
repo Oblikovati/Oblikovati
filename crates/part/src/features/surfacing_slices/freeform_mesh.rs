@@ -4,157 +4,18 @@
 
 use super::{
     SurfacingSliceConfig,
+    base_panels::{CONVERT_SECTIONS, MESH_SECTIONS, hydrate_convert, hydrate_mesh},
     edits_ext::{
-        convert_base_edit, convert_base_scalars, freeform_edit, freeform_scalars,
-        hydrate_single_scalar, mesh_edit, mesh_scalars,
+        convert_base_edit, convert_base_scalars, freeform_edit, freeform_scalars, mesh_edit,
+        mesh_scalars,
+    },
+    freeform_panels::{
+        BALL_SECTIONS, BOX_SECTIONS, LEVEL_OPTS, PLANE_SECTIONS, hydrate_ball, hydrate_box,
+        hydrate_plane,
     },
     surfacing_slice_spec,
 };
 use crate::features::spec::prelude::*;
-
-const LEVEL_OPTS: &[&str] = &["Level1", "Level2", "Level3"];
-const OUTPUT_OPTS: &[&str] = &["Surface", "Solid", "Composite"];
-
-const FF_BOX_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "freeform_box",
-    title: "Freeform Box",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Quantity {
-            id: "sizeX",
-            label: "Length",
-            dimension: Dimension::Length,
-            default_expr: "5.0 cm",
-        },
-        FieldBlueprint::Choice {
-            id: "level",
-            label: "Subdivision",
-            options: LEVEL_OPTS,
-            default_selected: "Level2",
-            radio: false,
-        },
-    ],
-}];
-
-const FF_PLANE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "freeform_plane",
-    title: "Freeform Plane",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Quantity {
-            id: "sizeX",
-            label: "Length",
-            dimension: Dimension::Length,
-            default_expr: "7.5 cm",
-        },
-        FieldBlueprint::Choice {
-            id: "level",
-            label: "Subdivision",
-            options: LEVEL_OPTS,
-            default_selected: "Level2",
-            radio: false,
-        },
-    ],
-}];
-
-const FF_BALL_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "freeform_quadball",
-    title: "Freeform QuadBall",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Quantity {
-            id: "radius",
-            label: "Radius",
-            dimension: Dimension::Length,
-            default_expr: "5.0 cm",
-        },
-        FieldBlueprint::Choice {
-            id: "level",
-            label: "Subdivision",
-            options: LEVEL_OPTS,
-            default_selected: "Level2",
-            radio: false,
-        },
-    ],
-}];
-
-const CONVERT_BASE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "convert_base",
-    title: "Convert to Base Feature",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "body",
-            label: "Target Body",
-            kind: SelectorKind::Body,
-            min_count: 1,
-            max_count: Some(1),
-        },
-        FieldBlueprint::Quantity {
-            id: "outputType",
-            label: "Output Type",
-            dimension: Dimension::Unitless,
-            default_expr: "0",
-        },
-        FieldBlueprint::Choice {
-            id: "outputChoice",
-            label: "Output Mode",
-            options: OUTPUT_OPTS,
-            default_selected: "Surface",
-            radio: true,
-        },
-    ],
-}];
-
-const MESH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "mesh_surface",
-    title: "Mesh Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Quantity {
-            id: "iterations",
-            label: "Iterations",
-            dimension: Dimension::Unitless,
-            default_expr: "0",
-        },
-        FieldBlueprint::Toggle {
-            id: "solid",
-            label: "Solid Body",
-            default_checked: false,
-        },
-    ],
-}];
-
-fn hydrate_ff_box(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let val = freeform_scalars(def, p).first().map_or(5.0, |s| s.value);
-    panel_map([("sizeX", expr_val(val, "cm"))])
-}
-
-fn hydrate_ff_plane(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let val = freeform_scalars(def, p).first().map_or(7.5, |s| s.value);
-    panel_map([("sizeX", expr_val(val, "cm"))])
-}
-
-fn hydrate_ff_ball(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let val = freeform_scalars(def, p).first().map_or(5.0, |s| s.value);
-    panel_map([("radius", expr_val(val, "cm"))])
-}
-
-fn hydrate_convert(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("body", "outputType", "", convert_base_scalars(def, p))
-}
-
-fn hydrate_mesh(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let val = mesh_scalars(def, p).first().map_or(0.0, |s| s.value);
-    let solid = match def {
-        PartFeatureDefinition::Surfacing(s) => s.mesh_options().is_some_and(|o| o.solid),
-        _ => false,
-    };
-    panel_map([
-        ("iterations", expr_val(val, "")),
-        ("solid", PanelValue::Toggle(solid)),
-    ])
-}
 
 pub(crate) const FREEFORM_BOX_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
     command_id: "Freeform.Box",
@@ -164,17 +25,18 @@ pub(crate) const FREEFORM_BOX_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     alias: "FFBX",
     primary_word: "FREEFORMBOX",
     aliases: &["FFBOX"],
-    syntax: "FREEFORMBOX [sizeX] [sizeY] [sizeZ] [Level1|Level2|Level3]",
+    syntax: "FREEFORMBOX [sizeX] [sizeY] [sizeZ] [Level1|Level2|Level3|Level4]",
     prompt: "Specify dimensions for Freeform Box",
     options: LEVEL_OPTS,
     button_style: LARGE_ICON_BUTTON,
     min_picks: 0,
-    sections: FF_BOX_SECTIONS,
+    sections: BOX_SECTIONS,
     primary_quantity_id: Some("sizeX"),
     require_positive_primary: true,
-    hydrate_edit: hydrate_ff_box,
+    hydrate_edit: hydrate_box,
     scalars: freeform_scalars,
     apply_edit: freeform_edit,
+    panel_request: super::freeform_panels::box_request,
 });
 
 pub(crate) const FREEFORM_PLANE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -185,17 +47,18 @@ pub(crate) const FREEFORM_PLANE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     alias: "FFPL",
     primary_word: "FREEFORMPLANE",
     aliases: &["FFPLANE"],
-    syntax: "FREEFORMPLANE [sizeX] [sizeY] [Level1|Level2|Level3]",
+    syntax: "FREEFORMPLANE [sizeX] [sizeY] [Level1|Level2|Level3|Level4]",
     prompt: "Specify dimensions for Freeform Plane",
     options: LEVEL_OPTS,
     button_style: LARGE_ICON_BUTTON,
     min_picks: 0,
-    sections: FF_PLANE_SECTIONS,
+    sections: PLANE_SECTIONS,
     primary_quantity_id: Some("sizeX"),
     require_positive_primary: true,
-    hydrate_edit: hydrate_ff_plane,
+    hydrate_edit: hydrate_plane,
     scalars: freeform_scalars,
     apply_edit: freeform_edit,
+    panel_request: super::freeform_panels::plane_request,
 });
 
 pub(crate) const FREEFORM_QUAD_BALL_SPEC: PartSliceSpec =
@@ -207,17 +70,18 @@ pub(crate) const FREEFORM_QUAD_BALL_SPEC: PartSliceSpec =
         alias: "FFQB",
         primary_word: "FREEFORMBALL",
         aliases: &["QUADBALL"],
-        syntax: "FREEFORMBALL [radius] [Level1|Level2|Level3]",
+        syntax: "FREEFORMBALL [radius] [Level1|Level2|Level3|Level4]",
         prompt: "Specify radius for Freeform QuadBall",
         options: LEVEL_OPTS,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 0,
-        sections: FF_BALL_SECTIONS,
+        sections: BALL_SECTIONS,
         primary_quantity_id: Some("radius"),
         require_positive_primary: true,
-        hydrate_edit: hydrate_ff_ball,
+        hydrate_edit: hydrate_ball,
         scalars: freeform_scalars,
         apply_edit: freeform_edit,
+        panel_request: super::freeform_panels::ball_request,
     });
 
 pub(crate) const CONVERT_TO_BASE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -228,17 +92,18 @@ pub(crate) const CONVERT_TO_BASE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     alias: "CTBF",
     primary_word: "CONVERTBASE",
     aliases: &["BASEFEAT"],
-    syntax: "CONVERTBASE <body> [Surface|Solid|Composite]",
+    syntax: "CONVERTBASE (body)",
     prompt: "Select procedural body to bake into Base Feature",
-    options: OUTPUT_OPTS,
+    options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 1,
-    sections: CONVERT_BASE_SECTIONS,
-    primary_quantity_id: Some("outputType"),
+    sections: CONVERT_SECTIONS,
+    primary_quantity_id: None,
     require_positive_primary: false,
     hydrate_edit: hydrate_convert,
     scalars: convert_base_scalars,
     apply_edit: convert_base_edit,
+    panel_request: super::base_panels::convert_request,
 });
 
 pub(crate) const MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -249,15 +114,16 @@ pub(crate) const MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceC
     alias: "MSHS",
     primary_word: "MESHSURF",
     aliases: &["STLMESH"],
-    syntax: "MESHSURF <path> [Solid|Surface]",
-    prompt: "Specify ASCII STL path for mesh placement",
-    options: &["Solid", "Surface"],
+    syntax: "MESHSURF",
+    prompt: "Enter the path of an ASCII STL file",
+    options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 0,
     sections: MESH_SECTIONS,
-    primary_quantity_id: Some("iterations"),
+    primary_quantity_id: None,
     require_positive_primary: false,
     hydrate_edit: hydrate_mesh,
     scalars: mesh_scalars,
     apply_edit: mesh_edit,
+    panel_request: super::base_panels::mesh_request,
 });

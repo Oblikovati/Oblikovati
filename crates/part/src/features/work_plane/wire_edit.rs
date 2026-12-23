@@ -2,8 +2,9 @@
 //! Wire `features.edit` handlers for all 7 `WorkPlane` datum constructors, supporting both
 //! legacy `args.refs` arrays and panel `Selector` control IDs.
 
-use super::wire::{
-    parse_line_point, parse_parallel, parse_three_points, parse_two_axes, update_angle_plane,
+use super::{
+    wire::update_angle_plane,
+    wire_add::{parse_line_point, parse_parallel, parse_three_points, parse_two_axes},
 };
 use crate::{
     document::PartDocument,

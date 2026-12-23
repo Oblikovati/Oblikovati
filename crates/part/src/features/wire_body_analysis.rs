@@ -18,11 +18,10 @@ use crate::{
     kernel::{EvaluationFailure, NamedSolid},
 };
 use oblikovati_api::wire::{
-    BodyEdgeGeometryArgs, BodyRangeBoxArgs, CalculateStrokesArgs, FeatureHealth, FeatureInfo,
-    FindUsingRayArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE,
-    METHOD_ANALYSIS_MODEL_HEALTH, METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_EDGE_GEOMETRY,
-    METHOD_BODY_FIND_USING_RAY, METHOD_BODY_RANGE_BOX, METHOD_MODEL_TREE, ModelHealthResult,
-    ModelTreeResult,
+    BodyEdgeGeometryArgs, BodyRangeBoxArgs, FeatureHealth, FeatureInfo, FindUsingRayArgs,
+    METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE, METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY, METHOD_BODY_RANGE_BOX,
+    METHOD_MODEL_TREE, ModelHealthResult, ModelTreeResult,
 };
 use oblikovati_foundation::DomainError;
 
@@ -35,7 +34,6 @@ pub(super) fn try_dispatch_body_analysis(
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
         METHOD_BODY_EDGE_GEOMETRY => handle_edge_geometry(doc, eval, json),
-        METHOD_BODY_CALCULATE_STROKES => handle_calculate_strokes(doc, eval, json),
         METHOD_BODY_RANGE_BOX => handle_range_box(doc, eval, json),
         METHOD_BODY_FIND_USING_RAY => handle_find_using_ray(doc, eval, json),
         METHOD_ANALYSIS_MODEL_HEALTH => handle_model_health(doc, eval),
@@ -81,25 +79,6 @@ pub(super) fn require_non_empty_key<'a>(
         ));
     }
     Ok(trimmed)
-}
-
-fn handle_calculate_strokes(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: CalculateStrokesArgs = decode_json(METHOD_BODY_CALCULATE_STROKES, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let tol = if args.tolerance.is_finite() && args.tolerance > 0.0 {
-        args.tolerance
-    } else {
-        0.01
-    };
-    let out = solid
-        .body_calculate_strokes(evaluated.scope(), evaluated.document_guid(), tol)
-        .map_err(|e| wire_err(METHOD_BODY_CALCULATE_STROKES, e))?;
-    encode_json(&out)
 }
 
 fn handle_range_box(

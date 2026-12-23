@@ -25,7 +25,7 @@ fn create_mirror1_from_chamfer1_yz(world: &mut BddWorld) {
     add_feature_wire(
         world,
         "mirror",
-        json!({ "features": ["Chamfer1"], "plane": "origin/plane/yz" }),
+        json!({ "sourceFeatures": ["Chamfer1"], "workPlaneRef": "origin/plane/yz" }),
     );
     assert_feature_exists(world, "Mirror1");
 }

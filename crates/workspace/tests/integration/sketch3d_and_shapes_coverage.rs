@@ -17,7 +17,7 @@ use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 #[derive(Default)]
-struct SeqGuids(u64);
+pub(crate) struct SeqGuids(u64);
 
 impl GuidSource for SeqGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -28,7 +28,7 @@ impl GuidSource for SeqGuids {
     }
 }
 
-fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
+pub(crate) fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode payload");
     let reply = host
         .call(method, &raw)
@@ -309,14 +309,11 @@ fn run_assembly_mode_and_remove(ws: &mut Workspace<MemoryDocumentFiles>, asm: Do
     ws.start_command_in_repl("Assembly.LoadFull", ToolLaunchMode::Create)
         .unwrap();
     ws.edit_active_tool_field("load_full", PanelValue::Toggle(false));
-    assert!(ws.commit_active_tool(false).unwrap().contains("loading"));
-
-    let spec = ws
-        .start_command_in_repl("Assembly.CreateSketch", ToolLaunchMode::Create)
-        .unwrap();
-    ws.submit_command_line("0,0,0");
-    fill_all_selectors(ws, &spec, "origin/plane/xy");
-    assert!(ws.commit_active_tool(false).unwrap().contains("sketch"));
+    let refused = ws.commit_active_tool(false).unwrap_err().to_string();
+    assert!(refused.contains("expected on"), "{refused}");
+    ws.edit_active_tool_field("load_full", PanelValue::Toggle(true));
+    let done = ws.commit_active_tool(false).unwrap();
+    assert!(done.contains("each component"), "{done}");
 
     let spec = ws
         .start_command_in_repl("Assembly.Remove", ToolLaunchMode::Create)

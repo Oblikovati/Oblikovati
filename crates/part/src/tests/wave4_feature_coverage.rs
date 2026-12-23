@@ -220,19 +220,27 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     let fd = FilletDefinition::new(k1, vec![ve], c(0.2)).unwrap();
     let cid = step(&mut ch, |s, ids| s.create_chamfer("Ch", cd, ids));
     let fid = step(&mut fh, |s, ids| s.create_fillet("Fi", fd, ids));
-    let mut crec = mk(vec![cid], 4, 360.0, false, CSp::Sweep);
-    crec.axis_ref = Some(CAx::Origin(COrg::Z));
-    for bp in [None, Some(CPt::OriginCenter), Some(CPt::WorkPoint(cpt))] {
-        crec.base_point = bp;
-        assert!(matches!(run(&ch, crec.clone()), FStat::Healthy));
+    // A blend has no tool body that the pattern can repeat; before, it had no effect and no error.
+    for (history, source) in [(&ch, cid), (&fh, fid)] {
+        let r = mk(vec![source], 4, 360.0, false, CSp::Sweep);
+        assert!(matches!(run(history, r), FStat::Failed(_)));
     }
-    let mut frec = mk(vec![fid], 4, 360.0, false, CSp::Sweep);
-    frec.base_point = Some(CPt::Custom(O));
-    assert!(matches!(run(&fh, frec), FStat::Healthy));
-    let fail_c = |r: CircularPatternRecipe| matches!(run(&ch, r), FStat::Failed(_));
+    let mut crec = mk(vec![c1], 4, 360.0, false, CSp::Sweep);
+    crec.axis_ref = Some(CAx::Origin(COrg::Z));
+    for bp in [
+        None,
+        Some(CPt::OriginCenter),
+        Some(CPt::WorkPoint(cpt)),
+        Some(CPt::Custom(O)),
+    ] {
+        crec.base_point = bp;
+        assert!(matches!(run(&ph, crec.clone()), FStat::Healthy));
+    }
+    let fail_c = |r: CircularPatternRecipe| matches!(run(&ph, r), FStat::Failed(_));
     check_edits!(crec, fail_c;
         |r| r.axis_ref = Some(CAx::WorkAxis(fwp)), |r| r.base_point = Some(CPt::WorkPoint(fwp)),
-        |r| r.angle = Da::parameter(1), |r| r.sources = vec![cid, fwp], |r| r.sources = vec![fwp],
+        |r| r.orientation = CircularPatternOrientation::Fixed,
+        |r| r.angle = Da::parameter(1), |r| r.sources = vec![c1, fwp], |r| r.sources = vec![fwp],
     );
     for srcs in [vec![b1], vec![c1, fwp], vec![c1, c2]] {
         let r = mk(srcs, 3, 360.0, false, CSp::Sweep);
@@ -284,7 +292,7 @@ fn model_features_coverage_direct_edit_mark_end_condition_coil_rib() {
     let ops = cases!(
         op("Move1", K::Move { filter: Fl::Faces, faces: vec![face.clone()], translation: [1.0, 0.0, 0.0] });
         op("Size1", K::Size { faces: vec![face.clone()], offset: 0.5 });
-        op("Scale1", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.5, 2.0, 0.5] });
+        op("Scale1", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.5, 2.0, 0.5], base: None });
         op("Rotate1", K::Rotate { filter: Fl::Solids, faces: vec![], coordinate: Co::World, origin: O, axis: Z, angle_deg: 30.0 });
         op("Delete1", K::Delete { faces: vec![face.clone()] });
     );
@@ -313,7 +321,7 @@ fn model_features_coverage_direct_edit_mark_end_condition_coil_rib() {
         op(" ", ops[4].kind.clone()); op("A\0B", ops[4].kind.clone());
         op("M", K::Move { filter: Fl::Faces, faces: vec![], translation: [f64::NAN, 0.0, 0.0] });
         op("Sz", K::Size { faces: vec![], offset: f64::INFINITY });
-        op("Sc", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.0, 0.0, 1.0] });
+        op("Sc", K::Scale { mode: Sc::NonUniform, uniform: 1.0, factors: [1.0, 0.0, 1.0], base: None });
         op("R0", K::Rotate { filter: Fl::Faces, faces: vec![], coordinate: Co::Local, origin: O, axis: O, angle_deg: 10.0 });
         op("Ra", K::Rotate { filter: Fl::Faces, faces: vec![], coordinate: Co::Local, origin: O, axis: Z, angle_deg: f64::NAN });
     ) {

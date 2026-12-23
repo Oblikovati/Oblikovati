@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Rows of the Model browser from the wire DTOs of the active document.
+
+use super::ProjectionKey;
+use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, SketchInfo};
+use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
+use oblikovati_gui::{
+    GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserSketch, GuiModelBrowser,
+    GuiOccurrencePath, GuiSketchLineStyle, declarative::model_browser::BrowserFeatureRow,
+};
+
+pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
+    rows.iter()
+        .map(|row| GuiBrowserFeature {
+            id: DatumFeatureId(row.id.raw()),
+            name: row.name.clone(),
+            suppressed: row.suppressed,
+            extended: (!row.healthy).then(|| row.health_summary.clone()),
+            kind: browser_kind(row.kind),
+            perf_summary: None,
+        })
+        .collect()
+}
+
+/// The browser and its Find dialog use the names of a group of features, not of each command.
+fn browser_kind(label: &'static str) -> &'static str {
+    match label {
+        "Extrude" => return "Extrusion",
+        "Revolve" => return "Revolution",
+        _ => {}
+    }
+    for group in ["Work Plane", "Work Axis", "Work Point"] {
+        if label.starts_with(group) {
+            return group;
+        }
+    }
+    label
+}
+
+/// The wire index of a sketch is its identity in the document.
+pub(super) fn sketches(
+    infos: Vec<SketchInfo>,
+    features: &[GuiBrowserFeature],
+) -> Vec<GuiBrowserSketch> {
+    infos
+        .into_iter()
+        .map(|info| GuiBrowserSketch {
+            id: DocumentSketchId(info.index.unsigned_abs()),
+            name: info.name.clone(),
+            visible: info.visible,
+            consumed_by: consumer(&info, features),
+            line_style: line_style(&info),
+            dimensions_shown: true,
+            inspection: Ok(info),
+        })
+        .collect()
+}
+
+/// A shared sketch stays at the top level although a feature uses it.
+fn consumer(info: &SketchInfo, features: &[GuiBrowserFeature]) -> Option<DatumFeatureId> {
+    if info.shared || info.owned_by.is_empty() {
+        return None;
+    }
+    let owner = features.iter().find(|row| row.name == info.owned_by)?;
+    Some(owner.id)
+}
+
+fn line_style(info: &SketchInfo) -> GuiSketchLineStyle {
+    GuiSketchLineStyle {
+        color: hex_color(&info.color),
+        line_type: (!info.line_type.is_empty()).then(|| info.line_type.clone()),
+        weight: (info.line_weight > 0.0).then_some(info.line_weight as f32),
+        scale: None,
+    }
+}
+
+fn hex_color(text: &str) -> Option<[u8; 3]> {
+    let digits = text.strip_prefix('#').filter(|digits| digits.len() == 6)?;
+    let value = u32::from_str_radix(digits, 16).ok()?;
+    let [_, red, green, blue] = value.to_be_bytes();
+    Some([red, green, blue])
+}
+
+/// Put each body below Solid Bodies, Surface Bodies, or Curve Bodies.
+pub(super) fn sort_bodies(browser: &mut GuiModelBrowser, infos: Vec<BodyInfo>) {
+    for info in infos {
+        let group = match (info.solid, info.faces) {
+            (true, _) => &mut browser.bodies,
+            (false, 0) => &mut browser.curve_bodies,
+            (false, _) => &mut browser.surface_bodies,
+        };
+        group.push(body(info));
+    }
+}
+
+fn body(info: BodyInfo) -> GuiBrowserBody {
+    GuiBrowserBody {
+        name: info.name,
+        feature: DatumFeatureId(info.feature_id),
+        key: info.key,
+        index: info.index,
+        visible: info.visible,
+        faces: usize::try_from(info.faces).unwrap_or(0),
+        appearance: info.style,
+        physical: None,
+    }
+}
+
+pub(super) fn occurrences(
+    key: &ProjectionKey,
+    placed: Option<OccurrencesResult>,
+) -> Vec<GuiBrowserOccurrence> {
+    let placed = placed.and_then(|result| result.occurrences);
+    level(key, &Vec::new(), placed.unwrap_or_default())
+}
+
+/// Each component of the assembly as a selected item, with the path of its row.
+pub(super) fn component_items(
+    key: &ProjectionKey,
+    placed: Option<&OccurrencesResult>,
+) -> Vec<(String, GuiOccurrencePath)> {
+    let placed = placed.and_then(|result| result.occurrences.as_deref());
+    let rows = placed.unwrap_or_default().iter().enumerate();
+    let step = |ordinal| vec![(key.document.raw(), key.generation, ordinal)];
+    rows.map(|(ordinal, row)| (format!("occurrence/{}", row.id), step(ordinal)))
+        .collect()
+}
+
+/// The API does not tell the document of a nested component. Thus each step of the path names
+/// the open assembly, and the ordinals make the path unique.
+fn level(
+    key: &ProjectionKey,
+    owner: &GuiOccurrencePath,
+    placed: Vec<OccurrenceInfo>,
+) -> Vec<GuiBrowserOccurrence> {
+    placed
+        .into_iter()
+        .enumerate()
+        .map(|(ordinal, info)| {
+            let mut path = owner.clone();
+            path.push((key.document.raw(), key.generation, ordinal));
+            occurrence(key, path, info)
+        })
+        .collect()
+}
+
+fn occurrence(
+    key: &ProjectionKey,
+    path: GuiOccurrencePath,
+    info: OccurrenceInfo,
+) -> GuiBrowserOccurrence {
+    let children = level(key, &path, info.children.unwrap_or_default());
+    GuiBrowserOccurrence {
+        path,
+        component: component_name(&info.name).to_owned(),
+        name: info.name,
+        suppressed: info.suppressed,
+        hidden: !info.visible,
+        disabled: !info.enabled,
+        grounded: info.grounded,
+        virtual_: info.virtual_,
+        bom_default: String::new(),
+        bom_override: String::new(),
+        deferred: false,
+        error: None,
+        relationships: Vec::new(),
+        children,
+    }
+}
+
+/// `Bolt:2` is the second placement of `Bolt`.
+fn component_name(occurrence: &str) -> &str {
+    match occurrence.rsplit_once(':') {
+        Some((component, number)) if number.parse::<u32>().is_ok() => component,
+        _ => occurrence,
+    }
+}

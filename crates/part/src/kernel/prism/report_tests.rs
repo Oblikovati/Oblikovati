@@ -2,7 +2,9 @@
 use super::*;
 use martensite_tkbrep::topods::Face;
 fn body_faces() -> (Shape, Vec<(PrismFaceRole, Shape)>) {
-    let body = crate::kernel::build_probe([2., 3., 4.]).unwrap();
+    let mut maker =
+        martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox::from_sizes(2., 3., 4.).unwrap();
+    let body: Shape = maker.solid().unwrap().into();
     let mut faces = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(&body, ShapeEnum::Face, &mut faces).unwrap();
     let lineage = (1..=faces.extent())

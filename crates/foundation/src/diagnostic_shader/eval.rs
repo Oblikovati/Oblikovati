@@ -7,7 +7,7 @@ use super::types::{
     LightTunnelConfig, OrientationConfig, ZEBRA_CYCLES_PER_REPEAT, ZebraDirection,
     ZebraShaderConfig, zebra_band_rgba,
 };
-use crate::{LENGTH_TOLERANCE_CM, vec3};
+use crate::{LENGTH_TOLERANCE_CM, Vec3};
 use std::f64::consts::TAU;
 
 /// Degenerate normal/vector length guard used by diagnostic shading evaluators.
@@ -23,16 +23,16 @@ pub fn eval_zebra_screen_coord(
     view_up: [f64; 3],
     config: &ZebraShaderConfig,
 ) -> Option<f64> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
-    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
+    let n_hat = Vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let v_hat = Vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
     let (right_eye, up_eye) = camera_screen_basis(v_hat, view_up);
     let (primary, secondary) = match config.direction {
         ZebraDirection::Horizontal => (up_eye, right_eye),
         ZebraDirection::Vertical => (right_eye, up_eye),
     };
     let (sin_r, cos_r) = config.rotation_rad.sin_cos();
-    let axis = vec3::add(vec3::scale(primary, cos_r), vec3::scale(secondary, sin_r));
-    Some(vec3::dot(n_hat, axis).clamp(-1.0, 1.0))
+    let axis = Vec3::add(Vec3::scale(primary, cos_r), Vec3::scale(secondary, sin_r));
+    Some(Vec3::dot(n_hat, axis).clamp(-1.0, 1.0))
 }
 
 /// Evaluate screen-space Zebra stripe RGBA colour using `view_up` to orient stripes.
@@ -82,10 +82,10 @@ pub fn eval_light_tunnel_intensity(
     config: &LightTunnelConfig,
 ) -> Option<f64> {
     let refl = reflected_view_ray(normal, view_dir)?;
-    let axis = vec3::normalize(config.tunnel_axis, DIAGNOSTIC_GEOM_EPS)?;
+    let axis = Vec3::normalize(config.tunnel_axis, DIAGNOSTIC_GEOM_EPS)?;
     let (u_hat, w_hat) = tunnel_plane_basis(axis);
-    let psi = vec3::dot(refl, w_hat)
-        .atan2(vec3::dot(refl, u_hat))
+    let psi = Vec3::dot(refl, w_hat)
+        .atan2(Vec3::dot(refl, u_hat))
         .rem_euclid(TAU);
     let delta = TAU / (config.band_count.max(1) as f64);
     let dist = ((psi / delta).rem_euclid(1.0) - 0.5).abs();
@@ -94,10 +94,10 @@ pub fn eval_light_tunnel_intensity(
 }
 
 fn reflected_view_ray(normal: [f64; 3], view_dir: [f64; 3]) -> Option<[f64; 3]> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
-    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
-    vec3::normalize(
-        vec3::sub(vec3::scale(n_hat, 2.0 * vec3::dot(n_hat, v_hat)), v_hat),
+    let n_hat = Vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let v_hat = Vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
+    Vec3::normalize(
+        Vec3::sub(Vec3::scale(n_hat, 2.0 * Vec3::dot(n_hat, v_hat)), v_hat),
         DIAGNOSTIC_GEOM_EPS,
     )
 }
@@ -141,14 +141,14 @@ pub fn eval_isophote_intensity(
     view_dir: [f64; 3],
     config: &IsophoteConfig,
 ) -> Option<f64> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let n_hat = Vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
     let raw_l = if config.use_camera_view_vector {
         view_dir
     } else {
         config.light_direction
     };
-    let l_hat = vec3::normalize(raw_l, DIAGNOSTIC_GEOM_EPS)?;
-    let t = vec3::dot(n_hat, l_hat).clamp(-1.0, 1.0);
+    let l_hat = Vec3::normalize(raw_l, DIAGNOSTIC_GEOM_EPS)?;
+    let t = Vec3::dot(n_hat, l_hat).clamp(-1.0, 1.0);
     Some(isophote_base_weight(t, config))
 }
 
@@ -183,9 +183,9 @@ pub fn eval_isophote_rgba(
 ///
 /// Example: `let sample = eval_draft_angle([0.0, 0.0, 1.0], &DraftAngleConfig::default());`
 pub fn eval_draft_angle(normal: [f64; 3], config: &DraftAngleConfig) -> Option<DraftAngleSample> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
-    let pull_hat = vec3::normalize(config.pull_direction, DIAGNOSTIC_GEOM_EPS)?;
-    let angle_deg = vec3::dot(n_hat, pull_hat)
+    let n_hat = Vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let pull_hat = Vec3::normalize(config.pull_direction, DIAGNOSTIC_GEOM_EPS)?;
+    let angle_deg = Vec3::dot(n_hat, pull_hat)
         .clamp(-1.0, 1.0)
         .asin()
         .to_degrees();
@@ -226,9 +226,9 @@ pub fn eval_orientation_rgba(
     view_dir: [f64; 3],
     config: &OrientationConfig,
 ) -> Option<[f32; 4]> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
-    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
-    Some(if vec3::dot(n_hat, v_hat) >= 0.0 {
+    let n_hat = Vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let v_hat = Vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
+    Some(if Vec3::dot(n_hat, v_hat) >= 0.0 {
         config.front_color
     } else {
         config.back_color
@@ -244,8 +244,8 @@ pub fn eval_clay_ao_rgba(
     ao_factor: Option<f64>,
     config: &ClayAoConfig,
 ) -> Option<[f32; 4]> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
-    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
+    let n_hat = Vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let v_hat = Vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
     let factor = clay_ao_shade_factor(n_hat, v_hat, ao_factor, config);
     Some([
         (config.base_color[0] * factor).clamp(0.0, 1.0),
@@ -261,7 +261,7 @@ fn clay_ao_shade_factor(
     ao_factor: Option<f64>,
     config: &ClayAoConfig,
 ) -> f32 {
-    let ndotv = vec3::dot(n_hat, v_hat).abs().clamp(0.0, 1.0);
+    let ndotv = Vec3::dot(n_hat, v_hat).abs().clamp(0.0, 1.0);
     let ambient = config.ambient.clamp(0.0, 1.0);
     let lit = ambient + (1.0 - ambient) * ndotv;
     let ao = ao_factor
@@ -275,23 +275,23 @@ fn clay_ao_shade_factor(
 
 fn camera_screen_basis(v_hat: [f64; 3], view_up: [f64; 3]) -> ([f64; 3], [f64; 3]) {
     let up_hint =
-        vec3::normalize(view_up, DIAGNOSTIC_GEOM_EPS).unwrap_or_else(|| default_camera_up(v_hat));
+        Vec3::normalize(view_up, DIAGNOSTIC_GEOM_EPS).unwrap_or_else(|| default_camera_up(v_hat));
     let right =
-        vec3::normalize(vec3::cross(up_hint, v_hat), DIAGNOSTIC_GEOM_EPS).unwrap_or_else(|| {
+        Vec3::normalize(Vec3::cross(up_hint, v_hat), DIAGNOSTIC_GEOM_EPS).unwrap_or_else(|| {
             let fb = if v_hat[0].abs() < 0.9 {
                 [1.0, 0.0, 0.0]
             } else {
                 [0.0, 1.0, 0.0]
             };
-            vec3::normalize(vec3::cross(fb, v_hat), DIAGNOSTIC_GEOM_EPS).unwrap_or([1.0, 0.0, 0.0])
+            Vec3::normalize(Vec3::cross(fb, v_hat), DIAGNOSTIC_GEOM_EPS).unwrap_or([1.0, 0.0, 0.0])
         });
     let up_eye =
-        vec3::normalize(vec3::cross(v_hat, right), DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 1.0, 0.0]);
+        Vec3::normalize(Vec3::cross(v_hat, right), DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 1.0, 0.0]);
     (right, up_eye)
 }
 
 fn default_camera_up(view_dir: [f64; 3]) -> [f64; 3] {
-    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 0.0, 1.0]);
+    let v_hat = Vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 0.0, 1.0]);
     if v_hat[1].abs() < 0.95 {
         [0.0, 1.0, 0.0]
     } else {
@@ -306,8 +306,8 @@ fn tunnel_plane_basis(axis: [f64; 3]) -> ([f64; 3], [f64; 3]) {
         [0.0, 1.0, 0.0]
     };
     let w_hat =
-        vec3::normalize(vec3::cross(axis, hint), DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 1.0, 0.0]);
+        Vec3::normalize(Vec3::cross(axis, hint), DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 1.0, 0.0]);
     let u_hat =
-        vec3::normalize(vec3::cross(w_hat, axis), DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 0.0, 1.0]);
+        Vec3::normalize(Vec3::cross(w_hat, axis), DIAGNOSTIC_GEOM_EPS).unwrap_or([0.0, 0.0, 1.0]);
     (u_hat, w_hat)
 }

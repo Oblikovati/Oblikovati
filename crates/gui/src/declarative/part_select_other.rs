@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Floating Precision Selection ("Select Other") window for overlapping part picks (#4364).
 
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiBrowserChoice, GuiCommandState, GuiPartSelectOther, GuiShellAction};
 use imgui::{Condition, StyleColor, Ui, WindowFlags};
@@ -86,7 +87,7 @@ fn draw_candidates(
     for (index, label) in select_other.candidates.iter().enumerate() {
         let selected = index == select_other.active_index;
         let row_label = format!("{label}##part-select-other-{index}");
-        if ui.selectable_config(&row_label).selected(selected).build() {
+        if ui.choice_row_config(&row_label).selected(selected).build() {
             actions.push(GuiShellAction::BrowserChoice {
                 document,
                 choice: GuiBrowserChoice::PartSelectOtherChoose(index),

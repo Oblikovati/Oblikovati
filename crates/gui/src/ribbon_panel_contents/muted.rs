@@ -14,7 +14,7 @@ pub(super) fn sketch_insert_commands(
     icons.command_button(
         ui,
         "Image",
-        crate::GuiShellAction::SketchImage(crate::GuiSketchImageAction::Start),
+        crate::GuiShellAction::Command("Sketch.InsertImage"),
         state,
         size,
         actions,
@@ -23,7 +23,7 @@ pub(super) fn sketch_insert_commands(
     icons.command_button(
         ui,
         "Points",
-        crate::GuiShellAction::SketchPointsImport(crate::GuiSketchPointsImportAction::Open),
+        crate::GuiShellAction::Command("Sketch.ImportPoints"),
         state,
         size,
         actions,
@@ -37,7 +37,7 @@ pub(super) fn sketch_insert_commands(
     icons.command_button(
         ui,
         "ACAD",
-        crate::GuiShellAction::SketchAcadImport(crate::GuiSketchAcadImportAction::Open),
+        crate::GuiShellAction::Command("Sketch.InsertAcad"),
         state,
         size,
         actions,
@@ -55,7 +55,7 @@ pub(super) fn manage_insert_commands(
     icons.command_button(
         ui,
         "Derive",
-        crate::GuiShellAction::Derive(crate::GuiDeriveAction::Open),
+        crate::GuiShellAction::Command("Create.Derive"),
         state,
         size,
         actions,
@@ -64,7 +64,7 @@ pub(super) fn manage_insert_commands(
     icons.command_button(
         ui,
         "Feature",
-        crate::GuiShellAction::ContentCenterFeature(crate::GuiContentCenterAction::Open),
+        crate::GuiShellAction::Command("Manage.ContentCenter"),
         state,
         size,
         actions,
@@ -73,7 +73,7 @@ pub(super) fn manage_insert_commands(
     icons.command_button(
         ui,
         "Insert iFeature",
-        crate::GuiShellAction::InsertIFeature(crate::GuiInsertIFeatureAction::Open),
+        crate::GuiShellAction::Command("Manage.InsertIFeature"),
         state,
         size,
         actions,
@@ -92,7 +92,7 @@ pub(super) fn manage_insert_commands(
     icons.command_button(
         ui,
         "Import",
-        crate::GuiShellAction::Import(crate::GuiImportAction::Open),
+        crate::GuiShellAction::Command("Create.Import"),
         state,
         size,
         actions,
@@ -106,70 +106,27 @@ pub(super) fn part_modify_controls(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
 ) {
     let icons = owners.icons;
-    let large_shell = crate::shell_ribbon::large_in_main(owners.customization);
-    use crate::icons::IconGlyph;
     let size = muted_command_position(ui, origin, icons, 0);
-    let action = crate::GuiShellAction::Hole(crate::GuiHoleAction::Open);
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if icons.button(ui, "Hole", IconGlyph::Hole, size) {
-        actions.push(action);
-    }
-    drop(disabled);
+    let action = crate::GuiShellAction::Command("Modify.Hole");
+    icons.command_button(ui, "Hole", action, state, size, actions);
     if owners.hole_tip {
         crate::ribbon_key_tips::badge(ui, "HO");
     }
     let size = muted_command_position(ui, origin, icons, 1);
     let action = crate::GuiShellAction::OpenFillet;
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if icons.button(ui, "Fillet", IconGlyph::Fillet, size) {
-        actions.push(action);
-    }
-    drop(disabled);
-    let size = muted_command_position(ui, origin, icons, if large_shell { 4 } else { 2 });
+    icons.command_button(ui, "Fillet", action, state, size, actions);
+    let size = muted_command_position(ui, origin, icons, 2);
     let action = crate::GuiShellAction::OpenChamfer;
-    let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if icons.button(ui, "Chamfer", IconGlyph::Chamfer, size) {
-        actions.push(action);
-    }
-    drop(disabled);
-    if !crate::shell_ribbon::is_expanded(owners.customization) {
-        let size = if large_shell {
-            let (position, _) = icons.appearance.cell(2);
-            icons.cursor(ui, origin, position);
-            icons.appearance.single_cell()
-        } else {
-            muted_command_position(ui, origin, icons, 3)
-        };
-        let quick_access = &mut *owners.quick_access;
-        let right = owners.customization.builtin_draw_with_shortcut(
-            ui,
-            crate::shell_ribbon::ID,
-            || {
-                icons.command_button(
-                    ui,
-                    crate::shell_ribbon::LABEL,
-                    crate::GuiShellAction::OpenShellFeature,
-                    state,
-                    size,
-                    actions,
-                );
-            },
-            || quick_access.add_shortcut_menu_item(ui, crate::shell_ribbon::LABEL, true, state),
-        );
-        quick_access.command_took_right_click |= right;
-    }
-    if crate::move_body_ribbon::is_main(owners.customization) {
-        let size = muted_command_position(ui, origin, icons, 4 + usize::from(large_shell));
-        crate::move_body_ribbon::main_button(
-            ui,
-            size,
-            state,
-            actions,
-            icons,
-            owners.customization,
-            owners.quick_access,
-        );
-    }
+    icons.command_button(ui, "Chamfer", action, state, size, actions);
+    let size = muted_command_position(ui, origin, icons, 3);
+    icons.command_button(
+        ui,
+        "Shell",
+        crate::GuiShellAction::OpenShellFeature,
+        state,
+        size,
+        actions,
+    );
 }
 // Put these unavailable commands after the existing grid, including optional Move Bodies.
 const COMPACT_MODIFY_COMMANDS: [(usize, &str); 3] = [(5, "Slot"), (6, "Draft"), (7, "Thread")];
@@ -285,47 +242,28 @@ pub(super) fn part_freeform_controls(
     icons: &crate::icons::GuiRibbonIcons,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
-    for (index, (label, action)) in [
-        (
-            "Box",
-            crate::GuiShellAction::FreeformBox(crate::GuiFreeformBoxAction::Open),
-        ),
-        (
-            "Sphere",
-            crate::GuiShellAction::FreeformSphere(crate::GuiFreeformSphereAction::Open),
-        ),
-        (
-            "Cylinder",
-            crate::GuiShellAction::FreeformCylinder(crate::GuiFreeformCylinderAction::Open),
-        ),
-        (
-            "Torus",
-            crate::GuiShellAction::FreeformTorus(crate::GuiFreeformTorusAction::Open),
-        ),
-        (
-            "Quadball",
-            crate::GuiShellAction::FreeformQuadball(crate::GuiFreeformQuadballAction::Open),
-        ),
-        (
-            "Plane",
-            crate::GuiShellAction::FreeformPlane(crate::GuiFreeformPlaneAction::Open),
-        ),
-        (
-            "Face",
-            crate::GuiShellAction::FreeformFace(crate::GuiFreeformFaceAction::Open),
-        ),
-        (
-            "Convert",
-            crate::GuiShellAction::Freeform(crate::GuiFreeformAction::Convert(
-                crate::GuiFreeformConvertAction::Open,
-            )),
-        ),
+    for (index, (label, cmd)) in [
+        ("Box", "Freeform.Box"),
+        ("Sphere", "Freeform.Sphere"),
+        ("Cylinder", "Freeform.Cylinder"),
+        ("Torus", "Freeform.Torus"),
+        ("Quadball", "Freeform.Quadball"),
+        ("Plane", "Freeform.Plane"),
+        ("Face", "Freeform.Face"),
+        ("Convert", "Freeform.Convert"),
     ]
     .into_iter()
     .enumerate()
     {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        icons.command_button(ui, label, action, state, size, actions);
+        icons.command_button(
+            ui,
+            label,
+            crate::GuiShellAction::Command(cmd),
+            state,
+            size,
+            actions,
+        );
     }
 }

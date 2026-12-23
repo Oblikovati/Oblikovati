@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Chamfer` (alias `"CF"`).
 
+mod panel;
+mod wire_add;
+use crate::feature::chamfer_options::ChamferMode;
+use crate::features::panel_values::{choice_value, edge_values, length_value};
+pub(crate) use wire_add::wire_add;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -10,11 +16,9 @@ use crate::{
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            expr_val, panel_map,
         },
-        wire_helpers::{
-            first_scalar_f64, json_length_cm, json_name, resolve_body_and_edges, scalar, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, wire_err},
     },
 };
 use oblikovati_api::{
@@ -27,7 +31,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-use serde_json::Value;
+pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Chamfer feature"),
@@ -55,6 +59,18 @@ const FIELDS: &[FieldBlueprint] = &[
         options: &["EqualDistance", "TwoDistances", "DistanceAndAngle"],
         default_selected: "EqualDistance",
         radio: false,
+    },
+    FieldBlueprint::Quantity {
+        id: "distance2",
+        label: "Second Distance",
+        dimension: Dimension::Length,
+        default_expr: "2 mm",
+    },
+    FieldBlueprint::Quantity {
+        id: "angle",
+        label: "Angle",
+        dimension: Dimension::Angle,
+        default_expr: "45 deg",
     },
 ];
 
@@ -89,28 +105,26 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, edges) = resolve_body_and_edges(doc, eval, v)?;
-    let distance = json_length_cm(doc, v, "distance", 0.2)?;
-    let def = PartFeatureDefinition::chamfer_constant(body, edges, distance)?;
-    Ok((json_name(v, "Chamfer"), def))
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Chamfer(d) = def else {
         return InitialPanelValues::new();
     };
-    let dist = d.distance().resolve(params).unwrap_or(0.2);
-    let edges = (0..d.edges().len()).map(|i| format!("edge:{i}")).collect();
+    let r = d.recipe();
+    let mode = match r.options.mode {
+        ChamferMode::EqualDistance => "EqualDistance",
+        ChamferMode::TwoDistances => "TwoDistances",
+        ChamferMode::DistanceAndAngle => "DistanceAndAngle",
+    };
+    let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
     panel_map([
-        ("edges", sel_val(edges)),
-        ("distance", expr_val(dist, "cm")),
+        ("edges", edge_values(&r.edges)),
+        ("distance", length_value(&r.distance, doc)),
+        ("mode", choice_value(mode)),
+        ("distance2", length_value(second, doc)),
+        ("angle", expr_val(r.options.angle_deg, "deg")),
     ])
 }
 

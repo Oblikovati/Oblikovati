@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::declarative::view_models::sketch::GuiSketchCurveFormat::{Centerline, Construction};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::sketch::SketchCurveFormat::{Centerline, Construction};
 pub(crate) fn sketch_format_controls(
     ui: &Ui,
     origin: [f32; 2],

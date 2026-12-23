@@ -1,26 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exact analytic vertex, edge, and revolved-surface axis queries for Work Axis (#3918).
+//! Exact analytic edge and revolved-surface axis queries for Work Axis (#3918).
 use super::*;
 use crate::feature::work_axis::WorkAxisLine;
 use martensite_tkbrep::{
-    brep::BRepTool,
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
-    topexp::Explorer,
     topods,
 };
-use martensite_tkg3d::{
-    adaptor3d::{Adaptor3dCurve, Adaptor3dSurface},
-    top_abs::ShapeEnum,
-};
+use martensite_tkg3d::adaptor3d::{Adaptor3dCurve, Adaptor3dSurface};
 use martensite_tkmath::geom_abs::{CurveType, SurfaceType};
-
-/// One exact solid vertex hit against a forward viewport ray.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NamedVertexHit {
-    pub position: [f64; 3],
-    pub distance: f64,
-    pub reach: f64,
-}
 
 /// Distinguishes straight edges from circular/elliptical edges when resolving an axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,35 +24,6 @@ pub struct AnalyticEdgeAxis {
 }
 
 impl NamedSolid {
-    /// Query exact solid vertices within `tolerance` of a forward view ray, ordered nearest first.
-    /// Example: `body.vertex_hits_on_ray(&history, document, [origin, direction], tolerance)?`.
-    pub fn vertex_hits_on_ray(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        [origin, direction]: [[f64; 3]; 2],
-        tolerance: f64,
-    ) -> Result<Vec<NamedVertexHit>, String> {
-        if !tolerance.is_finite() || tolerance <= 0.0 {
-            return Err(format!(
-                "vertex pick tolerance {tolerance}: expected a finite positive length"
-            ));
-        }
-        let shape = self.native_shape(history, document)?;
-        vertex_hits_on_shape(shape, [origin, direction], tolerance)
-    }
-
-    /// Return all unique exact vertex positions on this solid in deterministic order.
-    /// Example: `body.vertex_positions(&history, document)?`.
-    pub fn vertex_positions(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-    ) -> Result<Vec<[f64; 3]>, String> {
-        let shape = self.native_shape(history, document)?;
-        unique_shape_vertices(shape)
-    }
-
     /// Extract the analytic axis line of a straight, circular, or elliptical named edge.
     /// Example: `body.edge_axis(&history, document, key)?`.
     pub fn edge_axis(
@@ -89,77 +47,6 @@ impl NamedSolid {
         let shape = self.native_face(history, document, key)?;
         analytic_revolved_face_axis(shape)
     }
-}
-
-fn unique_shape_vertices(shape: &Shape) -> Result<Vec<[f64; 3]>, String> {
-    let mut explorer = Explorer::new(shape, ShapeEnum::Vertex, ShapeEnum::Shape)
-        .map_err(|cause| cause.to_string())?;
-    let mut points: Vec<[f64; 3]> = Vec::new();
-    while explorer.more() {
-        let current = explorer.current();
-        let vertex = topods::vertex(current).map_err(|cause| cause.to_string())?;
-        let pnt = BRepTool::pnt(&vertex).map_err(|cause| cause.to_string())?;
-        let coords = [pnt.x(), pnt.y(), pnt.z()];
-        if coords.iter().all(|v| v.is_finite())
-            && !points
-                .iter()
-                .any(|existing| dist_sq(*existing, coords) <= crate::tolerances::SUB_MACHINE_TOL)
-        {
-            points.push(coords);
-        }
-        explorer.next().map_err(|cause| cause.to_string())?;
-    }
-    points.sort_by(|a, b| {
-        a[0].total_cmp(&b[0])
-            .then(a[1].total_cmp(&b[1]))
-            .then(a[2].total_cmp(&b[2]))
-    });
-    Ok(points)
-}
-
-fn vertex_hits_on_shape(
-    shape: &Shape,
-    [origin, direction]: [[f64; 3]; 2],
-    tolerance: f64,
-) -> Result<Vec<NamedVertexHit>, String> {
-    let length = direction[0].hypot(direction[1]).hypot(direction[2]);
-    if !length.is_finite() || length == 0.0 || origin.iter().any(|v| !v.is_finite()) {
-        return Err(format!(
-            "vertex ray {origin:?} {direction:?}: expected finite origin and nonzero direction"
-        ));
-    }
-    let unit = direction.map(|v| v / length);
-    let mut hits = Vec::new();
-    for position in unique_shape_vertices(shape)? {
-        let offset = [
-            position[0] - origin[0],
-            position[1] - origin[1],
-            position[2] - origin[2],
-        ];
-        let reach = offset[0] * unit[0] + offset[1] * unit[1] + offset[2] * unit[2];
-        if !reach.is_finite() || reach < 0.0 {
-            continue;
-        }
-        let projected = [
-            origin[0] + unit[0] * reach,
-            origin[1] + unit[1] * reach,
-            origin[2] + unit[2] * reach,
-        ];
-        let distance = dist_sq(position, projected).sqrt();
-        if distance.is_finite() && distance <= tolerance {
-            hits.push(NamedVertexHit {
-                position,
-                distance,
-                reach,
-            });
-        }
-    }
-    hits.sort_by(|a, b| {
-        a.distance
-            .total_cmp(&b.distance)
-            .then(a.reach.total_cmp(&b.reach))
-    });
-    Ok(hits)
 }
 
 fn analytic_edge_axis(shape: &Shape) -> Result<Option<AnalyticEdgeAxis>, String> {
@@ -223,10 +110,6 @@ fn analytic_revolved_face_axis(shape: &Shape) -> Result<Option<WorkAxisLine>, St
 
 fn point_coords(point: martensite_tkmath::gp::Point3) -> [f64; 3] {
     [point.x(), point.y(), point.z()]
-}
-
-fn dist_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
-    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
 }
 
 #[cfg(test)]

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Explain why a sketch frame cannot be edited inside sketch edit (#4107).
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAuthoringContext, GuiCommandState};
 use imgui::Ui;
 
@@ -16,7 +17,7 @@ pub(super) fn dialog(ui: &Ui) {
     let Some(_popup) = ui.begin_modal_popup(MESSAGE) else {
         return;
     };
-    ui.text("Finish the sketch to edit its coordinate system from the browser context menu.");
+    ui.plain_text("Finish the sketch to edit its coordinate system from the browser context menu.");
     if ui.button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
     }

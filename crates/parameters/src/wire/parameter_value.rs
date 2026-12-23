@@ -7,7 +7,6 @@ use oblikovati_api::{
     types::{MODEL_PARAM, USER_PARAM},
     wire::*,
 };
-use oblikovati_foundation::Dimension;
 
 pub(super) fn add(
     parameters: &mut ParameterCollection<u64>,
@@ -44,15 +43,20 @@ pub(super) fn set(
     parameters: &mut ParameterCollection<u64>,
     request: ParameterSetArgs,
 ) -> Result<ParameterInfo, Error> {
-    require_expression(&request)?;
     let id = parameters::resolve(parameters, &request.name)?;
-    let dimension = match &parameters::state(parameters, id)?.last_good_value {
-        Some(crate::parameter::ParameterValue::Numeric(quantity)) => quantity.dimension,
-        _ => Dimension::Unitless,
+    let stored = match &parameters::state(parameters, id)?.last_good_value {
+        Some(crate::parameter::ParameterValue::Text(_)) => {
+            parameters.set_source(id, &request.expression)
+        }
+        Some(crate::parameter::ParameterValue::Boolean(_)) => {
+            parameters.set_boolean(id, boolean_literal(&request.expression)?)
+        }
+        _ => {
+            require_expression(&request)?;
+            parameters.set_source(id, &request.expression)
+        }
     };
-    parameters
-        .set_authored_expression(id, &request.expression, dimension)
-        .map_err(|error| Error(error.to_string()))?;
+    stored.map_err(|error| Error(error.to_string()))?;
     parameters::information(parameters, id)
 }
 

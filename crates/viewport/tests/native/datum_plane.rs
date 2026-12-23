@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 use oblikovati_viewport::ViewportDatumPlane;
 
 fn plane(alpha: f32, z: f64) -> ViewportDatumPlane {

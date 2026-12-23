@@ -48,20 +48,16 @@ impl DrawingDocument {
 
 /// Orthogonal dash-dot strokes derived from the current view bounds.
 pub struct DrawingCenterlines {
-    origin: [f64; 2],
     length: [f64; 2],
-    center: [f64; 2],
 }
 
 impl DrawingCenterlines {
     /// Derive the stroke axes, e.g. `DrawingCenterlines::from_view_bounds([[0., 0.], [40., 20.]])`.
     pub fn from_view_bounds([lower, upper]: [[f64; 2]; 2]) -> Self {
         Self {
-            origin: lower.map(|value| value - CENTERLINE_OVERSHOOT_MM),
             length: std::array::from_fn(|axis| {
                 upper[axis] - lower[axis] + 2. * CENTERLINE_OVERSHOOT_MM
             }),
-            center: std::array::from_fn(|axis| lower[axis].midpoint(upper[axis])),
         }
     }
 
@@ -78,53 +74,6 @@ impl DrawingCenterlines {
                     .saturating_add(usize::from(tail > STROKES_MM[1][0]))
             })
             .fold(0, usize::saturating_add)
-    }
-
-    /// Sample the visible dashes and dots, e.g. `centerlines.visible_segments([420., 297.], 0.5)`.
-    pub fn visible_segments(&self, sheet: [f64; 2], mm_per_pixel: f64) -> Vec<[[f64; 2]; 2]> {
-        let mut segments = Vec::new();
-        for axis in [0, 1] {
-            self.append_axis(axis, sheet, mm_per_pixel, &mut segments);
-        }
-        segments
-    }
-
-    fn append_axis(
-        &self,
-        axis: usize,
-        sheet: [f64; 2],
-        mm_per_pixel: f64,
-        segments: &mut Vec<[[f64; 2]; 2]>,
-    ) {
-        let cross_axis = 1 - axis;
-        if !(0. ..=sheet[cross_axis]).contains(&self.center[cross_axis]) {
-            return;
-        }
-        let origin = self.origin[axis];
-        let start = (-origin).max(0.);
-        let end = self.length[axis].min(sheet[axis] - origin);
-        if start >= end {
-            return;
-        }
-        let point = |distance| {
-            let mut point = self.center;
-            point[axis] = origin + distance;
-            point
-        };
-        if PERIOD_MM < mm_per_pixel {
-            segments.push([point(start), point(end)]);
-            return;
-        }
-        for cycle in (start / PERIOD_MM).floor() as usize..(end / PERIOD_MM).ceil() as usize {
-            for [a, b] in STROKES_MM {
-                let offset = cycle as f64 * PERIOD_MM;
-                let from = (offset + a).max(start);
-                let to = (offset + b).min(end);
-                if from < to {
-                    segments.push([point(from), point(to)]);
-                }
-            }
-        }
     }
 }
 

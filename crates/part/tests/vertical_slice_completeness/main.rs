@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Contract integration test verifying vertical-slice completeness across all 24 `PartFeatureKind`
+//! Contract integration test verifying vertical-slice completeness across all `PartFeatureKind`
 //! variants: `ui.search`, `commands.execute`, `commandLine.submit`, typed wire round-trip
 //! (`features.add`/`workPlanes.create`/`workAxes.create`/`workPoints.create`/`body.delete`,
 //! `features.get`, `features.edit` with measurable mutation), Browser Edit (`edit_tool`),
@@ -7,6 +7,7 @@
 #![allow(unused_crate_dependencies)]
 
 mod dressup_fixture;
+mod part_kinds_fixture;
 mod slice_fixture;
 mod slice_sketches;
 mod surfacing_fixture;
@@ -54,7 +55,7 @@ fn setup_command_spine() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 #[test]
 fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
     let (catalog, mut repl, _) = setup_command_spine();
-    assert_eq!(PartFeatureKind::ALL.len(), 56);
+    assert_eq!(PartFeatureKind::ALL.len(), 60);
 
     for &kind in PartFeatureKind::ALL {
         let slice = PartFeatureSlice::new(kind);
@@ -100,13 +101,20 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
             );
             assert!(started.awaiting && repl.active_tool().is_some());
             let initial_prompt = started.prompt.clone();
-            let first_opt = grammar.prompt_options.first().expect("prompt option");
+            // A tool without options goes on with a number for its first size.
+            let options = &grammar.prompt_options;
+            let needs_only_picks = options.is_empty() && !grammar.syntax.contains('<');
+            if needs_only_picks {
+                let _ = repl.escape();
+                continue;
+            }
+            let first_step = options.first().cloned().unwrap_or_else(|| "3".into());
             let advanced = repl.submit(&SubmitCommandLineArgs {
-                line: first_opt.clone(),
+                line: first_step.clone(),
             });
             assert!(
                 advanced.error.is_empty(),
-                "option {first_opt:?} failed: {advanced:?}"
+                "step {first_step:?} failed: {advanced:?}"
             );
             assert_ne!(advanced.prompt, initial_prompt);
             let _ = repl.escape();
@@ -193,6 +201,19 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
         assert_eq!(panel_rc, double_click_tool.panel_spec());
         assert_eq!(panel_rc.command_id, kind.command_id());
         assert!(panel_rc.title.starts_with("Edit "));
+        // These features do not keep their input: points of the API, a file, or a source body.
+        let without_input = [
+            PartFeatureKind::NetworkSurface,
+            PartFeatureKind::Mesh,
+            PartFeatureKind::ConvertToBaseFeature,
+        ];
+        if without_input.contains(&kind) {
+            assert!(
+                !panel_rc.is_valid(),
+                "{kind:?} shows an input that it does not have"
+            );
+            continue;
+        }
         assert!(
             panel_rc.is_valid(),
             "hydrated Browser Edit panel for {kind:?} must be valid: {:?}",

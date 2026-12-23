@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 pub(super) fn draw_parameter_row(
     ui: &Ui,
     document: u64,
@@ -28,14 +29,14 @@ pub(super) fn draw_parameter_row(
         .into_iter()
         .flatten()
         .map(String::as_str);
-    ui.text(consumers.chain(dependents).collect::<Vec<_>>().join(", "));
+    ui.plain_text(consumers.chain(dependents).collect::<Vec<_>>().join(", "));
     ui.table_next_column();
-    ui.text(&row.detail.units);
+    ui.plain_text(&row.detail.units);
     equation_cell(ui, document, row, editable, drafts, actions);
     ui.table_next_column();
     draw_parameter_value(ui, row);
     ui.table_next_column();
-    ui.text(&row.model_value_text);
+    ui.plain_text(&row.model_value_text);
     ui.table_next_column();
     draw_parameter_tolerance(ui, row);
     toggle_cell(
@@ -78,7 +79,7 @@ fn text_cell(
     ui.table_next_column();
     let (label, seed) = parameter_text_seed(row, field);
     if !editable {
-        ui.text(seed);
+        ui.plain_text(seed);
         if field == GuiParameterTextField::Name {
             draw_parameter_row_menu(ui, document, row, false, actions);
         }
@@ -116,7 +117,7 @@ fn draw_text_editor(
     match outcome {
         Ok(Some(edit)) => actions.push(GuiParameterAction::Text(edit)),
         Ok(None) => {}
-        Err(issue) => ui.text_wrapped(issue.replace('\0', "\\0")),
+        Err(issue) => ui.plain_text_wrapped(issue.replace('\0', "\\0")),
     }
     draw_parameter_draft_issue(ui, drafts, target);
 }
@@ -221,7 +222,7 @@ fn draw_parameter_choice_combo(
         ) {
             Ok(Some(edit)) => actions.push(GuiParameterAction::Text(edit)),
             Ok(None) => {}
-            Err(issue) => ui.text_wrapped(issue.replace('\0', "\\0")),
+            Err(issue) => ui.plain_text_wrapped(issue.replace('\0', "\\0")),
         }
     }
 }
@@ -245,7 +246,7 @@ fn draw_parameter_draft_issue(
     target: GuiParameterTextTarget,
 ) {
     if let Some(issue) = drafts.issue(target) {
-        ui.text_wrapped(issue.replace('\0', "\\0"));
+        ui.plain_text_wrapped(issue.replace('\0', "\\0"));
     }
 }
 fn choose_parameter_expression(
@@ -273,7 +274,7 @@ fn toggle_cell(
         GuiParameterToggleField::Key => "##key",
         GuiParameterToggleField::Export => "##export",
     };
-    if ui.checkbox(label, &mut value) {
+    if ui.check_row(label, &mut value) {
         actions.push(GuiParameterAction::Toggle {
             document,
             parameter: row.parameter,
@@ -283,7 +284,7 @@ fn toggle_cell(
     }
 }
 fn draw_parameter_value(ui: &Ui, row: &GuiParameterRow) {
-    ui.text(parameter_value_label(row));
+    ui.plain_text(parameter_value_label(row));
     if !row.detail.parameter_info.health.is_empty() && ui.is_item_hovered() {
         ui.tooltip_text(&row.detail.parameter_info.health);
     }
@@ -296,7 +297,7 @@ fn parameter_value_label(row: &GuiParameterRow) -> String {
     format!("! {}", info.value)
 }
 fn draw_parameter_tolerance(ui: &Ui, row: &GuiParameterRow) {
-    ui.text(&row.tolerance_text);
+    ui.plain_text(&row.tolerance_text);
 }
 #[cfg(test)]
 #[path = "rows/tests.rs"]
@@ -336,7 +337,7 @@ fn draw_parameter_row_menu_items(
             editable,
         ),
     ] {
-        if ui.menu_item_config(label).enabled(enabled).build() {
+        if ui.menu_row_config(label).enabled(enabled).build() {
             actions.push(GuiParameterAction::Row {
                 document,
                 parameter,
@@ -362,14 +363,14 @@ fn draw_parameter_value_menu(
     } else {
         "Make Multi-Value…"
     };
-    if ui.menu_item(label) {
+    if ui.menu_row(label) {
         actions.push(GuiParameterAction::Row {
             document,
             parameter: row.parameter,
             operation: GuiParameterRowOperation::EditValueList,
         });
     }
-    if has_list && ui.menu_item("Make Single Value") {
+    if has_list && ui.menu_row("Make Single Value") {
         actions.push(GuiParameterAction::Row {
             document,
             parameter: row.parameter,
@@ -388,7 +389,7 @@ fn draw_parameter_tolerance_menu(
     if !editable || matches!(row.detail.units.as_str(), "text" | "boolean") {
         return;
     }
-    if ui.menu_item("Edit Tolerance…") {
+    if ui.menu_row("Edit Tolerance…") {
         actions.push(GuiParameterAction::Row {
             document,
             parameter: row.parameter,
@@ -403,14 +404,14 @@ fn draw_parameter_group_menu(
     row: &GuiParameterRow,
     actions: &mut Vec<GuiParameterAction>,
 ) {
-    if ui.menu_item("Add to Group…") {
+    if ui.menu_row("Add to Group…") {
         actions.push(GuiParameterAction::Row {
             document,
             parameter: row.parameter,
             operation: GuiParameterRowOperation::AddToGroup,
         });
     }
-    if row.has_groups && ui.menu_item("Remove from Group") {
+    if row.has_groups && ui.menu_row("Remove from Group") {
         actions.push(GuiParameterAction::Row {
             document,
             parameter: row.parameter,

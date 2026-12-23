@@ -9,48 +9,45 @@ mod block_definitions;
 mod block_instances;
 mod comparison;
 mod construction;
-mod corner_component;
 mod curve_format;
 mod diff;
 mod dimension_placement;
 mod dimension_settings;
 mod entity_format;
+mod entity_infos;
 mod health;
 mod images;
 mod spatial;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
 pub use block_instances::SketchBlockInstance;
-pub use images::{SketchImage, SketchImageOrientation};
+pub use images::SketchImage;
 mod translation;
 mod version;
 mod visibility;
-pub use construction::SketchConstructionReport;
+
 mod frame_edit;
 mod frame_topology;
-pub use frame_edit::{SketchFrameAxisEdit, SketchFrameEditDefinition, SketchFrameOrigin};
+pub use frame_edit::{SketchFrameEditDefinition, SketchFrameOrigin};
 pub use frame_topology::SketchFrameTopologyOrigin;
 mod orientation;
-pub use orientation::UnavailableSketchAxes;
+
 pub use orientation::{SketchAxisReference, SketchAxisResolver, SketchOrientationDefinition};
 mod placement;
 pub use placement::{
     SketchPlacement, SketchPlaneLookupError, SketchPlaneResolver, WorkPlaneOrigin,
-    WrappedCylinderPlacement, unavailable_face,
+    WrappedCylinderPlacement,
 };
 mod point_projection;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
-pub use geometry_projection::{CutEdgeCurve2D, SketchGeometryProjection, SketchProjectionSource};
+pub use geometry_projection::SketchGeometryProjection;
 mod readiness;
 mod references;
 pub use references::{DocumentSketchReferenceIndex, SketchReferenceTarget};
 mod recompute;
 pub use health::{PlacedSketchHealth, SketchEvaluation, SketchSolveDiagnostics};
-pub use readiness::{SketchReadinessCause, SketchReadinessError};
-pub use recompute::SketchSolveScope;
-pub use recompute::{
-    DocumentSketchRecompute, DocumentSketchSolveOutcome, DocumentSketchSolveReport,
-};
+pub use readiness::SketchReadinessError;
+
 /// How a sketch's lines are drawn; a part left unset draws as the application's default.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,8 +66,7 @@ pub struct SketchLineStyle {
     pub dimensions_hidden: bool,
 }
 /// Saved sketch identity, in a namespace distinct from entity and constraint IDs.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct DocumentSketchId(pub u64);
+pub use oblikovati_foundation::DocumentSketchId;
 /// A placed planar sketch with private edit boundaries.
 #[derive(Clone, Debug)]
 pub struct PlacedSketch {
@@ -254,6 +250,20 @@ impl DocumentSketches {
     /// Inspect records in creation order; example: `document.sketches()`.
     pub fn sketches(&self) -> &[PlacedSketch] {
         &self.sketches
+    }
+    /// Find a sketch by a wire `sketchIndex`: its saved ID, or else its zero-based position.
+    /// Example: `document.at_wire_index(0)?` is the first sketch.
+    pub fn at_wire_index(&self, index: i64) -> Result<&PlacedSketch, SketchError> {
+        let saved = u64::try_from(index).ok().map(DocumentSketchId);
+        let by_id = self.sketches.iter().find(|item| Some(item.id()) == saved);
+        let by_position = || self.sketches.get(usize::try_from(index).ok()?);
+        by_id.or_else(by_position).ok_or_else(|| {
+            let known: Vec<_> = self.sketches.iter().map(|item| item.id().0).collect();
+            SketchError::Definition(format!(
+                "sketchIndex {index}: expected one of {known:?} or a position below {}",
+                known.len()
+            ))
+        })
     }
     /// Resolve a saved sketch ID; example: `document.get(DocumentSketchId(7))?`.
     pub fn get(&self, id: DocumentSketchId) -> Result<&PlacedSketch, SketchError> {
@@ -463,3 +473,11 @@ fn missing_sketch(id: DocumentSketchId) -> SketchError {
         "document sketch ID {id:?}: expected an existing sketch"
     ))
 }
+
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use images::SketchImageOrientation;
+#[cfg(test)]
+pub(crate) use readiness::SketchReadinessCause;
+#[cfg(test)]
+pub(crate) use recompute::DocumentSketchSolveOutcome;

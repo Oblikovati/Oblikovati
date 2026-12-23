@@ -419,7 +419,10 @@ pub(crate) fn effective_child_env(
 ) -> Vec<(String, String)> {
     let mut pairs = vec![("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "1".into())];
     if let Some(dir) = config_dir {
+        let addins = dir.join("addins").to_string_lossy().into_owned();
         pairs.push(("OBK_CONFIG_DIR".into(), dir.to_string_lossy().into_owned()));
+        // The live window loads add-ins, and those of a developer must not change a scenario.
+        pairs.push(("OBK_ADDINS_DIR".into(), addins));
     }
     for &(key, val) in extra_env {
         pairs.retain(|(existing, _)| existing != key);

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 3D Sketch (`sketch3d.*`) wire routing for [`crate::WorkspaceHost`].
 
-use super::sketch::{active_part, active_part_id};
+use super::{
+    sketch::{active_part, active_part_id},
+    sketch3d_refs::{NamedItem, named_items},
+};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::{EvaluatedPart, NamedFaceMesh, PartDocument};
 use oblikovati_sketch::Sketch3D;
+use std::sync::Arc;
 
 type HostSilFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
 type HostBodyEntry = (String, Vec<HostSilFaceEntry>);
@@ -20,6 +24,23 @@ struct BuiltHostContext {
     planes: Vec<HostPlaneEntry>,
     points: Vec<HostPointEntry>,
     segments: Vec<HostSegmentEntry>,
+    evaluated: Option<Arc<EvaluatedPart>>,
+}
+
+impl BuiltHostContext {
+    /// Add the edges, vertices, and sketch lines that the request names by a click reference.
+    fn add_named_items(&mut self, doc: &PartDocument, request: &[u8]) -> Result<(), DomainError> {
+        let Some(evaluated) = self.evaluated.clone() else {
+            return Ok(());
+        };
+        for item in named_items(&evaluated, doc, request)? {
+            match item {
+                NamedItem::Point(name, at) => self.points.push((vec![name], at)),
+                NamedItem::Line(name, ends) => self.segments.push((vec![name], ends)),
+            }
+        }
+        Ok(())
+    }
 }
 
 pub(super) const METHODS: &[&str] = &Sketch3D::WIRE_METHODS;
@@ -50,11 +71,11 @@ fn dispatch_command(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
-    let ctx = build_host_context(ws, id, method);
+    let mut ctx = build_host_context(ws, id, method);
     let label = command_label(method);
     let (reply, _) = ws
         .edit_part(id, label, |doc| {
-            apply_sketch3d_command(doc, &ctx, method, request)
+            apply_sketch3d_command(doc, &mut ctx, method, request)
         })
         .map_err(|e| Error(e.to_string()))?;
     Ok(reply)
@@ -70,25 +91,25 @@ pub(crate) fn commit_sketch3d_batch<F>(
 where
     F: FnOnce(i64) -> Result<Vec<(String, Vec<u8>)>, crate::types::WorkspaceError>,
 {
-    let ctx = if needs_host_context {
+    let mut ctx = if needs_host_context {
         build_host_context(ws, doc_id, METHOD_SKETCH3_D_ADD_SURFACE_CURVE)
     } else {
         BuiltHostContext::default()
     };
     let (replies, _) = ws.edit_part(doc_id, label, |doc| {
-        let sid = ensure_active_spatial_sketch_in_doc(doc, &ctx)?;
+        let sid = ensure_active_spatial_sketch_in_doc(doc, &mut ctx)?;
         let commands = build_commands(sid).map_err(|e| DomainError::Validation {
             subject: label.to_owned(),
             expected: e.to_string(),
         })?;
-        run_sketch3d_batch_in_doc(doc, &ctx, &commands)
+        run_sketch3d_batch_in_doc(doc, &mut ctx, &commands)
     })?;
     Ok(replies)
 }
 
 fn ensure_active_spatial_sketch_in_doc(
     doc: &mut PartDocument,
-    ctx: &BuiltHostContext,
+    ctx: &mut BuiltHostContext,
 ) -> Result<i64, DomainError> {
     let existing = doc.sketches().spatial_sketches();
     if let Some((idx, _)) = existing.iter().enumerate().find(|(_, s)| s.editing()) {
@@ -99,7 +120,7 @@ fn ensure_active_spatial_sketch_in_doc(
 
 fn create_and_edit_spatial_sketch_in_doc(
     doc: &mut PartDocument,
-    ctx: &BuiltHostContext,
+    ctx: &mut BuiltHostContext,
 ) -> Result<i64, DomainError> {
     let create_req = encode_sketch3d_req(
         METHOD_SKETCH3_D_CREATE,
@@ -142,7 +163,7 @@ fn encode_sketch3d_req<T: serde::Serialize>(
 
 fn run_sketch3d_batch_in_doc(
     doc: &mut PartDocument,
-    ctx: &BuiltHostContext,
+    ctx: &mut BuiltHostContext,
     commands: &[(String, Vec<u8>)],
 ) -> Result<Vec<Vec<u8>>, DomainError> {
     let mut replies = Vec::with_capacity(commands.len());
@@ -156,10 +177,11 @@ fn run_sketch3d_batch_in_doc(
 /// Run one mutating `sketch3d.*` command on the part's spatial sketches inside its edit.
 fn apply_sketch3d_command(
     doc: &mut PartDocument,
-    ctx: &BuiltHostContext,
+    ctx: &mut BuiltHostContext,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
+    ctx.add_named_items(doc, request)?;
     doc.edit_spatial_sketches(|sketches, params, ids| {
         Sketch3D::dispatch_wire_command_with_host(
             sketches,
@@ -191,7 +213,10 @@ fn build_host_context(ws: &mut WorkspaceState, id: DocumentId, method: &str) -> 
     let Ok(doc) = active_part(ws) else {
         return BuiltHostContext::default();
     };
-    let mut ctx = BuiltHostContext::default();
+    let mut ctx = BuiltHostContext {
+        evaluated: Some(evaluated.clone()),
+        ..BuiltHostContext::default()
+    };
     collect_work_datums(doc, &evaluated, &mut ctx);
     collect_body_faces(doc, &evaluated, &mut ctx);
     ctx
@@ -262,15 +287,14 @@ fn push_work_point(
 
 fn collect_body_faces(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut BuiltHostContext) {
     let mut face_ordinal = 0usize;
-    for (body_idx, (feature_id, _slot)) in evaluated.live_body_slots().into_iter().enumerate() {
-        let Ok(meshes) = evaluated.tessellate_body(feature_id, oblikovati_drawing::DISPLAY_MESH)
-        else {
+    for (body_idx, body) in evaluated.live_body_slots().into_iter().enumerate() {
+        let Ok(meshes) = evaluated.tessellate_body(body, oblikovati_drawing::DISPLAY_MESH) else {
             continue;
         };
-        let body_name = resolve_body_name(doc, evaluated, feature_id, body_idx);
+        let body_name = resolve_body_name(doc, evaluated, body.0, body_idx);
         let mut sil_faces = Vec::new();
         for mesh in &meshes {
-            append_mesh_to_context(mesh, face_ordinal, &mut sil_faces, ctx);
+            append_mesh_to_context(evaluated, mesh, face_ordinal, (&mut sil_faces, ctx));
             face_ordinal += 1;
         }
         if !sil_faces.is_empty() {
@@ -280,13 +304,13 @@ fn collect_body_faces(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut B
 }
 
 fn append_mesh_to_context(
+    evaluated: &EvaluatedPart,
     mesh: &NamedFaceMesh,
     face_ordinal: usize,
-    sil_faces: &mut Vec<HostSilFaceEntry>,
-    ctx: &mut BuiltHostContext,
+    (sil_faces, ctx): (&mut Vec<HostSilFaceEntry>, &mut BuiltHostContext),
 ) {
     append_mesh_boundary_includes(mesh, ctx);
-    if let Some([origin, u, v, normal]) = mesh_plane_frame(mesh) {
+    if let Some([origin, u, v, normal]) = evaluated.planar_face_frame(&mesh.key) {
         let aliases = face_aliases(&mesh.key, face_ordinal);
         ctx.planes
             .push((aliases, face_ordinal, [origin, u, v, normal]));
@@ -357,7 +381,8 @@ fn resolve_body_name(
 }
 
 fn face_aliases(key: &[u8], face_ordinal: usize) -> Vec<String> {
-    let mut aliases = vec![format!("face:{face_ordinal}"), hex_key(key)];
+    let hex = hex_key(key);
+    let mut aliases = vec![format!("face:{face_ordinal}"), format!("face:{hex}"), hex];
     if let Ok(utf8) = std::str::from_utf8(key)
         && !utf8.is_empty()
     {
@@ -373,57 +398,6 @@ fn hex_key(bytes: &[u8]) -> String {
         let _ = write!(&mut out, "{b:02x}");
     }
     out
-}
-
-fn mesh_plane_frame(mesh: &NamedFaceMesh) -> Option<[[f64; 3]; 4]> {
-    let origin = mesh.triangles.first()?[0];
-    let normal = averaged_mesh_normal(&mesh.normals)?;
-    if !mesh_normals_coplanar(&mesh.normals, normal) {
-        return None;
-    }
-    let (u, v) = orthonormal_basis(normal);
-    Some([origin, u, v, normal])
-}
-
-fn averaged_mesh_normal(normals: &[[[f64; 3]; 3]]) -> Option<[f64; 3]> {
-    let mut n = [0.0_f64; 3];
-    for v in normals.iter().flatten() {
-        n = [n[0] + v[0], n[1] + v[1], n[2] + v[2]];
-    }
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    (len > Sketch3D::DIRECTION_TOL).then(|| [n[0] / len, n[1] / len, n[2] / len])
-}
-
-fn mesh_normals_coplanar(normals: &[[[f64; 3]; 3]], unit_normal: [f64; 3]) -> bool {
-    normals.iter().flatten().all(|v| {
-        let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        if len <= Sketch3D::DIRECTION_TOL {
-            return true;
-        }
-        let dot = (v[0] * unit_normal[0] + v[1] * unit_normal[1] + v[2] * unit_normal[2]) / len;
-        dot >= 0.999
-    })
-}
-
-fn orthonormal_basis(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let ref_v = if n[0].abs() < 0.9 {
-        [1.0, 0.0, 0.0]
-    } else {
-        [0.0, 1.0, 0.0]
-    };
-    let u_raw = [
-        ref_v[1] * n[2] - ref_v[2] * n[1],
-        ref_v[2] * n[0] - ref_v[0] * n[2],
-        ref_v[0] * n[1] - ref_v[1] * n[0],
-    ];
-    let ul = (u_raw[0] * u_raw[0] + u_raw[1] * u_raw[1] + u_raw[2] * u_raw[2]).sqrt();
-    let u = [u_raw[0] / ul, u_raw[1] / ul, u_raw[2] / ul];
-    let v = [
-        n[1] * u[2] - n[2] * u[1],
-        n[2] * u[0] - n[0] * u[2],
-        n[0] * u[1] - n[1] * u[0],
-    ];
-    (u, v)
 }
 
 fn command_label(method: &str) -> &'static str {

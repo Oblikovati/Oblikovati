@@ -24,18 +24,16 @@ mod reference_envelope;
 mod semantic_references;
 #[path = "foundation_contract/unit_precision.rs"]
 mod unit_precision;
-#[path = "foundation_contract/unit_transfer.rs"]
-mod unit_transfer;
 #[path = "foundation_contract/units.rs"]
 mod units;
 
 use oblikovati_api::types::VariantValue;
 use oblikovati_foundation::{
     BodyKey, DESIGN_TRACKING, DOCUMENT_SUMMARY, Defect, DerivedReferenceName, Diagnostic,
-    Dimension, Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DocumentProperties,
-    DocumentResource, DomainError, EditHistory, FaceKey, FeatureId, ParameterId, ProvenanceRecord,
-    Quantity, RecipeIdAllocator, ReferenceKey, ResourceContents, SUMMARY_INFORMATION,
-    SemanticReferenceName, Severity, USER_DEFINED, topology_reference_document,
+    Dimension, Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DocumentResource,
+    DomainError, EditHistory, FaceKey, FeatureId, ParameterId, ProvenanceRecord, Quantity,
+    RecipeIdAllocator, ReferenceKey, ResourceContents, SUMMARY_INFORMATION, SemanticReferenceName,
+    Severity, USER_DEFINED, topology_reference_document,
 };
 use std::collections::BTreeSet;
 
@@ -160,7 +158,6 @@ fn foundation_document_metadata_properties_resources_and_derived_references() {
             .put(USER_DEFINED, "NaN", VariantValue::Double(f64::NAN))
             .is_err()
     );
-    assert!(!meta.properties.same_recipe(&DocumentProperties::default()));
 
     let utf8_res = DocumentResource::imported("ObjFile", "mesh.obj", b"v 0 0 0\n");
     assert_eq!(

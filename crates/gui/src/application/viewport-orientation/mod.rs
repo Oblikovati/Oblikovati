@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The orientation control: a small cube in the viewport's corner that shows and sets the view.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui, WindowFlags};
@@ -336,7 +337,7 @@ impl OrientationControl {
                 if state.orientation_selection_locked {
                     let [x, y] = layout.step_down;
                     ui.set_cursor_pos([x - layout.half, y - LOCK_CAPTION_RISE]);
-                    ui.text(LOCK_CAPTION);
+                    ui.plain_text(LOCK_CAPTION);
                 }
                 drop(overlay_text);
                 self.context_menu(ui, state, actions);
@@ -360,7 +361,7 @@ impl OrientationControl {
     fn lock_row(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         let locked = state.orientation_selection_locked;
         let row = ui
-            .menu_item_config("Lock to Current Selection")
+            .menu_row_config("Lock to Current Selection")
             .selected(locked)
             .enabled(state.orientation_selection_available || locked)
             .build();
@@ -377,12 +378,12 @@ impl OrientationControl {
         let Some(_menu) = ui.begin_popup(CONTROL_MENU) else {
             return;
         };
-        if ui.menu_item("Home") {
+        if ui.menu_row("Home") {
             actions.push(GuiShellAction::Home);
         }
         for mode in GuiViewProjection::ALL {
             let row = ui
-                .menu_item_config(mode.label())
+                .menu_row_config(mode.label())
                 .selected(self.projection == mode)
                 .build();
             if row {
@@ -401,7 +402,7 @@ impl OrientationControl {
                 muted_row(ui, row);
             }
         });
-        if ui.menu_item("Options") {
+        if ui.menu_row("Options") {
             self.options.request();
         }
         // Dear ImGui lets one Escape take back one level; here it leaves the whole menu.
@@ -410,15 +411,6 @@ impl OrientationControl {
         }
     }
     /// A frame must follow so the dialog opens without waiting for an event.
-    pub(crate) fn navigation_owns_viewport(&self) -> bool {
-        self.navigation.owns_viewport_input()
-    }
-    pub(crate) fn can_repeat_wheel(&self) -> bool {
-        self.navigation.can_repeat_wheel()
-    }
-    pub(crate) fn repeat_wheel(&mut self) {
-        self.navigation.repeat_wheel();
-    }
     pub(crate) fn needs_frame(&self) -> bool {
         self.fading || self.options.needs_frame() || self.navigation.needs_frame()
     }
@@ -426,11 +418,16 @@ impl OrientationControl {
     pub(crate) fn owns_view_clicks(&self) -> bool {
         self.navigation.is_running()
     }
+    #[cfg(test)]
+    pub(crate) fn open_test_dialogs(&mut self) {
+        self.options.request();
+        self.navigation.open_test_wheel();
+    }
 }
 /// Listed as observed; no view definition can be stored in this build.
 fn muted_row(ui: &Ui, label: &str) {
     let _muted = ui.begin_disabled(true);
-    ui.menu_item(label);
+    ui.menu_row(label);
 }
 fn control_flags() -> WindowFlags {
     WindowFlags::NO_DECORATION

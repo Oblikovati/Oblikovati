@@ -6,12 +6,15 @@ use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
+/// Move is a session with prompts about constraints, and not a tool with one panel.
+const SKETCH_MOVE: &str = "Sketch.Move";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
         if self.try_open_doc_or_part_panel(command_id) {
             return Ok(true);
         }
-        self.try_open_sketch_or_surface_panel(command_id)
+        self.try_sketch_or_shading_command(command_id)
     }
 
     fn try_open_doc_or_part_panel(&mut self, command_id: &str) -> bool {
@@ -34,53 +37,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
-    fn try_open_sketch_or_surface_panel(&mut self, command_id: &str) -> Result<bool, String> {
-        if let Some(kind) = oblikovati_gui::SketchPanelKind::from_command_id(command_id) {
-            self.open_sketch_panel(kind, ToolLaunchMode::Create);
+    fn try_sketch_or_shading_command(&mut self, command_id: &str) -> Result<bool, String> {
+        if command_id == SKETCH_MOVE {
+            self.begin_sketch_move();
             return Ok(true);
         }
         if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
             self.open_sketch3d_panel_from_command(kind);
             return Ok(true);
         }
-        if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
-            self.open_surfacing_panel(kind, ToolLaunchMode::Create)?;
+        if let Some(mode) = super::surface_shading::shading_mode(command_id) {
+            self.toggle_surface_shading(mode)?;
             return Ok(true);
         }
         Ok(false)
     }
 
-    /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_gui::{GuiOriginPlaneKind, GuiShellAction};
-    /// # use oblikovati_head::runtime::DesktopRuntime;
-    /// # use oblikovati_workspace::MemoryDocumentFiles;
-    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// rt.handle_shell_action(&GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy));
-    /// ```
-    pub fn handle_shell_action(&mut self, action: &GuiShellAction) {
-        if self.try_document_shell_action(action) {
-            return;
-        }
+    /// Actions of the sketch plane choice and of the drawing canvas.
+    pub(super) fn try_canvas_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             self.start_sketch_or_status(&plane);
-            return;
-        }
-        if let GuiShellAction::EditDrawingDetailProperties(req) = action {
-            self.edit_drawing_view_or_status(&req.view_name);
-            return;
-        }
-        if let Some(kind) = drawing_panel_from_shell_action(action) {
+        } else if let Some(kind) = drawing_panel_from_shell_action(action) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
+        } else {
+            return false;
         }
-    }
-
-    fn edit_drawing_view_or_status(&mut self, view_name: &str) {
-        if let Err(err) = self.edit_drawing_view(view_name) {
-            self.status_message = err;
-        }
+        true
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -115,8 +97,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
             .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
         let _ = self.sync_display_from_workspace()?;
-        self.frame.active_sketch_doc = self.workspace.active_document_id();
         self.status_message = format!("Started sketch on {plane}");
+        self.face_opened_sketch();
         Ok(created.sketch_index)
     }
 }
@@ -132,8 +114,6 @@ fn origin_plane_name(kind: GuiOriginPlaneKind) -> &'static str {
 fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     match action {
         GuiShellAction::StartSketchOn(origin) => Some(origin_plane_name(*origin).to_owned()),
-        GuiShellAction::StartSketchOnWorkPlane(id) => Some(format!("plane/{}", id.0)),
-        GuiShellAction::StartSketchOnSelectedFace { key, .. } => Some(format!("face:{key}")),
         GuiShellAction::StartSketchAt {
             origin_plane: Some(origin),
             ..

@@ -18,7 +18,7 @@ pub use commands::{
 pub use display_scale::{WebDisplayMetrics, compute_display_metrics, normalize_device_pixel_ratio};
 pub use navigation::{WebNavigationController, oriented_camera};
 pub use panic_report::{format_panic_hook_info, format_panic_message};
-pub use sample::{empty_part_package, sample_prism_package};
+pub use sample::{empty_part_bytes, sample_prism_bytes};
 #[cfg(any(target_os = "linux", target_os = "windows", target_arch = "wasm32"))]
 pub use session::WebSession;
 #[cfg(target_arch = "wasm32")]

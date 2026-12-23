@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pins the sketch command-ID dispatch after the catalog moved to lookup tables (PR #4374).
 
-use oblikovati_gui::{
-    GuiDimensionAction, GuiShellAction as A, GuiSketchConstraint, GuiSketchTool,
-    GuiSketchTrimAction,
-};
+use oblikovati_gui::{GuiDimensionAction, GuiShellAction as A, GuiSketchConstraint, GuiSketchTool};
 
 #[test]
 fn sketch_tool_ids_and_aliases_resolve_to_the_same_tool() {
@@ -39,7 +36,7 @@ fn sketch_constraint_session_and_modify_ids_resolve() {
     assert_eq!(A::from_command_id("Sketch.Finish"), Some(A::FinishSketch));
     assert_eq!(
         A::from_command_id("Sketch.Trim"),
-        Some(A::SketchTrim(GuiSketchTrimAction::Start))
+        Some(A::Command("Sketch.Trim"))
     );
     assert_eq!(A::from_command_id("Sketch.NoSuchTool"), None);
 }

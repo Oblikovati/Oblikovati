@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The model browser's own commands: expanding its tree and searching its rows.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::{
     feature_properties::FeatureProperties, find_dialog::FindDialog,
     geometry_properties::GeometryProperties, relationships::RelationshipsDialog,
@@ -23,7 +24,7 @@ const LISTED_DISPLAY_PREFERENCES: [&str; 4] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BrowserBranch {
     Origin,
-    Feature(oblikovati_model::feature::FeatureId),
+    Feature(oblikovati_foundation::DatumFeatureId),
 }
 #[derive(Debug, Default)]
 pub(crate) struct BrowserView {
@@ -54,12 +55,6 @@ pub(crate) struct BrowserView {
     pub highlighted_drawing_break: Option<(String, String)>,
     /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
     pub selected_drawing_sketch: Option<(String, String)>,
-    /// The drawing `(view_name, sketch_name)` chosen for Edit in the browser context menu.
-    pub edit_drawing_sketch: Option<(String, String)>,
-    /// The drawing `view_name` whose Crop boundary is highlighted in green.
-    pub highlighted_drawing_crop: Option<String>,
-    /// Set when Repeat Crop is chosen from a Crop browser entry context menu.
-    pub repeat_drawing_crop: bool,
     /// The drawing `(view_name, break_out_name)` chosen for Edit Break Out in the browser menu.
     pub edit_drawing_break_out: Option<(String, String)>,
     /// Set when Repeat Break Out is chosen from a Break Out browser entry context menu.
@@ -72,16 +67,10 @@ pub(crate) struct BrowserView {
     pub edit_drawing_overlay: Option<(String, String)>,
     /// Set when Repeat Overlay is chosen from an Overlay browser entry context menu.
     pub repeat_drawing_overlay: bool,
-    /// The drawing general table selected in the drawing browser.
-    pub selected_drawing_table: Option<String>,
-    /// The drawing general table highlighted by its browser context menu.
-    pub highlighted_drawing_table: Option<String>,
-    /// The drawing general table chosen for Edit via browser menu or double-click.
-    pub edit_drawing_table: Option<String>,
     /// The drawing sheet index selected in the drawing browser.
     pub selected_drawing_sheet: Option<usize>,
-    /// A copied drawing sheet recipe held for Paste on the drawing browser root.
-    pub copied_drawing_sheet: Option<oblikovati_model::drawing::DrawingSheetRecipe>,
+    /// Whether a drawing sheet has been copied for Paste on the drawing browser root.
+    pub copied_drawing_sheet: bool,
     /// Pending Edit Sheet modal request for the given sheet index.
     pub open_edit_sheet: Option<usize>,
     /// Pending Create Sheet Format modal request for the given sheet index.
@@ -93,25 +82,19 @@ pub(crate) struct BrowserView {
     /// The origin row currently hovered by the pointer for viewport highlighting (#4194).
     pub hovered_origin_row: Option<usize>,
     /// The Work Plane / Work Axis / Work Point feature currently hovered in the browser (#4194).
-    pub hovered_datum_feature: Option<oblikovati_model::feature::FeatureId>,
-    last_sent_hovered_datum: Option<oblikovati_model::feature::FeatureId>,
+    pub hovered_datum_feature: Option<oblikovati_foundation::DatumFeatureId>,
+    last_sent_hovered_datum: Option<oblikovati_foundation::DatumFeatureId>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
     pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
-    pub(super) picked_axis_reference:
-        Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    pub(super) picked_axis_reference: Option<oblikovati_foundation::WorkAxisReference>,
     /// The last origin row retains a focus outline after viewport selection clears.
     pub focused_origin_row: Option<usize>,
     pub arrow_consumed: bool,
     pub feature_keyboard_focus: bool,
     pub feature_rows: Vec<crate::application::model_browser::feature_keys::FeatureRow>,
-    pub feature_open: std::collections::BTreeMap<oblikovati_model::feature::FeatureId, bool>,
-    pub feature_expansion: Option<(oblikovati_model::feature::FeatureId, bool)>,
-    pub model_state_edit: crate::browser::browser_model_state::ModelStateEdit,
-    pub part_view_edit: crate::browser::browser_part_view_edit::PartViewEdit,
-    pub part_view_scale: crate::browser::browser_part_view_scale::PartViewScaleDialog,
-    pub occurrence_suppression:
-        crate::browser::browser_occurrence_suppression::OccurrenceSuppressionNotice,
+    pub feature_open: std::collections::BTreeMap<oblikovati_foundation::DatumFeatureId, bool>,
+    pub feature_expansion: Option<(oblikovati_foundation::DatumFeatureId, bool)>,
     pub sketch_delete: crate::sketch_delete::SketchDeleteConfirmation,
     pub hide_work_features: bool,
     /// Feature rows also say their operation and depth.
@@ -138,6 +121,8 @@ pub(crate) struct BrowserView {
     /// Explicit non-automatic datum displays, scoped to each open document.
     origin_fixed_size: std::collections::BTreeSet<(u64, usize)>,
     design_view_expansion: bool,
+    /// The text in the Rename field of a model state or a design view.
+    pub representation_name: String,
     auto_expand_representations: AutoExpandRepresentations,
     pub find: FindDialog,
     pub relationships: RelationshipsDialog,
@@ -181,12 +166,6 @@ impl BrowserView {
             });
         }
     }
-    /// Highlight an origin datum row and expand the Origin branch; example: `view.highlight_origin_row(0)`.
-    pub(crate) fn highlight_origin_row(&mut self, row: usize) {
-        self.selected_origin_row = Some(row);
-        self.focused_origin_row = Some(row);
-        self.open_branch(BrowserBranch::Origin);
-    }
     /// Draw the menu and search controls above the tree; example: `view.header(ui)`.
     pub(crate) fn header(&mut self, ui: &Ui, drawing: bool) {
         if std::mem::take(&mut self.menu_requested) {
@@ -210,16 +189,16 @@ impl BrowserView {
         };
         if !drawing {
             // The choice is kept for the tree's selection sync, which scrolls only when it is on.
-            ui.checkbox("Autoscroll", &mut self.autoscroll);
+            ui.check_row("Autoscroll", &mut self.autoscroll);
         }
-        if ui.menu_item("Expand All") {
+        if ui.menu_row("Expand All") {
             self.expansion = Some(true);
         }
-        if ui.menu_item("Collapse All") {
+        if ui.menu_row("Collapse All") {
             self.expansion = Some(false);
         }
         if !drawing {
-            if ui.menu_item("Find") {
+            if ui.menu_row("Find") {
                 self.find.request();
             }
             self.display_preferences(ui);
@@ -232,7 +211,7 @@ impl BrowserView {
             muted_menu_item(ui, "Hide UCS");
             let hidden = self.hide_work_features;
             if ui
-                .menu_item_config("Hide Work Features")
+                .menu_row_config("Hide Work Features")
                 .selected(hidden)
                 .build()
             {
@@ -243,22 +222,22 @@ impl BrowserView {
             for row in [notes, documents, warnings] {
                 muted_menu_item(ui, row);
             }
-            ui.menu_item_config("Show Extended Names")
+            ui.menu_row_config("Show Extended Names")
                 .build_with_ref(&mut self.show_extended_names);
             for row in rest {
                 muted_menu_item(ui, row);
             }
-            ui.menu_item_config("Auto expand Representations Folder on Open")
+            ui.menu_row_config("Auto expand Representations Folder on Open")
                 .build_with_ref(&mut self.auto_expand_representations.0);
-            ui.menu_item_config("Design View Expansion")
+            ui.menu_row_config("Design View Expansion")
                 .build_with_ref(&mut self.design_view_expansion);
         });
     }
-    /// Read the initial representation-tree preference; example: `view.auto_expand_representations()`.
-    pub(crate) fn select_drawing_view(&mut self, view: String) {
-        self.selected_row = None;
-        self.selected_drawing_view = Some(view);
+    /// The View branch of a part opens with the document.
+    pub(crate) fn design_view_expansion(&self) -> bool {
+        self.design_view_expansion
     }
+    /// Read the initial representation-tree preference; example: `view.auto_expand_representations()`.
     pub(crate) fn auto_expand_representations(&self) -> bool {
         self.auto_expand_representations.0
     }
@@ -304,8 +283,6 @@ impl BrowserView {
             || self.find.needs_frame()
             || self.geometry.needs_frame()
             || self.feature_properties.needs_frame()
-            || self.part_view_scale.needs_frame()
-            || self.occurrence_suppression.needs_frame()
             || self.sketch_delete.needs_frame()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -316,8 +293,6 @@ impl BrowserView {
             .sync_before_docking(state, suspended);
         self.find.set_suspended(suspended);
         self.relationships.sync_before_docking(state, suspended);
-        self.part_view_scale.sync_before_docking(state, suspended);
-        self.occurrence_suppression.sync_before_docking(state);
         self.sketch_delete.sync_before_docking(state);
     }
     /// Draw browser-owned windows independently of the current tree filter.
@@ -332,9 +307,6 @@ impl BrowserView {
         self.relationships.panel(ui, state, browser, actions);
         self.geometry.panel(ui, state, actions);
         self.feature_properties.panel(ui, state, browser, actions);
-        self.part_view_scale.panel(ui, state.document, actions);
-        self.occurrence_suppression
-            .panel(ui, state.document, actions);
         self.sketch_delete.panel(ui, state.document, actions);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
@@ -349,6 +321,10 @@ impl BrowserView {
             self.origin_open_request = open;
         }
     }
+    #[cfg(test)]
+    pub(crate) fn set_search_for_test(&mut self, query: &str) {
+        self.query = Some(query.into());
+    }
     pub(crate) fn take_origin_open(&mut self) -> Option<bool> {
         self.origin_open_request.take()
     }
@@ -361,7 +337,7 @@ impl BrowserView {
     }
     pub(crate) fn take_feature_expansion(
         &mut self,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     ) -> Option<bool> {
         if self.feature_expansion.is_some_and(|(id, _)| id == feature) {
             return self.feature_expansion.take().map(|(_, open)| open);
@@ -452,7 +428,7 @@ impl BrowserView {
     }
 }
 pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
-    ui.menu_item_config(label).enabled(false).build();
+    ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text("This command is not available in this build.");
     }

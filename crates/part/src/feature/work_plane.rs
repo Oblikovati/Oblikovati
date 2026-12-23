@@ -6,10 +6,11 @@ mod construction;
 mod extended;
 mod face_reference;
 mod go_prism_frame;
+#[cfg(test)]
+pub use extended::{WorkPlaneEdgeReference, WorkPlaneVertexReference};
 pub use extended::{
-    WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneExtendedRecipe,
-    WorkPlaneExtendedResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
-    WorkPlaneVertexReference,
+    WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneSurfaceReference,
+    WorkPlaneTopologyRef,
 };
 pub use face_reference::WorkPlaneFaceReference;
 mod recipe;
@@ -20,21 +21,16 @@ use super::{
     work_geometry::WorkPointReferenceExt,
 };
 use crate::{parameter::ParameterCollection, sketch::SketchPlane};
-pub use collection::{WorkPlaneFeatureRecipe, WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
-pub use recipe::{WorkPlaneDefinitionRecipe, WorkPlaneRecipe};
+pub use collection::{WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
+#[cfg(test)]
+pub use recipe::WorkPlaneDefinitionRecipe;
+pub use recipe::WorkPlaneRecipe;
 
 /// Origin construction frames, independent of collection positions or wire strings.
 pub use oblikovati_sketch::WorkPlaneOrigin;
 
 /// References resolve by stable feature identity, never by nearest geometry.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum WorkPlaneReference {
-    Origin(WorkPlaneOrigin),
-    Feature(FeatureId),
-    Face(WorkPlaneFaceReference),
-    /// A migrated Go prism face using the Go surface frame convention (#3882).
-    GoPrismFace(WorkPlaneFaceReference),
-}
+pub use oblikovati_foundation::WorkPlaneReference;
 
 /// Source-compatible length used by plane offsets and datum point coordinates.
 pub use super::work_geometry::DatumLength as WorkPlaneDistance;
@@ -174,11 +170,15 @@ fn plane_length_error(error: super::work_geometry::DatumLengthError) -> WorkPlan
     }
 }
 
-impl WorkPlaneReference {
-    /// Resolve the current base frame; example: `reference.frame(&evaluation)?`.
-    pub fn frame(self, resolver: &impl WorkPlaneResolver) -> Result<SketchPlane, WorkPlaneError> {
+/// Extension resolving `WorkPlaneReference` to a `SketchPlane` via a `WorkPlaneResolver`.
+pub(crate) trait WorkPlaneReferenceExt {
+    fn frame(self, resolver: &impl WorkPlaneResolver) -> Result<SketchPlane, WorkPlaneError>;
+}
+
+impl WorkPlaneReferenceExt for WorkPlaneReference {
+    fn frame(self, resolver: &impl WorkPlaneResolver) -> Result<SketchPlane, WorkPlaneError> {
         match self {
-            Self::Origin(origin) => Ok(origin.plane()),
+            Self::Origin(origin) => Ok(crate::sketch::SketchPlane::from_origin(origin)),
             Self::Feature(id) => resolver.plane(id),
             Self::Face(reference) => resolver.face(&reference),
             Self::GoPrismFace(reference) => {

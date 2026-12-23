@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, GuiSketchTool, ribbon_split};
 use imgui::Ui;
 
@@ -26,15 +27,10 @@ pub(crate) fn sketch_tool_flyout_button(
         crate::ribbon_command_layout::RibbonAppearance::Normal => [108., 20.],
         _ => icons.appearance.cell(0).1,
     };
-    let active_primary = if primary == GuiSketchTool::Circle {
-        state.sketch_block.last_circle_tool.unwrap_or(primary)
-    } else {
-        primary
-    };
     icons.command_button(
         ui,
         primary.label(),
-        GuiShellAction::PlaceSketchTool(active_primary),
+        GuiShellAction::PlaceSketchTool(primary),
         state,
         size,
         actions,
@@ -102,7 +98,7 @@ fn circular_tool_choices(
             ui.close_current_popup();
             return;
         }
-        if ui.menu_item(choice.menu_label()) {
+        if ui.menu_row(choice.menu_label()) {
             actions.push(action);
         }
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document metadata, edited through the document owner's typed property API.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, dockable_window::DockableWindow};
 use imgui::Ui;
 #[path = "metadata_value.rs"]
@@ -72,9 +73,9 @@ impl MetadataEditor {
         document: u64,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        ui.text("Document properties");
+        ui.plain_text("Document properties");
         for property in &state.document_properties {
-            ui.text(format!(
+            ui.plain_text(format!(
                 "{} / {}: {}",
                 property.set,
                 property.name,
@@ -91,7 +92,7 @@ impl MetadataEditor {
         document: u64,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        ui.text("Add or update a property");
+        ui.plain_text("Add or update a property");
         ui.input_text("Property set", &mut self.set).build();
         ui.input_text("Name", &mut self.name).build();
         ui.combo_simple_string("Type", &mut self.kind, &metadata_value::TYPES);
@@ -104,7 +105,7 @@ impl MetadataEditor {
         }
         drop(disabled);
         if let Some(reason) = self.block_reason(state) {
-            ui.text_wrapped(reason);
+            ui.plain_text_wrapped(reason);
         }
     }
     fn can_set(&self, state: &GuiCommandState) -> bool {

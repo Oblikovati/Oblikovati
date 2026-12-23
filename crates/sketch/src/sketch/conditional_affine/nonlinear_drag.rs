@@ -210,29 +210,6 @@ pub enum ConstrainedDragOutcome {
 }
 
 impl Sketch2D {
-    /// Certify a constraint-preserving 2D sketch drag, returning `Ok(candidate)` or `Err(decline_reason)` without mutating `self`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_foundation::UnitsOfMeasure;
-    /// # use oblikovati_parameters::ParameterCollection;
-    /// # use oblikovati_sketch::Sketch2D;
-    /// let sketch = Sketch2D::default();
-    /// let params = ParameterCollection::new(UnitsOfMeasure::default());
-    /// let _res = sketch.certify_constrained_drag_candidate(&params, &[], &[]);
-    /// ```
-    pub fn certify_constrained_drag_candidate(
-        &self,
-        parameters: &ParameterCollection<u64>,
-        anchors: &[SketchPoint2D],
-        targets: &[SketchPoint2D],
-    ) -> Result<Result<Sketch2D, String>, SketchError> {
-        match self.certify_constrained_point_drag_default(parameters, anchors, targets)? {
-            ConstrainedDragOutcome::Certified(cert) => Ok(Ok(cert.into_candidate())),
-            ConstrainedDragOutcome::Declined(decline) => Ok(Err(format!("{decline:?}"))),
-        }
-    }
-
     /// Certify a constraint-preserving 2D sketch drag and return full certificate metadata or a typed named decline without mutating `self`.
     ///
     /// # Example

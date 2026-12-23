@@ -2,8 +2,9 @@
 //! Interactive `Sketch.Move` state machine: hit-testing, `Base` stage, per-entity constraint
 //! checks, and `sketch.planMove`/`sketch.commitMove` execution on [`DesktopRuntime`] (#4307).
 
-use super::{DesktopRuntime, sketch_panel_commit::call_host_raw};
+use super::DesktopRuntime;
 use oblikovati_api::{
+    client::Caller,
     types::{
         SKETCH_MOVE_DIMENSION_ALWAYS, SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
         SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_ALWAYS,
@@ -15,15 +16,12 @@ use oblikovati_api::{
         PlanSketchMoveArgs, PlanSketchMoveResult,
     },
 };
-use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{ApplicationPrompt, Dimension, Quantity, UnitsOfMeasure};
 use oblikovati_gui::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
-    GuiSketchMoveStatus, SketchPanelKind,
+    GuiSketchMoveStatus,
 };
-use oblikovati_workspace::DocumentFiles;
-
-const MOVE_PICK_RADIUS_CM: f64 = 0.5;
+use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Request the sketch Move constraint-removal confirmation modal unless suppressed.
@@ -53,7 +51,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_move = Some(status);
     }
 
-    pub(super) fn begin_sketch_move_geometry_selection(&mut self) {
+    /// Start the Move session in the open sketch; it takes the next clicks.
+    pub(super) fn begin_sketch_move(&mut self) {
+        if self.frame.edited_sketch.is_none() {
+            self.status_message =
+                "Sketch.Move: expected an open sketch; edit a sketch first".into();
+            return;
+        }
+        self.dismiss_all_domain_panels(true);
+        self.shell.close_property_panel();
+        self.begin_sketch_move_geometry_selection();
+    }
+
+    fn call_move_method<T: serde::Serialize>(
+        &mut self,
+        method: &str,
+        request: &T,
+    ) -> Result<Vec<u8>, String> {
+        let body = serde_json::to_vec(request).map_err(|cause| cause.to_string())?;
+        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
+        host.call(method, &body).map_err(|cause| cause.0)
+    }
+
+    fn begin_sketch_move_geometry_selection(&mut self) {
         self.frame.sketch_move = Some(initial_sketch_move_status());
         self.frame.sketch_move_picked.clear();
         self.frame.sketch_move_base = None;
@@ -62,26 +82,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = "Select sketch geometry to move".into();
     }
 
-    pub(super) fn note_sketch_move_pick(&mut self, point_cm: [f64; 2]) {
+    pub(super) fn note_sketch_move_pick(&mut self, point_cm: [f64; 2], radius_cm: f64) {
         let Some(stage) = self.frame.sketch_move.map(|s| s.stage) else {
             return;
         };
         match stage {
-            GuiSketchMoveStage::Geometry => self.pick_sketch_move_entity(point_cm),
+            GuiSketchMoveStage::Geometry => self.pick_sketch_move_entity(point_cm, radius_cm),
             GuiSketchMoveStage::Base => self.pick_sketch_move_base(point_cm),
             GuiSketchMoveStage::Target => self.pick_sketch_move_target(point_cm),
             _ => {}
         }
     }
 
-    fn pick_sketch_move_entity(&mut self, point_cm: [f64; 2]) {
-        let Some(sk) = self.active_sketch_index() else {
-            return;
-        };
-        let Some(hit_id) = self
-            .workspace
-            .hit_test_sketch_entity(sk, point_cm, MOVE_PICK_RADIUS_CM)
-        else {
+    fn pick_sketch_move_entity(&mut self, point_cm: [f64; 2], radius_cm: f64) {
+        let Some((hit_id, _)) = self.workspace.sketch_entity_near(point_cm, radius_cm) else {
+            self.status_message = "No sketch geometry at this point".into();
             return;
         };
         if !self.frame.sketch_move_picked.contains(&hit_id) {
@@ -133,7 +148,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn apply_sketch_move_shell_action(&mut self, action: GuiSketchMoveAction) {
         match action {
             GuiSketchMoveAction::Start => {
-                self.open_sketch_panel(SketchPanelKind::Move, ToolLaunchMode::Create);
+                self.begin_sketch_move();
             }
             GuiSketchMoveAction::ChooseBase => self.advance_sketch_move_to_base(),
             GuiSketchMoveAction::Done | GuiSketchMoveAction::CancelRejection => {
@@ -159,7 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn finish_sketch_move_session(&mut self) {
+    pub(super) fn finish_sketch_move_session(&mut self) {
         self.frame.sketch_move = None;
         self.frame.sketch_move_picked.clear();
         self.frame.sketch_move_base = None;
@@ -167,9 +182,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .shown_once_prompts
             .remove(&ApplicationPrompt::RemoveSketchConstraintsOnMove);
-        if self.sketch_panels.active_panel() == Some(SketchPanelKind::Move) {
-            let _ = self.cancel_sketch_panel();
-        }
     }
 
     fn apply_sketch_move_option(&mut self, action: GuiSketchMoveAction) {
@@ -204,7 +216,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         delta_pref: [f64; 2],
         approve_geom: bool,
     ) -> Result<(), String> {
-        let entities = self.resolve_move_entities(sk)?;
+        let entities = self.resolve_move_entities()?;
         let (dim_policy, geom_policy) = self.move_wire_policies();
         let plan_args = PlanSketchMoveArgs {
             sketch_index: sk,
@@ -213,23 +225,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             dimension_policy: dim_policy,
             geometric_policy: geom_policy,
         };
-        let raw = call_host_raw(self, METHOD_SKETCH_PLAN_MOVE, &plan_args)?;
+        let raw = self.call_move_method(METHOD_SKETCH_PLAN_MOVE, &plan_args)?;
         let plan: PlanSketchMoveResult = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
         let commit_args = CommitSketchMoveArgs {
             token: plan.token,
             approve_dimensions: true,
             approve_geometric: approve_geom,
         };
-        let _ = call_host_raw(self, METHOD_SKETCH_COMMIT_MOVE, &commit_args)?;
+        let _ = self.call_move_method(METHOD_SKETCH_COMMIT_MOVE, &commit_args)?;
         self.frame.scene_dirty = true;
         Ok(())
     }
 
-    fn resolve_move_entities(&mut self, sk: i64) -> Result<Vec<u64>, String> {
+    fn resolve_move_entities(&self) -> Result<Vec<u64>, String> {
         if !self.frame.sketch_move_picked.is_empty() {
             return Ok(self.frame.sketch_move_picked.clone());
         }
-        super::sketch_panel_commit_ops::ensure_curve_ids(self, sk)
+        Err("sketch move: expected selected sketch geometry, got none".into())
     }
 
     fn move_wire_policies(&self) -> (SketchMoveDimensionPolicy, SketchMoveGeometricPolicy) {

@@ -2,13 +2,16 @@
 //! Advanced 2D sketch shape wire adapters (`polygon`, `slot`, `equationCurve`, `bridgeCurve`,
 //! `rectangle`, `polyline`) backed directly by `oblikovati_sketch::Sketch2D` (#3908).
 
-use super::sketch::{extract_points, sketch_err};
+use super::{
+    sketch::sketch_err,
+    sketch_entity_input::{extract_points, size_cm},
+};
 use oblikovati_api::wire::{AddSketchEntityArgs, AddSketchEntityResult};
 use oblikovati_foundation::{Dimension, Document, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchError};
 
-/// Dispatch advanced composite/curve sketch entity kinds on `METHOD_SKETCH_ADD_ENTITY`.
+/// Dispatch advanced composite/curve sketch entity kinds for the two add-entity methods.
 pub(super) fn try_add_advanced_shape(
     doc: &mut PartDocument,
     geom: &mut Sketch2D,
@@ -60,7 +63,7 @@ fn resolve_polygon_points(
     let Some(&center) = pts.first() else {
         return Err(sketch_err("polygon requires center and through/radius"));
     };
-    let radius = eval_length_cm(doc, &args.radius, 1.0)?;
+    let radius = size_cm(doc, "radius", &args.radius)?;
     Ok((center, [center[0] + radius, center[1]]))
 }
 
@@ -70,7 +73,7 @@ fn add_slot(
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
     let pts = extract_points(doc, args)?;
-    let width_cm = eval_length_cm(doc, &args.width, 1.0)?;
+    let width_cm = size_cm(doc, "width", &args.width)?;
     let arc_opts = slot_arc_options(doc, args)?;
     let (pt_ids, entity_ids) = geom
         .insert_slot(
@@ -192,7 +195,7 @@ fn allocate_point_list(
     let mut ids = Vec::with_capacity(pts.len());
     for &pos in pts {
         let pid = alloc_sketch_id(doc).map_err(sketch_err)?;
-        geom.add_point(pid, pos).map_err(sketch_err)?;
+        geom.add_defining_point(pid, pos).map_err(sketch_err)?;
         ids.push(pid);
     }
     Ok(ids)
@@ -207,12 +210,12 @@ fn add_ellipse(
         .first()
         .ok_or_else(|| sketch_err("ellipse requires center point"))?;
     let radii = [
-        eval_length_cm(doc, &args.major_radius, 2.0)?,
-        eval_length_cm(doc, &args.minor_radius, 1.0)?,
+        size_cm(doc, "majorRadius", &args.major_radius)?,
+        size_cm(doc, "minorRadius", &args.minor_radius)?,
     ];
     let cid = alloc_sketch_id(doc).map_err(sketch_err)?;
     let eid = alloc_sketch_id(doc).map_err(sketch_err)?;
-    geom.add_point(cid, center).map_err(sketch_err)?;
+    geom.add_defining_point(cid, center).map_err(sketch_err)?;
     geom.add_ellipse_raw(eid.0, cid, ellipse_axis(args.axis.as_deref()), radii)
         .map_err(sketch_err)?;
     Ok(single_curve_reply("ellipse", eid, vec![cid]))
@@ -251,36 +254,6 @@ fn composite_reply(
         point_i_ds: Some(pt_ids.into_iter().map(|p| p.0).collect()),
         entity_i_ds: Some(entity_ids.into_iter().map(|e| e.0).collect()),
         ..AddSketchEntityResult::default()
-    }
-}
-
-fn eval_length_cm(doc: &PartDocument, raw: &str, fallback_cm: f64) -> Result<f64, DomainError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok(fallback_cm);
-    }
-    let qty = doc
-        .parameters()
-        .evaluate_expression(trimmed)
-        .map_err(|e| sketch_err(format!("length expression {trimmed:?}: {e}")))?;
-    length_quantity_cm(doc, trimmed, qty)
-}
-
-fn length_quantity_cm(
-    doc: &PartDocument,
-    trimmed: &str,
-    qty: oblikovati_foundation::Quantity,
-) -> Result<f64, DomainError> {
-    match qty.dimension {
-        Dimension::Length => Ok(qty.value),
-        Dimension::Unitless => Ok(doc
-            .parameters()
-            .units()
-            .from_preferred(qty.value, Dimension::Length)
-            .value),
-        _ => Err(sketch_err(format!(
-            "length expression {trimmed:?}: expected Length dimension"
-        ))),
     }
 }
 

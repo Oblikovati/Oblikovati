@@ -1,42 +1,63 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive vertical `FeatureSlice` registry for every Part feature and Datum constructor.
 
+mod add_registry;
+mod arg_edit;
+mod arg_schema;
 mod chamfer;
 mod circular_pattern;
+mod coil;
 mod combine;
 mod delete_body;
 mod delete_face;
 mod direct_edit;
 mod draft;
+mod emboss;
 mod extrude;
+mod feature_args;
+mod field;
 mod fillet;
 mod hole;
+mod kind;
 mod loft;
 mod mirror;
 mod move_body;
+mod panel_edit;
+pub(crate) mod panel_input;
+mod panel_requests;
+mod panel_values;
+mod pattern_args;
 mod rectangular_pattern;
 mod registry;
 mod replace_face;
 mod revolve;
+mod rib;
 mod sculpt;
+mod selection;
 mod shell;
+mod source_files;
+#[cfg(test)]
+mod source_files_tests;
 mod spec;
 mod split;
 mod surfacing_slices;
 mod sweep;
 mod thicken_offset;
 mod tool;
+mod unwrap;
 mod wire;
 mod wire_body_analysis;
 mod wire_body_queries;
 mod wire_continuity;
 mod wire_continuity_curve;
 mod wire_cut_edges;
+mod wire_documents;
 mod wire_ext;
-mod wire_freeform;
+pub(crate) mod wire_freeform;
 mod wire_helpers;
 mod wire_lifecycle;
 mod wire_measure;
+mod wire_perf;
 mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;
@@ -50,8 +71,13 @@ mod wire_surfacing_fillets;
 mod wire_surfacing_inspect;
 mod wire_surfacing_locators;
 mod wire_surfacing_mesh;
+mod wire_surfacing_network;
 mod wire_surfacing_primary;
 mod wire_surfacing_refs;
+mod wire_surfacing_ruled;
+mod wire_surfacing_ruled_sketch;
+mod wire_surfacing_selected;
+mod wire_surfacing_side;
 mod wire_surfacing_studio;
 mod wire_surfacing_subd;
 mod wire_surfacing_trim;
@@ -61,7 +87,45 @@ mod work_plane;
 mod work_point;
 
 #[cfg(test)]
+mod add_registry_tests;
+#[cfg(test)]
+mod arg_schema_tests;
+#[cfg(test)]
+mod args_fixture;
+#[cfg(test)]
+mod dressup_args_tests;
+#[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod item_outline_tests;
+#[cfg(test)]
+mod item_pick_tests;
+#[cfg(test)]
+mod panel_body_tools_tests;
+#[cfg(test)]
+mod panel_datum_tests;
+#[cfg(test)]
+mod panel_dressup_tests;
+#[cfg(test)]
+mod panel_edit_tests;
+#[cfg(test)]
+mod panel_freeform_tests;
+#[cfg(test)]
+mod panel_requests_tests;
+#[cfg(test)]
+mod panel_surface_between_tests;
+#[cfg(test)]
+mod panel_surface_curve_tests;
+#[cfg(test)]
+mod panel_surface_cut_tests;
+#[cfg(test)]
+mod panel_surface_primary_tests;
+#[cfg(test)]
+mod panel_surface_refine_tests;
+#[cfg(test)]
+mod part_kinds_tests;
+#[cfg(test)]
+mod spatial_item_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -82,14 +146,13 @@ mod wire_surfacing_rim_r11_tests;
 mod wire_wave4_r17_tests;
 #[cfg(test)]
 mod wire_wave4_tests;
-#[cfg(test)]
-mod wire_wave4_tests_ext;
 
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId as PartFeatureId, part::PartFeatureDefinition},
 };
+pub use kind::PartFeatureKind;
 use oblikovati_command_core::{
     BindableOperation, BindingError, CommandBarGrammar, CommandCatalog, CommandDescriptor,
     CommandError, CommandRepl, CommandSlice, FeatureSlice, InteractiveTool, KeyboardRouter,
@@ -97,204 +160,14 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
+use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
-use registry::{datum_kind_from_def, evaluate_part_slice, solid_kind_from_def};
-use serde::{Deserialize, Serialize};
+
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
     part_recipe_codec,
 };
 use tool::PartInteractiveTool;
-
-/// Exhaustive catalog of every user-facing Part feature and Datum constructor vertical slice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum PartFeatureKind {
-    Extrude,
-    Revolve,
-    Sweep,
-    Loft,
-    Fillet,
-    Chamfer,
-    Draft,
-    Hole,
-    Shell,
-    ThickenOffset,
-    Combine,
-    Split,
-    DirectEdit,
-    DeleteFace,
-    ReplaceFace,
-    Sculpt,
-    MoveBody,
-    DeleteBody,
-    RectangularPattern,
-    CircularPattern,
-    Mirror,
-    WorkPlaneOffset,
-    WorkPlaneParallelThroughPoint,
-    WorkPlaneThroughThreePoints,
-    WorkPlaneLineThroughPoint,
-    WorkPlaneNormalToAxis,
-    WorkPlaneAtAngleAboutAxis,
-    WorkPlaneThroughTwoAxes,
-    WorkAxisLine,
-    WorkAxisThroughPoints,
-    WorkPointCoordinates,
-    WorkPointAtReference,
-    BoundaryPatch,
-    RuledSurface,
-    NetworkSurface,
-    FillSurface,
-    FitSurface,
-    BridgeSurface,
-    SurfaceOffset,
-    SurfaceFillet,
-    Trim,
-    Extend,
-    AlignSurface,
-    RebuildSurface,
-    FairSurface,
-    CvCurve,
-    EditPointCurve,
-    BlendCurve,
-    CvSculpt,
-    Deform,
-    FreeformBox,
-    FreeformPlane,
-    FreeformQuadBall,
-    ConvertToBaseFeature,
-    Mesh,
-    Stitch,
-}
-
-impl PartFeatureKind {
-    /// Complete ordered catalog of all 56 Part feature, Datum, and Surfacing constructor variants.
-    pub const ALL: &'static [Self] = &[
-        Self::Extrude,
-        Self::Revolve,
-        Self::Sweep,
-        Self::Loft,
-        Self::Fillet,
-        Self::Chamfer,
-        Self::Draft,
-        Self::Hole,
-        Self::Shell,
-        Self::ThickenOffset,
-        Self::Combine,
-        Self::Split,
-        Self::DirectEdit,
-        Self::DeleteFace,
-        Self::ReplaceFace,
-        Self::Sculpt,
-        Self::MoveBody,
-        Self::DeleteBody,
-        Self::RectangularPattern,
-        Self::CircularPattern,
-        Self::Mirror,
-        Self::WorkPlaneOffset,
-        Self::WorkPlaneParallelThroughPoint,
-        Self::WorkPlaneThroughThreePoints,
-        Self::WorkPlaneLineThroughPoint,
-        Self::WorkPlaneNormalToAxis,
-        Self::WorkPlaneAtAngleAboutAxis,
-        Self::WorkPlaneThroughTwoAxes,
-        Self::WorkAxisLine,
-        Self::WorkAxisThroughPoints,
-        Self::WorkPointCoordinates,
-        Self::WorkPointAtReference,
-        Self::BoundaryPatch,
-        Self::RuledSurface,
-        Self::NetworkSurface,
-        Self::FillSurface,
-        Self::FitSurface,
-        Self::BridgeSurface,
-        Self::SurfaceOffset,
-        Self::SurfaceFillet,
-        Self::Trim,
-        Self::Extend,
-        Self::AlignSurface,
-        Self::RebuildSurface,
-        Self::FairSurface,
-        Self::CvCurve,
-        Self::EditPointCurve,
-        Self::BlendCurve,
-        Self::CvSculpt,
-        Self::Deform,
-        Self::FreeformBox,
-        Self::FreeformPlane,
-        Self::FreeformQuadBall,
-        Self::ConvertToBaseFeature,
-        Self::Mesh,
-        Self::Stitch,
-    ];
-
-    /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
-    pub const fn command_id(self) -> &'static str {
-        spec_for(self).meta.command_id
-    }
-
-    /// Resolve the canonical display label (e.g. `"Extrude"`, `"Loft"`).
-    pub const fn label(self) -> &'static str {
-        spec_for(self).meta.label
-    }
-
-    /// Resolve the primary Command Bar alias (e.g. `"E"`, `"R"`, `"SW"`, `"LOFT"`).
-    pub const fn alias(self) -> &'static str {
-        spec_for(self).meta.alias
-    }
-
-    /// Resolve the canonical `features.add` / `features.list` wire kind string.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_part::PartFeatureKind;
-    /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
-    /// ```
-    pub const fn wire_kind(self) -> &'static str {
-        registry::wire_kind_for(self)
-    }
-
-    /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_part::PartFeatureKind;
-    /// assert!(PartFeatureKind::WorkPlaneOffset.is_datum());
-    /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
-    /// ```
-    pub const fn is_datum(self) -> bool {
-        matches!(
-            self,
-            Self::DeleteBody
-                | Self::WorkPlaneOffset
-                | Self::WorkPlaneParallelThroughPoint
-                | Self::WorkPlaneThroughThreePoints
-                | Self::WorkPlaneLineThroughPoint
-                | Self::WorkPlaneNormalToAxis
-                | Self::WorkPlaneAtAngleAboutAxis
-                | Self::WorkPlaneThroughTwoAxes
-                | Self::WorkAxisLine
-                | Self::WorkAxisThroughPoints
-                | Self::WorkPointCoordinates
-                | Self::WorkPointAtReference
-        )
-    }
-
-    /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::{PartFeatureDefinition, PartFeatureKind};
-    /// fn classify(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
-    ///     PartFeatureKind::from_definition(def)
-    /// }
-    /// ```
-    pub fn from_definition(def: &PartFeatureDefinition) -> Option<Self> {
-        solid_kind_from_def(def)
-            .or_else(|| datum_kind_from_def(def))
-            .or_else(|| surfacing_slices::surfacing_kind_from_def(def))
-    }
-}
 
 /// Exhaustive compile-time vertical `FeatureSlice` for any [`PartFeatureKind`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -311,6 +184,17 @@ impl PartFeatureSlice {
     /// Return the underlying [`PartFeatureKind`].
     pub const fn kind(&self) -> PartFeatureKind {
         self.kind
+    }
+
+    /// Describe each kind that `features.add` can make.
+    ///
+    /// # Example
+    /// ```
+    /// let kinds = oblikovati_part::PartFeatureSlice::addable_kinds();
+    /// assert!(kinds.iter().any(|info| info.kind == "combine"));
+    /// ```
+    pub fn addable_kinds() -> Vec<oblikovati_api::wire::FeatureKindInfo> {
+        add_registry::feature_kinds()
     }
 
     /// Register all 24 Part feature and Datum slices into one [`CommandCatalog`].
@@ -381,15 +265,8 @@ impl PartFeatureSlice {
         doc: &PartDocument,
         feature_id: FeatureId,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        let authored = doc
-            .features()
-            .get(PartFeatureId(feature_id.raw()))
-            .map_err(|e| wire_helpers::wire_err("edit_tool", e))?;
-        let def = authored.definition();
-        let kind = PartFeatureKind::from_definition(def)
-            .ok_or_else(|| wire_helpers::wire_err("edit_tool", "supported PartFeatureKind"))?;
-        let spec = spec_for(kind);
-        let initial = (spec.hydrate_edit)(def, doc.parameters());
+        let (slice, initial) = panel_edit::shown_values(doc, PartFeatureId(feature_id.raw()))?;
+        let spec = spec_for(slice.kind());
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,
         };

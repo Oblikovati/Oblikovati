@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Row controls and validation helpers for the Geometry Properties dialog.
 use super::{Editing, PropertiesTarget};
-use crate::{GuiCommandState, GuiShellAction, GuiSketchGeometryFormatAction, GuiSketchLineStyle};
+use crate::accessible_controls::AccessibleControls;
+use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
 use imgui::{ComboBoxFlags, ImColor32, StyleColor, Ui};
 
 pub(super) const CONTROL_WIDTH: f32 = 200.;
@@ -77,7 +78,7 @@ fn tall_list<'ui>(ui: &'ui Ui, label: &str, shown: &str) -> Option<imgui::ComboB
 }
 
 fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
-    ui.selectable_config(label).selected(selected).build()
+    ui.choice_row_config(label).selected(selected).build()
 }
 
 /// True when Select asks for the color dialog.
@@ -200,7 +201,7 @@ fn weight_list_items(ui: &Ui, editing: &mut Editing) -> bool {
 
 fn weight_sample_row(ui: &Ui, weight: f32, selected: bool) -> bool {
     let chosen = ui
-        .selectable_config(weight_label(Some(weight)))
+        .choice_row_config(weight_label(Some(weight)))
         .selected(selected)
         .size(SAMPLE_ROW)
         .build();
@@ -287,16 +288,6 @@ pub(super) fn answer_row(
             return AnswerOutcome::InvalidScale;
         }
         emit_apply(state, editing, actions);
-        if matches!(editing.target, PropertiesTarget::BlockDefinition(_))
-            && editing.applied_mixed_color
-            && editing.style.color.is_some()
-        {
-            editing.mixed_scale = false;
-            editing.scale_checked = true;
-            editing.style.scale = Some(1.0);
-            editing.scale_shown = 1.0;
-            editing.scale_text = "1.00".to_owned();
-        }
         editing.applied = editing.style.clone();
         editing.applied_mixed_color = editing.mixed_color;
     }
@@ -310,29 +301,10 @@ pub(super) fn answer_row(
 fn emit_apply(state: &GuiCommandState, editing: &Editing, actions: &mut Vec<GuiShellAction>) {
     let document = state.document.unwrap_or(0);
     let style = editing.style.clone();
-    let action = match &editing.target {
-        PropertiesTarget::Sketch(sketch) => GuiShellAction::SetSketchLineStyle {
-            document,
-            sketch: *sketch,
-            style,
-        },
-        PropertiesTarget::BlockInstance { sketch, instance } => {
-            GuiShellAction::SketchGeometryFormat(
-                GuiSketchGeometryFormatAction::SetBlockInstanceStyle {
-                    document,
-                    sketch: *sketch,
-                    instance: *instance,
-                    style,
-                },
-            )
-        }
-        PropertiesTarget::BlockDefinition(name) => GuiShellAction::SketchGeometryFormat(
-            GuiSketchGeometryFormatAction::SetBlockDefinitionStyle {
-                document,
-                name: name.clone(),
-                style,
-            },
-        ),
-    };
-    actions.push(action);
+    let PropertiesTarget::Sketch(sketch) = &editing.target;
+    actions.push(GuiShellAction::SetSketchLineStyle {
+        document,
+        sketch: *sketch,
+        style,
+    });
 }

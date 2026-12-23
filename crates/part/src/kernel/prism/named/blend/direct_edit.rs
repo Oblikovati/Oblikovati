@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Detached Direct Edit B-rep transformations with exact topology history (#3918).
+use super::delete_face::{DeleteFaceRequest, build_delete_face_candidate};
 use super::*;
 use crate::feature::direct_edit::{
     DirectEditOperationKind, DirectEditScaleMode, ResolvedDirectEdit,
@@ -10,6 +11,8 @@ use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuild
 const SCALE_EPSILON: f64 = 1e-12;
 const LINEAR_EPSILON: f64 = 1e-12;
 const ANGLE_EPSILON: f64 = 1e-12;
+/// No kernel operation moves one face and extends its neighbours (#4308).
+const FACE_EDIT_EXPECTED: &str = "an edit of the whole body, or a delete of faces as the only step";
 
 impl NamedSolid {
     /// Apply ordered Direct Edit operations to a detached current solid (#3918).
@@ -44,10 +47,19 @@ pub(super) fn build_direct_edit(
     if resolved.operations.is_empty() {
         return Err("direct edit operations []: expected at least one sub-operation".into());
     }
+    if let [DirectEditOperationKind::Delete { faces }] = resolved.operations.as_slice() {
+        let request = DeleteFaceRequest {
+            faces,
+            heal_remaining_faces: true,
+            select_lump_or_void: false,
+        };
+        return build_delete_face_candidate(input, history, document, &request);
+    }
     let (mut shape, originals) = input.copy_body_and_sources("direct edit input")?;
     let mut tracked: Vec<Shape> = originals.iter().map(|(_, s)| s.clone()).collect();
 
     for op in &resolved.operations {
+        require_whole_body(op)?;
         (shape, tracked) = apply_operation(&shape, &tracked, op)?;
     }
     crate::kernel::checked_shape::require_geometry(&shape, "direct edit result")
@@ -71,6 +83,21 @@ pub(super) fn build_direct_edit(
     Ok(input.into_candidate(history, document, shape, records, achieved))
 }
 
+fn require_whole_body(op: &DirectEditOperationKind) -> Result<(), String> {
+    let faces = match op {
+        DirectEditOperationKind::Move { faces, .. }
+        | DirectEditOperationKind::Rotate { faces, .. } => faces.len(),
+        _ => 0,
+    };
+    if faces == 0 {
+        return Ok(());
+    }
+    let mode = op.mode().label();
+    Err(format!(
+        "direct edit {mode} of {faces} faces: expected {FACE_EDIT_EXPECTED}"
+    ))
+}
+
 fn apply_operation(
     shape: &Shape,
     tracked: &[Shape],
@@ -81,12 +108,17 @@ fn apply_operation(
             mode,
             uniform,
             factors,
+            base,
         } => {
             let [sx, sy, sz] = match mode {
                 DirectEditScaleMode::Uniform => [*uniform, *uniform, *uniform],
                 DirectEditScaleMode::NonUniform => *factors,
             };
-            apply_scale(shape, tracked, [sx, sy, sz])
+            let center = match base {
+                Some(base) => *base,
+                None => super::bounds::shape_bounds_center(shape)?,
+            };
+            apply_scale(shape, tracked, [sx, sy, sz], center)
         }
         DirectEditOperationKind::Move { translation, .. } => {
             if translation.iter().all(|c| c.abs() <= LINEAR_EPSILON) {
@@ -112,23 +144,10 @@ fn apply_operation(
             .map_err(|cause| cause.to_string())?;
             apply_rigid_transform(shape, tracked, trsf, false)
         }
-        DirectEditOperationKind::Size { offset, .. } => {
-            if offset.abs() <= LINEAR_EPSILON {
-                return Ok((shape.clone(), tracked.to_vec()));
-            }
-            let center = super::bounds::shape_bounds_center(shape)?;
-            let bounds = shape_extent(shape)?;
-            let max_dim = bounds
-                .into_iter()
-                .fold(0.0_f64, f64::max)
-                .max(crate::tolerances::GEOMETRIC_COINCIDENCE_TOL);
-            let factor = ((max_dim + 2.0 * offset) / max_dim).max(0.05);
-            let mut trsf = Transform3::default();
-            trsf.set_scale(Point3::new(center[0], center[1], center[2]), factor)
-                .map_err(|cause| cause.to_string())?;
-            apply_rigid_transform(shape, tracked, trsf, true)
+        DirectEditOperationKind::Size { .. } | DirectEditOperationKind::Delete { .. } => {
+            let mode = op.mode().label();
+            Err(format!("direct edit {mode}: expected {FACE_EDIT_EXPECTED}"))
         }
-        DirectEditOperationKind::Delete { .. } => Ok((shape.clone(), tracked.to_vec())),
     }
 }
 
@@ -136,6 +155,7 @@ fn apply_scale(
     shape: &Shape,
     tracked: &[Shape],
     [sx, sy, sz]: [f64; 3],
+    center: [f64; 3],
 ) -> Result<(Shape, Vec<Shape>), String> {
     for (axis, value) in [("X", sx), ("Y", sy), ("Z", sz)] {
         if !value.is_finite() || value <= 0.0 {
@@ -148,7 +168,6 @@ fn apply_scale(
     if uniform_like && (sx - 1.0).abs() <= SCALE_EPSILON {
         return Ok((shape.clone(), tracked.to_vec()));
     }
-    let center = super::bounds::shape_bounds_center(shape)?;
     if uniform_like {
         let mut trsf = Transform3::default();
         trsf.set_scale(Point3::new(center[0], center[1], center[2]), sx)
@@ -211,13 +230,4 @@ fn unit_direction(vector: [f64; 3]) -> Result<Direction3, String> {
     }
     let [x, y, z] = vector.map(|v| v / scale);
     Direction3::new(x, y, z).map_err(|cause| cause.to_string())
-}
-
-fn shape_extent(shape: &Shape) -> Result<[f64; 3], String> {
-    use martensite_tkmath::bnd::BoundingBox3;
-    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
-    let mut bbox = BoundingBox3::default();
-    BRepBndLib::add_optimal(shape, &mut bbox, false, false).map_err(|cause| cause.to_string())?;
-    let [xmin, ymin, zmin, xmax, ymax, zmax] = bbox.get().map_err(|cause| cause.to_string())?;
-    Ok([xmax - xmin, ymax - ymin, zmax - zmin])
 }

@@ -67,13 +67,7 @@ fn verify_document_properties(host: &dyn Caller, doc_id: u64) {
         METHOD_DOCUMENTS_LIST_PROPERTIES,
         json!({"document": doc_id}),
     );
-    assert!(!initial["properties"].as_array().unwrap().is_empty());
-    let title = call(
-        host,
-        METHOD_DOCUMENTS_GET_PROPERTY,
-        json!({"document": doc_id, "set": "Summary", "name": "Title"}),
-    );
-    assert_eq!(title["property"]["name"], "Title");
+    assert!(initial["properties"].is_null(), "{initial}");
     let updated = call(
         host,
         METHOD_DOCUMENTS_SET_PROPERTY,
@@ -165,10 +159,11 @@ fn verify_batch_save_and_copy(host: &dyn Caller, p1: u64, p2: u64) {
         host,
         METHOD_DOCUMENTS_BATCH_SAVE,
         json!({
+            "operation": "saveAs",
             "items": [
-                {"document": p1, "targetFileName": ""},
+                {"document": p1, "targetFileName": "/mem/one.opd"},
                 {"document": p2, "targetFileName": "/mem/two.opd"},
-                {"document": 0, "targetFileName": "/mem/invalid.opd"}
+                {"document": 999, "targetFileName": "/mem/invalid.opd"}
             ]
         }),
     );
@@ -287,7 +282,7 @@ fn verify_selection_and_studio(host: &dyn Caller) {
     let light = call(
         host,
         METHOD_LIGHTING_ADD_LIGHT,
-        json!({"definitionType": 1}),
+        json!({"definitionType": oblikovati_api::types::POINT_LIGHT}),
     );
     assert_eq!(light["on"], true);
     let env = call(
@@ -465,6 +460,6 @@ fn verify_ui_environments_and_menus(host: &dyn Caller) {
     call(
         host,
         METHOD_UI_SET_CONTEXT_MENU,
-        json!({"addIn": "test", "kind": "body", "items": []}),
+        json!({"addin": "test", "kind": "body", "items": []}),
     );
 }

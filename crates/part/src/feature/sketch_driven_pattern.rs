@@ -6,10 +6,7 @@ use super::{
     fillet::reference_identity,
     sketch_emboss::ResolvedSketchEmboss,
 };
-use crate::{
-    document_sketch::DocumentSketchId,
-    sketch::{SketchEntityId, SketchPlane},
-};
+use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 use std::collections::BTreeSet;
 
 fn is_default_orientation(orientation: &SketchDrivenPatternOrientation) -> bool {
@@ -120,7 +117,6 @@ pub struct ResolvedSketchDrivenPattern<'a> {
     pub points: Vec<[f64; 3]>,
     pub base_point: Option<[f64; 3]>,
     pub orientation: SketchDrivenPatternOrientation,
-    pub reference_face: Option<SketchPlane>,
     pub compute_method: SketchDrivenPatternComputeMethod,
     pub target: ResolvedSketchDrivenPatternKind<'a>,
 }

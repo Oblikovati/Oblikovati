@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve text and line hits against the same screen positions used for drawing.
 use super::GuiDimensionEdit;
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiDimensionLabel, dimension_labels::LabelPosition};
 use imgui::Ui;
 
@@ -138,7 +139,7 @@ impl DimensionChooser {
                 "{}: {}##dimension-{}-{}",
                 edit.name, edit.expression, edit.sketch, edit.constraint
             );
-            if ui.selectable_config(&label).build() {
+            if ui.choice_row_config(&label).build() {
                 ui.close_current_popup();
                 selected = Some((edit.clone(), self.position));
                 break;
@@ -252,7 +253,7 @@ mod tests {
         let labels = [label(1, None), label(2, None)];
         let mut state = GuiCommandState {
             document: Some(7),
-            active_sketch: Some(oblikovati_model::document_sketch::DocumentSketchId(1)),
+            active_sketch: Some(oblikovati_foundation::DocumentSketchId(1)),
             sketch_at_ready: true,
             dimension_labels: labels.to_vec(),
             ..Default::default()

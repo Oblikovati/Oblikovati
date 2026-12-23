@@ -3,9 +3,11 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{select_refs, work_surface_count},
+        patterns_work_group::ops::{
+            select_refs, thicken_face, top_planar_face, work_surface_count,
+        },
         shared::{
-            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
             right_click_part_widget, type_part_text,
         },
@@ -13,15 +15,11 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[given("the user creates a 1 mm offset surface from the top planar face")]
 fn user_creates_1mm_offset_surface(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "output": "surface" }),
-    );
+    let face = top_planar_face(world, 0);
+    thicken_face(world, &face.key, "1 mm", "surface");
 }
 
 #[given("Extend Surface is open and Edge Chain is cleared")]

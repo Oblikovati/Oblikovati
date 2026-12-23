@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Home's action rail and selection controls share the desktop chrome palette.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::GuiRibbonIcons;
 use imgui::StyleColor;
 
@@ -95,7 +96,7 @@ impl HomeWorkspace {
     pub(super) fn recent_toolbar(&mut self, ui: &Ui, icons: &GuiRibbonIcons) {
         {
             let _display = crate::ui_scale::display_font(ui);
-            ui.text("Recent");
+            ui.plain_text("Recent");
         }
         ui.dummy([0., 4.]);
         self.view_controls(ui);

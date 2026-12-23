@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Relationships dialog: what a browser row is built from, and what is built from it.
+use crate::accessible_controls::AccessibleControls;
 use crate::browser::ORIGIN_ROWS;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::{document_sketch::DocumentSketchId, feature::FeatureId};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
 
 const TITLE: &str = "Relationships";
 const SIZE: [f32; 2] = [420., 380.];
@@ -185,7 +186,7 @@ impl RelationshipsDialog {
             SIZE,
         );
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            ui.text(format!("Selected: {}", row_name(browser, shown)));
+            ui.plain_text(format!("Selected: {}", row_name(browser, shown)));
             let (parents, children) = relations_of(browser, shown);
             self.list(ui, browser, "Parents", &parents, &mut request);
             self.list(ui, browser, "Children", &children, &mut request);
@@ -207,7 +208,7 @@ impl RelationshipsDialog {
         rows: &[RelatedRow],
         request: &mut Option<RowRequest>,
     ) {
-        ui.text(heading);
+        ui.plain_text(heading);
         ui.child_window(format!("##relations-{heading}"))
             .size([0., LIST_HEIGHT])
             .border(true)
@@ -223,7 +224,7 @@ impl RelationshipsDialog {
                     ui.same_line();
                     let name = row_name(browser, *row);
                     if ui
-                        .selectable_config(&name)
+                        .choice_row_config(&name)
                         .selected(self.chosen == Some(*row))
                         .build()
                     {

@@ -5,7 +5,7 @@
 use crate::{
     ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, DomainEventBus, OpenDocument,
     PollingDispatchWakeup, PresentationDocument, SelectionEngine, SelectionItem, SelectionKind,
-    ThemeDefinition, ThemeLibrary, UiScale, Workspace, WorkspacePreferences, owner_dispatch,
+    Workspace, WorkspacePreferences, owner_dispatch,
 };
 use oblikovati_api::{Error, client::Caller};
 use oblikovati_command_core::SelectorKind;
@@ -64,26 +64,14 @@ fn design_project_resolves_relative_and_absolute_references_deterministically() 
 #[test]
 fn workspace_preferences_validate_themes_ui_scale_and_defaults() {
     let mut prefs = WorkspacePreferences::default();
-    assert_eq!(prefs.themes.active_id(), "dark");
-    assert!(prefs.themes.active().unwrap().dark);
-    assert_eq!(prefs.themes.list().len(), 2);
-    prefs.themes.register(ThemeDefinition {
-        id: "solar".into(),
-        label: "Solar".into(),
-        dark: false,
-    });
-    prefs.themes.set_active("solar").unwrap();
-    assert_eq!(prefs.themes.active_id(), "solar");
-    assert!(prefs.themes.set_active("missing").is_err());
+    assert_eq!(prefs.themes.active().name(), "Dark");
+    prefs.themes.duplicate("Light", "Solar").unwrap();
+    assert_eq!(prefs.themes.active().name(), "Solar");
+    assert!(!prefs.themes.set_active("missing"));
 
-    assert_eq!(UiScale::default().factor(), 1.0);
-    assert_eq!(UiScale::new(1.5).unwrap().factor(), 1.5);
-    assert!(UiScale::new(0.1).is_err());
-    assert!(UiScale::new(9.0).is_err());
-    assert!(UiScale::new(f64::NAN).is_err());
+    assert_eq!(prefs.ui_scale.font(), 1.0);
     assert_eq!(ApplicationOptions::default().undo_depth, 128);
     assert!(prefs.builtin_assets.materials().ordered().next().is_some());
-    let _ = ThemeLibrary::default();
 }
 
 #[test]
@@ -417,4 +405,29 @@ fn untouched_new_document_is_clean_until_edited() {
         .unwrap()
         .set_display_name("EditedPart".to_owned());
     assert!(ws.document(id).unwrap().is_dirty());
+}
+
+/// The part codec gave every opened part the identifier 1. A second part then answered with the
+/// identifier of another document, and its panels and its work features were refused.
+#[test]
+fn an_opened_document_has_the_identifier_of_its_workspace_entry() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let kinds = [
+        (DocumentKind::Part, "/first.opd"),
+        (DocumentKind::Part, "/second.opd"),
+        (DocumentKind::Assembly, "/third.oad"),
+        (DocumentKind::Drawing, "/fourth.odd"),
+        (DocumentKind::Presentation, "/fifth.ord"),
+    ];
+    for (kind, path) in kinds {
+        let id = ws.create_document(kind, "D", "1.0", &mut guids).unwrap();
+        ws.save_document_as(id, Path::new(path), "1.0", &mut guids)
+            .unwrap();
+        ws.close_document(id, true).unwrap();
+        let reopened = ws
+            .open_document(Path::new(path), "1.0", &mut guids)
+            .unwrap();
+        assert_eq!(ws.document(reopened).unwrap().id(), reopened, "{path}");
+    }
 }

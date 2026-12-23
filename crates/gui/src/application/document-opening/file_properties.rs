@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A closed file's properties: the Details pane, and the separate window its link opens.
 use super::file_choices::FileKind;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::folder_browser::FolderBrowser;
-use crate::application::document_saving::save_as::draw_preview_image;
 use crate::application::file_system::{FileFacts, GuiFolders, timestamp_text};
+use crate::declarative::preview_picture::draw_preview_image;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use std::{collections::BTreeMap, path::Path, rc::Rc};
+#[cfg(test)]
+#[path = "file_properties_tests.rs"]
+mod file_properties_tests;
 
 const TITLE: &str = "File Properties";
 const SIZE: [f32; 2] = [560., 420.];
@@ -91,16 +95,16 @@ impl FileProperties {
         let mut closed = false;
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
             if let Some(_pages) = ui.tab_bar("##file-property-pages") {
-                if let Some(_general) = ui.tab_item("General") {
+                if let Some(_general) = ui.page_tab("General") {
                     general_rows(ui, &path, &self.facts);
                 }
-                if let Some(_summary) = ui.tab_item("Summary") {
+                if let Some(_summary) = ui.page_tab("Summary") {
                     field_rows(ui, &SUMMARY_FIELDS, inspected);
                 }
-                if let Some(_project) = ui.tab_item("Project") {
+                if let Some(_project) = ui.page_tab("Project") {
                     field_rows(ui, &PROJECT_FIELDS, inspected);
                 }
-                if let Some(_thumbnail) = ui.tab_item("Thumbnail") {
+                if let Some(_thumbnail) = ui.page_tab("Thumbnail") {
                     match inspections.picture_of(&path) {
                         Some(image) => draw_preview_image(ui, image),
                         None => ui.text_disabled(NO_THUMBNAIL),
@@ -149,26 +153,26 @@ fn end_buttons(ui: &Ui) -> bool {
     closed || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
 }
 fn general_rows(ui: &Ui, path: &str, facts: &Result<FileFacts, String>) {
-    ui.text(format!("Type: {}", file_type(path)));
-    ui.text(format!("Location: {}", parent_of(path)));
+    ui.plain_text(format!("Type: {}", file_type(path)));
+    ui.plain_text(format!("Location: {}", parent_of(path)));
     let Ok(facts) = facts else {
         ui.text_disabled("Size: Not available");
         return;
     };
-    ui.text(format!("Size: {} B", facts.size));
+    ui.plain_text(format!("Size: {} B", facts.size));
     for (label, time) in [
         ("Created", facts.created),
         ("Modified", facts.modified),
         ("Accessed", facts.accessed),
     ] {
         let shown = time.map_or_else(String::new, timestamp_text);
-        ui.text(format!("{label}: {shown}"));
+        ui.plain_text(format!("{label}: {shown}"));
     }
 }
 fn field_rows(ui: &Ui, fields: &[&str], inspected: Option<&GuiInspectedFile>) {
     for field in fields {
         let value = inspected.map_or("", |file| file.field(field));
-        ui.text(format!("{field}: {value}"));
+        ui.plain_text(format!("{field}: {value}"));
     }
 }
 fn file_type(path: &str) -> &'static str {
@@ -233,15 +237,18 @@ pub(super) fn details_rows(
     path: &str,
     inspected: Option<&GuiInspectedFile>,
 ) {
-    ui.text(format!("Type: {}", file_type(path)));
+    ui.plain_text(format!("Type: {}", file_type(path)));
     if let Ok(facts) = &properties.facts {
         let modified = facts.modified.map_or_else(String::new, timestamp_text);
-        ui.text(format!("Modified: {modified}"));
-        ui.text(format!("Size: {} B", facts.size));
+        ui.plain_text(format!("Modified: {modified}"));
+        ui.plain_text(format!("Size: {} B", facts.size));
     }
-    let field = |name: &str| inspected.map_or("", |file| file.field(name)).to_owned();
-    ui.text(format!("Author: {}", field("Author")));
-    ui.text(format!("Part Number: {}", field("Part Number")));
+    let Some(file) = inspected.filter(|file| !file.properties.is_empty()) else {
+        ui.plain_text_wrapped("Open the file to see its author and its part number.");
+        return;
+    };
+    ui.plain_text(format!("Author: {}", file.field("Author")));
+    ui.plain_text(format!("Part Number: {}", file.field("Part Number")));
 }
 
 #[cfg(test)]

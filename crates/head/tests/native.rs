@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use std::process::{Command, Output};
+use crate::app_command::desktop_command;
+use std::process::Output;
 fn invoke(arguments: &[&str], display: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_oblikovati"));
+    let profile = tempfile::tempdir().unwrap();
+    let mut command = desktop_command(profile.path());
     command.args(arguments);
     if let Some(display) = display {
         command
@@ -13,8 +15,11 @@ fn invoke(arguments: &[&str], display: Option<&str>) -> Output {
 }
 #[test]
 fn native_head_smoke_and_library_root_complete_on_local_linux() {
-    let summary =
-        oblikovati_head::run_native(oblikovati_head::HeadOptions { frames: Some(3) }).unwrap();
+    let summary = oblikovati_head::run_desktop_documents(
+        oblikovati_head::HeadOptions { frames: Some(3) },
+        &[],
+    )
+    .unwrap();
     assert_eq!(summary.attempts, 3);
     assert!(summary.completed > 0);
     let output = invoke(&["--frames", "3"], None);

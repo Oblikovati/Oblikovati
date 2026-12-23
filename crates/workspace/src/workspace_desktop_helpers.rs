@@ -42,7 +42,7 @@ pub(super) fn assembly_browser_items(doc: &AssemblyDocument) -> Vec<WorkspaceBro
             Some(WorkspaceBrowserItem {
                 id,
                 name: occ.name.clone(),
-                kind: "Occurrence".into(),
+                kind: "Occurrence",
                 editable: false,
                 suppressed: occ.suppressed,
                 healthy: true,
@@ -61,7 +61,7 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
             Some(WorkspaceBrowserItem {
                 id,
                 name: sheet.name.clone(),
-                kind: "Sheet".into(),
+                kind: "Sheet",
                 editable: false,
                 suppressed: false,
                 healthy: true,
@@ -87,62 +87,23 @@ pub(super) fn wrap_assembly_triangles(triangles: Vec<[[f64; 3]; 3]>) -> Vec<Work
 }
 
 pub(super) fn collect_part_face_meshes(
+    part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
     let mut out = Vec::new();
-    let mut seen_features = Vec::new();
-    for (part_feat_id, _slot) in evaluated.live_body_slots() {
-        if seen_features.contains(&part_feat_id) {
+    for body in evaluated.shown_body_slots(part) {
+        let Ok(feature_id) = FeatureId::new(body.0.0) else {
             continue;
-        }
-        seen_features.push(part_feat_id);
-        append_feature_face_meshes(evaluated, part_feat_id, &mut out)?;
-    }
-    Ok(out)
-}
-
-pub(super) fn collect_part_sketch3d_polylines(part: &PartDocument) -> Vec<Vec<[f64; 3]>> {
-    let mut out = Vec::new();
-    for sketch in part
-        .sketches()
-        .spatial_sketches()
-        .iter()
-        .filter(|s| s.visible())
-    {
-        append_sketch3d_polylines(sketch, &mut out);
-    }
-    out
-}
-
-fn append_sketch3d_polylines(sketch: &oblikovati_sketch::Sketch3D, out: &mut Vec<Vec<[f64; 3]>>) {
-    let lines = sketch
-        .lines()
-        .iter()
-        .filter_map(|l| sketch.line_endpoints(l));
-    out.extend(lines.map(|(a, b)| vec![a, b]));
-    out.extend(sketch.circles().iter().map(|c| c.sample_points(32)));
-    let arcs = sketch.arcs().iter().filter_map(|a| sketch.arc_points(a));
-    out.extend(arcs.map(|(c, s, e)| vec![s, c, e]));
-}
-
-fn append_feature_face_meshes(
-    evaluated: &EvaluatedPart,
-    part_feat_id: oblikovati_foundation::DatumFeatureId,
-    out: &mut Vec<WorkspaceFaceMesh>,
-) -> Result<(), WorkspaceError> {
-    let Ok(fid) = FeatureId::new(part_feat_id.0) else {
-        return Ok(());
-    };
-    let meshes = evaluated.tessellate_body(part_feat_id, display_mesh_options())?;
-    for mesh in meshes {
-        out.push(WorkspaceFaceMesh {
-            feature_id: fid,
+        };
+        let meshes = evaluated.tessellate_body(body, display_mesh_options())?;
+        out.extend(meshes.into_iter().map(|mesh| WorkspaceFaceMesh {
+            feature_id,
             face_key: mesh.key,
             triangles: mesh.triangles,
             normals: mesh.normals,
-        });
+        }));
     }
-    Ok(())
+    Ok(out)
 }
 
 pub(super) fn collect_part_browser_items(
@@ -155,7 +116,11 @@ pub(super) fn collect_part_browser_items(
         .filter_map(|feat| {
             let kind = PartFeatureKind::from_definition(feat.definition())
                 .map_or("Feature", PartFeatureKind::label);
-            part_browser_item(feat.id().0, feat.name(), kind, feat.suppressed(), evaluated)
+            // A model state can suppress a feature that its definition does not.
+            let suppressed = part
+                .feature_suppressed(feat.id())
+                .unwrap_or(feat.suppressed());
+            part_browser_item(feat.id().0, feat.name(), kind, suppressed, evaluated)
         })
         .collect()
 }
@@ -163,7 +128,7 @@ pub(super) fn collect_part_browser_items(
 fn part_browser_item(
     raw_id: u64,
     name: &str,
-    kind: &str,
+    kind: &'static str,
     suppressed: bool,
     evaluated: &EvaluatedPart,
 ) -> Option<WorkspaceBrowserItem> {
@@ -172,7 +137,7 @@ fn part_browser_item(
     Some(WorkspaceBrowserItem {
         id,
         name: name.to_owned(),
-        kind: kind.to_owned(),
+        kind,
         editable: true,
         suppressed,
         healthy,

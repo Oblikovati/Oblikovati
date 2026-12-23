@@ -152,8 +152,8 @@ impl SketchRevolveDefinition {
     /// Attach or clear an authored thin-feature wall specification (#4361).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_revolve::SketchRevolveDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_revolve::SketchRevolveDefinition;
     /// # fn clear(def: SketchRevolveDefinition) { let _ = def.with_thin_feature(None); }
     /// ```
     pub fn with_thin_feature(
@@ -171,8 +171,8 @@ impl SketchRevolveDefinition {
     /// Inspect the optional authored thin-feature wall specification (#4361).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_revolve::SketchRevolveDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_revolve::SketchRevolveDefinition;
     /// # fn inspect(def: &SketchRevolveDefinition) { let _ = def.thin_feature(); }
     /// ```
     pub fn thin_feature(&self) -> Option<ThinFeatureSpec> {

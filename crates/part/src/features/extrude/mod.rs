@@ -2,41 +2,44 @@
 //! Vertical `FeatureSlice` for `Create.Extrude` (alias `"E"`, shortcut `"Shift+E"`).
 
 mod boolean_target;
+mod extent;
+mod panel;
+mod wire_add;
+
+use crate::features::panel_values::{
+    boolean_value, choice_value, optional_angle_value, profile_tag,
+};
+pub(crate) use wire_add::wire_add;
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::{SketchPrismDefinition, SketchPrismDirection, SketchPrismSelection},
+        sketch_prism::SketchPrismDefinition,
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
+            panel_map, sel_val,
         },
-        wire_helpers::{
-            dto::{
-                deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm,
-                parse_thin_feature_value, resolve_open_or_closed_profile,
-            },
-            first_scalar_f64, json_name, scalar, scalar_f64_at, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, scalar, scalar_f64_at, wire_err},
     },
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-        METHOD_FEATURES_GET, featureargs,
+        METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+#[cfg(test)]
 use oblikovati_sketch::DocumentSketchId;
-use serde_json::Value;
+pub(crate) use panel::panel_request;
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add an Extrude feature"),
@@ -44,20 +47,13 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect an Extrude feature"),
 ];
 
-const INPUT_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "profiles",
-        label: "Profiles",
-        kind: SelectorKind::Profile,
-        min_count: 1,
-        max_count: None,
-    },
-    FieldBlueprint::Toggle {
-        id: "multi_profile",
-        label: "Multi-Profile Solid",
-        default_checked: false,
-    },
-];
+const INPUT_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
+    id: "profiles",
+    label: "Profiles",
+    kind: SelectorKind::Profile,
+    min_count: 1,
+    max_count: None,
+}];
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
@@ -73,6 +69,13 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
+    FieldBlueprint::Selector {
+        id: "to_face",
+        label: "End Face",
+        kind: SelectorKind::Face,
+        min_count: 0,
+        max_count: Some(1),
+    },
     FieldBlueprint::Quantity {
         id: "taper",
         label: "Taper Angle",
@@ -85,11 +88,6 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         options: &["Join", "Cut", "Intersect", "NewBody"],
         default_selected: "Join",
         radio: true,
-    },
-    FieldBlueprint::Toggle {
-        id: "apply_next",
-        label: "Apply & Continue",
-        default_checked: false,
     },
 ];
 
@@ -132,199 +130,27 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args = decode_extrude_dto(v)?;
-    let thin = parse_thin_feature_value(doc, v)?;
-    let (sk, sel) = resolve_extrude_profile(doc, &args, thin.is_some())?;
-    let taper = eval_angle_expr_rad(doc, &args.taper, "taper", 0.0)?;
-    let dist = extrude_datum_length(doc, &args.distance)?;
-    let prism = build_base_prism(sk, sel, dist, taper)?
-        .with_thin_feature(thin)
-        .map_err(|e| wire_err("extrude thin", e))?;
-    let configured = configure_prism(doc, eval, sk, prism, &args, v)?;
-    Ok((
-        json_name(v, "Extrusion"),
-        PartFeatureDefinition::SketchPrism(Box::new(configured)),
-    ))
-}
-
-fn decode_extrude_dto(v: &Value) -> Result<featureargs::Extrude, DomainError> {
-    let mut normalized = v.clone();
-    if let Some(obj) = normalized.as_object_mut() {
-        apply_extrude_compat_aliases(obj);
-    }
-    deserialize_dto(&normalized, featureargs::KIND_EXTRUDE)
-}
-
-fn apply_extrude_compat_aliases(obj: &mut serde_json::Map<String, Value>) {
-    if !obj.contains_key("sketchIndex")
-        && let Some(sk) = obj.get("sketch").cloned()
-    {
-        obj.insert("sketchIndex".into(), sk);
-    }
-    if let Some(n) = obj.get("distance").and_then(Value::as_f64) {
-        obj.insert("distance".into(), Value::String(format!("{n} cm")));
-    }
-    if !obj.contains_key("taper")
-        && let Some(raw) = obj.get("taperDeg").cloned()
-    {
-        let mapped = raw
-            .as_f64()
-            .map_or(raw, |deg| Value::String(format!("{deg} deg")));
-        obj.insert("taper".into(), mapped);
-    }
-}
-
-fn resolve_extrude_profile(
-    doc: &PartDocument,
-    args: &featureargs::Extrude,
-    allow_open: bool,
-) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
-    let raw_sk = u64::try_from(args.sketch_index)
-        .ok()
-        .filter(|&id| id > 0)
-        .ok_or_else(|| wire_err("sketchIndex", "positive sketch id"))?;
-    let idx = usize::try_from(args.profile_index)
-        .map_err(|_| wire_err("profileIndex", "non-negative profile index"))?;
-    let sk = DocumentSketchId(raw_sk);
-    let sel = resolve_open_or_closed_profile(doc, sk, idx, None, allow_open)?;
-    Ok((sk, sel))
-}
-
-fn extrude_datum_length(doc: &PartDocument, raw: &str) -> Result<DatumLength, DomainError> {
-    let trimmed = raw.trim();
-    if !trimmed.is_empty()
-        && let Some(pid) = doc.parameters().find(trimmed)
-    {
-        return Ok(DatumLength::Parameter(pid));
-    }
-    let cm = eval_length_expr_cm(doc, trimmed, "distance", 1.0)?;
-    Ok(DatumLength::Constant(cm))
-}
-
-fn configure_prism(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    sk: DocumentSketchId,
-    prism: SketchPrismDefinition,
-    args: &featureargs::Extrude,
-    raw: &Value,
-) -> Result<SketchPrismDefinition, DomainError> {
-    let is_wrapped = doc
-        .sketches()
-        .get(sk)
-        .is_ok_and(|placed| placed.is_wrapped_cylinder());
-    if is_wrapped {
-        return configure_wrapped_prism(prism, args);
-    }
-    configure_planar_prism(doc, eval, prism, args, raw)
-}
-
-fn build_base_prism(
-    sk: DocumentSketchId,
-    sel: SketchPrismSelection,
-    dist: DatumLength,
-    taper: f64,
-) -> Result<SketchPrismDefinition, DomainError> {
-    let mut prism = SketchPrismDefinition::new(
-        sk,
-        sel,
-        [DatumLength::Constant(0.0), DatumLength::Constant(0.0), dist],
-    )
-    .map_err(|e| wire_err("extrude", e))?;
-    if taper != 0.0 {
-        let angle = DatumAngle::constant(taper).map_err(|e| wire_err("extrude taper", e))?;
-        prism = prism
-            .with_taper(Some(angle))
-            .map_err(|e| wire_err("extrude taper", e))?;
-    }
-    Ok(prism)
-}
-
-fn configure_wrapped_prism(
-    mut prism: SketchPrismDefinition,
-    args: &featureargs::Extrude,
-) -> Result<SketchPrismDefinition, DomainError> {
-    if parse_wrapped_flipped(args)? {
-        prism = prism
-            .with_direction(SketchPrismDirection::Negative)
-            .map_err(|e| wire_err("wrapped extrude direction", e))?;
-    }
-    Ok(prism)
-}
-
-fn parse_wrapped_flipped(args: &featureargs::Extrude) -> Result<bool, DomainError> {
-    let dir = args.direction.trim().to_ascii_lowercase();
-    let op = args.operation.trim().to_ascii_lowercase();
-    match (dir.as_str(), op.as_str()) {
-        ("" | "positive", "" | "new" | "join" | "newbody" | "new_body" | "boss") => Ok(false),
-        ("negative" | "flipped", "" | "cut" | "pocket") | ("", "cut" | "pocket") => Ok(true),
-        _ => Err(wire_err(
-            format!("wrapped cylinder direction {dir:?} operation {op:?}"),
-            "positive/join for boss or negative/flipped/cut for pocket",
-        )),
-    }
-}
-
-fn configure_planar_prism(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    mut prism: SketchPrismDefinition,
-    args: &featureargs::Extrude,
-    raw: &Value,
-) -> Result<SketchPrismDefinition, DomainError> {
-    if let Some(dir) = parse_planar_direction(args)? {
-        prism = prism
-            .with_direction(dir)
-            .map_err(|e| wire_err("extrude direction", e))?;
-    }
-    boolean_target::apply_planar_boolean(doc, eval, prism, args, raw)
-}
-
-fn parse_planar_direction(
-    args: &featureargs::Extrude,
-) -> Result<Option<SketchPrismDirection>, DomainError> {
-    match args.direction.trim().to_ascii_lowercase().as_str() {
-        "" => Ok(None),
-        "positive" => Ok(Some(SketchPrismDirection::Positive)),
-        "negative" | "flipped" => Ok(Some(SketchPrismDirection::Negative)),
-        "symmetric" => Ok(Some(SketchPrismDirection::Symmetric)),
-        other => Err(wire_err(
-            format!("extrude direction {other:?}"),
-            "positive, negative, flipped, or symmetric",
-        )),
-    }
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchPrism(d) = def else {
         return InitialPanelValues::new();
     };
-    let depth = resolved_depth(d, params);
-    let taper = resolved_taper_deg(d, params);
-    let profile = format!("sketch:{}", d.sketch().0);
+    let r = d.recipe();
+    let (extent, face) = panel::shown_extent(&r);
+    let outputs = r.additional_outputs.iter().map(|output| &output.selection);
+    let profiles = std::iter::once(&r.selection).chain(outputs);
+    let profiles = profiles.filter_map(|profile| profile_tag(doc, r.sketch, profile));
+    let operation = d.boolean_target().map(|target| target.operation());
     panel_map([
-        ("profiles", sel_val(vec![profile])),
-        (
-            "multi_profile",
-            PanelValue::Toggle(!d.additional_outputs().is_empty()),
-        ),
-        ("distance", expr_val(depth, "cm")),
-        ("taper", expr_val(taper, "deg")),
+        ("profiles", sel_val(profiles.collect())),
+        ("extent", choice_value(extent)),
+        ("distance", panel::shown_distance(&r, doc)),
+        ("to_face", sel_val(face.into_iter().collect())),
+        ("taper", optional_angle_value(r.taper.as_ref(), doc)),
+        ("boolean", boolean_value(operation)),
     ])
-}
-
-fn resolved_taper_deg(d: &SketchPrismDefinition, params: &ParameterSheet) -> f64 {
-    d.taper()
-        .and_then(|a| a.resolve(params).ok())
-        .unwrap_or(0.0)
-        .to_degrees()
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -383,5 +209,7 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
     [0.0, 0.0, 1.0]
 }
 
+#[cfg(test)]
+mod extent_tests;
 #[cfg(test)]
 mod tests;

@@ -67,7 +67,7 @@ fn b1_workplane_authored_sketch_survives_update_without_wipe_or_undo_pollution()
         call_ok(
             &host,
             "features.add",
-            json!({"kind": "extrude", "args": {"sketch": sk0, "distance": "20 mm"}}),
+            json!({"kind": "extrude", "args": {"sketchIndex": sk0, "distance": "20 mm"}}),
         );
         let wp = call_ok(
             &host,
@@ -107,7 +107,9 @@ fn b1_workplane_authored_sketch_survives_update_without_wipe_or_undo_pollution()
         let ents = call_ok(&host, "sketch.entities", json!({"sketchIndex": sk_wp}))["entities"]
             .as_array()
             .unwrap()
-            .len();
+            .iter()
+            .filter(|item| item["kind"] != "point")
+            .count();
         assert_eq!(
             ents, 5,
             "4 rectangle lines + 1 circle must survive documents.update"
@@ -219,7 +221,7 @@ fn b2_grouped_wire_transaction_commits_atomically_and_aborts_cleanly() {
         call_ok(
             &host,
             "features.add",
-            json!({"kind": "extrude", "args": {"sketch": sk, "distance": "depth"}}),
+            json!({"kind": "extrude", "args": {"sketchIndex": sk, "distance": "depth"}}),
         );
     }
     assert!(

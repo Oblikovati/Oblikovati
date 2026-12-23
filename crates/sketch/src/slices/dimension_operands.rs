@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Which measured relation a contract dimension makes: the kind name and the shapes of the
+//! selected entities select exactly one relation (#4308).
+
+use super::relation_operands::{Operand, Shape, operands};
+use crate::sketch::{
+    DistanceMeasure,
+    MeasuredDimensionOperands::{self, *},
+    SeededDimensionOperands::{self, *},
+    Sketch2D, SketchDimensionalConstraintCreation as Creation, SketchEntityId,
+    TangentDistanceOptions,
+};
+use oblikovati_api::{types::*, wire::AddDimensionArgs};
+use oblikovati_foundation::DomainError;
+
+/// The relation that the request asks for.
+pub(super) fn dimensional_creation(
+    sketch: &Sketch2D,
+    request: &AddDimensionArgs,
+) -> Result<Creation, DomainError> {
+    let ids = request.entities.as_deref().unwrap_or_default();
+    let selected = operands(sketch, ids)?;
+    let kind = DimensionConstraintKind(request.kind.clone().into());
+    let measure = orientation(&request.orientation)?;
+    let creation = match selected.as_slice() {
+        [single] => one_operand(sketch, &kind, *single, measure),
+        [first, second] => two_operands(&kind, *first, *second, request, measure),
+        [a, b, c] => three_points(&kind, [*a, *b, *c]),
+        _ => None,
+    };
+    creation.ok_or_else(|| {
+        let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
+        DomainError::Validation {
+            subject: format!("sketch dimension {:?} of {ids:?} {shapes:?}", request.kind),
+            expected: "a dimension kind that measures entities of these shapes".into(),
+        }
+    })
+}
+
+fn orientation(name: &str) -> Result<DistanceMeasure, DomainError> {
+    match name {
+        "" | "aligned" => Ok(DistanceMeasure::Aligned),
+        "horizontal" => Ok(DistanceMeasure::Horizontal),
+        "vertical" => Ok(DistanceMeasure::Vertical),
+        _ => Err(DomainError::Validation {
+            subject: format!("dimension orientation {name:?}"),
+            expected: "aligned, horizontal, vertical, or empty".into(),
+        }),
+    }
+}
+
+fn measured(operands: MeasuredDimensionOperands) -> Option<Creation> {
+    Some(Creation::Measured(operands))
+}
+
+fn seeded(operands: SeededDimensionOperands) -> Option<Creation> {
+    Some(Creation::Seeded(operands))
+}
+
+fn one_operand(
+    sketch: &Sketch2D,
+    kind: &DimensionConstraintKind,
+    operand: Operand,
+    measure: DistanceMeasure,
+) -> Option<Creation> {
+    let id = operand.id;
+    match operand.shape {
+        // The length of a line is the distance between its ends.
+        Shape::Line if *kind == DIM_CONSTRAINT_DISTANCE => {
+            let points = sketch.line(id).ok()?.endpoints;
+            measured(Distance { points, measure })
+        }
+        Shape::Arc if *kind == DIM_CONSTRAINT_ARC_LENGTH => measured(ArcLength { arc: id }),
+        shape if shape.is_circular() && *kind == DIM_CONSTRAINT_RADIUS => {
+            measured(Radius { curve: id })
+        }
+        shape if shape.is_circular() && *kind == DIM_CONSTRAINT_DIAMETER => {
+            measured(Diameter { curve: id })
+        }
+        Shape::Ellipse if *kind == DIM_CONSTRAINT_ELLIPSE_RADIUS => {
+            measured(EllipseRadius { ellipse: id })
+        }
+        Shape::Ellipse if *kind == DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS => {
+            measured(EllipseMinorRadius { ellipse: id })
+        }
+        Shape::OffsetSpline if *kind == DIM_CONSTRAINT_OFFSET_SPLINE => {
+            seeded(OffsetSpline { offset: id })
+        }
+        _ => None,
+    }
+}
+
+fn two_operands(
+    kind: &DimensionConstraintKind,
+    first: Operand,
+    second: Operand,
+    request: &AddDimensionArgs,
+    measure: DistanceMeasure,
+) -> Option<Creation> {
+    let ids: [SketchEntityId; 2] = [first.id, second.id];
+    let linear_diameter = request.linear_diameter;
+    match (first.shape, second.shape) {
+        (Shape::Point, Shape::Point) if *kind == DIM_CONSTRAINT_DISTANCE => {
+            let points = ids;
+            measured(Distance { points, measure })
+        }
+        (Shape::Line, Shape::Line) if *kind == DIM_CONSTRAINT_ANGLE => seeded(Angle(ids)),
+        (Shape::Point, Shape::Line) if *kind == DIM_CONSTRAINT_OFFSET => seeded(Offset {
+            point_line: ids,
+            linear_diameter,
+        }),
+        (Shape::Line, shape) if shape.is_circular() && *kind == DIM_CONSTRAINT_TANGENT_DISTANCE => {
+            let options = TangentDistanceOptions {
+                far_side: request.far_side,
+                linear_diameter,
+            };
+            seeded(TangentDistance {
+                line_curve: ids,
+                options,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn three_points(kind: &DimensionConstraintKind, operands: [Operand; 3]) -> Option<Creation> {
+    let all_points = operands.iter().all(|operand| operand.shape == Shape::Point);
+    if !all_points || *kind != DIM_CONSTRAINT_THREE_POINT_ANGLE {
+        return None;
+    }
+    seeded(ThreePointAngle(operands.map(|operand| operand.id)))
+}

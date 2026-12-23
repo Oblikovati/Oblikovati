@@ -49,7 +49,7 @@ pub(crate) fn wire_add_deform(
         KIND_DEFORM,
     )?;
     let op = build_deform_op(params, base.patch);
-    finalize_with_refs(doc, KIND_DEFORM, None, op, single_body_refs(base.geom_ref))
+    finalize_with_refs(doc, KIND_DEFORM, op, single_body_refs(base.geom_ref))
 }
 
 fn build_deform_op(

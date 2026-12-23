@@ -9,13 +9,9 @@ mod background;
 mod datum_plane;
 mod lighting;
 mod navigation;
-mod prism;
 mod status_text;
 mod wayland;
 mod window_events;
-// The native suite shares the authored kernel-consumer corpus without running every fixture helper.
-#[allow(dead_code)]
-use oblikovati_model::test_sketch_prism as sketch_fixture;
 fn scene() -> ViewportScene {
     ViewportScene {
         background: [0., 0., 1.],
@@ -81,7 +77,9 @@ fn verify_resize_and_mapping(view: &mut Viewport) {
     assert!(resized.surface_generation > first.surface_generation);
     view.set_camera(ViewportCamera::default()).unwrap();
     verify_native(view);
+    assert!(view.is_presentable());
     view.set_mapped(false).unwrap();
+    assert!(!view.is_presentable());
     assert!(view.redraw().is_err());
     assert!(view.capture().is_err());
     assert!(view.native_pixels().is_err());
@@ -230,7 +228,6 @@ fn application_owned_linux_windows_present_resize_capture_and_remove() {
     view.close();
     verify_native(&mut second);
     second.close();
-    prism::verify_meshed_prism(&runtime);
     assert!(
         runtime.validation_errors().unwrap().is_empty(),
         "{:?}",
@@ -247,15 +244,8 @@ fn verify_title_metadata(view: &mut Viewport) {
 
 mod projection;
 
-mod sketch_preview;
-
-mod sketch_display;
-
-mod point_preview;
+mod sketch_overlay;
 
 mod gui_composition;
-
-mod sketch_hover;
-mod sketch_palette;
 
 mod projection_performance;

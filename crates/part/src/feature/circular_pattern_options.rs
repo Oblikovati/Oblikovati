@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Option types and resolved kernel inputs for Part Pattern Circular Pattern (v1/v2, #3918).
 use crate::feature::{
-    FeatureId, chamfer_options::ResolvedChamfer, extrusion_pattern::ExtrusionPatternOccurrence,
-    fillet_options::ResolvedFillet, sketch_emboss::ResolvedSketchEmboss,
+    FeatureId, extrusion_pattern::ExtrusionPatternOccurrence, sketch_emboss::ResolvedSketchEmboss,
 };
 
 pub(super) fn is_default_inclusion(inclusion: &CircularPatternInclusion) -> bool {
@@ -179,16 +178,6 @@ pub enum ResolvedCircularPatternFeatureKind<'a> {
     Emboss {
         source: FeatureId,
         emboss: ResolvedSketchEmboss<'a>,
-    },
-    Chamfer {
-        source: FeatureId,
-        edges: Vec<Vec<u8>>,
-        chamfer: ResolvedChamfer,
-    },
-    Fillet {
-        source: FeatureId,
-        edges: Vec<Vec<u8>>,
-        fillet: ResolvedFillet,
     },
 }
 

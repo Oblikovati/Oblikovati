@@ -11,10 +11,10 @@ use std::collections::BTreeMap;
 /// Evaluate `parameter_expressions` against `parameters` and apply each scalar onto `op`.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use std::collections::BTreeMap;
 /// use oblikovati_parameters::ParameterCollection;
-/// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingOperation, apply_parameter_expressions};
+/// use oblikovati_part::feature::surfacing_feature::{SurfacingOperation, apply_parameter_expressions};
 /// fn resolve(op: &mut SurfacingOperation, params: &ParameterCollection<u64>) {
 ///     let exprs = BTreeMap::from([("radius".into(), "5 mm".into())]);
 ///     let _ = apply_parameter_expressions(op, &exprs, params);
@@ -72,6 +72,7 @@ fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity
     match (op, key) {
         (SurfacingOperation::Skin { options, .. }, "crown") => apply_skin_crown(options, qty, cm),
         (SurfacingOperation::Rail { crown, .. }, "crown")
+        | (SurfacingOperation::Network { crown, .. }, "crown")
         | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
         (SurfacingOperation::Revolve { angle_rad, .. }, "angle" | "angleRad") => {
             *angle_rad = qty.value;

@@ -35,24 +35,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 "derive: expected at least one included solid body".into(),
             ));
         }
-        let sources = self.derived_sources.as_ref().ok_or_else(|| {
-            failure(
-                EvaluationFailureKind::InvalidReference,
-                format!(
-                    "derive source {:?}: expected resolved source snapshots on evaluator",
-                    input.source_path
-                ),
-            )
-        })?;
-        let source_snapshot = sources.get(&input.source_path).ok_or_else(|| {
-            failure(
-                EvaluationFailureKind::InvalidReference,
-                format!(
-                    "derive source {:?}: source part snapshot was not loaded",
-                    input.source_path
-                ),
-            )
-        })?;
+        let sources = self.derived_sources.as_ref();
+        let source_snapshot = sources
+            .and_then(|sources| sources.get(&input.source_path))
+            .ok_or_else(|| {
+                failure(
+                    EvaluationFailureKind::InvalidReference,
+                    format!(
+                        "derive source {:?}: source part snapshot was not loaded",
+                        input.source_path
+                    ),
+                )
+            })?;
         let source_replay = SnapshotReplay::new(source_snapshot)
             .map_err(|cause| failure(EvaluationFailureKind::InvalidReference, cause.to_string()))?;
         let source_guid: DocumentGuid = SOURCE_DOC_GUID.parse().map_err(|cause| {
@@ -72,18 +66,18 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     format!("derive source {:?}: {cause}", input.source_name),
                 )
             })?;
-        let source_body = evaluation
+        let solids: Vec<_> = evaluation
             .ordered_bodies()
-            .find(|body| !body.is_surface())
-            .ok_or_else(|| {
-                failure(
-                    EvaluationFailureKind::InvalidResult,
-                    format!(
-                        "derive source {:?}: expected at least one solid body",
-                        input.source_name
-                    ),
-                )
-            })?;
+            .filter(|body| !body.is_surface())
+            .collect();
+        // Only the first of more solids would come without a message; the engine joins none.
+        let [source_body] = solids[..] else {
+            let (name, count) = (&input.source_name, solids.len());
+            return Err(failure(
+                EvaluationFailureKind::InvalidResult,
+                format!("derive source {name:?} has {count} solid bodies: expected exactly one"),
+            ));
+        };
         let raw_shape = source_body
             .native_shape(source_replay.history(), source_guid)
             .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause))?;

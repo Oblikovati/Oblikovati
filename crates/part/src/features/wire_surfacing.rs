@@ -58,7 +58,7 @@ pub(crate) fn wire_add_cv_sculpt(
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let (op, refs) = parse_cv_sculpt_args(doc, eval, p)?;
-    finalize_with_refs(doc, KIND_CV_SCULPT, None, op, refs)
+    finalize_with_refs(doc, KIND_CV_SCULPT, op, refs)
 }
 
 fn handle_work_surface_get(

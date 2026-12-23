@@ -17,15 +17,12 @@ fn request() -> GuiFrameRequest {
             dimension_draft: None,
             dimension_labels: Vec::new(),
             sketch_selection: Default::default(),
-            sketch_block_names: Vec::new(),
-            sketch_block_created: None,
             theme: None,
             color_scheme: None,
             documents: Vec::new(),
             document_model_states: Default::default(),
             document_storage: Default::default(),
             drawing_documents: Default::default(),
-            drawing_projections: Default::default(),
             prompts: Default::default(),
             projects: Vec::new(),
             template_sizes: Vec::new(),
@@ -36,17 +33,11 @@ fn request() -> GuiFrameRequest {
             extrude_available: false,
             sketch_tool_keyboard: false,
             dimensions_needed: None,
-            sketch_hud: None,
             constraint_glyphs: Vec::new(),
-            precise_target: None,
             dimension_tool_active: false,
             dimension_orientation: None,
-            takes_command_alias: false,
             center_point_format: false,
-            sketch_context: None,
-            repeat_command: None,
             undo_labels: Vec::new(),
-            line_command: None,
             sketch_options: None,
             sketch_at_ready: false,
             origin_planes: Vec::new(),
@@ -58,8 +49,6 @@ fn request() -> GuiFrameRequest {
             document_windows: Vec::new(),
             active_window: None,
             recent_documents: Vec::new(),
-            measure: None,
-            region_properties: None,
             sketch_delete_available: false,
             sketch_format_available: false,
             sketch_formats: Default::default(),
@@ -76,7 +65,7 @@ fn request() -> GuiFrameRequest {
 #[test]
 fn real_imgui_frames_are_owned_and_context_survives_invalid_input() {
     let mut engine = GuiFrameEngine::new().unwrap();
-    engine.apply_theme(&oblikovati_model::theme::ThemeDefinition::dark().unwrap());
+    engine.apply_theme(&oblikovati_command_core::ThemeDefinition::dark().unwrap());
     let atlas = engine.atlas().clone();
     assert!(!atlas.rgba.is_empty());
     let input = request();

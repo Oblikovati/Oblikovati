@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Docking choices stay closed after Escape until the pointer leaves their parent row.
 use super::{DOCKING_POSITIONS, RibbonDisplayState};
+use crate::accessible_controls::AccessibleControls;
 use imgui::{Key, StyleColor, Ui};
 
 const DOCKING_MENU: &str = "##ribbon-docking-positions";
@@ -47,7 +48,7 @@ impl RibbonDisplayState {
         }
         for (label, placement) in DOCKING_POSITIONS {
             if ui
-                .menu_item_config(label)
+                .menu_row_config(label)
                 .selected(self.placement == placement)
                 .build()
             {

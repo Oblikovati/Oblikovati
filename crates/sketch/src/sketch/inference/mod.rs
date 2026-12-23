@@ -30,23 +30,6 @@ pub struct SketchLinePlacementInference {
     pub direction: Option<SketchDirectionInference>,
 }
 impl Sketch2D {
-    /// Propose coincidence with an existing point under the shared interaction policy.
-    /// Example: `sketch.infer_point_coincidence([0.,0.], &new_points, &settings, policy)?`.
-    pub fn infer_point_coincidence(
-        &self,
-        position: [f64; 2],
-        excluded: &[SketchEntityId],
-        settings: &SketchSettings,
-        policy: SketchInferencePolicy,
-    ) -> Result<Option<SketchEntityId>, SketchError> {
-        self.infer_point_from_candidates(
-            position,
-            excluded,
-            settings,
-            policy,
-            &scope::ResolvedCandidates::all(),
-        )
-    }
     /// Infer point coincidence using the chosen candidate geometry.
     /// Example: `sketch.infer_point_coincidence_scoped(at, &[], &settings, policy, &scope, &[])?`.
     pub fn infer_point_coincidence_scoped(
@@ -108,21 +91,6 @@ impl Sketch2D {
         let candidates = scope.resolve(self, current)?;
         let report = self.line_point_proposals(endpoints, &[], settings, policy, &candidates)?;
         self.complete_line_inference(report, settings, policy, &candidates)
-    }
-    pub fn infer_owned_line_placement(
-        &mut self,
-        points: [SketchEntityId; 2],
-        protected: [bool; 2],
-        settings: &SketchSettings,
-        policy: SketchInferencePolicy,
-    ) -> Result<SketchLinePlacementInference, SketchError> {
-        self.infer_owned_line_from_candidates(
-            points,
-            protected,
-            settings,
-            policy,
-            &scope::ResolvedCandidates::all(),
-        )
     }
     pub fn infer_owned_line_placement_scoped(
         &mut self,
@@ -217,7 +185,7 @@ fn empty_report(endpoints: [[f64; 2]; 2]) -> SketchLinePlacementInference {
     }
 }
 
-fn allows_type(
+pub(crate) fn allows_type(
     settings: &SketchSettings,
     kind: oblikovati_api::types::SketchInferenceTypes,
 ) -> bool {

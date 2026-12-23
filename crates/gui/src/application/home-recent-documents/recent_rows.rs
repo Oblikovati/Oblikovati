@@ -3,6 +3,7 @@
 use super::recent_view::{HeaderCheck, SortField, cell_text};
 use super::{GuiRecentAction, GuiRecentDocument, HomeWorkspace};
 use crate::GuiShellAction;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::match_start;
 use imgui::Ui;
 
@@ -34,7 +35,7 @@ fn remove_action(path: &str) -> GuiShellAction {
     GuiShellAction::Recent(GuiRecentAction::Remove(path.to_owned()))
 }
 fn metadata_cell(ui: &Ui, full: &str, shown: &str) {
-    ui.text(shown);
+    ui.plain_text(shown);
     reveal_full_cell(ui, full, shown);
 }
 
@@ -291,10 +292,10 @@ impl HomeWorkspace {
         if self.checks.paths.is_empty() {
             self.single_row_items(ui, row, actions);
         } else {
-            if ui.menu_item("Open Selected") {
+            if ui.menu_row("Open Selected") {
                 self.open_selected(actions);
             }
-            if ui.menu_item("Remove Selected") {
+            if ui.menu_row("Remove Selected") {
                 self.remove_selected(actions);
             }
         }
@@ -306,7 +307,7 @@ impl HomeWorkspace {
             crate::GuiTemplateKind::Drawing => "Defer Open",
             _ => return,
         };
-        ui.menu_item_config(label).enabled(false).build();
+        ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
             ui.tooltip_text(NOT_AVAILABLE);
         }
@@ -317,23 +318,23 @@ impl HomeWorkspace {
         row: &GuiRecentDocument,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if ui.menu_item("Open") {
+        if ui.menu_row("Open") {
             actions.push(open_action(&row.path));
         }
-        if ui.menu_item("Open with options") {
+        if ui.menu_row("Open with options") {
             self.open_options.request(row);
         }
         self.kind_specific_item(ui, row);
-        if ui.menu_item("Remove from Recent") {
+        if ui.menu_row("Remove from Recent") {
             actions.push(remove_action(&row.path));
         }
         for label in ["Open Containing Folder", "Explore Containing Folder"] {
-            ui.menu_item_config(label).enabled(false).build();
+            ui.menu_row_config(label).enabled(false).build();
             if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
                 ui.tooltip_text(NOT_AVAILABLE);
             }
         }
-        if ui.menu_item("Document Properties") {
+        if ui.menu_row("Document Properties") {
             self.request_properties(&row.path);
         }
     }

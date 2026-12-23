@@ -41,7 +41,7 @@ pub struct DeviationReport {
 /// Example:
 /// ```ignore
 /// let report = measure_curve_to_curve_deviation(&curve_a, &curve_b, 25, 0.05)?;
-/// ```
+/// ```ignore
 pub fn measure_curve_to_curve_deviation(
     curve_a: &NurbsCurve3D,
     curve_b: &NurbsCurve3D,
@@ -81,7 +81,7 @@ pub fn measure_curve_to_curve_deviation(
 /// Example:
 /// ```ignore
 /// let report = measure_curve_to_surface_deviation(&curve, &patch, 25, 0.05)?;
-/// ```
+/// ```ignore
 pub fn measure_curve_to_surface_deviation(
     curve: &NurbsCurve3D,
     patch: &NurbsSurfacePatch,
@@ -121,7 +121,7 @@ pub fn measure_curve_to_surface_deviation(
 /// Example:
 /// ```ignore
 /// let report = measure_surface_to_surface_deviation(&patch_a, &patch_b, 9, 9, 0.05)?;
-/// ```
+/// ```ignore
 pub fn measure_surface_to_surface_deviation(
     patch_a: &NurbsSurfacePatch,
     patch_b: &NurbsSurfacePatch,

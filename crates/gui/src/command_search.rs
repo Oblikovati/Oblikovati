@@ -3,6 +3,7 @@
 #[path = "command_search_catalog.rs"]
 mod catalog;
 
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, icons::GuiRibbonIcons, icons::IconGlyph};
 use catalog::{COMMANDS, SearchableCommand};
 use imgui::{Key, Ui};
@@ -55,7 +56,7 @@ impl CommandSearch {
             ui.close_current_popup();
             return;
         }
-        ui.text("Search Commands");
+        ui.plain_text("Search Commands");
         if std::mem::take(&mut self.focus_input) {
             ui.set_keyboard_focus_here();
         }
@@ -127,7 +128,7 @@ fn draw_enabled_matches(
             entry.label, entry.category, *row_idx
         );
         *row_idx += 1;
-        let clicked = ui.selectable(&row);
+        let clicked = ui.choice_row(&row);
         crate::accessibility::record_last_item(
             ui,
             crate::GuiAccessibleRole::ListItem,
@@ -151,7 +152,7 @@ fn draw_disabled_matches(ui: &Ui, list: Vec<&SearchableCommand>, row_idx: &mut u
             entry.label, entry.category, *row_idx
         );
         *row_idx += 1;
-        let _ = ui.selectable(&row);
+        let _ = ui.choice_row(&row);
         crate::accessibility::record_last_item(
             ui,
             crate::GuiAccessibleRole::ListItem,

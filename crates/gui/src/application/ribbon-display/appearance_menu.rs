@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Appearance choices save the active ribbon layout.
 use super::{RibbonDisplayState, submenu_row_pressed};
+use crate::accessible_controls::AccessibleControls;
 use crate::ribbon_command_layout::RibbonAppearance;
 use imgui::Ui;
 
@@ -24,7 +25,7 @@ impl RibbonDisplayState {
         self.capture_submenu_bounds(ui);
         for appearance in RibbonAppearance::ALL {
             if ui
-                .menu_item_config(appearance.label())
+                .menu_row_config(appearance.label())
                 .selected(customization.appearance() == appearance)
                 .build()
             {
@@ -32,7 +33,7 @@ impl RibbonDisplayState {
                 self.finish_title_context_selection();
             }
         }
-        if ui.menu_item("Reset Ribbon") {
+        if ui.menu_row("Reset Ribbon") {
             self.request_reset();
             self.close_context_menu = true;
         }

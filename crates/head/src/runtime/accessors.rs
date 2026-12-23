@@ -133,6 +133,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
+    /// Tell who draws the frame of the window. A browser tab has its own buttons to close it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_window_chrome(oblikovati_gui::GuiWindowChrome::Browser);
+    /// ```
+    pub fn set_window_chrome(&mut self, chrome: oblikovati_gui::GuiWindowChrome) {
+        self.frame.window_chrome = chrome;
+    }
+
     /// Return whether automatic startup software-update checks are enabled.
     ///
     /// # Example
@@ -291,7 +301,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.append_drawing_accessibility_nodes(&mut tree, extent);
         self.append_part_accessibility_nodes(&mut tree, extent);
         self.append_shell_accessibility_nodes(&mut tree, extent);
-        self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
@@ -398,6 +407,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_from_workspace()?;
         Ok(())
     }
+    /// The number that the API and the GUI give to the active document.
+    pub(crate) fn active_document_number(&self) -> Option<u64> {
+        self.workspace.active_document_id().map(|id| id.raw())
+    }
+
     /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
     ///
     /// # Example

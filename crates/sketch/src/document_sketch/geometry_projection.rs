@@ -33,25 +33,6 @@ pub enum SketchProjectionSource {
     },
 }
 
-/// One 2D curve produced by intersecting a solid body with an active sketch plane.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum CutEdgeCurve2D {
-    Line {
-        start: [f64; 2],
-        end: [f64; 2],
-    },
-    Circle {
-        center: [f64; 2],
-        radius: f64,
-    },
-    Arc {
-        center: [f64; 2],
-        start: [f64; 2],
-        end: [f64; 2],
-        counter_clockwise: bool,
-    },
-}
-
 /// Authored association for one projected 2D sketch entity and its owned points.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,21 +48,6 @@ impl PlacedSketch {
     /// Inspect projected geometry associations on this sketch in authored order.
     pub fn geometry_projections(&self) -> &[SketchGeometryProjection] {
         &self.geometry_projections
-    }
-
-    /// Find the projected geometry record owning a curve or point entity.
-    pub fn geometry_projection_for(
-        &self,
-        entity: SketchEntityId,
-    ) -> Option<&SketchGeometryProjection> {
-        self.geometry_projections
-            .iter()
-            .find(|proj| proj.entity == entity || proj.points.contains(&entity))
-    }
-
-    /// Return whether a given entity or owned point belongs to a projected reference.
-    pub fn is_projected_entity(&self, entity: SketchEntityId) -> bool {
-        self.geometry_projection_for(entity).is_some()
     }
 
     /// Whether this sketch explicitly owns any associative `CutEdge` projections.

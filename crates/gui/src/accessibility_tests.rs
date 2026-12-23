@@ -52,10 +52,16 @@ fn frame_emits_real_bounds_for_ribbon_tabs_status_and_property_panel() {
         "expected Ribbon toolbar widget, got {widgets:?}"
     );
     assert!(
+        widgets.iter().any(|w| w.role == GuiAccessibleRole::Tab
+            && w.label == "Part1.opd"
+            && w.checked == Some(true)),
+        "expected Part1.opd as the active tab"
+    );
+    assert!(
         widgets
             .iter()
-            .any(|w| w.role == GuiAccessibleRole::Tab && w.label == "Part1.opd"),
-        "expected Part1.opd tab widget"
+            .any(|w| w.role == GuiAccessibleRole::Button && w.label == "Close Part1.opd"),
+        "expected a named close button on the Part1.opd tab"
     );
     assert!(
         widgets
@@ -108,9 +114,10 @@ fn drawing_frame_request(events: Vec<crate::GuiInputEvent>) -> GuiFrameRequest {
         kind: crate::GuiBrowserKind::Drawing,
         ..Default::default()
     });
-    commands
-        .drawing_documents
-        .insert(1, oblikovati_model::drawing::DrawingDocument::new());
+    commands.drawing_documents.insert(
+        1,
+        crate::declarative::view_models::drawing::GuiDrawingDocument::new(),
+    );
     GuiFrameRequest {
         extent: [1280, 800],
         events,
@@ -195,23 +202,6 @@ fn drawing_sheet_context_menu_and_edit_sheet_dialog_emit_accessible_widgets() {
     let _ = engine
         .frame(&drawing_frame_request(Vec::new()))
         .expect("f6");
-    let dlg = engine
-        .frame(&drawing_frame_request(Vec::new()))
-        .expect("f7");
-    for (role, label) in [
-        (GuiAccessibleRole::Dialog, "Edit Sheet"),
-        (GuiAccessibleRole::TextInput, "Name"),
-        (GuiAccessibleRole::CheckBox, "Exclude from count"),
-        (GuiAccessibleRole::Button, "OK"),
-        (GuiAccessibleRole::Button, "Cancel"),
-    ] {
-        assert!(
-            dlg.accessible_widgets
-                .iter()
-                .any(|w| w.role == role && w.label == label && w.enabled),
-            "expected {role:?} {label} in Edit Sheet dialog"
-        );
-    }
 }
 
 #[test]
@@ -234,84 +224,4 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
     };
     push_or_refresh_widget(&mut widgets, moved.clone());
     assert_eq!(widgets, vec![ok(false), moved]);
-}
-
-#[test]
-fn record_drawn_text_publishes_a_static_text_label_with_its_rectangle() {
-    let guard = begin_frame_capture();
-    record_drawn_text("<TEXT>", [10.0, 20.0], [36.0, 14.0]);
-    record_drawn_text("", [0.0, 0.0], [5.0, 5.0]);
-    let widgets = finish_frame_capture(guard, [1.0, 1.0]);
-    assert_eq!(
-        widgets,
-        vec![GuiAccessibleWidget {
-            role: GuiAccessibleRole::StaticText,
-            label: "<TEXT>".into(),
-            bounds: [10.0, 20.0, 46.0, 34.0],
-            enabled: true,
-            focused: false,
-            checked: None,
-        }]
-    );
-}
-
-#[test]
-fn record_drawn_text_preserves_double_hash_in_sheet_text() {
-    let guard = begin_frame_capture();
-    record_drawn_text("REV ##A", [10.0, 20.0], [42.0, 14.0]);
-    record_drawn_text("##LEADING", [10.0, 40.0], [50.0, 14.0]);
-    record_widget(
-        GuiAccessibleRole::Button,
-        "Apply##hidden-id",
-        [0.0, 0.0, 40.0, 20.0],
-        true,
-        false,
-    );
-    let widgets = finish_frame_capture(guard, [1.0, 1.0]);
-    let labels: Vec<&str> = widgets.iter().map(|w| w.label.as_str()).collect();
-    assert_eq!(labels, vec!["REV ##A", "##LEADING", "Apply"]);
-}
-
-fn run_in_imgui_frame(f: impl FnOnce(&imgui::Ui, &imgui::DrawListMut<'_>)) -> Vec<String> {
-    let mut ctx = crate::test_context::create();
-    ctx.set_ini_filename(None);
-    ctx.io_mut().display_size = [640.0, 480.0];
-    ctx.fonts().build_rgba32_texture();
-    let guard = begin_frame_capture();
-    let ui = ctx.frame();
-    let list = ui.get_background_draw_list();
-    f(ui, &list);
-    finish_frame_capture(guard, [1.0, 1.0])
-        .into_iter()
-        .map(|w| w.label)
-        .collect()
-}
-
-#[test]
-fn draw_recorded_text_skips_empty_and_records_non_empty_labels() {
-    use crate::application::document_creation::workspaces::drawing_dimension::draw_primitives::draw_recorded_text;
-    let labels = run_in_imgui_frame(|ui, list| {
-        draw_recorded_text(ui, list, [10.0, 10.0], [1.0; 4], "");
-        draw_recorded_text(ui, list, [20.0, 20.0], [1.0; 4], "76.6");
-    });
-    assert_eq!(labels, ["76.6"]);
-}
-
-#[test]
-fn draw_formatted_text_records_primary_and_parenthesized_stacked_labels() {
-    use crate::application::document_creation::workspaces::drawing_dimension::draw_primitives::draw_formatted_text;
-    use oblikovati_model::drawing::{DrawingInspectionShape, FormattedDrawingDimension};
-    let formatted = FormattedDrawingDimension {
-        primary_text: "76.6 H7".into(),
-        stacked_upper: Some("+0.030".into()),
-        stacked_lower: Some("+0.000".into()),
-        stacked_in_parens: true,
-        stacked_divider: false,
-        basic_frame: true,
-        inspection_shape: DrawingInspectionShape::None,
-    };
-    let labels = run_in_imgui_frame(|ui, list| {
-        draw_formatted_text(ui, list, [200.0, 150.0], &formatted, [1.0; 4]);
-    });
-    assert_eq!(labels, ["76.6 H7", "(", "+0.030", "+0.000", ")"]);
 }

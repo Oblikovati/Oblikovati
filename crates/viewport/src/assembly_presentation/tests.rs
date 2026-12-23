@@ -3,6 +3,33 @@ use super::*;
 use crate::{ViewportScene, ViewportTriangle};
 use std::collections::BTreeMap;
 
+#[derive(Clone, Debug, Default)]
+struct AssemblyOccurrenceRecipe {
+    name: String,
+    component: String,
+    transform: Vec<f64>,
+    suppressed: bool,
+    hidden: bool,
+    virtual_: bool,
+}
+
+impl AssemblyOccurrenceRecipe {
+    fn placement(&self) -> Result<oblikovati_api::types::Matrix, String> {
+        let cells = if self.transform.is_empty() {
+            transform(1., 0.)
+        } else {
+            self.transform.as_slice().try_into().map_err(|_| {
+                format!(
+                    "occurrence {:?}: expected 16 matrix entries, got {}",
+                    self.name,
+                    self.transform.len()
+                )
+            })?
+        };
+        Ok(oblikovati_api::types::Matrix { cells })
+    }
+}
+
 #[derive(Debug, Default)]
 struct FakeScene {
     triangles: Vec<ViewportTriangle>,
@@ -27,6 +54,7 @@ fn transform(scale: f64, offset: f64) -> [f64; 16] {
 }
 impl AssemblyPresentationSource for FakeAssemblySource {
     type Output = FakeScene;
+    type Occurrence = AssemblyOccurrenceRecipe;
     fn empty(&mut self) -> FakeScene {
         FakeScene::default()
     }
@@ -38,6 +66,12 @@ impl AssemblyPresentationSource for FakeAssemblySource {
                 .ok_or_else(|| format!("missing assembly {owner}"))?
                 .clone(),
         ))
+    }
+    fn is_occurrence_visible(&self, occurrence: &AssemblyOccurrenceRecipe) -> bool {
+        !occurrence.suppressed && !occurrence.hidden && !occurrence.virtual_
+    }
+    fn occurrence_name<'a>(&self, occurrence: &'a AssemblyOccurrenceRecipe) -> &'a str {
+        &occurrence.name
     }
     fn component(&self, _: u64, occurrence: &AssemblyOccurrenceRecipe) -> Result<u64, String> {
         occurrence

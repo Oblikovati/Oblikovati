@@ -77,17 +77,8 @@ fn cut_edge_sketch_ids(doc: &PartDocument) -> Vec<DocumentSketchId> {
 }
 
 fn resolve_sketch_id(doc: &PartDocument, raw: i64) -> Result<DocumentSketchId, DomainError> {
-    let sketches = doc.sketches().sketches();
-    if raw > 0
-        && let Some(found) = sketches.iter().find(|s| s.id().0 == raw as u64)
-    {
-        return Ok(found.id());
-    }
-    sketches
-        .get(raw.max(0) as usize)
-        .or_else(|| sketches.last())
-        .map(|s| s.id())
-        .ok_or_else(|| cut_err("an existing sketch"))
+    let sketch = doc.sketches().at_wire_index(raw);
+    sketch.map(|item| item.id()).map_err(cut_err)
 }
 
 fn resolve_sketch_plane(

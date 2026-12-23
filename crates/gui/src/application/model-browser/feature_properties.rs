@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature Properties: a feature's name, when it is suppressed, and how it looks.
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiBrowserFeature, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 const TITLE: &str = "Feature Properties";
 const SIZE: [f32; 2] = [460., 380.];
@@ -33,6 +34,10 @@ pub struct GuiFeatureEdit {
     pub name: String,
     pub always_suppressed: bool,
     pub condition: Option<GuiFeatureCondition>,
+    /// Adaptive Sketch or Adaptive Parameters is chosen.
+    pub adaptive: bool,
+    /// An own appearance; `None` is As Body.
+    pub appearance: Option<String>,
 }
 #[derive(Debug)]
 struct Editing {
@@ -72,6 +77,8 @@ impl Editing {
             feature: self.feature,
             name: self.name.trim().to_owned(),
             always_suppressed: self.always,
+            adaptive: self.adaptive_sketch || self.adaptive_parameters,
+            appearance: self.appearance.clone(),
             condition: name
                 .filter(|_| self.conditional)
                 .map(|parameter| GuiFeatureCondition {
@@ -161,14 +168,14 @@ impl FeatureProperties {
 }
 /// A row of a list: choosing it closes the list and not the dialog under it.
 fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
-    ui.selectable_config(label).selected(selected).build()
+    ui.choice_row_config(label).selected(selected).build()
 }
 fn suppress_group(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
-    ui.text("Suppress");
-    if ui.checkbox("Always", &mut editing.always) && editing.always {
+    ui.plain_text("Suppress");
+    if ui.check_row("Always", &mut editing.always) && editing.always {
         editing.conditional = false;
     }
-    if ui.checkbox("If", &mut editing.conditional) && editing.conditional {
+    if ui.check_row("If", &mut editing.conditional) && editing.conditional {
         editing.always = false;
     }
     let _muted = ui.begin_disabled(!editing.conditional);
@@ -193,14 +200,14 @@ fn suppress_group(ui: &Ui, editing: &mut Editing, parameters: &[String]) {
     ui.input_text("Value##suppress", &mut editing.value).build();
 }
 fn adaptive_group(ui: &Ui, editing: &mut Editing) {
-    ui.text("Adaptive");
-    ui.checkbox("Sketch", &mut editing.adaptive_sketch);
+    ui.plain_text("Adaptive");
+    ui.check_row("Sketch", &mut editing.adaptive_sketch);
     ui.same_line();
-    ui.checkbox("Parameters", &mut editing.adaptive_parameters);
+    ui.check_row("Parameters", &mut editing.adaptive_parameters);
     ui.same_line();
     let _muted = ui.begin_disabled(true);
     let mut planes = false;
-    ui.checkbox("From/To Planes", &mut planes);
+    ui.check_row("From/To Planes", &mut planes);
 }
 fn appearance_row(ui: &Ui, editing: &mut Editing, browser: &GuiModelBrowser) {
     ui.set_next_item_width(CONTROL_WIDTH);

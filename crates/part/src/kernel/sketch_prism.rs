@@ -8,24 +8,25 @@ pub(crate) mod profile_decline;
 mod profile_offset;
 mod profile_pick;
 mod region_cache;
+mod region_outline;
 pub mod regions;
+pub(crate) use region_outline::{sketch_region_count, sketch_region_outline};
 pub(crate) mod thin_profile;
 mod thin_profile_emit;
 mod thin_profile_geom;
 mod thin_profile_intersect;
 mod thin_profile_spline;
 pub use open_chains::discover_open_sketch_chains;
-pub use prefetch::with_prewarmed_sketch_regions;
+#[cfg(test)]
 pub use profile_offset::offset_sketch_profile;
-pub use profile_pick::{
-    SketchProfilePickTarget, pick_sketch_profile, pick_sketch_profile_with_triangles,
-    sketch_profile_region_triangles,
-};
+
 pub use regions::{
-    SketchRegionBoundary, SketchRegionCurveUse, SketchRegionMeasure,
-    certified_sketch_region_measures, certified_sketch_regions,
-    certified_sketch_regions_with_datums, certified_sketch_regions_with_policy, pick_sketch_region,
-    pick_sketch_region_index,
+    SketchRegionBoundary, certified_sketch_regions_with_policy, pick_sketch_region_index,
+};
+#[cfg(test)]
+pub use regions::{
+    SketchRegionCurveUse, certified_sketch_region_measures, certified_sketch_regions,
+    pick_sketch_region,
 };
 pub(crate) mod certified;
 mod incidence;
@@ -37,10 +38,19 @@ use crate::kernel::{
     EvaluationPhase as Phase, PrismProbeDefinition, PrismProbeSnapshot,
 };
 use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot};
+#[cfg(test)]
 pub use certified::retain_certified_sketch_prism;
-pub use profile_extent::{SketchProfileExtent, sketch_profile_extent};
+#[cfg(test)]
+pub use profile_extent::sketch_profile_extent;
 /// Consume current converged geometry and placement before retaining a diagnostic prism.
 /// Example: `retain_selected_sketch_prism(&snapshot, sketch_id, &selection, [0., 0., 2.])?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_selected_sketch_prism<S: crate::eval_source::PartEvalSource + ?Sized>(
     snapshot: &S,
     sketch_id: DocumentSketchId,
@@ -57,6 +67,13 @@ pub fn retain_selected_sketch_prism<S: crate::eval_source::PartEvalSource + ?Siz
 }
 /// Resolve authored scalar sources through the current document before kernel construction.
 /// Example: `retain_sketch_prism_definition(&snapshot, &definition)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_sketch_prism_definition<S: crate::eval_source::PartEvalSource + ?Sized>(
     snapshot: &S,
     definition: &SketchPrismDefinition,

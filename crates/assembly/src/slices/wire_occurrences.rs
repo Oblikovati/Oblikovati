@@ -4,7 +4,8 @@
 
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
-    document::{AssemblyDocument, identity_transform},
+    document::AssemblyDocument,
+    document_ops::normalize_transform,
     slices::wire::{
         decode_json, encode_json, encode_occurrence_result, to_occurrence_info, wire_err,
     },
@@ -129,7 +130,7 @@ fn handle_copy(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainE
             .placement()
             .map_err(|e| wire_err("copy", e))?
             .cells;
-        let new_id = doc.clone_occurrence_with_transform(src_id, cells.to_vec(), None)?;
+        let new_id = doc.clone_occurrence_with_transform(src_id, cells.to_vec())?;
         created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
     }
     encode_json(&NewOccurrencesResult {
@@ -150,7 +151,7 @@ fn handle_mirror(doc: &mut AssemblyDocument, json: &str) -> Result<String, Domai
             .map_err(|e| wire_err("mirror", e))?
             .cells;
         let mirrored = mul_mat4(&reflect, &base);
-        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec(), None)?;
+        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec())?;
         created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
     }
     encode_json(&NewOccurrencesResult {
@@ -255,24 +256,36 @@ fn make_bom_row(idx: usize, key: BomKey, grouped: &mut BomGroupMap) -> Option<BO
     })
 }
 
+const BOM_CSV_COLUMNS: [&str; 5] = ["Item", "Part Number", "Description", "Qty", "Structure"];
+
 fn render_bom_csv(rows: &[BOMRowInfo], extra_cols: &[String]) -> String {
-    let mut out = String::from("Item,Part Number,Description,Qty,Structure");
-    for col in extra_cols {
-        out.push(',');
-        out.push_str(col);
-    }
-    out.push('\n');
+    let extra = extra_cols.iter().map(String::as_str);
+    let mut out = csv_record(BOM_CSV_COLUMNS.into_iter().chain(extra));
     for row in rows {
-        out.push_str(&format!(
-            "{},{},{},{},{}",
-            row.item_number, row.part_number, row.description, row.quantity, row.structure.0
-        ));
-        for _ in extra_cols {
-            out.push(',');
-        }
-        out.push('\n');
+        let (item, quantity) = (row.item_number.to_string(), row.quantity.to_string());
+        let cells = [&item, &row.part_number, &row.description, &quantity];
+        let structure = row.structure.0.as_ref();
+        let empty = extra_cols.iter().map(|_| "");
+        out += &csv_record(
+            cells
+                .into_iter()
+                .map(String::as_str)
+                .chain([structure])
+                .chain(empty),
+        );
     }
     out
+}
+
+/// One line of a CSV file (RFC 4180): a cell with a separator or a quotation mark has quotes.
+fn csv_record<'cell>(cells: impl Iterator<Item = &'cell str>) -> String {
+    let quoted: Vec<_> = cells
+        .map(|cell| match cell.contains([',', '"', '\n', '\r']) {
+            true => format!("\"{}\"", cell.replace('"', "\"\"")),
+            false => cell.to_owned(),
+        })
+        .collect();
+    quoted.join(",") + "\n"
 }
 
 pub(super) fn resolve_source_ids(
@@ -341,11 +354,7 @@ fn structure_from_spelling(spelling: &str) -> BOMStructure {
 }
 
 pub(super) fn matrix_cells_or_identity(m: &Matrix) -> Vec<f64> {
-    if m.cells.iter().all(|&v| v == 0.0) {
-        identity_transform()
-    } else {
-        m.cells.to_vec()
-    }
+    normalize_transform(m.cells.to_vec())
 }
 
 pub(super) fn normalize_vec3(arr: [f64; 3], label: &str) -> Result<[f64; 3], DomainError> {

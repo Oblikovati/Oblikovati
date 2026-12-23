@@ -111,7 +111,7 @@ fn hydrate_trim_preserves_keep_outside() {
     };
     let def =
         PartFeatureDefinition::Surfacing(Box::new(SurfacingFeatureDefinition::new(op).unwrap()));
-    let values = (TRIM_SPEC.hydrate_edit)(&def, doc.parameters());
+    let values = (TRIM_SPEC.hydrate_edit)(&def, &doc);
     assert_eq!(
         values.get("trimMode"),
         Some(&PanelValue::Choice("KeepOutside".into()))
@@ -143,7 +143,7 @@ fn hydrate_mesh_preserves_solid_true() {
         SurfacingFeatureDefinition::new_with_mesh_options(op, SurfacingInputRefs::default(), opts)
             .unwrap(),
     ));
-    let values = (MESH_SPEC.hydrate_edit)(&def, doc.parameters());
+    let values = (MESH_SPEC.hydrate_edit)(&def, &doc);
     assert_eq!(values.get("solid"), Some(&PanelValue::Toggle(true)));
 }
 
@@ -321,7 +321,7 @@ fn hydrate_stitch_emits_body_id_tokens() {
     use super::modify::STITCH_SPEC;
     let doc = PartDocument::new(DocumentId::new(11).unwrap(), "StitchHydrate");
     let def = sample_stitch_def();
-    let values = (STITCH_SPEC.hydrate_edit)(&def, doc.parameters());
+    let values = (STITCH_SPEC.hydrate_edit)(&def, &doc);
     assert_eq!(
         values.get("surfaces"),
         Some(&PanelValue::Selection(vec![
@@ -414,7 +414,7 @@ fn hydrate_and_edit_stitch_preserves_multi_output_producer_surfaces() {
     let (mut doc, mut eval, [_, _, sid], _, _) = live_stitch_fixture(14);
     let (ka, kb) = (multi_output_key(5, 1), multi_output_key(5, 2));
     let def = stitch_def_from_keys(vec![ka.clone(), kb.clone()]);
-    let vals = (STITCH_SPEC.hydrate_edit)(&def, doc.parameters());
+    let vals = (STITCH_SPEC.hydrate_edit)(&def, &doc);
     let expected = PanelValue::Selection(vec![hex_key(&ka), hex_key(&kb)]);
     assert_eq!(vals.get("surfaces"), Some(&expected));
     let ambig = edit_req_for(sid.0, json!({"surfaces": ["body:5", "body:5"]}));

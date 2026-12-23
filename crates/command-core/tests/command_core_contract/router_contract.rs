@@ -388,3 +388,26 @@ fn macos_command_super_modifier_routes_primary_shortcut_chords() {
         } if command_id == "Edit.Redo"
     ));
 }
+
+/// An open menu had no Escape: the key cancelled a command and the menu stayed (#4308).
+#[test]
+fn an_open_popup_owns_its_keys_but_not_the_control_shortcuts() {
+    let router = KeyboardRouter::with_canonical_defaults();
+    let menu = RouterContext {
+        popup_open: true,
+        ..RouterContext::default()
+    };
+    let plain = KeyModifiers::default();
+    let ctrl = KeyModifiers {
+        ctrl: true,
+        ..plain
+    };
+    let owned = RouteDecision::ModalTextWidget;
+    let escape = press(PhysicalKey::Escape, None, plain);
+    let letter = press(PhysicalKey::L, Some('l'), plain);
+    assert_eq!(router.route(&escape, &menu), owned);
+    assert_eq!(router.route(&letter, &menu), owned);
+    assert_ne!(router.route(&escape, &RouterContext::default()), owned);
+    let undo = press(PhysicalKey::Z, Some('z'), ctrl);
+    assert_ne!(router.route(&undo, &menu), owned);
+}

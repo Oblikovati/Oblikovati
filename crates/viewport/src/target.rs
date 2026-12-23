@@ -45,10 +45,15 @@ impl ViewTarget {
 }
 
 impl ViewTarget {
+    /// A minimized or hidden native window has no drawable; an offscreen view always has one.
+    pub fn is_presentable(&self) -> bool {
+        match self {
+            Self::Native(native) => native.is_mapped(),
+            Self::Offscreen(_) => true,
+        }
+    }
     pub fn require_presentation(&self) -> Result<(), String> {
-        if let Self::Native(native) = self
-            && !native.is_mapped()
-        {
+        if !self.is_presentable() {
             return Err("native viewport redraw: expected a mapped drawable; hidden view has no presentation".into());
         }
         Ok(())

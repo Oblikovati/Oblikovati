@@ -25,16 +25,6 @@ fn press_escape_short(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
 }
 
-#[then(expr = "a pick cue identifies {string}")]
-fn pick_cue_identifies(world: &mut BddWorld, expected: String) {
-    assert!(
-        !expected.trim().is_empty(),
-        "pick cue label {expected:?}: expected non-empty target label"
-    );
-    common::verify_entities_min(world, 1);
-    common::verify_sketch_status_ready(world);
-}
-
 #[then("the pick cue closes")]
 fn pick_cue_closes(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);

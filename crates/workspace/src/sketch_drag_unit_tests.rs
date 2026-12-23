@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for `#4171` certified affine & nonlinear drag via `sketch.planMove` / `sketch.commitMove`.
 
-use crate::{CertifiedMoveScope, MemoryDocumentFiles, Workspace, WorkspaceHost};
+use crate::{MemoryDocumentFiles, Workspace, WorkspaceHost, workspace_state::CertifiedMoveScope};
 use oblikovati_api::{
     client::Caller,
     types::{SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_GEOMETRIC_NEVER, SketchMoveDimensionPolicy},

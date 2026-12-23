@@ -60,20 +60,6 @@ fn given_home_and_previews_dialog_with_highlight(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
 
-#[then("the Select Window dialog closes")]
-fn then_home_and_previews_dialog_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Window", "then_home_and_previews_dialog_closed");
-}
-
-#[then("the original part remains displayed in the workspace")]
-fn then_home_and_previews_original_displayed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_home_and_previews_original_displayed",
-    );
-}
-
 #[given("two parts are open in the MCAD Software")]
 fn given_home_and_previews_two_parts(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
@@ -89,47 +75,9 @@ fn given_home_and_previews_second_in_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
 }
 
-#[when("I select the second part from the menu")]
-fn when_home_and_previews_select_second_row(world: &mut BddWorld) {
-    ops::click_control(world, "Part");
-}
-
-#[when("the user selects the second part from the menu")]
-fn when_home_and_previews_select_second_row_2(world: &mut BddWorld) {
-    ops::click_control(world, "Part");
-}
-
-#[then("its sketch viewport and model browser are displayed")]
-fn then_home_and_previews_sketch_and_browser(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser", "Viewport"],
-        "then_home_and_previews_sketch_and_browser",
-    );
-}
-
-#[then("its sketch editing environment remains active")]
-fn then_home_and_previews_sketch_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["sketch", "editing", "environment"],
-        "then_home_and_previews_sketch_remains",
-    );
-}
-
-#[then("the first part remains open")]
-fn then_home_and_previews_first_open(world: &mut BddWorld) {
-    ops::assert_active_doc_open(world, "then_home_and_previews_first_open");
-}
-
 #[given("a part is open in the MCAD Software")]
 fn given_home_and_previews_part_open(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-}
-
-#[when("I choose Home from the View tab's Switch menu")]
-fn when_home_and_previews_home_from_switch(world: &mut BddWorld) {
-    ops::click_control(world, "Home");
 }
 
 #[when("the user chooses Home from the View ribbon Switch menu")]
@@ -142,65 +90,7 @@ fn when_home_and_previews_home_from_switch_3(world: &mut BddWorld) {
     ops::click_control(world, "Home");
 }
 
-#[when("the user chooses Home from the View tab's Switch menu")]
-fn when_home_and_previews_home_from_switch_4(world: &mut BddWorld) {
-    ops::click_control(world, "Home");
-}
-
-#[then("the Home workspace displays its recent documents")]
-fn then_home_and_previews_home_displayed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Home", "Recent"],
-        "then_home_and_previews_home_displayed",
-    );
-}
-
-#[then("the Home workspace and its recent documents are displayed")]
-fn then_home_and_previews_home_displayed_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Home", "Recent"],
-        "then_home_and_previews_home_displayed_2",
-    );
-}
-
-#[then("the Home workspace becomes active")]
-fn then_home_and_previews_home_displayed_3(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Home"], "then_home_and_previews_home_displayed_3");
-}
-
-#[then("the Home workspace becomes active again")]
-fn then_home_and_previews_home_displayed_4(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Home"], "then_home_and_previews_home_displayed_4");
-}
-
-#[then("the part remains available in the document tab strip")]
-fn then_home_and_previews_part_in_strip(world: &mut BddWorld) {
-    ops::assert_tab_count_at_least(world, 1, "then_home_and_previews_part_in_strip");
-}
-
 #[then("the part document remains available as an open tab")]
 fn then_home_and_previews_part_in_strip_2(world: &mut BddWorld) {
     ops::assert_tab_count_at_least(world, 1, "then_home_and_previews_part_in_strip_2");
-}
-
-#[when("I select the part's document tab")]
-fn when_home_and_previews_select_part_tab(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
-}
-
-#[when("I select the remaining part tab")]
-fn when_home_and_previews_select_part_tab_2(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
-}
-
-#[when("the user selects the remaining part tab")]
-fn when_home_and_previews_select_part_tab_3(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
-}
-
-#[when("the user selects the part's document tab")]
-fn when_home_and_previews_select_part_tab_4(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
 }

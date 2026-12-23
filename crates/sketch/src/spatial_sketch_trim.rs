@@ -20,20 +20,6 @@ pub enum SpatialLineTrimOutcome {
     NoBoundary,
 }
 
-/// Find the intersection of two 3D line segments within `tol` (in working length units).
-///
-/// Returns `(s, u, point)` where `s` and `u` are parameters in `[0, 1]` on `a` and `b`.
-/// Example: `segment_segment_intersection_3d([-5.0, 0.0, 3.0], [5.0, 0.0, 3.0], [0.0, -4.0, 3.0], [0.0, 4.0, 3.0], 1e-3)`.
-pub fn segment_segment_intersection_3d(
-    a0: [f64; 3],
-    a1: [f64; 3],
-    b0: [f64; 3],
-    b1: [f64; 3],
-    tol: f64,
-) -> Option<(f64, f64, [f64; 3])> {
-    super::edit_helpers::line_segment_intersection_3d(a0, a1, b0, b1, tol, false)
-}
-
 /// Compute how `line_id` should be trimmed at `pick_point` against other curves in `sketch`.
 ///
 /// Example: `plan_line_trim(&sketch, line_id, [-2.5, 0.0, 3.0], 1e-3)`.

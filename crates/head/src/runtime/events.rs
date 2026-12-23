@@ -6,7 +6,7 @@ use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportEvent, ViewportInput};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -30,6 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         self.try_route_key_event(event)
+            || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
             || self.try_route_sketch3d_pointer_event(event)
     }
@@ -46,19 +47,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
+        if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
+            self.note_cursor(*position);
+            self.drag_sketch_label(*position);
+        }
+        match input_routing::released_button(event) {
+            Some((ViewportButton::Left, position)) => self.release_sketch_label(position),
+            Some((ViewportButton::Right, position)) => self.open_sketch_menu(position),
+            _ => {}
+        }
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
         if self.try_route_pick_click(position)
             || self.try_route_drawing_viewport_click(position)
-            || self.try_route_sketch_viewport_click(position)
+            || self.try_route_sketch_click(position, input_routing::extends_selection(event))
         {
             return true;
         }
-        if self.part_panel.is_active() {
-            let _ = self.try_route_part_viewport_click(position);
-        }
-        false
+        self.try_route_panel_click(position)
     }
 
     fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {
@@ -189,7 +196,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None if self.shell.property_panel().is_open()
                 && !self.has_non_repl_declarative_panel() =>
             {
-                self.close_surfacing_panel();
+                self.shell.close_property_panel();
             }
             _ => {}
         }
@@ -198,20 +205,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
             || self.shell.active_shell_panel().is_some()
-            || self.sketch_panels.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
             || self.shell.active_assembly_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
             || self.shell.active_sketch3d_panel().is_some()
-            || self
-                .active_surfacing_panel()
-                .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
     pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
         if self.prepare_sketch3d_repl_line(line) {
             return CommandLineResult::default();
+        }
+        if let Some(reply) = self.try_command_word(line) {
+            return reply;
         }
         let prev_cmd = self
             .workspace
@@ -253,11 +259,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.cancel_viewport_pick() || self.dismiss_active_domain_panel() {
+        if self.close_sketch_menu()
+            || self.cancel_viewport_pick()
+            || self.cancel_label_drag()
+            || self.dismiss_active_domain_panel()
+            || self.clear_sketch_selection()
+            || self.clear_model_selection()
+        {
             return;
         }
         let res = self.workspace.escape_command_line();
-        self.close_surfacing_panel();
+        self.shell.close_property_panel();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()
         } else {
@@ -275,8 +287,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_shell_panel();
             return true;
         }
-        if self.sketch_panels.active_panel().is_some() {
-            let _ = self.cancel_sketch_panel();
+        if self.frame.sketch_move.is_some() {
+            self.finish_sketch_move_session();
             return true;
         }
         self.cancel_sketch3d_panel()
@@ -334,32 +346,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_shared_panel_field_change(field_id, value);
     }
 
-    /// Edit the shared property panel, then forward to the sketch panel or the REPL tool.
+    /// Edit the shared property panel, then forward to the REPL tool.
     fn apply_shared_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
         let _ = self
             .shell
             .property_panel_mut()
             .edit_field(field_id, value.clone());
-        let has_sketch = self.sketch_panels.active_panel().is_some();
-        if has_sketch {
-            self.sync_sketch_panel_field(field_id, &value);
-        }
-        let local_panel = has_sketch || self.part_panel.is_active();
+        let local_panel = self.part_panel.is_active();
         if !local_panel || self.workspace.repl().active_tool().is_some() {
             self.forward_repl_field_change(field_id, value);
         }
-    }
-
-    fn sync_sketch_panel_field(&mut self, field_id: &str, value: &PanelValue) {
-        if let PanelValue::Toggle(vis) = value {
-            if field_id == "show_constraints" {
-                let _ = self.set_sketch_constraint_glyphs_visible(*vis);
-            } else if field_id == "show_dof" {
-                let _ = self.set_sketch_dof_glyphs_visible(*vis);
-            }
-        }
-        let formatted = oblikovati_gui::sketch_panels::format_panel_value(value);
-        let _ = self.commit_sketch_hud_field(field_id, &formatted);
     }
 
     fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
@@ -428,8 +424,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.commit_assembly_panel(keep_open);
             return true;
         }
-        if self.sketch_panels.active_panel().is_some() {
-            self.commit_active_sketch_panel(keep_open);
+        if self.active_sketch_tool().is_some() {
+            self.finish_sketch_tool(keep_open);
             return true;
         }
         if self.sketch3d_panels.active_panel().is_some() {
@@ -437,22 +433,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         false
-    }
-
-    pub(super) fn commit_active_sketch_panel(&mut self, keep_open: bool) {
-        let res = if keep_open {
-            self.commit_sketch_panel_with_mode(true)
-        } else {
-            self.commit_sketch_panel()
-        };
-        match res {
-            Ok(_) => {
-                if let Err(err) = self.sync_display_from_workspace() {
-                    self.status_message = err;
-                }
-            }
-            Err(err) => self.on_panel_commit_err(err),
-        }
     }
 
     pub(super) fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {
@@ -466,7 +446,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         } else {
             let _ = self.part_panel.cancel();
-            self.close_surfacing_panel();
+            self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
@@ -476,23 +456,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
         self.maybe_open_constraint_dialog_for_error(&msg);
-        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+        // The command line tool of a 3D sketch command has no selection fields, but its panel does.
+        let has_own_panel = self.sketch3d_panels.active_panel().is_some();
+        let tool = self.workspace.repl().active_tool();
+        if let Some(spec) = tool.filter(|_| !has_own_panel).map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
         self.shell
             .property_panel_mut()
             .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
     }
+}
 
-    pub(super) fn dispatch_wire_command_line_submit(
-        &mut self,
-        request: &[u8],
-    ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
-        let args: oblikovati_api::wire::SubmitCommandLineArgs =
-            oblikovati_workspace::decode_wire_arguments(method, request)?;
-        let reply = self.submit_repl_line(&args.line);
-        self.sync_camera_from_workspace();
-        oblikovati_workspace::encode_wire_reply(&reply)
-    }
+/// The events of the next frame; a press or a wheel turn that follows a pointer move waits for one frame more.
+///
+/// Dear ImGui refuses the press on a tab while the pointer was above another control in the frame
+/// before. A slow frame receives the move and the press together, and the click was lost (#4308).
+/// The wheel waits too: the panel that the pointer left would take it until the next frame.
+///
+/// Example: `take_frame_events(&mut pending)` with a move and a press leaves the press in `pending`.
+pub(super) fn take_frame_events(pending: &mut Vec<ViewportEvent>) -> Vec<ViewportEvent> {
+    let mut moved = false;
+    let press_after_move = pending.iter().position(|event| match event {
+        ViewportEvent::Input(ViewportInput::Motion { .. }) => {
+            moved = true;
+            false
+        }
+        ViewportEvent::Input(
+            ViewportInput::Button { pressed: true, .. } | ViewportInput::Wheel { .. },
+        ) => moved,
+        _ => false,
+    });
+    let later = press_after_move.map(|index| pending.split_off(index));
+    std::mem::replace(pending, later.unwrap_or_default())
 }

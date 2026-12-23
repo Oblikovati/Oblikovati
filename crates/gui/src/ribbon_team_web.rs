@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Tools resource panel follows the Go desktop's dockable browser handoff.
 use crate::GuiShellAction;
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
@@ -41,7 +42,7 @@ impl TeamWebWindow {
         }
         crate::widget_abi::window_size(ui, [360., 145.], Condition::FirstUseEver);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            ui.text(RESOURCE);
+            ui.plain_text(RESOURCE);
             if crate::widget_abi::button(ui, "Open in Browser", [140., 26.]) {
                 actions.push(GuiShellAction::OpenTeamWebInBrowser(RESOURCE));
             }

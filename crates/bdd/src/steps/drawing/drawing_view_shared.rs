@@ -83,7 +83,7 @@ fn project_view_above_and_confirm(world: &mut BddWorld) {
         .add_projected(&AddProjectedViewArgs {
             name: "VIEW:2".into(),
             base_view: base,
-            direction: "top".into(),
+            direction: "up".into(),
             center_xmm: 120.0,
             center_ymm: 185.0,
         })

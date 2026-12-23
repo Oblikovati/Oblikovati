@@ -3,21 +3,6 @@
 use super::SketchError;
 use oblikovati_api::types::{SketchTextField, SketchTextFraction, SketchTextRun, SketchTextStyle};
 use std::borrow::Cow;
-use std::ops::Range;
-
-/// The authored marker and display value use independent UTF-8 byte ranges.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SketchTextFieldSpan {
-    pub authored: Range<usize>,
-    pub display: Range<usize>,
-}
-
-/// Text and field bounds for an editor displaying expanded linked values.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SketchTextFieldProjection {
-    pub content: String,
-    pub fields: Vec<SketchTextFieldSpan>,
-}
 
 /// Resolve linked values and move style boundaries to their display offsets.
 /// For example, a field whose resolver returns `"10.000"` styles all six characters
@@ -31,21 +16,6 @@ pub fn resolve_sketch_text_display(
     }
     let expansion = expand_style(authored, &mut value_of)?;
     Ok(Cow::Owned(expansion.rebase_style(authored)?))
-}
-
-pub(super) fn project_sketch_text_fields(
-    authored: &SketchTextStyle,
-    mut value_of: impl FnMut(&SketchTextField) -> Result<String, SketchError>,
-) -> Result<SketchTextFieldProjection, SketchError> {
-    let expansion = expand_style(authored, &mut value_of)?;
-    Ok(SketchTextFieldProjection {
-        content: expansion.content,
-        fields: expansion
-            .offsets
-            .into_iter()
-            .map(|offset| offset.span)
-            .collect(),
-    })
 }
 
 fn expand_style(
@@ -75,7 +45,6 @@ struct FieldOffset {
     source_scalar: u32,
     // A field extends only the boundaries strictly after its placeholder.
     cumulative_shift: u32,
-    span: SketchTextFieldSpan,
 }
 
 fn expand_source(
@@ -88,10 +57,10 @@ fn expand_source(
         offsets: Vec::with_capacity(fields.len()),
     };
     let mut next = fields.iter().peekable();
-    for (scalar, (byte, ch)) in source.char_indices().enumerate() {
+    for (scalar, ch) in source.chars().enumerate() {
         if next.peek().is_some_and(|field| field.at as usize == scalar) {
             let field = next.next().unwrap();
-            expansion.push_field(field.at, byte..byte + ch.len_utf8(), &value_of(field)?)?;
+            expansion.push_field(field.at, &value_of(field)?)?;
         } else {
             expansion.content.push(ch);
         }
@@ -100,12 +69,7 @@ fn expand_source(
 }
 
 impl FieldExpansion {
-    fn push_field(
-        &mut self,
-        position: u32,
-        authored: Range<usize>,
-        value: &str,
-    ) -> Result<(), SketchError> {
+    fn push_field(&mut self, position: u32, value: &str) -> Result<(), SketchError> {
         if value.is_empty() || value.contains('\0') {
             return Err(SketchError::Definition(format!(
                 "text field at {position} resolves to {value:?}: expected nonempty text without NUL"
@@ -119,15 +83,10 @@ impl FieldExpansion {
         let shift = prior_shift
             .checked_add(length - 1)
             .ok_or_else(|| expansion_error(u64::from(prior_shift) + u64::from(length) - 1))?;
-        let display_start = self.content.len();
         self.content.push_str(value);
         self.offsets.push(FieldOffset {
             source_scalar: position,
             cumulative_shift: shift,
-            span: SketchTextFieldSpan {
-                authored,
-                display: display_start..self.content.len(),
-            },
         });
         Ok(())
     }

@@ -6,6 +6,7 @@ use oblikovati_api::types::{
     SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
 };
 use oblikovati_foundation::{DocumentId, DomainError};
+use oblikovati_storage::SavedPicture;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -47,9 +48,13 @@ pub(crate) struct PendingSketchMovePlan {
 /// Scalar flags and auxiliary session maps held inside [`crate::workspace_state::WorkspaceState`].
 pub(crate) struct WorkspaceSessionScalars {
     pub(crate) active_document: Option<DocumentId>,
+    /// The documents in the order of their last activation; the last one is in front.
+    pub(crate) activation_order: Vec<DocumentId>,
     pub(crate) next_document_id: u64,
     pub(crate) camera_projection: ProjectionTypeEnum,
     pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
+    /// The picture for the next save of each document; `None` removes the saved picture.
+    pub(crate) document_pictures: BTreeMap<DocumentId, Option<SavedPicture>>,
     pub(crate) display_mode: DisplayModeEnum,
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
@@ -59,15 +64,18 @@ pub(crate) struct WorkspaceSessionScalars {
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
     pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
+    pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
 }
 
 impl Default for WorkspaceSessionScalars {
     fn default() -> Self {
         Self {
             active_document: None,
+            activation_order: Vec::new(),
             next_document_id: 1,
             camera_projection: ORTHOGRAPHIC_PROJECTION,
             document_cameras: BTreeMap::new(),
+            document_pictures: BTreeMap::new(),
             display_mode: SHADED_WITH_EDGES_RENDERING,
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
@@ -77,7 +85,23 @@ impl Default for WorkspaceSessionScalars {
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
             sketch_wire_sessions: BTreeMap::new(),
+            refused_dimension: None,
         }
+    }
+}
+
+impl WorkspaceSessionScalars {
+    pub(crate) fn note_active(&mut self, id: DocumentId) {
+        self.active_document = Some(id);
+        self.activation_order.retain(|known| *known != id);
+        self.activation_order.push(id);
+    }
+
+    /// The user goes back to the document that was in front before the closed one.
+    pub(crate) fn next_after_close(&mut self, closed: DocumentId) -> Option<DocumentId> {
+        self.activation_order.retain(|known| *known != closed);
+        self.active_document = self.activation_order.last().copied();
+        self.active_document
     }
 }
 

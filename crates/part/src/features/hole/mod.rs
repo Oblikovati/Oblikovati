@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Hole` (alias `"H"`, shortcut `"Shift+H"`).
 
+mod clearance;
 mod edit;
+mod panel;
+mod shown;
+mod wire_add;
 
-use self::edit::{apply_edit, apply_hole_seat, hole_seat_label};
+use crate::features::panel_values::{face_values, length_value};
+pub(crate) use panel::panel_request;
+pub(crate) use wire_add::wire_add;
+
+use self::edit::apply_edit;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        hole::{
-            HoleDefinition, HoleExtent, HoleOptions, HoleOriginPlane, HolePosition, HoleRecipe,
-            HoleTerminationSurface,
-        },
+        hole::{HoleExtent, HoleTerminationSurface},
         part::PartFeatureDefinition,
-        work_geometry::DatumLength,
     },
     features::{
-        spec::{
-            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            expr_val, panel_map, sel_val,
-        },
+        spec::{InitialPanelValues, PartSliceMeta, PartSliceSpec, panel_map, sel_val},
         wire_helpers::{
             ResolvedPlaneRef,
             dto::{decode_wire_ref, json_selector_str, owner_body_for_face},
-            json_datum_length, json_name, json_opt_length_cm, resolve_body_and_face,
-            resolve_origin_or_work_plane, scalar, wire_err,
+            origin_plane_ref, resolve_origin_or_work_plane, scalar, wire_err,
         },
     },
     kernel::body_queries::hex_key,
@@ -33,8 +33,8 @@ use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET},
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_command_core::WireEndpoint;
+use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
 
@@ -43,56 +43,6 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Hole feature"),
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Hole feature"),
 ];
-
-const FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "placement",
-        label: "Placement Face",
-        kind: SelectorKind::Face,
-        min_count: 1,
-        max_count: Some(1),
-    },
-    FieldBlueprint::PositiveQuantity {
-        id: "diameter",
-        label: "Diameter",
-        dimension: Dimension::Length,
-        default_expr: "6 mm",
-    },
-    FieldBlueprint::Choice {
-        id: "termination",
-        label: "Termination",
-        options: &["ThroughAll", "Distance", "ToSurface"],
-        default_selected: "ThroughAll",
-        radio: false,
-    },
-    FieldBlueprint::Selector {
-        id: "termination_surface",
-        label: "Termination Surface",
-        kind: SelectorKind::WorkPlane,
-        min_count: 0,
-        max_count: Some(1),
-    },
-    FieldBlueprint::PositiveQuantity {
-        id: "depth",
-        label: "Depth",
-        dimension: Dimension::Length,
-        default_expr: "10 mm",
-    },
-    FieldBlueprint::Choice {
-        id: "seat",
-        label: "Seat",
-        options: &["None", "Counterbore", "Countersink", "Spotface"],
-        default_selected: "None",
-        radio: false,
-    },
-];
-
-const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "hole",
-    title: "Hole Geometry",
-    collapsed: false,
-    fields: FIELDS,
-}];
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
@@ -112,122 +62,32 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         supports_dim_input: true,
         wire_endpoints: WIRE,
     },
-    sections: SECTIONS,
+    sections: panel::SECTIONS,
     primary_quantity_id: Some("diameter"),
     require_positive_primary: true,
     hydrate_edit,
     scalars,
     apply_edit,
+    panel_request,
 };
 
-pub(crate) fn wire_add(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (body, face) = resolve_hole_placement(doc, eval, v)?;
-    let recipe = hole_recipe(doc, eval, body, face, v)?;
-    let def = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("hole", e))?;
-    Ok((
-        json_name(v, "Hole"),
-        PartFeatureDefinition::Hole(Box::new(def)),
-    ))
-}
-
-fn resolve_hole_placement(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<(Vec<u8>, Vec<u8>), DomainError> {
-    if v.get("faceKey").is_some_and(|f| !f.is_null()) {
-        return resolve_body_and_face(doc, eval, v);
-    }
-    let raw = non_empty_selector(v, "placement")?.ok_or_else(|| {
-        wire_err(
-            format!("hole placement args={v}"),
-            "placement face selector or faceKey",
-        )
-    })?;
-    resolve_planar_face_selector(doc, eval, raw.trim(), "placement")
-}
-
-fn hole_recipe(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    body: Vec<u8>,
-    face: Vec<u8>,
-    v: &Value,
-) -> Result<HoleRecipe, DomainError> {
-    let diameter = json_datum_length(doc, v, "diameter", 0.6)?;
-    let extent = hole_add_extent(doc, eval, v)?;
-    let mut recipe = HoleRecipe {
-        version: 1,
-        body,
-        face,
-        position: HolePosition::FaceCentroid,
-        diameter,
-        extent,
-        options: HoleOptions::default(),
-    };
-    let _ = apply_hole_seat(doc, &mut recipe, Some(v))?;
-    recipe.version = recipe.canonical_version();
-    Ok(recipe)
-}
-
-fn hole_add_extent(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<HoleExtent, DomainError> {
-    let term = v.get("termination").and_then(Value::as_str);
-    match term.map(str::to_ascii_lowercase).as_deref() {
-        Some("throughall") => Ok(HoleExtent::ThroughAll),
-        Some("distance") => Ok(HoleExtent::Distance(DatumLength::Constant(
-            json_opt_length_cm(doc, v, "depth")?.unwrap_or(1.0),
-        ))),
-        Some("tosurface") => hole_to_surface(doc, eval, Some(v), &HoleExtent::ThroughAll),
-        Some(other) => Err(wire_err(
-            format!("hole termination {other:?}"),
-            "ThroughAll, Distance, or ToSurface",
-        )),
-        None => hole_default_add_extent(doc, eval, v),
-    }
-}
-
-fn hole_default_add_extent(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    v: &Value,
-) -> Result<HoleExtent, DomainError> {
-    if termination_surface_arg(Some(v))?.is_some() {
-        return hole_to_surface(doc, eval, Some(v), &HoleExtent::ThroughAll);
-    }
-    match json_opt_length_cm(doc, v, "depth")? {
-        Some(d) => Ok(HoleExtent::Distance(DatumLength::Constant(d))),
-        None => Ok(HoleExtent::ThroughAll),
-    }
-}
-
-fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> InitialPanelValues {
+fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Hole(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let diameter = r.diameter.resolve(params).unwrap_or(0.6);
-    let (term, depth) = hole_termination(&r.extent, params);
-    let placement = format!("face:{}", hex_key(&r.face));
-    let term_surface = hole_termination_surface_tags(&r.extent);
-    panel_map([
-        ("placement", sel_val(vec![placement])),
-        ("diameter", expr_val(diameter, "cm")),
-        ("termination", PanelValue::Choice(term.into())),
-        ("termination_surface", sel_val(term_surface)),
-        ("depth", expr_val(depth, "cm")),
+    let mut values = panel_map([
+        ("placement", face_values(std::slice::from_ref(&r.face))),
+        ("diameter", length_value(&r.diameter, doc)),
         (
-            "seat",
-            PanelValue::Choice(hole_seat_label(&r.options.seat).into()),
+            "termination_surface",
+            sel_val(hole_termination_surface_tags(&r.extent)),
         ),
-    ])
+    ]);
+    values.extend(shown::extent(&r.extent, doc));
+    values.extend(shown::bore(&r.options));
+    values.extend(shown::seat(&r.options.seat, doc));
+    values
 }
 
 fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
@@ -235,21 +95,11 @@ fn hole_termination_surface_tags(extent: &HoleExtent) -> Vec<String> {
         return Vec::new();
     };
     let tag = match surface {
-        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy) => "origin/plane/xy".into(),
-        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xz) => "origin/plane/xz".into(),
-        HoleTerminationSurface::OriginPlane(HoleOriginPlane::Yz) => "origin/plane/yz".into(),
+        HoleTerminationSurface::OriginPlane(plane) => origin_plane_ref(*plane).into(),
         HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
         HoleTerminationSurface::Face(key) => format!("face:{}", hex_key(key)),
     };
     vec![tag]
-}
-
-fn hole_termination(extent: &HoleExtent, params: &ParameterSheet) -> (&'static str, f64) {
-    match extent {
-        HoleExtent::ThroughAll => ("ThroughAll", 1.0),
-        HoleExtent::Distance(len) => ("Distance", len.resolve(params).unwrap_or(1.0)),
-        HoleExtent::ToSurface(_) => ("ToSurface", 1.0),
-    }
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -270,10 +120,7 @@ pub(super) fn termination_surface_arg(args: Option<&Value>) -> Result<Option<&st
     let Some(v) = args else {
         return Ok(None);
     };
-    if let Some(raw) = non_empty_selector(v, "termination_surface")? {
-        return Ok(Some(raw));
-    }
-    non_empty_selector(v, "terminationPlane")
+    non_empty_selector(v, "termination_surface")
 }
 
 pub(super) fn non_empty_selector<'a>(
@@ -293,10 +140,7 @@ fn has_explicit_empty_surface(args: Option<&Value>) -> bool {
     let Some(v) = args else {
         return false;
     };
-    ["termination_surface", "terminationPlane"].iter().any(|k| {
-        let Some(val) = v.get(*k) else {
-            return false;
-        };
+    v.get("termination_surface").is_some_and(|val| {
         val.as_array().is_some_and(Vec::is_empty)
             || val.as_str().is_some_and(|s| s.trim().is_empty())
     })
@@ -421,3 +265,6 @@ fn resolve_body_face_key(
         )
     })
 }
+
+#[cfg(test)]
+mod tests;

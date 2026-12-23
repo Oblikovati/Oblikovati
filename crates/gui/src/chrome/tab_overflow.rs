@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Fit ribbon tabs before the display controls and offer the rest in a menu.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{DENSITY_CONTROL_WIDTH, PANEL_SELECTOR_WIDTH};
 pub(super) const RIBBON_CONTROL_WIDTH: f32 = DENSITY_CONTROL_WIDTH + PANEL_SELECTOR_WIDTH;
 use super::*;
@@ -118,11 +119,12 @@ fn ribbon_tabs(
         let _weight = (ribbon.active == *tab).then(|| crate::ui_scale::ui_medium_font(ui));
         let item = ui.tab_item_with_flags(tab.label(), None, flags);
         drop(_weight);
-        crate::accessibility::record_last_item(
+        crate::accessibility::record_last_item_checked(
             ui,
             crate::GuiAccessibleRole::Tab,
             tab.label(),
             true,
+            Some(ribbon.active == *tab),
         );
         bounds.push((*tab, ui.item_rect_min(), ui.item_rect_max()));
         if ribbon.display.selector_pointer_press(ui) || ribbon.display.context_tab_press(ui) {
@@ -184,7 +186,7 @@ fn overflow_menu(ui: &Ui, ribbon: &mut DocumentRibbon, hidden: &[RibbonTab], wid
     }
     if let Some(_menu) = ui.begin_popup("##ribbon-tab-overflow-menu") {
         for tab in hidden {
-            if ui.menu_item(tab.label()) {
+            if ui.menu_row(tab.label()) {
                 ribbon.select_tab(*tab);
             }
         }

@@ -34,18 +34,15 @@ mod mark_evaluation;
 mod mirror_evaluation;
 mod mirror_solid_evaluation;
 mod move_body_evaluation;
-pub use checkpoints::{CheckpointedPart, PartReplayCheckpoints};
-pub use incremental::IncrementalPartReplay;
+pub use checkpoints::PartReplayCheckpoints;
+
 mod delete;
 mod error;
 pub use delete::DeleteBodyDefinition;
 mod evaluate;
 mod perf;
-pub use evaluate::{
-    PartBlendKind, PartFeatureEvaluation, PartFeatureFailure, RecomputedPart,
-    unavailable_planar_face,
-};
-pub use perf::{FeaturePerfRecord, definition_input_cv_count, surfacing_input_cv_count};
+pub use evaluate::{PartBlendKind, PartFeatureEvaluation, PartFeatureFailure};
+pub use perf::FeaturePerfRecord;
 mod extrusion_pattern;
 mod pattern_tool_sources;
 mod prefix_replay;
@@ -56,9 +53,7 @@ mod replace_face_evaluation;
 mod resolver;
 mod split_evaluation;
 mod stitch_evaluation;
-mod transfer;
 pub use prefix_replay::BorrowedPartReplay;
-pub use transfer::{CapturedPartTransfer, CompletedPartTransfer};
 mod checkpoint_suffix;
 mod mirror_surfacing;
 mod non_parametric_base_evaluation;

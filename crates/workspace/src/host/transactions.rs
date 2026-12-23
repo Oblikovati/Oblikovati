@@ -25,6 +25,7 @@ pub(super) fn try_transaction(
         METHOD_TRANSACTION_REDO => tx_redo(ws),
         METHOD_TRANSACTION_STATE => tx_state(ws),
         METHOD_TRANSACTION_HISTORY => tx_history(ws, request),
+        METHOD_TRANSACTION_JUMP_TO => tx_jump_to(ws, request),
         _ => return None,
     })
 }
@@ -133,4 +134,36 @@ fn history_entry(label: &HistoryLabel) -> TransactionHistoryEntry {
         label: label.name.clone(),
         saved: false,
     }
+}
+
+fn tx_jump_to(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: TransactionJumpToArgs = decode_wire_arguments(METHOD_TRANSACTION_JUMP_TO, request)?;
+    let id = resolve_doc_id(ws, args.document)?;
+    let (current, total) = {
+        let doc = ws
+            .document(id)
+            .ok_or_else(|| Error("transaction.jumpTo: document not open".into()))?;
+        (
+            doc.undo_labels().len(),
+            doc.undo_labels().len() + doc.redo_labels().len(),
+        )
+    };
+    let target = usize::try_from(args.position).map_err(|_| {
+        Error(format!(
+            "transaction.jumpTo: invalid negative position {}",
+            args.position
+        ))
+    })?;
+    if target > total {
+        return Err(Error(format!(
+            "transaction.jumpTo: position {target} out of range 0..={total}"
+        )));
+    }
+    for _ in target..current {
+        ws.undo(id).map_err(|e| Error(e.to_string()))?;
+    }
+    for _ in current..target {
+        ws.redo(id).map_err(|e| Error(e.to_string()))?;
+    }
+    tx_state(ws)
 }

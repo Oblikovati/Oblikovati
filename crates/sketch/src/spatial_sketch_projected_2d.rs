@@ -299,19 +299,6 @@ impl SpatialSketch {
         &self.extended.projected_from_2d
     }
 
-    /// Look up an associative 2D-to-3D projection link by entity identity.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.projected_from_2d_entry(oblikovati_sketch::SketchEntityId(1)); }
-    /// ```
-    pub fn projected_from_2d_entry(
-        &self,
-        id: SketchEntityId,
-    ) -> Option<&SpatialSketchProjectedFrom2d> {
-        self.extended.projected_from_2d.iter().find(|e| e.id == id)
-    }
-
     /// Replace associative 2D-to-3D projection links while preserving all other sketch geometry.
     pub fn with_projected_from_2d(
         mut self,

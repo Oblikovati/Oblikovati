@@ -6,7 +6,7 @@ use crate::{
     assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe},
     assembly_joint::AssemblyJointRecipe,
     assembly_pattern::AssemblyPatternRecipe,
-    document_ops::{doc_err, normalize_transform},
+    document_ops::{doc_err, normalize_transform, require_placement},
     express::SavedAssemblyView,
 };
 use oblikovati_foundation::DomainError;
@@ -31,7 +31,7 @@ impl AssemblyDocument {
         let matrix = normalize_transform(transform);
         let id = self.next_occurrence_id();
         let row = new_occurrence_recipe(id, name.into(), component.into(), matrix, grounded);
-        row.validate().map_err(|e| doc_err("occurrence", e))?;
+        require_placement(&row)?;
         self.occurrences.push(row);
         self.occurrence_high_water = self.occurrence_high_water.max(id);
         self.express_view = None;
@@ -155,7 +155,7 @@ impl AssemblyDocument {
     ) -> Result<(), DomainError> {
         let mut candidate = self.find_occurrence(session_id)?.clone();
         candidate.transform = transform;
-        candidate.validate().map_err(|e| doc_err("transform", e))?;
+        require_placement(&candidate)?;
         *self.find_occurrence_mut(session_id)? = candidate;
         self.express_view = None;
         self.touch();

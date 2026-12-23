@@ -72,27 +72,6 @@ impl<Body, Failure: Clone> PartFeatureEvaluation<Body, Failure> {
 }
 
 impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
-    /// Convert captured bodies while retaining the evaluation recipe and lineage.
-    /// Example: `evaluation.try_map_owned_bodies(|id, body| restore(id, body))?`.
-    pub fn try_map_owned_bodies<Mapped, E>(
-        self,
-        mut map: impl FnMut(FeatureId, Body) -> Result<Mapped, E>,
-    ) -> Result<PartFeatureEvaluation<Mapped, Failure>, E> {
-        let bodies = self
-            .bodies
-            .into_iter()
-            .map(|(id, body)| map(id.feature, body).map(|body| (id, body)))
-            .collect::<Result<_, _>>()?;
-        Ok(PartFeatureEvaluation {
-            datums: self.datums,
-            bodies,
-            body_lineage: self.body_lineage,
-            deleted: self.deleted,
-            health: self.health,
-            perf: self.perf,
-            source: self.source,
-        })
-    }
     /// Borrow the evaluated recipe for independent presentation replay; example: `evaluation.replay_snapshot()`.
     pub fn replay_snapshot(&self) -> Option<&std::sync::Arc<DocumentSnapshot>> {
         self.source.as_ref()

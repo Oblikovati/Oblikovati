@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Present the template chooser and return to it from a docked Projects window.
-use super::{
-    GuiCommandState, GuiDrawingLayoutAction, GuiShellAction, TemplateChooser, has_layout_sources,
-};
+//! Present the template chooser modal.
+use super::{GuiCommandState, GuiShellAction, TemplateChooser};
 use crate::icons::GuiRibbonIcons;
 use imgui::{Condition, Key, Ui};
 
@@ -10,10 +8,8 @@ const TITLE: &str = "New document";
 
 impl TemplateChooser {
     pub(crate) fn request(&mut self) {
-        if self.projects_return_geometry.is_none() {
-            self.clear_gallery_navigation();
-            self.requested = true;
-        }
+        self.clear_gallery_navigation();
+        self.requested = true;
     }
 
     pub(crate) fn panel(
@@ -27,12 +23,7 @@ impl TemplateChooser {
         if ui.io().key_ctrl && ui.is_key_pressed(Key::N) && !state.transaction_open {
             self.request();
         }
-        if self.projects_return_geometry.is_some() && self.projects.is_requested() {
-            self.projects.panel(ui, state, actions);
-        } else {
-            self.chooser(ui, state, actions, icons);
-        }
-        self.component.panel(ui, state, actions);
+        self.chooser(ui, state, actions, icons);
     }
 
     fn chooser(
@@ -42,39 +33,18 @@ impl TemplateChooser {
         actions: &mut Vec<GuiShellAction>,
         icons: &GuiRibbonIcons,
     ) {
-        self.open_requested_chooser(ui, state, actions);
+        self.open_requested_chooser(ui, state);
         let Some(_dialog) = ui.begin_modal_popup(TITLE) else {
-            self.projects.close();
             self.clear_gallery_navigation();
             return;
         };
         crate::accessibility::record_dialog(ui, TITLE);
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
-        if self.projects.opens_in_dock(ui) {
-            // A docked tab needs pointer input from the workspace outside the chooser modal.
-            self.projects_return_geometry = Some((ui.window_pos(), ui.window_size()));
-            ui.close_current_popup();
-        } else {
-            self.projects.panel(ui, state, actions);
-        }
     }
 
-    fn open_requested_chooser(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        if let Some((position, size)) = self.projects_return_geometry.take() {
-            ui.open_popup(TITLE);
-            crate::widget_abi::window_geometry(ui, position, size, Condition::Always);
-        } else if std::mem::take(&mut self.requested) {
-            if has_layout_sources(state) {
-                actions.push(GuiShellAction::DrawingLayout(
-                    GuiDrawingLayoutAction::CaptureSources,
-                ));
-            }
+    fn open_requested_chooser(&mut self, ui: &Ui, state: &GuiCommandState) {
+        if std::mem::take(&mut self.requested) {
             self.reveal_project_folder(state);
             self.restore_project_selection(state);
             ui.open_popup(TITLE);
@@ -84,12 +54,7 @@ impl TemplateChooser {
 
     /// A frame must follow so a nested dialog opens or returns without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
-        let chooser_needs_frame = if self.projects_return_geometry.is_some() {
-            !self.projects.is_requested()
-        } else {
-            self.gallery_scroll_frames > 0
-        };
-        self.projects.needs_frame() || self.component.needs_frame() || chooser_needs_frame
+        self.gallery_scroll_frames > 0
     }
 }
 

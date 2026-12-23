@@ -8,8 +8,8 @@ use super::{
 use crate::{
     document_sketch::DocumentSketchId,
     sketch::{
-        AutoDimensionOptions, PlanarConstraint, Sketch2D, SketchConstraint, SketchConstraintId,
-        SketchDimensionLimits, plan_auto_dimension,
+        AutoDimensionOptions, Sketch2D, SketchConstraint, SketchConstraintId,
+        SketchDimensionLimits, plan_auto_dimension, relation_shape,
     },
 };
 use oblikovati_api::{Error, types::MODEL_PARAM, wire::*};
@@ -42,25 +42,26 @@ fn list_constraints(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u
     let placed = get_sketch(ctx.sketches, args.sketch_index)?;
     let constraints = placed
         .geometry()
-        .constraints()
-        .iter()
+        .geometric_constraints()
         .enumerate()
-        .map(|(idx, c)| constraint_info(idx, c))
+        .filter_map(|(idx, c)| constraint_info(idx, c))
         .collect();
     encode_reply(&ListConstraintsResult {
         constraints: Some(constraints),
     })
 }
 
-fn constraint_info(index: usize, constraint: &SketchConstraint) -> ConstraintInfo {
-    ConstraintInfo {
+/// Dimensions have their own list, `sketch.dimensions`.
+fn constraint_info(index: usize, constraint: &SketchConstraint) -> Option<ConstraintInfo> {
+    let (kind, entities) = relation_shape(&constraint.relation)?;
+    Some(ConstraintInfo {
         index: index as i64,
-        kind: constraint_kind_name(&constraint.relation).into(),
-        entities: Some(Vec::new()),
+        kind: kind.0.into_owned(),
+        entities: Some(entities.into_iter().map(|id| id.0).collect()),
         deletable: true,
         client_id: format!("c{}", constraint.id.0),
         name: format!("Constraint{}", constraint.id.0),
-    }
+    })
 }
 
 fn delete_constraint(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -68,8 +69,7 @@ fn delete_constraint(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let mut geom = clone_geom(ctx, id)?;
     let cid = constraint_id_at(&geom, args.constraint_index)?;
-    let dimensional = geom.dimensional_constraints().any(|(c, _)| c.id == cid);
-    geom.remove_constraint_raw(cid.0, dimensional)
+    geom.remove_constraint_raw(cid.0, false)
         .map_err(|e| Error(format!("delete constraint {}: {e}", cid.0)))?;
     ctx.sketches
         .replace_geometry(id, geom)
@@ -87,12 +87,9 @@ fn glyph_visibility(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u
 fn build_glyph_visibility_reply(
     placed: &crate::document_sketch::PlacedSketch,
 ) -> ConstraintGlyphsVisibilityResult {
-    let rel = placed
-        .geometry()
-        .constraints()
-        .iter()
-        .map(|c| c.id.0)
-        .collect();
+    let relations = placed.geometry().geometric_relation_ids();
+    let mut rel: Vec<u64> = relations.map(|id| id.0).collect();
+    rel.sort_unstable();
     let hid = placed
         .hidden_constraint_glyphs()
         .iter()
@@ -364,10 +361,11 @@ fn constraint_id_at(geom: &Sketch2D, index: i64) -> Result<SketchConstraintId, E
             "constraintIndex {index}: expected non-negative integer"
         ))
     })?;
-    geom.constraints().get(idx).map(|c| c.id).ok_or_else(|| {
+    let found = geom.geometric_constraints().nth(idx).map(|c| c.id);
+    found.ok_or_else(|| {
         Error(format!(
             "constraintIndex {index}: expected index in 0..{}",
-            geom.constraints().len()
+            geom.geometric_constraints().count()
         ))
     })
 }
@@ -395,17 +393,5 @@ fn extract_point_2d(raw: Option<&[f64]>) -> Result<[f64; 2], Error> {
         other => Err(Error(format!(
             "textPoint {other:?}: expected finite [x, y] coordinates"
         ))),
-    }
-}
-
-fn constraint_kind_name(relation: &PlanarConstraint) -> &'static str {
-    match relation {
-        PlanarConstraint::Coincident { .. } => "coincident",
-        PlanarConstraint::Ground { .. } => "fix",
-        PlanarConstraint::Horizontal { .. } => "horizontal",
-        PlanarConstraint::Vertical { .. } => "vertical",
-        PlanarConstraint::EqualRadius { .. } => "equal",
-        PlanarConstraint::Concentric { .. } => "concentric",
-        _ => "constraint",
     }
 }

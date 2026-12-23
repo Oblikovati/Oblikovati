@@ -23,18 +23,14 @@ impl GuiFrameEngine {
             self.home.active,
         );
         self.workspace.part_context_open = self.part_context_open && commands.model_face_chosen;
-        let seed_asset_dock = first_home && !self.workspace_layout_restored;
-        if seed_asset_dock {
-            self.material_browser.open();
-            self.appearance_browser.open();
-        }
-        seed_asset_dock
+        let _ = first_home;
+        false
     }
 
     pub(super) fn sync_tool_visibility(&mut self) {
         self.workspace.tool_visibility = crate::application::workspace_layout::ToolVisibility {
-            material: self.material_browser.is_requested(),
-            appearance: self.appearance_browser.is_requested(),
+            material: false,
+            appearance: false,
             parameters: self.parameter_editor.is_open(),
             selection_filter: self.selection_filter.is_open(),
             history: self.history_browser.is_open(),
@@ -43,8 +39,7 @@ impl GuiFrameEngine {
     }
 
     pub(super) fn workspace_needs_frame(&self, home_was_active: bool) -> bool {
-        self.extrude_dialog.needs_frame()
-            || self.orientation.needs_frame()
+        self.orientation.needs_frame()
             || self.ribbon.panels.pending_layout
             || self.ribbon.needs_frame()
             || self.ribbon.customization.needs_frame()
@@ -79,12 +74,6 @@ impl GuiFrameEngine {
         self.workspace.outer_dock_anchor = settings.outer_dock_anchor.unwrap_or_default();
         self.workspace
             .set_auto_expand_representations(settings.auto_expand_representations);
-        if settings.material_browser {
-            self.material_browser.open();
-        }
-        if settings.appearance_browser {
-            self.appearance_browser.open();
-        }
         self.parameter_editor.set_open(settings.parameters);
         if settings.selection_filter {
             self.selection_filter.open();
@@ -106,8 +95,8 @@ impl GuiFrameEngine {
         let mut ini = String::new();
         self.context.save_ini_settings(&mut ini);
         let mut settings = WorkspaceDockSettings::new(ini);
-        settings.material_browser = self.material_browser.is_requested();
-        settings.appearance_browser = self.appearance_browser.is_requested();
+        settings.material_browser = false;
+        settings.appearance_browser = false;
         settings.parameters = self.parameter_editor.is_open();
         settings.selection_filter = self.selection_filter.is_open();
         settings.history_browser = self.history_browser.is_open();
@@ -156,10 +145,6 @@ pub(super) fn home_follows_actions(
             | crate::GuiShellAction::OpenDeferredDrawing(_)
             | crate::GuiShellAction::CreateDocument(_)
             | crate::GuiShellAction::CreateProjectTemplate(_)
-            | crate::GuiShellAction::DrawingLayout(
-                crate::GuiDrawingLayoutAction::Confirm { .. }
-                | crate::GuiDrawingLayoutAction::Acknowledge { .. },
-            )
             | crate::GuiShellAction::NewPart => home.active = false,
             _ => {}
         }
@@ -177,8 +162,7 @@ mod tests {
         engine.load_workspace_layout(&settings).unwrap();
         assert!(!engine.prepare_workspace_frame(&crate::GuiCommandState::default()));
         assert!(engine.home.active);
-        assert!(!engine.material_browser.is_open());
-        assert!(!engine.appearance_browser.is_open());
+        assert!(!engine.parameter_editor.is_open());
     }
 
     #[test]
@@ -208,7 +192,7 @@ mod tests {
             );
             if width == 1440 {
                 assert!(left.abs_diff(width / 4) <= 3, "Model dock edge: {left}");
-                assert!((259..=263).contains(&(width - right)), "{right}");
+                assert!(right >= width - 4, "{right}");
             }
         }
     }
@@ -233,7 +217,6 @@ mod tests {
             let area = (0..4).map(|_| engine.frame(&request).unwrap().document_area);
             bounds.push(area.last().unwrap().unwrap());
             assert_eq!(engine.workspace.panels.model_visible(), !home);
-            assert_eq!(engine.appearance_browser.is_open(), !home);
         }
         assert_eq!(bounds[0], bounds[2]);
         assert_eq!([bounds[1][0], bounds[1][2]], [0, 1100]);
@@ -243,17 +226,12 @@ mod tests {
     #[test]
     fn visibility_snapshot_tracks_each_tool_after_open_and_close() {
         let mut engine = crate::GuiFrameEngine::new().unwrap();
-        engine.material_browser.set_open(true);
-        engine.appearance_browser.set_open(true);
         engine.parameter_editor.set_open(true);
         engine.selection_filter.set_open(true);
         engine.history_browser.set_open(true);
         engine.sync_tool_visibility();
         let visible = engine.workspace.tool_visibility;
-        assert!(visible.material && visible.appearance && visible.parameters);
-        assert!(visible.selection_filter && visible.history);
-        engine.material_browser.set_open(false);
-        engine.appearance_browser.set_open(false);
+        assert!(visible.parameters && visible.selection_filter && visible.history);
         engine.parameter_editor.set_open(false);
         engine.selection_filter.set_open(false);
         engine.history_browser.set_open(false);

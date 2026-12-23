@@ -2,8 +2,10 @@
 //! Declarative Assembly panel lifecycle, viewport pick routing, and commit/cancel hooks on
 //! [`DesktopRuntime`] (#4302).
 
-use super::DesktopRuntime;
-use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use super::{DesktopRuntime, assembly_panels_helpers::spec_choice};
+use oblikovati_command_core::{
+    PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
+};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportAction};
 use oblikovati_workspace::DocumentFiles;
@@ -26,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_assembly_panel(kind, spec);
         self.assembly_viewport.activate(kind);
         self.status_message = kind.viewport_prompt().to_owned();
+        self.use_selection_in_panel();
     }
 
     fn resolve_assembly_panel_spec(
@@ -41,47 +44,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return spec;
         }
         kind.default_panel_spec(mode)
-    }
-
-    /// Route a viewport occurrence/geometry pick through [`oblikovati_gui::AssemblyViewportInteraction`].
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_head::runtime::DesktopRuntime;
-    /// # use oblikovati_workspace::MemoryDocumentFiles;
-    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// let _action = rt.handle_assembly_occurrence_pick(1, "face:0");
-    /// ```
-    pub fn handle_assembly_occurrence_pick(
-        &mut self,
-        occurrence_id: u64,
-        entity: &str,
-    ) -> AssemblyViewportAction {
-        let action = self
-            .assembly_viewport
-            .handle_occurrence_pick(occurrence_id, entity);
-        if let AssemblyViewportAction::PickGeometry { kind, .. } = &action {
-            self.mirror_assembly_pick_to_panel(occurrence_id, entity);
-            self.status_message = format!("{}: picked {entity}", kind.title());
-        }
-        action
-    }
-
-    fn mirror_assembly_pick_to_panel(&mut self, occurrence_id: u64, entity: &str) {
-        let Some(sel_id) = self
-            .shell
-            .property_panel()
-            .active_selector()
-            .map(str::to_owned)
-        else {
-            return;
-        };
-        let token = format!("occ:{occurrence_id}:{entity}");
-        let value = oblikovati_command_core::PanelValue::Selection(vec![token]);
-        let _ = self.shell.property_panel_mut().edit_field(&sel_id, value);
-        let id_val =
-            oblikovati_command_core::PanelValue::Selection(vec![occurrence_id.to_string()]);
-        let _ = self.workspace.edit_active_tool_field(&sel_id, id_val);
     }
 
     /// Commit the active declarative assembly panel, optionally keeping it open for `Apply`.
@@ -224,6 +186,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
+    /// A constraint type that connects edges cannot keep selected faces, and the other way around.
+    fn drop_geometry_of_another_kind(&mut self) {
+        let spec = self.shell.property_panel().active_spec();
+        let kind = spec.map(|spec| spec_choice(spec, "type", "Mate"));
+        let kind = AssemblyPanelKind::constraint_geometry(&kind.unwrap_or_default());
+        let unwanted = match kind {
+            SelectorKind::Edge => "/face:",
+            _ => "/edge:",
+        };
+        let mut is_changed = false;
+        for field in ["first_ref", "second_ref"] {
+            let items = self.assembly_viewport.items(field);
+            if items.iter().any(|item| item.contains(unwanted)) {
+                self.assembly_viewport.set_items(field, Vec::new());
+                let none = PanelValue::Selection(Vec::new());
+                self.shell.property_panel_mut().edit_field(field, none);
+                is_changed = true;
+            }
+        }
+        if is_changed {
+            // The next click goes to the first field that is empty now.
+            self.shell.property_panel_mut().set_active_selector(None);
+        }
+    }
+
     fn refresh_sliceless_assembly_spec(
         &mut self,
         kind: AssemblyPanelKind,
@@ -235,9 +222,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         spec.diagnostics.clear();
         if kind == AssemblyPanelKind::Constraint && field_id == "type" {
-            sync_constraint_offset_unit(&mut spec, value);
+            sync_constraint_type(&mut spec, value);
         }
         self.shell.update_property_panel(spec);
+        if kind == AssemblyPanelKind::Constraint {
+            self.drop_geometry_of_another_kind();
+        }
     }
 }
 
@@ -283,19 +273,24 @@ fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
     }
 }
 
-fn sync_constraint_offset_unit(spec: &mut PropertyPanelSpec, value: &PanelValue) {
+fn sync_constraint_type(spec: &mut PropertyPanelSpec, value: &PanelValue) {
     let PanelValue::Choice(choice) = value else {
         return;
     };
     for control in spec.sections.iter_mut().flat_map(|s| s.controls.iter_mut()) {
-        update_constraint_offset_control(control, choice);
+        match control {
+            PanelControlSpec::QuantityInput { id, .. } if id == "offset" => {
+                update_constraint_offset_control(control, choice);
+            }
+            PanelControlSpec::Selector { kind, .. } => {
+                *kind = AssemblyPanelKind::constraint_geometry(choice);
+            }
+            _ => {}
+        }
     }
 }
 
 fn update_constraint_offset_control(control: &mut PanelControlSpec, constraint_type: &str) {
-    if control_id(control) != "offset" {
-        return;
-    }
     if let PanelControlSpec::QuantityInput {
         label,
         dimension,

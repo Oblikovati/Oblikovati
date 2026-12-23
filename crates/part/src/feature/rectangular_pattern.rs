@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored feature grid whose occurrence identities survive replay (v1 + v2 #3918).
 pub mod options;
+#[cfg(test)]
 pub use options::{
-    IrregularPatternDistance, PatternBoundaryInclusion, PatternBoundaryOptions,
-    PatternCreationMethod, PatternDirectionRef, PatternOrientation, PatternPointRef,
-    PatternTargetMode, RectangularDistribution, RectangularPatternOptions,
+    IrregularPatternDistance, PatternBoundaryOptions, PatternCreationMethod, PatternPointRef,
+};
+pub use options::{
+    PatternBoundaryInclusion, PatternDirectionRef, PatternTargetMode, RectangularDistribution,
+    RectangularPatternOptions,
 };
 
 use super::extrusion_pattern::ExtrusionPatternOccurrence;

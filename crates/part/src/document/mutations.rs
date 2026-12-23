@@ -7,21 +7,6 @@ use oblikovati_foundation::{Document, DomainError, ParameterId};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane};
 
 impl PartDocument {
-    /// Attach a named source Part document for Derived Part feature evaluation.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::PartDocument;
-    /// fn register(doc: &mut PartDocument, base: &PartDocument) {
-    ///     doc.register_derived_source("base.ipt", base);
-    /// }
-    /// ```
-    pub fn register_derived_source(&mut self, path: impl Into<String>, source: &PartDocument) {
-        self.derived_sources
-            .insert(path.into(), source.to_eval_snapshot());
-        self.bump_generation();
-    }
-
     /// Add a user parameter and refresh any dependent sketches transitively.
     ///
     /// # Example
@@ -118,7 +103,7 @@ impl PartDocument {
             .map_err(|e| validation_err("allocated model parameter", e))
     }
 
-    fn next_model_parameter_name(&self) -> String {
+    pub(super) fn next_model_parameter_name(&self) -> String {
         let mut ordinal = 0u64;
         while self.parameters.find(&format!("d{ordinal}")).is_some() {
             ordinal += 1;
@@ -306,7 +291,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// use oblikovati_sketch::DocumentSketchId;
     /// fn attach(doc: &mut PartDocument, sketch: DocumentSketchId, plane: FeatureId) {
     ///     let _ = doc.attach_sketch_to_work_plane(sketch, plane);
@@ -454,6 +440,7 @@ impl PartDocument {
         ) -> Result<R, DomainError>,
     ) -> Result<R, DomainError> {
         let guid = self.guid();
+        let dimensions = self.dimension_parameters();
         let out = f(
             &mut self.sketches,
             &mut self.parameters,
@@ -462,6 +449,7 @@ impl PartDocument {
         )?;
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
+        self.remove_parameters_of_deleted_dimensions(&dimensions)?;
         self.bump_generation();
         Ok(out)
     }

@@ -25,7 +25,7 @@ pub(super) fn button(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShel
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::feature::FeatureId;
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     fn selected_body() -> GuiCommandState {
         GuiCommandState {
@@ -56,22 +56,5 @@ mod tests {
         state.selected_body_keys.clear();
         let open = action(&state).expect("Clear should open without preselection");
         assert!(open.enabled(&state));
-    }
-    #[test]
-    fn clear_requires_the_exact_current_body_and_its_own_override() {
-        let mut state = selected_body();
-        let action = GuiShellAction::ClearSelectedBodyAppearance {
-            document: state.document.unwrap(),
-            keys: state.selected_body_keys.clone(),
-        };
-        assert!(action.enabled(&state));
-        state.selected_body_keys = vec!["another".into()];
-        assert!(!action.enabled(&state));
-        state.selected_body_keys = vec!["body-key".into()];
-        state.browser.as_mut().unwrap().bodies[0].appearance.clear();
-        assert!(!action.enabled(&state));
-        state.browser.as_mut().unwrap().bodies[0].appearance = "black".into();
-        state.transaction_open = true;
-        assert!(!action.enabled(&state));
     }
 }

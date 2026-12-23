@@ -1,24 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work Axis split button and constructor dropdown menu in 3D Model > Work Features (#3918).
 use crate::{
-    GuiCommandState, GuiShellAction, GuiWorkAxisAction, GuiWorkAxisMode,
+    GuiCommandState, GuiShellAction,
     icons::{GuiRibbonIcons, IconGlyph, IconSize},
     widget_abi::{self, IconButtonPresentation},
 };
 use imgui::{StyleColor, Ui};
 
-const DROPDOWN_MODES: [GuiWorkAxisMode; 7] = [
-    GuiWorkAxisMode::OnLineOrEdge,
-    GuiWorkAxisMode::ParallelToLineThroughPoint,
-    GuiWorkAxisMode::ThroughTwoPoints,
-    GuiWorkAxisMode::IntersectionOfTwoPlanes,
-    GuiWorkAxisMode::NormalToPlaneThroughPoint,
-    GuiWorkAxisMode::ThroughCircularEdge,
-    GuiWorkAxisMode::ThroughRevolvedFace,
+const DROPDOWN_MODES: [(&str, &str); 7] = [
+    ("On Line or Edge", "Work.Axis.OnLine"),
+    ("Parallel to Line through Point", "Work.Axis.ParallelLine"),
+    ("Through Two Points", "Work.Axis.TwoPoints"),
+    ("Intersection of Two Planes", "Work.Axis.TwoPlanes"),
+    ("Normal to Plane through Point", "Work.Axis.NormalToPlane"),
+    (
+        "Through Center of Circular or Elliptical Edge",
+        "Work.Axis.CircularEdge",
+    ),
+    ("Through Revolved Face or Feature", "Work.Axis.RevolvedFace"),
 ];
 
-/// Draw the Axis split command button and its constructor popup menu.
-/// Example: `ribbon_axis_group::draw(ui, state, icons, actions, size)`.
 pub(super) fn draw(
     ui: &Ui,
     state: &GuiCommandState,
@@ -27,7 +28,7 @@ pub(super) fn draw(
     size: [f32; 2],
 ) {
     let primary = crate::ribbon_split::primary_size(size);
-    let action = GuiShellAction::WorkAxis(GuiWorkAxisAction::Start(GuiWorkAxisMode::General));
+    let action = GuiShellAction::Command("Work.Axis");
     crate::chrome::command_control(ui, "Axis", action, state, actions, || {
         icons.button(ui, "Axis", IconGlyph::WorkAxis, primary)
     });
@@ -48,10 +49,10 @@ fn draw_variants_popup(
     };
     let _button_color =
         ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::PopupBg));
-    draw_mode_row(ui, state, icons, actions, GuiWorkAxisMode::General);
+    draw_mode_row(ui, state, icons, actions, "Axis", "Work.Axis");
     ui.separator();
-    for mode in DROPDOWN_MODES {
-        draw_mode_row(ui, state, icons, actions, mode);
+    for (label, cmd) in DROPDOWN_MODES {
+        draw_mode_row(ui, state, icons, actions, label, cmd);
     }
 }
 
@@ -60,11 +61,15 @@ fn draw_mode_row(
     state: &GuiCommandState,
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
-    mode: GuiWorkAxisMode,
+    label: &str,
+    cmd: &'static str,
 ) {
-    let action = GuiShellAction::WorkAxis(GuiWorkAxisAction::Start(mode));
-    let _disabled = ui.begin_disabled(!action.dispatchable(state));
-    if popup_choice(ui, icons, mode.label()) {
+    let action = GuiShellAction::Command(cmd);
+    let disabled = ui.begin_disabled(!action.dispatchable(state));
+    let chosen = popup_choice(ui, icons, label);
+    drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
+    if chosen {
         actions.push(action);
         ui.close_current_popup();
     }

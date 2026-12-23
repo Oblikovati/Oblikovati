@@ -38,7 +38,14 @@ pub(super) fn create(
     );
     let (position, size) = icons.appearance.flyout_cell(8);
     icons.cursor(ui, origin, position);
-    crate::sketch::project_geometry::projection_flyout(ui, state, icons, size, actions);
+    icons.command_button(
+        ui,
+        "Project Geometry",
+        GuiShellAction::Command("Sketch.ProjectGeometry"),
+        state,
+        size,
+        actions,
+    );
     sketch_tool(
         ui,
         origin,
@@ -119,9 +126,7 @@ pub(super) fn constrain(
     );
     let (position, size) = icons.appearance.cell(CONSTRAINT_CONTROLS.len() + 1);
     icons.cursor(ui, origin, position);
-    let show_action = GuiShellAction::Inspect(crate::GuiInspectAction::SetConstraintsShown(
-        !state.sketch_constraints_shown,
-    ));
+    let show_action = GuiShellAction::Command("Sketch.ShowConstraints");
     crate::chrome::command_control(ui, "Show Constraints", show_action, state, actions, || {
         crate::widget_abi::toggle_button(
             ui,
@@ -140,43 +145,16 @@ pub(super) fn modify(
     actions: &mut Vec<GuiShellAction>,
 ) {
     for (index, (label, action)) in [
-        (
-            "Move",
-            GuiShellAction::SketchMove(crate::GuiSketchMoveAction::Start),
-        ),
-        (
-            "Copy",
-            GuiShellAction::SketchCopy(crate::GuiSketchCopyAction::Start),
-        ),
-        (
-            "Rotate",
-            GuiShellAction::SketchRotate(crate::GuiSketchRotateAction::Start),
-        ),
-        (
-            "Scale",
-            GuiShellAction::SketchScale(crate::GuiSketchScaleAction::Start),
-        ),
-        (
-            "Stretch",
-            GuiShellAction::SketchStretch(crate::GuiSketchStretchAction::Start),
-        ),
+        ("Move", GuiShellAction::Command("Sketch.Move")),
+        ("Copy", GuiShellAction::Command("Sketch.Copy")),
+        ("Rotate", GuiShellAction::Command("Sketch.Rotate")),
+        ("Scale", GuiShellAction::Command("Sketch.Scale")),
+        ("Stretch", GuiShellAction::Command("Sketch.Stretch")),
         ("Delete", GuiShellAction::DeleteSketchSelection),
-        (
-            "Trim",
-            GuiShellAction::SketchTrim(crate::GuiSketchTrimAction::Start),
-        ),
-        (
-            "Extend",
-            GuiShellAction::SketchExtend(crate::GuiSketchExtendAction::Start),
-        ),
-        (
-            "Split",
-            GuiShellAction::SketchSplit(crate::GuiSketchSplitAction::Start),
-        ),
-        (
-            "Offset",
-            GuiShellAction::SketchOffset(crate::GuiSketchOffsetAction::Start),
-        ),
+        ("Trim", GuiShellAction::Command("Sketch.Trim")),
+        ("Extend", GuiShellAction::Command("Sketch.Extend")),
+        ("Split", GuiShellAction::Command("Sketch.Split")),
+        ("Offset", GuiShellAction::Command("Sketch.Offset")),
     ]
     .into_iter()
     .enumerate()

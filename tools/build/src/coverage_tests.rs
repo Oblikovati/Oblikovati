@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for fail-closed >80% coverage defaults, required M50 subtrees, and #4298 floors.
+//! Unit tests for uniform fail-closed strictly `>80%` production line coverage (`#4308`).
 
 use super::*;
 use crate::cargo_tree::Package;
@@ -39,87 +39,43 @@ fn cov_json(entries: &[(&str, u64, u64)]) -> String {
 }
 
 #[test]
-fn unknown_or_new_crate_defaults_strictly_above_eighty_percent() {
+fn every_non_bdd_crate_enforces_strictly_above_eighty_percent() {
     let root = Path::new("/repo");
-    let ws = make_metadata(root, &[("oblikovati-new-bc", "crates/new-bc")]);
-    let pkgs = vec!["oblikovati-new-bc".into()];
-
-    let at_eighty = cov_json(&[("/repo/crates/new-bc/src/lib.rs", 80, 100)]);
-    let err = check_packages_coverage(&at_eighty, &ws, &pkgs).unwrap_err();
-    assert!(err.contains("strictly greater than 80%"), "{err}");
-
-    let above_eighty = cov_json(&[("/repo/crates/new-bc/src/lib.rs", 81, 100)]);
-    let metrics = check_packages_coverage_metrics(&above_eighty, &ws, &pkgs).unwrap();
-    assert_eq!(metrics.get("oblikovati-new-bc"), Some(&81.0));
-}
-
-#[test]
-fn gui_declarative_subtree_regression_fails_even_when_whole_crate_passes_floor() {
-    let root = Path::new("/repo");
-    let ws = make_metadata(root, &[("oblikovati-gui", "crates/gui")]);
-    let pkgs = vec!["oblikovati-gui".into()];
-
-    let regressed = cov_json(&[
-        ("/repo/crates/gui/src/legacy.rs", 500, 1000),
-        ("/repo/crates/gui/src/declarative/shell.rs", 80, 100),
-        ("/repo/crates/gui/src/declarative/tests.rs", 500, 500),
-    ]);
-    let err = check_packages_coverage(&regressed, &ws, &pkgs).unwrap_err();
-    assert!(
-        err.contains("oblikovati-gui::src/declarative")
-            && err.contains("strictly greater than 80%"),
-        "{err}"
+    let ws = make_metadata(
+        root,
+        &[
+            ("oblikovati-gui", "crates/gui"),
+            ("oblikovati-head", "crates/head"),
+            ("oblikovati-new-bc", "crates/new-bc"),
+        ],
     );
+    for (name, rel) in [
+        ("oblikovati-gui", "crates/gui"),
+        ("oblikovati-head", "crates/head"),
+        ("oblikovati-new-bc", "crates/new-bc"),
+    ] {
+        let pkgs = vec![name.into()];
+        let at_eighty = cov_json(&[
+            (&format!("/repo/{rel}/src/lib.rs"), 80, 100),
+            (&format!("/repo/{rel}/src/tests.rs"), 500, 500),
+        ]);
+        let err = check_packages_coverage(&at_eighty, &ws, &pkgs).unwrap_err();
+        assert!(err.contains("strictly greater than 80%"), "{name}: {err}");
 
-    let healthy = cov_json(&[
-        ("/repo/crates/gui/src/legacy.rs", 350, 1000),
-        ("/repo/crates/gui/src/declarative/shell.rs", 85, 100),
-    ]);
-    let metrics = check_packages_coverage_metrics(&healthy, &ws, &pkgs).unwrap();
-    assert_eq!(metrics.get("oblikovati-gui::src/declarative"), Some(&85.0));
+        let above_eighty = cov_json(&[(&format!("/repo/{rel}/src/lib.rs"), 81, 100)]);
+        let metrics = check_packages_coverage_metrics(&above_eighty, &ws, &pkgs).unwrap();
+        assert_eq!(metrics.get(name), Some(&81.0));
+    }
 }
 
 #[test]
-fn head_runtime_subtree_regression_or_missing_files_fails_closed() {
+fn missing_coverage_files_fail_closed() {
     let root = Path::new("/repo");
     let ws = make_metadata(root, &[("oblikovati-head", "crates/head")]);
     let pkgs = vec!["oblikovati-head".into()];
-
-    let regressed = cov_json(&[
-        ("/repo/crates/head/src/owner.rs", 600, 1000),
-        ("/repo/crates/head/src/runtime/mod.rs", 79, 100),
-        ("/repo/crates/head/src/runtime/tests/unit.rs", 400, 400),
-    ]);
-    let err = check_packages_coverage(&regressed, &ws, &pkgs).unwrap_err();
-    assert!(
-        err.contains("oblikovati-head::src/runtime") && err.contains("strictly greater than 80%"),
-        "{err}"
-    );
-
-    let missing_runtime = cov_json(&[("/repo/crates/head/src/owner.rs", 500, 1000)]);
-    let err = check_packages_coverage(&missing_runtime, &ws, &pkgs).unwrap_err();
-    assert!(err.contains("oblikovati-head::src/runtime"), "{err}");
-
-    let healthy = cov_json(&[
-        ("/repo/crates/head/src/owner.rs", 390, 1000),
-        ("/repo/crates/head/src/runtime/mod.rs", 90, 100),
-    ]);
-    let metrics = check_packages_coverage_metrics(&healthy, &ws, &pkgs).unwrap();
-    assert_eq!(metrics.get("oblikovati-head::src/runtime"), Some(&90.0));
-}
-
-#[test]
-fn legacy_strangler_floor_rejects_drop_below_frozen_floor() {
-    let root = Path::new("/repo");
-    let ws = make_metadata(root, &[("oblikovati-model", "crates/model")]);
-    let pkgs = vec!["oblikovati-model".into()];
-
-    let dropped = cov_json(&[("/repo/crates/model/src/lib.rs", 67, 100)]);
-    let err = check_packages_coverage(&dropped, &ws, &pkgs).unwrap_err();
-    assert!(err.contains("#4298"), "{err}");
-
-    let at_floor = cov_json(&[("/repo/crates/model/src/lib.rs", 68, 100)]);
-    assert!(check_packages_coverage(&at_floor, &ws, &pkgs).is_ok());
+    let empty = cov_json(&[]);
+    let err = check_packages_coverage(&empty, &ws, &pkgs).unwrap_err();
+    assert!(err.contains("strictly greater than 80%"), "{err}");
 }
 
 #[test]

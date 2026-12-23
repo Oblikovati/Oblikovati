@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use martensite_tkbrep::topexp::Explorer;
+use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Point3};
-use martensite_tkprim::brep_prim_api::{
-    BRepPrimAPIMakeBox, BRepPrimAPIMakeCylinder, BRepPrimAPIMakeOneAxis,
-};
+use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeCylinder, BRepPrimAPIMakeOneAxis};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeEdge;
 
 #[test]
-fn box_vertices_and_straight_edge_axes_resolve_analytically() {
-    let mut maker = BRepPrimAPIMakeBox::from_sizes(2.0, 3.0, 4.0).unwrap();
-    let solid: Shape = maker.solid().unwrap().into();
-    let vertices = unique_shape_vertices(&solid).unwrap();
-    assert_eq!(vertices.len(), 8);
-    let hits = vertex_hits_on_shape(&solid, [[2.0, 3.0, 10.0], [0.0, 0.0, -1.0]], 0.1).unwrap();
-    assert_eq!(hits[0].position, [2.0, 3.0, 4.0]);
-    assert!(hits[0].distance < 1e-12);
-
+fn straight_edge_axis_resolves_analytically() {
     let line_edge: Shape =
         BRepBuilderAPIMakeEdge::from_points(Point3::new(1.0, 2.0, 0.0), Point3::new(1.0, 2.0, 5.0))
             .unwrap()

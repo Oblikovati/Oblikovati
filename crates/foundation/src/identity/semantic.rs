@@ -53,19 +53,26 @@ impl SemanticReferenceName {
     }
     /// Validate a persisted semantic name, refusing legacy meaning; example: `SemanticReferenceName::decode(&bytes)?`.
     pub fn decode(encoded: &[u8]) -> Result<Self, String> {
-        let envelope = ReferenceEnvelope::decode(encoded).map_err(|cause| cause.to_string())?;
-        if envelope.scheme != ReferenceScheme::Semantic {
-            return Err(format!(
-                "reference scheme {:?}: expected semantic scheme 2",
-                envelope.scheme
-            ));
-        }
-        decode::payload(envelope)
+        decode::name(semantic_envelope(encoded)?)
+    }
+    /// Validate a persisted name and read only its document, without a copy of its parts.
+    pub(crate) fn decode_document(encoded: &[u8]) -> Result<DocumentGuid, String> {
+        decode::document(semantic_envelope(encoded)?)
     }
     /// Read the persistent document namespace; example: `name.document() == active_guid`.
     pub fn document(&self) -> DocumentGuid {
         self.document
     }
+}
+fn semantic_envelope(encoded: &[u8]) -> Result<ReferenceEnvelope<'_>, String> {
+    let envelope = ReferenceEnvelope::decode(encoded).map_err(|cause| cause.to_string())?;
+    if envelope.scheme != ReferenceScheme::Semantic {
+        return Err(format!(
+            "reference scheme {:?}: expected semantic scheme 2",
+            envelope.scheme
+        ));
+    }
+    Ok(envelope)
 }
 fn require_semantic_tag(tag: &str) -> Result<(), String> {
     if tag.is_empty()

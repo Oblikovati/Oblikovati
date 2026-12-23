@@ -1796,7 +1796,7 @@ checksum = "b0d28e293f2b8c9d2b2d1c0193bd3c1cbdc0d2cf396888dc01162f7cf9d6c3f3"
 [[package]]
 name = "martensite-cmath"
 version = "0.3.6"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "metallic",
 ]
@@ -1804,7 +1804,7 @@ dependencies = [
 [[package]]
 name = "martensite-render-core"
 version = "0.1.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -1817,7 +1817,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkbo"
 version = "0.9.4"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -1835,7 +1835,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkbool"
 version = "0.9.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -1854,7 +1854,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkbrep"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -1867,7 +1867,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkcaf"
 version = "0.9.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -1885,15 +1885,15 @@ dependencies = [
 [[package]]
 name = "martensite-tkcdf"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-tkernel",
 ]
 
 [[package]]
 name = "martensite-tkde"
-version = "0.10.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+version = "0.10.2"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkernel",
@@ -1904,7 +1904,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkdeiges"
 version = "0.14.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbool",
@@ -1927,8 +1927,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkdeobj"
-version = "0.14.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+version = "0.14.4"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -1945,8 +1945,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkdestep"
-version = "0.13.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+version = "0.13.4"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -1969,7 +1969,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkdestl"
 version = "0.12.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -1984,8 +1984,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkernel"
-version = "0.5.5"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+version = "0.5.6"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "allocator-api2 0.4.0",
  "bytemuck",
@@ -2010,7 +2010,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkfillet"
 version = "0.9.5"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -2029,7 +2029,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkg2d"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2039,7 +2039,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkg3d"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2050,7 +2050,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkgeomalgo"
 version = "0.4.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2064,7 +2064,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkgeombase"
 version = "0.4.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2076,7 +2076,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkhlr"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2092,7 +2092,7 @@ dependencies = [
 [[package]]
 name = "martensite-tklcaf"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-tkcdf",
  "martensite-tkernel",
@@ -2101,7 +2101,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkmath"
 version = "0.4.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkernel",
@@ -2113,7 +2113,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkmesh"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "allocator-api2 0.4.0",
  "martensite-cmath",
@@ -2131,7 +2131,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkoffset"
 version = "0.11.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -2152,7 +2152,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkprim"
 version = "0.4.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2167,8 +2167,8 @@ dependencies = [
 
 [[package]]
 name = "martensite-tkrwmesh"
-version = "0.14.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+version = "0.14.3"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2183,7 +2183,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkservice"
 version = "0.6.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "dispatch2",
  "flate2",
@@ -2209,7 +2209,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkshhealing"
 version = "0.4.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2225,7 +2225,7 @@ dependencies = [
 [[package]]
 name = "martensite-tksketch"
 version = "0.1.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbo",
@@ -2245,7 +2245,7 @@ dependencies = [
 [[package]]
 name = "martensite-tksketch3d"
 version = "0.1.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2258,7 +2258,7 @@ dependencies = [
 [[package]]
 name = "martensite-tksolve"
 version = "0.1.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "num-rational",
@@ -2268,7 +2268,7 @@ dependencies = [
 [[package]]
 name = "martensite-tktopalgo"
 version = "0.5.3"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2283,7 +2283,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkv3d"
 version = "0.8.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-cmath",
  "martensite-tkbrep",
@@ -2302,7 +2302,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkvcaf"
 version = "0.10.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkcaf",
@@ -2320,7 +2320,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkxcaf"
 version = "0.11.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkcaf",
@@ -2340,7 +2340,7 @@ dependencies = [
 [[package]]
 name = "martensite-tkxsbase"
 version = "0.10.1"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "martensite-tkbrep",
  "martensite-tkernel",
@@ -2355,7 +2355,7 @@ dependencies = [
 [[package]]
 name = "martensite-vulkan"
 version = "0.9.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "ash",
  "martensite-cmath",
@@ -2371,7 +2371,7 @@ dependencies = [
 [[package]]
 name = "martensite-webgpu"
 version = "0.2.2"
-source = "git+https://github.com/Oblikovati/Martensite?rev=78f31440ca899e6be5cdc52711f106114796e915#78f31440ca899e6be5cdc52711f106114796e915"
+source = "git+https://github.com/Oblikovati/Martensite?rev=ab69613d722a217c77b12a198f1be933bc7e72a4#ab69613d722a217c77b12a198f1be933bc7e72a4"
 dependencies = [
  "bytemuck",
  "martensite-render-core",
@@ -2864,25 +2864,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-automation"
-version = "0.1.0"
-dependencies = [
- "oblikovati-api",
- "oblikovati-assets",
- "oblikovati-drawing",
- "oblikovati-foundation",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-parameters",
- "oblikovati-persistence",
- "oblikovati-session",
- "oblikovati-solve",
- "oblikovati-workspace",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "oblikovati-bdd"
 version = "0.1.0"
 dependencies = [
@@ -2957,6 +2938,8 @@ dependencies = [
  "oblikovati-api",
  "oblikovati-foundation",
  "serde",
+ "serde_json",
+ "xml",
 ]
 
 [[package]]
@@ -3003,7 +2986,6 @@ dependencies = [
  "oblikovati-command-core",
  "oblikovati-foundation",
  "oblikovati-gui",
- "oblikovati-model",
  "oblikovati-viewport",
  "resvg",
  "rustix",
@@ -3022,22 +3004,14 @@ dependencies = [
  "accesskit_macos",
  "accesskit_unix",
  "accesskit_windows",
- "flate2",
  "oblikovati-addin-host",
  "oblikovati-api",
- "oblikovati-automation",
  "oblikovati-cli",
  "oblikovati-command-core",
- "oblikovati-drawing",
  "oblikovati-foundation",
  "oblikovati-gui",
  "oblikovati-head",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
  "oblikovati-script",
- "oblikovati-session",
- "oblikovati-solve",
  "oblikovati-viewport",
  "oblikovati-workspace",
  "png 0.17.16",
@@ -3046,67 +3020,6 @@ dependencies = [
  "serde_yaml_ng",
  "sha2 0.10.9",
  "tempfile",
-]
-
-[[package]]
-name = "oblikovati-martensite"
-version = "0.1.0"
-dependencies = [
- "martensite-tkbo",
- "martensite-tkbrep",
- "martensite-tkdestep",
- "martensite-tkdestl",
- "martensite-tkernel",
- "martensite-tkfillet",
- "martensite-tkg2d",
- "martensite-tkg3d",
- "martensite-tkgeomalgo",
- "martensite-tkgeombase",
- "martensite-tkhlr",
- "martensite-tkmath",
- "martensite-tkmesh",
- "martensite-tkoffset",
- "martensite-tkprim",
- "martensite-tkservice",
- "martensite-tksketch",
- "martensite-tktopalgo",
- "martensite-tkv3d",
- "martensite-tkxsbase",
- "oblikovati-api",
- "oblikovati-model",
- "oblikovati-part",
- "oblikovati-persistence",
- "oblikovati-session",
- "oblikovati-sketch",
- "oblikovati-solve",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "oblikovati-model"
-version = "0.1.0"
-dependencies = [
- "getrandom",
- "maryada",
- "num-bigint",
- "num-rational",
- "oblikovati-api",
- "oblikovati-assembly",
- "oblikovati-assets",
- "oblikovati-command-core",
- "oblikovati-drawing",
- "oblikovati-foundation",
- "oblikovati-model",
- "oblikovati-parameters",
- "oblikovati-part",
- "oblikovati-sketch",
- "oblikovati-solve",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "uuid",
- "xml",
 ]
 
 [[package]]
@@ -3165,25 +3078,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-persistence"
-version = "0.1.0"
-dependencies = [
- "base64",
- "oblikovati-api",
- "oblikovati-assets",
- "oblikovati-drawing",
- "oblikovati-model",
- "oblikovati-parameters",
- "oblikovati-part",
- "oblikovati-sketch",
- "oblikovati-storage",
- "serde",
- "serde_yaml_ng",
- "tempfile",
- "time",
-]
-
-[[package]]
 name = "oblikovati-script"
 version = "0.1.0"
 dependencies = [
@@ -3193,20 +3087,6 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys",
-]
-
-[[package]]
-name = "oblikovati-session"
-version = "0.1.0"
-dependencies = [
- "oblikovati-api",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-solve",
- "serde",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -3302,10 +3182,8 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "oblikovati-api",
+ "oblikovati-command-core",
  "oblikovati-foundation",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-solve",
  "oblikovati-viewport",
  "rustix",
  "smithay-client-toolkit",
@@ -3322,15 +3200,11 @@ version = "0.1.0"
 dependencies = [
  "js-sys",
  "oblikovati-api",
- "oblikovati-automation",
  "oblikovati-command-core",
- "oblikovati-drawing",
+ "oblikovati-foundation",
  "oblikovati-head",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-session",
  "oblikovati-viewport",
+ "oblikovati-workspace",
  "serde",
  "serde_json",
  "wasm-bindgen",

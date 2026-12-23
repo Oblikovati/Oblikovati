@@ -123,3 +123,6 @@ pub(crate) const SQUARED_STRICT_TOL: f64 = STRICT_GEOMETRIC_TOL * STRICT_GEOMETR
 
 /// Squared parametric guard corresponding to `SINGULARITY_TOL^2`.
 pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = SINGULARITY_TOL * SINGULARITY_TOL; // tol:squared-parametric — 1e-24 squared denominator floor
+
+/// Smallest common volume that is an interference and not a contact.
+pub(crate) const MIN_OVERLAP_VOLUME_CM3: f64 = 1.0e-12; // tol:volume — cube of the 1e-4 cm sew length

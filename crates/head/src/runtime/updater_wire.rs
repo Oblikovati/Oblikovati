@@ -212,7 +212,7 @@ fn encode_ok_wire_reply() -> Result<Vec<u8>, oblikovati_api::Error> {
 type CaptureFn<'a> = dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String> + 'a;
 
 /// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
-struct RuntimeDisplayAdapter<'a> {
+pub(super) struct RuntimeDisplayAdapter<'a> {
     capture: &'a mut CaptureFn<'a>,
     pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
     normal_debug: &'a mut bool,
@@ -262,7 +262,8 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
         if in_catalog {
             let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
-            let _ = self.start_command(command_id);
+            self.start_command(command_id)
+                .map_err(oblikovati_api::Error)?;
             return Ok(reply);
         }
         if self.start_command(command_id).is_ok() {

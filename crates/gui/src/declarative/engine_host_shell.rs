@@ -7,14 +7,14 @@ use super::{
 };
 use crate::{
     GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
-    GuiInputEvent, GuiShellAction,
+    GuiInputEvent,
 };
 use oblikovati_api::{
-    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
+    types::{DOCUMENT_PART, DocumentType},
     wire::DocumentInfo,
 };
 use oblikovati_command_core::PropertyPanelSpec;
-use oblikovati_foundation::{PromptPreferences, UiScaleOptions};
+use oblikovati_foundation::PromptPreferences;
 
 impl EngineDeclarativeDocks {
     pub(super) fn sync_shell_panel_events(&mut self, panel_events: &[PropertyPanelEvent]) {
@@ -241,44 +241,6 @@ impl GuiFrameEngine {
     }
 }
 
-impl GuiCommandState {
-    /// Set the uniform UI font and icon scale factor, clamping finite floats to
-    /// [`UiScaleOptions`] bounds (`font` `0.5..=2.0`, `icon` `0.5..=2.5`) and clearing
-    /// `ui_scale` on non-finite values (`NaN` / infinity).
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::GuiCommandState;
-    /// let mut commands = GuiCommandState::default();
-    /// commands.set_ui_scale_factor(1.25);
-    /// assert!(commands.ui_scale.is_some());
-    /// ```
-    pub fn set_ui_scale_factor(&mut self, factor: f32) {
-        if let Ok(options) = UiScaleOptions::new(factor, factor) {
-            self.ui_scale = Some(options);
-        } else {
-            self.ui_scale = None;
-        }
-    }
-}
-
-impl GuiShellAction {
-    /// Extract the icon scale factor from a `SetUiScale` action, if applicable.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::GuiShellAction;
-    /// assert_eq!(GuiShellAction::Exit.ui_scale_factor(), None);
-    /// ```
-    pub fn ui_scale_factor(&self) -> Option<f32> {
-        let Self::SetUiScale(options) = self else {
-            return None;
-        };
-        let factor = options.icon();
-        Some(factor)
-    }
-}
-
 pub(super) fn build_workspace_commands_with_prompts(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
@@ -313,9 +275,6 @@ fn populate_active_document_commands(
     } else {
         GuiAuthoringContext::OtherDocument
     };
-    if doc_type == DOCUMENT_DRAWING {
-        commands.drawing_documents.entry(doc_id).or_default();
-    }
 }
 
 pub(super) fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for `build_edit_args` dirty-control filtering and Sculpt/Trim/Mesh edit commits (#4304).
+//! Tests of feature edits through the panel of the active tool (#4304).
 
-use crate::{Workspace, WorkspaceHost, workspace_tool_commit::build_edit_args};
+use crate::{Workspace, WorkspaceHost};
 use oblikovati_api::{
     client::Caller,
     types::{
@@ -12,13 +12,10 @@ use oblikovati_api::{
     },
     wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, featureargs},
 };
-use oblikovati_command_core::{
-    PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind,
-};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentGuid, FeatureId, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
 #[derive(Default)]
 struct EditGuids(u64);
@@ -72,70 +69,6 @@ fn add_feature(
     FeatureId::new(res["id"].as_u64().unwrap()).unwrap()
 }
 
-fn choice_control() -> PanelControlSpec {
-    PanelControlSpec::EnumChoice {
-        id: "trimMode".into(),
-        label: "Keep".into(),
-        radio: true,
-        options: vec!["KeepInside".into(), "KeepOutside".into()],
-        selected: "KeepInside".into(),
-    }
-}
-
-fn selector_control() -> PanelControlSpec {
-    PanelControlSpec::Selector {
-        id: "surfaces".into(),
-        label: "Surfaces".into(),
-        kind: SelectorKind::Body,
-        selected_count: 0,
-        min_count: 1,
-        max_count: None,
-    }
-}
-
-fn edit_spec() -> PropertyPanelSpec {
-    let tog = PanelControlSpec::Toggle {
-        id: "solid".into(),
-        label: "Solid".into(),
-        checked: false,
-    };
-    let mut spec = PropertyPanelSpec::new("Surface.Edit", "Edit");
-    spec.sections.push(PanelSection {
-        id: "s".into(),
-        title: "Edit".into(),
-        collapsed: false,
-        controls: vec![selector_control(), tog, choice_control()],
-    });
-    spec
-}
-
-fn hydrated_baseline() -> BTreeMap<String, PanelValue> {
-    BTreeMap::from([
-        (
-            "surfaces".into(),
-            PanelValue::Selection(vec!["1 surface(s)".into()]),
-        ),
-        ("trimMode".into(), PanelValue::Choice("KeepOutside".into())),
-        ("solid".into(), PanelValue::Toggle(true)),
-    ])
-}
-
-#[test]
-fn build_edit_args_omits_unmodified_baseline_and_serializes_modified_controls() {
-    let (spec, base) = (edit_spec(), hydrated_baseline());
-    assert_eq!(build_edit_args(&spec, &base, &base).0, None);
-    let mut edited = base.clone();
-    edited.insert(
-        "surfaces".into(),
-        PanelValue::Selection(vec!["aabb".into(), "ccdd".into()]),
-    );
-    edited.insert("trimMode".into(), PanelValue::Choice("KeepInside".into()));
-    edited.insert("solid".into(), PanelValue::Toggle(false));
-    let expected =
-        json!({ "surfaces": ["aabb", "ccdd"], "trimMode": "KeepInside", "solid": false });
-    assert_eq!(build_edit_args(&spec, &edited, &base).0, Some(expected));
-}
-
 #[test]
 fn sculpt_edit_commit_succeeds_without_placeholder_failure() {
     let (mut ws, mut guids) = new_part_ws("SculptEdit");
@@ -180,57 +113,23 @@ fn find_choice(spec: &PropertyPanelSpec, target: &str) -> Option<String> {
         })
 }
 
-fn find_toggle(spec: &PropertyPanelSpec, target: &str) -> Option<bool> {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .find_map(|c| match c {
-            PanelControlSpec::Toggle { id, checked, .. } if id == target => Some(*checked),
-            _ => None,
-        })
-}
-
 #[test]
-fn trim_scalar_mode_index_not_shadowed_by_hydrated_trim_mode() {
+fn a_trim_edit_changes_the_kept_region() {
     let (mut ws, mut guids) = new_part_ws("TrimScalar");
-    let net = json!({ "uCurves": [[[0.0, 0.0, 0.0], [8.0, 0.0, 0.0]], [[0.0, 6.0, 0.0], [8.0, 6.0, 0.0]]] });
+    let net = json!({ "uCurves": [[[-4.0, 0.0, 0.0], [4.0, 0.0, 0.0]], [[-4.0, 6.0, 0.0], [4.0, 6.0, 0.0]]] });
     let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_NETWORK_SURFACE, net);
-    let trim =
-        json!({ "origin": [4.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0], "trimMode": "keepOutside" });
+    let trim = json!({ "toolRef": "origin/plane/yz", "trimMode": "keepOutside" });
     let feat_id = add_feature(&mut ws, &mut guids, featureargs::KIND_TRIM, trim);
     let spec = commit_field_edit(
         &mut ws,
         feat_id,
-        "modeIndex",
-        PanelValue::Expression("0".into()),
+        "trimMode",
+        PanelValue::Choice("KeepInside".into()),
     );
     assert_eq!(
         find_choice(&spec, "trimMode").as_deref(),
         Some("KeepInside")
     );
-}
-
-const TETRA_STL: &str = concat!(
-    "solid t\n",
-    "facet normal 0 0 -1\nouter loop\nvertex 0 0 0\nvertex 0 1 0\nvertex 1 0 0\nendloop\nendfacet\n",
-    "facet normal 0 -1 0\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 0 1\nendloop\nendfacet\n",
-    "facet normal -1 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 1\nvertex 0 1 0\nendloop\nendfacet\n",
-    "facet normal 1 1 1\nouter loop\nvertex 1 0 0\nvertex 0 1 0\nvertex 0 0 1\nendloop\nendfacet\n",
-    "endsolid t"
-);
-
-#[test]
-fn mesh_scalar_iterations_not_shadowed_by_hydrated_solid() {
-    let (mut ws, mut guids) = new_part_ws("MeshScalar");
-    let mesh = json!({ "path": TETRA_STL, "solid": true });
-    let feat_id = add_feature(&mut ws, &mut guids, featureargs::KIND_MESH, mesh);
-    let spec = commit_field_edit(
-        &mut ws,
-        feat_id,
-        "iterations",
-        PanelValue::Expression("0".into()),
-    );
-    assert_eq!(find_toggle(&spec, "solid"), Some(false));
 }
 
 fn assert_selector_roundtrip(
@@ -247,6 +146,30 @@ fn assert_selector_roundtrip(
     assert_eq!(after.get(field), Some(&PanelValue::Selection(vals)));
 }
 
+fn shown_bodies(ws: &Workspace<MemoryDocumentFiles>, id: FeatureId, field: &str) -> Vec<String> {
+    let doc_id = ws.active_document_id().unwrap();
+    let values = ws.edit_feature_tool(doc_id, id).unwrap().commit_values();
+    match values.get(field) {
+        Some(PanelValue::Selection(keys)) => keys.clone(),
+        other => panic!("{field}: {other:?}"),
+    }
+}
+
+/// Select bodies by feature number; the panel then shows their reference keys.
+fn select_bodies(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    id: FeatureId,
+    field: &str,
+    bodies: &[FeatureId],
+) -> Vec<String> {
+    let tags = bodies.iter().map(|body| format!("body:{}", body.raw()));
+    commit_field_edit(ws, id, field, PanelValue::Selection(tags.collect()));
+    let keys = shown_bodies(ws, id, field);
+    assert_eq!(keys.len(), bodies.len(), "{keys:?}");
+    assert_selector_roundtrip(ws, id, field, keys.clone());
+    keys
+}
+
 #[test]
 fn sculpt_selector_and_unchanged_edits_succeed() {
     let (mut ws, mut guids) = new_part_ws("SculptSel");
@@ -256,7 +179,7 @@ fn sculpt_selector_and_unchanged_edits_succeed() {
     let p1 = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_PLANE, pl);
     let op = json!({ "operation": "Fill" });
     let sc = add_feature(&mut ws, &mut guids, featureargs::KIND_SCULPT, op);
-    assert_selector_roundtrip(&mut ws, sc, "surfaces", vec![format!("body:{}", p1.raw())]);
+    select_bodies(&mut ws, sc, "surfaces", &[p1]);
 }
 
 #[test]
@@ -277,7 +200,8 @@ fn delete_body_selector_and_unchanged_edits_succeed() {
         json!({ "bodyIndex": 0 }),
     );
     let db = FeatureId::new(res["id"].as_u64().unwrap()).unwrap();
-    assert_selector_roundtrip(&mut ws, db, "bodies", vec![format!("body:{}", b2.raw())]);
+    let before = shown_bodies(&ws, db, "bodies");
+    assert_ne!(select_bodies(&mut ws, db, "bodies", &[b2]), before);
 }
 
 fn datum_point(
@@ -342,7 +266,8 @@ fn work_plane_axis_datum_selector_edits() {
     let k3 = WORK_PLANE_LINE_AND_POINT.0.as_ref();
     let k4 = WORK_PLANE_NORMAL_TO_CURVE.0.as_ref();
     let k5 = WORK_PLANE_TWO_LINES.0.as_ref();
-    let e3 = ("axis", vec![y.into()]);
+    // The point is on the Y axis, so only another axis makes a plane with it.
+    let e3 = ("axis", vec![z.into()]);
     let e4 = ("axis", vec![z.into()]);
     let e5 = ("axes", vec![y.into(), z.into()]);
     check_plane_datum(&mut ws, &mut guids, k3, json!([x, r2]), e3);
@@ -391,7 +316,16 @@ fn work_plane_angle_axis_selector_edit() {
     let res = call_part(&mut ws, &mut guids, "workPlanes.create", args);
     let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
     assert_selector_roundtrip(&mut ws, id, "axis", vec![WORK_REF_Y_AXIS.into()]);
-    assert_selector_roundtrip(&mut ws, id, "base_plane", vec![WORK_REF_XZ_PLANE.into()]);
+    // The Y axis is normal to the XZ plane, so that plane cannot be the reference.
+    let doc_id = ws.active_document_id().unwrap();
+    ws.edit_feature_in_repl(doc_id, id).unwrap();
+    let normal = PanelValue::Selection(vec![WORK_REF_XZ_PLANE.into()]);
+    ws.edit_active_tool_field("base_plane", normal);
+    let error = ws.commit_active_tool(false).unwrap_err().to_string();
+    assert!(error.contains("WorkPlane.AtAngleAboutAxis"), "{error}");
+    let _ = ws.escape_command_line();
+    let yz = vec![oblikovati_api::types::WORK_REF_YZ_PLANE.into()];
+    assert_selector_roundtrip(&mut ws, id, "base_plane", yz);
 }
 
 fn setup_sculpt_two_planes() -> (Workspace<MemoryDocumentFiles>, [FeatureId; 3]) {
@@ -409,25 +343,29 @@ fn setup_sculpt_two_planes() -> (Workspace<MemoryDocumentFiles>, [FeatureId; 3])
 }
 
 #[test]
-fn sculpt_new_solid_transition_succeeds() {
+fn a_sculpt_edit_that_the_kernel_cannot_make_keeps_the_feature() {
     let (mut ws, [sc, _, _]) = setup_sculpt_two_planes();
-    let ns = PanelValue::Choice("NewSolid".into());
-    let s1 = commit_field_edit(&mut ws, sc, "operation", ns);
-    assert_eq!(find_choice(&s1, "operation").as_deref(), Some("NewSolid"));
-    let rm = PanelValue::Choice("Remove".into());
-    let s2 = commit_field_edit(&mut ws, sc, "operation", rm);
-    assert_eq!(find_choice(&s2, "operation").as_deref(), Some("Remove"));
+    let doc_id = ws.active_document_id().unwrap();
+    ws.edit_feature_in_repl(doc_id, sc).unwrap();
+    // One plane does not enclose a volume.
+    ws.edit_active_tool_field("operation", PanelValue::Choice("NewSolid".into()));
+    let error = ws.commit_active_tool(false).unwrap_err().to_string();
+    assert!(error.contains("closed solid volume"), "{error}");
+    let kept = ws.edit_feature_in_repl(doc_id, sc).unwrap();
+    assert_eq!(find_choice(&kept, "operation").as_deref(), Some("Fill"));
+    let remove = PanelValue::Choice("Remove".into());
+    let changed = commit_field_edit(&mut ws, sc, "operation", remove);
+    assert_eq!(
+        find_choice(&changed, "operation").as_deref(),
+        Some("Remove")
+    );
 }
 
 #[test]
 fn sculpt_hydrated_selector_append_succeeds() {
     let (mut ws, [sc, p1, p2]) = setup_sculpt_two_planes();
-    let doc_id = ws.active_document_id().unwrap();
-    let base = ws.edit_feature_tool(doc_id, sc).unwrap().commit_values();
-    let Some(PanelValue::Selection(mut picks)) = base.get("surfaces").cloned() else {
-        panic!("expected hydrated surfaces selection");
-    };
-    assert_eq!(picks, vec![format!("body:{}", p1.raw())]);
-    picks.push(format!("body:{}", p2.raw()));
-    assert_selector_roundtrip(&mut ws, sc, "surfaces", picks);
+    let first = shown_bodies(&ws, sc, "surfaces");
+    let both = select_bodies(&mut ws, sc, "surfaces", &[p1, p2]);
+    assert_eq!(first, both[..1]);
+    assert_ne!(both[0], both[1]);
 }

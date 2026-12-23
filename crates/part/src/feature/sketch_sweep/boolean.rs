@@ -20,8 +20,8 @@ impl SketchSweepRecipe {
     /// Compute the canonical schema version (`1..=8`) for this Sweep recipe.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepRecipe;
+    /// ```ignore
+    /// # use crate::feature::sketch_sweep::SketchSweepRecipe;
     /// # fn version(recipe: &SketchSweepRecipe) -> u32 { recipe.canonical_version() }
     /// ```
     pub fn canonical_version(&self) -> u32 {

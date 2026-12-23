@@ -329,11 +329,20 @@ fn sketch_info(ctx: &SketchWireContext<'_>, placed: &PlacedSketch) -> SketchInfo
     info.editing = ctx.session.editing_sketch == Some(placed.id().0);
     info.shared = ctx.session.shared_sketches.contains(&placed.id().0);
     info.defer_updates = ctx.session.deferred_sketches.contains(&placed.id().0);
+    if let Some(owner) = first_dependent(ctx, placed.id().0) {
+        info.consumed = true;
+        info.owned_by = owner.name.clone();
+    }
     let style = placed.line_style();
     info.color = format_color(style.color);
     info.line_type = style.line_type.clone().unwrap_or_default();
     info.line_weight = style.weight.map(f64::from).unwrap_or(0.0);
     info
+}
+
+/// The first feature that uses the sketch; the browser puts the sketch below that feature.
+fn first_dependent<'a>(ctx: &'a SketchWireContext<'_>, sketch: u64) -> Option<&'a SketchDependent> {
+    ctx.host.feature_dependents.get(&sketch)?.first()
 }
 
 fn base_sketch_info(p: &PlacedSketch, dof: i64, healthy: bool) -> SketchInfo {

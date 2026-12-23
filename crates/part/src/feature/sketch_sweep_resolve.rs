@@ -25,7 +25,7 @@ impl SketchSweepDefinition {
     /// fn check(sweep: &SketchSweepDefinition, snapshot: &DocumentSnapshot) {
     ///     let _ = sweep.reads(snapshot);
     /// }
-    /// ```
+    /// ```ignore
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -49,7 +49,7 @@ impl SketchSweepDefinition {
     /// fn resolve<'a>(sweep: &'a SketchSweepDefinition, snapshot: &'a DocumentSnapshot, datums: &WorkGeometryEvaluation) {
     ///     let _ = sweep.resolve(snapshot, datums);
     /// }
-    /// ```
+    /// ```ignore
     pub fn resolve<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,

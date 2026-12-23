@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiShellAction, GuiThemeState,
     dockable_window::DockableWindow,
@@ -62,7 +63,7 @@ pub(crate) fn panel(
         crate::theme::floating_property_shadow(ui);
         {
             let _title = crate::ui_scale::dialog_title_font(ui);
-            ui.text(format!("Theme: {}", theme.active_name()));
+            ui.plain_text(format!("Theme: {}", theme.active_name()));
         }
         close = editor_actions(ui, theme, actions)
             || ui.is_window_focused() && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
@@ -116,7 +117,7 @@ fn duplicate_controls(
     actions: &mut Vec<GuiShellAction>,
 ) {
     ui.align_text_to_frame_padding();
-    ui.text("New name");
+    ui.plain_text("New name");
     ui.same_line();
     ui.set_next_item_width((ui.content_region_avail()[0] - 108.).clamp(1., 230.));
     ui.input_text("##theme-name", &mut editor.new_name).build();
@@ -143,7 +144,7 @@ fn color_rows(ui: &Ui, theme: &GuiThemeState, actions: &mut Vec<GuiShellAction>)
             ui.separator();
             {
                 let _semi = crate::ui_scale::ui_semibold_font(ui);
-                ui.text(row.group);
+                ui.plain_text(row.group);
             }
             group = row.group;
         }

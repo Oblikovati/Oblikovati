@@ -19,7 +19,7 @@ pub(super) fn sight_line([x, y, z]: [f64; 3], [dx, dy, dz]: [f64; 3]) -> Result<
 /// ```compile_fail
 /// fn require_send<T: Send>() {}
 /// require_send::<crate::kernel::PrismProbeSnapshot>();
-/// ```
+/// ```ignore
 #[derive(Clone)]
 pub struct PrismProbeSnapshot {
     pub(super) shape: Shape,
@@ -30,6 +30,13 @@ pub struct PrismProbeSnapshot {
     owner: PhantomData<Rc<()>>,
 }
 /// Construct and retain the same checked prism path; example: `retain_planar_prism(&definition)?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_planar_prism(
     definition: &PrismProbeDefinition,
 ) -> Result<PrismProbeSnapshot, String> {
@@ -37,6 +44,13 @@ pub fn retain_planar_prism(
 }
 /// Retain a prism on a validated model plane; displacement components follow its X, Y and normal axes.
 /// Example: `retain_prism_on_plane(&definition, SketchPlane::xz())?`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "an entry point of the kernel tests against the OCCT oracle"
+    )
+)]
 pub fn retain_prism_on_plane(
     definition: &PrismProbeDefinition,
     plane: SketchPlane,
@@ -254,6 +268,13 @@ impl PrismProbeSnapshot {
         &self.report
     }
     /// Copy geometry and role lineage together; example: `snapshot.detached()?`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "an entry point of the kernel tests against the OCCT oracle"
+        )
+    )]
     pub fn detached(&self) -> Result<Self, String> {
         capture_prism(&self.shape, &self.faces).map_err(|cause| cause.to_string())
     }

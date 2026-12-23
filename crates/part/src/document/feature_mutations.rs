@@ -31,17 +31,36 @@ impl PartDocument {
         self.features
             .append(AuthoredFeature::new(id, name, def, reads))
             .map_err(|e| validation_err("append feature", e))?;
+        self.place_at_end_of_part(id)?;
         self.extras.model_states.register_feature(id.0);
         self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(id)
     }
 
+    /// A rolled-back part gets its new feature at the marker; behind it, nothing would compute it.
+    fn place_at_end_of_part(&mut self, id: FeatureId) -> Result<(), DomainError> {
+        let Some(marker) = self.features.end_of_part() else {
+            return Ok(());
+        };
+        let placed = self.features.reorder(id, marker).and_then(|_| {
+            let after = Some(marker + 1);
+            self.features.set_end_of_part(after)
+        });
+        if let Err(cause) = placed {
+            let removed = self.features.remove(id);
+            removed.map_err(|cause| validation_err("append feature", cause))?;
+            return Err(validation_err("append feature at the end of part", cause));
+        }
+        Ok(())
+    }
+
     /// Replace an existing feature's definition after validating its read dependencies.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, PartFeatureDefinition, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::{PartDocument, PartFeatureDefinition};
     /// fn edit(doc: &mut PartDocument, id: FeatureId, def: PartFeatureDefinition) {
     ///     let _ = doc.replace_feature(id, def);
     /// }
@@ -65,7 +84,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn remove(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.delete_feature(id);
     /// }
@@ -104,7 +124,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn check(doc: &PartDocument, id: FeatureId) {
     ///     let _suppressed = doc.feature_suppressed(id);
     /// }
@@ -127,7 +148,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn toggle(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.set_suppressed(id, true);
     /// }
@@ -148,8 +170,8 @@ impl PartDocument {
     /// Rename an existing feature's display label to a non-empty name unique within the part.
     ///
     /// # Example
-    /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// ```ignore
+    /// use crate::{document::PartDocument, feature::FeatureId};
     /// fn rename(doc: &mut PartDocument, id: FeatureId) {
     ///     doc.rename_feature(id, "HoodOuter").expect("unique feature name");
     /// }
@@ -206,7 +228,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn move_feature(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.reorder_feature(id, 0);
     /// }
@@ -276,7 +299,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn hide(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.set_datum_visible(id, false);
     /// }

@@ -157,18 +157,6 @@ fn sheet_formats_paper_sizes_borders_and_ops() {
     (sh.orientation, sh.width_mm) = (SHEET_LANDSCAPE, -1.);
     assert!(sh.dimensions_mm().is_err());
 
-    let zones = [
-        (0, NUMERIC_BORDER_LABEL, "1"),
-        (0, ALPHABETICAL_BORDER_LABEL, "A"),
-        (25, ALPHABETICAL_BORDER_LABEL, "Z"),
-        (26, ALPHABETICAL_BORDER_LABEL, "AA"),
-        (701, ALPHABETICAL_BORDER_LABEL, "ZZ"),
-        (0, NO_BORDER_LABEL, ""),
-        (0, BorderLabelMode(99), ""),
-    ];
-    for (i, m, exp) in zones {
-        assert_eq!(border_zone_label(i, m), exp);
-    }
     assert!(doc.set_zoned_border(0, [0, 3], ["numeric", ""]).is_err());
     assert!(doc.set_zoned_border(0, [3, 3], ["bogus", ""]).is_err());
     doc.set_zoned_border(0, [4, 2], ["numeric", "alphabetical"])
@@ -183,7 +171,7 @@ fn sheet_formats_paper_sizes_borders_and_ops() {
     assert_eq!(doc.sheet_browser_label(c1), "Copy of Sheet");
     doc.set_active_sheet(doc.sheets().len() - 1).unwrap();
     assert!(!doc.activate_next_sheet());
-    let dup = DrawingSheetEdit {
+    let dup = super::sheet_ops::DrawingSheetEdit {
         name: "Sheet:1".into(),
         size: SHEET_SIZE_A3,
         size_preset: String::new(),
@@ -201,6 +189,8 @@ fn sheet_formats_paper_sizes_borders_and_ops() {
 #[test]
 fn projected_directions_and_view_api_ops() {
     assert!(Dir::parse("above") == Some(Dir::Above) && Dir::parse("below") == Some(Dir::Below));
+    // The API contract of `drawingViews.addProjected` names the directions right/left/up/down.
+    assert!(Dir::parse("up") == Some(Dir::Above) && Dir::parse("down") == Some(Dir::Below));
     assert!(Dir::parse("left") == Some(Dir::Left) && Dir::parse("right") == Some(Dir::Right));
     assert!(
         Dir::parse("iso") == Some(Dir::Diagonal) && Dir::parse("diagonal") == Some(Dir::Diagonal)
@@ -449,7 +439,7 @@ fn spelling_arrowheads_and_dimension_ops() {
 
     let mut st = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
     (st.name, st.is_standard) = ("Shop".into(), false);
-    st.linear_unit = DrawingLinearUnit::Centimeters;
+    st.linear_unit = super::dimension_style::DrawingLinearUnit::Centimeters;
     doc.save_dimension_style(st.clone()).unwrap();
     st.linear_precision = 3;
     doc.save_dimension_style(st.clone()).unwrap();

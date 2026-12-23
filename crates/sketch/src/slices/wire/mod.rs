@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Complete 2D sketch wire dispatch for all 60 extended 2D sketch & exchange endpoints.
+//! Complete 2D sketch wire dispatch for all 59 extended 2D sketch & exchange endpoints.
 
 mod blocks;
 mod constraints_dims;
@@ -11,7 +11,9 @@ mod lifecycle;
 mod pattern_offset;
 mod projection_conics;
 mod projection_curves;
+pub(crate) mod queries;
 mod region_loops;
+mod session;
 mod silhouette;
 mod text_media;
 
@@ -32,14 +34,13 @@ use oblikovati_parameters::ParameterCollection;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// All 60 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
+/// All 59 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
 pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
     METHOD_EXPORT_DXF,
     METHOD_IMPORT_DWG,
     METHOD_IMPORT_DXF,
-    METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_ADD_BLOCK_INSTANCE,
     METHOD_SKETCH_ADD_FILL_REGION,
     METHOD_SKETCH_ADD_IMAGE,
@@ -100,6 +101,8 @@ pub const EXTRA_WIRE_METHODS: &[&str] = &[
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SketchWireSession {
     pub(super) editing_sketch: Option<u64>,
+    /// The settings of the document for the current request; the document owns and saves them.
+    #[serde(skip)]
     pub(super) settings: SketchSettings,
     pub(super) format_modes: SketchFormatModes,
     pub(super) inference_scopes: BTreeMap<u64, (SketchInferenceScope, Vec<u64>)>,
@@ -112,71 +115,6 @@ pub struct SketchWireSession {
     pub(super) coordinate_frames: BTreeMap<u64, StoredCoordinateFrame>,
     #[serde(skip)]
     transient: SketchWireTransient,
-}
-
-impl SketchWireSession {
-    /// Load host parameter collection and downstream feature dependents before wire dispatch.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// let units = oblikovati_foundation::UnitsOfMeasure::default();
-    /// session.set_host_state(oblikovati_parameters::ParameterCollection::new(units), Default::default());
-    /// ```
-    pub fn set_host_state(
-        &mut self,
-        parameters: ParameterCollection<u64>,
-        feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
-    ) {
-        self.transient.host_parameters = Some(parameters);
-        self.transient.host_feature_dependents = feature_dependents;
-        self.transient.pending_expression_updates.clear();
-        self.transient.pending_added_parameters.clear();
-    }
-
-    /// Drain parameter expression updates produced by `sketch.driveDimension`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// assert!(session.take_updated_expressions().is_empty());
-    /// ```
-    pub fn take_updated_expressions(&mut self) -> Vec<(u64, String)> {
-        std::mem::take(&mut self.transient.pending_expression_updates)
-    }
-
-    /// Drain model parameters created by `sketch.autoDimension`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// assert!(session.take_added_parameters().is_empty());
-    /// ```
-    pub fn take_added_parameters(&mut self) -> Vec<(u64, String, String, Dimension)> {
-        std::mem::take(&mut self.transient.pending_added_parameters)
-    }
-
-    /// Supply pre-resolved 3D B-Rep edge/face polylines for `sketch.project`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// session.set_host_brep_polylines(std::collections::BTreeMap::new());
-    /// ```
-    pub fn set_host_brep_polylines(&mut self, polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>) {
-        self.transient.host_brep_polylines = polylines;
-    }
-
-    /// Supply evaluated 3D B-Rep face/body facet meshes for `sketch.projectSilhouette`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// session.set_host_silhouette_facets(Vec::new());
-    /// ```
-    pub fn set_host_silhouette_facets(&mut self, facets: Vec<(FacetSetResult, bool)>) {
-        self.transient.host_silhouette_facets = facets;
-    }
 }
 
 #[derive(Default, Clone, Debug)]
@@ -249,7 +187,7 @@ pub(super) struct SketchWireContext<'a> {
     pub(super) host: &'a mut SketchWireHostContext,
 }
 
-/// Dispatch any of the 60 extended 2D sketch and exchange wire methods.
+/// Dispatch any of the 59 extended 2D sketch and exchange wire methods.
 pub(super) fn dispatch_extra_wire(
     sketches: &mut DocumentSketches,
     allocator: &mut RecipeIdAllocator,
@@ -369,21 +307,10 @@ pub(super) fn resolve_sketch_id(
     sketches: &DocumentSketches,
     index: i64,
 ) -> Result<DocumentSketchId, Error> {
-    if index <= 0 {
-        return Err(Error(format!("sketchIndex {index}: expected positive id")));
-    }
-    let id = DocumentSketchId(index as u64);
-    if sketches.get(id).is_ok() {
-        return Ok(id);
-    }
-    let ordinal = (index - 1) as usize;
-    if let Some(placed) = sketches.sketches().get(ordinal) {
-        return Ok(placed.id());
-    }
-    Err(Error(format!(
-        "sketch {index}: expected existing sketch id or 1..={}",
-        sketches.sketches().len()
-    )))
+    let sketch = sketches.at_wire_index(index);
+    sketch
+        .map(PlacedSketch::id)
+        .map_err(|e| Error(e.to_string()))
 }
 
 pub(super) fn get_sketch(sketches: &DocumentSketches, index: i64) -> Result<&PlacedSketch, Error> {
@@ -402,7 +329,7 @@ pub(super) fn alloc_entity(allocator: &mut RecipeIdAllocator) -> Result<SketchEn
 
 pub(super) fn base_plane_for_sketch(placed: &PlacedSketch) -> SketchPlane {
     match placed.placement() {
-        SketchPlacement::OriginPlane(origin) => origin.plane(),
+        SketchPlacement::OriginPlane(origin) => SketchPlane::from_origin(origin),
         SketchPlacement::Fixed(plane) => plane,
         _ => SketchPlane::xy(),
     }

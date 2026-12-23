@@ -34,25 +34,19 @@ fn append_base_solid(doc: &mut PartDocument, sk_id: DocumentSketchId) -> Feature
 }
 
 #[test]
-fn implicit_panel_join_on_empty_part_degrades_to_new_body() {
+fn an_api_join_without_a_solid_is_refused() {
     let (mut doc, mut eval, sk_id) = doc_with_rect_sketch();
     let payload = json!({
-        "sketch": sk_id.0,
+        "sketchIndex": sk_id.0,
         "distance": "10 mm",
-        "boolean": "Join",
+        "operation": "join",
     });
-    let (_, def) = wire_add(&mut doc, &mut eval, &payload).expect("empty part Join -> NewBody");
-    let PartFeatureDefinition::SketchPrism(prism) = def else {
-        panic!("expected SketchPrism definition");
-    };
-    assert!(
-        prism.boolean_target().is_none(),
-        "empty part implicit Join must create a NewBody"
-    );
+    let error = wire_add(&mut doc, &mut eval, &payload).unwrap_err();
+    assert!(error.to_string().contains("0 solid bodies"), "{error}");
 }
 
 #[test]
-fn implicit_panel_join_on_existing_solid_targets_that_solid() {
+fn join_on_existing_solid_targets_that_solid() {
     let (mut doc, mut eval, sk_id) = doc_with_rect_sketch();
     let base_id = append_base_solid(&mut doc, sk_id);
     let expected_key = eval
@@ -61,9 +55,9 @@ fn implicit_panel_join_on_existing_solid_targets_that_solid() {
         .body_reference_key(base_id)
         .unwrap();
     let payload = json!({
-        "sketch": sk_id.0,
+        "sketchIndex": sk_id.0,
         "distance": "5 mm",
-        "boolean": "Join",
+        "operation": "join",
     });
     let (_, def) = wire_add(&mut doc, &mut eval, &payload).expect("existing solid Join succeeds");
     let PartFeatureDefinition::SketchPrism(prism) = def else {
@@ -80,11 +74,11 @@ fn implicit_panel_join_on_existing_solid_targets_that_solid() {
 fn explicit_invalid_body_key_or_feature_returns_error_not_new_body() {
     let (mut doc, mut eval, sk_id) = doc_with_rect_sketch();
     let invalid_cases = [
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": "!!!not-base64" }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": 12345 }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": "AAAA" }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyFeature": 999 }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyFeature": "bad" }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyKey": "!!!not-base64" }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyKey": 12345 }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyKey": "AAAA" }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyFeature": 999 }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyFeature": "bad" }),
     ];
     for payload in invalid_cases {
         assert!(
@@ -99,10 +93,10 @@ fn explicit_invalid_body_key_or_feature_also_fails_when_solid_exists() {
     let (mut doc, mut eval, sk_id) = doc_with_rect_sketch();
     append_base_solid(&mut doc, sk_id);
     let invalid_cases = [
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": "!!!not-base64" }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": 12345 }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyFeature": 999 }),
-        json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyFeature": "bad" }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyKey": "!!!not-base64" }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyKey": 12345 }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyFeature": 999 }),
+        json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyFeature": "bad" }),
     ];
     for payload in invalid_cases {
         assert!(
@@ -113,14 +107,14 @@ fn explicit_invalid_body_key_or_feature_also_fails_when_solid_exists() {
     let bad_key = wire_add(
         &mut doc,
         &mut eval,
-        &json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": 12345 }),
+        &json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyKey": 12345 }),
     )
     .expect_err("non-string bodyKey must fail");
     assert!(bad_key.to_string().contains("12345"), "err={bad_key}");
     let bad_feat = wire_add(
         &mut doc,
         &mut eval,
-        &json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyFeature": "bad" }),
+        &json!({ "sketchIndex": sk_id.0, "distance": "10 mm", "operation": "join", "bodyFeature": "bad" }),
     )
     .expect_err("non-integer bodyFeature must fail");
     assert!(bad_feat.to_string().contains("\"bad\""), "err={bad_feat}");

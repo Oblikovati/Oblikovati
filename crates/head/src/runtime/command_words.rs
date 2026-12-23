@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Words of the Command Window that the workspace has no tool for (#4308).
+//!
+//! The command vocabulary is the contract of the Command Manual. A word starts the
+//! tool of the workspace when that tool is for the same environment. All other words
+//! start the same command as the ribbon.
+use super::DesktopRuntime;
+use oblikovati_api::wire::CommandLineResult;
+use oblikovati_command_core::CommandVocabulary;
+use oblikovati_workspace::DocumentFiles;
+
+/// The tool of the workspace only refuses these commands, because the work is in this window.
+const WINDOW_COMMANDS: [&str; 1] = ["Help.CheckForUpdates"];
+const LOCAL_WORDS: [&str; 3] = ["HELP", "CLEAR", "HISTORY"];
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn dispatch_wire_command_line_submit(
+        &mut self,
+        request: &[u8],
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let method = oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT;
+        let args: oblikovati_api::wire::SubmitCommandLineArgs =
+            oblikovati_workspace::decode_wire_arguments(method, request)?;
+        let reply = self.submit_repl_line(&args.line);
+        self.sync_camera_from_workspace();
+        oblikovati_workspace::encode_wire_reply(&reply)
+    }
+
+    /// Run `line` when its word is not a tool of the workspace; `None` leaves the line to the tools.
+    pub(super) fn try_command_word(&mut self, line: &str) -> Option<CommandLineResult> {
+        if self.workspace.repl().active_tool().is_some() {
+            return None;
+        }
+        let line = line.trim();
+        let (word, arguments) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let shown = self.workspace.repl().scrollback().len();
+        if self.run_local_word(line, word) {
+            return Some(self.command_word_reply(shown, String::new()));
+        }
+        // An empty line starts the last command again.
+        let repeated = self.workspace.repl().scrollback().last_command();
+        let word = if line.is_empty() { repeated? } else { word }.to_owned();
+        let command = self.command_without_tool(&word)?;
+        let window = self.workspace.repl_mut().window_mut();
+        window.append_echo(if line.is_empty() { &word } else { line });
+        window.scrollback_mut().record_command(&word);
+        let done = self.start_command_with(&command, arguments.trim());
+        let error = done.err().unwrap_or_default();
+        self.report_command_word(&error);
+        Some(self.command_word_reply(shown, error))
+    }
+
+    fn run_local_word(&mut self, line: &str, word: &str) -> bool {
+        if word.eq_ignore_ascii_case("STATUS") {
+            let document = self.workspace.active_document_id();
+            let document = document.map_or_else(|| "none".to_owned(), |id| id.to_string());
+            let state = self.workspace.repl().catalog().catalog_state();
+            let environment = state.active_environment;
+            let window = self.workspace.repl_mut().window_mut();
+            window.append_echo(line);
+            window.append_info(format!(
+                "Document: {document} | Environment: {environment:?}"
+            ));
+            return true;
+        }
+        let local = LOCAL_WORDS.iter();
+        if !local
+            .into_iter()
+            .any(|name| word.eq_ignore_ascii_case(name))
+        {
+            return false;
+        }
+        let window = self.workspace.repl_mut().window_mut();
+        let _ = window.classify_submission(line, false, &[]);
+        true
+    }
+
+    /// The command of `word` when no tool of the workspace is for the same environment.
+    fn command_without_tool(&self, word: &str) -> Option<String> {
+        let tool = self.workspace.repl().catalog().resolve_id_or_alias(word);
+        if tool.is_some_and(|tool| WINDOW_COMMANDS.contains(&tool.id.as_str())) {
+            return tool.map(|tool| tool.id.clone());
+        }
+        let command = CommandVocabulary::default_vocabulary().resolve(word)?;
+        let has_tool = tool.is_some_and(|tool| {
+            environment_of(&tool.id) == environment_of(command.action_id)
+                && self.workspace.repl().has_tool(&tool.id)
+        });
+        (!has_tool).then(|| command.action_id.to_owned())
+    }
+
+    fn start_command_with(&mut self, command: &str, arguments: &str) -> Result<(), String> {
+        self.start_command(command)?;
+        if arguments.is_empty() {
+            return Ok(());
+        }
+        if self.workspace.repl().active_tool().is_none() {
+            return Err(format!(
+                "{command}: expected no arguments, got {arguments:?}"
+            ));
+        }
+        let reply = self.workspace.submit_command_line(arguments);
+        if reply.error.is_empty() {
+            Ok(())
+        } else {
+            Err(reply.error)
+        }
+    }
+
+    fn report_command_word(&mut self, error: &str) {
+        let status = self.status_message.clone();
+        let window = self.workspace.repl_mut().window_mut();
+        if error.is_empty() {
+            window.append_info(status);
+            return;
+        }
+        window.append_error(error);
+        self.status_message = error.to_owned();
+    }
+
+    fn command_word_reply(&self, shown: usize, error: String) -> CommandLineResult {
+        let tool = self.workspace.repl().active_tool();
+        CommandLineResult {
+            output: Some(self.workspace.repl().scrollback().texts_since(shown)),
+            prompt: tool
+                .map(|tool| tool.prompt().to_owned())
+                .unwrap_or_default(),
+            awaiting: tool.is_some(),
+            error,
+        }
+    }
+}
+
+/// The environment that a command changes. The same word can name a drawing and a part command.
+fn environment_of(command: &str) -> &str {
+    let area = command.split('.').next().unwrap_or_default();
+    match area {
+        "Assemble" => "Assembly",
+        "Assembly" | "Drawing" | "Sketch" | "Sketch3D" => area,
+        _ => "Part",
+    }
+}

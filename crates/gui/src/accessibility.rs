@@ -141,19 +141,6 @@ fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAcc
     widgets.push(widget);
 }
 
-/// Record free text painted on a draw list (sheet annotations, dimension values) as a static
-/// text label with its rendered rectangle `min` .. `min + size`, preserving `"##"` verbatim.
-pub(crate) fn record_drawn_text(text: &str, min: [f32; 2], size: [f32; 2]) {
-    record_raw_widget(
-        GuiAccessibleRole::StaticText,
-        text,
-        [min[0], min[1], min[0] + size[0], min[1] + size[1]],
-        true,
-        false,
-        None,
-    );
-}
-
 pub(crate) fn record_last_item(
     ui: &imgui::Ui,
     role: GuiAccessibleRole,
@@ -215,18 +202,6 @@ pub(crate) fn menu_item_enabled(ui: &imgui::Ui, label: &str, enabled: bool) -> b
     clicked
 }
 
-pub(crate) fn menu_item_selected(ui: &imgui::Ui, label: &str, selected: bool) -> bool {
-    let clicked = ui.menu_item_config(label).selected(selected).build();
-    record_last_item_checked(
-        ui,
-        GuiAccessibleRole::CheckBox,
-        label,
-        true,
-        Some(selected || clicked),
-    );
-    clicked
-}
-
 pub(crate) fn menu_item_shortcut(
     ui: &imgui::Ui,
     label: &str,
@@ -242,12 +217,6 @@ pub(crate) fn menu_item_shortcut(
     clicked
 }
 
-pub(crate) fn button(ui: &imgui::Ui, label: &str, size: [f32; 2], enabled: bool) -> bool {
-    let clicked = crate::widget_abi::button(ui, label, size);
-    record_button(ui, label, enabled);
-    clicked
-}
-
 pub(crate) fn checkbox(ui: &imgui::Ui, label: &str, value: &mut bool, enabled: bool) -> bool {
     let changed = ui.checkbox(label, value);
     record_last_item_checked(
@@ -256,24 +225,6 @@ pub(crate) fn checkbox(ui: &imgui::Ui, label: &str, value: &mut bool, enabled: b
         label,
         enabled,
         Some(*value),
-    );
-    changed
-}
-
-pub(crate) fn radio_button<T: Copy + PartialEq>(
-    ui: &imgui::Ui,
-    label: &str,
-    value: &mut T,
-    target: T,
-    enabled: bool,
-) -> bool {
-    let changed = ui.radio_button(label, value, target);
-    record_last_item_checked(
-        ui,
-        GuiAccessibleRole::CheckBox,
-        label,
-        enabled,
-        Some(*value == target),
     );
     changed
 }
@@ -288,18 +239,6 @@ pub(crate) fn radio_button_bool(ui: &imgui::Ui, label: &str, active: bool, enabl
         Some(active || clicked),
     );
     clicked
-}
-
-pub(crate) fn combo_simple_string<T: AsRef<str>>(
-    ui: &imgui::Ui,
-    label: &str,
-    current_item: &mut usize,
-    items: &[T],
-    enabled: bool,
-) -> bool {
-    let changed = ui.combo_simple_string(label, current_item, items);
-    record_list_item(ui, label, enabled);
-    changed
 }
 
 pub(crate) fn record_current_window(ui: &imgui::Ui, role: GuiAccessibleRole, label: &str) {

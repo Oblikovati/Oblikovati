@@ -125,6 +125,10 @@ impl PartFixture {
             | PartFeatureKind::DeleteFace
             | PartFeatureKind::ReplaceFace
             | PartFeatureKind::Sculpt => self.dressup_edit_args(kind, &mut req),
+            PartFeatureKind::Coil
+            | PartFeatureKind::Emboss
+            | PartFeatureKind::Rib
+            | PartFeatureKind::Unwrap => self.part_kind_edit_args(kind, &mut req),
             PartFeatureKind::Hole => req.scalars = one_scalar("0.8"),
             PartFeatureKind::Shell => req.scalars = one_scalar("0.3"),
             PartFeatureKind::MoveBody => req.scalars = one_scalar("2.5"),
@@ -172,18 +176,18 @@ impl PartFixture {
         match kind {
             PartFeatureKind::Extrude => self.add_feature(
                 featureargs::KIND_EXTRUDE,
-                json!({ "sketch": self.rect_sketch.0, "distance": 2.0 }),
+                json!({ "sketchIndex": self.rect_sketch.0, "distance": 2.0 }),
             ),
             PartFeatureKind::Revolve => self.create_revolve(),
             PartFeatureKind::Sweep => self.create_sweep(),
             PartFeatureKind::Loft => self.create_loft(),
             PartFeatureKind::Fillet => self.add_feature(
                 featureargs::KIND_FILLET,
-                json!({ "bodyKey": self.body_key_b64, "edgeKeys": [self.edge_key_b64], "radius": 0.25 }),
+                json!({ "edgeRefs": [self.edge_key_b64], "radius": "2.5 mm" }),
             ),
             PartFeatureKind::Chamfer => self.add_feature(
                 featureargs::KIND_CHAMFER,
-                json!({ "bodyKey": self.body_key_b64, "edgeKeys": [self.edge_key_b64], "distance": 0.25 }),
+                json!({ "edgeRefs": [self.edge_key_b64], "distance": "2.5 mm" }),
             ),
             PartFeatureKind::Draft
             | PartFeatureKind::ThickenOffset
@@ -195,25 +199,29 @@ impl PartFixture {
             | PartFeatureKind::Sculpt => self.dressup_wire_create(kind),
             PartFeatureKind::Hole => self.add_feature(
                 featureargs::KIND_HOLE,
-                json!({ "bodyKey": self.body_key_b64, "faceKey": self.face_key_b64, "diameter": 0.6 }),
+                json!({ "faceRef": self.face_key_b64, "diameter": "6 mm" }),
             ),
             PartFeatureKind::Shell => self.add_feature(
                 featureargs::KIND_SHELL,
-                json!({ "bodyKey": self.body_key_b64, "faceKey": self.face_key_b64, "thickness": 0.2 }),
+                json!({ "faceRefs": [self.face_key_b64], "thickness": "2 mm" }),
             ),
             PartFeatureKind::MoveBody => self.add_feature(
                 featureargs::KIND_MOVE_BODY,
-                json!({ "bodyKey": self.body_key_b64, "dx": 1.0, "dy": 0.0, "dz": 0.0 }),
+                json!({ "bodyIndex": 0, "translation": [1.0, 0.0, 0.0] }),
             ),
+            PartFeatureKind::Coil
+            | PartFeatureKind::Emboss
+            | PartFeatureKind::Rib
+            | PartFeatureKind::Unwrap => self.part_kind_create(kind),
             PartFeatureKind::DeleteBody => self.delete_body(),
             PartFeatureKind::RectangularPattern => self.add_feature(
                 featureargs::KIND_PATTERN_RECTANGULAR,
-                json!({ "sourceFeature": self.base_feature, "count": 2, "spacing": 1.5 }),
+                json!({ "sourceFeatures": [self.base_feature], "countX": 2, "stepX": [1.5, 0.0, 0.0] }),
             ),
             PartFeatureKind::CircularPattern => self.create_circular_pattern(),
             PartFeatureKind::Mirror => self.add_feature(
                 featureargs::KIND_MIRROR,
-                json!({ "mode": "body", "bodyKey": self.body_key_b64, "planeX": 6.0 }),
+                json!({ "mode": "body", "bodyKey": self.body_key_b64, "origin": [6.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0] }),
             ),
             PartFeatureKind::WorkPlaneOffset => self.create_plane(
                 WORK_PLANE_OFFSET.0.as_ref(),
@@ -364,7 +372,7 @@ impl PartFixture {
             .unwrap();
         self.add_feature(
             featureargs::KIND_PATTERN_CIRCULAR,
-            json!({ "sourceFeature": boss_id.0, "count": 3, "angleDeg": 360.0 }),
+            json!({ "sourceFeatures": [boss_id.0], "count": 3, "angle": "360 deg" }),
         )
     }
 
@@ -373,7 +381,7 @@ impl PartFixture {
         let sk = self.doc.add_sketch("RevSk", xy_plane(0.0), sk_2d).unwrap();
         self.add_feature(
             featureargs::KIND_REVOLVE,
-            json!({ "sketch": sk.0, "axisEntity": axis_id, "angleDeg": 270.0 }),
+            json!({ "sketchIndex": sk.0, "profileIndex": 0, "axisRef": format!("entity/{axis_id}"), "angle": "270 deg" }),
         )
     }
 
@@ -383,25 +391,25 @@ impl PartFixture {
             .doc
             .add_sketch("SweepProf", xy_plane(0.0), prof_2d)
             .unwrap();
-        let (path_2d, line_id) = sweep_path_sketch_2d();
+        let path_2d = sweep_path_sketch_2d();
         let path_sk = self
             .doc
             .add_sketch("SweepPath", xz_plane(), path_2d)
             .unwrap();
         self.add_feature(
             featureargs::KIND_SWEEP,
-            json!({ "sketch": prof_sk.0, "pathSketch": path_sk.0, "pathEntity": line_id }),
+            json!({ "sketchIndex": prof_sk.0, "profileIndex": 0, "pathSketchIndex": path_sk.0, "pathIndex": 0 }),
         )
     }
 
     fn create_loft(&mut self) -> u64 {
-        let (s1, c1) = circle_sketch_2d(1.5);
-        let (s2, c2) = circle_sketch_2d(0.8);
+        let (s1, _) = circle_sketch_2d(1.5);
+        let (s2, _) = circle_sketch_2d(0.8);
         let sk1 = self.doc.add_sketch("Loft1", xy_plane(0.0), s1).unwrap();
         let sk2 = self.doc.add_sketch("Loft2", xy_plane(3.0), s2).unwrap();
         self.add_feature(
             featureargs::KIND_LOFT,
-            json!({ "sketch1": sk1.0, "circle1": c1, "sketch2": sk2.0, "circle2": c2 }),
+            json!({ "sections": [{ "sketchIndex": sk1.0 }, { "sketchIndex": sk2.0 }] }),
         )
     }
 

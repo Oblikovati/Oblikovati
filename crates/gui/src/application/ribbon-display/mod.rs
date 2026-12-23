@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How much of the ribbon stays open, and the temporary panel that shows what a mode hides.
+use crate::accessible_controls::AccessibleControls;
 use crate::ribbon::RibbonTab;
 use crate::ribbon_panels::RibbonPanel;
 use imgui::Ui;
@@ -265,7 +266,7 @@ impl RibbonDisplayState {
         self.capture_submenu_bounds(ui);
         for panel in panels {
             let shown = !self.hidden_panels.contains(&(tab, *panel));
-            if ui.menu_item_config(panel.label()).selected(shown).build() {
+            if ui.menu_row_config(panel.label()).selected(shown).build() {
                 self.toggle_panel(tab, *panel);
                 self.finish_title_context_selection();
             }
@@ -311,14 +312,14 @@ impl RibbonDisplayState {
         }
         self.show_panels_menu(ui, tab, panels, submenu_open);
         if ui
-            .menu_item_config("Show Panel Titles")
+            .menu_row_config("Show Panel Titles")
             .selected(self.show_panel_titles)
             .build()
         {
             self.show_panel_titles = !self.show_panel_titles;
         }
         if ui
-            .menu_item_config("Customize User Commands")
+            .menu_row_config("Customize User Commands")
             .enabled(customizable)
             .build()
         {
@@ -330,7 +331,7 @@ impl RibbonDisplayState {
         }
         let floating = self.placement == RibbonPlacement::Floating;
         if ui
-            .menu_item_config("Undock Ribbon")
+            .menu_row_config("Undock Ribbon")
             .enabled(!floating)
             .build()
         {
@@ -367,7 +368,7 @@ impl RibbonDisplayState {
             ("Dock to Left", RibbonPlacement::Left),
             ("Dock to Right", RibbonPlacement::Right),
         ] {
-            if ui.menu_item(label) {
+            if ui.menu_row(label) {
                 self.place(position);
             }
         }
@@ -434,7 +435,7 @@ impl RibbonDisplayState {
             }
             let label = choice.menu_label().unwrap_or_default();
             let checked = self.minimized == Some(choice);
-            if ui.menu_item_config(label).selected(checked).build() || selected == Some(index) {
+            if ui.menu_row_config(label).selected(checked).build() || selected == Some(index) {
                 self.choose(choice);
                 ui.close_current_popup();
             }
@@ -444,7 +445,7 @@ impl RibbonDisplayState {
             ui.set_keyboard_focus_here();
         }
         if ui
-            .menu_item_config("Cycle through All")
+            .menu_row_config("Cycle through All")
             .selected(cycling)
             .build()
             || selected == Some(3)

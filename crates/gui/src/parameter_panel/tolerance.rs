@@ -2,6 +2,7 @@
 use super::request_state::ParameterEditRequest;
 use super::tolerance_format as format;
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use oblikovati_api::types::{
     MODEL_VALUE_LOWER, MODEL_VALUE_MEDIAN, MODEL_VALUE_NOMINAL, MODEL_VALUE_UPPER, ModelValueType,
     TOLERANCE_DEFAULT, TOLERANCE_SYMMETRIC, Tolerance, ToleranceType,
@@ -210,22 +211,8 @@ impl ParameterToleranceEditor {
             self.close();
         }
         if let Some(issue) = &self.request.issue {
-            ui.text_wrapped(issue.replace('\0', "\\0"));
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
-    }
-    /// Inspect the engineering values for a draft distance with no parameter target.
-    pub(super) fn open_inspection(&mut self, engineering: crate::GuiParameterEngineering) {
-        self.close();
-        self.inspecting = true;
-        self.dock_state.set_open(true);
-        self.selection = Some(MODEL_VALUE_NOMINAL);
-        self.kind = TOLERANCE_DEFAULT;
-        self.engineering = Some(engineering);
-        self.precision = 0;
-        self.upper = 0.;
-        self.lower = 0.;
-        self.hole.clear();
-        self.shaft.clear();
     }
 
     pub(super) fn close_inspection(&mut self) {
@@ -236,7 +223,7 @@ impl ParameterToleranceEditor {
 
     fn draw_fields(&mut self, ui: &Ui) {
         let model = self.current_model_label();
-        ui.text(format!("Model Value: {model}"));
+        ui.plain_text(format!("Model Value: {model}"));
         self.draw_bounds(ui);
         self.draw_type(ui);
         ui.input_scalar("Precision", &mut self.precision).build();
@@ -272,7 +259,7 @@ impl ParameterToleranceEditor {
         else {
             return;
         };
-        for (kind, label) in format::FORMATS {
+        for &(kind, label) in format::FORMATS {
             if crate::widget_abi::selectable(ui, label, self.kind == kind, false) {
                 self.change_kind(kind);
             }

@@ -1,26 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use super::super::SpatialSketchPoint;
 use super::*;
 use crate::document_sketch::DocumentSketchId;
-
-#[test]
-fn detects_adjoining_duplicate_points() {
-    let pts = [[0.0, 0.0, 2.0], [1.0, 0.0, 2.0], [1.0, 0.0, 2.0]];
-    assert!(has_adjoining_duplicate_points(&pts, 1e-4));
-    let distinct = [[0.0, 0.0, 2.0], [1.0, 0.0, 2.0], [2.0, 1.0, 2.0]];
-    assert!(!has_adjoining_duplicate_points(&distinct, 1e-4));
-}
-
-#[test]
-fn samples_interpolating_curve_through_fit_points() {
-    let pts = [[0.0, 0.0, 2.0], [1.0, 0.5, 2.0], [2.0, 0.0, 2.0]];
-    let sampled = sample_curve_on_face(&pts, false, 8);
-    assert_eq!(sampled.len(), 17);
-    assert!((sampled[0][0] - 0.0).abs() < 1e-9);
-    assert!((sampled[8][0] - 1.0).abs() < 1e-9);
-    assert!((sampled[8][1] - 0.5).abs() < 1e-9);
-    assert!((sampled[16][0] - 2.0).abs() < 1e-9);
-    assert!(sampled.iter().all(|p| (p[2] - 2.0).abs() < 1e-9));
-}
 
 #[test]
 fn persists_curve_on_face_in_recipe_round_trip() {
@@ -58,6 +39,24 @@ fn persists_curve_on_face_in_recipe_round_trip() {
         .expect("updated");
     assert_eq!(updated.curves_on_face().len(), 1);
     assert_eq!(updated.curves_on_face()[0].display_name(), "Curve On Face1");
+    let samples = updated.curve_on_face_samples(&curve).expect("samples");
+    // Three points are not on one straight line, thus the smooth curve is longer than the chords.
+    let length = |points: &[[f64; 3]]| -> f64 {
+        let steps = points.windows(2);
+        steps
+            .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
+            .sum()
+    };
+    let fits = updated.curve_on_face_positions(&curve).expect("fit points");
+    assert!(fits.iter().all(|fit| samples.contains(fit)));
+    assert!(length(&samples) > length(&fits) + 1e-3);
+    let mut ring = curve.clone();
+    ring.closed = true;
+    let around = updated
+        .curve_on_face_samples(&ring)
+        .expect("closed samples");
+    assert_eq!(around.first(), around.last());
+    assert!(fits.iter().all(|fit| around.contains(fit)));
     let restored = SpatialSketch::from_recipe(&updated.recipe()).expect("restored");
     assert_eq!(restored.curves_on_face(), &[curve]);
 }

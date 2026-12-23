@@ -63,9 +63,7 @@ impl SketchGeometricConstraintCreation {
             },
         })
     }
-    pub fn requires_current_seed(&self) -> bool {
-        !matches!(self, Self::Relation(_))
-    }
+
     pub fn append(
         &self,
         geometry: &mut Sketch2D,

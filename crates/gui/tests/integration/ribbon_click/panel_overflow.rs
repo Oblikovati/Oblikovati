@@ -3,7 +3,7 @@ use super::*;
 use GuiShellAction::{
     ConstrainSketch as Constrain, PlaceSketchTool as Place, ToggleSketchFormat as Format,
 };
-use oblikovati_model::sketch::SketchCurveFormat::Construction;
+use oblikovati_gui::declarative::view_models::sketch::GuiSketchCurveFormat::Construction;
 fn narrow_fixture(width: u32, scale: f32) -> (GuiFrameEngine, GuiFrameRequest) {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = ribbon_request();

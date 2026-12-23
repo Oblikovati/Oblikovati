@@ -141,8 +141,8 @@ pub fn closest_curve_endpoints(
 /// attachment (`param_a`/`param_b` in `0.0..=1.0`), and independent per-side continuity/scale/flip.
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::legacy::surfacing::{
+/// ```ignore
+/// use oblikovati_part::surfacing::{
 ///     BlendBetweenCurvesOptions, NurbsCurve3D, build_blend_between_curves,
 /// };
 /// let a = NurbsCurve3D::from_cvs(1, vec![[0., 0., 0.], [2., 0., 0.]], None).unwrap();

@@ -49,7 +49,9 @@ pub(super) fn assert_status_ready(world: &BddWorld) {
     let status = client.status().text().expect("status.text");
     assert!(
         !inter.busy && !status.text.is_empty(),
-        "expected Ready status"
+        "expected an idle host with a status text, got busy={} and text {:?}",
+        inter.busy,
+        status.text
     );
 }
 

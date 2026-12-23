@@ -2,11 +2,19 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod derived_sources;
 mod feature_mutations;
 mod invariants;
 mod model_states;
 mod mutations;
+mod sample;
+mod sketch_delete;
+mod sketch_marks;
+mod sketch_queries;
+mod sketch_relations;
 mod surfacing_state;
+
+pub(crate) use derived_sources::DerivedSources;
 
 use crate::{
     design_view::PartDesignViews,
@@ -26,7 +34,7 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
 use oblikovati_storage::RawDocumentPackage;
 use serde_yaml_ng::Value;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// Authoritative ordered Part feature graph (real migrated `FeatureSequence`).
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
@@ -46,6 +54,8 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    /// `None` means the canonical defaults; a file without the section stays without it.
+    pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
@@ -83,8 +93,10 @@ pub struct PartDocument {
     pub(super) sketches: DocumentSketches,
     pub(super) features: PartFeatureGraph,
     pub(super) extras: PartExtras,
-    pub(super) derived_sources: BTreeMap<String, PartEvalSnapshot>,
+    pub(super) derived_sources: Arc<DerivedSources>,
     generation: u64,
+    /// The identity of this content. A copy has the same one until one of the two changes.
+    revision: Arc<()>,
 }
 
 impl PartDocument {
@@ -134,8 +146,9 @@ impl PartDocument {
             sketches: fields.sketches,
             features: fields.features,
             extras: fields.extras,
-            derived_sources: BTreeMap::new(),
+            derived_sources: Arc::default(),
             generation: 1,
+            revision: Arc::default(),
         }
     }
 
@@ -189,7 +202,7 @@ impl PartDocument {
         self.extras.preserved_package.as_ref()
     }
 
-    pub(crate) fn derived_sources(&self) -> &BTreeMap<String, PartEvalSnapshot> {
+    pub(crate) fn derived_sources(&self) -> &Arc<DerivedSources> {
         &self.derived_sources
     }
 
@@ -229,17 +242,70 @@ impl PartDocument {
         }
     }
 
+    pub(crate) fn model_states_mut(&mut self) -> &mut ModelStateMembers {
+        &mut self.extras.model_states
+    }
+
+    pub(crate) fn design_views_mut(&mut self) -> &mut PartDesignViews {
+        &mut self.extras.design_views
+    }
+
+    pub(crate) fn project_active_model_state(&mut self) -> Result<(), DomainError> {
+        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
+        self.solve_dirty_sketches()?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// The grid, snap, and inference settings of this document, or the canonical defaults (#3772).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(part.sketch_settings().infer_constraints);
+    /// ```
+    pub fn sketch_settings(&self) -> oblikovati_api::types::SketchSettings {
+        let explicit = self.extras.sketch_settings.as_ref();
+        oblikovati_sketch::SketchSettingsService::effective_settings(explicit)
+    }
+
+    /// Replace the sketch settings; they are saved with the document.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let mut part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut settings = part.sketch_settings();
+    /// settings.infer_constraints = false;
+    /// part.set_sketch_settings(settings);
+    /// assert!(!part.sketch_settings().infer_constraints);
+    /// ```
+    pub fn set_sketch_settings(&mut self, settings: oblikovati_api::types::SketchSettings) {
+        self.extras.sketch_settings = Some(settings);
+        self.bump_generation();
+    }
+
+    pub(crate) fn allocate_id_wire(&mut self) -> Result<u64, DomainError> {
+        self.allocate_id()
+    }
+
+    pub(crate) fn mark_mutated(&mut self) {
+        self.bump_generation();
+    }
+
     pub(super) fn allocate_id(&mut self) -> Result<u64, DomainError> {
         self.base.reservations_mut().allocate().map_err(Into::into)
     }
 
     pub(super) fn bump_generation(&mut self) {
-        self.generation = self.generation.saturating_add(1);
+        self.bump_generation_derived();
         self.base.mark_dirty();
     }
 
     pub(super) fn bump_generation_derived(&mut self) {
         self.generation = self.generation.saturating_add(1);
+        self.revision = Arc::default();
     }
 }
 

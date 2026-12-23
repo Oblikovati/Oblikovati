@@ -5,15 +5,16 @@
 use oblikovati_api::{
     types::{
         BASE_ENVIRONMENT, Environment, GRAPHICS_VIEW_TYPE, LAYOUT_SINGLE, SKETCH_ENVIRONMENT,
-        STARTUP_NEW_PART, Variant, ViewLayout, WINDOW_NORMAL,
+        STARTUP_NEW_PART, ViewLayout, WINDOW_NORMAL,
     },
     wire::{
         CameraView, ContextMenuItemSpec, DisplayModeOptionsView, DisplayOptionsView,
         DisplaySettingsView, EnvironmentInfo, EnvironmentSpec, GeneralOptionsView,
-        HeadsUpDisplayOptionsView, ObjectVisibilityView, PartOptionsView, SaveOptionsView,
-        SketchOptionsView, ViewFrameInfo, ViewInfo, WorkspaceLayoutSpec,
+        ObjectVisibilityView, PartOptionsView, SaveOptionsView, ViewFrameInfo, ViewInfo,
+        WorkspaceLayoutSpec,
     },
 };
+use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_foundation::DocumentId;
 use std::collections::BTreeMap;
 
@@ -21,6 +22,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug)]
 pub(crate) struct DocumentViewsState {
     pub(crate) views: Vec<ViewInfo>,
+    /// The window number of each view; it stays when another view closes.
+    pub(crate) numbers: Vec<u32>,
     pub(crate) active_index: usize,
     pub(crate) layout: ViewLayout,
     pub(crate) named: BTreeMap<String, CameraView>,
@@ -41,9 +44,18 @@ impl DocumentViewsState {
         };
         Self {
             views: vec![initial],
+            numbers: vec![1],
             active_index: 0,
             layout: LAYOUT_SINGLE,
             named: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn bring_to_front(&mut self, index: usize) {
+        self.active_index = index;
+        for (place, view) in self.views.iter_mut().enumerate() {
+            view.index = place as i64;
+            view.active = place == index;
         }
     }
 }
@@ -57,17 +69,15 @@ pub(crate) struct ShellDocumentStores {
     pub(crate) active_parallel_env: Option<String>,
     pub(crate) context_menus: BTreeMap<(String, String), Vec<ContextMenuItemSpec>>,
     pub(crate) document_views: BTreeMap<DocumentId, DocumentViewsState>,
-    pub(crate) document_properties: BTreeMap<DocumentId, BTreeMap<(String, String), Variant>>,
     pub(crate) document_display_settings: BTreeMap<DocumentId, DisplaySettingsView>,
 }
 
 /// Complete application-shell wire state held on `WorkspaceState`.
 pub(crate) struct ShellHostState {
-    pub(crate) hud_options: HeadsUpDisplayOptionsView,
     pub(crate) display_mode_options: DisplayModeOptionsView,
     pub(crate) general_options: GeneralOptionsView,
     pub(crate) display_options: DisplayOptionsView,
-    pub(crate) sketch_options: SketchOptionsView,
+    pub(crate) sketch_options: SketchApplicationOptions,
     pub(crate) part_options: PartOptionsView,
     pub(crate) save_options: SaveOptionsView,
     pub(crate) active_locale: String,
@@ -87,11 +97,10 @@ impl Default for ShellHostState {
 impl ShellHostState {
     fn with_defaults() -> Self {
         Self {
-            hud_options: default_hud_options(),
             display_mode_options: DisplayModeOptionsView::default(),
             general_options: default_general_options(),
             display_options: default_display_options(),
-            sketch_options: default_sketch_options(),
+            sketch_options: SketchApplicationOptions::default(),
             part_options: default_part_options(),
             save_options: default_save_options(),
             active_locale: detect_system_locale(),
@@ -188,17 +197,6 @@ fn default_general_options() -> GeneralOptionsView {
     }
 }
 
-fn default_hud_options() -> HeadsUpDisplayOptionsView {
-    HeadsUpDisplayOptionsView {
-        enabled: true,
-        pointer_input_enabled: true,
-        pointer_input_in_cartesian_coordinates: true,
-        dimension_input_enabled: true,
-        dimension_input_in_cartesian_coordinates: true,
-        create_dimensions_on_value_input: true,
-    }
-}
-
 fn default_display_options() -> DisplayOptionsView {
     DisplayOptionsView {
         color_scheme: "Dark".into(),
@@ -208,17 +206,6 @@ fn default_display_options() -> DisplayOptionsView {
         cube_inactive_opacity: 0.5,
         cube_size_px: 120,
         cube_corner: 0,
-    }
-}
-
-fn default_sketch_options() -> SketchOptionsView {
-    SketchOptionsView {
-        grid_spacing_cm: 1.0,
-        grid_visible: true,
-        grid_major_every: 5,
-        snap_to_points: true,
-        snap_to_grid: false,
-        auto_project_origin: true,
     }
 }
 

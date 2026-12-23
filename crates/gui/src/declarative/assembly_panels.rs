@@ -3,10 +3,12 @@
 //! wired from `DesktopRuntime` (#4302).
 
 use super::assembly_panel_specs::{
-    build_assembly_panel_spec, constraint_offset_defaults, constraint_sections_for_type,
+    build_assembly_panel_spec, constraint_geometry, constraint_offset_defaults,
+    constraint_sections_for_type,
 };
-use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PropertyPanelSpec, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::Dimension;
+use std::collections::BTreeMap;
 
 /// Declarative Assembly property panel kinds wired to `DesktopRuntime` launch, viewport picks,
 /// and commit/cancel lifecycle (#4302).
@@ -212,6 +214,19 @@ impl AssemblyPanelKind {
         spec
     }
 
+    /// The kind of geometry that a constraint of this type connects.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_gui::AssemblyPanelKind;
+    /// assert_eq!(AssemblyPanelKind::constraint_geometry("Insert"), SelectorKind::Edge);
+    /// assert_eq!(AssemblyPanelKind::constraint_geometry("Mate"), SelectorKind::Face);
+    /// ```
+    pub fn constraint_geometry(constraint_type: &str) -> SelectorKind {
+        constraint_geometry(constraint_type)
+    }
+
     /// Return `(label, dimension, default_expression)` for the Constraint `offset` control.
     ///
     /// # Example
@@ -230,35 +245,23 @@ impl AssemblyPanelKind {
     }
 }
 
-/// Typed viewport interaction result produced by [`AssemblyViewportInteraction`].
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// How the interaction of an assembly panel ended.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AssemblyViewportAction {
-    SelectOccurrence {
-        occurrence_id: u64,
-    },
-    PickGeometry {
-        kind: AssemblyPanelKind,
-        occurrence_id: u64,
-        entity: String,
-    },
-    Commit {
-        kind: AssemblyPanelKind,
-        picks: Vec<(u64, String)>,
-    },
+    Commit { kind: AssemblyPanelKind },
     Cancel,
 }
 
-/// Stateful assembly viewport interaction hook bridging occurrence/geometry picks to
-/// declarative assembly panels.
+/// The open assembly panel and the items in its selection fields. The runtime finds the items in
+/// the viewport and in the Model Browser.
 #[derive(Clone, Debug, Default)]
 pub struct AssemblyViewportInteraction {
     active_panel: Option<AssemblyPanelKind>,
-    picks: Vec<(u64, String)>,
-    selected_occurrence: Option<u64>,
+    fields: BTreeMap<String, Vec<String>>,
 }
 
 impl AssemblyViewportInteraction {
-    /// Activate a declarative assembly panel and clear prior viewport picks.
+    /// Open the interaction of a panel with empty selection fields.
     ///
     /// # Example
     /// ```
@@ -269,10 +272,10 @@ impl AssemblyViewportInteraction {
     /// ```
     pub fn activate(&mut self, kind: AssemblyPanelKind) {
         self.active_panel = Some(kind);
-        self.picks.clear();
+        self.fields.clear();
     }
 
-    /// Cancel the active assembly panel interaction and clear transient picks.
+    /// Close the interaction and forget its items.
     ///
     /// # Example
     /// ```
@@ -282,7 +285,7 @@ impl AssemblyViewportInteraction {
     /// ```
     pub fn cancel(&mut self) -> AssemblyViewportAction {
         self.active_panel = None;
-        self.picks.clear();
+        self.fields.clear();
         AssemblyViewportAction::Cancel
     }
 
@@ -310,65 +313,45 @@ impl AssemblyViewportInteraction {
         self.active_panel.map(AssemblyPanelKind::viewport_prompt)
     }
 
-    /// Return the most recently selected assembly occurrence ID, if any.
+    /// The items of one selection field, in the order of selection.
     ///
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyViewportInteraction;
     /// let vp = AssemblyViewportInteraction::default();
-    /// assert_eq!(vp.selected_occurrence(), None);
+    /// assert!(vp.items("components").is_empty());
     /// ```
-    pub fn selected_occurrence(&self) -> Option<u64> {
-        self.selected_occurrence
+    pub fn items(&self, field: &str) -> &[String] {
+        self.fields.get(field).map_or(&[], Vec::as_slice)
     }
 
-    /// Return accumulated `(occurrence_id, entity)` viewport picks for the active panel.
+    /// The items of all selection fields.
     ///
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyViewportInteraction;
-    /// let vp = AssemblyViewportInteraction::default();
-    /// assert!(vp.picks().is_empty());
-    /// ```
-    pub fn picks(&self) -> &[(u64, String)] {
-        &self.picks
-    }
-
-    /// Record a viewport occurrence/geometry pick and emit the resulting [`AssemblyViewportAction`].
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
     /// let mut vp = AssemblyViewportInteraction::default();
-    /// vp.activate(AssemblyPanelKind::Constraint);
-    /// assert_eq!(
-    ///     vp.handle_occurrence_pick(1, "face:0"),
-    ///     AssemblyViewportAction::PickGeometry {
-    ///         kind: AssemblyPanelKind::Constraint,
-    ///         occurrence_id: 1,
-    ///         entity: "face:0".into(),
-    ///     }
-    /// );
+    /// vp.set_items("components", vec!["occurrence/1".into()]);
+    /// assert_eq!(vp.all_items().count(), 1);
     /// ```
-    pub fn handle_occurrence_pick(
-        &mut self,
-        occurrence_id: u64,
-        entity: &str,
-    ) -> AssemblyViewportAction {
-        self.selected_occurrence = Some(occurrence_id);
-        let Some(kind) = self.active_panel else {
-            return AssemblyViewportAction::SelectOccurrence { occurrence_id };
-        };
-        let label = entity.to_owned();
-        self.picks.push((occurrence_id, label.clone()));
-        AssemblyViewportAction::PickGeometry {
-            kind,
-            occurrence_id,
-            entity: label,
-        }
+    pub fn all_items(&self) -> impl Iterator<Item = &String> {
+        self.fields.values().flatten()
     }
 
-    /// Commit the active assembly panel with its accumulated picks, optionally keeping it open.
+    /// Replace the items of one selection field.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::AssemblyViewportInteraction;
+    /// let mut vp = AssemblyViewportInteraction::default();
+    /// vp.set_items("components", vec!["occurrence/1".into(), "occurrence/2".into()]);
+    /// assert_eq!(vp.items("components").len(), 2);
+    /// ```
+    pub fn set_items(&mut self, field: &str, items: Vec<String>) {
+        self.fields.insert(field.to_owned(), items);
+    }
+
+    /// End a successful commit; the fields become empty, and Apply keeps the panel open.
     ///
     /// # Example
     /// ```
@@ -380,10 +363,10 @@ impl AssemblyViewportInteraction {
     /// ```
     pub fn commit(&mut self, keep_open: bool) -> Option<AssemblyViewportAction> {
         let kind = self.active_panel?;
-        let picks = std::mem::take(&mut self.picks);
+        self.fields.clear();
         if !keep_open {
             self.active_panel = None;
         }
-        Some(AssemblyViewportAction::Commit { kind, picks })
+        Some(AssemblyViewportAction::Commit { kind })
     }
 }

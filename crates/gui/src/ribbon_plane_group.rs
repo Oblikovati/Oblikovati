@@ -1,51 +1,39 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Work Plane's offset action and reference constructor group (#4105, #3918).
 use crate::{
-    GuiCommandState, GuiShellAction, GuiWorkPlaneAction, GuiWorkPlaneMode,
+    GuiCommandState, GuiShellAction,
     icons::{GuiRibbonIcons, IconGlyph, IconSize},
     widget_abi::{self, IconButtonPresentation},
 };
 use imgui::{StyleColor, Ui};
 
-const REFERENCE_VARIANTS: [(&str, GuiWorkPlaneMode); 5] = [
-    (
-        "Midplane between Two Planes",
-        GuiWorkPlaneMode::MidplaneTwoPlanes,
-    ),
-    ("Three Points", GuiWorkPlaneMode::ThreePoints),
+const REFERENCE_VARIANTS: [(&str, &str); 5] = [
+    ("Midplane between Two Planes", "Work.Plane.Midplane"),
+    ("Three Points", "Work.Plane.ThreePoints"),
     (
         "Parallel to Plane through Point",
-        GuiWorkPlaneMode::ParallelThroughPoint,
+        "Work.Plane.ParallelThroughPoint",
     ),
-    ("Through Axis and Point", GuiWorkPlaneMode::LineThroughPoint),
-    ("Two Coplanar Edges", GuiWorkPlaneMode::TwoCoplanarEdges),
+    ("Through Axis and Point", "Work.Plane.LineThroughPoint"),
+    ("Two Coplanar Edges", "Work.Plane.TwoCoplanarEdges"),
 ];
-const ORIENTATION_VARIANTS: [(&str, GuiWorkPlaneMode); 7] = [
-    (
-        "Angle to Plane around Edge",
-        GuiWorkPlaneMode::AngleToPlaneAroundEdge,
-    ),
+const ORIENTATION_VARIANTS: [(&str, &str); 7] = [
+    ("Angle to Plane around Edge", "Work.Plane.AngleToPlane"),
     (
         "Tangent to Surface and Parallel to Plane",
-        GuiWorkPlaneMode::TangentParallelToPlane,
+        "Work.Plane.TangentParallel",
     ),
     (
         "Tangent to Surface through Point",
-        GuiWorkPlaneMode::TangentThroughPoint,
+        "Work.Plane.TangentThroughPoint",
     ),
     (
         "Tangent to Surface through Edge",
-        GuiWorkPlaneMode::TangentThroughEdge,
+        "Work.Plane.TangentThroughEdge",
     ),
-    (
-        "Normal to Axis through Point",
-        GuiWorkPlaneMode::NormalToAxisThroughPoint,
-    ),
-    (
-        "Normal to Curve at Point",
-        GuiWorkPlaneMode::NormalToCurveAtPoint,
-    ),
-    ("Midplane of Torus", GuiWorkPlaneMode::MidplaneOfTorus),
+    ("Normal to Axis through Point", "Work.Plane.NormalToAxis"),
+    ("Normal to Curve at Point", "Work.Plane.NormalToCurve"),
+    ("Midplane of Torus", "Work.Plane.MidplaneTorus"),
 ];
 pub(super) const COMMAND_COUNT: usize = REFERENCE_VARIANTS.len() + ORIENTATION_VARIANTS.len() + 2;
 
@@ -125,7 +113,7 @@ fn draw_variants_popup(
         state,
         icons,
         "Plane",
-        GuiShellAction::WorkPlane(GuiWorkPlaneAction::Start(GuiWorkPlaneMode::General)),
+        GuiShellAction::Command("Work.Plane"),
         actions,
     );
     draw_popup_action(
@@ -141,13 +129,13 @@ fn draw_variants_popup(
         ORIENTATION_VARIANTS.as_slice(),
     ] {
         ui.separator();
-        for &(name, mode) in group {
+        for &(name, cmd) in group {
             draw_popup_action(
                 ui,
                 state,
                 icons,
                 name,
-                GuiShellAction::WorkPlane(GuiWorkPlaneAction::Start(mode)),
+                GuiShellAction::Command(cmd),
                 actions,
             );
         }
@@ -163,11 +151,13 @@ fn draw_popup_action(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let disabled = ui.begin_disabled(!action.dispatchable(state));
-    if popup_choice(ui, icons, name) {
+    let chosen = popup_choice(ui, icons, name);
+    drop(disabled);
+    crate::declarative::disabled_reason::explain(ui, &action, state);
+    if chosen {
         actions.push(action);
         ui.close_current_popup();
     }
-    drop(disabled);
 }
 
 fn popup_choice(ui: &Ui, icons: &GuiRibbonIcons, name: &str) -> bool {
@@ -192,7 +182,7 @@ fn draw_individual_variants(
     origin: [f32; 2],
     expanded: bool,
 ) {
-    for (index, (name, mode)) in REFERENCE_VARIANTS
+    for (index, (name, cmd)) in REFERENCE_VARIANTS
         .into_iter()
         .chain(ORIENTATION_VARIANTS)
         .enumerate()
@@ -202,7 +192,7 @@ fn draw_individual_variants(
         crate::chrome::command_control(
             ui,
             name,
-            GuiShellAction::WorkPlane(GuiWorkPlaneAction::Start(mode)),
+            GuiShellAction::Command(cmd),
             state,
             actions,
             || icons.button(ui, name, IconGlyph::WorkPlane, size),

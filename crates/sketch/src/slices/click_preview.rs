@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! What the next click of a 2D sketch command does, before the user clicks (#4308).
+
+use super::{
+    SketchToolKind, SketchToolSlice, SketchWireSession,
+    line_inference::LineInference,
+    tool_eval::{SketchEvalContext, draws_lines, draws_shape, edit_sketch},
+    tool_place::placement,
+    tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_request::uses_contract,
+    tool_session::SketchInteractiveTool,
+};
+use crate::{
+    kernel::{SketchKernelService, planar_curve::sketch::placement_geometry},
+    presentation::SketchClickStrokes,
+    sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe},
+};
+use oblikovati_command_core::{
+    CommandSlice, InteractiveTool, PanelValue, SketchOverlaySampler, SketchRenderPlane,
+    ToolLaunchMode, ToolPick,
+};
+use oblikovati_foundation::{DomainError, RecipeIdAllocator};
+use oblikovati_parameters::ParameterSheet;
+use std::{collections::BTreeMap, sync::Arc};
+
+type PanelValues = BTreeMap<String, PanelValue>;
+type Shape = (Sketch2D, Vec<SketchEntityId>);
+
+impl SketchKernelService {
+    /// The strokes for a cursor at `pick`: the selected entities, the entity at the cursor, the
+    /// entities that `command` holds, and the shape that a click makes. `command` is a sketch
+    /// command with its values.
+    ///
+    /// A click that makes no shape has no preview; the click itself tells the reason.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SketchRenderPlane;
+    /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let strokes = SketchKernelService::preview_click(
+    ///     None, None, &[], (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
+    ///     (&Default::default(), 1),
+    /// );
+    /// assert!(strokes.sample(0.1, &Default::default()).unwrap().items.is_empty());
+    /// ```
+    pub fn preview_click(
+        command: Option<(&str, &PanelValues)>,
+        pick: Option<&ToolPick>,
+        selected: &[u64],
+        (sketch, plane): (&Sketch2D, SketchRenderPlane),
+        parameters: &ParameterSheet,
+        (session, sketch_id): (&SketchWireSession, u64),
+    ) -> Arc<dyn SketchOverlaySampler> {
+        let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
+        let result = tool.zip(pick).and_then(|((kind, values), pick)| {
+            let recipe = recipe_after(kind, values, pick);
+            let inference = LineInference::of(session, sketch_id).ok()?;
+            shape_of(&recipe, sketch, parameters, inference)
+                .ok()
+                .flatten()
+        });
+        let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
+        if let Some(ToolPick::Entity { id, .. }) = pick {
+            used.extend(picked_entity(id));
+        }
+        used.retain(|id| sketch.read_index().entity_ids().contains(id));
+        used.sort_unstable_by_key(|id| id.0);
+        used.dedup();
+        Arc::new(SketchClickStrokes {
+            plane,
+            result,
+            used: (sketch.clone(), used),
+            selected: selected.iter().copied().map(SketchEntityId).collect(),
+        })
+    }
+}
+
+fn tool_kind(command: &str) -> Option<SketchToolKind> {
+    let mut kinds = SketchToolKind::ALL.iter().copied();
+    kinds.find(|kind| {
+        let descriptor = SketchToolSlice::new(*kind).command_descriptor();
+        descriptor
+            .into_option()
+            .is_some_and(|found| found.id == command)
+    })
+}
+
+/// Give the pick to a copy of the tool, thus the preview and the click have one path.
+fn recipe_after(kind: SketchToolKind, values: &PanelValues, pick: &ToolPick) -> SketchToolRecipe {
+    let mut tool = SketchInteractiveTool::new(kind, ToolLaunchMode::Create);
+    tool.recipe = SketchToolRecipe::from_values(kind, values);
+    let _refused_pick_changes_nothing = tool.on_viewport_pick(pick.clone());
+    tool.recipe
+}
+
+fn shape_of(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    parameters: &ParameterSheet,
+    inference: Option<LineInference>,
+) -> Result<Option<Shape>, DomainError> {
+    let mut points = recipe.resolve_points(sketch, parameters)?;
+    let complete = SketchInteractiveTool::missing_in(recipe).is_none();
+    if !complete {
+        return guide_line(recipe, &points);
+    }
+    if uses_contract(recipe.kind) {
+        return Ok(None);
+    }
+    if let Some(inference) = inference.filter(|_| draws_lines(recipe)) {
+        let aligned = inference.align(sketch, points, parameters.units());
+        points = aligned.map_err(|cause| cause.into_domain_error())?.points;
+    }
+    if draws_shape(recipe) {
+        let mut shape = placement(recipe, points, parameters)?;
+        shape.picked_points.clear();
+        return own_sketch(recipe, &shape).map(Some);
+    }
+    changed_copy(recipe, sketch, parameters).map(Some)
+}
+
+/// A tool that needs more points shows the points that it has.
+fn guide_line(
+    recipe: &SketchToolRecipe,
+    points: &[ToolPoint],
+) -> Result<Option<Shape>, DomainError> {
+    if points.len() < 2 {
+        return Ok(None);
+    }
+    let points: Vec<[f64; 2]> = points.iter().map(|point| point.at).collect();
+    let line = SketchPlacementRecipe::line_chain(&points, false)
+        .map_err(|cause| cause.into_domain_error())?;
+    own_sketch(recipe, &line).map(Some)
+}
+
+fn own_sketch(
+    recipe: &SketchToolRecipe,
+    shape: &SketchPlacementRecipe,
+) -> Result<Shape, DomainError> {
+    placement_geometry(shape, Default::default()).map_err(|cause| recipe.refused(&cause))
+}
+
+fn changed_copy(
+    recipe: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    parameters: &ParameterSheet,
+) -> Result<Shape, DomainError> {
+    let mut copy = sketch.clone();
+    let mut ids = RecipeIdAllocator::default();
+    // The copy is not saved; its new entities only need identities that the sketch does not use.
+    let used = sketch.read_index().entity_ids().iter().map(|id| id.0).max();
+    ids.reserve_through(used.unwrap_or_default());
+    let mut context = SketchEvalContext {
+        sketch: &mut copy,
+        parameters,
+        ids: &mut ids,
+        inference: None,
+    };
+    let changed = edit_sketch(recipe, &mut context)?.entities;
+    Ok((copy, changed))
+}
+
+/// The entities in all selections of a tool or of a constraint.
+fn held_by(values: &PanelValues) -> Vec<SketchEntityId> {
+    let picks = values.values().filter_map(|value| match value {
+        PanelValue::Selection(picks) => Some(picks),
+        _ => None,
+    });
+    picks
+        .flatten()
+        .filter_map(|pick| picked_entity(pick))
+        .collect()
+}
+
+/// The entity of `"id"`, `"id@x,y"`, or `"#id"`; a free point has none.
+fn picked_entity(pick: &str) -> Option<SketchEntityId> {
+    let id = pick.split_once('@').map_or(pick, |(id, _)| id);
+    let id = id.strip_prefix('#').unwrap_or(id);
+    id.parse().ok().map(SketchEntityId)
+}
