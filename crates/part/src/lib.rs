@@ -85,9 +85,7 @@ mod history {
     pub(crate) use crate::sketch_placement::{
         DocumentSketchPlacementError, ResolvedDocumentSketch,
     };
-    pub(crate) use oblikovati_foundation::{
-        EvaluationScope, PreparedPublication, PublicationToken,
-    };
+    pub(crate) use oblikovati_foundation::EvaluationScope;
 }
 
 // --- Clean Bounded-Context Public Facade (40 items <= 40 ceiling, zero leaked Martensite handles) ---

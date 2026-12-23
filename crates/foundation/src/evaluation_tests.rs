@@ -13,44 +13,28 @@ impl HasEvaluationScope for DummyOwner {
     }
 }
 
-struct DummyCandidate {
-    seal: PreparedCandidateSeal,
-    source: EvaluationScope,
-}
-
-impl SealedCandidate for DummyCandidate {
-    fn candidate_seal(&self) -> PreparedCandidateSeal {
-        self.seal.clone()
-    }
-
-    fn candidate_source_scope(&self) -> EvaluationScope {
-        self.source.clone()
-    }
+fn owner() -> DummyOwner {
+    DummyOwner(Arc::new(AtomicU64::new(1)))
 }
 
 #[test]
-fn scope_and_transition_verify_owner_and_generation() {
-    let owner = DummyOwner(Arc::new(AtomicU64::new(1)));
-    let s1 = owner.evaluation_scope();
-    assert_eq!(s1.generation(), 1);
-    assert!(s1.is_current(&owner));
-    assert!(!s1.is_superseded());
-
-    let candidate = DummyCandidate {
-        seal: PreparedCandidateSeal::new(),
-        source: s1.clone(),
-    };
-    let prepared = PreparedValue::new(&candidate, 42u32);
-    prepared.validate(&candidate).unwrap();
-    prepared
-        .validate_target(&candidate.candidate_source_scope())
-        .unwrap();
+fn a_scope_is_current_until_its_owner_moves_to_the_next_generation() {
+    let owner = owner();
+    let first = owner.evaluation_scope();
+    assert_eq!(first.generation(), 1);
+    assert!(first.is_current(&owner) && !first.is_superseded());
     owner.0.fetch_add(1, Ordering::AcqRel);
-    let transition = EvaluationTransition::new(s1.clone(), owner.evaluation_scope());
-    let token = PublicationToken::for_scope(transition.target_scope());
-    let val = prepared.install(&token);
-    assert_eq!(val, 42);
-    assert_eq!(transition.target_generation(), 2);
-    assert!(transition.matches(&s1, &owner));
-    assert!(s1.is_superseded());
+    assert!(first.is_superseded() && !first.is_current(&owner));
+    assert!(first.belongs_to(&owner), "the owner is the same");
+    assert!(!first.same_scope(&owner.evaluation_scope()));
+}
+
+#[test]
+fn a_scope_of_another_or_a_closed_owner_is_not_current() {
+    let (first, second) = (owner(), owner());
+    let scope = first.evaluation_scope();
+    assert!(!scope.belongs_to(&second) && !scope.is_current(&second));
+    assert!(!scope.same_scope(&second.evaluation_scope()));
+    drop(first);
+    assert!(scope.is_superseded(), "a scope does not keep its owner");
 }

@@ -96,7 +96,6 @@ fn removals_keep_empty_owners_and_do_not_create_missing_targets() {
     let key = target(1);
     assert!(!attributes.remove(&key, "AddIn", "tag"));
     assert!(!attributes.remove_set(&key, "AddIn"));
-    assert!(!attributes.remove_target(&key));
     assert!(attributes.get(&key, "AddIn", "tag").is_none());
     assert!(attributes.anchors().is_empty());
     attributes
@@ -114,8 +113,6 @@ fn removals_keep_empty_owners_and_do_not_create_missing_targets() {
     assert!(!attributes.remove_set(&key, "missing"));
     assert!(attributes.remove_set(&key, "AddIn"));
     assert!(attributes.anchors()[0].sets().is_empty());
-    assert!(attributes.remove_target(&key));
-    assert!(attributes.anchors().is_empty());
 }
 
 #[test]

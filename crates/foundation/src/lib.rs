@@ -71,20 +71,15 @@ pub use diagnostic_shader::{
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
 pub use document::{Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory};
 pub use enclosure::Enclosure;
-pub use evaluation::{
-    EvaluationScope, EvaluationTransition, HasEvaluationScope, PreparedCandidateSeal,
-    PreparedChoice, PreparedMapped, PreparedPublication, PreparedValue, PublicationToken,
-    SealedCandidate,
-};
-pub use exact_bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
+pub use evaluation::{EvaluationScope, HasEvaluationScope};
+pub use exact_bindings::ExactReferenceBindings;
 pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
-    DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,
-    FileIdentity, FileIdentityRecord, GuidSource, IdentityRecordError, IdentityRegistration,
-    IdentityRegistrationError, IdentityTransitionError, OccurrencePath, OccurrenceReference,
-    RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme,
-    SemanticReferenceName, SystemGuidSource, topology_reference_document,
+    DerivedReferenceName, DocumentIdentityIndex, FileIdentity, FileIdentityRecord, GuidSource,
+    IdentityRecordError, IdentityRegistration, IdentityRegistrationError, IdentityTransitionError,
+    OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError,
+    ReferenceScheme, SemanticReferenceName, SystemGuidSource, topology_reference_document,
 };
 pub use ids::{
     BodyKey, DocumentId, EdgeKey, FaceKey, FeatureId, OccurrenceId, ParameterId, ProvenanceRecord,

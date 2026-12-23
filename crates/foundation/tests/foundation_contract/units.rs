@@ -104,10 +104,7 @@ fn categories_without_units_keep_bare_values() {
 }
 
 #[test]
-fn new_document_recommendation_preserves_conditioning_policy() {
-    for name in ["mm", "cm", "m", "in", "ft"] {
-        assert_eq!(UnitsOfMeasure::recommended_scale(name).unwrap(), 1.0);
-    }
+fn a_named_length_can_be_the_working_unit() {
     for (name, expected) in [
         ("pm", 1e-10),
         ("nm", 1e-7),
@@ -115,7 +112,6 @@ fn new_document_recommendation_preserves_conditioning_policy() {
         ("um", 1e-4),
         ("km", 1e5),
     ] {
-        assert_eq!(UnitsOfMeasure::recommended_scale(name).unwrap(), expected);
         let units = UnitsOfMeasure::default().centered_on_length(name).unwrap();
         assert_eq!(units.working_scale(), expected);
         assert_numeric_close(
@@ -161,7 +157,6 @@ fn invalid_preferences_are_atomic_and_name_the_expected_category() {
     assert!(error.to_string().contains("expected a registered Length"));
     assert!(units.set_preferred(Length, "furlong").is_err());
     assert!(units.set_preferred(Text, "cm").is_err());
-    assert!(UnitsOfMeasure::recommended_scale("deg").is_err());
     assert!(units.clone().centered_on_length("bad").is_err());
     assert_eq!(units, before);
 }
