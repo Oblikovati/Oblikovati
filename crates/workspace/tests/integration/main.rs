@@ -11,6 +11,7 @@ mod assembly_features_host;
 mod assembly_move_panel;
 mod assembly_positioning_host;
 mod assembly_replace_commit;
+mod assembly_sketches_4428;
 mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
 mod base_feature_from_handle;
