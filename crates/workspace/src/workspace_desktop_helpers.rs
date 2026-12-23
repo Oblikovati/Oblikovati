@@ -5,7 +5,7 @@ use crate::{
     project::DesignProject,
     session::OpenDocument,
     types::WorkspaceError,
-    workspace_desktop::{WorkspaceBrowserItem, WorkspaceFaceMesh},
+    workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh},
 };
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_drawing::DrawingDocument;
@@ -83,6 +83,8 @@ pub(super) fn wrap_assembly_triangles(triangles: Vec<[[f64; 3]; 3]>) -> Vec<Work
         face_key: Vec::new(),
         triangles,
         normals: Vec::new(),
+        color: None,
+        is_overlay: false,
     }]
 }
 
@@ -95,9 +97,11 @@ pub(super) fn collect_part_face_meshes(
         let Ok(feature_id) = FeatureId::new(body.0.0) else {
             continue;
         };
-        let meshes = evaluated.tessellate_body(body, display_mesh_options())?;
-        out.extend(meshes.into_iter().map(|mesh| WorkspaceFaceMesh {
+        let meshes = evaluated.display_body(body, display_mesh_options())?;
+        out.extend(meshes.into_iter().map(|(mesh, color)| WorkspaceFaceMesh {
             feature_id,
+            color,
+            is_overlay: mesh.key.is_empty(),
             face_key: mesh.key,
             triangles: mesh.triangles,
             normals: mesh.normals,

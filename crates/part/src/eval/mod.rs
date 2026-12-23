@@ -2,6 +2,7 @@
 //! Single authoritative checkpointed `PartEvaluationService` backed by the concrete
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
+pub(crate) mod body_display;
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;

@@ -33,11 +33,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     .map_err(|message| split_failure(feature, message))?
             };
             let solid = NamedSolid::Derived(Box::new(named));
-            if !multi_body {
-                self.verify_result_lineage(body, &solid)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-            }
-            results.push(solid);
+            results.push(if multi_body {
+                self.keep_face_colors(body, solid)
+                    .map_err(PartFeatureFailure::BodyReference)?
+            } else {
+                self.verify_and_return(body, solid)?
+            });
         }
         Ok(results)
     }

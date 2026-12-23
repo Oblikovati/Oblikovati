@@ -329,21 +329,28 @@ impl EvaluatedPart {
     /// that splits a body has more than one slot.
     pub fn tessellate_body(
         &self,
-        (feature, slot): (FeatureId, u32),
+        slot: (FeatureId, u32),
         options: PrismMeshOptions,
     ) -> Result<Vec<NamedFaceMesh>, DomainError> {
-        let mut bodies = self.evaluation.ordered_body_slots();
-        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
-        let body = match (body, slot) {
-            (Some(body), _) => body,
-            (None, 0) => self.require_body(feature)?,
-            _ => {
-                let subject = format!("body {feature:?} slot {slot}");
-                return Err(eval_err(subject, "a live body slot"));
-            }
-        };
+        let body = self.body_at(slot)?;
         body.named_face_meshes(&self.scope, self.document, options)
             .map_err(|e| eval_err("tessellate_body", e))
+    }
+
+    pub(super) fn body_at(
+        &self,
+        (feature, slot): (FeatureId, u32),
+    ) -> Result<&NamedSolid, DomainError> {
+        let mut bodies = self.evaluation.ordered_body_slots();
+        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
+        match (body, slot) {
+            (Some(body), _) => Ok(body),
+            (None, 0) => self.require_body(feature),
+            _ => {
+                let subject = format!("body {feature:?} slot {slot}");
+                Err(eval_err(subject, "a live body slot"))
+            }
+        }
     }
 
     /// Project all live bodies via OCCT HLR into 2D visible/hidden curves for Drawing.

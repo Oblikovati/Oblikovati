@@ -4,6 +4,7 @@ use super::blend::thread::{
     ThreadableFaceInfo, build_thread_overlay_triangles, inspect_threadable_face,
     is_threadable_surface, validate_thread_compatibility,
 };
+use super::display_marks::inherit_display;
 use super::*;
 use crate::feature::thread::ResolvedThread;
 
@@ -96,7 +97,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| thread_failure(feature, message))?;
-        named.set_thread_overlays(overlays);
+        inherit_display(&mut named, body);
+        let mut threads = body.thread_overlay_triangles().to_vec();
+        threads.extend(overlays);
+        named.set_thread_overlays(threads);
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }

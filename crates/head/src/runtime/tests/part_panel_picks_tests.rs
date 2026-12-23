@@ -202,3 +202,25 @@ fn visible_origin_items_are_drawn_except_in_a_sketch() {
         "{sketch:?}"
     );
 }
+
+/// A finish is a color on its faces, and only there (#4424).
+#[test]
+fn a_finish_changes_the_color_of_its_face_in_the_picture() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let before = colors_in_the_picture(&mut rt);
+    assert_eq!(before.len(), 1);
+    start(&mut rt, "Modify.Finish");
+    click_at(&mut rt, [1.0, 0.5]);
+    rt.commit_part_panel(false).unwrap();
+    let after = colors_in_the_picture(&mut rt);
+    assert_eq!(after.len(), 2);
+    assert!(before.is_subset(&after));
+}
+
+fn colors_in_the_picture(rt: &mut Runtime) -> std::collections::BTreeSet<[u32; 4]> {
+    let snapshot = rt.workspace.active_display_snapshot().unwrap().unwrap();
+    let scene = crate::runtime::scene_upload::build_viewport_scene(&snapshot);
+    let triangles = scene.triangles.iter();
+    triangles.map(|it| it.color.map(f32::to_bits)).collect()
+}

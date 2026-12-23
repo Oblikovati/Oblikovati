@@ -448,6 +448,7 @@ mod circular_pattern_evaluation;
 mod combine_evaluation;
 mod delete_face_evaluation;
 mod direct_edit_evaluation;
+mod display_marks;
 mod draft_evaluation;
 pub(crate) mod eval_helpers;
 mod evaluator;

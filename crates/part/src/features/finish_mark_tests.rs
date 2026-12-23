@@ -7,8 +7,9 @@ use super::{
     modify_fixture::{TOP, UP, add_lines, block, rod},
 };
 use crate::{
+    eval::body_display::{MARK_COLOR, THREAD_COLOR},
     feature::{finish::FinishType, mark::MarkMethod, part::PartFeatureDefinition},
-    kernel::finish_appearance_rgba,
+    kernel::{NamedFaceMesh, PrismMeshOptions, finish_appearance_rgba},
 };
 use oblikovati_command_core::PanelValue;
 use serde_json::{Value, json};
@@ -177,4 +178,63 @@ fn the_mark_panel_makes_and_edits_the_feature() {
         panic!("{:?}", part.last());
     };
     assert_eq!(mark.method(), MarkMethod::WrapToFace);
+}
+
+/// Each cosmetic feature makes a new body, and it must not remove what the earlier ones show.
+#[test]
+fn a_body_keeps_its_threads_its_marks_and_its_colors() {
+    let mut part = rod();
+    let side = part.round_face();
+    let top = part.face([0.0, 0.0, 3.0], UP);
+    let top = top.trim_start_matches("face:");
+    let line = add_lines(&mut part, 200, 3.0, &[[[-0.2, 0.0], [0.2, 0.0]]]);
+    let thread = |offset: &str| {
+        json!({
+            "faceRef": side, "designation": "M10x1.5", "length": "5 mm", "offset": offset,
+        })
+    };
+    part.add("finish", json!({ "faceRefs": [top], "appearance": "Gold" }));
+    part.add("mark", json!({ "sketchIndex": line }));
+    part.add("thread", thread("0 mm"));
+    let one = shown(&mut part);
+    part.add("thread", thread("20 mm"));
+    let two = shown(&mut part);
+    assert!(one[1] > 0 && two[1] > one[1], "{one:?} {two:?}");
+    assert!(one[2] > 0 && two[2] == one[2], "{one:?} {two:?}");
+    assert_eq!((one[0], two[0]), (1, 1));
+}
+
+/// A feature that changes the shape keeps the color of a face that is still there.
+#[test]
+fn a_fillet_keeps_the_color_of_the_other_faces() {
+    let (mut part, _) = block();
+    let bottom = part.face([TOP[0], TOP[1], 0.0], UP.map(|axis| -axis));
+    let bottom = bottom.trim_start_matches("face:");
+    part.add(
+        "finish",
+        json!({ "faceRefs": [bottom], "appearance": "Gold" }),
+    );
+    let edge = part.edge([1.5, 0.0, 2.0]);
+    let edge = edge.trim_start_matches("edge:");
+    part.add("fillet", json!({ "edgeRefs": [edge], "radius": "1 mm" }));
+    assert_eq!(shown(&mut part)[0], 1);
+}
+
+/// The number of colored faces, of thread triangles, and of mark triangles of the only body.
+fn shown(part: &mut Fixture) -> [usize; 3] {
+    let shape = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = shape.live_body_slots()[0];
+    let options = PrismMeshOptions {
+        chord_error: 0.05,
+        angular_error: 0.25,
+    };
+    let meshes = shape.display_body(body, options).unwrap();
+    let colored =
+        |(mesh, color): &&(NamedFaceMesh, Option<_>)| !mesh.key.is_empty() && color.is_some();
+    let lines = |wanted| {
+        let mut lines = meshes.iter().filter(|(_, color)| *color == Some(wanted));
+        lines.next().map_or(0, |(mesh, _)| mesh.triangles.len())
+    };
+    let colors = meshes.iter().filter(colored).count();
+    [colors, lines(THREAD_COLOR), lines(MARK_COLOR)]
 }
