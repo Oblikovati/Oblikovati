@@ -23,6 +23,7 @@ mod finish;
 mod hole;
 mod imate;
 mod kind;
+mod linked_args;
 mod loft;
 mod mark;
 mod mirror;
@@ -118,6 +119,8 @@ mod imate_simplify_repair_tests;
 mod item_outline_tests;
 #[cfg(test)]
 mod item_pick_tests;
+#[cfg(test)]
+mod linked_args_tests;
 #[cfg(test)]
 mod modify_fixture;
 #[cfg(test)]

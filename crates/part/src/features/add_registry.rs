@@ -3,7 +3,9 @@
 //!
 //! `features.add` selects from it, `features.list` publishes it, and the error for an unknown
 //! kind names its entries. Thus the three cannot disagree (#4213, #4308).
-use super::{arg_schema::ArgTable, source_files, wire_helpers::wire_err};
+use super::{
+    arg_schema::ArgTable, linked_args::link_expressions, source_files, wire_helpers::wire_err,
+};
 use crate::{
     document::PartDocument, eval::PartEvaluationService, feature::part::PartFeatureDefinition,
 };
@@ -77,7 +79,11 @@ pub(crate) fn add_feature_definition(
     let entry = kinds().find(|entry| entry.kind == kind);
     let entry = entry.ok_or_else(|| unknown_kind(kind))?;
     entry.args.require_known(kind, args)?;
-    (entry.add)(doc, eval, args)
+    let build = |trial: &mut PartDocument, args: &Value| {
+        (entry.add)(trial, eval, args).map(|(_, definition)| definition)
+    };
+    let args = link_expressions(doc, args, build)?;
+    (entry.add)(doc, eval, &args)
 }
 
 fn unknown_kind(kind: &str) -> DomainError {

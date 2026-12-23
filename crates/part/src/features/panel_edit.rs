@@ -4,7 +4,11 @@
 //! An edit makes the feature again at its place in the history, through the same request as a new
 //! feature. So a panel has one meaning for each of its fields (#4308).
 use super::{
-    PartFeatureKind, PartFeatureSlice, spec::InitialPanelValues, spec_for, wire_helpers::wire_err,
+    PartFeatureKind, PartFeatureSlice,
+    linked_args::{adopt_parameters, remove_parameters},
+    spec::InitialPanelValues,
+    spec_for,
+    wire_helpers::wire_err,
 };
 use crate::{
     document::PartDocument,
@@ -44,11 +48,13 @@ impl PartFeatureSlice {
             return Ok(false);
         }
         slice.require_complete(doc, eval, id, &shown)?;
-        let changed = slice.rebuild(doc, eval, id, &merged)?;
+        let (copy, changed) = slice.rebuild(doc, eval, id, &merged)?;
         let before = definition(doc, id)?.clone();
+        let added = adopt_parameters(doc, &copy, &changed)?;
         doc.replace_feature(id, changed)?;
         if let Err(cause) = require_result(doc, eval, id) {
             doc.replace_feature(id, before)?;
+            remove_parameters(doc, &added)?;
             return Err(cause);
         }
         Ok(true)
@@ -67,6 +73,7 @@ impl PartFeatureSlice {
         let expected = "a feature whose inputs are all in its panel; use the API for this one";
         let again = self.rebuild(doc, eval, id, shown);
         let again = again.map_err(|cause| wire_err(&subject, format!("{expected} ({cause})")))?;
+        let (_, again) = again;
         let current = definition(doc, id)?;
         match same_definition(current, &again) {
             true => Ok(()),
@@ -74,20 +81,21 @@ impl PartFeatureSlice {
         }
     }
 
-    /// Make the feature again in a copy of the part that stops before it.
+    /// Make the feature again in a copy of the part that stops before it, and give both.
     fn rebuild(
         &self,
         doc: &PartDocument,
         eval: &mut PartEvaluationService,
         id: FeatureId,
         values: &InitialPanelValues,
-    ) -> Result<PartFeatureDefinition, DomainError> {
+    ) -> Result<(PartDocument, PartFeatureDefinition), DomainError> {
         let mut before = part_before(doc, id)?;
         self.create_from_panel(&mut before, eval, values)?;
         let mut made = before.features().features().iter();
         let made = made.find(|feature| doc.features().get(feature.id()).is_err());
         let made = made.ok_or_else(|| wire_err("panel edit", "a request that makes a feature"))?;
-        Ok(made.definition().clone())
+        let definition = made.definition().clone();
+        Ok((before, definition))
     }
 }
 
