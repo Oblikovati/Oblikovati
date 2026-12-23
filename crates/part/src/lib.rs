@@ -15,6 +15,7 @@ mod ipart_factory;
 mod kernel;
 mod model_state;
 mod origin_visibility;
+mod point_cloud;
 mod prism_name;
 mod shape_generator;
 mod sketch_placement;

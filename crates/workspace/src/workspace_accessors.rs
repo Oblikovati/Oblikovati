@@ -3,8 +3,8 @@
 
 use crate::{
     events::DomainEventBus, preferences::WorkspacePreferences, project::DesignProject,
-    propagation::WorkspaceDependencies, selection::SelectionEngine, session::OpenDocument,
-    types::CameraState, workspace::Workspace,
+    propagation::WorkspaceDependencies, session::OpenDocument, types::CameraState,
+    workspace::Workspace,
 };
 use oblikovati_api::types::{DisplayModeEnum, ProjectionTypeEnum};
 use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
@@ -77,17 +77,6 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn preferences_mut(&mut self) -> &mut WorkspacePreferences {
         &mut self.state.preferences
-    }
-
-    /// Borrow the workspace [`SelectionEngine`].
-    ///
-    /// # Example
-    /// ```no_run
-    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
-    /// let _ = ws.selection();
-    /// ```
-    pub fn selection(&self) -> &SelectionEngine {
-        &self.state.selection
     }
 
     /// Borrow the unified [`CommandCatalog`].
@@ -255,6 +244,40 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn set_display_mode(&mut self, mode: DisplayModeEnum) {
         self.state.set_display_mode(mode);
+    }
+
+    /// The lights of the scene, as `lighting.listLights` gives them.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).lights().len(), 1);
+    /// ```
+    pub fn lights(&self) -> &[oblikovati_api::wire::LightInfo] {
+        &self.state.studio_lighting.lights
+    }
+
+    /// The active lighting style.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(workspace.lighting_style().name, "Default");
+    /// ```
+    pub fn lighting_style(&self) -> &oblikovati_api::wire::LightingStyleView {
+        &self.state.studio_lighting.style
+    }
+
+    /// The shadows of the view.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).shadows().object_shadows);
+    /// ```
+    pub fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
+        self.state.shadows()
     }
 
     /// Return the active [`DocumentId`], if any document is open.

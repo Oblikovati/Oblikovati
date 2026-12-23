@@ -7,6 +7,7 @@ pub(crate) mod sections;
 use crate::{
     document::{PartDocument, PartExtras, RestoredPartFields},
     feature::{FeatureSequence, part::PartFeatureDefinition},
+    point_cloud::{restore_point_clouds, write_point_clouds},
 };
 use oblikovati_assets::AssetCodec;
 use oblikovati_foundation::{Document, DocumentBase, DocumentId, DocumentKind, RecipeIdAllocator};
@@ -22,6 +23,10 @@ use serde_yaml_ng::Value;
 pub struct PartCodec;
 
 impl PartCodec {
+    /// The section with the GUID in the names of faces and edges, when it is not the GUID of the
+    /// file. A saved copy has it.
+    pub const NAMING_GUID: &str = "namingGuid";
+
     /// Decode `.opd`, `.obk`, or Inventor `.ipt` bytes into a validated [`PartDocument`].
     pub fn load_opd(encoded: &[u8]) -> Result<PartDocument, PackageCodecError> {
         #[cfg(not(target_arch = "wasm32"))]
@@ -47,14 +52,20 @@ impl DocumentPackageCodec for PartDocument {
         let pkg = encode_core_sections(&base_pkg, self)?;
         let pkg = encode_part_sections(pkg, self)?;
         let pkg = capture_parameter_ids_after_schema_upgrade(pkg, self)?;
-        metadata::capture_from_base(
+        let shown = self
+            .parameters()
+            .with_exposed_properties(&self.base().metadata().properties)
+            .map_err(|cause| PackageCodecError::new(cause.to_string()))?;
+        let mut pkg = metadata::capture_from_base(
             &pkg,
-            self.base(),
+            (self.base(), &shown),
             self.named_views(),
             self.preview_picture(),
             self.preview_picture_raw(),
             self.attributes_raw(),
-        )
+        )?;
+        write_point_clouds(&mut pkg, self.point_clouds())?;
+        Ok(pkg)
     }
 
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
@@ -66,6 +77,8 @@ impl DocumentPackageCodec for PartDocument {
         let hw = feature_hw.max(sketch_hw).max(entity_hw);
         let mut base = build_restored_base(package, &params.ids, &sketches, &features, hw)?;
         let meta = metadata::restore_into_base(package, &mut base)?;
+        let properties = &mut base.metadata_mut().properties;
+        params.parameters.remove_exposed_properties(properties);
         let assets = AssetCodec::restore_assets(package)?;
         let core = DecodedCore {
             base,
@@ -158,12 +171,15 @@ fn decode_part_fields(
     part_pkg: &PartPackage,
     mut core: DecodedCore,
     meta: metadata::RestoredBaseMetadata,
-    preserved_package: RawDocumentPackage,
+    mut preserved_package: RawDocumentPackage,
 ) -> Result<PartDocument, PackageCodecError> {
+    let resources = &mut core.base.metadata_mut().resources;
+    let point_clouds = restore_point_clouds(&mut preserved_package, resources)?;
     let design_views = part_pkg
         .restore_part_design_views(core.base.reservations_mut())?
         .unwrap_or_default();
-    let fields = build_restored_fields(part_pkg, core, design_views, meta, preserved_package)?;
+    let mut fields = build_restored_fields(part_pkg, core, design_views, meta, preserved_package)?;
+    fields.extras.point_clouds = point_clouds;
     Ok(PartDocument::restore(fields))
 }
 

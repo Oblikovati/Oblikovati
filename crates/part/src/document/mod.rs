@@ -25,6 +25,7 @@ use crate::{
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
     origin_visibility::OriginVisibility,
+    point_cloud::PointClouds,
     shape_generator::ShapeGeneratorStudy,
 };
 use oblikovati_assets::DocumentAssets;
@@ -59,6 +60,7 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    pub(crate) point_clouds: PointClouds,
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     pub(crate) ipart_factory: Option<IpartFactory>,
@@ -246,6 +248,14 @@ impl PartDocument {
 
     pub(crate) fn model_states_mut(&mut self) -> &mut ModelStateMembers {
         &mut self.extras.model_states
+    }
+
+    pub(crate) fn point_clouds(&self) -> &PointClouds {
+        &self.extras.point_clouds
+    }
+
+    pub(crate) fn point_clouds_mut(&mut self) -> &mut PointClouds {
+        &mut self.extras.point_clouds
     }
 
     pub(crate) fn design_views_mut(&mut self) -> &mut PartDesignViews {

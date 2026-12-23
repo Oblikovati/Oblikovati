@@ -57,18 +57,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn surface_shader(&self) -> Option<ViewportDiagnosticShader> {
         self.shading_args().as_ref().and_then(shader_of)
     }
-
-    /// The window cannot show each request of the API; the user must know what is missing.
-    pub(super) fn note_shading_limits(&mut self) {
-        let args = self.shading_args().filter(|args| args.mode != OFF);
-        if args == self.frame.shading {
-            return;
-        }
-        if let Some(limit) = args.as_ref().and_then(shading_limit) {
-            self.status_message = limit;
-        }
-        self.frame.shading = args;
-    }
 }
 
 fn shader_of(args: &DiagnosticShadingArgs) -> Option<ViewportDiagnosticShader> {
@@ -85,23 +73,4 @@ fn shader_of(args: &DiagnosticShadingArgs) -> Option<ViewportDiagnosticShader> {
         shader.draft.negative_threshold_deg = -args.draft_angle_deg;
     }
     Some(shader)
-}
-
-fn shading_limit(args: &DiagnosticShadingArgs) -> Option<String> {
-    let mode = &args.mode;
-    if shader_of(args).is_none() {
-        return Some(format!("{mode} shading is not available in this version"));
-    }
-    let chosen = |keys: &Option<Vec<String>>| keys.as_ref().is_some_and(|keys| !keys.is_empty());
-    let ignored = [
-        ("bodyKeys", chosen(&args.body_keys)),
-        ("faceKeys", chosen(&args.face_keys)),
-        ("stripeDirection", args.stripe_direction.is_some()),
-        ("minValue", args.min_value.is_some()),
-        ("maxValue", args.max_value.is_some()),
-    ];
-    let names: Vec<_> = ignored.iter().filter(|(_, set)| *set).collect();
-    let names: Vec<_> = names.iter().map(|(name, _)| *name).collect();
-    let text = names.join(", ");
-    (!names.is_empty()).then(|| format!("{mode} shading: this version does not use {text}"))
 }

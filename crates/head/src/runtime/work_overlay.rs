@@ -28,6 +28,8 @@ const CROSS_RATIO: f64 = 0.008;
 struct OverlayKey {
     document: Option<(DocumentId, u64)>,
     selected: Vec<String>,
+    /// The color and the items of the highlight sets of the add-ins.
+    highlighted: Vec<(Rgba, Vec<String>)>,
     theme: Option<u64>,
     selected_color: Option<[f32; 4]>,
     in_sketch: bool,
@@ -63,7 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.work_overlay.shown.as_ref() == Some(&key) {
             return None;
         }
-        let overlay = self.build_work_overlay(&key.selected);
+        let overlay = self.build_work_overlay(&key);
         let overlay = overlay.unwrap_or_else(|cause| {
             self.status_message = format!("Work features cannot be shown: {cause}");
             WorkOverlay::default()
@@ -79,6 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         OverlayKey {
             document: document.map(|document| (document.id(), document.generation())),
             selected: self.outlined_items(),
+            highlighted: self.workspace.highlighted_items(),
             theme: self.frame.theme_revision,
             selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
@@ -110,7 +113,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         items.flatten().collect()
     }
 
-    fn build_work_overlay(&mut self, selected: &[String]) -> Result<WorkOverlay, String> {
+    fn build_work_overlay(&mut self, key: &OverlayKey) -> Result<WorkOverlay, String> {
         let Some(palette) = self.overlay_palette() else {
             return Ok(WorkOverlay::default());
         };
@@ -126,13 +129,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
         }
-        for item in selected {
+        // The selection is the last one, thus its color wins on a common edge.
+        for (color, items) in &key.highlighted {
+            self.outline_items(&mut overlay, items, (color, cross));
+        }
+        self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
+        Ok(overlay)
+    }
+
+    fn outline_items(&mut self, overlay: &mut WorkOverlay, items: &[String], style: (&Rgba, f64)) {
+        for item in items {
             match self.outline_of(item) {
-                Ok(lines) => overlay.add_outline(&lines, &palette, cross),
-                Err(cause) => self.status_message = format!("The selection is not shown: {cause}"),
+                Ok(lines) => overlay.add_outline(&lines, style),
+                Err(cause) => self.status_message = format!("{item:?} is not shown: {cause}"),
             }
         }
-        Ok(overlay)
     }
 
     /// The color scheme has one color for a face and one for the other items. There is none when
@@ -189,16 +200,15 @@ impl WorkOverlay {
         }
     }
 
-    fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], palette: &Palette, cross: f64) {
+    fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], (color, cross): (&Rgba, f64)) {
         for line in lines {
             if line[0] != line[1] {
-                self.lines.push(solid(*line, &palette.selected));
+                self.lines.push(solid(*line, color));
                 continue;
             }
             self.has_crosses = true;
             let arms = cross_at(line[0], cross).into_iter();
-            self.lines
-                .extend(arms.map(|arm| solid(arm, &palette.selected)));
+            self.lines.extend(arms.map(|arm| solid(arm, color)));
         }
     }
 }

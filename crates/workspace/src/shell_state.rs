@@ -4,8 +4,9 @@
 
 use oblikovati_api::{
     types::{
-        BASE_ENVIRONMENT, Environment, GRAPHICS_VIEW_TYPE, LAYOUT_SINGLE, SKETCH_ENVIRONMENT,
-        STARTUP_NEW_PART, ViewLayout, WINDOW_NORMAL,
+        BASE_ENVIRONMENT, Environment, GRAPHICS_VIEW_TYPE, LAYOUT_SINGLE, ORTHOGRAPHIC_PROJECTION,
+        SHADED_WITH_EDGES_RENDERING, SKETCH_ENVIRONMENT, STARTUP_EMPTY_WORKSPACE, THUMBNAIL_NONE,
+        ViewLayout, WINDOW_NORMAL,
     },
     wire::{
         CameraView, ContextMenuItemSpec, DisplayModeOptionsView, DisplayOptionsView,
@@ -97,7 +98,7 @@ impl Default for ShellHostState {
 impl ShellHostState {
     fn with_defaults() -> Self {
         Self {
-            display_mode_options: DisplayModeOptionsView::default(),
+            display_mode_options: default_display_mode_options(),
             general_options: default_general_options(),
             display_options: default_display_options(),
             sketch_options: SketchApplicationOptions::default(),
@@ -191,9 +192,18 @@ fn normalize_locale_tag(raw: &str) -> Option<String> {
     Some(base)
 }
 
+fn default_display_mode_options() -> DisplayModeOptionsView {
+    DisplayModeOptionsView {
+        new_window_display_mode: SHADED_WITH_EDGES_RENDERING,
+        new_window_projection: ORTHOGRAPHIC_PROJECTION,
+        ..DisplayModeOptionsView::default()
+    }
+}
+
+/// The application always started with Home, thus a new part is a choice of the person.
 fn default_general_options() -> GeneralOptionsView {
     GeneralOptionsView {
-        startup_action: STARTUP_NEW_PART,
+        startup_action: STARTUP_EMPTY_WORKSPACE,
     }
 }
 
@@ -201,7 +211,7 @@ fn default_display_options() -> DisplayOptionsView {
     DisplayOptionsView {
         color_scheme: "Dark".into(),
         view_cube_hidden: false,
-        compass_hidden: false,
+        compass_hidden: true,
         lock_to_selection: false,
         cube_inactive_opacity: 0.5,
         cube_size_px: 120,
@@ -219,9 +229,9 @@ fn default_part_options() -> PartOptionsView {
 
 fn default_save_options() -> SaveOptionsView {
     SaveOptionsView {
-        thumbnail: Default::default(),
-        save_dependents: true,
-        old_versions_to_keep: 1,
+        thumbnail: THUMBNAIL_NONE,
+        save_dependents: false,
+        old_versions_to_keep: 0,
     }
 }
 

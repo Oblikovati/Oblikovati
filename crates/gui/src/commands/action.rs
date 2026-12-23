@@ -8,6 +8,8 @@ pub enum GuiShellAction {
     Command(&'static str),
     /// Start the command that the user gave a place in a menu.
     RunCommand(String),
+    /// Run the command of a row that an add-in put into a context menu.
+    RunAddInRow(String),
     OpenTeamWebInBrowser(&'static str),
     OpenDocumentFolder(u64),
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),

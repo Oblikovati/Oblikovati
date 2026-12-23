@@ -30,6 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.prompt_preferences = loaded;
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
             self.load_themes(persist_path)?;
+            self.load_application_options(persist_path);
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)

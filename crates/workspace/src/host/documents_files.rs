@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document file-reference and `files.*` wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, documents::resolve_doc_id, encode_wire_reply};
+use super::{
+    assembly_drawing::set_drawing_model, decode_wire_arguments, documents::resolve_doc_id,
+    encode_wire_reply,
+};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{
     Error,
@@ -20,20 +23,10 @@ pub(super) fn list_doc_file_refs(ws: &WorkspaceState, request: &[u8]) -> Result<
             "documents.listFileReferences: no open document {id:?}"
         ))
     })?;
-    let owner = doc
-        .path()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
     let refs = collect_raw_refs(doc)
         .into_iter()
-        .map(|orig| {
-            let repl = ws
-                .host_ext
-                .replaced_refs
-                .get(&(owner.clone(), orig.clone()))
-                .cloned();
-            let was_replaced = repl.is_some();
-            let target = repl.unwrap_or(orig);
+        .map(|target| {
+            let was_replaced = is_replaced(ws, id, &target);
             let found = doc_path_exists(ws, &target);
             DocumentFileReferenceInfo {
                 display_name: file_basename(&target),
@@ -80,7 +73,7 @@ pub(super) fn files_get(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 pub(super) fn files_list_refs(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: GetFileArgs = decode_wire_arguments(METHOD_FILES_LIST_REFERENCES, request)?;
     let docs = matching_file_docs(ws, &args.full_file_name)?;
-    let refs = build_file_refs(ws, &args.full_file_name, docs[0]);
+    let refs = build_file_refs(ws, docs[0]);
     encode_wire_reply(&ListFileReferencesResult {
         references: Some(refs),
     })
@@ -90,7 +83,7 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     let args: ReplaceFileReferenceArgs =
         decode_wire_arguments(METHOD_FILES_REPLACE_REFERENCE, request)?;
     let docs = matching_file_docs(ws, &args.full_file_name)?;
-    let current = build_file_refs(ws, &args.full_file_name, docs[0]);
+    let current = build_file_refs(ws, docs[0]);
     if !current
         .iter()
         .any(|r| r.full_file_name == args.requested_name)
@@ -105,16 +98,13 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
             "files.replaceReference: newFileName must not be empty".into(),
         ));
     }
-    ws.host_ext.replaced_refs.insert(
-        (args.full_file_name.clone(), args.requested_name.clone()),
-        args.new_file_name.clone(),
-    );
-    let updated = build_file_refs(ws, &args.full_file_name, docs[0]);
+    replace_reference(ws, docs[0], [&args.requested_name, &args.new_file_name])?;
+    let repaired = (docs[0], args.new_file_name.clone());
+    ws.host_ext.replaced_refs.insert(repaired);
+    let updated = build_file_refs(ws, docs[0]);
     let entry = updated
         .into_iter()
-        .find(|r| {
-            r.resolved_file_name == args.new_file_name || r.full_file_name == args.new_file_name
-        })
+        .find(|r| r.full_file_name == args.new_file_name)
         .ok_or_else(|| {
             Error(format!(
                 "files.replaceReference: updated {:?} not found",
@@ -124,23 +114,17 @@ pub(super) fn files_replace_ref(ws: &mut WorkspaceState, request: &[u8]) -> Resu
     encode_wire_reply(&entry)
 }
 
-fn build_file_refs(ws: &WorkspaceState, owner: &str, id: DocumentId) -> Vec<FileReferenceInfo> {
+fn build_file_refs(ws: &WorkspaceState, id: DocumentId) -> Vec<FileReferenceInfo> {
     let Some(doc) = ws.document(id) else {
         return Vec::new();
     };
     collect_raw_refs(doc)
         .into_iter()
-        .map(|orig| {
-            let repl = ws
-                .host_ext
-                .replaced_refs
-                .get(&(owner.to_owned(), orig.clone()))
-                .cloned();
-            let was_replaced = repl.is_some();
-            let resolved = repl.unwrap_or_else(|| orig.clone());
+        .map(|resolved| {
+            let was_replaced = is_replaced(ws, id, &resolved);
             let exists = doc_path_exists(ws, &resolved);
             FileReferenceInfo {
-                full_file_name: if was_replaced { resolved.clone() } else { orig },
+                full_file_name: resolved.clone(),
                 relative_file_name: file_basename(&resolved),
                 library_name: String::new(),
                 location_type: LOCATION_LOCAL,
@@ -155,6 +139,35 @@ fn build_file_refs(ws: &WorkspaceState, owner: &str, id: DocumentId) -> Vec<File
             }
         })
         .collect()
+}
+
+fn is_replaced(ws: &WorkspaceState, id: DocumentId, target: &str) -> bool {
+    let mut repaired = ws.host_ext.replaced_refs.iter();
+    repaired.any(|(owner, name)| *owner == id && name == target)
+}
+
+/// Point each use of the old file at the new one, as one step that the person can undo.
+fn replace_reference(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    [old, new]: [&str; 2],
+) -> Result<(), Error> {
+    if ws
+        .document(id)
+        .is_some_and(|doc| doc.as_drawing().is_some())
+    {
+        let full_document_name = new.to_owned();
+        let args = encode_wire_reply(&SetModelReferenceArgs { full_document_name })?;
+        return set_drawing_model(ws, id, &String::from_utf8_lossy(&args));
+    }
+    let edited = ws.edit_assembly(id, "Replace Reference", |assembly| {
+        let all = assembly.occurrences().iter();
+        let uses = all.filter(|one| one.component.trim() == old);
+        let uses: Vec<u64> = uses.map(|one| one.session_id).collect();
+        uses.into_iter()
+            .try_for_each(|occurrence| assembly.replace_occurrence(occurrence, new))
+    });
+    edited.map(|_| ()).map_err(|cause| Error(cause.to_string()))
 }
 
 fn collect_raw_refs(doc: &OpenDocument) -> Vec<String> {

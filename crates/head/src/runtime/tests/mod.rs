@@ -3,11 +3,14 @@
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
 mod accessibility_tests;
+mod api_inventory_tests;
+mod application_options_tests;
 mod assembly_constraint_request_tests;
 mod assembly_panel_helper_tests;
 mod assembly_panel_picks_tests;
 mod assembly_panels_tests;
 mod camera_tests;
+mod client_graphics_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
@@ -19,6 +22,7 @@ mod drawing_window_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
+mod gizmo_tests;
 mod keymap_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
@@ -30,6 +34,7 @@ mod origin_items_tests;
 mod parameter_editor_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
+mod point_cloud_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
 mod shell_actions_tests;
@@ -53,6 +58,7 @@ mod surface_shading_tests;
 mod template_catalog_tests;
 mod theme_files_tests;
 mod updater_wire_tests;
+mod view_look_tests;
 mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;

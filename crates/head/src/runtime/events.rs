@@ -33,6 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.end_held_view_command();
         }
         self.try_route_key_event(event)
+            || self.try_route_gizmo_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
             || self.try_route_sketch3d_pointer_event(event)
@@ -93,6 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             DeclarativeGuiEvent::EscapeCommandLine => self.escape_active_interaction(),
             DeclarativeGuiEvent::PropertyPanel(pe) => self.handle_property_panel_event(pe),
             DeclarativeGuiEvent::EditFeature(id) => self.open_feature_or_status(*id),
+            DeclarativeGuiEvent::AddInPanel(answer) => self.answer_addin_panel(answer),
             _ => {}
         }
     }

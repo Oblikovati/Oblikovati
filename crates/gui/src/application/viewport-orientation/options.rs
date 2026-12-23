@@ -3,6 +3,7 @@
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
+use oblikovati_api::wire::DisplayOptionsView;
 
 const TITLE: &str = "Orientation Options";
 const SIZE: [f32; 2] = [440., 560.];
@@ -36,6 +37,25 @@ impl ScreenCorner {
             Self::BottomLeft => "Bottom Left",
         }
     }
+    /// The corner numbers of `DisplayOptionsView.cube_corner`.
+    const NUMBERS: [Self; 4] = [
+        Self::TopRight,
+        Self::TopLeft,
+        Self::BottomRight,
+        Self::BottomLeft,
+    ];
+    fn from_number(number: i64) -> Self {
+        let index = usize::try_from(number).ok();
+        index
+            .and_then(|index| Self::NUMBERS.get(index).copied())
+            .unwrap_or_default()
+    }
+    fn number(self) -> i64 {
+        (0..)
+            .zip(Self::NUMBERS)
+            .find(|(_, corner)| *corner == self)
+            .map_or(0, |(number, _)| number)
+    }
     pub(super) fn is_left(self) -> bool {
         matches!(self, Self::TopLeft | Self::BottomLeft)
     }
@@ -48,8 +68,16 @@ enum ControlSize {
     Small,
     Normal,
     Large,
+    /// A side in pixels that a program or an earlier session set (#4394).
+    Exact(u16),
 }
 impl ControlSize {
+    /// A size that already has this side keeps its name.
+    fn with_side(self, side: u16) -> Self {
+        let same = |size: &Self| size.side() == f32::from(side);
+        let mut named = std::iter::once(self).chain(Self::ALL);
+        named.find(same).unwrap_or(Self::Exact(side))
+    }
     const ALL: [Self; 5] = [
         Self::Automatic,
         Self::Tiny,
@@ -64,6 +92,7 @@ impl ControlSize {
             Self::Small => "Small",
             Self::Normal => "Normal",
             Self::Large => "Large",
+            Self::Exact(_) => "Custom",
         }
     }
     fn side(self) -> f32 {
@@ -72,6 +101,7 @@ impl ControlSize {
             Self::Small => 100.,
             Self::Automatic | Self::Normal => 120.,
             Self::Large => 170.,
+            Self::Exact(side) => f32::from(side),
         }
     }
 }
@@ -186,6 +216,23 @@ impl OrientationOptions {
     }
     pub(super) fn compass_shown(&self) -> bool {
         self.applied.compass
+    }
+    /// Use the display options of the application. The view cube itself belongs to the workspace.
+    pub(super) fn show(&mut self, options: &DisplayOptionsView) {
+        let applied = &mut self.applied;
+        applied.corner = ScreenCorner::from_number(options.cube_corner);
+        applied.size = match u16::try_from(options.cube_size_px) {
+            Ok(side) if side > 0 => applied.size.with_side(side),
+            _ => ControlSize::Automatic,
+        };
+        applied.inactive_opacity = (options.cube_inactive_opacity * 100.).round() as u8;
+        applied.compass = !options.compass_hidden;
+    }
+    pub(super) fn write_into(&self, options: &mut DisplayOptionsView) {
+        options.cube_corner = self.applied.corner.number();
+        options.cube_size_px = self.applied.size.side().round() as i64;
+        options.cube_inactive_opacity = f64::from(self.applied.inactive_opacity) / 100.;
+        options.compass_hidden = !self.applied.compass;
     }
     pub(super) fn panel(&mut self, ui: &Ui) {
         if std::mem::take(&mut self.opening) {

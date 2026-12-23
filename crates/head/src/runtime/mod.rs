@@ -8,17 +8,21 @@ pub(crate) mod accessibility_legacy;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod addin_panels;
+mod application_options;
 mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
 mod builtin_commands;
+mod client_graphics;
 mod command_words;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;
 mod document_projection;
 mod drawing_canvas;
+mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod document_windows;
 mod edited_sketch;
@@ -43,6 +47,7 @@ mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
 mod pick_filter;
+mod point_clouds;
 mod prompt_modals;
 mod prompt_preferences;
 mod recent_documents;
@@ -77,6 +82,7 @@ pub mod updater_bridge;
 #[cfg(test)]
 pub(crate) mod updater_test_fakes;
 mod updater_wire;
+pub(crate) mod view_look;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;
@@ -248,7 +254,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         let command_id = shell_actions::command_names::panel_name(command_id);
-        if self.try_builtin_workspace_command(command_id)?
+        if self.workspace.start_addin_command(command_id)?
+            || self.try_builtin_workspace_command(command_id)?
             || self.try_spatial_sketch_command(command_id)?
             || self.try_open_panel_choice(command_id)?
             || self.try_open_declarative_panel(command_id)?
@@ -333,8 +340,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let raw_events = events::take_frame_events(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
+        self.note_option_input(&raw_events);
+        self.sync_display_options();
         self.note_open_files();
-        self.note_shading_limits();
         let _ = self.sync_display_from_workspace()?;
         self.refresh_sketch_preview();
         Ok(gui_events)
@@ -364,6 +372,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_theme();
         self.refresh_parameter_editor();
         self.refresh_selected_outlines();
+        self.refresh_addin_panels();
+        self.place_mini_toolbars();
+        self.refresh_viewport_legends();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
@@ -411,6 +422,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for action in &output.parameter_actions {
             self.handle_parameter_action(action);
         }
+        self.sync_display_options();
+        self.save_changed_options();
         self.workspace.set_status_text(&self.status_message);
     }
 

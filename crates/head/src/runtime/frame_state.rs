@@ -2,7 +2,7 @@
 //! What the window keeps from one frame to the next.
 
 use super::{
-    document_projection, edited_sketch, marking_menu, model_selection, navigation,
+    client_graphics, document_projection, edited_sketch, marking_menu, model_selection, navigation,
     section_view_modals, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
     sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
@@ -64,6 +64,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
     pub(super) outlines: selection_presentation::ItemOutlines,
+    pub(super) client_graphics: client_graphics::ClientGraphicsState,
+    pub(super) point_clouds: super::point_clouds::DrawnPointClouds,
     pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,
@@ -77,14 +79,19 @@ pub(super) struct RuntimeFrameState {
     pub(super) pick_filter: super::pick_filter::PickFilter,
     /// The title bar shows Restore in place of Maximize.
     pub(super) window_maximized: bool,
-    /// The surface shading that the user knows about.
-    pub(super) shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
+    /// The add-in panels that the window shows.
+    pub(super) addin_panels: oblikovati_workspace::AddInPanelRevision,
+    /// The mini-toolbars that follow a point of the model, with that point.
+    pub(super) toolbar_anchors: Vec<(String, [f64; 3])>,
+    /// The last pointer of the gizmo that the user drags.
+    pub(super) gizmo_pointer: Option<oblikovati_api::wire::DragContext>,
     /// What the Open dialog asked about a closed file.
     pub(super) inspected_file: Option<oblikovati_gui::GuiInspectedFile>,
     pub(super) background_refusal: Option<String>,
     pub(super) parameter_rows_key: Option<(DocumentId, u64, u64)>,
+    pub(super) options: super::application_options::SeenOptions,
     /// Number of wire calls; each call can change the document.
     pub(super) wire_calls: u64,
 }

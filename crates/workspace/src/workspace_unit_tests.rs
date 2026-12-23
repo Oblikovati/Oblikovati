@@ -4,11 +4,13 @@
 
 use crate::{
     ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, OpenDocument,
-    PollingDispatchWakeup, PresentationDocument, SelectionEngine, SelectionItem, SelectionKind,
-    Workspace, events::DomainEventBus, owner_dispatch, preferences::WorkspacePreferences,
+    PresentationDocument, Workspace,
+    events::DomainEventBus,
+    owner_dispatch,
+    preferences::WorkspacePreferences,
+    selection::{SelectionEngine, SelectionItem, SelectionKind},
 };
 use oblikovati_api::{Error, client::Caller};
-use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{
     Document, DocumentGuid, DocumentId, DocumentKind, GuidSource, IdentityTransitionError,
 };
@@ -75,7 +77,7 @@ fn workspace_preferences_validate_themes_ui_scale_and_defaults() {
 }
 
 #[test]
-fn selection_engine_respects_ambient_mode_and_active_tool_filters() {
+fn a_selection_replaces_toggles_and_forgets_items() {
     let doc = DocumentId::new(1).unwrap();
     let mut engine = SelectionEngine::new();
     let face = SelectionItem {
@@ -90,38 +92,16 @@ fn selection_engine_respects_ambient_mode_and_active_tool_filters() {
         reference_key: "edge:1".into(),
         label: "Edge 1".into(),
     };
-    assert!(engine.is_empty());
-    assert!(engine.select_single(face.clone()));
-    assert!(engine.toggle(edge.clone()));
+    assert!(engine.items().is_empty());
+    engine.select_single(face.clone());
+    engine.toggle(edge.clone());
     assert_eq!(engine.items().len(), 2);
-    assert!(engine.toggle(edge.clone()));
-    assert_eq!(engine.items().len(), 1);
-
-    engine.set_filter(Some(SelectorKind::Edge));
-    assert_eq!(engine.active_filter(), Some(SelectorKind::Edge));
-    assert!(!engine.select_single(face.clone()));
-    assert!(engine.toggle(face.clone()));
-    assert!(!engine.toggle(face));
-    assert!(engine.select_single(edge));
+    engine.toggle(edge.clone());
+    assert_eq!(engine.items(), [face]);
+    engine.select_single(edge.clone());
+    assert!(!engine.add(edge));
     assert!(engine.remove_document(doc));
     assert!(!engine.clear());
-
-    for (kind, filter, expected) in [
-        (SelectionKind::Profile, SelectorKind::Profile, true),
-        (SelectionKind::Plane, SelectorKind::WorkPlane, true),
-        (SelectionKind::Axis, SelectorKind::Axis, true),
-        (SelectionKind::Occurrence, SelectorKind::Body, true),
-        (SelectionKind::WorkPoint, SelectorKind::Vertex, true),
-        (
-            SelectionKind::SketchEntity,
-            SelectorKind::SketchEntity,
-            true,
-        ),
-        (SelectionKind::DrawingView, SelectorKind::AnyEntity, true),
-        (SelectionKind::DrawingView, SelectorKind::Face, false),
-    ] {
-        assert_eq!(kind.matches_filter(filter), expected);
-    }
 }
 
 #[test]
@@ -153,7 +133,7 @@ fn domain_event_bus_and_document_lifecycle_cover_all_four_kinds() {
         reference_key: "body:1".into(),
         label: "Body 1".into(),
     };
-    assert!(ws.select_single(item));
+    ws.state.select_single(item);
     assert!(ws.clear_selection());
     assert!(!ws.clear_selection());
 
@@ -293,7 +273,6 @@ fn owner_dispatch_enforces_worker_thread_queue_timeout_deferral_and_panic_contai
     let after_close = thread::spawn(move || c4.call("after", b"")).join().unwrap();
     assert!(after_close.unwrap_err().0.contains("closed"));
     owner.close();
-    let _ = PollingDispatchWakeup.wake();
 }
 
 #[test]

@@ -258,6 +258,16 @@ fn wave8d6a_model_states_and_part_design_views_round_trip() {
             visible: false,
         },
     );
+    let left: PartDesignViewsResult = call_part(
+        &mut doc,
+        &mut eval,
+        METHOD_PART_DESIGN_VIEWS_DELETE,
+        &PartDesignViewRef { id: dv_ren.view.id },
+    );
+    let left = left.views.unwrap();
+    assert!(left.iter().all(|view| view.id != dv_ren.view.id));
+    // The primary view takes over, because a part always shows one of its views.
+    assert!(left.iter().any(|view| view.active && view.primary));
 }
 
 #[test]

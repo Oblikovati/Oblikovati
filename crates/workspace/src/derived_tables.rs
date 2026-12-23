@@ -180,6 +180,11 @@ impl WorkspaceState {
                 "derived parameter table source {name:?}: expected another open document that owns parameters"
             ))
         })?;
+        if owner.is_some_and(|owner| self.all_linked_sources(source).contains(&owner)) {
+            return Err(Error(format!(
+                "derived parameter table source {name:?}: expected a document that does not read this one"
+            )));
+        }
         Ok((source, self.linkable_values(source)))
     }
 
@@ -260,8 +265,8 @@ fn health_text(table: &DerivedTable<u64>, source_is_open: bool) -> String {
                 names.join(", ")
             )
         }
-        DerivedTableHealth::Unavailable => format!("source document {source} is unavailable"),
-        _ if !source_is_open => format!("source document {source} is unavailable"),
+        DerivedTableHealth::Unavailable => format!("source document {source} is not open"),
+        _ if !source_is_open => format!("source document {source} is not open"),
         DerivedTableHealth::Healthy | DerivedTableHealth::Unresolved => String::new(),
     }
 }

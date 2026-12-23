@@ -150,7 +150,7 @@ fn a_link_follows_the_first_save_and_reads_the_source_when_the_document_opens() 
     };
     let case = open("/parts/case.opd")["id"].as_u64().unwrap();
     let health = tables(&host)[0]["health"].to_string();
-    assert!(health.contains("is unavailable"), "{health}");
+    assert!(health.contains("is not open"), "{health}");
     assert_eq!(value(&host, "module"), "2 mm");
     open("/parts/gear.opd");
     activate(&host, case);

@@ -58,7 +58,15 @@ impl SectionClipPlane {
         normalize(cross(self.normal, self.u_axis))
     }
 
-    pub(super) fn signed_dist(self, p: [f64; 3]) -> f64 {
+    /// The distance of `p` from the plane, positive on the side of the normal.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_viewport::SectionClipPlane;
+    /// let floor = SectionClipPlane::new([0., 0., 1.], [0., 0., 1.]).unwrap();
+    /// assert_eq!(floor.signed_dist([5., 5., 3.]), 2.);
+    /// ```
+    pub fn signed_dist(self, p: [f64; 3]) -> f64 {
         dot(sub(p, self.origin), self.normal)
     }
 
@@ -238,7 +246,13 @@ pub(crate) fn split_triangle(
             let denom = di - dj;
             if denom.abs() > 1e-12 {
                 let t = (di / denom).clamp(0.0, 1.0);
-                let mid = lerp_vert(vi, vj, t);
+                // Two triangles with this side in opposite directions must get the same point,
+                // else the picture has an edge between them.
+                let mid = if vi.pos.partial_cmp(&vj.pos) == Some(std::cmp::Ordering::Greater) {
+                    lerp_vert(vj, vi, (dj / -denom).clamp(0.0, 1.0))
+                } else {
+                    lerp_vert(vi, vj, t)
+                };
                 in_poly.push(mid);
                 out_poly.push(mid);
             }

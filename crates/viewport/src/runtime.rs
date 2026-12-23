@@ -429,6 +429,12 @@ fn next_generation(current: u64) -> Result<u64, String> {
         .ok_or_else(|| format!("viewport generation {current}: expected an incrementable u64"))
 }
 
+#[cfg(test)]
+mod client_graphics_tests;
+#[cfg(test)]
+mod look_tests;
+#[cfg(test)]
+mod point_cloud_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod render_capture_timing_tests;
 #[cfg(test)]
@@ -447,42 +453,14 @@ impl Viewport {
 mod projection;
 mod spatial_projection;
 
+mod look;
 mod sketch_preview;
 
 mod sketch_display;
 
-impl Viewport {
-    /// Replace reference planes without modifying solid geometry; example: `view.set_datum_planes(&planes)?`.
-    pub fn set_datum_planes(
-        &mut self,
-        planes: &[crate::ViewportDatumPlane],
-    ) -> Result<bool, String> {
-        self.update_overlay(|render| render.datum_planes(planes))
-    }
-
-    /// Replace reference work axes without modifying solid geometry; example: `view.set_datum_axes(&axes)?`.
-    pub fn set_datum_axes(&mut self, axes: &[crate::ViewportDatumAxis]) -> Result<bool, String> {
-        self.update_overlay(|render| render.datum_axes(axes))
-    }
-
-    fn update_overlay(
-        &mut self,
-        replace: impl FnOnce(&mut RenderView) -> Result<bool, String>,
-    ) -> Result<bool, String> {
-        self.live()?;
-        self.refresh_extent()?;
-        let next = next_generation(self.overlay)?;
-        if !replace(self.render.as_mut().expect("live view"))? {
-            return Ok(false);
-        }
-        self.overlay = next;
-        self.completed = None;
-        Ok(true)
-    }
-}
-
 pub(crate) mod event_sources;
 mod gui_composition;
+mod overlay_input;
 
 mod gui_outcomes;
 mod webgpu_present;

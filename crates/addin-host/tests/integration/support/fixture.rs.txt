@@ -7,6 +7,7 @@ pub extern "C" fn ObkAddInId() -> *const c_char {
     if cfg!(empty_id) { return c"".as_ptr(); }
     if cfg!(null_id) { return std::ptr::null(); }
     if cfg!(invalid_utf8) { return b"\xff\0".as_ptr().cast(); }
+    if cfg!(second_id) { return c"second-fixture".as_ptr(); }
     c"rust-fixture".as_ptr()
 }
 #[unsafe(no_mangle)]

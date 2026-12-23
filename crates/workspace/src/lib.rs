@@ -3,7 +3,9 @@
 //! user preferences, typed `DomainEvent` bus, cross-document evaluation propagation,
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
+mod addin_events;
 mod body_rows;
+mod client_graphics;
 mod derived_sources;
 mod derived_tables;
 mod dispatch;
@@ -11,13 +13,16 @@ mod drawing_views;
 mod events;
 mod host;
 mod linked_documents;
+mod new_window_options;
 mod open_document;
 mod panel_values;
 mod part_panel_commit;
+mod point_cloud_view;
 mod preferences;
 mod project;
 mod project_file;
 mod propagation;
+mod saved_options;
 mod selection;
 mod session;
 mod sheet_picture;
@@ -27,6 +32,7 @@ mod update_slice;
 mod wire_extensions;
 mod workspace;
 mod workspace_accessors;
+mod workspace_addin_panels;
 mod workspace_assembly_commit;
 mod workspace_assembly_resolve;
 mod workspace_camera;
@@ -38,12 +44,14 @@ mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_face_mesh;
+mod workspace_gizmos;
 mod workspace_io;
 mod workspace_keymap;
 mod workspace_parameters;
 mod workspace_pick;
 mod workspace_relationships;
 mod workspace_sample;
+mod workspace_save_policy;
 mod workspace_shell_options;
 mod workspace_sketch3d_commit;
 mod workspace_sketch_annotations;
@@ -89,25 +97,23 @@ mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
+pub use client_graphics::{DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsPick};
 pub use derived_tables::ParameterLinkSource;
-pub use dispatch::{
-    DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
-};
+pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
 pub use drawing_views::DrawingViewLocation;
-pub use events::DomainEvent;
+pub use events::{DomainEvent, DomainEventBus};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_drawing::SheetPicture;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;
-pub use project::{DesignProject, ResolvedReference};
-pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
-pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
-pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
+pub use project::DesignProject;
+pub use propagation::{DownstreamRefreshReport, WorkspaceDependencies};
+pub use session::{DocumentSession, OpenDocument, PresentationDocument};
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
+pub use workspace_addin_panels::AddInPanelRevision;
 pub use workspace_desktop::WorkspaceDisplaySnapshot;
 pub use workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
-pub use workspace_sample::WorkspaceParameterRow;
 pub use workspace_templates::{TemplateFile, TemplateFolder, TemplateMaterial};
 pub use workspace_windows::DocumentWindow;

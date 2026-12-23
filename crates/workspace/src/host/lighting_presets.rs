@@ -3,15 +3,11 @@
 
 use oblikovati_api::{
     types::{
-        ABOVE_SHADOW, DIRECTIONAL_LIGHT, ENVIRONMENT_SHADOW, GROUND_SHADOW,
-        IMAGE_BASED_LIGHTING_STYLE, MODEL_SPACE_LIGHT, NO_GROUND_SHADOW, Point, Rgba,
-        STANDARD_LIGHTING_STYLE, Vector,
+        ABOVE_SHADOW, DIRECTIONAL_LIGHT, MODEL_SPACE_LIGHT, NO_GROUND_SHADOW, Point, Rgba,
+        STANDARD_LIGHTING_STYLE, VIEW_SPACE_LIGHT, Vector,
     },
     wire::{LightInfo, LightingStyleView, ShadowSettings},
 };
-
-/// Name of the style that is active before any `lighting.setStyle`.
-pub(super) const DEFAULT_LIGHTING_STYLE: &str = "Default";
 
 /// One gallery style with the lights and shadows that it sets.
 pub(super) struct LightingPreset {
@@ -66,17 +62,20 @@ pub(super) fn directional_light(
     }
 }
 
-fn soft_shadows() -> ShadowSettings {
+/// The shadows of a face on another one. The view has no shadows on the ground, no ambient
+/// shadows, and no soft border, thus a style does not promise them (#4423).
+fn object_shadows(density: f64) -> ShadowSettings {
     ShadowSettings {
         ground_shadow: NO_GROUND_SHADOW,
         object_shadows: true,
-        ambient_shadows: true,
-        density: 0.5,
-        softness: 0.5,
+        ambient_shadows: false,
+        density,
+        softness: 0.0,
     }
 }
 
-fn default_preset() -> LightingPreset {
+/// The style that is active before any `lighting.setStyle`: a light that follows the camera.
+pub(super) fn default_preset() -> LightingPreset {
     LightingPreset {
         style: LightingStyleView {
             name: "Default".into(),
@@ -90,7 +89,10 @@ fn default_preset() -> LightingPreset {
             shadow_softness: 0.0,
             shadow_dir: ABOVE_SHADOW,
         },
-        lights: vec![directional_light(0, [0.4, 0.6, 0.8], [1.0, 1.0, 1.0], 3.0)],
+        lights: vec![LightInfo {
+            light_type: VIEW_SPACE_LIGHT,
+            ..directional_light(0, [0.4, 0.6, 0.8], [1.0, 1.0, 1.0], 3.0)
+        }],
         shadows: ShadowSettings {
             ground_shadow: NO_GROUND_SHADOW,
             object_shadows: false,
@@ -116,14 +118,14 @@ pub(super) fn preset_by_name(name: &str) -> Option<LightingPreset> {
                 ibl_brightness: 0.0,
                 ibl_rotation: 0.0,
                 shadow_density: 0.5,
-                shadow_softness: 0.5,
+                shadow_softness: 0.0,
                 shadow_dir: ABOVE_SHADOW,
             },
             lights: vec![
                 directional_light(0, [0.5, 0.7, 0.8], [0.85, 0.92, 1.0], 2.6),
                 directional_light(1, [-0.6, 0.3, 0.5], [0.7, 0.78, 0.9], 1.0),
             ],
-            shadows: soft_shadows(),
+            shadows: object_shadows(0.5),
         }),
         "Warm Light" => Some(LightingPreset {
             style: LightingStyleView {
@@ -135,14 +137,14 @@ pub(super) fn preset_by_name(name: &str) -> Option<LightingPreset> {
                 ibl_brightness: 0.0,
                 ibl_rotation: 0.0,
                 shadow_density: 0.5,
-                shadow_softness: 0.5,
+                shadow_softness: 0.0,
                 shadow_dir: ABOVE_SHADOW,
             },
             lights: vec![
                 directional_light(0, [0.5, 0.7, 0.8], [1.0, 0.95, 0.85], 2.6),
                 directional_light(1, [-0.6, 0.3, 0.5], [0.95, 0.85, 0.7], 1.0),
             ],
-            shadows: soft_shadows(),
+            shadows: object_shadows(0.5),
         }),
         "Three Point" => Some(LightingPreset {
             style: LightingStyleView {
@@ -154,7 +156,7 @@ pub(super) fn preset_by_name(name: &str) -> Option<LightingPreset> {
                 ibl_brightness: 0.0,
                 ibl_rotation: 0.0,
                 shadow_density: 0.5,
-                shadow_softness: 0.5,
+                shadow_softness: 0.0,
                 shadow_dir: ABOVE_SHADOW,
             },
             lights: vec![
@@ -162,7 +164,7 @@ pub(super) fn preset_by_name(name: &str) -> Option<LightingPreset> {
                 directional_light(1, [-0.7, 0.2, 0.6], white, 1.2),
                 directional_light(2, [0.1, -0.8, -0.6], white, 1.5),
             ],
-            shadows: soft_shadows(),
+            shadows: object_shadows(0.5),
         }),
         "Sun" => Some(LightingPreset {
             style: LightingStyleView {
@@ -174,42 +176,30 @@ pub(super) fn preset_by_name(name: &str) -> Option<LightingPreset> {
                 ibl_brightness: 0.0,
                 ibl_rotation: 0.0,
                 shadow_density: 0.7,
-                shadow_softness: 0.2,
+                shadow_softness: 0.0,
                 shadow_dir: ABOVE_SHADOW,
             },
             lights: vec![directional_light(0, [0.6, 0.8, 0.5], [1.0, 0.97, 0.9], 4.0)],
-            shadows: ShadowSettings {
-                ground_shadow: GROUND_SHADOW,
-                object_shadows: true,
-                ambient_shadows: false,
-                density: 0.7,
-                softness: 0.2,
-            },
+            shadows: object_shadows(0.7),
         }),
         "Outdoors" => Some(LightingPreset {
             style: LightingStyleView {
                 name: "Outdoors".into(),
-                style_type: IMAGE_BASED_LIGHTING_STYLE,
+                style_type: STANDARD_LIGHTING_STYLE,
                 ambience: 0.2,
                 brightness: 1.0,
                 exposure: 1.0,
-                ibl_brightness: 1.0,
+                ibl_brightness: 0.0,
                 ibl_rotation: 0.0,
                 shadow_density: 0.6,
-                shadow_softness: 0.35,
-                shadow_dir: ENVIRONMENT_SHADOW,
+                shadow_softness: 0.0,
+                shadow_dir: ABOVE_SHADOW,
             },
             lights: vec![
                 directional_light(0, [0.6, 0.8, 0.5], [1.0, 0.97, 0.9], 3.2),
                 directional_light(1, [-0.3, 0.2, 0.9], [0.7, 0.8, 1.0], 0.8),
             ],
-            shadows: ShadowSettings {
-                ground_shadow: GROUND_SHADOW,
-                object_shadows: true,
-                ambient_shadows: true,
-                density: 0.6,
-                softness: 0.35,
-            },
+            shadows: object_shadows(0.6),
         }),
         _ => None,
     }

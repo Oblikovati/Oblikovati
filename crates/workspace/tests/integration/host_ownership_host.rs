@@ -46,7 +46,7 @@ fn a_lighting_style_replaces_the_lights_and_the_view_shadows() {
         let lights = |reply: Value| reply["lights"].as_array().map_or(0, Vec::len);
         assert_eq!(
             lights(call(host, METHOD_LIGHTING_LIST_LIGHTS, json!({}))),
-            0
+            1
         );
         let before = call(host, METHOD_VIEW_GET_SHADOWS, json!({}));
         call(
@@ -65,6 +65,12 @@ fn a_lighting_style_replaces_the_lights_and_the_view_shadows() {
         let image = json!({"filePath": "/no/such.hdr"});
         let error = call_err(host, METHOD_ENVIRONMENT_LOAD_IMAGE, image);
         assert!(error.contains("/no/such.hdr"), "{error}");
+        let error = call_err(host, METHOD_ENVIRONMENT_SET, json!({"preset": "Studio"}));
+        assert!(error.contains("Studio"), "{error}");
+        call(host, METHOD_ENVIRONMENT_SET, json!({"preset": "None"}));
+        let dark = json!({"index": 0, "light": {"intensity": -1.0}});
+        let error = call_err(host, METHOD_LIGHTING_SET_LIGHT, dark);
+        assert!(error.contains("intensity -1"), "{error}");
     });
 }
 

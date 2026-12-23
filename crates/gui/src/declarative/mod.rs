@@ -5,6 +5,8 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+pub(crate) mod addin_menu;
+mod addin_panels;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
@@ -24,6 +26,7 @@ pub(crate) mod drawing_sheet;
 pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;
+pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
 mod marking_commands;
 pub mod model_browser;
@@ -40,7 +43,9 @@ pub mod sketch3d_panels;
 mod sketch_options_panel;
 pub mod software_update;
 pub mod view_models;
+mod viewport_legends;
 
+pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
 pub use catalog_chrome::{
@@ -77,6 +82,8 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use viewport_legends::GuiViewportLegend;
+pub(crate) use viewport_legends::ViewportLegends;
 
 #[cfg(test)]
 mod tests;
@@ -116,6 +123,8 @@ pub enum DeclarativeGuiEvent {
     UpgradeViaPackageManager,
     /// Verify all open documents are clean and hand off to updater on restart.
     ApplyUpdateAndRestart,
+    /// What a person did in a panel of an add-in (#4411).
+    AddInPanel(oblikovati_command_core::AddInPanelEvent),
 }
 
 /// Active domain property panel kinds owned by `EngineDeclarativeDocks`.
@@ -145,6 +154,8 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
     pub(crate) operation_dialogs: operation_dialogs::OperationDialogs,
+    pub(crate) addin_panels: addin_panels::AddInPanels,
+    pub(crate) viewport_legends: viewport_legends::ViewportLegends,
 }
 
 impl EngineDeclarativeDocks {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::linux::lifecycle::AutomationExport;
 impl NativeAddInRegistry {
     /// Inspect current owned reply allocations; example: `registry.buffer_counts().outstanding`.
     pub fn buffer_counts(&self) -> super::super::HostBufferCounts {
@@ -16,6 +17,19 @@ impl NativeAddInRegistry {
     /// Read cleanup quarantine separately from the public active flag; example: `host.lifecycle_state(id)?;`.
     pub fn lifecycle_state(&self, id: &str) -> Result<AddInState, Error> {
         Ok(self.entries[self.entry_index(id)?].library.state())
+    }
+    /// The automation exports that other add-ins can call now, by add-in ID.
+    pub(in crate::linux) fn automation_exports(&self) -> BTreeMap<String, AutomationExport> {
+        let active = self
+            .entries
+            .iter()
+            .filter(|entry| entry.library.state() == AddInState::Active);
+        active
+            .filter_map(|entry| {
+                let export = entry.library.automation_export().ok()?;
+                Some((entry.identity.id.clone(), export))
+            })
+            .collect()
     }
     /// Select startup entries in registration order; example: `for id in host.startup_ids() { ... }`.
     pub fn startup_ids(&self) -> Vec<String> {

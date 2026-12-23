@@ -25,6 +25,7 @@ mod mass;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
+mod reference_mesh;
 mod reference_shape;
 #[cfg(test)]
 mod reference_shape_tests;

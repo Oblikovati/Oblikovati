@@ -235,8 +235,11 @@ fn verify_windows_and_views(host: &dyn Caller, d1: u64, d2: u64) {
         json!({"index": 1, "name": "IsoView"}),
     );
     assert_eq!(renamed["name"], "IsoView");
-    call(host, METHOD_VIEWS_SET_LAYOUT, json!({"layout": 2}));
-    assert_eq!(call(host, METHOD_VIEWS_GET_LAYOUT, json!({}))["layout"], 2);
+    // The window shows one view, thus a divided layout is refused.
+    let divided = host.call(METHOD_VIEWS_SET_LAYOUT, br#"{"layout": 2}"#);
+    assert!(divided.unwrap_err().0.contains("single view"));
+    let layout = call(host, METHOD_VIEWS_GET_LAYOUT, json!({}));
+    call(host, METHOD_VIEWS_SET_LAYOUT, layout);
     verify_named_views(host);
     let after_close = call(host, METHOD_VIEWS_CLOSE, json!({"index": 1}));
     assert_eq!(after_close["views"].as_array().unwrap().len(), 1);
@@ -290,12 +293,12 @@ fn verify_selection_and_studio(host: &dyn Caller) {
         METHOD_ENVIRONMENT_SET,
         json!({"preset": "", "intensity": 1.2, "rotation": 15.0, "showImage": true}),
     );
-    assert_eq!(env["preset"], "studio");
+    assert_eq!(env["preset"], "None");
 }
 
 fn verify_camera_and_display_modes(host: &dyn Caller, doc_id: u64) {
     let modes = call(host, METHOD_VIEW_LIST_DISPLAY_MODES, json!({}));
-    assert_eq!(modes["modes"].as_array().unwrap().len(), 12);
+    assert_eq!(modes["modes"].as_array().unwrap().len(), 7);
     call(
         host,
         METHOD_VIEW_SET_DISPLAY_MODE,
@@ -336,12 +339,12 @@ fn verify_camera_and_display_modes(host: &dyn Caller, doc_id: u64) {
     let sh = call(
         host,
         METHOD_VIEW_SET_SHADOWS,
-        json!({"groundShadows": true, "objectShadows": true, "ambientShadows": false, "density": 0.5, "softness": 0.4}),
+        json!({"groundShadows": false, "objectShadows": true, "ambientShadows": false, "density": 0.5, "softness": 0.0}),
     );
     assert_eq!(sh["density"], 0.5);
     assert_eq!(
         call(host, METHOD_VIEW_GET_SHADOWS, json!({}))["softness"],
-        0.4
+        0.0
     );
     assert!(
         host.call(

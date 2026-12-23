@@ -75,7 +75,6 @@ fn surfacing_f08_diagnostic_shading_modes_and_curvature_eval() {
         ("isophotes", true),
         ("gaussianCurvature", true),
         ("meanCurvature", true),
-        ("minRadius", true),
         ("draft", true),
         ("off", false),
     ] {

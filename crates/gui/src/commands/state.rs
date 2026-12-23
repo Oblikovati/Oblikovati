@@ -111,6 +111,10 @@ pub struct GuiCommandState {
     pub degrees_of_freedom_shown: bool,
     /// Freedom marks of the open sketch in window pixels.
     pub freedom_marks: Vec<crate::GuiFreedomMark>,
+    /// The context menu rows of the add-ins, each with the kind of its browser node.
+    pub addin_menu_rows: Vec<(String, oblikovati_api::wire::ContextMenuItemSpec)>,
+    /// The lines of the add-in gizmos: window pixels, a color, and a name at the first pixel.
+    pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

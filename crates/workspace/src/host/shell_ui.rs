@@ -7,8 +7,8 @@ use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{
     Error,
     types::{
-        ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey,
-        ZERO_DOC_RIBBON,
+        ASSEMBLY_RIBBON, DRAWING_RIBBON, LAYOUT_SINGLE, PART_RIBBON, PRESENTATION_RIBBON,
+        RibbonKey, ZERO_DOC_RIBBON,
     },
     wire::*,
 };
@@ -204,7 +204,7 @@ fn activate_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u
             args.environment.0
         )));
     }
-    ws.shell.stores.active_parallel_env = None;
+    exit_parallel_env(ws)?;
     ws.set_active_environment(args.environment);
     ok_reply()
 }
@@ -264,6 +264,7 @@ fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
     if let Some(layout) = spec.layout {
         ws.shell.stores.workspace_layout = *layout;
     }
+    ws.announce_environment();
     ok_reply()
 }
 
@@ -281,11 +282,13 @@ fn find_parallel_env(ws: &WorkspaceState, id: &str) -> Result<EnvironmentSpec, E
 }
 
 fn exit_parallel_env(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    if ws.shell.stores.active_parallel_env.take().is_some()
-        && let Some(prior) = ws.shell.stores.saved_layout_before_env.take()
-    {
+    if ws.shell.stores.active_parallel_env.take().is_none() {
+        return ok_reply();
+    }
+    if let Some(prior) = ws.shell.stores.saved_layout_before_env.take() {
         ws.shell.stores.workspace_layout = prior;
     }
+    ws.announce_environment();
     ok_reply()
 }
 
@@ -311,21 +314,71 @@ fn set_object_visibility(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
 fn set_workspace_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetWorkspaceLayoutArgs =
         decode_wire_arguments(METHOD_UI_SET_WORKSPACE_LAYOUT, request)?;
+    check_layout(ws, &args.layout)?;
     ws.shell.stores.workspace_layout = args.layout;
     ok_reply()
 }
 
-fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
-    if args.add_in.trim().is_empty() || args.kind.trim().is_empty() {
+/// A layout that names an absent panel would change nothing.
+fn check_layout(ws: &WorkspaceState, layout: &WorkspaceLayoutSpec) -> Result<(), Error> {
+    let method = METHOD_UI_SET_WORKSPACE_LAYOUT;
+    if layout.view_layout != LAYOUT_SINGLE {
         return Err(Error(format!(
-            "ui.setContextMenu: addIn={:?}, kind={:?}: expected both non-empty",
-            args.add_in, args.kind
+            "{method}: viewLayout {:?}: expected the single view; the window does not divide into \
+             more views yet",
+            layout.view_layout
         )));
     }
-    ws.shell
-        .stores
-        .context_menus
-        .insert((args.add_in, args.kind), args.items.unwrap_or_default());
+    let sizes = [
+        layout.left_width_px,
+        layout.right_width_px,
+        layout.bottom_height_px,
+    ];
+    let ratio = layout.viewport_split_ratio;
+    if sizes.iter().any(|size| *size < 0) || !(0.0..1.0).contains(&ratio) {
+        return Err(Error(format!(
+            "{method}: sizes {sizes:?}, viewportSplitRatio {ratio}: expected sizes of zero or more \
+             and a ratio from 0 to below 1"
+        )));
+    }
+    ws.wire_extensions.panels.require_shown(layout)
+}
+
+/// The nodes of the Model browser that have a context menu. The empty kind means all of them.
+const CONTEXT_MENU_NODES: [&str; 8] = [
+    "",
+    "document",
+    "feature",
+    "sketch",
+    "body",
+    "workplane",
+    "workaxis",
+    "workpoint",
+];
+
+fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
+    let items = args.items.unwrap_or_default();
+    let named = |text: &str| !text.trim().is_empty();
+    let complete = |item: &ContextMenuItemSpec| named(&item.label) && named(&item.command_id);
+    if !named(&args.add_in) || !items.iter().all(complete) {
+        return Err(Error(format!(
+            "ui.setContextMenu: addin={:?}, items={items:?}: expected the add-in, and a label and \
+             a commandId for each item",
+            args.add_in
+        )));
+    }
+    if !CONTEXT_MENU_NODES.contains(&&*args.kind) {
+        return Err(Error(format!(
+            "ui.setContextMenu: kind={:?}: expected one of {CONTEXT_MENU_NODES:?}",
+            args.kind
+        )));
+    }
+    let menus = &mut ws.shell.stores.context_menus;
+    let key = (args.add_in, args.kind);
+    match items.is_empty() {
+        true => drop(menus.remove(&key)),
+        false => drop(menus.insert(key, items)),
+    }
     ok_reply()
 }

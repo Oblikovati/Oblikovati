@@ -50,6 +50,8 @@ impl EngineDeclarativeDocks {
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
             operation_dialogs: Default::default(),
+            addin_panels: Default::default(),
+            viewport_legends: Default::default(),
         }
     }
 
@@ -81,6 +83,9 @@ impl EngineDeclarativeDocks {
     ) -> Vec<DeclarativeGuiEvent> {
         let mut events = Vec::new();
         self.draw_embedded_surfaces(ui, ctx.map(|c| c.repl), &mut events);
+        self.viewport_legends.draw(ui);
+        self.addin_panels
+            .draw(ui, ctx.map(|ctx| ctx.catalog), &mut events);
         if let Some(workspace_ctx) = ctx {
             self.draw_workspace_overlays(ui, workspace_ctx, &mut events);
         }

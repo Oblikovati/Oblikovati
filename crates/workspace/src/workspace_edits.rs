@@ -181,8 +181,6 @@ impl WorkspaceState {
             (doc.kind(), generation)
         };
         self.relink_document_references(id);
-        // An older state of the document has older copies of its sources.
-        self.refresh_from_sources(id)?;
         self.after_document_mutated(id, kind, Some(generation))
     }
 
@@ -196,8 +194,6 @@ impl WorkspaceState {
             (doc.kind(), generation)
         };
         self.relink_document_references(id);
-        // An older state of the document has older copies of its sources.
-        self.refresh_from_sources(id)?;
         self.after_document_mutated(id, kind, Some(generation))
     }
 
@@ -291,12 +287,9 @@ impl WorkspaceState {
             kind,
             generation,
         });
-        self.refresh_readers(id)?;
-        let auto = self.preferences.options.auto_recompute_downstream;
-        if auto && !self.dependencies.transitive_consumers(id).is_empty() {
-            return self.sync_downstream(id);
-        }
-        Ok(DownstreamRefreshReport::default())
+        // After undo, the older state of the document has older copies of its sources.
+        self.refresh_links(id)?;
+        self.refresh_downstream(id)
     }
 
     pub(crate) fn relink_document_references(&mut self, id: DocumentId) {

@@ -42,11 +42,11 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         &host,
         METHOD_APPLICATION_SET_HUD_OPTIONS,
         &HeadsUpDisplayOptionsView {
-            enabled: false,
+            create_dimensions_on_value_input: true,
             ..hud0
         },
     );
-    assert!(!hud1.enabled);
+    assert!(hud1.create_dimensions_on_value_input);
 
     let st0: ListDocumentSubTypesResult =
         call_ok(&host, METHOD_DOCUMENTS_LIST_SUB_TYPES, &json!({}));
@@ -220,6 +220,12 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         },
     );
     assert!(rep.replaced);
+    // The assembly now uses the other file, which is not open yet.
+    let _: DocumentInfo = call_ok(
+        &host,
+        METHOD_DOCUMENTS_LOAD_FULL,
+        &LoadFullDocumentArgs { id: asm.id },
+    );
 
     let inter: InterferenceResultsResult = call_ok(
         &host,
@@ -235,7 +241,7 @@ fn wave8d5_lifecycle_files_clients_hud_interference_and_exchange() {
         METHOD_DOCUMENTS_CLOSE_ALL,
         &CloseAllDocumentsArgs { force: true },
     );
-    assert_eq!(closed.closed, 2);
+    assert_eq!(closed.closed, 3);
 }
 
 #[test]

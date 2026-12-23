@@ -118,12 +118,11 @@ fn application_options_sections() -> Vec<PanelSection> {
             choice(
                 "startup_action",
                 "Startup Action",
-                &["New Part", "Home", "None"],
-                "New Part",
+                &["New Part", "Home"],
+                "Home",
             ),
             choice("theme", "UI Theme", &["Dark", "Light"], "Dark"),
-            toggle("hud_enabled", "Heads-Up Display", true),
-            toggle("save_dependents", "Save Dependents", true),
+            toggle("save_dependents", "Save Dependents", false),
         ],
     )]
 }

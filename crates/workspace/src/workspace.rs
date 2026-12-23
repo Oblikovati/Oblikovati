@@ -6,11 +6,11 @@ pub use crate::types::{CameraState, WorkspaceError};
 use crate::{
     derived_sources::attach_derived_sources,
     derived_tables::link_name,
-    selection::SelectionItem,
     session::SaveWarning,
     workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
     workspace_state::{WorkspaceState, save_as_display_name},
 };
+use oblikovati_api::types::NewFileMetadata;
 use oblikovati_foundation::{DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_storage::DocumentFiles;
 use std::path::{Path, PathBuf};
@@ -93,8 +93,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state
             .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
-        self.state.refresh_from_sources(id)?;
-        self.state.refresh_readers(id)?;
+        self.state.refresh_links(id)?;
         Ok(id)
     }
 
@@ -118,6 +117,7 @@ impl<F: DocumentFiles> Workspace<F> {
             .path()
             .map(Path::to_path_buf)
             .ok_or_else(|| WorkspaceError::Invalid("save: document has no path yet".into()))?;
+        self.save_changed_sources(id, version, guids)?;
         self.save_document_as(id, &path, version, guids)
     }
 
@@ -139,7 +139,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let old_name = link_name(self.state.require_document(id)?);
         let name = save_as_display_name(self.state.require_document(id)?, destination);
         let target = (destination, name.as_deref(), version);
-        let (identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let (identity, bytes, warnings) = self.encode_document_for_save(id, target, None, guids)?;
+        self.keep_old_version(destination)?;
         let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
         self.state.finalize_save(id, resolved, identity, name);
         self.state.follow_saved_source(id, &old_name)?;
@@ -150,6 +151,7 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         id: DocumentId,
         (destination, display_name_override, version): (&Path, Option<&str>, &str),
+        copy: Option<&NewFileMetadata>,
         guids: &mut dyn GuidSource,
     ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
         let snap = self.state.linked_part_snapshot(id);
@@ -157,6 +159,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let ctx = SaveEncodeContext {
             destination,
             display_name_override,
+            copy,
             version,
             guids,
             files: &mut self.files,
@@ -168,16 +171,19 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Save a copy of an open document to `destination` without changing its live path or identity.
+    /// The copy is a new file, thus it has an identity of its own.
     pub(crate) fn save_document_copy(
         &mut self,
         id: DocumentId,
-        destination: &Path,
+        (destination, metadata): (&Path, &NewFileMetadata),
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<SaveWarning>, WorkspaceError> {
         let name = save_as_display_name(self.state.require_document(id)?, destination);
-        let target = (destination, name.as_deref(), version);
-        let (_identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let given = Some(metadata.display_name.as_str()).filter(|name| !name.is_empty());
+        let target = (destination, given.or(name.as_deref()), version);
+        let (_identity, bytes, warnings) =
+            self.encode_document_for_save(id, target, Some(metadata), guids)?;
         let _ = commit_bytes(&mut self.files, destination, &bytes)?;
         Ok(warnings)
     }
@@ -223,18 +229,6 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<(), WorkspaceError> {
         self.state
             .link_documents(source, consumer, reference.into())
-    }
-
-    /// Select one entity through [`SelectionEngine`] and emit [`DomainEvent::SelectionChanged`].
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn pick(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, item: oblikovati_workspace::SelectionItem) {
-    ///     let _ = ws.select_single(item);
-    /// }
-    /// ```
-    pub fn select_single(&mut self, item: SelectionItem) -> bool {
-        self.state.select_single(item)
     }
 
     /// Clear all selections and emit [`DomainEvent::SelectionChanged`] if non-empty.

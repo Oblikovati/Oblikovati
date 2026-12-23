@@ -167,9 +167,12 @@ fn apply(
             edit.validate()?;
             join_group(sheet, edit.target.parameter, &edit.key.0)
         }
-        GuiParameterAction::Link(_)
-        | GuiParameterAction::DeleteLinkedTable { .. }
-        | GuiParameterAction::ExportXml { .. } => Err(unavailable(action)),
+        GuiParameterAction::DeleteLinkedTable { table, .. } => sheet
+            .delete_derived_table(*table)
+            .map_err(|cause| cause.to_string()),
+        GuiParameterAction::Link(_) | GuiParameterAction::ExportXml { .. } => {
+            Err(unavailable(action))
+        }
     }
 }
 

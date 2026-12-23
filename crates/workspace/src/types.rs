@@ -56,6 +56,8 @@ pub(crate) struct WorkspaceSessionScalars {
     /// The picture for the next save of each document; `None` removes the saved picture.
     pub(crate) document_pictures: BTreeMap<DocumentId, Option<SavedPicture>>,
     pub(crate) display_mode: DisplayModeEnum,
+    /// The display modes of the documents that are not in front.
+    pub(crate) document_modes: BTreeMap<DocumentId, DisplayModeEnum>,
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
@@ -77,6 +79,7 @@ impl Default for WorkspaceSessionScalars {
             document_cameras: BTreeMap::new(),
             document_pictures: BTreeMap::new(),
             display_mode: SHADED_WITH_EDGES_RENDERING,
+            document_modes: BTreeMap::new(),
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,

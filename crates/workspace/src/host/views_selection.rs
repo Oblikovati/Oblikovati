@@ -53,7 +53,7 @@ fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
 fn apply_select_ref(ws: &mut WorkspaceState, doc_id: DocumentId, r: String, is_toggle: bool) {
     let item = selection_item_from_ref(doc_id, r);
     if is_toggle {
-        let _ = ws.selection.toggle(item);
+        ws.selection.toggle(item);
     } else {
         let _ = ws.selection.add(item);
     }

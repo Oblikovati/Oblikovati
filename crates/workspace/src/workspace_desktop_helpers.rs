@@ -16,7 +16,7 @@ use oblikovati_part::{
 const DISPLAY_CHORD_ERROR: f64 = 0.05; // tol:tessellation display linear chord deflection
 const DISPLAY_ANGULAR_ERROR: f64 = 0.25; // tol:tessellation display angular deflection in radians
 
-pub(super) fn display_mesh_options() -> PrismMeshOptions {
+pub(crate) fn display_mesh_options() -> PrismMeshOptions {
     PrismMeshOptions {
         chord_error: DISPLAY_CHORD_ERROR,
         angular_error: DISPLAY_ANGULAR_ERROR,

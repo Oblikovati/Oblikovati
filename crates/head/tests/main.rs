@@ -11,6 +11,8 @@ mod arguments;
 mod automation;
 #[cfg(target_os = "linux")]
 mod native;
+#[cfg(target_os = "linux")]
+mod scan;
 mod script_run;
 #[cfg(windows)]
 mod windows_subsystem;

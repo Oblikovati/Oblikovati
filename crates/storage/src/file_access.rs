@@ -13,6 +13,9 @@ use std::{
 mod memory;
 #[cfg(test)]
 mod memory_tests;
+mod old_versions;
+#[cfg(test)]
+mod old_versions_tests;
 pub use memory::{MemoryDocumentFiles, MemoryStagedFile};
 
 /// Filesystem boundary for canonical-path lookup, reads, and atomic replacement.
@@ -23,6 +26,10 @@ pub trait DocumentFiles: AtomicFiles + PackageFileReader {
     /// Resolve an existing file without application-specific case folding.
     /// Example: `let path = files.canonical_path(requested)?;`.
     fn canonical_path(&mut self, requested: &Path) -> io::Result<PathBuf>;
+    /// Copy an existing file into its `OldVersions` folder before a save replaces it, and keep at
+    /// most `count` old versions there. A new file and a count of zero change nothing.
+    /// Example: `files.keep_old_version(&path, 3)?;`.
+    fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()>;
 }
 
 /// Native access through the existing package reader and atomic writer.
@@ -53,6 +60,9 @@ impl DocumentFiles for NativeDocumentFiles {
     }
     fn canonical_path(&mut self, requested: &Path) -> io::Result<PathBuf> {
         std::fs::canonicalize(requested)
+    }
+    fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()> {
+        old_versions::keep_native(file, count)
     }
 }
 

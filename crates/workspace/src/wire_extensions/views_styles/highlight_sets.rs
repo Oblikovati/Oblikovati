@@ -4,6 +4,7 @@
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
+    types::Rgba,
     wire::{
         CreateHighlightSetArgs, HighlightSetInfo, HighlightSetItemsArgs, HighlightSetRefArgs,
         ListHighlightSetsResult, OKResult, SetHighlightSetColorArgs,
@@ -30,6 +31,20 @@ fn validate_hex_color(raw: &str, method: &str) -> Result<String, Error> {
         )));
     }
     Ok(format!("#{}", hex.to_ascii_lowercase()))
+}
+
+/// The color of a checked `#rrggbb` text.
+fn color_of(hex: &str) -> Rgba {
+    let channel = |at: usize| {
+        let digits = hex.get(at..at + 2).unwrap_or_default();
+        f32::from(u8::from_str_radix(digits, 16).unwrap_or_default()) / 255.0
+    };
+    Rgba {
+        r: channel(1),
+        g: channel(3),
+        b: channel(5),
+        a: 1.0,
+    }
 }
 
 fn highlight_info(name: &str, record: &HighlightSetRecord) -> HighlightSetInfo {
@@ -110,6 +125,13 @@ impl HighlightSetsState {
             return Err(Error(format!("{method}: no highlight set {:?}", args.name)));
         }
         encode(&OKResult { ok: true })
+    }
+
+    /// The color and the items of each set, in the order of the names.
+    pub(crate) fn drawn(&self) -> Vec<(Rgba, Vec<String>)> {
+        let sets = self.sets.values();
+        sets.map(|set| (color_of(&set.color), set.items.iter().cloned().collect()))
+            .collect()
     }
 
     pub(crate) fn list_highlight_sets(&self) -> Result<Vec<u8>, Error> {

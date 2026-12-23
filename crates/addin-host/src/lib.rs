@@ -9,6 +9,8 @@ pub use linux::{
     AddInState, HostBufferCounts, HostCallbackBinding, LoadedAddIn, NativeAddInRegistry,
     NativeAddInRuntime, NativeCatalogCaller, NativeCompletion, open_addin, probe_library,
 };
+mod automation_wire;
+pub use automation_wire::{automation_payload, encode_automation_reply};
 mod compatibility;
 pub use compatibility::check_api_version;
 /// Copied identity and capability evidence, not an activated library or compatibility promise.

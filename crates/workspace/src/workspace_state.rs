@@ -49,6 +49,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) guid_source: Box<dyn GuidSource>,
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
+    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
+    pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
 }
 
 impl WorkspaceState {
@@ -75,6 +77,8 @@ impl WorkspaceState {
             guid_source: Box::new(SystemGuidSource),
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
+            addin_events: Default::default(),
+            client_graphics: Default::default(),
         };
         state.sync_catalog_state();
         state
@@ -84,8 +88,12 @@ impl WorkspaceState {
         self.session_scalars.active_environment
     }
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
+        let changed = self.session_scalars.active_environment != env;
         self.session_scalars.active_environment = env;
         self.sync_catalog_state();
+        if changed {
+            self.announce_environment();
+        }
     }
     pub(crate) fn sync_catalog_state(&mut self) {
         let active_document_kind = self
@@ -141,6 +149,7 @@ impl WorkspaceState {
 
     pub(crate) fn set_display_mode(&mut self, mode: DisplayModeEnum) {
         self.session_scalars.display_mode = mode;
+        self.keep_display_mode();
     }
 
     pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
@@ -187,6 +196,7 @@ impl WorkspaceState {
             .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
         self.camera = cam;
         self.session_scalars.camera_projection = proj;
+        self.set_display_mode(self.document_display_mode(id));
     }
 
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
@@ -309,24 +319,21 @@ impl WorkspaceState {
         Ok(())
     }
 
-    pub(crate) fn select_single(&mut self, item: SelectionItem) -> bool {
-        let accepted = self.selection.select_single(item);
-        if accepted {
-            self.sync_catalog_state();
-            self.events.publish(DomainEvent::SelectionChanged {
-                count: self.selection.items().len(),
-            });
-        }
-        accepted
+    pub(crate) fn select_single(&mut self, item: SelectionItem) {
+        self.selection.select_single(item);
+        self.tell_selection_change();
     }
 
     /// Add `item` to the selection, or take it away.
     pub(crate) fn toggle_selection(&mut self, item: SelectionItem) {
-        if self.selection.toggle(item) {
-            self.sync_catalog_state();
-            let count = self.selection.items().len();
-            self.events.publish(DomainEvent::SelectionChanged { count });
-        }
+        self.selection.toggle(item);
+        self.tell_selection_change();
+    }
+
+    fn tell_selection_change(&mut self) {
+        self.sync_catalog_state();
+        let count = self.selection.items().len();
+        self.events.publish(DomainEvent::SelectionChanged { count });
     }
 
     pub(crate) fn clear_selection(&mut self) -> bool {
@@ -371,8 +378,8 @@ impl WorkspaceState {
         id: DocumentId,
         initial: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
-        let (cam, proj) =
-            initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        let (cam, proj) = initial.unwrap_or_else(|| self.new_window_camera());
+        self.set_display_mode(self.shell.display_mode_options.new_window_display_mode);
         self.session_scalars
             .document_cameras
             .insert(id, (cam.clone(), proj));
@@ -393,6 +400,9 @@ impl WorkspaceState {
             }
             doc.adopt_saved(resolved, identity);
         }
+        self.host_ext
+            .replaced_refs
+            .retain(|(owner, _)| *owner != id);
     }
 
     pub(crate) fn linked_part_snapshot(&self, id: DocumentId) -> Option<Arc<EvaluatedPart>> {
@@ -403,8 +413,11 @@ impl WorkspaceState {
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
         self.session_scalars.document_cameras.remove(&id);
+        self.session_scalars.document_modes.remove(&id);
+        self.shell.stores.document_display_settings.remove(&id);
         self.session_scalars.document_pictures.remove(&id);
         self.shell.stores.document_views.remove(&id);
+        self.client_graphics.forget_document(id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),

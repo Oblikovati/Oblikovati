@@ -74,6 +74,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn run_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        if let GuiShellAction::RunAddInRow(command) = action {
+            self.run_command_or_status(command);
+            return Ok(());
+        }
         if let Some(command) = panels::panel_command(action) {
             return self.start_command(command);
         }

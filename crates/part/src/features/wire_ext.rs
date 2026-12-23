@@ -360,13 +360,13 @@ fn tolerance_mm_from_quantity(
     Ok(mm)
 }
 
-pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(
+pub(crate) fn decode_json<T: for<'de> Deserialize<'de>>(
     subject: &str,
     raw: &str,
 ) -> Result<T, DomainError> {
     serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
 }
 
-pub(super) fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+pub(crate) fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
     serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
 }

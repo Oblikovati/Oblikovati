@@ -36,7 +36,7 @@ fn part_options_reach_the_api_and_the_next_frame() {
     let mut rt = runtime();
     let options = PartApplicationOptions {
         look_at_sketch_plane: false,
-        chamfer_flat_corners: true,
+        chamfer_flat_corners: false,
         startup_sketch_plane: Some(WorkPlaneOrigin::XZ),
     };
     rt.handle_shell_action(&GuiShellAction::SetPartOptions(options));
@@ -53,6 +53,7 @@ fn a_new_part_opens_a_sketch_only_when_the_options_name_a_plane() {
     assert!(!rt.frame.in_sketch, "{}", rt.status_message());
     let options = PartApplicationOptions {
         startup_sketch_plane: Some(WorkPlaneOrigin::YZ),
+        chamfer_flat_corners: false,
         ..Default::default()
     };
     rt.handle_shell_action(&GuiShellAction::SetPartOptions(options));

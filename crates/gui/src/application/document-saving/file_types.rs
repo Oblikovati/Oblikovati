@@ -46,12 +46,14 @@ pub(crate) fn native_file_type(kind: Option<DocumentType>) -> NativeFileType {
 }
 /// Which files a file type row keeps; folders are always listed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FileFilter {
+pub(crate) enum FileFilter<'a> {
     Everything,
-    Extensions(&'static [&'static str]),
-    Extension(&'static str),
+    Extensions(&'a [&'static str]),
+    Extension(&'a str),
+    /// The ends that an add-in accepts, for example ".step.gz"; an empty end keeps each file.
+    Endings(&'a [String]),
 }
-impl FileFilter {
+impl FileFilter<'_> {
     pub(super) fn keeps(self, name: &str) -> bool {
         match self {
             Self::Everything => true,
@@ -59,15 +61,19 @@ impl FileFilter {
             Self::Extensions(extensions) => extensions
                 .iter()
                 .any(|extension| has_extension(name, extension)),
+            Self::Endings(endings) => {
+                let name = name.to_ascii_lowercase();
+                endings.iter().any(|end| name.ends_with(end.as_str()))
+            }
         }
     }
 }
-const ALL_DOCUMENTS: (&str, FileFilter) = (
+const ALL_DOCUMENTS: (&str, FileFilter<'static>) = (
     "All Documents (*.opd;*.oad;*.odd;*.ord)",
     FileFilter::Extensions(&["opd", "oad", "odd", "ord"]),
 );
 /// Exchange formats the list can show; opening one reports that it needs a translator.
-const EXCHANGE_FILES: [(&str, FileFilter); 3] = [
+const EXCHANGE_FILES: [(&str, FileFilter<'static>); 3] = [
     (
         "STEP Files (*.stp;*.step)",
         FileFilter::Extensions(&["stp", "step"]),
@@ -80,7 +86,9 @@ const EXCHANGE_FILES: [(&str, FileFilter); 3] = [
 ];
 /// The rows a dialog's file type list offers, each with what it keeps.
 pub(crate) struct FileTypeList {
-    pub(super) rows: Vec<(&'static str, FileFilter)>,
+    pub(super) rows: Vec<(&'static str, FileFilter<'static>)>,
+    /// The rows of an add-in: the words and the ends of the file names.
+    declared: Vec<(String, Vec<String>)>,
 }
 impl FileTypeList {
     /// One document's own type and All Files; example: `FileTypeList::saving(PART_FILES)`.
@@ -90,6 +98,7 @@ impl FileTypeList {
                 (native.label, FileFilter::Extension(native.extension)),
                 (ALL_FILES, FileFilter::Everything),
             ],
+            declared: Vec::new(),
         }
     }
     /// All documents, each native type, exchange formats and All Files; example: the Open dialog.
@@ -100,12 +109,16 @@ impl FileTypeList {
         rows.extend(native);
         rows.extend(EXCHANGE_FILES);
         rows.push((ALL_FILES, FileFilter::Everything));
-        Self { rows }
+        Self {
+            rows,
+            declared: Vec::new(),
+        }
     }
     #[cfg(test)]
     pub(crate) fn any() -> Self {
         Self {
             rows: vec![(ALL_FILES, FileFilter::Everything)],
+            declared: Vec::new(),
         }
     }
     #[cfg(test)]
@@ -115,6 +128,7 @@ impl FileTypeList {
                 ASSEMBLY_FILES.label,
                 FileFilter::Extension(ASSEMBLY_FILES.extension),
             )],
+            declared: Vec::new(),
         }
     }
     /// Image formats accepted by the appearance image chooser.
@@ -124,17 +138,55 @@ impl FileTypeList {
                 "Image Files (*.png;*.jpg;*.jpeg;*.bmp)",
                 FileFilter::Extensions(&["png", "jpg", "jpeg", "bmp"]),
             )],
+            declared: Vec::new(),
         }
     }
+    /// The rows of an add-in filter; an empty filter keeps each file.
+    /// Example: `FileTypeList::declared("Meshes (*.stl *.obj)|*.stl;*.obj")`.
+    pub(crate) fn declared(filter: &str) -> Self {
+        let parts: Vec<&str> = filter.split('|').collect();
+        let declared: Vec<(String, Vec<String>)> = parts
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|[label, filter]| ((*label).to_owned(), endings(filter)))
+            .collect();
+        let rows = match declared.is_empty() {
+            true => vec![(ALL_FILES, FileFilter::Everything)],
+            false => Vec::new(),
+        };
+        Self { rows, declared }
+    }
     /// What a row keeps; a row that is gone keeps everything.
-    pub(crate) fn filter(&self, row: usize) -> FileFilter {
+    pub(crate) fn filter(&self, row: usize) -> FileFilter<'_> {
+        if let Some((_, endings)) = self.declared.get(row) {
+            return FileFilter::Endings(endings);
+        }
         self.rows
             .get(row)
             .map_or(FileFilter::Everything, |(_, filter)| *filter)
     }
-    pub(super) fn labels(&self) -> Vec<&'static str> {
-        self.rows.iter().map(|(label, _)| *label).collect()
+    /// The end that a new file of this row gets when its name has none, for example ".stl".
+    pub(crate) fn first_ending(&self, row: usize) -> &str {
+        let endings = self.declared.get(row).map(|(_, endings)| endings);
+        endings
+            .and_then(|all| all.first())
+            .map_or("", String::as_str)
     }
+    pub(super) fn labels(&self) -> Vec<&str> {
+        let declared = self.declared.iter().map(|(label, _)| label.as_str());
+        let own = self.rows.iter().map(|(label, _)| *label);
+        own.chain(declared).collect()
+    }
+}
+/// The ends of "*.stl;*.obj". The pattern "*.*" keeps each file, also one without an extension.
+fn endings(patterns: &str) -> Vec<String> {
+    let patterns = patterns.split(';').map(str::trim);
+    let ends = patterns.map(|pattern| match pattern {
+        "*.*" => String::new(),
+        _ => pattern.trim_start_matches('*').to_ascii_lowercase(),
+    });
+    ends.collect()
 }
 pub(super) fn has_extension(name: &str, extension: &str) -> bool {
     Path::new(name)

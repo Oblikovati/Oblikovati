@@ -91,7 +91,11 @@ fn point_clouds_all_17_methods_round_trip() {
     let empty = Default::default();
     let dir = scratch_dir("pc");
     let xyz_path = dir.join("scan.xyz");
-    std::fs::write(&xyz_path, "0 0 5\n10 0 5\n0 10 5\n10 10 5\n5 5 5\n").expect("write xyz");
+    std::fs::write(
+        &xyz_path,
+        "0 0 50\n100 0 50\n0 100 50\n100 100 50\n50 50 50\n",
+    )
+    .expect("write xyz");
 
     let (mut ws, mut guids, _) = part_workspace("ScanPart");
     let client = Client::new(WorkspaceHost::new(&mut ws, &mut guids, "test"));
@@ -283,4 +287,51 @@ fn point_clouds_all_17_methods_round_trip() {
             .deleted
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_scan_stays_with_the_document_and_undo_brings_it_back() {
+    let dir = scratch_dir("pc_undo");
+    let scan = dir.join("scan.xyz");
+    std::fs::write(&scan, "0 0 0\n10 0 0\n").expect("write xyz");
+    let (mut ws, mut guids, id) = part_workspace("ScanPart");
+    let count = |ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut SequenceGuids| {
+        let client = Client::new(WorkspaceHost::new(ws, guids, "test"));
+        let list = client.point_clouds().list(&Default::default());
+        list.expect("list").point_clouds.unwrap_or_default().len()
+    };
+    let attach = |full_file_name: String| AttachPointCloudArgs {
+        name: String::new(),
+        full_file_name,
+    };
+    {
+        let client = Client::new(WorkspaceHost::new(&mut ws, &mut guids, "test"));
+        let missing = client.point_clouds().attach(&attach("none.xyz".into()));
+        assert!(missing.unwrap_err().0.contains("none.xyz"));
+        let path = scan.to_string_lossy().into_owned();
+        assert_eq!(
+            client
+                .point_clouds()
+                .attach(&attach(path))
+                .expect("attach")
+                .name,
+            "Cloud1"
+        );
+    }
+    std::fs::remove_dir_all(&dir).expect("the document has its own copy");
+    let id = oblikovati_foundation::DocumentId::new(id).expect("document");
+    assert!(ws.point_cloud_stamp().is_some());
+    ws.undo(id).expect("undo");
+    assert_eq!(count(&mut ws, &mut guids), 0);
+    ws.redo(id).expect("redo");
+    assert_eq!(count(&mut ws, &mut guids), 1);
+    let path = std::path::Path::new("/scan.opd");
+    ws.save_document_as(id, path, "test", &mut guids)
+        .expect("save");
+    ws.close_document(id, false).expect("close");
+    ws.open_document(path, "test", &mut guids).expect("open");
+    assert_eq!(count(&mut ws, &mut guids), 1);
+    let mut points = 0;
+    ws.draw_point_clouds(&mut |_, _| points += 1);
+    assert_eq!(points, 2);
 }

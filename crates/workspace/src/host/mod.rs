@@ -7,6 +7,7 @@ pub(crate) use assembly_drawing::resolve_drawing_source_part;
 #[cfg(test)]
 mod assembly_drawing_tests;
 mod assembly_features;
+mod client_graphics;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
@@ -14,6 +15,7 @@ mod commands_camera;
 mod derived_parts;
 mod derived_tables;
 mod document_export;
+mod document_properties;
 mod documents;
 mod documents_files;
 mod documents_lifecycle;
@@ -25,10 +27,11 @@ mod mass_properties;
 mod mass_rollup;
 mod occurrence_tree;
 mod opposite_hand;
+mod option_checks;
 mod params_assets;
 mod part_body;
 mod pdf_import;
-mod point_cloud_plane;
+mod point_clouds;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
@@ -54,6 +57,7 @@ mod sketch_regions;
 mod sketch_shapes;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
+pub(crate) use option_checks::check_option_values;
 mod transactions;
 mod updater;
 mod views_args;
@@ -161,6 +165,8 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, views_selection::METHODS);
         insert_all(&mut methods, studio_lighting::METHODS);
         insert_all(&mut methods, live_clipping::METHODS);
+        insert_all(&mut methods, client_graphics::METHODS);
+        insert_all(&mut methods, point_clouds::METHODS);
         insert_all(&mut methods, documents_metadata::METHODS);
         insert_all(&mut methods, documents_lifecycle::METHODS);
         insert_all(&mut methods, clients_and_exchange::METHODS);
@@ -216,7 +222,9 @@ fn dispatch_wire_extensions(
         documents: &ws.documents,
         active_document: ws.active_document_id(),
     };
-    ws.wire_extensions.dispatch_all(&docs, method, request)
+    let reply = ws.wire_extensions.dispatch_all(&docs, method, request);
+    ws.tell_panel_events();
+    reply
 }
 
 fn insert_domain_methods(methods: &mut BTreeSet<String>) {
@@ -302,21 +310,14 @@ fn dispatch_shell_state(
         .or_else(|| views_selection::try_dispatch(ws, method, request))
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
-        .or_else(|| point_cloud_plane::try_dispatch(ws, method, request))
+        .or_else(|| client_graphics::try_dispatch(ws, method, request))
+        .or_else(|| point_clouds::try_dispatch(ws, method, request))
         .or_else(|| dispatch_wire_extensions(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"
             )))
         })
-}
-
-/// Read-only view of the open documents. Example: `document_view(ws).active_part_document()?`.
-fn document_view(ws: &WorkspaceState) -> WorkspaceDocView<'_> {
-    WorkspaceDocView {
-        documents: &ws.documents,
-        active_document: ws.active_document_id(),
-    }
 }
 
 struct WorkspaceDocView<'a> {
@@ -328,16 +329,6 @@ struct WorkspaceDocView<'a> {
 }
 
 impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
-    fn active_part_document(&self) -> Result<u64, Error> {
-        let id = self
-            .active_document
-            .ok_or_else(|| Error("no active document".into()))?;
-        match self.documents.get(&id) {
-            Some(crate::session::OpenDocument::Part(_)) => Ok(id.raw()),
-            _ => Err(Error("active document: expected a part document".into())),
-        }
-    }
-
     fn active_sheet_metal_part(
         &self,
     ) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {

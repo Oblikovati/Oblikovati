@@ -8,10 +8,14 @@ use super::{
     encode_wire_reply, ok_reply,
 };
 use crate::{session::OpenDocument, workspace::Workspace, workspace_state::WorkspaceState};
-use oblikovati_api::{Error, types::SUB_TYPE_SHEET_METAL_PART, wire::*};
+use oblikovati_api::{
+    Error,
+    types::{NewFileMetadata, SUB_TYPE_SHEET_METAL_PART},
+    wire::*,
+};
 use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_storage::DocumentFiles;
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeSet, path::Path};
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENTS_BATCH_SAVE,
@@ -27,7 +31,8 @@ pub(super) const METHODS: &[&str] = &[
 /// Host-level metadata state shared across `documents.*`, `files.*`, `clientApps.*`, and HUD options.
 pub(crate) struct HostExtState {
     pub(crate) sub_types: Vec<DocumentSubTypeInfo>,
-    pub(crate) replaced_refs: BTreeMap<(String, String), String>,
+    /// The new names of repaired references; a save makes them ordinary references.
+    pub(crate) replaced_refs: BTreeSet<(DocumentId, String)>,
     pub(crate) clients: Vec<ClientApplicationInfo>,
     pub(crate) next_client_id: i64,
 }
@@ -40,7 +45,7 @@ impl Default for HostExtState {
                 base_type: "part".into(),
                 display_name: "Sheet Metal".into(),
             }],
-            replaced_refs: BTreeMap::new(),
+            replaced_refs: BTreeSet::new(),
             clients: Vec::new(),
             next_client_id: 1,
         }
@@ -81,14 +86,27 @@ fn save_copy_as<F: DocumentFiles>(
             "documents.saveCopyAs: targetFileName must not be empty".into(),
         ));
     }
+    let metadata = args.metadata.map(|given| *given).unwrap_or_default();
+    refuse_template(&metadata)?;
     let warnings = ws
-        .save_document_copy(id, Path::new(dest), version, guids)
+        .save_document_copy(id, (Path::new(dest), &metadata), version, guids)
         .map_err(|e| Error(e.to_string()))?;
     let wire_warnings = map_warnings(id, warnings);
     encode_wire_reply(&SaveDocumentResult {
         full_document_name: dest.into(),
         warnings: (!wire_warnings.is_empty()).then_some(wire_warnings),
     })
+}
+
+/// The copy has the content of its document, thus there is no place for a template.
+fn refuse_template(metadata: &NewFileMetadata) -> Result<(), Error> {
+    if metadata.template_file.is_empty() {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "documents.saveCopyAs: metadata.templateFile {:?}: expected no template for a copy",
+        metadata.template_file
+    )))
 }
 
 fn batch_save<F: DocumentFiles>(
@@ -140,7 +158,10 @@ fn run_batch_item<F: DocumentFiles>(
         let warns = match op {
             BatchOp::Save => ws.save_document(id, version, guids),
             BatchOp::SaveAs => ws.save_document_as(id, Path::new(target), version, guids),
-            BatchOp::SaveCopyAs => ws.save_document_copy(id, Path::new(target), version, guids),
+            BatchOp::SaveCopyAs => {
+                let copy = (Path::new(target), &NewFileMetadata::default());
+                ws.save_document_copy(id, copy, version, guids)
+            }
         }
         .map_err(|e| Error(e.to_string()))?;
         let full = if !target.is_empty() {

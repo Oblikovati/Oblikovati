@@ -31,6 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match kind {
             ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
             ShellPanelKind::MaterialAppearanceBrowser => self.fill_asset_panel(""),
+            ShellPanelKind::ApplicationOptions => self.fill_application_options_panel(),
             _ => {}
         }
         self.set_shell_status(kind.status_prompt().to_owned());

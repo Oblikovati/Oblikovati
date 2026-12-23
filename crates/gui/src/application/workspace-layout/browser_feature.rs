@@ -3,6 +3,7 @@
 use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::{browser_root::find_in_window, relationships::RelatedRow};
+use crate::declarative::addin_menu;
 use crate::{
     GuiBrowserChoice, GuiBrowserFeature, GuiCommandState, GuiFrameRequest, GuiModelBrowser,
     GuiShellAction,
@@ -188,6 +189,7 @@ fn feature_menu(
     if ui.menu_row("Find in Window") {
         find_in_window(view, ui, actions);
     }
+    addin_menu::draw_feature_rows(ui, state, feature.kind, actions);
 }
 /// One solid's row; a press on it chooses the feature that made it, which outlines the solid.
 pub(crate) fn body_row<'ui>(
@@ -249,6 +251,7 @@ pub(crate) fn body_row<'ui>(
         {
             actions.push(body_visibility(document, body, !body.visible));
         }
+        addin_menu::draw_addin_rows(ui, state, "body", actions);
     }
     token
 }

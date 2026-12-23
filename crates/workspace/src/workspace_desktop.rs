@@ -15,9 +15,10 @@ use crate::{
     workspace_catalog::start_slice_tool,
     workspace_state::WorkspaceState,
 };
+pub(crate) use helpers::display_mesh_options;
 use helpers::{
-    collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
-    non_part_browser_items, wrap_assembly_triangles,
+    collect_part_browser_items, collect_part_face_meshes, non_part_browser_items,
+    wrap_assembly_triangles,
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},

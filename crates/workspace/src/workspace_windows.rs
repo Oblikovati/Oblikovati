@@ -2,8 +2,8 @@
 //! The views of a document as windows: each view has its own camera, and one of them is in front.
 
 use crate::{
-    CameraState, Workspace, WorkspaceError, shell_state::DocumentViewsState,
-    workspace_state::WorkspaceState,
+    CameraState, Workspace, WorkspaceError, new_window_options::camera_with,
+    shell_state::DocumentViewsState, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
     types::{GRAPHICS_VIEW_TYPE, Point, ProjectionTypeEnum, Vector},
@@ -132,7 +132,10 @@ impl WorkspaceState {
     }
 
     pub(crate) fn document_views(&mut self, document: DocumentId) -> &mut DocumentViewsState {
-        let (camera, mode) = (self.document_camera_view(document), self.display_mode());
+        let (camera, mode) = (
+            self.document_camera_view(document),
+            self.document_display_mode(document),
+        );
         let views = &mut self.shell.stores.document_views;
         views
             .entry(document)
@@ -146,12 +149,14 @@ impl WorkspaceState {
         name: String,
         copy_camera: bool,
     ) -> ViewInfo {
+        let settings = self.document_window_settings(document);
         let camera = if copy_camera {
             self.document_camera_view(document)
         } else {
-            CameraView::default()
+            let (camera, projection) = camera_with(settings.new_window_projection);
+            camera_view(&camera, projection)
         };
-        let display_mode = self.display_mode();
+        let display_mode = settings.new_window_display_mode;
         let state = self.document_views(document);
         let index = state.views.len();
         let number = state.numbers.iter().max().map_or(1, |highest| highest + 1);
@@ -171,13 +176,17 @@ impl WorkspaceState {
     /// The view that goes to the back keeps the camera that it has now.
     pub(crate) fn activate_view(&mut self, document: DocumentId, index: usize) {
         let camera = self.document_camera_view(document);
+        let mode = self.document_display_mode(document);
         let state = self.document_views(document);
         let front = state.active_index;
         if front != index {
             state.views[front].camera = camera;
+            state.views[front].display_mode = mode;
             state.bring_to_front(index);
             let camera = state.views[index].camera.clone();
+            let mode = state.views[index].display_mode;
             self.set_document_camera_view(document, &camera);
+            self.set_document_display_mode(document, mode);
         }
     }
 

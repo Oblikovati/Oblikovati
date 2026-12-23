@@ -64,10 +64,20 @@ struct CallState<'a, F: DocumentFiles> {
     others: Vec<ViewportPickedEvent>,
 }
 
+/// The add-in controls of a program. Only the program of a client has them: while an add-in calls,
+/// its own export can keep the native thread busy, and a control would wait for ever.
+pub(super) trait ProgramControls {
+    /// Run `control` to its end; `desktop` answers the calls of the add-ins during this time.
+    fn run(&self, control: &AddInControl, desktop: &dyn Caller) -> Result<Vec<u8>, Error>;
+    /// The registered add-ins after the last control.
+    fn catalog(&self) -> Option<AddInCatalog>;
+}
+
 /// The borrowed desktop for the add-in calls of one frame, or for one program of a client.
 pub(super) struct SurfaceCaller<'a, F: DocumentFiles> {
     state: RefCell<CallState<'a, F>>,
     catalog: AddInCatalog,
+    controls: Option<&'a dyn ProgramControls>,
 }
 
 impl<'a, F: DocumentFiles> SurfaceCaller<'a, F> {
@@ -84,7 +94,17 @@ impl<'a, F: DocumentFiles> SurfaceCaller<'a, F> {
             own: Vec::new(),
             others: Vec::new(),
         });
-        Self { state, catalog }
+        Self {
+            state,
+            catalog,
+            controls: None,
+        }
+    }
+
+    /// Let a program control the add-ins.
+    pub(super) fn with_controls(mut self, controls: &'a dyn ProgramControls) -> Self {
+        self.controls = Some(controls);
+        self
     }
 
     /// The active add-in pick, the events for the add-ins, and the events for other clients.
@@ -97,15 +117,26 @@ impl<'a, F: DocumentFiles> SurfaceCaller<'a, F> {
 impl<F: DocumentFiles> Caller for SurfaceCaller<'_, F> {
     fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         match method {
-            METHOD_SCRIPT_RUN => self.run_program(request),
-            METHOD_ADD_INS_LIST | METHOD_ADD_INS_GET => self.catalog.call(method, request),
-            _ if AddInControl::decode(method, request).is_some() => Err(refuse_nested(method)),
-            _ => self.call_desktop(method, request),
+            METHOD_SCRIPT_RUN => return self.run_program(request),
+            METHOD_ADD_INS_LIST | METHOD_ADD_INS_GET => return self.describe(method, request),
+            _ => {}
+        }
+        match (AddInControl::decode(method, request), self.controls) {
+            (None, _) => self.call_desktop(method, request),
+            (Some(control), Some(controls)) => controls.run(&control?, self),
+            (Some(_), None) => Err(refuse_nested(method)),
         }
     }
 }
 
 impl<F: DocumentFiles> SurfaceCaller<'_, F> {
+    fn describe(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
+        match self.controls.and_then(ProgramControls::catalog) {
+            Some(current) => current.call(method, request),
+            None => self.catalog.call(method, request),
+        }
+    }
+
     /// The program calls this caller again, thus nothing stays borrowed while it runs.
     fn run_program(&self, request: &[u8]) -> Result<Vec<u8>, Error> {
         let engine = self.state.borrow().desktop.script_engine.clone();

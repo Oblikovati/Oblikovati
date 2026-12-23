@@ -5,8 +5,8 @@
 //! result of the change of the source, thus its update makes no undo step in the reader.
 
 use crate::{
-    session::OpenDocument, types::WorkspaceError, workspace_io::resolve_referenced_model_path,
-    workspace_state::WorkspaceState,
+    propagation::DownstreamRefreshReport, session::OpenDocument, types::WorkspaceError,
+    workspace_io::resolve_referenced_model_path, workspace_state::WorkspaceState,
 };
 use oblikovati_api::types::USER_PARAM;
 use oblikovati_foundation::{DocumentId, DomainError, Quantity};
@@ -26,15 +26,30 @@ pub(crate) fn linkable_parameters(
 }
 
 impl WorkspaceState {
+    /// Bring `changed` up to date with its own sources, and then all documents that read it.
+    pub(crate) fn refresh_links(&mut self, changed: DocumentId) -> Result<(), WorkspaceError> {
+        self.refresh_from_sources(changed)?;
+        self.refresh_readers(changed)
+    }
+
+    pub(crate) fn refresh_downstream(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<DownstreamRefreshReport, WorkspaceError> {
+        let auto = self.preferences.options.auto_recompute_downstream;
+        if auto && !self.dependencies.transitive_consumers(id).is_empty() {
+            return self.sync_downstream(id);
+        }
+        Ok(DownstreamRefreshReport::default())
+    }
+
     /// Update the readers of `changed`, and the readers of these, each after all its sources.
-    pub(crate) fn refresh_readers(&mut self, changed: DocumentId) -> Result<(), WorkspaceError> {
+    fn refresh_readers(&mut self, changed: DocumentId) -> Result<(), WorkspaceError> {
         let mut last_first = Vec::new();
         self.collect_readers(changed, &mut BTreeSet::from([changed]), &mut last_first);
         for reader in last_first.into_iter().rev() {
             self.refresh_from_sources(reader)?;
-            if !self.dependencies.transitive_consumers(reader).is_empty() {
-                self.sync_downstream(reader)?;
-            }
+            self.refresh_downstream(reader)?;
         }
         Ok(())
     }
@@ -54,7 +69,19 @@ impl WorkspaceState {
         }
     }
 
-    fn linked_sources(&self, reader: DocumentId) -> BTreeSet<DocumentId> {
+    /// The documents that `reader` reads, also through other documents.
+    pub(crate) fn all_linked_sources(&self, reader: DocumentId) -> BTreeSet<DocumentId> {
+        let mut found = BTreeSet::new();
+        let mut waiting = vec![reader];
+        while let Some(id) = waiting.pop() {
+            let new = self.linked_sources(id);
+            waiting.extend(new.iter().filter(|id| !found.contains(*id)));
+            found.extend(new);
+        }
+        found
+    }
+
+    pub(crate) fn linked_sources(&self, reader: DocumentId) -> BTreeSet<DocumentId> {
         let sheet = self
             .documents
             .get(&reader)
@@ -91,26 +118,22 @@ impl WorkspaceState {
     }
 
     /// Read the open sources of one document again. A closed source leaves the last copy.
-    pub(crate) fn refresh_from_sources(
-        &mut self,
-        reader: DocumentId,
-    ) -> Result<(), WorkspaceError> {
+    fn refresh_from_sources(&mut self, reader: DocumentId) -> Result<(), WorkspaceError> {
         self.refresh_derived_bodies(reader);
         let document = self.require_document(reader)?;
         let Some(sheet) = document.parameters() else {
             return Ok(());
         };
         let mut updated = sheet.clone();
-        let mut is_linked = false;
         for table in sheet.derived_tables() {
             if let Some(source) = self.link_source(reader, &table.source_document) {
                 let values = self.linkable_values(source);
                 let synced = updated.sync_derived_table(table.id, Some(&values));
                 synced.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-                is_linked = true;
             }
         }
-        if !is_linked {
+        // An equal sheet must not start a new evaluation of the reader.
+        if updated.same_evaluated_state(sheet) {
             return Ok(());
         }
         let document = self.require_document_mut(reader)?;
