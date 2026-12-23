@@ -64,11 +64,11 @@ fn build_joint_args(world: &BddWorld, gap: f64) -> AddJointArgs {
     AddJointArgs {
         a: ConstraintGeomRef {
             occurrence: a,
-            entity: "Corner:0,0,8".into(),
+            entity: "Center Point".into(),
         },
         b: ConstraintGeomRef {
             occurrence: b,
-            entity: "Corner:0,0,8".into(),
+            entity: "Center Point".into(),
         },
         flip: false,
         gap,

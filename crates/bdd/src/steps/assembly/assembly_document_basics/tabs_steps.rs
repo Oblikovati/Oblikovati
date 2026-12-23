@@ -187,11 +187,11 @@ fn add_rigid_joint_wire(world: &mut BddWorld, first_id: u64, second_id: u64) -> 
     let args = AddJointArgs {
         a: ConstraintGeomRef {
             occurrence: first_id,
-            entity: "origin".into(),
+            entity: "Center Point".into(),
         },
         b: ConstraintGeomRef {
             occurrence: second_id,
-            entity: "origin".into(),
+            entity: "Center Point".into(),
         },
         ..Default::default()
     };
