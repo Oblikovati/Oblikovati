@@ -29,6 +29,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let loaded = super::prompt_preferences::load_from_path(persist_path)?;
             self.frame.prompt_preferences = loaded;
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
+            self.load_themes(persist_path)?;
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)
@@ -43,9 +44,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn reset_empty_display_scene(&mut self) {
         self.current_scene = scene_upload::empty_viewport_scene();
+        self.frame.scene_bounds = None;
         self.frame.sketches.show(None);
         self.frame.annotations.clear();
-        self.frame.sheet = None;
         self.frame.browser_rows.clear();
         self.frame.window_title = "Oblikovati".into();
         self.frame.scene_dirty = true;
@@ -54,9 +55,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
         self.current_scene = self.clip_display_scene(base_scene);
+        self.frame.scene_bounds = super::origin_items::scene_bounds(&self.current_scene);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();
-        self.refresh_sheet_scene();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.name_front_window();

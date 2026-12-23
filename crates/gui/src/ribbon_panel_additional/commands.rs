@@ -132,13 +132,8 @@ pub(super) fn normal_expansion_height(
     panel: RibbonPanel,
     customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> Option<f32> {
-    if panel == RibbonPanel::Format {
-        return Some(190.);
-    }
     let rows = if matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Create) {
         2
-    } else if panel == RibbonPanel::Format {
-        3
     } else {
         additional_icon_entries(panel)?
             .iter()
@@ -223,6 +218,11 @@ fn additional_icon_entries(
             ("Edit Coordinate System", Glyph::WorkCoordinateSystem),
             ("Constraint Inference Scope", Glyph::ConstraintScope),
         ],
+        RibbonPanel::Format => &[
+            ("Geometry Format", Glyph::Customize),
+            ("Region Properties", Glyph::Measure),
+            ("Sketch Doctor", Glyph::Find),
+        ],
         _ => return None,
     })
 }
@@ -290,6 +290,9 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Mark" => Some(GuiShellAction::Command("Modify.Mark")),
         "Finish" => Some(GuiShellAction::Command("Modify.Finish")),
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
+        "Geometry Format" => Some(GuiShellAction::Command("Sketch.Format")),
+        "Region Properties" => Some(GuiShellAction::Command("Sketch.RegionProperties")),
+        "Sketch Doctor" => Some(GuiShellAction::Command("Sketch.Doctor")),
         _ => None,
     }
 }

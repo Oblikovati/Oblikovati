@@ -21,6 +21,7 @@ pub mod import;
 pub mod loft;
 pub mod mass_system;
 mod mass_wire;
+mod named_bytes;
 pub mod non_parametric_base;
 pub(crate) mod overlap;
 pub mod prism;
@@ -31,6 +32,7 @@ pub mod rib;
 mod rib_to_next;
 pub(crate) mod section_cut;
 pub mod sketch_prism;
+pub mod step_bodies;
 mod stl_shape;
 pub mod stored_prism;
 pub mod sweep;
@@ -78,12 +80,15 @@ pub use region_identity::{
 
 #[cfg(test)]
 pub use sketch_prism::{
-    SketchPrismSelection, SketchRegionCurveUse, certified_sketch_region_measures,
-    certified_sketch_regions, discover_open_sketch_chains, offset_sketch_profile,
-    pick_sketch_region, retain_certified_sketch_prism, retain_selected_sketch_prism,
-    retain_sketch_prism_definition, sketch_profile_extent,
+    SketchPrismSelection, SketchRegionCurveUse, certified_sketch_regions,
+    discover_open_sketch_chains, offset_sketch_profile, pick_sketch_region,
+    retain_certified_sketch_prism, retain_selected_sketch_prism, retain_sketch_prism_definition,
+    sketch_profile_extent,
 };
-pub use sketch_prism::{SketchRegionBoundary, certified_sketch_regions_with_policy};
+pub use sketch_prism::{
+    SketchRegionBoundary, SketchRegionProperties, certified_sketch_region_properties,
+    certified_sketch_regions_with_policy,
+};
 #[cfg(test)]
 pub use stored_prism::retain_stored_sketch_prism;
 pub use transient_brep::TransientBrepRegistry;

@@ -20,6 +20,9 @@ use oblikovati_storage::DocumentFiles;
 /// These tools use the position of the click, thus a selection is not sufficient for them.
 const CLICKED_POSITION_TOOLS: [&str; 3] = ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"];
 
+/// The role of a pick that comes from the selection, and not from a click.
+const SELECTED_ENTITY_ROLE: &str = "selection";
+
 impl<F: DocumentFiles> Workspace<F> {
     /// Select the entity of the open sketch at `point`. `extend` adds it to the selection or takes
     /// it away; without `extend`, a click on nothing clears the selection.
@@ -220,15 +223,13 @@ impl<F: DocumentFiles> Workspace<F> {
             return None;
         }
         self.clear_selection();
-        let picks: Vec<ToolPick> = selected
-            .into_iter()
-            .map(|id| ToolPick::Entity {
-                id: id.to_string(),
-                role: self.role_of(id).into(),
-            })
-            .collect();
         let mut step = None;
-        for pick in picks {
+        for id in selected {
+            // The point role is for a click: it makes a second point the base point of the tool.
+            let pick = ToolPick::Entity {
+                id: id.to_string(),
+                role: SELECTED_ENTITY_ROLE.into(),
+            };
             let taken = self.state.repl.apply_viewport_pick(pick);
             let finished = self.commit_finished_tool(taken);
             let more = finished.awaiting && finished.error.is_empty();
@@ -286,8 +287,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ws.apply_sketch_format_to_tool();
     /// ```
     pub fn apply_sketch_format_to_tool(&mut self) {
-        if self.sketch_format_modes().construction && self.tool_has_control("construction") {
-            self.edit_active_tool_field("construction", PanelValue::Toggle(true));
+        let modes = self.sketch_format_modes();
+        for (on, control) in [
+            (modes.construction, "construction"),
+            (modes.center_point, "center_point"),
+        ] {
+            if on && self.tool_has_control(control) {
+                self.edit_active_tool_field(control, PanelValue::Toggle(true));
+            }
         }
     }
 
@@ -318,7 +325,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn entity_prefix(sketch: DocumentSketchId) -> String {
+pub(crate) fn entity_prefix(sketch: DocumentSketchId) -> String {
     format!("sketch:{}/entity/", sketch.0)
 }
 

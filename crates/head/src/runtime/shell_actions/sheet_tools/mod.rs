@@ -15,6 +15,7 @@ use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
 use oblikovati_api::wire::DimensionResult;
 use oblikovati_command_core::ToolPick;
 use oblikovati_foundation::SheetInk;
+use oblikovati_gui::{GuiSheetPick, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 use pick::{Need, Shape, SheetPick};
 
@@ -31,14 +32,37 @@ const PLACED_PANELS: &[&str] = &[
 /// The running sheet command with the clicks that it has.
 #[derive(Default)]
 pub(in crate::runtime) struct SheetToolState {
+    /// The drawing in front; a command does not go to another drawing.
+    drawing: Option<u64>,
     command: Option<&'static SheetCommand>,
     picks: Vec<SheetPick>,
+    /// The point of the sheet under the pointer.
+    pointer: Option<[f64; 2]>,
 }
 
 impl SheetToolState {
     /// The curves of the sheet changed, thus the selected ones are not valid.
     pub(in crate::runtime) fn forget_picks(&mut self) {
         self.picks.clear();
+    }
+
+    pub(in crate::runtime) fn point_at(&mut self, at: [f64; 2]) {
+        self.pointer = Some(at);
+    }
+
+    pub(in crate::runtime) fn belongs_to(&mut self, drawing: Option<u64>) {
+        if self.drawing != drawing {
+            *self = Self {
+                drawing,
+                ..Self::default()
+            };
+        }
+    }
+
+    /// Forget the command and its clicks; `true` when one ran.
+    pub(in crate::runtime) fn end(&mut self) -> bool {
+        self.picks.clear();
+        self.command.take().is_some()
     }
 
     fn step(&self) -> Option<(Need, &'static str)> {
@@ -83,11 +107,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.workspace.repl().active_tool().is_some() {
             return false;
         }
-        let ended = std::mem::take(&mut self.frame.sheet_tool);
-        if ended.command.is_some() {
+        let ended = self.frame.sheet_tool.end();
+        if ended {
             self.status_message = "Ready".into();
         }
-        ended.command.is_some()
+        ended
     }
 
     /// Enter finishes a command that takes many points.
@@ -107,7 +131,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Give a click to the running command or to the open panel.
-    pub(in crate::runtime) fn give_sheet_click(&mut self, at: [f64; 2], is_double: bool) -> bool {
+    pub(in crate::runtime) fn give_sheet_click(&mut self, click: &GuiSheetPick) -> bool {
+        let at = click.sheet_mm;
         let panel = self
             .workspace
             .repl()
@@ -125,10 +150,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => {}
         }
         if let Some((need, prompt)) = self.frame.sheet_tool.step() {
-            self.give_sheet_pick(at, need, prompt);
+            self.give_sheet_pick(click, need, prompt);
             return true;
         }
-        is_double && self.edit_dimension_at(at)
+        click.double_click && self.edit_dimension_at(at)
     }
 
     fn place_panel_item(&mut self, at: [f64; 2]) {
@@ -160,8 +185,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn give_sheet_pick(&mut self, at: [f64; 2], need: Need, prompt: &str) {
-        let Some(found) = self.sheet_pick(at, need) else {
+    fn give_sheet_pick(&mut self, click: &GuiSheetPick, need: Need, prompt: &str) {
+        let reach = REACH_PX * click.mm_per_pixel;
+        let scene = self.active_sheet();
+        let found = scene.and_then(|scene| pick::find(&scene, need, click.sheet_mm, reach));
+        let Some(found) = found else {
             self.status_message = format!("{prompt}: nothing to select at this point");
             return;
         };
@@ -174,16 +202,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn sheet_pick(&self, at: [f64; 2], need: Need) -> Option<SheetPick> {
-        let reach = self.sheet_placement()?.length_mm(REACH_PX);
-        pick::find(self.frame.sheet.as_ref()?, need, at, reach)
-    }
-
     fn finish_sheet_command(&mut self, command: &'static SheetCommand) {
         let done = self.run_sheet_command(command);
         self.frame.sheet_tool.forget_picks();
         if done.is_ok() && !command.stays {
-            self.frame.sheet_tool = SheetToolState::default();
+            self.frame.sheet_tool.end();
         }
         match done {
             Err(reason) => self.status_message = reason,
@@ -193,7 +216,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn run_sheet_command(&mut self, command: &SheetCommand) -> Result<(), String> {
-        let scene = self.frame.sheet.clone();
+        let scene = self.active_sheet();
         let scene = scene.ok_or("expected a sheet in the window")?;
         let picks = &self.frame.sheet_tool.picks;
         let request = (command.request)(&Picked {
@@ -218,7 +241,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn edit_dimension_at(&mut self, at: [f64; 2]) -> bool {
-        let scene = self.frame.sheet.clone();
+        let scene = self.active_sheet();
         let texts = scene.iter().flat_map(|scene| &scene.dimensions);
         let near = texts.map(|(name, text)| (pick::distance(*text, at), name));
         let nearest = near.min_by(|a, b| a.0.total_cmp(&b.0));
@@ -232,21 +255,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The selected geometry, and the dimension as it would be at the pointer.
-    pub(in crate::runtime) fn sheet_preview(&self) -> Vec<(SheetInk, Vec<[f64; 2]>)> {
+    pub(in crate::runtime) fn shown_sheet_tool(&self) -> GuiSheetTool {
         let picks = &self.frame.sheet_tool.picks;
         let mut lines: Vec<Vec<[f64; 2]>> = picks.iter().filter_map(selected_line).collect();
         lines.extend(self.dimension_ghost());
-        lines
-            .into_iter()
-            .map(|line| (SheetInk::Dimension, line))
-            .collect()
+        let lines = lines.into_iter().map(|line| (SheetInk::Dimension, line));
+        GuiSheetTool {
+            preview: lines.collect(),
+            follows_pointer: self.runs_general_dimension(),
+        }
+    }
+
+    fn runs_general_dimension(&self) -> bool {
+        let running = self.frame.sheet_tool.command;
+        running.is_some_and(|command| command.id == GENERAL_DIMENSION)
     }
 
     fn dimension_ghost(&self) -> Option<Vec<[f64; 2]>> {
         let tool = &self.frame.sheet_tool;
-        tool.command
-            .filter(|command| command.id == GENERAL_DIMENSION)?;
-        let location = self.sheet_placement()?.sheet_mm(self.sketch_cursor()?);
+        let location = tool.pointer.filter(|_| self.runs_general_dimension())?;
         let planned = dimension::plan(&tool.picks, location).ok()?;
         Some(dimension::ghost(planned, location))
     }

@@ -198,7 +198,7 @@ fn native_fixtures_new_unsaved_metric_part(world: &mut BddWorld) {
 #[given("the user creates and finishes an empty sketch on the XY datum plane")]
 fn native_fixtures_finish_empty_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-    ops::execute_command(world, "sketch.new2d");
+    ops::execute_command(world, "Sketch.Create2D");
 }
 
 #[given("the unsaved part containing that sketch is active")]

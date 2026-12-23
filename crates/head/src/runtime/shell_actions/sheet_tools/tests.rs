@@ -14,7 +14,7 @@ use crate::runtime::tests::{
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetScene};
-use oblikovati_gui::PropertyPanelEvent;
+use oblikovati_gui::{GuiSheetTool, GuiShellAction, PropertyPanelEvent};
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::{Value, json};
 use std::f64::consts::PI;
@@ -207,6 +207,38 @@ fn a_double_click_on_the_text_opens_the_dimension() {
     );
 }
 
+/// The preview goes through the last pointer position that the window of the sheet reported.
+#[test]
+fn the_window_of_the_sheet_shows_the_dimension_at_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [_, drawing]) = block_drawing();
+    rt.start_command(GENERAL_DIMENSION).unwrap();
+    click_sheet(&mut rt, [100.0, 140.0]);
+    let selected = rt.shown_sheet_tool().preview.len();
+    let point = GuiShellAction::PointAtSheet(drawing, [100.0, 125.0]);
+    rt.run_action(&point).unwrap();
+    let shown = rt.shown_sheet_tool();
+    assert!(shown.follows_pointer);
+    let mut points = shown.preview.iter().flat_map(|(_, line)| line);
+    assert!(
+        points.any(|at| (at[1] - 125.0).abs() < 1e-6), // tol:test
+        "{selected} lines before, now {:?}",
+        shown.preview
+    );
+}
+
+#[test]
+fn a_command_does_not_go_to_another_drawing() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [part, drawing]) = block_drawing();
+    rt.start_command(GENERAL_DIMENSION).unwrap();
+    call_wire(&mut rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": part}));
+    show(&mut rt);
+    call_wire(&mut rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": drawing}));
+    show(&mut rt);
+    assert_eq!(rt.shown_sheet_tool(), GuiSheetTool::default());
+}
+
 #[test]
 fn enter_finishes_a_dimension_set() {
     let _lease = crate::test_context::acquire();
@@ -240,7 +272,7 @@ fn general_table_is_placed_by_a_click_and_undo_removes_it() {
     click_sheet(&mut rt, [200.0, 250.0]);
     assert_eq!(annotations(&mut rt), 1, "{}", rt.status_message());
     assert!(!rt.shell().property_panel().is_open());
-    let sheet = rt.build_frame_commands().sheet_scene.expect("a sheet");
+    let sheet = rt.active_sheet().expect("a sheet");
     assert!(sheet.texts.iter().any(|text| text.text == "Column 2"));
     rt.start_command("Edit.Undo").unwrap();
     assert_eq!(annotations(&mut rt), 0);

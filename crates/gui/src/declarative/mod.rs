@@ -7,19 +7,25 @@
 
 mod assembly_panel_specs;
 pub mod assembly_panels;
+mod asset_panel;
 pub(crate) mod browser_components;
 pub(crate) mod browser_representations;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
+// Two GUI contexts live on one thread, and the binding has no safe way to change between them.
+#[allow(unsafe_code)]
+mod detached_drawing;
 pub(crate) mod disabled_reason;
 pub mod drawing_canvas;
 pub mod drawing_panels;
+pub(crate) mod drawing_sheet;
 pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;
 pub mod icon_bank_cache;
+mod marking_commands;
 pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
@@ -38,31 +44,32 @@ pub mod software_update;
 pub mod view_models;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
+pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,
 };
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
-pub use customize::{
-    CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, MarkingSectorEntry,
-};
+pub use customize::{CustomizeRow, DeclarativeCustomize};
+pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawingWindowFrame};
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
+pub use drawing_sheet::{GuiDrawingSheet, GuiSheetPick, GuiSheetTool};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
+pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::section_view::types::*;
-pub use operation_dialogs::sketch_context_menu::{GuiSketchContextMenu, GuiSketchContextRow};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
 };
+pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
-pub use sheet_canvas::SheetPlacement;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
 pub use sketch3d_interaction::{

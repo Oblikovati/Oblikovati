@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The menu of the right mouse button in the viewport. The host owns its commands (#4308, #4422).
+
+use crate::accessible_controls::AccessibleControls;
+use crate::icons::GuiRibbonIcons;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::{Condition, Ui};
+use oblikovati_command_core::MarkingMenuStyle;
+
+const POPUP: &str = "##viewport-menu";
+/// The quadrants of the API in the rows of a 3 x 3 grid; the cursor is at the empty center.
+const GRID: [[Option<u8>; 3]; 3] = [
+    [Some(7), Some(0), Some(1)],
+    [Some(6), None, Some(2)],
+    [Some(5), Some(4), Some(3)],
+];
+const ROW_HEIGHT: f32 = 28.;
+
+/// One command of the menu.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiViewportMenuRow {
+    pub label: String,
+    /// The row shows a check mark, because its option is on.
+    pub checked: bool,
+    /// The host can start the command now.
+    pub enabled: bool,
+    pub action: GuiShellAction,
+}
+
+/// One command of the marking menu, in the direction of `quadrant` (0 is north, then clockwise).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiMarkingSector {
+    pub quadrant: u8,
+    pub row: GuiViewportMenuRow,
+}
+
+/// The menu at the cursor; example: a new `token` opens it again at the new position.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuiViewportMenu {
+    pub token: u64,
+    /// The commands around the cursor.
+    pub sectors: Vec<GuiMarkingSector>,
+    /// The commands in a list below them.
+    pub rows: Vec<GuiViewportMenuRow>,
+}
+
+/// The parts of the window that decide how the menu looks.
+pub(crate) struct ViewportMenuLook<'a> {
+    pub icons: &'a GuiRibbonIcons,
+    pub marking_menu_enabled: bool,
+}
+
+/// The menu that this window opened last.
+#[derive(Default)]
+pub(crate) struct ViewportMenuUi {
+    opened: Option<u64>,
+    anchor: [f32; 2],
+}
+
+impl ViewportMenuUi {
+    pub(crate) fn draw(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        look: &ViewportMenuLook<'_>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let menu = state.viewport_menu.as_ref();
+        let menu = menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty());
+        let token = menu.map(|menu| menu.token);
+        if token.is_some() && token != self.opened {
+            self.anchor = ui.io().mouse_pos;
+            ui.open_popup(POPUP);
+        }
+        if self.opened.is_none() && token.is_none() {
+            return;
+        }
+        self.opened = token;
+        self.place(ui, state, menu, look);
+        let Some(_popup) = ui.begin_popup(POPUP) else {
+            return;
+        };
+        let Some(menu) = menu else {
+            // The sketch closed or a tool started, thus the rows are not valid now.
+            ui.close_current_popup();
+            return;
+        };
+        if shows_sectors(menu, look) {
+            draw_sectors(ui, state, menu, look, actions);
+        }
+        for row in &menu.rows {
+            draw_row(ui, state, row, actions);
+        }
+    }
+
+    /// Put the center of the sectors at the cursor.
+    fn place(
+        &self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        menu: Option<&GuiViewportMenu>,
+        look: &ViewportMenuLook<'_>,
+    ) {
+        let radial = menu.is_some_and(|menu| shows_sectors(menu, look));
+        if !radial || state.sketch_classic_menu {
+            return;
+        }
+        let row = ROW_HEIGHT + ui.clone_style().item_spacing[1];
+        let top = self.anchor[1] - 1.5 * row;
+        let at = [self.anchor[0], top.max(0.)];
+        crate::widget_abi::window_position_with_pivot(ui, at, [0.5, 0.], Condition::Appearing);
+    }
+}
+
+fn shows_sectors(menu: &GuiViewportMenu, look: &ViewportMenuLook<'_>) -> bool {
+    look.marking_menu_enabled && !menu.sectors.is_empty()
+}
+
+fn draw_sectors(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    look: &ViewportMenuLook<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if state.sketch_classic_menu {
+        for sector in &menu.sectors {
+            draw_row(ui, state, &sector.row, actions);
+        }
+    } else {
+        draw_grid(ui, state, menu, look.icons, actions);
+    }
+    if !menu.rows.is_empty() {
+        ui.separator();
+    }
+}
+
+fn draw_grid(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    icons: &GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let style = state.marking_menu_display.style;
+    let size = [cell_width(ui, menu, style), ROW_HEIGHT];
+    for columns in GRID {
+        for (column, quadrant) in columns.into_iter().enumerate() {
+            if column > 0 {
+                ui.same_line();
+            }
+            let mut sectors = menu.sectors.iter();
+            match sectors.find(|sector| Some(sector.quadrant) == quadrant) {
+                Some(sector) => draw_sector(ui, state, &sector.row, (icons, style, size), actions),
+                None => ui.dummy(size),
+            }
+        }
+    }
+}
+
+/// All cells have one width, so that each command stays in its direction.
+fn cell_width(ui: &Ui, menu: &GuiViewportMenu, style: MarkingMenuStyle) -> f32 {
+    if style == MarkingMenuStyle::IconOnly {
+        return ROW_HEIGHT;
+    }
+    let labels = menu.sectors.iter().map(|sector| &sector.row.label);
+    let widest = labels.map(|label| ui.calc_text_size(label)[0]);
+    widest.fold(0., f32::max) + 40.
+}
+
+fn draw_sector(
+    ui: &Ui,
+    state: &GuiCommandState,
+    row: &GuiViewportMenuRow,
+    (icons, style, size): (&GuiRibbonIcons, MarkingMenuStyle, [f32; 2]),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let _disabled = ui.begin_disabled(!is_enabled(row, state));
+    let glyph = crate::icons::action_glyph(&row.action);
+    let glyph = glyph.filter(|_| style != MarkingMenuStyle::TextOnly);
+    let shows_text = style != MarkingMenuStyle::IconOnly;
+    let pressed = match glyph {
+        Some(glyph) => icons.cell_button(ui, &row.label, glyph, size, shows_text),
+        None => crate::widget_abi::button(ui, &row.label, size),
+    };
+    if !shows_text && ui.is_item_hovered() {
+        ui.tooltip_text(&row.label);
+    }
+    if pressed {
+        actions.push(row.action.clone());
+        ui.close_current_popup();
+    }
+}
+
+fn is_enabled(row: &GuiViewportMenuRow, state: &GuiCommandState) -> bool {
+    row.enabled && row.action.enabled(state)
+}
+
+fn draw_row(
+    ui: &Ui,
+    state: &GuiCommandState,
+    row: &GuiViewportMenuRow,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let enabled = is_enabled(row, state);
+    let item = ui.menu_row_config(&row.label).selected(row.checked);
+    if item.enabled(enabled).build() {
+        actions.push(row.action.clone());
+    }
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item(ui, role, &row.label, enabled);
+}

@@ -4,6 +4,7 @@
 
 mod camera_math;
 mod gestures;
+mod held_command;
 mod selection_view;
 
 pub(super) use gestures::ViewGestures;
@@ -15,7 +16,7 @@ use oblikovati_api::types::{
 use oblikovati_gui::{
     GuiCubeFace, GuiOrientCommand, GuiShellAction, GuiViewAxes, GuiViewCommand, GuiViewProjection,
 };
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportNavigation};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportNavigation, ViewportPhysicalKey};
 use oblikovati_workspace::{CameraState, DocumentFiles};
 
 /// Part of the document area that the model fills after a fit.
@@ -35,6 +36,8 @@ pub(super) struct ViewNavigation {
     locked: Vec<String>,
     /// Free part of the window for the model, as `[left, top, right, bottom]` in pixels.
     pub(super) document_area: Option<[u32; 4]>,
+    /// The key that keeps a navigation command running until the user lets it go.
+    held_key: Option<ViewportPhysicalKey>,
     /// The pointer is over a panel, thus the wheel belongs to the GUI.
     pub(super) gui_has_pointer: bool,
 }

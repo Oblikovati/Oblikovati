@@ -21,17 +21,9 @@ pub struct GuiSketchPickCue {
     pub candidates: Vec<GuiPickCueCandidate>,
 }
 
-/// A transient cue anchored to an analytically selected model face.
-/// Example: project `position` to update `pixel` when the view changes.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiModelPickCue {
-    pub pixel: [i32; 2],
-    pub position: [f64; 3],
-}
-
 pub(crate) fn draw_model_pick_cue(ui: &imgui::Ui, request: &GuiFrameRequest) {
-    if let Some(cue) = request.commands.model_pick_cue.as_ref() {
-        draw_positioned_cue(ui, request, cue.pixel, "1. Face");
+    if let Some(pixel) = request.commands.face_toolbar_anchor {
+        draw_positioned_cue(ui, request, pixel, "1. Face");
     }
 }
 

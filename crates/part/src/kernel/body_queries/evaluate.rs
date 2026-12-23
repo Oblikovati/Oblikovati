@@ -37,7 +37,7 @@ pub(crate) fn transient_key_offsets(
     history: &DocumentEditHistory,
     document: DocumentGuid,
 ) -> Result<TransientKeyOffsets, String> {
-    let faces = solid.face_reference_keys(history, document)?.len() as u64;
+    let faces = solid.face_keys_in_body_order(history, document)?.len() as u64;
     let mut edges = 0_u64;
     let mut vertices = 0_u64;
     for key in solid.subentity_reference_keys(history, document)? {
@@ -60,14 +60,14 @@ pub(crate) fn transient_key_offsets(
 }
 
 impl NamedSolid {
-    /// Resolve a 0-based face index to its hex-encoded persistent reference key.
+    /// Resolve a 0-based face index, in body order, to its hex-encoded persistent reference key.
     pub fn face_wire_key_at(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
         face_index: usize,
     ) -> Result<String, String> {
-        let keys = self.face_reference_keys(history, document)?;
+        let keys = self.face_keys_in_body_order(history, document)?;
         let key = keys.get(face_index).ok_or_else(|| {
             format!(
                 "faceIndex {face_index}: expected an index in 0..{}",
@@ -87,7 +87,7 @@ impl NamedSolid {
         inputs: &[f64],
     ) -> Result<FaceEvaluateResult, String> {
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+        let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
         let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
         let reversed = face_shape.orientation() == Orientation::Reversed;
         let u_min = clamp_domain(
@@ -243,7 +243,7 @@ impl NamedSolid {
                 key: String::new(),
             });
         }
-        let face_keys = self.face_reference_keys(history, document)?;
+        let face_keys = self.face_keys_in_body_order(history, document)?;
         let f_len = face_keys.len() as u64;
         if transient_key <= f_len {
             return Ok(BindTransientKeyResult {

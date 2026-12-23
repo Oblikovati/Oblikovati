@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Locations of the views in the active drawing, for hosts that do not link the drawing crate.
-use crate::{
-    DocumentFiles, OpenDocument, Workspace, host::resolve_drawing_source_part,
-    types::WorkspaceError, workspace_state::WorkspaceState,
-};
+use crate::{DocumentFiles, OpenDocument, Workspace};
 use oblikovati_api::types::DrawingViewType;
-use oblikovati_drawing::{DrawingCommandSlice, ProjectedDrawingView};
-use oblikovati_foundation::{Defect, DocumentId, SheetScene};
 
 /// The place of one view in its drawing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,64 +48,4 @@ impl<F: DocumentFiles> Workspace<F> {
                 .collect(),
         )
     }
-
-    /// All that the active sheet of the active drawing shows now, from the current model; `None`
-    /// when no drawing is active. A model that cannot be shown is a defect of the scene.
-    ///
-    /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(workspace.active_sheet_scene().unwrap().is_none());
-    /// ```
-    pub fn active_sheet_scene(&mut self) -> Result<Option<SheetScene>, WorkspaceError> {
-        let active = self
-            .active_document()
-            .filter(|doc| doc.as_drawing().is_some());
-        let Some(id) = active.map(OpenDocument::id) else {
-            return Ok(None);
-        };
-        sheet_scene(&mut self.state, id).map(Some)
-    }
-}
-
-fn sheet_scene(state: &mut WorkspaceState, id: DocumentId) -> Result<SheetScene, WorkspaceError> {
-    let part = resolve_drawing_source_part(state, id);
-    let part = part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-    let (views, defect) = shown_views(state, id);
-    let drawing = state.require_drawing(id)?.document();
-    let mut scene = DrawingCommandSlice::sheet_scene(drawing, &views, part.as_deref())?;
-    scene.defects.extend(defect);
-    Ok(scene)
-}
-
-fn shown_views(
-    state: &mut WorkspaceState,
-    id: DocumentId,
-) -> (Vec<ProjectedDrawingView>, Option<Defect>) {
-    let shown = evaluate_new_assembly(state, id).and_then(|()| state.project_drawing(id));
-    match shown {
-        Ok(views) => (views, None),
-        Err(cause) => {
-            let expected = "views that show the model of the drawing";
-            let defect = Defect::new(
-                "drawing.views",
-                id.raw().to_string(),
-                cause.to_string(),
-                expected,
-            );
-            (Vec::new(), Some(defect))
-        }
-    }
-}
-
-/// The first drawing of an assembly can be older than the first evaluation of the assembly.
-fn evaluate_new_assembly(state: &mut WorkspaceState, id: DocumentId) -> Result<(), WorkspaceError> {
-    let Some(source) = state.dependencies().primary_source_of(id) else {
-        return Ok(());
-    };
-    let model = state.document(source).and_then(OpenDocument::as_assembly);
-    if model.is_some() && state.dependencies().assembly_snapshot(source).is_none() {
-        state.evaluate_assembly(source)?;
-    }
-    Ok(())
 }

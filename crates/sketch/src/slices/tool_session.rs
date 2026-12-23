@@ -8,7 +8,7 @@ use super::{
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
-    tool_recipe::{MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TYPED_LENGTH},
+    tool_recipe::{MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_LENGTH},
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -72,9 +72,31 @@ impl SketchInteractiveTool {
                 "expected a selected entity, got point {point:?}"
             ));
         }
+        if self.recipe.arc {
+            return self.add_arc_end(&point);
+        }
         let point = self.with_typed_length(point);
         self.recipe.points.push(point);
         self.after_pick("Point added")
+    }
+
+    /// The next segment is a line again after each arc.
+    fn add_arc_end(&mut self, point: &str) -> ToolStepOutcome {
+        let picks = self.recipe.points.len();
+        if picks < 2 {
+            return self.reject(format_args!(
+                "expected a line before the tangent arc, got {picks} points"
+            ));
+        }
+        let length = self.recipe.text("primary");
+        if !length.is_empty() {
+            return self.reject(format_args!(
+                "expected no typed length for a tangent arc, got {length:?}"
+            ));
+        }
+        self.recipe.arc = false;
+        self.recipe.points.push(format!("{TANGENT_ARC}{point}"));
+        self.after_pick("Tangent arc added")
     }
 
     /// A length that the user typed belongs to the next line of the chain only.
@@ -140,6 +162,9 @@ impl SketchInteractiveTool {
                 ));
             }
         }
+        if let Some(options) = unknown_choice(self.kind(), id, &value) {
+            return self.reject(format_args!("expected one of {options:?}, got {value:?}"));
+        }
         self.dim_focused = meta_for(self.kind()).supports_dim_input;
         self.recipe.fields.insert(id.into(), value);
         self.proceed("Value changed")
@@ -149,6 +174,9 @@ impl SketchInteractiveTool {
         match id {
             "construction" => self.recipe.construction = on,
             "circumscribed" => self.recipe.circumscribed = on,
+            "center_point" => self.recipe.center_point = on,
+            "copy" => self.recipe.copy = on,
+            "arc" => self.recipe.arc = on,
             _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
         }
         self.proceed("Option changed")
@@ -194,6 +222,9 @@ impl SketchInteractiveTool {
             "undo" => self.undo_pick(),
             "inscribed" => self.set_toggle("circumscribed", false),
             "circumscribed" => self.set_toggle("circumscribed", true),
+            "copy" => self.set_toggle("copy", true),
+            "arc" => self.set_toggle("arc", true),
+            "line" => self.set_toggle("arc", false),
             _ => self.reject(format_args!("option {word:?} is not available")),
         }
     }
@@ -209,6 +240,15 @@ impl SketchInteractiveTool {
             None => self.reject("expected a pick to remove, got none"),
         }
     }
+}
+
+/// The values that a list field has, when `value` is not one of them.
+fn unknown_choice(kind: SketchToolKind, id: &str, value: &str) -> Option<&'static [&'static str]> {
+    let options = fields_for(kind)
+        .iter()
+        .find(|field| field.id == id)?
+        .options;
+    (!options.is_empty() && !options.contains(&value)).then_some(options)
 }
 
 impl InteractiveTool for SketchInteractiveTool {
@@ -262,7 +302,9 @@ impl InteractiveTool for SketchInteractiveTool {
                 self.recipe.entities = ids;
                 self.proceed("Selection changed")
             }
-            PanelValue::Expression(raw) | PanelValue::Text(raw) if field_id != "entities" => {
+            PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)
+                if field_id != "entities" =>
+            {
                 self.set_field(field_id, raw)
             }
             PanelValue::Toggle(on) => self.set_toggle(field_id, on),

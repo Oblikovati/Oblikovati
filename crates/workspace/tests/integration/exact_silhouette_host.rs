@@ -111,8 +111,8 @@ fn the_edges_of_a_cylinder_face_come_with_include_boundary() {
 #[test]
 fn a_sphere_gives_one_circle() {
     let entities = [
-        json!({"sketchIndex": 0, "kind": "arc", "points": [[0, 0], [0, -15], [0, 15]], "ccw": true}),
-        json!({"sketchIndex": 0, "kind": "line", "points": [[0, 15], [0, -15]]}),
+        json!({"sketchIndex": 0, "kind": "arc", "points": [[0, 0], [0, -1.5], [0, 1.5]], "ccw": true}),
+        json!({"sketchIndex": 0, "kind": "line", "points": [[0, 1.5], [0, -1.5]]}),
     ];
     let revolve = |axis: &Value| {
         let args =

@@ -41,9 +41,9 @@ fn add_and_read(host: &dyn Caller, sketch: i64, mut args: Value) -> Value {
 fn construction_applies_to_each_curve_kind() {
     with_sketch(|host, sketch| {
         for args in [
-            json!({"kind": "line", "points": [[0, 0], [9, 0]]}),
-            json!({"kind": "circle", "points": [[30, 0]], "radius": "5 mm"}),
-            json!({"kind": "arc", "points": [[60, 0], [70, 0], [60, 10]], "ccw": true}),
+            json!({"kind": "line", "points": [[0.0, 0.0], [0.9, 0.0]]}),
+            json!({"kind": "circle", "points": [[3.0, 0.0]], "radius": "5 mm"}),
+            json!({"kind": "arc", "points": [[6.0, 0.0], [7.0, 0.0], [6.0, 1.0]], "ccw": true}),
         ] {
             let mut marked = args.clone();
             marked["construction"] = true.into();
@@ -59,7 +59,7 @@ fn construction_applies_to_each_curve_kind() {
 #[test]
 fn a_centerline_is_construction_geometry() {
     with_sketch(|host, sketch| {
-        let axis = json!({"kind": "line", "points": [[0, 0], [9, 0]], "centerline": true});
+        let axis = json!({"kind": "line", "points": [[0.0, 0.0], [0.9, 0.0]], "centerline": true});
         assert_eq!(add_and_read(host, sketch, axis)["construction"], true);
     });
 }
@@ -87,7 +87,8 @@ fn point_expressions_use_parameters_and_centimetres() {
 #[test]
 fn a_point_with_one_coordinate_is_refused() {
     with_sketch(|host, sketch| {
-        let line = json!({"sketchIndex": sketch, "kind": "line", "points": [[0, 0], [1], [5, 5]]});
+        let line =
+            json!({"sketchIndex": sketch, "kind": "line", "points": [[0.0, 0.0], [1], [0.5, 0.5]]});
         let cause = call_err(host, METHOD_SKETCH_ADD_ENTITY, line);
         assert!(cause.contains("point 1 [1.0]"), "{cause}");
     });
@@ -97,7 +98,7 @@ fn a_point_with_one_coordinate_is_refused() {
 fn a_sketch_index_is_a_saved_id_or_a_position_and_never_another_sketch() {
     with_sketch(|host, first| {
         call(host, METHOD_SKETCH_CREATE, json!({"plane": "xz"}));
-        let circle = |index: i64| json!({"sketchIndex": index, "kind": "circle", "points": [[0, 0]], "radius": "9 mm"});
+        let circle = |index: i64| json!({"sketchIndex": index, "kind": "circle", "points": [[0.0, 0.0]], "radius": "9 mm"});
         call(host, METHOD_SKETCH_ADD_ENTITY, circle(0));
         let entities = call(host, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": first}));
         let kinds = entities["entities"].as_array().unwrap().iter();
@@ -107,5 +108,29 @@ fn a_sketch_index_is_a_saved_id_or_a_position_and_never_another_sketch() {
 
         let extrude = json!({"kind": "extrude", "args": {"sketchIndex": 0, "distance": "5 mm"}});
         call(host, METHOD_FEATURES_ADD, extrude);
+    });
+}
+
+#[test]
+fn a_spline_keeps_its_fit_method_and_an_unknown_one_is_refused() {
+    with_sketch(|host, sketch| {
+        let points = json!([[0.0, 0.0], [1.0, 2.0], [3.0, 0.5], [3.2, 0.0]]);
+        let mut spline = json!({"kind": "spline", "points": points});
+        assert_eq!(
+            add_and_read(host, sketch, spline.clone())["fitMethod"],
+            "smooth"
+        );
+        for method in ["smooth", "chord", "sweet"] {
+            spline["fitMethod"] = method.into();
+            let read = add_and_read(host, sketch, spline.clone());
+            assert_eq!(read["fitMethod"], method);
+        }
+        spline["fitMethod"] = "round".into();
+        spline["sketchIndex"] = sketch.into();
+        let refused = call_err(host, METHOD_SKETCH_ADD_ENTITY, spline);
+        assert!(
+            refused.contains("expected smooth, chord, or sweet"),
+            "{refused}"
+        );
     });
 }

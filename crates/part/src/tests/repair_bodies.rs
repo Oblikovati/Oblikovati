@@ -73,6 +73,7 @@ fn repair_bodies_full_lifecycle_on_converted_step_solid() {
         version: 1,
         source_path: step_path.to_string_lossy().into_owned(),
         source_name: "single-solid.stp".into(),
+        source_file: None,
         file_kind: ImportedFileKind::Step,
         import_mode: ImportMode::ConvertModel,
         body_names: vec!["Solid1".into()],

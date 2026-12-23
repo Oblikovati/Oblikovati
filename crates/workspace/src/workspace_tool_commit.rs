@@ -49,6 +49,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
+    /// A sketch tool that the line starts takes the selected entities first, then the other words.
     ///
     /// # Example
     /// ```
@@ -59,6 +60,27 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(res.awaiting || !res.error.is_empty());
     /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
+        let starts = self.state.repl.active_tool().is_none();
+        if !starts || self.selected_sketch_entities().is_empty() {
+            return self.submit_words(line);
+        }
+        let line = line.trim();
+        let (word, input) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let mut reply = self.submit_words(word);
+        if !reply.error.is_empty() {
+            return reply;
+        }
+        if let Some(picked) = self.pick_selection_with_sketch_tool() {
+            reply = followed_by(reply, picked);
+        }
+        if input.is_empty() || !reply.error.is_empty() {
+            return reply;
+        }
+        let answer = self.submit_words(input);
+        followed_by(reply, answer)
+    }
+
+    fn submit_words(&mut self, line: &str) -> CommandLineResult {
         let res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
@@ -73,6 +95,11 @@ impl<F: DocumentFiles> Workspace<F> {
         match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => {
                 self.state.repl.record_commit_message(&msg);
+                // The document can report more than the tool did, such as measured values.
+                let output = res.output.get_or_insert_default();
+                if output.last() != Some(&msg) {
+                    output.push(msg);
+                }
                 res
             }
             Err(err) => {
@@ -136,6 +163,14 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
         return;
     }
     state.repl.restore_active_tool(fallback);
+}
+
+/// The state after `next`, with the output of the two steps.
+fn followed_by(first: CommandLineResult, mut next: CommandLineResult) -> CommandLineResult {
+    let mut output = first.output.unwrap_or_default();
+    output.append(next.output.get_or_insert_default());
+    next.output = Some(output);
+    next
 }
 
 fn commit_tool_into_workspace<F: DocumentFiles>(

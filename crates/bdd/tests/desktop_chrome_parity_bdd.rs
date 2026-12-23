@@ -17,7 +17,7 @@ use oblikovati_api::{
         SearchCommandsArgs,
     },
 };
-use oblikovati_bdd::{AppProcess, LaunchMode};
+use oblikovati_bdd::{AppProcess, LaunchMode, mm_point};
 use serde_json::json;
 use std::{
     collections::HashSet,
@@ -112,7 +112,7 @@ fn draw_closed_rectangle(proc: &AppProcess, sketch_index: i64) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+                points: Some(vec![mm_point(p0), mm_point(p1)]),
                 ..Default::default()
             })
             .expect("sketch.addEntity(line)");

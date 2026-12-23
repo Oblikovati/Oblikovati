@@ -19,7 +19,10 @@ struct DialogFixture {
     context: crate::test_context::TestContext,
     dialogs: OperationDialogs,
     request: GuiFrameRequest,
-    opens_scope: bool,
+    icons: crate::icons::GuiRibbonIcons,
+    marking_menu_enabled: bool,
+    opens: Option<OperationWindow>,
+    point: [&'static str; 2],
 }
 
 impl DialogFixture {
@@ -39,7 +42,10 @@ impl DialogFixture {
                 delta_seconds: 1. / 60.,
                 framebuffer_scale: [1.; 2],
             },
-            opens_scope: false,
+            icons: crate::icons::GuiRibbonIcons::new().unwrap(),
+            marking_menu_enabled: true,
+            opens: None,
+            point: [""; 2],
         }
     }
 
@@ -49,12 +55,17 @@ impl DialogFixture {
         for event in events {
             crate::input::apply_input(self.context.io_mut(), event, [1.; 2]);
         }
-        if self.opens_scope {
-            self.dialogs.open_inference_scope();
+        if let Some(window) = self.opens {
+            self.dialogs.open(window);
+            self.dialogs.precise_input.set_values(self.point);
         }
         self.dialogs.sync_before_docking(&self.request.commands);
         let ui = self.context.frame();
-        self.dialogs.draw(ui, &self.request, actions);
+        let look = viewport_menu::ViewportMenuLook {
+            icons: &self.icons,
+            marking_menu_enabled: self.marking_menu_enabled,
+        };
+        self.dialogs.draw(ui, &self.request, &look, actions);
         let over_control = ui.is_any_item_hovered();
         self.context.render();
         over_control
@@ -265,7 +276,7 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
     };
     let scopes = |state: &GuiCommandState| {
         let mut fixture = DialogFixture::new(state.clone());
-        fixture.opens_scope = true;
+        fixture.opens = Some(OperationWindow::InferenceScope);
         let found = fixture.click_all(WHOLE).into_iter();
         let views = found.filter_map(|action| match action {
             GuiShellAction::SetInferenceScope(view) => Some((view.scope, view.entities)),
@@ -281,4 +292,45 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
     let entity = (DocumentSketchId(1), SketchLocalEntityId(7));
     state.sketch_selection.entities = vec![entity];
     assert!(scopes(&state).contains(&(selected, Some(vec![7]))));
+}
+
+#[path = "marking_menu_tests.rs"]
+mod marking_menu_tests;
+
+/// The positions that the Precise Input window gives after a click on each of its controls.
+fn precise_points(point: [&'static str; 2]) -> Vec<String> {
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        active_sketch: Some(DocumentSketchId(1)),
+        ..Default::default()
+    });
+    fixture.opens = Some(OperationWindow::PreciseInput);
+    fixture.point = point;
+    let found = fixture.click_all(WHOLE).into_iter();
+    let points = found.filter_map(|action| match action {
+        GuiShellAction::EnterPrecisePoint(text) => Some(text),
+        _ => None,
+    });
+    points.collect()
+}
+
+#[test]
+fn precise_input_gives_the_typed_position_and_refuses_text() {
+    // The sweep selects the last mode before it finds the button.
+    let points = precise_points(["12,5", "30"]);
+    assert!(points.contains(&"@12.5<30".to_owned()), "{points:?}");
+    assert!(precise_points(["12", "wide"]).is_empty());
+}
+
+#[test]
+fn each_mode_of_precise_input_has_its_own_text() {
+    use precise_input::PointMode as Mode;
+    for (mode, text) in [
+        (Mode::Absolute, "1.5,-2"),
+        (Mode::Relative, "@1.5,-2"),
+        (Mode::Polar, "1.5<-2"),
+        (Mode::RelativePolar, "@1.5<-2"),
+    ] {
+        assert_eq!(mode.point_text(["1.5", "-2"]).as_deref(), Some(text));
+        assert_eq!(mode.point_text(["1.5", "inf"]), None);
+    }
 }

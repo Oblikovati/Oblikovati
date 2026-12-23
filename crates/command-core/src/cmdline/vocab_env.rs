@@ -90,7 +90,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("View.LookAt", "LOOKAT", &[], CommandCategory::View, CommandContext::Global, "Orient the camera normal to the selected plane or face.", "LOOKAT"),
     CommandSpec::new("View.NamedViews", "NAMEDVIEWS", &["VIEWMGR"], CommandCategory::View, CommandContext::Global, "Open the named-views manager.", "NAMEDVIEWS"),
     CommandSpec::new("View.ViewCube", "VIEWCUBE", &[], CommandCategory::View, CommandContext::Global, "Toggle the ViewCube.", "VIEWCUBE"),
-    CommandSpec::new("View.CommandWindow", "COMMANDLINE", &["CMDBAR"], CommandCategory::View, CommandContext::Global, "Toggle the Command Bar panel.", "COMMANDLINE"),
+    CommandSpec::new("View.CommandWindow", "COMMANDLINE", &["CMDBAR"], CommandCategory::View, CommandContext::Global, "Toggle the Command Window.", "COMMANDLINE"),
     CommandSpec::new("View.Orient.Front", "FRONT", &[], CommandCategory::View, CommandContext::Global, "Orient to the front view.", "FRONT"),
     CommandSpec::new("View.Orient.Back", "BACK", &[], CommandCategory::View, CommandContext::Global, "Orient to the back view.", "BACK"),
     CommandSpec::new("View.Orient.Top", "TOPVIEW", &[], CommandCategory::View, CommandContext::Global, "Orient to the top view.", "TOPVIEW"),

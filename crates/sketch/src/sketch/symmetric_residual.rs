@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic residuals for planar symmetry constraints about a supporting line.
 use super::{
-    Sketch2D, SketchEntityId, SketchError,
+    PlanarConstraint, Sketch2D, SketchEntityId, SketchError, SketchRelationId,
+    circular_compile::prepare_relation,
+    compile::PreparedSketch,
     line_residual::unit_direction,
     residual::{PlanarEquation, point},
 };
@@ -24,6 +26,47 @@ pub(super) fn equation_for(
         return Ok(PlanarEquation::PointLineSymmetric);
     }
     Ok(PlanarEquation::PointSymmetric)
+}
+
+/// Two symmetric circles or arcs also have equal radii (Oblikovati#1870). An Equal relation that
+/// the user made for the same pair already gives this equation; a second one is redundant.
+pub(super) fn append_radius_sources(
+    sketch: &Sketch2D,
+    prepared: &mut PreparedSketch,
+) -> Result<(), SketchError> {
+    for constraint in &sketch.constraints {
+        let Some(curves) = symmetric_curves(sketch, &constraint.relation) else {
+            continue;
+        };
+        if has_equal_radii(sketch, curves) {
+            continue;
+        }
+        let radii = PlanarConstraint::EqualRadius { curves };
+        let source = prepare_relation(sketch, &radii, PlanarEquation::EqualRadius)?;
+        prepared.sources.push(source);
+        let origin = SketchRelationId::Authored(constraint.id);
+        prepared.origins.push(origin);
+    }
+    Ok(())
+}
+
+/// The circles or arcs that the relation makes symmetric.
+pub(super) fn symmetric_curves(
+    sketch: &Sketch2D,
+    relation: &PlanarConstraint,
+) -> Option<[SketchEntityId; 2]> {
+    let PlanarConstraint::Symmetric { elements, .. } = relation else {
+        return None;
+    };
+    let circular = |curve: &SketchEntityId| sketch.circular_frame(*curve).is_ok();
+    elements.iter().all(circular).then_some(*elements)
+}
+
+fn has_equal_radii(sketch: &Sketch2D, [first, second]: [SketchEntityId; 2]) -> bool {
+    sketch.constraints.iter().any(|constraint| {
+        matches!(&constraint.relation, PlanarConstraint::EqualRadius { curves }
+            if *curves == [first, second] || *curves == [second, first])
+    })
 }
 
 pub(super) fn point_symmetric(variables: &[DualNumber]) -> Result<Vec<DualNumber>, ResidualError> {

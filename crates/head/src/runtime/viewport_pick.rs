@@ -124,7 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn pick_surface_at(
+    pub(super) fn pick_surface_at(
         &mut self,
         position: [i32; 2],
     ) -> Result<Option<ViewportPickedEvent>, String> {

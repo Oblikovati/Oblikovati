@@ -21,7 +21,6 @@ impl GuiFrameEngine {
         let ui = self.context.frame();
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace.sync_origin_document(doc);
-        crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
         self.workspace.draw_selected_origin(ui, request);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;
@@ -53,9 +52,8 @@ impl GuiFrameEngine {
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);
-        self.command_bar.set_open(visibility.command_bar);
-        self.command_bar
-            .consume_pending_action(&request.commands, &mut selected);
+        let command_window = &mut self.declarative.command_window;
+        command_window.set_open(visibility.command_window);
         let focus = self.accessible_focus.take();
         if let Some(crate::GuiAccessibleFocus::ClosePrompt(choice)) = focus {
             self.document_files.focus_close_prompt(choice);
@@ -105,9 +103,6 @@ impl GuiFrameEngine {
             .workspace
             .object_visibility
             .dimension_positions(ui, request, area);
-        let sheet_area = area.framebuffer_region(request.layout_scale(), request.extent);
-        let sheet_area = sheet_area.filter(|_| !self.home.active);
-        crate::declarative::sheet_canvas::draw(ui, request, sheet_area);
         let sketch_marks = crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
@@ -118,19 +113,18 @@ impl GuiFrameEngine {
             &mut self.home,
             &mut selected,
         );
-        let open_inference_scope = super::frame_inputs::draw_utility_panels(
+        let opened = super::frame_inputs::draw_utility_panels(
             ui,
             &request.commands,
             (
                 &mut self.metadata,
                 &mut self.history_browser,
                 &mut self.selection_filter,
-                &mut self.command_bar,
             ),
             &mut selected,
         );
-        if open_inference_scope {
-            self.declarative.operation_dialogs.open_inference_scope();
+        if let Some(window) = opened {
+            self.declarative.operation_dialogs.open(window);
         }
         self.ribbon.draw_aux_docks(
             ui,
@@ -170,8 +164,10 @@ impl GuiFrameEngine {
             self.orientation.set_suspended(true);
         }
         let detached = self.document_tabs.is_detached(request.commands.document);
-        self.workspaces
-            .panel(ui, &request.commands, area, detached, &mut selected);
+        if !self.home.active {
+            self.workspaces
+                .panel(ui, &request.commands, area, detached, &mut selected);
+        }
         self.plane_selection
             .take_browser_choice(&mut self.workspace, &mut selected);
         self.plane_selection.panel(
@@ -250,9 +246,13 @@ impl GuiFrameEngine {
         if popup_open {
             self.document_tabs.previews.showing = None;
         }
+        let look = crate::declarative::operation_dialogs::viewport_menu::ViewportMenuLook {
+            icons: &self.icons.presentation,
+            marking_menu_enabled: self.workspace.marking_menu_enabled,
+        };
         self.declarative
             .operation_dialogs
-            .draw(ui, request, &mut selected);
+            .draw(ui, request, &look, &mut selected);
         if request.commands.document_pictures_available {
             self.document_tabs.previews.enqueue_picture(&mut selected);
         }

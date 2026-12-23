@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The 3D sketch that the user edits, and the 3D sketches of the Model Browser (#4426).
+//!
+//! The API counts the 3D sketches from zero. The browser and the selection use the identity in
+//! the document, which no 2D sketch has too.
+
+use super::{WireRequest, requests};
+use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::*;
+use oblikovati_foundation::DocumentSketchId;
+use oblikovati_gui::GuiShellAction;
+use oblikovati_workspace::DocumentFiles;
+
+type Request = Result<WireRequest, String>;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Start, open, or finish a 3D sketch; false for each other command.
+    pub(in crate::runtime) fn try_spatial_sketch_command(
+        &mut self,
+        command: &str,
+    ) -> Result<bool, String> {
+        match command {
+            "Sketch3D.Start" | "Sketch.Create3D" => self.start_spatial_sketch()?,
+            "Sketch3D.Edit" => self.edit_chosen_spatial_sketch()?,
+            "Sketch3D.Finish" => self.finish_spatial_sketch()?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// The new sketch is open at once. This is one undo step.
+    fn start_spatial_sketch(&mut self) -> Result<(), String> {
+        if !self.is_active_part() {
+            return Err("3D sketch: expected an open part document".into());
+        }
+        self.leave_edited_sketch()?;
+        let sketch_index = wire_count(self.spatial_sketches().len())?;
+        let requests = [
+            WireRequest::new(METHOD_SKETCH3_D_CREATE, &CreateSketch3DArgs::default())?,
+            open_request(sketch_index)?,
+        ];
+        self.run_as_one_step("Create 3D Sketch", &requests)?;
+        self.status_message = "Editing 3D sketch".into();
+        Ok(())
+    }
+
+    fn edit_chosen_spatial_sketch(&mut self) -> Result<(), String> {
+        let chosen = self.selected_browser_sketch().map(DocumentSketchId);
+        let index = chosen.and_then(|id| self.spatial_index(id));
+        let index =
+            index.ok_or("Edit 3D Sketch: expected one 3D sketch, selected in the browser")?;
+        self.leave_edited_sketch()?;
+        self.run_request(&open_request(index)?)?;
+        self.status_message = "Editing 3D sketch".into();
+        Ok(())
+    }
+
+    fn finish_spatial_sketch(&mut self) -> Result<(), String> {
+        let open = self.edited_spatial_sketch();
+        let index = open.and_then(|id| self.spatial_index(id));
+        let sketch_index = index.ok_or("Finish 3D Sketch: expected an open 3D sketch")?;
+        self.dismiss_all_domain_panels(false);
+        let args = Sketch3DArgs { sketch_index };
+        self.run_request(&WireRequest::new(METHOD_SKETCH3_D_EXIT_EDIT, &args)?)?;
+        self.status_message = "Ready".into();
+        Ok(())
+    }
+
+    /// The 3D sketch that is open in the active part.
+    pub(in crate::runtime) fn edited_spatial_sketch(&self) -> Option<DocumentSketchId> {
+        let mut sketches = self.spatial_sketches().into_iter();
+        sketches.find(|(_, open)| *open).map(|(id, _)| id)
+    }
+
+    /// Each 3D sketch of the active part, and if it is open.
+    pub(in crate::runtime) fn spatial_sketches(&self) -> Vec<(DocumentSketchId, bool)> {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let sketches = part.map(|part| part.document().sketches().spatial_sketches());
+        let sketches = sketches.unwrap_or_default().iter();
+        sketches.map(|it| (it.id(), it.editing())).collect()
+    }
+
+    fn spatial_index(&self, id: DocumentSketchId) -> Option<i64> {
+        let sketches = self.spatial_sketches();
+        let place = sketches.iter().position(|(known, _)| *known == id)?;
+        wire_count(place).ok()
+    }
+
+    /// The call of a browser action on a 3D sketch; `None` for a 2D sketch and other actions.
+    pub(super) fn spatial_request(&self, action: &GuiShellAction) -> Option<Request> {
+        let GuiShellAction::SetSketchVisibility {
+            sketch, visible, ..
+        } = action
+        else {
+            return None;
+        };
+        let args = SetSketch3DPropertyArgs {
+            sketch_index: self.spatial_index(*sketch)?,
+            property: "visible".into(),
+            value: visible.to_string(),
+        };
+        Some(WireRequest::new(METHOD_SKETCH3_D_SET_PROPERTY, &args))
+    }
+
+    /// The calls that delete these 2D and 3D sketches. The API counts the 3D sketches, thus the
+    /// last one goes first and the numbers of the others stay correct.
+    pub(super) fn sketch_deletions(&self, sketches: &[DocumentSketchId]) -> Vec<Request> {
+        let mut spatial: Vec<i64> = sketches
+            .iter()
+            .filter_map(|id| self.spatial_index(*id))
+            .collect();
+        spatial.sort_unstable_by(|a, b| b.cmp(a));
+        let planar = sketches
+            .iter()
+            .filter(|id| self.spatial_index(**id).is_none());
+        let planar = planar.map(|id| {
+            let sketch_index = requests::wire_index(id.0);
+            WireRequest::new(METHOD_SKETCH_DELETE, &SketchArgs { sketch_index })
+        });
+        let spatial = spatial.into_iter().map(|sketch_index| {
+            WireRequest::new(METHOD_SKETCH3_D_DELETE, &Sketch3DArgs { sketch_index })
+        });
+        // A 3D sketch can use a 2D sketch, thus it goes first.
+        spatial.chain(planar).collect()
+    }
+}
+
+fn open_request(sketch_index: i64) -> Request {
+    WireRequest::new(METHOD_SKETCH3_D_EDIT, &Sketch3DArgs { sketch_index })
+}
+
+fn wire_count(count: usize) -> Result<i64, String> {
+    i64::try_from(count).map_err(|_| format!("3D sketch {count}: expected a number of the API"))
+}

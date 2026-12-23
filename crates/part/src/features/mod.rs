@@ -4,6 +4,7 @@
 mod add_registry;
 mod arg_edit;
 mod arg_schema;
+mod body_rows;
 mod chamfer;
 mod circular_pattern;
 mod coil;
@@ -59,6 +60,7 @@ mod wire_lifecycle;
 mod wire_measure;
 mod wire_perf;
 mod wire_plane_ref;
+mod wire_sketch_frame;
 mod wire_surfacing;
 mod wire_surfacing_align;
 mod wire_surfacing_boundary_patch;

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Advanced transient B-Rep operations: section, deleteFaces, silhouette, offsetFaces,
 //! ruledSurface, imprint, and identicalBodies (#4217).
-use super::{TransientBrepRegistry, brep_stats, xyz_arg};
-use crate::kernel::{
-    body_queries::{collect_unique_shapes, sample_edge_polyline},
-    face_outline::face_outline,
-};
+use super::{TransientBrepRegistry, brep_stats, wire_chains::assemble_wire_body, xyz_arg};
+use crate::kernel::{body_queries::collect_unique_shapes, face_outline::face_outline};
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPISection, BRepAlgoAPISplitter};
 use martensite_tkbrep::{
     brep::BRepBuilder,
@@ -17,8 +14,8 @@ use martensite_tkmath::gp::{Direction3, Plane3, Point3};
 use martensite_tkoffset::brep_offset_api::{
     BRepOffsetAPIMakeOffsetShape, BRepOffsetAPIThruSections,
 };
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPIMakeWire};
-use oblikovati_api::wire::{BrepHandleResult, BrepImprintResult, BrepWiresResult, WirePolyline};
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+use oblikovati_api::wire::{BrepHandleResult, BrepImprintResult, BrepWiresResult};
 
 impl TransientBrepRegistry {
     /// Intersect a transient body with a plane; adopt the resulting wires and return sampled polylines.
@@ -277,40 +274,6 @@ fn compute_face_silhouette_edges(
     Ok(edges)
 }
 
-fn assemble_wire_body(shape: &Shape) -> Result<(Shape, Vec<WirePolyline>), String> {
-    let edges = collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    let builder = BRepBuilder::default();
-    let mut compound = Compound::default();
-    builder.make_compound(&mut compound);
-    let mut polylines = Vec::new();
-    for edge_shape in &edges {
-        let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
-        let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
-            .map_err(|cause| cause.to_string())?
-            .wire()
-            .map_err(|cause| cause.to_string())?;
-        let wire_shape = Shape::from(wire);
-        let closed = wire_shape.closed().unwrap_or(false);
-        builder
-            .add(&mut compound, &wire_shape)
-            .map_err(|cause| cause.to_string())?;
-        let pts = sample_edge_polyline(edge_shape, 1e-2)?;
-        if pts.len() >= 2 {
-            let mut flat = Vec::with_capacity(pts.len() * 3);
-            for p in &pts {
-                flat.extend_from_slice(p);
-            }
-            let end_closed =
-                closed || dist3(pts[0], pts[pts.len() - 1]) <= crate::tolerances::COARSE_SOLVER_TOL;
-            polylines.push(WirePolyline {
-                points: Some(flat),
-                closed: end_closed,
-            });
-        }
-    }
-    Ok((Shape::from(compound), polylines))
-}
-
 fn build_shell_from_faces(faces: &[Shape]) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut shell = Shell::default();
@@ -367,11 +330,4 @@ fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
         return None;
     }
     Some([v[0] / len, v[1] / len, v[2] / len])
-}
-
-fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    (dx * dx + dy * dy + dz * dz).sqrt()
 }

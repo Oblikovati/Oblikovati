@@ -21,7 +21,7 @@ pub(super) fn draw_status_and_update_triggers(
     );
     declarative.handle_update_triggers(ui, files.take_check_updates_request(), badge_clicked);
 }
-/// True when the user asks for the Constraint Inference Scope dialog.
+/// The operation window that the user asks for.
 pub(super) fn draw_utility_panels(
     ui: &imgui::Ui,
     commands: &GuiCommandState,
@@ -29,12 +29,11 @@ pub(super) fn draw_utility_panels(
         &mut crate::application::document_metadata::MetadataEditor,
         &mut crate::history_browser::HistoryBrowser,
         &mut crate::selection_filter::SelectionFilterPanel,
-        &mut crate::command_bar::CommandBarPanel,
     ),
     selected: &mut Vec<GuiShellAction>,
-) -> bool {
-    let (metadata, history_browser, selection_filter, command_bar) = panels;
-    let open_inference_scope = super::model_click::take_utility_panel_actions(
+) -> Option<crate::declarative::operation_dialogs::OperationWindow> {
+    let (metadata, history_browser, selection_filter) = panels;
+    let opened = super::model_click::take_utility_panel_actions(
         (metadata, history_browser, selection_filter),
         commands,
         selected,
@@ -42,8 +41,7 @@ pub(super) fn draw_utility_panels(
     metadata.panel(ui, commands, selected);
     selection_filter.draw(ui, commands, selected);
     history_browser.draw(ui, commands, selected);
-    command_bar.draw(ui, commands, selected);
-    open_inference_scope
+    opened
 }
 pub(super) fn draw_document_panels(
     ui: &imgui::Ui,

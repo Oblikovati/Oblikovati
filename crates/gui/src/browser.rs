@@ -153,9 +153,10 @@ impl BrowserTree<'_> {
             self.ui.text_disabled("Position");
         }
         if let Some(_rels) = self.branch("Relationships", true) {
-            for rel in &self.browser.assembly_relationships {
-                self.ui.bullet_text(rel);
-            }
+            crate::declarative::browser_components::relationship_rows(
+                self.ui,
+                &self.browser.assembly_relationships,
+            );
         }
         self.modeling("End of Assembly", view, actions);
     }

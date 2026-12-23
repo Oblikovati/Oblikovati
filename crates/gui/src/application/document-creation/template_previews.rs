@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw chooser sheet thumbnails from authored page settings and layout positions.
 use super::TemplateChoice;
-use super::workspaces::{LINE_COLOR as INK, SHEET_COLOR as PAPER};
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::view_models::drawing::{
     GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
@@ -12,6 +11,9 @@ use oblikovati_api::types::{
     BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK, TitleBlockLocation,
 };
 use std::sync::LazyLock;
+
+const PAPER: [f32; 4] = [248. / 255., 249. / 255., 251. / 255., 1.];
+const INK: [f32; 4] = [0.1, 0.1, 0.12, 1.];
 #[cfg(test)]
 #[path = "template_previews_tests.rs"]
 mod template_previews_tests;

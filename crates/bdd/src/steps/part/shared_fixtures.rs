@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared live Part document, fixture, sketch, and primitive solid setup helpers (#4305).
 
+use crate::mm_point;
 use crate::{
     steps::{
         part::shared::{add_feature_wire, snapshot_primary_body_metrics},
@@ -159,7 +160,7 @@ fn add_sketch_lines(world: &BddWorld, sid: i64, segs: &[([f64; 2], [f64; 2])]) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sid,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+                points: Some(vec![mm_point(p0), mm_point(p1)]),
                 ..Default::default()
             })
             .expect("sketch.addEntity(line)");

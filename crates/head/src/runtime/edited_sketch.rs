@@ -4,7 +4,7 @@
 use super::DesktopRuntime;
 use oblikovati_api::{
     client::Caller,
-    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT},
+    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::{
         CreateSketchResult, EditSketchResult, METHOD_FEATURES_ADD, METHOD_SKETCH_CREATE,
         METHOD_SKETCH_EDIT, METHOD_SKETCH_EXIT_EDIT, SketchArgs,
@@ -83,16 +83,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn follow_sketch_environment(&mut self) {
         let active = self.workspace.active_document_id();
         let edited = self.frame.edited_sketch;
-        let in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
-        if std::mem::replace(&mut self.frame.in_sketch, in_sketch) == in_sketch {
-            return;
-        }
-        let environment = if in_sketch {
+        self.frame.in_sketch = edited.is_some_and(|edited| Some(edited.document) == active);
+        let environment = if self.frame.in_sketch {
             SKETCH_ENVIRONMENT
+        } else if self.edited_spatial_sketch().is_some() {
+            SKETCH3_D_ENVIRONMENT
         } else {
             BASE_ENVIRONMENT
         };
-        self.workspace.set_active_environment(environment);
+        let known = &mut self.frame.sketch_environment;
+        if std::mem::replace(known, environment) != environment {
+            self.workspace.set_active_environment(environment);
+        }
     }
 
     /// The window opens a new sketch. The host must know it too, because the tools ask the host.
@@ -116,9 +118,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn note_edited_sketch(&mut self, index: Option<i64>) {
         self.clear_sketch_operation_prompts();
         let document = self.workspace.active_document_id();
-        self.frame.edited_sketch = document
+        let opened = document
             .zip(index)
             .map(|(document, index)| EditedSketch { document, index });
+        // The selected row of the browser must not color all curves of the sketch that it opens.
+        if std::mem::replace(&mut self.frame.edited_sketch, opened) != opened {
+            self.clear_model_items();
+        }
     }
 
     pub(super) fn forget_closed_sketch(&mut self) {

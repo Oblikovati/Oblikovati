@@ -3,7 +3,7 @@
 
 use crate::{host_caller::call, mass_rollup_host::create_document, seq_guids::SeqGuids};
 use oblikovati_api::{client::Caller, wire::*};
-use oblikovati_foundation::SheetInk;
+use oblikovati_foundation::{DocumentId, SheetInk, SheetScene};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
@@ -66,9 +66,14 @@ fn a_dimension_follows_the_part_document_and_one_undo_removes_it() {
     assert_eq!(values(&host), [35.0]);
 }
 
+fn shown_sheet(workspace: &mut Workspace<MemoryDocumentFiles>, drawing: u64) -> SheetScene {
+    let drawing = DocumentId::new(drawing).unwrap();
+    workspace.drawing_sheet_scene(drawing).unwrap()
+}
+
 /// The sheet that the user sees now, with the length of its only dimension.
-fn shown_length(workspace: &mut Workspace<MemoryDocumentFiles>) -> Option<String> {
-    let scene = workspace.active_sheet_scene().unwrap().unwrap();
+fn shown_length(workspace: &mut Workspace<MemoryDocumentFiles>, drawing: u64) -> Option<String> {
+    let scene = shown_sheet(workspace, drawing);
     assert_eq!(scene.defects, []);
     let ink = SheetInk::Dimension;
     let mut texts = scene.texts.into_iter();
@@ -86,22 +91,31 @@ fn the_active_sheet_shows_the_views_and_the_dimensions_as_the_model_is_now() {
         "viewName": "Front", "type": "vertical", "x1": 120.0, "y1": 90.0, "x2": 120.0, "y2": 110.0
     });
     call(&host, METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, height);
-    assert_eq!(shown_length(&mut workspace).as_deref(), Some("20.00"));
-    let scene = workspace.active_sheet_scene().unwrap().unwrap();
+    assert_eq!(
+        shown_length(&mut workspace, drawing).as_deref(),
+        Some("20.00")
+    );
+    let scene = shown_sheet(&mut workspace, drawing);
     let corners = scene.views[0].1.map(|corner| corner.map(f64::round));
     assert_eq!(corners, [[80.0, 90.0], [120.0, 110.0]]);
     assert!(scene.curves.iter().all(|(view, _)| *view == 0));
     assert!(!scene.curves.is_empty());
 
+    let id = DocumentId::new(drawing).unwrap();
+    let before = workspace.drawing_sheet_revision(id);
     let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
     call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": part}));
     let taller = json!({"id": feature, "scalars": [{"index": 0, "value": "3.5"}]});
     call(&host, METHOD_FEATURES_EDIT, taller);
+    // The drawing is behind the part, and a window of its own can still show it.
+    assert_ne!(workspace.drawing_sheet_revision(id), before);
     assert!(
-        workspace.active_sheet_scene().unwrap().is_none(),
-        "a part has no sheet"
+        workspace
+            .drawing_sheet_scene(DocumentId::new(part).unwrap())
+            .is_err()
     );
-    let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
-    call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": drawing}));
-    assert_eq!(shown_length(&mut workspace).as_deref(), Some("35.00"));
+    assert_eq!(
+        shown_length(&mut workspace, drawing).as_deref(),
+        Some("35.00")
+    );
 }

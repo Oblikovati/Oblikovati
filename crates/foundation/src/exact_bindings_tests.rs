@@ -138,3 +138,48 @@ fn a_name_of_an_unsupported_kind_is_refused() {
     let error = error.err().unwrap();
     assert!(error.contains("reference kind 9"), "{error}");
 }
+
+fn child(document: DocumentGuid, kind: u32, parent: &[u8]) -> Vec<u8> {
+    let name = DerivedReferenceName::new(document, 1, kind, "incidence", &[parent.to_vec()]);
+    name.unwrap().encode().unwrap()
+}
+
+#[test]
+fn a_child_name_gives_the_same_entry_before_and_after_its_parent() {
+    let (owner, doc, face, _) = fixture();
+    let edge = child(doc, 2, &face);
+    let corner = child(doc, 3, &edge);
+    let mut entries = [(face, 1), (edge, 2), (corner.clone(), 3)];
+    for _ in 0..2 {
+        let scope = owner.evaluation_scope();
+        let bindings = ExactReferenceBindings::from_entries(doc, scope, entries.clone()).unwrap();
+        assert_eq!(bindings.bind(&owner, doc, &corner, 3), Ok(&3));
+        entries.reverse();
+    }
+}
+
+#[test]
+fn an_admitted_name_of_another_scheme_is_still_no_parent() {
+    let (owner, doc, _, _) = fixture();
+    let plain = ReferenceEnvelope {
+        scheme: ReferenceScheme::Current,
+        context: 1,
+        kind: 1,
+        payload: b"plain",
+    };
+    let plain = plain.encode_current().unwrap();
+    let mut payload = doc.as_bytes().to_vec();
+    payload.extend([1, b'a', 1]);
+    payload.extend((plain.len() as u16).to_le_bytes());
+    payload.extend(&plain);
+    let forged = ReferenceEnvelope {
+        scheme: ReferenceScheme::Derived,
+        context: 1,
+        kind: 2,
+        payload: &payload,
+    };
+    let entries = [(plain, 1), (forged.encode_current().unwrap(), 2)];
+    let refused = ExactReferenceBindings::from_entries(doc, owner.evaluation_scope(), entries);
+    let cause = refused.err().unwrap();
+    assert!(cause.contains("expected semantic or derived"), "{cause}");
+}

@@ -26,6 +26,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         oblikovati_workspace::encode_wire_reply(&reply)
     }
 
+    /// Run one line of the Command Window; an alias of the user stands for its command.
+    pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
+        match self.workspace.expand_alias(line) {
+            Ok(line) => self.submit_expanded_line(&line),
+            Err(reason) => {
+                self.status_message.clone_from(&reason);
+                self.workspace.repl_mut().refuse(line, &reason)
+            }
+        }
+    }
+
     /// Run `line` when its word is not a tool of the workspace; `None` leaves the line to the tools.
     pub(super) fn try_command_word(&mut self, line: &str) -> Option<CommandLineResult> {
         if self.workspace.repl().active_tool().is_some() {
@@ -81,12 +92,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if tool.is_some_and(|tool| WINDOW_COMMANDS.contains(&tool.id.as_str())) {
             return tool.map(|tool| tool.id.clone());
         }
-        let command = CommandVocabulary::default_vocabulary().resolve(word)?;
+        let Some(command) = CommandVocabulary::default_vocabulary().resolve(word) else {
+            return self.key_command_without_tool(word);
+        };
         let has_tool = tool.is_some_and(|tool| {
             environment_of(&tool.id) == environment_of(command.action_id)
                 && self.workspace.repl().has_tool(&tool.id)
         });
         (!has_tool).then(|| command.action_id.to_owned())
+    }
+
+    /// An alias of the user can name each command that has a key, also one without a word.
+    fn key_command_without_tool(&self, word: &str) -> Option<String> {
+        let operations = self.workspace.router().search_operations(word);
+        let mut commands = operations
+            .into_iter()
+            .map(|operation| &operation.command_id);
+        let command = commands.find(|command| command.eq_ignore_ascii_case(word))?;
+        (!self.workspace.repl().has_tool(command)).then(|| command.clone())
     }
 
     fn start_command_with(&mut self, command: &str, arguments: &str) -> Result<(), String> {

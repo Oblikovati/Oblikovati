@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Projection of the active document into the GUI: browser tree, parameters, properties, units,
-//! and history (#4308). Every value comes from the same wire methods that add-ins read.
+//! and history (#4308). Every value comes from the same wire methods that add-ins read; the bodies
+//! come from the same rows, without the keys of their faces and edges.
 
 mod asset_choices;
 mod browser_rows;
@@ -8,15 +9,18 @@ mod drawing_sheets;
 mod representations;
 
 use super::DesktopRuntime;
+use browser_rows::Relationship;
 use oblikovati_api::{
     types::SketchSettings,
     wire::{
-        BodyListResult, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
-        ListParametersResult, ListPropertiesResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
-        METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
-        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
-        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
-        METHOD_SKETCH_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
+        AssemblyJointsResult, BodyInfo, ConstraintsResult, DocumentUnitsInfo,
+        ListAppearancesResult, ListMaterialsResult, ListParametersResult, ListPropertiesResult,
+        ListSketches3DResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
+        METHOD_ASSEMBLY_CONSTRAINTS_LIST, METHOD_ASSEMBLY_JOINTS_LIST, METHOD_ASSEMBLY_OCCURRENCES,
+        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
+        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
+        METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
+        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
         ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchSettingsResult,
         TransactionHistory,
     },
@@ -54,6 +58,10 @@ struct ProjectionKey {
 impl DocumentProjection {
     pub(super) fn components(&self) -> &[(String, GuiOccurrencePath)] {
         &self.components
+    }
+
+    pub(super) fn browser(&self) -> Option<&GuiModelBrowser> {
+        self.browser.as_ref()
     }
 
     pub(super) fn drawing(&self) -> Option<&GuiDrawingDocument> {
@@ -146,7 +154,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let placed: Option<OccurrencesResult> =
                     self.query(METHOD_ASSEMBLY_OCCURRENCES, issues);
                 *components = browser_rows::component_items(key, placed.as_ref());
-                browser.occurrences = browser_rows::occurrences(key, placed);
+                let relationships = self.read_relationships(issues);
+                browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
+                browser.assembly_relationships =
+                    relationships.into_iter().map(|it| it.name).collect();
                 browser.features.clear();
             }
             DocumentKind::Drawing | DocumentKind::Presentation => {}
@@ -154,15 +165,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(browser)
     }
 
+    /// The constraints and the joints, each with the two components that it holds.
+    fn read_relationships(&mut self, issues: &mut Vec<String>) -> Vec<Relationship> {
+        let constraints: Option<ConstraintsResult> =
+            self.query(METHOD_ASSEMBLY_CONSTRAINTS_LIST, issues);
+        let joints: Option<AssemblyJointsResult> = self.query(METHOD_ASSEMBLY_JOINTS_LIST, issues);
+        let constraints = constraints.and_then(|reply| reply.constraints);
+        let joints = joints.and_then(|reply| reply.joints);
+        let constraints = constraints.into_iter().flatten().map(|row| Relationship {
+            components: [row.a.occurrence, row.b.occurrence],
+            name: row.name,
+        });
+        let joints = joints.into_iter().flatten().map(|row| Relationship {
+            components: [row.a.occurrence, row.b.occurrence],
+            name: row.name,
+        });
+        constraints.chain(joints).collect()
+    }
+
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
         let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
         browser.sketches = browser_rows::sketches(sketches, &browser.features);
-        let bodies: Option<BodyListResult> = self.query(METHOD_BODY_LIST, issues);
-        let bodies = bodies.and_then(|r| r.bodies).unwrap_or_default();
-        browser_rows::sort_bodies(browser, bodies);
+        let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
+        let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
+        let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
+        browser.sketches.extend(spatial);
+        // The rows have no use for the entity keys of `body.list`, and a mesh has very many (#4410).
+        let bodies = self.active_body_rows();
+        let bodies = bodies.map_err(|issue| issues.push(issue)).ok();
+        browser_rows::sort_bodies(browser, bodies.unwrap_or_default());
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
+    }
+
+    /// The bodies of the active part, in the order of `body.list`.
+    pub(super) fn active_body_rows(&mut self) -> Result<Vec<BodyInfo>, String> {
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or("body rows: expected an active part")?;
+        let rows = self.workspace.part_body_rows(document);
+        rows.map_err(|cause| format!("body rows: {cause}"))
     }
 
     fn read_representations(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {

@@ -74,7 +74,7 @@ mod tests {
     use super::*;
     use crate::ribbon::RibbonTab;
     use crate::ribbon_panels::RibbonPanel;
-    use oblikovati_command_core::{Keymap, MarkingMenus};
+    use oblikovati_command_core::Keymap;
 
     #[test]
     fn interface_sections_capture_live_preference_values() {
@@ -89,8 +89,8 @@ mod tests {
         keymap.enable_default_aliases(true);
         let commands = GuiCommandState {
             document_type: Some(oblikovati_api::types::DOCUMENT_PART),
-            keymap: Some(keymap),
-            marking_menus: Some(MarkingMenus::default()),
+            keymap: Some(keymap.into()),
+            marking_menus: Some(Default::default()),
             sketch_classic_menu: true,
             ..Default::default()
         };

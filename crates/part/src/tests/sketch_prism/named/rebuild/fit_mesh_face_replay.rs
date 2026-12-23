@@ -27,6 +27,7 @@ fn imported_tetrahedron_snapshot() -> (DocumentSnapshot, Vec<u8>, Vec<Vec<u8>>) 
         version: 1,
         source_path: stl_path.to_string_lossy().into_owned(),
         source_name: "tetrahedron-20.stl".into(),
+        source_file: None,
         file_kind: ImportedFileKind::Stl,
         import_mode: ImportMode::ConvertModel,
         body_names: vec!["tetrahedron".into()],

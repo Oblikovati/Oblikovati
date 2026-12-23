@@ -1,200 +1,89 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The active sheet of a drawing in the document area (#4399).
+//! Paints a sheet scene in the current window (#4399).
 
-use crate::{GuiAccessibleRole, GuiFrameRequest};
+use super::drawing_sheet::SheetPlacement;
+use crate::GuiAccessibleRole;
+use imgui::{DrawListMut, Ui};
 use oblikovati_foundation::{SheetInk, SheetScene, SheetText};
 
-/// Free space around the sheet, in pixels of the window.
-const MARGIN_PX: f64 = 12.0;
 const PAPER: [f32; 4] = [0.97, 0.97, 0.95, 1.0];
-const HIDDEN_DASH: [f32; 2] = [5.0, 3.0];
+/// Length of a dash and of the space after it, in sheet millimetres.
+const DASH_MM: [f64; 2] = [2.5, 1.25];
 /// A drafting height is the height of a capital letter, and a font has also space for descenders.
 const FONT_PER_LETTER: f64 = 1.4;
+/// Below this height a text is a smudge that costs time.
+const SMALLEST_TEXT_PIXELS: f32 = 2.;
 const NAME: &str = "Drawing Sheet Canvas";
 
-/// The place of a sheet in the window: the largest sheet that goes into the area, in its middle.
-///
-/// # Example
-/// ```
-/// use oblikovati_gui::SheetPlacement;
-/// let place = SheetPlacement::fit([0, 0, 824, 424], [400.0, 200.0]).unwrap();
-/// assert_eq!(place.pixel([0.0, 0.0]), [12.0, 412.0]);
-/// assert_eq!(place.sheet_mm([412, 212]), [200.0, 100.0]);
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SheetPlacement {
-    /// The lower left corner of the sheet in the window.
-    corner: [f64; 2],
-    pixels_per_mm: f64,
-    size_mm: [f64; 2],
-}
+type Line = (SheetInk, Vec<[f64; 2]>);
 
-impl SheetPlacement {
-    /// Put a sheet in an area `[left, top, right, bottom]` of the window; `None` when the area is
-    /// too small to show it.
-    ///
-    /// # Example
-    /// ```
-    /// assert!(oblikovati_gui::SheetPlacement::fit([0, 0, 20, 20], [420.0, 297.0]).is_none());
-    /// ```
-    pub fn fit(area: [u32; 4], size_mm: [f64; 2]) -> Option<Self> {
-        let [left, top, right, bottom] = area.map(f64::from);
-        let free = [
-            right - left - 2.0 * MARGIN_PX,
-            bottom - top - 2.0 * MARGIN_PX,
-        ];
-        let pixels_per_mm = (free[0] / size_mm[0]).min(free[1] / size_mm[1]);
-        (pixels_per_mm > 0.0).then(|| Self {
-            corner: [
-                0.5 * (left + right - size_mm[0] * pixels_per_mm),
-                0.5 * (top + bottom + size_mm[1] * pixels_per_mm),
-            ],
-            pixels_per_mm,
-            size_mm,
-        })
-    }
-
-    /// The pixel of a point of the sheet; the sheet has its origin at the lower left corner.
-    ///
-    /// # Example
-    /// ```
-    /// let place = oblikovati_gui::SheetPlacement::fit([0, 0, 124, 124], [100.0, 100.0]).unwrap();
-    /// assert_eq!(place.pixel([100.0, 100.0]), [112.0, 12.0]);
-    /// ```
-    pub fn pixel(&self, [x, y]: [f64; 2]) -> [f64; 2] {
-        [
-            self.corner[0] + x * self.pixels_per_mm,
-            self.corner[1] - y * self.pixels_per_mm,
-        ]
-    }
-
-    /// The point of the sheet at a pixel; it can be outside of the sheet.
-    ///
-    /// # Example
-    /// ```
-    /// let place = oblikovati_gui::SheetPlacement::fit([0, 0, 124, 124], [100.0, 100.0]).unwrap();
-    /// assert_eq!(place.sheet_mm([12, 112]), [0.0, 0.0]);
-    /// ```
-    pub fn sheet_mm(&self, pixel: [i32; 2]) -> [f64; 2] {
-        let [x, y] = pixel.map(f64::from);
-        [
-            (x - self.corner[0]) / self.pixels_per_mm,
-            (self.corner[1] - y) / self.pixels_per_mm,
-        ]
-    }
-
-    /// The length on the sheet of a number of pixels.
-    ///
-    /// # Example
-    /// ```
-    /// let place = oblikovati_gui::SheetPlacement::fit([0, 0, 224, 224], [100.0, 100.0]).unwrap();
-    /// assert_eq!(place.length_mm(6.0), 3.0);
-    /// ```
-    pub fn length_mm(&self, pixels: f64) -> f64 {
-        pixels / self.pixels_per_mm
-    }
-
-    /// If a point is on the sheet.
-    ///
-    /// # Example
-    /// ```
-    /// let place = oblikovati_gui::SheetPlacement::fit([0, 0, 224, 224], [100.0, 100.0]).unwrap();
-    /// assert!(place.contains([50.0, 50.0]) && !place.contains([-1.0, 50.0]));
-    /// ```
-    pub fn contains(&self, point: [f64; 2]) -> bool {
-        (0..2).all(|k| (0.0..=self.size_mm[k]).contains(&point[k]))
-    }
-}
-
-/// Paints below all panels. The sheet is in pixels of the window, and the user interface has its
-/// own scale.
-struct SheetPainter<'a> {
-    ui: &'a imgui::Ui,
+pub(super) struct SheetPainter<'a> {
+    ui: &'a Ui,
+    list: &'a DrawListMut<'a>,
     place: SheetPlacement,
-    scale: [f32; 2],
 }
 
-pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest, area: Option<[u32; 4]>) {
-    let Some((scene, area)) = request.commands.sheet_scene.as_deref().zip(area) else {
-        return;
-    };
-    let Some(place) = SheetPlacement::fit(area, scene.size_mm) else {
-        return;
-    };
-    let painter = SheetPainter {
-        ui,
-        place,
-        scale: request.layout_scale(),
-    };
-    painter.paper(scene);
-    for (ink, points) in &scene.strokes {
-        painter.stroke(*ink, points);
-    }
-    for (ink, points) in &request.commands.sheet_preview {
-        painter.stroke(*ink, points);
-    }
-    for text in &scene.texts {
-        painter.text(text);
-    }
-}
-
-impl SheetPainter<'_> {
-    fn point(&self, at: [f64; 2]) -> [f32; 2] {
-        let pixel = self.place.pixel(at);
-        [0, 1].map(|k| pixel[k] as f32 / self.scale[k])
+impl<'a> SheetPainter<'a> {
+    pub(super) fn new(ui: &'a Ui, list: &'a DrawListMut<'a>, place: SheetPlacement) -> Self {
+        Self { ui, list, place }
     }
 
-    fn paper(&self, scene: &SheetScene) {
-        let [width, height] = scene.size_mm;
-        let [min, max] = [[0.0, height], [width, 0.0]].map(|corner| self.point(corner));
-        let list = self.ui.get_background_draw_list();
-        list.add_rect(min, max, PAPER).filled(true).build();
-        let bounds = [min[0], min[1], max[0], max[1]];
-        crate::accessibility::record_widget(
-            GuiAccessibleRole::StaticText,
-            NAME,
-            bounds,
-            true,
-            false,
-        );
+    pub(super) fn paint(&self, scene: &SheetScene, preview: &[Line]) {
+        self.paper(scene.size_mm);
+        for (ink, points) in scene.strokes.iter().chain(preview) {
+            self.stroke(*ink, points);
+        }
+        for text in &scene.texts {
+            self.text(text);
+        }
+    }
+
+    fn paper(&self, [width, height]: [f64; 2]) {
+        let [min, max] = [[0.0, height], [width, 0.0]].map(|corner| self.place.to_window(corner));
+        self.list.add_rect(min, max, PAPER).filled(true).build();
+        record(NAME, min, max);
     }
 
     fn stroke(&self, ink: SheetInk, points: &[[f64; 2]]) {
-        let points: Vec<_> = points.iter().map(|at| self.point(*at)).collect();
-        let list = self.ui.get_background_draw_list();
-        let dashes = match ink {
-            SheetInk::Hidden => dashed(&points),
-            _ => points.windows(2).map(|ends| [ends[0], ends[1]]).collect(),
-        };
-        for [start, end] in dashes {
-            let line = list.add_line(start, end, colour(ink));
+        let points = points.iter().map(|at| self.place.to_window(*at));
+        let points: Vec<_> = points.collect();
+        if ink != SheetInk::Hidden {
+            let line = self.list.add_polyline(points, colour(ink));
             line.thickness(thickness(ink)).build();
+            return;
+        }
+        let dash = DASH_MM.map(|length| (length * self.place.pixels_per_mm) as f32);
+        for [start, end] in dashes(&points, dash) {
+            self.list.add_line(start, end, colour(ink)).build();
         }
     }
 
     fn text(&self, text: &SheetText) {
-        let height = text.height_mm * FONT_PER_LETTER / self.place.length_mm(1.0);
-        let height = height as f32 / self.scale[1];
-        let natural = self.ui.calc_text_size(&text.text);
+        let height = (text.height_mm * FONT_PER_LETTER * self.place.pixels_per_mm) as f32;
+        if height < SMALLEST_TEXT_PIXELS {
+            return;
+        }
         let factor = height / self.ui.current_font_size();
-        let size = natural.map(|side| side * factor);
-        let [x, y] = self.point(text.position_mm);
+        let size = self.ui.calc_text_size(&text.text).map(|side| side * factor);
+        let [x, y] = self.place.to_window(text.position_mm);
         let corner = if text.centred {
             [x - 0.5 * size[0], y - 0.5 * size[1]]
         } else {
             [x, y - size[1]]
         };
-        let ink = colour(text.ink);
-        crate::widget_abi::background_sized_text(self.ui, corner, height, ink, &text.text);
-        let bounds = [
-            corner[0],
-            corner[1],
-            corner[0] + size[0],
-            corner[1] + size[1],
-        ];
-        let role = GuiAccessibleRole::StaticText;
-        crate::accessibility::record_widget(role, &text.text, bounds, true, false);
+        crate::widget_abi::sized_text(self.ui, corner, height, colour(text.ink), &text.text);
+        record(
+            &text.text,
+            corner,
+            [corner[0] + size[0], corner[1] + size[1]],
+        );
     }
+}
+
+fn record(name: &str, min: [f32; 2], max: [f32; 2]) {
+    let bounds = [min[0], min[1], max[0], max[1]];
+    let role = GuiAccessibleRole::StaticText;
+    crate::accessibility::record_widget(role, name, bounds, true, false);
 }
 
 fn colour(ink: SheetInk) -> [f32; 4] {
@@ -212,28 +101,27 @@ fn thickness(ink: SheetInk) -> f32 {
     if ink == SheetInk::Visible { 1.6 } else { 1.0 }
 }
 
-/// Divide a line through points into dashes that go around its corners.
-fn dashed(points: &[[f32; 2]]) -> Vec<[[f32; 2]; 2]> {
-    let [dash, gap] = HIDDEN_DASH;
-    let mut dashes = Vec::new();
-    let mut before = 0.0;
-    for ends in points.windows(2) {
-        let [a, b] = [ends[0], ends[1]];
-        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-        let at = |along: f32| [0, 1].map(|k| a[k] + (b[k] - a[k]) * along / length);
-        let mut start = -(before % (dash + gap));
-        while start < length {
-            let part = [start.max(0.0), (start + dash).min(length)];
-            if part[0] < part[1] {
-                dashes.push(part.map(at));
+/// The dashes along a line; the pattern continues around its corners.
+pub(super) fn dashes(points: &[[f32; 2]], [dash, space]: [f32; 2]) -> Vec<[[f32; 2]; 2]> {
+    let period = dash + space;
+    let mut drawn = Vec::new();
+    let mut phase = 0.;
+    for pair in points.windows(2) {
+        let [start, end] = [pair[0], pair[1]];
+        let length = (end[0] - start[0]).hypot(end[1] - start[1]);
+        let at = |distance: f32| {
+            let part = distance / length;
+            [0, 1].map(|axis| start[axis] + (end[axis] - start[axis]) * part)
+        };
+        let mut from = -phase;
+        while from < length {
+            let to = (from + dash).min(length);
+            if to > 0. {
+                drawn.push([at(from.max(0.)), at(to)]);
             }
-            start += dash + gap;
+            from += period;
         }
-        before += length;
+        phase = (phase + length) % period;
     }
-    dashes
+    drawn
 }
-
-#[cfg(test)]
-#[path = "sheet_canvas_tests.rs"]
-mod tests;

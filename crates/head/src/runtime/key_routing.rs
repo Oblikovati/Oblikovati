@@ -3,7 +3,7 @@
 //! in-canvas dimension keys into the focused 2D sketch tool on [`DesktopRuntime`] (#4306).
 
 use super::{DesktopRuntime, input_routing};
-use oblikovati_command_core::{KeyInputEvent, RouteDecision, RouterContext};
+use oblikovati_command_core::{KeyInputEvent, RouteDecision, RouterContext, TriggerMode};
 use oblikovati_gui::PropertyPanelEvent;
 use oblikovati_viewport::{ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::DocumentFiles;
@@ -15,13 +15,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         modifiers: ViewportModifiers,
         pressed: bool,
     ) -> bool {
-        if pressed && self.try_confirm_panel(key) {
+        if pressed && self.try_confirm_panel(key) || !pressed && self.release_view_key(key) {
             return true;
         }
         let ctx = self.build_router_context();
         let key_event = input_routing::key_input_event(key, modifiers, pressed);
         let decision = self.workspace.route_key(&key_event, &ctx);
-        self.apply_key_route_decision(decision, &key_event)
+        let holds = is_held_command(&decision);
+        let handled = self.apply_key_route_decision(decision, &key_event);
+        if holds {
+            self.hold_view_command(key);
+        }
+        handled
     }
 
     /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and
@@ -77,4 +82,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => false,
         }
     }
+}
+
+/// The key starts a command that runs until the user lets the key go.
+fn is_held_command(decision: &RouteDecision) -> bool {
+    matches!(
+        decision,
+        RouteDecision::InvokeOperation {
+            trigger: TriggerMode::HoldContinuous,
+            pressed: true,
+            ..
+        }
+    )
 }

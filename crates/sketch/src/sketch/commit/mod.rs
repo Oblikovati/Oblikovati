@@ -15,7 +15,7 @@ use oblikovati_foundation::{RecipeIdAllocator, RecipeIdError};
 
 pub(crate) use corner::SketchCornerEdit;
 pub(crate) use fillet::{SketchArcLineFillet, SketchTFillet};
-pub(crate) use tangent::{SketchTangentArc, SketchTangentCircle};
+pub(crate) use tangent::{SketchTangentArc, SketchTangentCircle, tangent_circle};
 
 pub(crate) fn entity_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, RecipeIdError> {
     ids.allocate().map(SketchEntityId)

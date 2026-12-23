@@ -2,6 +2,7 @@
 //! Deduplicated black-box wire RPC, fixture, and OS-input helpers shared across all
 //! 9 2D Sketch BDD step groups (#4306).
 
+use crate::mm_point;
 use crate::{
     steps::shell::{open_document_wire, open_pinned_in_live_window},
     world::BddWorld,
@@ -315,7 +316,7 @@ pub(super) fn seed_line(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2]) -> u64
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sid,
             kind: "line".into(),
-            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+            points: Some(vec![mm_point(p0), mm_point(p1)]),
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");

@@ -182,11 +182,21 @@ impl Drawing<'_> {
         // A length that the user typed after the last pick belongs to the last line.
         if let Some(length) = self.primary.filter(|_| !returns) {
             let last = points.len() - 1;
+            if self.points[last].ends_arc {
+                return Err(self.recipe.refused("no typed length for a tangent arc"));
+            }
             points[last] = self
                 .recipe
                 .at_length(points[last - 1], points[last], length)?;
         }
-        SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed)
+        let arcs: Vec<bool> = self.points[1..].iter().map(|end| end.ends_arc).collect();
+        let chain = SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed);
+        let chain = chain.map_err(SketchError::into_domain_error)?;
+        if !arcs.contains(&true) {
+            return Ok(chain);
+        }
+        chain
+            .with_tangent_arcs(&arcs)
             .map_err(SketchError::into_domain_error)
     }
 

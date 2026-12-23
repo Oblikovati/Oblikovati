@@ -203,6 +203,20 @@ impl CommandRepl {
         self.feed_tokens(&tokens, output)
     }
 
+    /// Refuse `line` before it starts a command.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// assert_eq!(repl.refuse("REC", "the alias is off").error, "the alias is off");
+    /// ```
+    pub fn refuse(&mut self, line: &str, reason: &str) -> CommandLineResult {
+        let mut output = Vec::new();
+        self.push_entry(CommandSeverity::Echo, line, &mut output);
+        self.error_result(reason, output)
+    }
+
     /// Handle `Escape`: step back or cancel the active tool and return focus to the Command Bar.
     pub fn escape(&mut self) -> CommandLineResult {
         let mut output = Vec::new();

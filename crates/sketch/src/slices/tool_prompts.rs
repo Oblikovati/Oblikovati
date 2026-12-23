@@ -66,7 +66,9 @@ fn later_modify_prompts(kind: SketchToolKind) -> &'static [&'static str] {
         K::Rotate => &["Specify the rotation center"],
         K::Scale => &["Specify the base point"],
         K::Mirror => &["Select the mirror line", "Press Enter to finish"],
-        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock => MORE_GEOMETRY,
+        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => {
+            MORE_GEOMETRY
+        }
         _ => &[],
     }
 }

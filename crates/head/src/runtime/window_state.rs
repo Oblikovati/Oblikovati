@@ -17,6 +17,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let edited = self.frame.edited_sketch;
         let edited = edited.filter(|sketch| sketch.document == document.id());
         commands.active_sketch = edited.map(|it| DocumentSketchId(it.index.unsigned_abs()));
+        commands.active_spatial_sketch = self.edited_spatial_sketch();
         if let Some(part) = document.as_part() {
             commands.origin_visibility = part.document().origin_visibility().clone();
         }

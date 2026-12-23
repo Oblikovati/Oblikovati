@@ -30,6 +30,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.escape_active_interaction();
                 return Ok(true);
             }
+            "Tools.CommandBar" | "View.CommandWindow" => {
+                let window = self.shell.command_window_mut();
+                window.set_open(!window.is_open());
+                return Ok(true);
+            }
             "Manage.Parameters" => {
                 self.shell.set_parameters_open(true);
                 self.status_message = "Parameters".into();
@@ -37,7 +42,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => {}
         }
-        if self.try_view_command(command_id) || self.try_toggle_sketch_marks(command_id)? {
+        if self.try_view_command(command_id)
+            || self.try_visibility_command(command_id)?
+            || self.try_toggle_sketch_marks(command_id)?
+        {
             return Ok(true);
         }
         self.try_active_document_builtin_command(command_id)

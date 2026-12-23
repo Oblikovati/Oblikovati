@@ -11,6 +11,7 @@ mod evaluated_tests;
 mod export;
 #[cfg(test)]
 mod export_tests;
+mod face_curves;
 mod face_wire;
 mod hlr_curves;
 mod item_outline;

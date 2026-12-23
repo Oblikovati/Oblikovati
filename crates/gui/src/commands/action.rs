@@ -6,14 +6,24 @@ use oblikovati_command_core::MarkingMenuDisplay;
 pub enum GuiShellAction {
     /// Invoke a catalog command by its canonical ID (e.g. `"Create.Revolve"`).
     Command(&'static str),
+    /// Start the command that the user gave a place in a menu.
+    RunCommand(String),
     OpenTeamWebInBrowser(&'static str),
     OpenDocumentFolder(u64),
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_command_core::KeymapPreferences),
     OpenInferenceScope,
+    /// Open the window that takes exact coordinates for the active sketch tool.
+    OpenPreciseInput,
+    /// Give a typed position to the active sketch tool, in the text form of the Command Window.
+    EnterPrecisePoint(String),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
+    /// A click on the sheet of the active drawing.
+    PickSheet(crate::GuiSheetPick),
+    /// The pointer moved to this point of the sheet of a drawing, while its command needs it.
+    PointAtSheet(u64, [f64; 2]),
     OpenAssemblyBom,
     SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {
@@ -32,11 +42,6 @@ pub enum GuiShellAction {
     SetPartOptions(oblikovati_command_core::PartApplicationOptions),
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
-    SetCenterPoint {
-        point: u64,
-        center: bool,
-    },
-    DeleteSketchRelation(u64),
     DismissConstraintDialog,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
@@ -203,5 +208,4 @@ pub enum GuiShellAction {
     Undo,
     Redo,
     Home,
-    CommandBar(crate::GuiCommandBarAction),
 }

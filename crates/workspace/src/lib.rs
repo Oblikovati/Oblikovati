@@ -3,8 +3,10 @@
 //! user preferences, typed `DomainEvent` bus, cross-document evaluation propagation,
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
+mod body_rows;
 mod derived_sources;
 mod dispatch;
+mod drawing_sheet_scene;
 mod drawing_views;
 mod events;
 mod host;
@@ -33,6 +35,7 @@ mod workspace_drawing_commit;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
+mod workspace_keymap;
 mod workspace_parameters;
 mod workspace_pick;
 mod workspace_relationships;
@@ -43,8 +46,10 @@ mod workspace_sketch3d_commit;
 mod workspace_sketch_annotations;
 mod workspace_sketch_choice;
 mod workspace_sketch_commit;
+mod workspace_sketch_format;
 mod workspace_sketch_pick;
 mod workspace_sketch_queries;
+mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_state;

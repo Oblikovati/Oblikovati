@@ -39,7 +39,8 @@ fn a_table_takes_its_rows_from_the_file_or_names_the_missing_file() {
     let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
     let listed = call(&host, METHOD_DRAWING_ANNOTATIONS_LIST, json!({}));
     assert_eq!(listed["annotations"].as_array().map(Vec::len), Some(1));
-    let scene = workspace.active_sheet_scene().unwrap().expect("a sheet");
+    let drawing = workspace.active_document_id().unwrap();
+    let scene = workspace.drawing_sheet_scene(drawing).unwrap();
     let texts: Vec<_> = scene.texts.iter().map(|it| it.text.as_str()).collect();
     for cell in ["Item", "Length", "Rail", "40"] {
         assert!(texts.contains(&cell), "{cell}: {texts:?}");

@@ -238,27 +238,27 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "point", "points": [[10.0, 10.0]]}),
+        json!({"sketchIndex": sid, "kind": "point", "points": [[1.0, 1.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 0.0], [40.0, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 0.0], [4.0, 0.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[40.0, 0.0], [40.0, 30.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[4.0, 0.0], [4.0, 3.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[40.0, 30.0], [0.0, 30.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[4.0, 3.0], [0.0, 3.0]]}),
     );
     call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 30.0], [0.0, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 3.0], [0.0, 0.0]]}),
     );
     assert!(
         !call_json(&host, "sketch.entities", json!({"sketchIndex": sid}))["entities"]

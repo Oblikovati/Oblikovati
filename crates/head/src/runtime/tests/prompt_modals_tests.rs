@@ -7,6 +7,7 @@ use super::super::{DesktopRuntime, tests::call_wire, tests::lock_gui_runtime};
 use oblikovati_api::wire::{
     METHOD_DOCUMENTS_CREATE, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION,
     METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_CONSTRAINT_STATUS, METHOD_SKETCH_CREATE,
+    METHOD_SKETCH_ENTITIES, METHOD_SKETCH_LIST,
 };
 use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{ApplicationPrompt as DK, PromptFrequency as DF};
@@ -37,7 +38,7 @@ fn set_freq(rt: &mut DesktopRuntime<MemoryDocumentFiles>, prompt: DK, frequency:
 fn seed_constrained_line_sketch(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> u64 {
     let _ = call_wire(rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
     let _ = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
-    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [1.0, 0.0]]});
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [0.1, 0.0]]});
     let line_id = call_wire(rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"]
         .as_u64()
         .unwrap();
@@ -92,6 +93,35 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
         true,
     )));
     assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+}
+
+#[test]
+fn sketch_move_with_the_copy_option_keeps_the_picked_line_and_adds_one() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    let sketch = call_wire(&mut rt, METHOD_SKETCH_LIST, json!({}))["sketches"][0]["index"].clone();
+    let lines = |rt: &mut _| {
+        let listed = call_wire(rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": sketch}));
+        let mut rows = listed["entities"].as_array().unwrap().clone();
+        rows.retain(|row| row["kind"] == "line");
+        rows.into_iter()
+            .map(|row| row["points"].clone())
+            .collect::<Vec<_>>()
+    };
+    let before = lines(&mut rt);
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetCopy(true)));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
+    rt.give_sketch_point([0.0, 0.0], 0.02);
+    rt.give_sketch_point([0.0, 2.0], 0.02);
+    let after = lines(&mut rt);
+    assert_eq!(after[..before.len()], before);
+    let moved = |axis: usize| after[before.len()][0][axis].as_f64().unwrap();
+    let start = |axis: usize| before[0][0][axis].as_f64().unwrap();
+    assert!((moved(0) - start(0)).abs() < 1.0e-9);
+    assert!((moved(1) - start(1) - 2.0).abs() < 1.0e-9);
 }
 
 #[test]

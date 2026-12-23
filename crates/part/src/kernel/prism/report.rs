@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use martensite_tkbrep::{topexp, topods::Shape, toptools::IndexedMapOfShape};
+use martensite_tkbrep::{
+    topexp::{self, Explorer},
+    topods::Shape,
+    toptools::IndexedMapOfShape,
+};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
@@ -191,10 +195,8 @@ mod tests;
 
 pub(crate) fn topology_summary(shape: &Shape) -> Result<PrismTopologySummary, EvaluationFailure> {
     Ok(PrismTopologySummary {
-        solid: shape
-            .shape_type()
-            .map_err(|cause| Phase::Measurement.native(Entity::Body, String::new(), cause))?
-            == ShapeEnum::Solid,
+        solid: is_solid_body(shape)
+            .map_err(|cause| Phase::Measurement.native(Entity::Body, String::new(), cause))?,
         faces: entity_count(shape, ShapeEnum::Face)?,
         edges: entity_count(shape, ShapeEnum::Edge)?,
         vertices: entity_count(shape, ShapeEnum::Vertex)?,
@@ -202,6 +204,15 @@ pub(crate) fn topology_summary(shape: &Shape) -> Result<PrismTopologySummary, Ev
         wires: entity_count(shape, ShapeEnum::Wire)?,
     })
 }
+
+/// A solid body has solids and no loose face. The shape type does not tell: a fillet and a
+/// chamfer give one solid in a compound (#4379).
+fn is_solid_body(shape: &Shape) -> Result<bool, martensite_tkernel::standard::Failure> {
+    let solids = Explorer::new(shape, ShapeEnum::Solid, ShapeEnum::Shape)?;
+    let loose_faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Solid)?;
+    Ok(solids.more() && !loose_faces.more())
+}
+
 fn entity_count(shape: &Shape, kind: ShapeEnum) -> Result<usize, EvaluationFailure> {
     let mut entities = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(shape, kind, &mut entities).map_err(|cause| {

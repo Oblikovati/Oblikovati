@@ -17,6 +17,8 @@ use oblikovati_workspace::DocumentFiles;
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
+/// These commands change nothing; their result is a text that the user must see.
+const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
 /// The field for a text, a name, or an equation; the other fields are sizes and counts.
 const TEXT_FIELD: &str = "text";
 
@@ -200,6 +202,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.restart_sketch_tool(command, again);
         }
         self.show_sketch_tool_panel();
+        let report = step.output.iter().flatten().next_back();
+        if let Some(report) = report.filter(|_| REPORT_COMMANDS.contains(&command)) {
+            self.status_message.clone_from(report);
+        }
+    }
+
+    /// A position that the user types in the Precise Input window.
+    pub(super) fn enter_precise_point(&mut self, point: &str) -> Result<(), String> {
+        let Some(command) = self.active_sketch_tool() else {
+            return Err("Precise Input: expected an active sketch tool; start one first".into());
+        };
+        self.frame.scene_dirty = true;
+        let sizes = self.kept_sizes();
+        let step = self.workspace.submit_command_line(point);
+        self.follow_sketch_step(&command, &step, Some(sizes));
+        Ok(())
     }
 
     fn restart_sketch_tool(&mut self, command: &str, sizes: Option<Vec<(String, PanelValue)>>) {
@@ -214,7 +232,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn show_sketch_tool_panel(&mut self) {
+    pub(super) fn show_sketch_tool_panel(&mut self) {
         let tool = self.workspace.repl().active_tool();
         let Some((spec, prompt)) = tool.map(|tool| (tool.panel_spec(), tool.prompt().to_owned()))
         else {

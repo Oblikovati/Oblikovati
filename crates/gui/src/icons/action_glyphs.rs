@@ -6,6 +6,9 @@ use crate::{GuiShellAction, GuiSketchConstraint, GuiSketchTool};
 pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
     Some(match action {
         GuiShellAction::Command(id) => return command_glyph(id),
+        GuiShellAction::RunCommand(id) => {
+            return action_glyph(&GuiShellAction::from_command_id(id)?);
+        }
         GuiShellAction::NewPart => IconGlyph::NewPart,
         GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
         GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,
@@ -27,6 +30,7 @@ pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
         GuiShellAction::OpenMoveBody => IconGlyph::Move,
         GuiShellAction::OpenOffsetPlane => IconGlyph::WorkPlane,
         GuiShellAction::OpenHistoryBrowser => IconGlyph::Undo,
+        GuiShellAction::OpenPreciseInput => IconGlyph::PreciseInput,
         GuiShellAction::OpenSelectionFilter => IconGlyph::Find,
         GuiShellAction::OpenAssemblyBom => IconGlyph::BillOfMaterials,
         GuiShellAction::LookAtSelection => IconGlyph::Home,

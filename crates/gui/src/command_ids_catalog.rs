@@ -2,8 +2,9 @@
 //! Canonical command-ID to `GuiShellAction` dispatch table.
 use crate::declarative::view_models::sketch::GuiSketchCurveFormat as SketchCurveFormat;
 use crate::{
-    GuiCubeFace, GuiDimensionAction, GuiDocumentTemplate, GuiOrientCommand, GuiShellAction,
-    GuiSketchConstraint, GuiSketchTool, GuiTemplateKind, GuiTemplateUnits,
+    GuiCubeFace, GuiDimensionAction, GuiDocumentTemplate, GuiNavigationMode, GuiOrientCommand,
+    GuiShellAction, GuiSketchConstraint, GuiSketchTool, GuiTemplateKind, GuiTemplateUnits,
+    GuiViewCommand,
 };
 
 pub(crate) fn resolve_command_id(id: &str) -> Option<GuiShellAction> {
@@ -153,6 +154,7 @@ fn resolve_sketch_session(id: &str) -> Option<GuiShellAction> {
         "Sketch.Create2D" => A::ChooseSketchPlane,
         "Sketch.Create3D" => A::Command("Sketch3D.Start"),
         "Sketch.Finish" => A::FinishSketch,
+        "Sketch.PreciseInput" => A::OpenPreciseInput,
         "Sketch3D.Line" => A::Command("Sketch3D.Line"),
         "Sketch3D.Finish" => A::Command("Sketch3D.Finish"),
         _ => return None,
@@ -234,6 +236,10 @@ fn resolve_part(id: &str) -> Option<GuiShellAction> {
     })
 }
 
+fn navigate(mode: GuiNavigationMode) -> GuiShellAction {
+    GuiShellAction::ViewCommand(GuiViewCommand::Navigate(Some(mode)))
+}
+
 fn resolve_env_and_view(id: &str) -> Option<GuiShellAction> {
     use GuiShellAction as A;
     Some(match id {
@@ -266,6 +272,12 @@ fn resolve_env_and_view(id: &str) -> Option<GuiShellAction> {
             animate: true,
         },
         "View.LookAt" => A::LookAtSelection,
+        "View.Pan" => navigate(GuiNavigationMode::Pan),
+        "View.Zoom" => navigate(GuiNavigationMode::Zoom),
+        "View.ZoomWindow" => navigate(GuiNavigationMode::ZoomWindow),
+        "View.ZoomSelected" => navigate(GuiNavigationMode::ZoomSelected),
+        "View.Orbit" => navigate(GuiNavigationMode::Orbit),
+        "View.ConstrainedOrbit" => navigate(GuiNavigationMode::ConstrainedOrbit),
         "View.ZoomAll" => A::Command("View.ZoomAll"),
         "Manage.Update" => A::UpdatePart,
         "Tools.CommandBar" | "View.CommandWindow" => A::Command("Tools.CommandBar"),

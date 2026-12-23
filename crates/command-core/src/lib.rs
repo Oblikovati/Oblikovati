@@ -76,6 +76,6 @@ pub use slice::{
     CommandBarGrammar, CommandSlice, FeatureSlice, RecipeCodec, Surface, ToolLaunchMode,
     WireDispatchFn, WireEndpoint, WireHandler,
 };
-pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, ThemeSelectionStore, theme_tokens};
+pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, theme_tokens};
 pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};
 pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};

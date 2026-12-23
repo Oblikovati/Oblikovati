@@ -23,7 +23,7 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_foundation::{Dimension, Document, DocumentId, DomainError};
+use oblikovati_foundation::{Document, DocumentId, DomainError};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
@@ -149,7 +149,6 @@ fn certify_move_plan(
     let (doc, sketch, placed) = resolve_move_sketch(ws, args.sketch_index)?;
     let geom = placed.geometry();
     let targets = build_drag_targets(
-        doc,
         geom,
         METHOD_SKETCH_PLAN_MOVE,
         args.entities.as_deref(),
@@ -371,7 +370,6 @@ fn parse_move_scope(label: &str, min_eig: Option<f64>) -> CertifiedMoveScope {
 }
 
 fn build_drag_targets(
-    doc: &PartDocument,
     geom: &Sketch2D,
     method: &str,
     raw_entities: Option<&[u64]>,
@@ -383,7 +381,7 @@ fn build_drag_targets(
             "{method} entities []: expected at least one point or entity id"
         )));
     }
-    let delta = decode_vector_cm(doc, method, raw_vector)?;
+    let delta = decode_vector_cm(method, raw_vector)?;
     let point_ids = collect_sorted_target_points(geom, entities)?;
     point_ids
         .into_iter()
@@ -439,21 +437,15 @@ fn shifted_target(
     })
 }
 
-pub(super) fn decode_vector_cm(
-    doc: &PartDocument,
-    method: &str,
-    raw: Option<&[f64]>,
-) -> Result<[f64; 2], Error> {
+/// The API contract gives each plain vector and position of a sketch in centimetres (#4426).
+pub(super) fn decode_vector_cm(method: &str, raw: Option<&[f64]>) -> Result<[f64; 2], Error> {
     let raw = raw.unwrap_or_default();
-    if raw.len() != 2 || !raw[0].is_finite() || !raw[1].is_finite() {
-        return Err(Error(format!(
-            "{method} vector {raw:?}: expected [dx, dy] with finite coordinates"
-        )));
+    match raw {
+        [dx, dy] if dx.is_finite() && dy.is_finite() => Ok([*dx, *dy]),
+        _ => Err(Error(format!(
+            "{method} vector {raw:?}: expected [dx, dy] with finite coordinates in cm"
+        ))),
     }
-    let units = doc.parameters().units();
-    let dx = units.from_preferred(raw[0], Dimension::Length).value;
-    let dy = units.from_preferred(raw[1], Dimension::Length).value;
-    Ok([dx, dy])
 }
 
 fn domain_err(err: DomainError) -> Error {

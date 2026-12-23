@@ -2,9 +2,9 @@
 //! What the window keeps from one frame to the next.
 
 use super::{
-    document_projection, edited_sketch, model_selection, navigation, section_view_modals,
-    shell_actions, sketch_marks, sketch_menu, sketch_overlay, sketch_preview, sketch_tool_input,
-    viewport_pick, work_overlay,
+    document_projection, edited_sketch, marking_menu, model_selection, navigation,
+    section_view_modals, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
+    sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::{Defect, DocumentId};
 use oblikovati_gui::BrowserFeatureRow;
@@ -30,19 +30,25 @@ pub(super) struct RuntimeFrameState {
     pub(super) exit_requested: bool,
     pub(super) auto_update_check: bool,
     pub(super) startup_update_checked: bool,
-    pub(super) last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    pub(super) shown_sheets: super::shown_sheets::ShownSheets,
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
+    /// The window has a renderer that can draw a picture of the model.
+    pub(super) takes_pictures: bool,
+    pub(super) picture_requests: Vec<shell_actions::pictures::ModelPicture>,
+    pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
     /// The window that was in front at the last look, to see a change of it.
     pub(super) front_window: Option<u64>,
     /// The sketch edits of the windows that are not in front.
     pub(super) parked_sketches: std::collections::BTreeMap<u64, edited_sketch::EditedSketch>,
-    /// The environment of the workspace is the sketch environment.
+    /// The user edits a 2D sketch of the active document.
     pub(super) in_sketch: bool,
+    /// The environment that the open sketch gave to the workspace.
+    pub(super) sketch_environment: oblikovati_api::types::Environment,
     pub(super) shown_once_prompts:
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
@@ -55,16 +61,17 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_base: Option<[f64; 2]>,
     pub(super) sketch_move_approved_geom: bool,
     pub(super) pick: viewport_pick::ViewportPickState,
+    /// Corners of the shown scene; a read of all triangles in each frame is too slow.
+    pub(super) scene_bounds: Option<[[f64; 3]; 2]>,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,
     pub(super) sketches: sketch_overlay::SketchOverlayState,
     pub(super) marks: sketch_marks::SketchMarkState,
-    pub(super) sketch_menu: sketch_menu::SketchMenuState,
+    pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
-    /// The sheet of the drawing in front, as it was at the last change of the document.
-    pub(super) sheet: Option<std::sync::Arc<oblikovati_foundation::SheetScene>>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,

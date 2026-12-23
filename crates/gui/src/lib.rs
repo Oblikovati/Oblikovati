@@ -33,9 +33,7 @@ pub use activity::GuiFrameActivity;
 pub use clipboard::GuiClipboard;
 mod chrome;
 mod color_scheme_state;
-mod command_bar;
 mod command_ids;
-pub use command_bar::types::*;
 mod commands;
 #[allow(unsafe_code)]
 mod context_owner;
@@ -88,7 +86,7 @@ pub use commands::*;
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,
 };
-pub use sketch_pick_cue::{GuiModelPickCue, GuiPickCueCandidate, GuiSketchPickCue};
+pub use sketch_pick_cue::{GuiPickCueCandidate, GuiSketchPickCue};
 mod sketch_pick_cue;
 pub use input::{GuiInputCapture, GuiInputEvent, GuiKey, GuiModifiers, GuiPointerButton};
 pub use oblikovati_viewport::{

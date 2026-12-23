@@ -14,13 +14,13 @@ pub struct GuiCommandState {
     pub histories: Vec<oblikovati_api::wire::TransactionHistory>,
     pub selection_filter: Option<crate::GuiSelectionFilter>,
     /// Per-environment marking-menu settings owned by the desktop.
-    pub marking_menus: Option<oblikovati_command_core::MarkingMenus>,
+    pub marking_menus: Option<std::sync::Arc<oblikovati_command_core::MarkingMenus>>,
     /// Render sketch marking commands as a classic linear menu.
     pub sketch_classic_menu: bool,
     /// Saved presentation of canvas marking-menu commands.
     pub marking_menu_display: oblikovati_command_core::MarkingMenuDisplay,
     /// The owner's effective shortcut state for a customization draft.
-    pub keymap: Option<oblikovati_command_core::Keymap>,
+    pub keymap: Option<std::sync::Arc<oblikovati_command_core::Keymap>>,
     /// Pointer coordinates in the current document’s displayed length unit.
     pub viewport_coordinates: Option<[f64; 2]>,
     /// Camera magnification as a percentage of the default camera scale.
@@ -38,10 +38,8 @@ pub struct GuiCommandState {
     pub sketch_inference_scope: Option<oblikovati_api::wire::SketchInferenceScopeView>,
     /// Transient type cue for a checked canvas pick.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
-    /// Transient type cue for a checked model face pick.
-    pub model_pick_cue: Option<crate::GuiModelPickCue>,
-    /// The picked point remains the toolbar anchor until the selected face changes.
-    pub face_toolbar_anchor: Option<crate::GuiModelPickCue>,
+    /// The pixel of the click that selected a face; the face label and the toolbar are beside it.
+    pub face_toolbar_anchor: Option<[i32; 2]>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
@@ -54,8 +52,6 @@ pub struct GuiCommandState {
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
-    /// Exact stable key of the selected body in the active document.
-    pub selected_body_key: Option<String>,
     /// Exact keys of all selected bodies, in selection order.
     pub selected_body_keys: Vec<String>,
     /// Number of selected faces of the active document.
@@ -66,6 +62,8 @@ pub struct GuiCommandState {
     pub document_storage: std::collections::BTreeMap<u64, GuiDocumentStorage>,
     /// Current drawing recipes, including drawings in detached windows.
     pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
+    /// The sheets that a window shows: of the active drawing and of each drawing in its own window.
+    pub drawing_sheets: std::collections::BTreeMap<u64, crate::GuiDrawingSheet>,
     pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
     /// Native template files in the selected project, if it supplies a catalog.
@@ -113,15 +111,13 @@ pub struct GuiCommandState {
     pub degrees_of_freedom_shown: bool,
     /// Freedom marks of the open sketch in window pixels.
     pub freedom_marks: Vec<crate::GuiFreedomMark>,
-    /// The active sheet of the drawing in front; `None` when no drawing is in front.
-    pub sheet_scene: Option<std::sync::Arc<oblikovati_foundation::SheetScene>>,
-    /// Lines of the running drawing command, in sheet millimetres.
-    pub sheet_preview: Vec<(oblikovati_foundation::SheetInk, Vec<[f64; 2]>)>,
+    /// The running command of the drawing in front.
+    pub sheet_tool: crate::GuiSheetTool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
-    /// The menu of the right mouse button in the open sketch.
-    pub sketch_context_menu: Option<crate::GuiSketchContextMenu>,
+    /// The menu of the right mouse button in the viewport.
+    pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
     pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
     pub sketch_ellipse_axis_preview: Option<[[i32; 2]; 2]>,
@@ -141,10 +137,8 @@ pub struct GuiCommandState {
     pub object_visibility: Option<oblikovati_api::wire::ObjectVisibilityView>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
     pub origin_visibility: oblikovati_command_core::OriginVisibility,
-    /// The chosen browser row's outline in the view, in pixels: a solid's edges or a sketch.
-    pub feature_edges: Vec<[[i32; 2]; 2]>,
-    /// Projected display segments grouped by the selected exact edge.
-    pub selected_edge_outlines: Vec<Vec<[[i32; 2]; 2]>>,
+    /// Top left pixel of the box around the selected items; the toolbar is above it.
+    pub selection_corner: Option<[i32; 2]>,
     pub origin_axes: Vec<crate::GuiOriginAxis>,
     pub origin_center: Option<[i32; 2]>,
     /// What the owner read from the file an Open dialog has selected.
@@ -171,7 +165,6 @@ pub struct GuiCommandState {
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     pub active_spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
-    pub command_bar: crate::GuiCommandBarState,
 }
 #[path = "state_methods.rs"]
 mod methods;

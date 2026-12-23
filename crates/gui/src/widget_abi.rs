@@ -319,14 +319,8 @@ pub(crate) fn literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &
 pub(crate) fn background_literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &str) {
     draw_literal_text(ui, position, color, text, true);
 }
-/// Draw below windows with a given font height; example: `background_sized_text(ui, point, 9., color, "A3")`.
-pub(crate) fn background_sized_text(
-    _: &Ui,
-    position: [f32; 2],
-    height: f32,
-    color: [f32; 4],
-    text: &str,
-) {
+/// Draw in the current window with a given font height; example: `sized_text(ui, point, 9., color, "A3")`.
+pub(crate) fn sized_text(_: &Ui, position: [f32; 2], height: f32, color: [f32; 4], text: &str) {
     let color: ImColor32 = color.into();
     // The byte slice outlives AddText, which copies its glyph vertices into the draw list.
     unsafe {

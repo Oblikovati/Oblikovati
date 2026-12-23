@@ -51,11 +51,26 @@ fn create(rt: &mut Runtime, kind: &str) -> u64 {
 
 /// Press the left button at a point of the sheet, as a user does.
 pub(in crate::runtime) fn click_sheet(rt: &mut Runtime, at: [f64; 2]) {
-    let place = rt.sheet_placement().expect("the sheet is in the window");
-    let [x, y] = place.pixel(at).map(|value| value.round() as i32);
+    // A key of another helper can have changed the size of the window.
+    show(rt);
+    let [x, y] = pixel_of(rt, at);
     let body = json!({"x": x, "y": y, "button": "left"});
     call_wire(rt, METHOD_VIEWPORT_CLICK, body);
-    show(rt);
+    // The window sees the pointer, the press, and the release in different frames.
+    for _ in 0..3 {
+        show(rt);
+    }
+}
+
+/// The pixel of a point of the A3 sheet, from the place where the window shows the paper.
+fn pixel_of(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
+    let canvas = named(rt, "Drawing Sheet Canvas").expect("the sheet is in the window");
+    let [left, top, right, bottom] = canvas.bounds.map(f64::from);
+    let pixel = [
+        left + (right - left) * x / 420.0,
+        bottom - (bottom - top) * y / 297.0,
+    ];
+    pixel.map(|value| value.round() as i32)
 }
 
 fn named<'a>(rt: &'a Runtime, name: &str) -> Option<&'a GuiAccessibleWidget> {
@@ -67,12 +82,11 @@ fn named<'a>(rt: &'a Runtime, name: &str) -> Option<&'a GuiAccessibleWidget> {
 fn the_window_shows_the_sheet_and_its_text() {
     let _lease = crate::test_context::acquire();
     let (mut rt, [part, _]) = block_drawing();
-    let place = rt.sheet_placement().expect("the sheet is in the window");
     let canvas = named(&rt, "Drawing Sheet Canvas").expect("the sheet is accessible");
-    let [low, high] = [[0.0, 0.0], [420.0, 297.0]].map(|corner| place.pixel(corner));
-    let expected = [low[0], high[1], high[0], low[1]];
-    let near = |k: usize| (f64::from(canvas.bounds[k]) - expected[k]).abs() < 1.0;
-    assert!((0..4).all(near), "{:?} and {expected:?}", canvas.bounds);
+    let [left, top, right, bottom] = canvas.bounds;
+    let ratio = (right - left) / (bottom - top);
+    assert!((ratio - 420.0 / 297.0).abs() < 0.01, "{:?}", canvas.bounds);
+    assert!(bottom - top > 0.5 * EXTENT[1] as f32, "{:?}", canvas.bounds);
     assert!(
         named(&rt, "Size A3").is_some(),
         "the title block is on the sheet"

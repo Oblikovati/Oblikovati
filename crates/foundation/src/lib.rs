@@ -97,10 +97,11 @@ pub use exact_bindings::ExactReferenceBindings;
 pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
-    DerivedReferenceName, DocumentIdentityIndex, FileIdentity, FileIdentityRecord, GuidSource,
-    IdentityRecordError, IdentityRegistration, IdentityRegistrationError, IdentityTransitionError,
-    OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError,
-    ReferenceScheme, SemanticReferenceName, SystemGuidSource, topology_reference_document,
+    CheckedParent, DerivedReferenceName, DocumentIdentityIndex, FileIdentity, FileIdentityRecord,
+    GuidSource, IdentityRecordError, IdentityRegistration, IdentityRegistrationError,
+    IdentityTransitionError, OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope,
+    ReferenceEnvelopeError, ReferenceScheme, SemanticReferenceName, SystemGuidSource,
+    topology_reference_document,
 };
 pub use ids::{
     BodyKey, DocumentId, EdgeKey, FaceKey, FeatureId, OccurrenceId, ParameterId, ProvenanceRecord,

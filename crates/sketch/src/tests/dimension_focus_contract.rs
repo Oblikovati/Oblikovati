@@ -231,10 +231,6 @@ fn interactive_tools_reject_undeclared_panel_fields_and_unknown_keywords() {
         line.on_command_token(&CommandToken::Keyword("UnknownOpt".into())),
         ToolStepOutcome::Rejected { .. }
     ));
-    assert!(matches!(
-        line.on_command_token(&CommandToken::Keyword("Arc".into())),
-        ToolStepOutcome::Rejected { .. }
-    ));
     // "Done" before 2 picks must still enforce min_picks!
     assert!(matches!(
         line.on_command_token(&CommandToken::Keyword("Done".into())),

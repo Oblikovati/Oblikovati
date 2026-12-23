@@ -45,12 +45,13 @@ pub(crate) fn edit(
     request: &EditFeatureArgs,
 ) -> Option<Result<PartFeatureDefinition, DomainError>> {
     let (kind, args) = args_of(current)?;
-    Some(edited(doc, eval, (kind, args), request))
+    Some(edited(doc, eval, current, (kind, args), request))
 }
 
 fn edited(
     doc: &PartDocument,
     eval: &mut PartEvaluationService,
+    current: &PartFeatureDefinition,
     (kind, mut args): (&str, Value),
     request: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
@@ -63,7 +64,12 @@ fn edited(
             "only args; the feature has no scalars and no picks",
         ));
     }
-    replace_args(&mut args, request.args.0.as_ref())?;
+    let changes = request.args.0.as_ref();
+    replace_args(&mut args, changes)?;
+    if let PartFeatureDefinition::ImportedModel(model) = current {
+        let has_new_path = changes.is_some_and(|changes| !changes[SOURCE_PATH].is_null());
+        return import::edited(doc, model, &args, has_new_path);
+    }
     add_feature_definition(&mut doc.clone(), eval, kind, &args).map(|(_, definition)| definition)
 }
 

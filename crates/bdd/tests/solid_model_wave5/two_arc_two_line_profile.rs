@@ -4,7 +4,7 @@
 
 use super::{
     add_arc_mm, add_circle_mm, add_constraint, add_feature, add_line_mm, assert_model_healthy,
-    create_part_doc, create_xy_sketch, list_bodies, spawn_live_desktop,
+    create_part_doc, create_xy_sketch, frame_origin_mm, list_bodies, spawn_live_desktop,
 };
 use oblikovati_api::{
     client::Client,
@@ -64,7 +64,7 @@ fn author_tilted_two_arc_two_line_sketch(client: &Client<&WireCaller>) -> i64 {
 fn create_tilted_sketch(client: &Client<&WireCaller>) -> i64 {
     let wp_args = CreateWorkPlaneArgs {
         kind: "fixed-frame".into(),
-        origin: Some(ORIGIN_MM.to_vec()),
+        origin: frame_origin_mm(ORIGIN_MM),
         x_axis: Some(X_AXIS.to_vec()),
         y_axis: Some(Y_AXIS.to_vec()),
         ..Default::default()
@@ -86,7 +86,7 @@ fn assert_single_closed_profile(client: &Client<&WireCaller>, sketch_index: i64)
         .expect("sketch.profiles")
         .profiles
         .unwrap_or_default();
-    assert_eq!(profiles.len(), 1);
+    assert_eq!(profiles.len(), 1, "expected 1 profile, got {profiles:?}");
     assert!(profiles[0].closed);
     assert!((profiles[0].area - 23.15).abs() < PROFILE_AREA_TOL_CM2);
 }

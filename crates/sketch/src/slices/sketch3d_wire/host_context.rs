@@ -27,6 +27,15 @@ pub(super) struct SpatialPlaneInput {
 pub(super) enum SpatialIncludeKind {
     Point([f64; 3]),
     Segment([f64; 3], [f64; 3]),
+    Curve(SpatialEdgeCurve),
+}
+
+/// A curved edge: its path, and the center and the normal of a round edge. The path of a round
+/// edge goes counterclockwise about the normal.
+#[derive(Clone, Debug)]
+pub(super) struct SpatialEdgeCurve {
+    pub round: Option<[[f64; 3]; 2]>,
+    pub path: Vec<[f64; 3]>,
 }
 
 /// Read-only host context (evaluated solid bodies, datum/face planes, and 3D include refs) for `sketch3d.*`.
@@ -41,6 +50,7 @@ pub(super) type RawFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
 pub(super) type RawPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
 pub(super) type RawPointEntry = (Vec<String>, [f64; 3]);
 pub(super) type RawSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
+pub(super) type RawCurveEntry = (Vec<String>, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>);
 
 impl SpatialHostContext {
     pub(super) fn from_slices(
@@ -48,6 +58,7 @@ impl SpatialHostContext {
         planes: &[RawPlaneEntry],
         points: &[RawPointEntry],
         segments: &[RawSegmentEntry],
+        curves: &[RawCurveEntry],
     ) -> Self {
         let mut ctx = Self::default();
         for (name, faces) in bodies {
@@ -64,6 +75,12 @@ impl SpatialHostContext {
             );
         }
         ctx.add_include_refs(points, segments);
+        let curves = curves.iter().map(|(aliases, round, path)| {
+            let (round, path) = (*round, path.clone());
+            let curve = SpatialEdgeCurve { round, path };
+            (aliases.clone(), SpatialIncludeKind::Curve(curve))
+        });
+        ctx.includes.extend(curves);
         ctx
     }
 

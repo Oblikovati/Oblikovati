@@ -14,13 +14,19 @@ mod command_words_tests;
 mod document_projection_tests;
 mod document_window_tests;
 mod drawing_canvas_tests;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod drawing_window_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
+mod keymap_tests;
 mod live_clipping_tests;
+mod marking_menu_tests;
+mod model_pictures_tests;
 mod model_selection_tests;
 mod native_loop_tests;
 mod navigation_tests;
+mod origin_items_tests;
 mod parameter_editor_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
@@ -39,12 +45,15 @@ mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
 mod sketch_grid_tests;
 mod sketch_marks_tests;
-mod sketch_menu_tests;
 mod sketch_overlay_tests;
+mod sketch_report_tests;
 pub(super) mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
+mod spatial_sketch_tests;
 mod surface_shading_tests;
+mod theme_files_tests;
 mod updater_wire_tests;
+mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
 mod window_chrome_tests;
@@ -114,10 +123,10 @@ pub(super) fn author_extruded_part(
     let sk = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [20.0, 0.0]],
-        [[20.0, 0.0], [20.0, 10.0]],
-        [[20.0, 10.0], [0.0, 10.0]],
-        [[0.0, 10.0], [0.0, 0.0]],
+        [[0.0, 0.0], [2.0, 0.0]],
+        [[2.0, 0.0], [2.0, 1.0]],
+        [[2.0, 1.0], [0.0, 1.0]],
+        [[0.0, 1.0], [0.0, 0.0]],
     ] {
         call_wire(
             rt,

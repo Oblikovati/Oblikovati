@@ -4,13 +4,16 @@
 
 use super::{
     SketchToolKind,
+    tool_fields::TEXT_STYLES,
+    tool_frame::frame_request,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
+use oblikovati_api::types::SKETCH_TEXT_FIELD_PLACEHOLDER;
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_PATTERN,
     METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
     METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT,
-    METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -30,7 +33,6 @@ pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
             | K::Offset
             | K::Move
             | K::Copy
-            | K::Rotate
             | K::Mirror
             | K::RectangularPattern
             | K::CircularPattern
@@ -39,6 +41,8 @@ pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
             | K::CreateBlock
             | K::PlaceBlock
             | K::ExplodeBlock
+            | K::RegionProperties
+            | K::EditCoordinateSystem
     )
 }
 
@@ -72,12 +76,15 @@ pub(super) fn tool_request(
             };
             transform(json!({"op": op, "entities": ids, "vector": vector}))
         }
-        K::Rotate => {
-            let angle = format!("{} rad", recipe.value("primary", sheet)?);
-            let center = point(recipe, points, 0)?;
-            transform(json!({"op": "rotate", "entities": ids, "center": center, "angle": angle}))
-        }
         K::Mirror => mirror(recipe, &ids),
+        K::RegionProperties => {
+            let profile = recipe.count("profile", 0..=i64::MAX)?;
+            Ok((
+                METHOD_SKETCH_REGION_PROPERTIES,
+                json!({"profileIndex": profile}),
+            ))
+        }
+        K::EditCoordinateSystem => frame_request(recipe, sheet),
         _ => pattern_or_block(recipe, points, &ids, sheet),
     }
 }
@@ -155,10 +162,50 @@ fn text(
         return Err(recipe.refused("text, got an empty field"));
     }
     let height = format!("{} cm", recipe.value("primary", sheet)?);
+    let (content, linked) = linked_text(content, sheet);
+    let runs = style_runs(recipe.text("text_style"), &content);
     Ok((
         METHOD_SKETCH_ADD_TEXT,
-        json!({"anchor": anchor, "text": content, "height": height}),
+        json!({
+            "anchor": anchor, "text": content, "height": height,
+            "formattingRuns": runs, "linkedFields": linked
+        }),
     ))
+}
+
+/// One run for all characters, or no run for plain text.
+fn style_runs(style: &str, content: &str) -> Value {
+    if style == TEXT_STYLES[0] {
+        return json!([]);
+    }
+    json!([{
+        "start": 0, "end": content.chars().count(),
+        "bold": style.contains("Bold"), "italic": style.contains("Italic"),
+        "underline": style == "Underline", "strikeThrough": style == "Strikethrough"
+    }])
+}
+
+/// Link each `<name>` that names a parameter; the other characters stay as the user typed them.
+fn linked_text(raw: &str, sheet: &ParameterSheet) -> (String, Vec<Value>) {
+    let (mut content, mut linked) = (String::new(), Vec::new());
+    let mut rest = raw;
+    while let Some((before, after)) = rest.split_once('<') {
+        content.push_str(before);
+        let name = after
+            .split_once('>')
+            .map(|(name, tail)| (name.trim(), tail));
+        let Some((name, tail)) = name.filter(|(name, _)| sheet.find(name).is_some()) else {
+            content.push('<');
+            rest = after;
+            continue;
+        };
+        let at = content.chars().count();
+        linked.push(json!({"at": at, "kind": "modelParameter", "parameter": name}));
+        content.push_str(SKETCH_TEXT_FIELD_PLACEHOLDER);
+        rest = tail;
+    }
+    content.push_str(rest);
+    (content, linked)
 }
 
 fn equation_curve(

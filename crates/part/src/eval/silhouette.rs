@@ -65,8 +65,7 @@ impl EvaluatedPart {
     ) -> Result<SketchPlane, DomainError> {
         let sketch = part.sketches().at_wire_index(index);
         let sketch = sketch.map_err(silhouette_err)?.id();
-        let [origin, x_axis, y_axis] = self.sketch_axes(part, sketch).map_err(silhouette_err)?;
-        SketchPlane::new(origin, x_axis, y_axis, Default::default()).map_err(silhouette_err)
+        self.sketch_plane(part, sketch).map_err(silhouette_err)
     }
 
     fn silhouette_targets(&self, reference: &str) -> Result<Vec<OutlineTarget>, DomainError> {
@@ -121,11 +120,13 @@ impl EvaluatedPart {
                 Some(at) => {
                     let keys = body.face_reference_keys(scope, document).ok()?;
                     left = at.checked_sub(keys.len()).or(Some(at));
-                    body.native_face(scope, document, keys.get(at)?).ok()?
+                    body.native_face(scope, document, keys.get(at)?)
+                        .ok()?
+                        .clone()
                 }
             };
             Some(OutlineTarget {
-                shape: face.clone(),
+                shape: face,
                 of_sheet: body.is_surface(),
             })
         })
