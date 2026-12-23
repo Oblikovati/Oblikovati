@@ -1,32 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Modal progress window shown while a document is opening and evaluating.
+//! The window that names the file while the application reads it.
 use crate::GuiFrameRequest;
 use crate::accessible_controls::AccessibleControls;
 
-/// Live state for the document-loading modal window.
+/// The file that the application opens; example: `filename: "piston.opd".into()`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiDocumentLoadingState {
     pub filename: String,
-    pub progress: f32,
-    pub detail: String,
 }
 
 impl GuiDocumentLoadingState {
-    /// Create a loading state with clamped progress in `0.0..=1.0`.
-    /// Example: `GuiDocumentLoadingState::new("piston.opd", 0.25, "Opening document...")`.
-    pub fn new(filename: impl Into<String>, progress: f32, detail: impl Into<String>) -> Self {
-        let clamped = if progress.is_finite() {
-            progress.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        Self {
-            filename: filename.into(),
-            progress: clamped,
-            detail: detail.into(),
-        }
-    }
-
     /// Canonical modal title `"Loading <filename>"`.
     pub fn title(&self) -> String {
         format!("Loading {}", self.filename)
@@ -68,20 +51,7 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
         .build(|| {
             ui.plain_text(&title);
             ui.spacing();
-            let progress = if loading.progress.is_finite() {
-                loading.progress.clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let percent = format!("{:.0}%", progress * 100.0);
-            imgui::ProgressBar::new(progress)
-                .size([320.0, 20.0])
-                .overlay_text(&percent)
-                .build(ui);
-            if !loading.detail.is_empty() {
-                ui.spacing();
-                ui.text_disabled(&loading.detail);
-            }
+            ui.text_disabled("Reading the file...");
         });
 }
 
@@ -105,11 +75,9 @@ mod tests {
     fn loading_modal_renders_when_active_and_disappears_when_cleared() {
         let mut engine = GuiFrameEngine::new().unwrap();
         let commands = GuiCommandState {
-            document_loading: Some(GuiDocumentLoadingState::new(
-                "piston.opd",
-                0.45,
-                "Evaluating model...",
-            )),
+            document_loading: Some(GuiDocumentLoadingState {
+                filename: "piston.opd".into(),
+            }),
             ..Default::default()
         };
         let request = test_request(commands);
@@ -119,18 +87,11 @@ mod tests {
         let cleared_request = test_request(GuiCommandState::default());
         let cleared_frame = engine.frame(&cleared_request).unwrap();
         assert!(!cleared_frame.draws.batches.is_empty());
+        let mut named = active_frame.accessible_widgets.iter();
+        assert!(named.any(|widget| widget.label == "Loading piston.opd"));
         assert_ne!(
             active_frame.draws.batches.len(),
             cleared_frame.draws.batches.len()
         );
-    }
-
-    #[test]
-    fn loading_state_clamps_progress_and_formats_title() {
-        let state = GuiDocumentLoadingState::new("piston.opd", 1.5, "Done");
-        assert_eq!(state.title(), "Loading piston.opd");
-        assert_eq!(state.progress, 1.0);
-        let nan_state = GuiDocumentLoadingState::new("part.opd", f32::NAN, "");
-        assert_eq!(nan_state.progress, 0.0);
     }
 }

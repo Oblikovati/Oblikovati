@@ -98,6 +98,12 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, &str)] = &[
         "F8",
     ),
     (
+        "Sketch.SelectionPriority",
+        "Selection Priority",
+        SKETCH_ENVIRONMENT,
+        "Shift+F10",
+    ),
+    (
         "Assembly.FreeMove",
         "Free Move",
         BASE_ENVIRONMENT,

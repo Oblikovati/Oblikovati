@@ -6,16 +6,13 @@ use super::DesktopRuntime;
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_DRIVE_DIMENSION,
 };
-use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use oblikovati_gui::{
-    GuiConstraintDialogKind, GuiConstraintDialogState, GuiDimensionAction, GuiShellAction,
-    GuiSketchConstraint,
+    GuiConstraintDialogKind, GuiConstraintDialogState, GuiShellAction, GuiSketchConstraint,
 };
 use oblikovati_viewport::ViewportCapture;
 use oblikovati_workspace::DocumentFiles;
 
-const SKETCH_DIMENSION: &str = "Sketch.Dimension";
 const RELATION_METHODS: [&str; 3] = [
     METHOD_SKETCH_ADD_CONSTRAINT,
     METHOD_SKETCH_ADD_DIMENSION,
@@ -35,7 +32,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::ConstrainSketch(c) => {
                 self.start_sketch_relation(constraint_command(*c))
             }
-            GuiShellAction::Dimension(d) => self.apply_gui_dimension_action(d),
             _ => return false,
         }
         true
@@ -89,39 +85,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.prompt_preferences = self.frame.prompt_preferences.with(kind, frequency);
     }
 
-    fn apply_gui_dimension_action(&mut self, action: &GuiDimensionAction) {
-        match action {
-            GuiDimensionAction::Start | GuiDimensionAction::OpenProperties => {
-                self.start_sketch_relation(SKETCH_DIMENSION);
-            }
-            GuiDimensionAction::Apply {
-                expression, driven, ..
-            } => self.apply_gui_dimension_value(expression, *driven),
-            other => self.status_message = super::shell_actions::unavailable(other),
-        }
-    }
-
     /// Start a constraint tool. Each start can show its notice one time.
-    fn start_sketch_relation(&mut self, command: &str) {
+    pub(super) fn start_sketch_relation(&mut self, command: &str) {
         self.reset_constraint_once_prompts();
         self.run_command_or_status(command);
-    }
-
-    fn apply_gui_dimension_value(&mut self, expression: &str, driven: bool) {
-        if self.active_sketch_tool().as_deref() != Some(SKETCH_DIMENSION) {
-            self.status_message = format!(
-                "dimension value {expression:?}: expected an active Dimension tool with a selection"
-            );
-            return;
-        }
-        let values = [
-            ("value", PanelValue::Expression(expression.to_owned())),
-            ("driven", PanelValue::Toggle(driven)),
-        ];
-        for (field, value) in values {
-            self.workspace.edit_active_tool_field(field, value);
-        }
-        self.finish_sketch_tool(false);
     }
 
     /// Call the host, and show the notice when it refuses a constraint or a dimension.
@@ -276,6 +243,15 @@ fn constraint_command(constraint: GuiSketchConstraint) -> &'static str {
         GuiSketchConstraint::Tangent => "Sketch.Tangent",
         GuiSketchConstraint::Symmetric => "Sketch.Symmetric",
         GuiSketchConstraint::Smooth => "Sketch.Smooth",
+    }
+}
+
+/// The constraint whose mark the cursor shows; only these two tools have a mark.
+pub(super) fn constraint_at_cursor(command: &str) -> Option<GuiSketchConstraint> {
+    match command {
+        "Sketch.Horizontal" => Some(GuiSketchConstraint::Horizontal),
+        "Sketch.Vertical" => Some(GuiSketchConstraint::Vertical),
+        _ => None,
     }
 }
 

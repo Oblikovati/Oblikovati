@@ -165,6 +165,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let idle = self.workspace.repl().active_tool().is_none();
         let selected = self.workspace.selected_sketch_entities().into_iter();
         commands.sketch_at_ready = idle;
+        commands.dimension_tool_active = self.dimension_tool_is_active();
+        let tool = self.active_sketch_tool();
+        commands.active_sketch_constraint =
+            tool.and_then(|tool| crate::runtime::prompt_modals::constraint_at_cursor(&tool));
         commands.sketch_format_available = idle;
         commands.sketch_selection.entities = selected
             .map(|entity| (DocumentSketchId(sketch), SketchLocalEntityId(entity)))

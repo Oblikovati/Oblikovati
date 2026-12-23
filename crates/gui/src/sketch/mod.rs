@@ -11,8 +11,7 @@ pub(crate) fn draw_viewport_overlays(
     request: &crate::GuiFrameRequest,
     dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
 ) -> Vec<crate::GuiSketchMark> {
-    crate::sketch_pick_cue::draw_sketch_pick_cue(ui, request);
-    crate::sketch_pick_cue::draw_model_pick_cue(ui, request);
+    crate::model_pick_cue::draw_model_pick_cue(ui, request);
     axes::draw(ui, request);
     crate::declarative::freedom_marks::draw_freedom_marks(ui, request);
     crate::declarative::gizmo_lines::draw_gizmo_lines(ui, request);

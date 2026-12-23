@@ -57,7 +57,6 @@ impl GuiCommandState {
 
     pub(crate) fn validate(&self) -> Result<(), String> {
         crate::history_browser::validate_histories(&self.histories)?;
-        crate::dimensions::validate_dimension_draft(self)?;
         crate::dimension_labels::validate_dimension_labels(&self.dimension_labels)?;
         crate::document_tabs::validate_documents(&self.documents)?;
         for (id, name) in &self.document_model_states {

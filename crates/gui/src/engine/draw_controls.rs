@@ -266,12 +266,7 @@ impl GuiFrameEngine {
         let dock_lifecycle_changed = self.dock_lifecycle.reconcile_native_tabs(ui)?;
         let snapshot = self.capture_controls(request.extent)?;
         let extra_layout = cancelled_pick || self.workspace_needs_frame(home_was_active);
-        let flags = [
-            keys.tool_keyboard,
-            popup_open,
-            dock_lifecycle_changed,
-            extra_layout,
-        ];
+        let flags = [popup_open, dock_lifecycle_changed, extra_layout];
         let over = (self.dimension_value_editor.over_label, false, false);
         let accessible_widgets =
             crate::accessibility::finish_frame_capture(accessible_capture, request.layout_scale());

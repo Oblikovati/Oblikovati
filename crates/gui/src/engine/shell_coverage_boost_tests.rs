@@ -89,7 +89,7 @@ fn drawing_general_table_operations_cover_formatting_sorting_and_mutation() {
 }
 
 #[test]
-fn dimension_linear_menus_and_command_window_interactions_render() {
+fn a_right_click_renders_with_the_dimension_tool_and_the_command_window() {
     let mut engine = GuiFrameEngine::new().unwrap();
     engine.command_window_mut().set_open(true);
     let mut req = GuiFrameRequest {
@@ -101,12 +101,6 @@ fn dimension_linear_menus_and_command_window_interactions_render() {
             authoring: crate::GuiAuthoringContext::Sketch,
             sketch_at_ready: true,
             dimension_tool_active: true,
-            dimension_orientation: Some("aligned".into()),
-            dimension_type: Some(crate::GuiDimensionTypeMenu {
-                current: "diameter".into(),
-                offers_arc_length: true,
-            }),
-            driven_style_error: Some("Over-constrained sketch".into()),
             ..Default::default()
         },
         status: None,

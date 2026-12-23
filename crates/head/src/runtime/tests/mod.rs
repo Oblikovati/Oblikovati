@@ -14,12 +14,14 @@ mod client_graphics_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
+mod document_loading_tests;
 mod document_projection_tests;
 mod document_window_tests;
 mod drawing_canvas_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod drawing_window_tests;
 mod express_producer_tests;
+mod frame_command_guard_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
 mod gizmo_tests;
@@ -47,6 +49,7 @@ mod sketch3d_picks_tests;
 mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
+mod sketch_dimension_menu_tests;
 mod sketch_grid_tests;
 mod sketch_marks_tests;
 mod sketch_overlay_tests;

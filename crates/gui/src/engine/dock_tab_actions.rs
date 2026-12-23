@@ -35,18 +35,13 @@ impl super::GuiFrameEngine {
     pub(super) fn finalize_frame_activity(
         &mut self,
         request: &crate::GuiFrameRequest,
-        flags: [bool; 4],
+        flags: [bool; 3],
         over: (bool, bool, bool),
     ) -> Result<(crate::GuiInputCapture, crate::GuiFrameActivity), String> {
-        let [
-            tool_keyboard,
-            popup_open,
-            dock_lifecycle_changed,
-            extra_layout,
-        ] = flags;
+        let [popup_open, dock_lifecycle_changed, extra_layout] = flags;
         let mut activity = super::frame_activity()?;
         let mut capture = super::input_capture(self.context.io());
-        let kb = [tool_keyboard, popup_open, activity.pending_navigation];
+        let kb = [popup_open, activity.pending_navigation];
         self.update_keyboard_capture(&mut capture, request, kb);
         let pop = (popup_open, self.dock_editor_consumed_escape());
         super::draw_controls::feature_actions::finish_frame_capture(

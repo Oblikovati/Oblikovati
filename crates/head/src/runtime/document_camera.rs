@@ -162,7 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
+    pub(super) fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
         let path = Path::new(&req.full_document_name);
         let opened = self.workspace.open_document_with_options(
             path,

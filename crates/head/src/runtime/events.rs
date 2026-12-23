@@ -53,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             self.note_cursor(*position);
+            self.frame.marks.entity_first = self.entity_has_priority(*position);
             self.drag_sketch_label(*position);
         }
         match input_routing::released_button(event) {
