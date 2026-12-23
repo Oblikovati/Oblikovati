@@ -58,6 +58,17 @@ fn persists_curve_on_face_in_recipe_round_trip() {
         .expect("updated");
     assert_eq!(updated.curves_on_face().len(), 1);
     assert_eq!(updated.curves_on_face()[0].display_name(), "Curve On Face1");
+    let samples = updated.curve_on_face_samples(&curve).expect("samples");
+    // Three points are not on one straight line, thus the smooth curve is longer than the chords.
+    let length = |points: &[[f64; 3]]| -> f64 {
+        let steps = points.windows(2);
+        steps
+            .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
+            .sum()
+    };
+    let fits = updated.curve_on_face_positions(&curve).expect("fit points");
+    assert!(fits.iter().all(|fit| samples.contains(fit)));
+    assert!(length(&samples) > length(&fits) + 1e-3);
     let restored = SpatialSketch::from_recipe(&updated.recipe()).expect("restored");
     assert_eq!(restored.curves_on_face(), &[curve]);
 }

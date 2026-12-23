@@ -113,7 +113,10 @@ impl SpatialStrokes {
         let intersections = sketch.intersection_curves().iter();
         let intersections = intersections.map(|curve| (curve.id, through(&curve.endpoints)));
         let on_faces = sketch.curves_on_face().iter();
-        let on_faces = on_faces.map(|curve| (curve.id, through(&curve.fit_points)));
+        let on_faces = on_faces.map(|curve| {
+            let points = sketch.curve_on_face_samples(curve);
+            (curve.id, points.ok_or_else(missing_points))
+        });
         let projected = sketch.projected_curves().iter();
         let projected = projected.map(|curve| (curve.id, Ok(curve.projected_points.clone())));
         let included = sketch.included_curves().iter().map(|curve| {

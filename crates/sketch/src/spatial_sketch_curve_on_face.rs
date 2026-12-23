@@ -5,6 +5,9 @@ use std::collections::BTreeSet;
 use super::{SpatialSketch, SpatialSketchPoint};
 use crate::sketch::SketchEntityId;
 
+/// Chords between two fit points; the 3D splines of a sweep have the same number.
+const SPAN_SEGMENTS: usize = 24;
+
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -171,6 +174,28 @@ impl SpatialSketch {
             .iter()
             .map(|&id| self.point(id).map(|pt| pt.position))
             .collect()
+    }
+
+    /// The smooth curve through the fit points. The display and the sweep use the same points,
+    /// thus the path of a sweep is the curve in the picture. `None` when a fit point is missing.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) {
+    ///     let _ = s.curve_on_face_samples(&s.curves_on_face()[0]);
+    /// }
+    /// ```
+    pub fn curve_on_face_samples(&self, curve: &SpatialSketchCurveOnFace) -> Option<Vec<[f64; 3]>> {
+        let positions = self.curve_on_face_positions(curve)?;
+        // Two points make an exact straight line, which needs no samples.
+        if positions.len() == 2 {
+            return Some(positions);
+        }
+        Some(sample_curve_on_face(
+            &positions,
+            curve.closed,
+            SPAN_SEGMENTS,
+        ))
     }
 
     /// Replace Curves On Face while preserving all other sketch geometry.

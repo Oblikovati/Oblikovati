@@ -257,12 +257,9 @@ fn collect_spatial_derived(spatial: &SpatialSketch, open: &mut Vec<OpenCurve>) {
         push_point_span(proj.id, &proj.projected_points, open);
     }
     for cof in spatial.curves_on_face().iter().filter(|c| !c.construction) {
-        let pts: Vec<[f64; 3]> = cof
-            .fit_points
-            .iter()
-            .filter_map(|&pid| spatial.point(pid).map(|p| p.position))
-            .collect();
-        push_point_span(cof.id, &pts, open);
+        if let Some(pts) = spatial.curve_on_face_samples(cof) {
+            push_point_span(cof.id, &pts, open);
+        }
     }
 }
 

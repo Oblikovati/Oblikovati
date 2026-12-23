@@ -219,25 +219,13 @@ fn sample_derived_curve(
     if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
         return require_min_samples(id, proj.projected_points.clone());
     }
-    if let Some(pts) = sample_curve_on_face(spatial, id)? {
-        return require_min_samples(id, pts);
+    if let Some(on_face) = spatial.curve_on_face(id) {
+        let pts = spatial.curve_on_face_samples(on_face);
+        let missing = || invalid_curve(id, "curve on face: expected all fit points in the sketch");
+        return require_min_samples(id, pts.ok_or_else(missing)?);
     }
     let msg = format!("unsupported curve {:?}", spatial.id());
     Err(invalid_curve(id, &msg))
-}
-
-fn sample_curve_on_face(
-    spatial: &SpatialSketch,
-    id: SketchEntityId,
-) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
-    let Some(cof) = spatial.curves_on_face().iter().find(|c| c.id == id) else {
-        return Ok(None);
-    };
-    cof.fit_points
-        .iter()
-        .map(|&p| require_point(spatial, p, id))
-        .collect::<Result<Vec<_>, _>>()
-        .map(Some)
 }
 
 fn require_min_samples(
