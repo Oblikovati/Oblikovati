@@ -235,7 +235,7 @@ impl Sketch3DInteractiveTool {
                 && self.has_radius());
         if ready {
             return ToolStepOutcome::Committed {
-                message: format!("Committed {}", meta.label),
+                message: meta.label.into(),
             };
         }
         ToolStepOutcome::Continue {
@@ -257,7 +257,7 @@ impl Sketch3DInteractiveTool {
         self.radius_expr = Some(format!("{value} cm"));
         if self.kind == Sketch3DCommandKind::Circle && !self.points.is_empty() {
             return ToolStepOutcome::Committed {
-                message: format!("Committed {}", meta.label),
+                message: meta.label.into(),
             };
         }
         ToolStepOutcome::Continue {
@@ -446,7 +446,7 @@ impl InteractiveTool for Sketch3DInteractiveTool {
         }
         let label = SKETCH3D_META[self.kind as usize].label;
         ToolStepOutcome::Committed {
-            message: format!("Committed {label}"),
+            message: label.into(),
         }
     }
 
