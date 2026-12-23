@@ -4,11 +4,11 @@ use crate::kernel::{
     DrawingProjectionFrame, TransientBrepRegistry,
     checked_shape::analytic_properties,
     edge_projection::project_edge,
-    section_cut::{SectionCut, cut_in_front_of},
+    section_cut::{ViewCut, front_height},
 };
 use martensite_tkbrep::topods::Shape;
 use oblikovati_api::wire::CreatePrimitiveArgs;
-use oblikovati_foundation::PlanarCurve;
+use oblikovati_foundation::{PlanarCurve, PlanarWindow};
 use std::f64::consts::PI;
 
 const TOL: f64 = crate::tolerances::PLANARITY_SEW_TOL;
@@ -28,56 +28,107 @@ fn cylinder() -> Shape {
     registry.shape(handle).unwrap().clone()
 }
 
-fn plane(origin: [f64; 3], normal: [f64; 3], x_direction: [f64; 3]) -> DrawingProjectionFrame {
-    DrawingProjectionFrame {
-        origin,
-        normal,
-        x_direction,
-    }
+/// The view from above, with its origin on the lower end of the cylinder.
+const FROM_ABOVE: DrawingProjectionFrame = DrawingProjectionFrame {
+    origin: [0.0; 3],
+    normal: [0.0, 0.0, 1.0],
+    x_direction: [1.0, 0.0, 0.0],
+};
+
+fn sectioned(height: f64, depth: Option<f64>) -> Result<ViewCut, String> {
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    cut.section([0.0, 0.0, height], depth)?;
+    Ok(cut)
 }
 
-fn volume(cut: &SectionCut) -> f64 {
+/// The radii of the circles of the cut faces.
+fn border_radii(cut: &ViewCut) -> Vec<f64> {
+    let map = |[x, y, _]: [f64; 3]| Ok([x, y]);
+    let radius = |edge: &Shape| match project_edge(edge, &map, 0.01).unwrap() {
+        PlanarCurve::Arc(arc) if arc.is_circular() => arc.radii[0],
+        other => panic!("expected a circle, got {other:?}"),
+    };
+    cut.borders().unwrap().iter().map(radius).collect()
+}
+
+fn volume(cut: &ViewCut) -> f64 {
     let measure = |shape| analytic_properties(shape, "section test").unwrap().volume;
     cut.remaining.iter().map(measure).sum()
 }
 
 #[test]
 fn a_cut_across_the_axis_has_one_exact_circle() {
-    let up = plane([0.0, 0.0, 3.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
-    let cut = cut_in_front_of(&[cylinder()], up, None).unwrap();
+    let cut = sectioned(3.0, None).unwrap();
     assert!((volume(&cut) - 12.0 * PI).abs() < TOL);
-    let map = |[x, y, _]: [f64; 3]| Ok([x, y]);
-    let borders: Vec<_> = cut
-        .cut_edges
-        .iter()
-        .map(|edge| project_edge(edge, &map, 0.01).unwrap())
-        .collect();
+    let radii = border_radii(&cut);
     assert!(
-        borders
-            .iter()
-            .all(|c| matches!(c, PlanarCurve::Arc(arc) if (arc.radii[0] - 2.0).abs() < TOL)),
-        "{borders:?}"
+        radii.len() == 1 && (radii[0] - 2.0).abs() < TOL,
+        "{radii:?}"
     );
 }
 
 #[test]
 fn a_depth_keeps_only_the_material_near_the_plane() {
-    let up = plane([0.0, 0.0, 3.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
-    let cut = cut_in_front_of(&[cylinder()], up, Some(1.0)).unwrap();
+    let cut = sectioned(3.0, Some(1.0)).unwrap();
     assert!((volume(&cut) - 4.0 * PI).abs() < TOL);
 }
 
 #[test]
 fn a_plane_without_material_behind_it_is_refused() {
-    let below = plane([0.0, 0.0, -1.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
-    let refused = cut_in_front_of(&[cylinder()], below, None).err().unwrap();
-    assert!(refused.contains("material behind it"), "{refused}");
+    let refused = sectioned(-1.0, None).err().unwrap();
+    assert!(refused.contains("leaves material behind it"), "{refused}");
 }
 
 #[test]
 fn a_plane_in_front_of_the_body_cuts_nothing() {
-    let above = plane([0.0, 0.0, 9.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
-    let cut = cut_in_front_of(&[cylinder()], above, None).unwrap();
-    assert!(cut.cut_edges.is_empty());
+    let cut = sectioned(9.0, None).unwrap();
+    assert!(cut.borders().unwrap().is_empty());
     assert!((volume(&cut) - 16.0 * PI).abs() < TOL);
+}
+
+#[test]
+fn a_pocket_removes_the_material_above_its_floor() {
+    let window = PlanarWindow::Disc {
+        center: [0.5, 0.0],
+        radius: 1.0,
+    };
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    cut.pocket((window, Some(3.0))).unwrap();
+    assert!((volume(&cut) - 15.0 * PI).abs() < TOL);
+    let radii = border_radii(&cut);
+    assert!(
+        radii.len() == 1 && (radii[0] - 1.0).abs() < TOL,
+        "{radii:?}"
+    );
+}
+
+#[test]
+fn a_pocket_without_a_floor_goes_through() {
+    let window = PlanarWindow::Rectangle {
+        min: [0.0, -9.0],
+        max: [9.0, 9.0],
+    };
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    cut.pocket((window, None)).unwrap();
+    assert!((volume(&cut) - 8.0 * PI).abs() < TOL);
+    assert!(cut.borders().unwrap().is_empty(), "it has no floor");
+}
+
+#[test]
+fn a_floor_in_front_of_the_model_is_refused() {
+    let window = PlanarWindow::Disc {
+        center: [0.0; 2],
+        radius: 1.0,
+    };
+    let mut cut = ViewCut::new(vec![cylinder()], FROM_ABOVE);
+    let refused = cut.pocket((window, Some(90.0))).unwrap_err();
+    assert!(refused.contains("below the front"), "{refused}");
+}
+
+#[test]
+fn the_front_height_is_the_first_material_that_the_viewer_sees() {
+    let shapes = [cylinder()];
+    let height = front_height(&shapes, FROM_ABOVE, [1.0, 1.0]).unwrap();
+    assert!((height.unwrap() - 4.0).abs() < TOL);
+    assert_eq!(front_height(&shapes, FROM_ABOVE, [5.0, 0.0]).unwrap(), None);
 }

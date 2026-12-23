@@ -1,82 +1,248 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The material behind a section plane, and the edges of the faces that the plane makes.
+//! The cuts of a drawing view on the B-rep: section planes and break-out pockets (#4427).
 
 use super::{
     body_queries::collect_unique_shapes,
     overlap::{bounds, have_separate_bounds},
-    prism::DrawingProjectionFrame,
+    prism::{DrawingProjectionFrame, snapshot::nearest_face_distance},
 };
 use crate::tolerances::PLANARITY_SEW_TOL;
-use martensite_tkbo::brep_algo_api::BRepAlgoAPICommon;
-use martensite_tkbrep::{brep_adaptor::BRepAdaptorSurface, topods, topods::Shape};
+use martensite_tkbo::brep_algo_api::{BRepAlgoAPICommon, BRepAlgoAPICut};
+use martensite_tkbrep::{brep::BRepTool, brep_adaptor::BRepAdaptorSurface, topods, topods::Shape};
 use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::ShapeEnum};
 use martensite_tkmath::{
     geom_abs::SurfaceType,
-    gp::{Axis2, Direction3, Point3},
+    gp::{Axis2, Direction3, Line3, Point3},
 };
-use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeBox;
+use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeBox, BRepPrimAPIMakeCylinder};
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+use oblikovati_foundation::PlanarWindow;
 
-/// What stays of placed bodies when all material in front of a plane is removed.
-pub(crate) struct SectionCut {
+/// A pocket that a break-out makes: its outline on the view plane, and the height of its floor
+/// toward the viewer. A pocket without a floor goes through all the material.
+pub(crate) type Pocket = (PlanarWindow, Option<f64>);
+
+/// What stays of placed bodies after the cuts of a view.
+pub(crate) struct ViewCut {
     pub remaining: Vec<Shape>,
-    /// The edges of the cut faces, body by body: an edge between two bodies is there two times.
-    pub cut_edges: Vec<Shape>,
+    frame: DrawingProjectionFrame,
+    /// The planes that the cuts made, and the part of the plane that belongs to the cut.
+    planes: Vec<([f64; 3], Option<PlanarWindow>)>,
 }
 
-/// Keep the material from `plane.origin` away from the viewer (`plane.normal`), to `depth`.
-pub(crate) fn cut_in_front_of(
-    shapes: &[Shape],
-    plane: DrawingProjectionFrame,
-    depth: Option<f64>,
-) -> Result<SectionCut, String> {
-    let slab = slab_behind(shapes, plane, depth)?;
-    let mut cut = SectionCut {
-        remaining: Vec::new(),
-        cut_edges: Vec::new(),
-    };
-    for shape in shapes {
-        if have_separate_bounds(shape, &slab)? {
-            continue;
+impl ViewCut {
+    /// `frame.normal` points to the viewer and is the normal of all cut planes.
+    pub(crate) fn new(shapes: Vec<Shape>, frame: DrawingProjectionFrame) -> Self {
+        Self {
+            remaining: shapes,
+            frame,
+            planes: Vec::new(),
         }
-        let common = BRepAlgoAPICommon::from_shapes(shape, &slab)
-            .map_err(|cause| format!("section cut: {cause}"))?;
-        let kept = common.shape().to_shape();
-        if collect_unique_shapes(&kept, ShapeEnum::Face, ShapeEnum::Shape)?.is_empty() {
-            continue;
+    }
+
+    /// Remove all material in front of the plane through `origin`, and all that is more than
+    /// `depth` behind it.
+    pub(crate) fn section(&mut self, origin: [f64; 3], depth: Option<f64>) -> Result<(), String> {
+        let slab = slab_behind(&self.remaining, self.frame, origin, depth)?;
+        self.replace_each(|shape| {
+            if have_separate_bounds(shape, &slab)? {
+                return Ok(None);
+            }
+            let common = BRepAlgoAPICommon::from_shapes(shape, &slab)
+                .map_err(|cause| format!("section cut: {cause}"))?;
+            Ok(Some(common.shape().to_shape()))
+        })?;
+        self.planes.push((origin, None));
+        self.require_material("section plane", &origin)
+    }
+
+    pub(crate) fn pocket(&mut self, (window, floor): Pocket) -> Result<(), String> {
+        let tool = pocket_tool(&self.remaining, self.frame, window, floor)?;
+        self.replace_each(|shape| {
+            if have_separate_bounds(shape, &tool)? {
+                return Ok(Some(shape.clone()));
+            }
+            let cut = BRepAlgoAPICut::from_shapes(shape, &tool)
+                .map_err(|cause| format!("break-out cut: {cause}"))?;
+            Ok(Some(cut.shape().to_shape()))
+        })?;
+        if let Some(height) = floor {
+            let (at, normal) = (self.frame.origin, self.frame.normal);
+            let origin = std::array::from_fn(|k| at[k] + height * normal[k]);
+            self.planes.push((origin, Some(window)));
         }
-        cut.cut_edges.extend(edges_on_plane(&kept, plane)?);
-        cut.remaining.push(kept);
+        self.require_material("break-out", &window)
     }
-    if cut.remaining.is_empty() {
-        return Err(format!(
-            "section plane at {:?} along {:?}: expected a plane with material behind it",
-            plane.origin, plane.normal
-        ));
+
+    fn replace_each(
+        &mut self,
+        cut: impl Fn(&Shape) -> Result<Option<Shape>, String>,
+    ) -> Result<(), String> {
+        let mut kept = Vec::with_capacity(self.remaining.len());
+        for shape in &self.remaining {
+            let Some(result) = cut(shape)? else { continue };
+            if !collect_unique_shapes(&result, ShapeEnum::Face, ShapeEnum::Shape)?.is_empty() {
+                kept.push(result);
+            }
+        }
+        self.remaining = kept;
+        Ok(())
     }
-    Ok(cut)
+
+    fn require_material(&self, cut: &str, at: &dyn std::fmt::Debug) -> Result<(), String> {
+        if self.remaining.is_empty() {
+            return Err(format!(
+                "{cut} {at:?}: expected a cut that leaves material behind it"
+            ));
+        }
+        Ok(())
+    }
+
+    /// The edges of the cut faces, body by body: an edge between two bodies is there two times.
+    pub(crate) fn borders(&self) -> Result<Vec<Shape>, String> {
+        let mut edges = Vec::new();
+        for shape in &self.remaining {
+            for face in collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)? {
+                if self.is_cut_face(&face)? {
+                    let own = collect_unique_shapes(&face, ShapeEnum::Edge, ShapeEnum::Shape)?;
+                    edges.extend(own);
+                }
+            }
+        }
+        Ok(edges)
+    }
+
+    fn is_cut_face(&self, face: &Shape) -> Result<bool, String> {
+        for (origin, window) in &self.planes {
+            let plane = DrawingProjectionFrame {
+                origin: *origin,
+                ..self.frame
+            };
+            if is_on_plane(face, plane)? && self.is_in_window(face, *window)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// A face of the model can be on the floor plane of a pocket but outside the pocket.
+    fn is_in_window(&self, face: &Shape, window: Option<PlanarWindow>) -> Result<bool, String> {
+        let Some(window) = window else {
+            return Ok(true);
+        };
+        let borders = window.borders();
+        for vertex in collect_unique_shapes(face, ShapeEnum::Vertex, ShapeEnum::Shape)? {
+            let vertex = topods::vertex(&vertex).map_err(|cause| cause.to_string())?;
+            let at = BRepTool::pnt(&vertex).map_err(|cause| cause.to_string())?;
+            let seen = on_view_plane([at.x(), at.y(), at.z()], self.frame);
+            if borders.iter().any(|b| b.excess(seen) > PLANARITY_SEW_TOL) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// The coordinates of `point` on the plane of `frame`, which has unit axes at right angles.
+pub(crate) fn on_view_plane(point: [f64; 3], frame: DrawingProjectionFrame) -> [f64; 2] {
+    let offset = std::array::from_fn(|k| point[k] - frame.origin[k]);
+    let up = cross(frame.normal, frame.x_direction);
+    [dot(frame.x_direction, offset), dot(up, offset)]
 }
 
 /// A box that starts at the plane and is larger than the bodies in all other directions.
 fn slab_behind(
     shapes: &[Shape],
-    plane: DrawingProjectionFrame,
+    frame: DrawingProjectionFrame,
+    origin: [f64; 3],
     depth: Option<f64>,
 ) -> Result<Shape, String> {
     let (center, reach) = center_and_reach(shapes)?;
-    let away = plane.normal.map(|value| -value);
-    let axes = axes_at(plane.origin, away, plane.x_direction)?;
+    let away = frame.normal.map(|value| -value);
+    let axes = axes_at(origin, away, frame.x_direction)?;
     let (x, y) = (axes.x_direction(), axes.y_direction());
     let (x, y) = ([x.x(), x.y(), x.z()], [y.x(), y.y(), y.z()]);
-    let offset = std::array::from_fn(|k| center[k] - plane.origin[k]);
+    let offset = std::array::from_fn(|k| center[k] - origin[k]);
     let corner = std::array::from_fn(|k| {
-        plane.origin[k] + (dot(offset, x) - reach) * x[k] + (dot(offset, y) - reach) * y[k]
+        origin[k] + (dot(offset, x) - reach) * x[k] + (dot(offset, y) - reach) * y[k]
     });
     let thickness = depth.unwrap_or(dot(offset, away).abs() + reach);
-    let axes = axes_at(corner, away, plane.x_direction)?;
-    BRepPrimAPIMakeBox::with_axes(axes, 2.0 * reach, 2.0 * reach, thickness)
-        .solid()
-        .map(|solid| solid.as_ref().clone())
-        .map_err(|cause| format!("section slab of {thickness} cm: {cause}"))
+    let axes = axes_at(corner, away, frame.x_direction)?;
+    solid_box(axes, [2.0 * reach, 2.0 * reach, thickness])
+}
+
+/// The prism above the floor, through all the material toward the viewer.
+fn pocket_tool(
+    shapes: &[Shape],
+    frame: DrawingProjectionFrame,
+    window: PlanarWindow,
+    floor: Option<f64>,
+) -> Result<Shape, String> {
+    let [back, front] = height_range(shapes, frame)?;
+    let bottom = floor.unwrap_or(back);
+    let height = front - bottom;
+    if height <= PLANARITY_SEW_TOL {
+        return Err(format!(
+            "break-out floor at {bottom} cm: expected a floor below the front of the model"
+        ));
+    }
+    let axes = |[x, y]: [f64; 2]| {
+        let corner = model_point(frame, [x, y, bottom]);
+        axes_at(corner, frame.normal, frame.x_direction)
+    };
+    match window {
+        PlanarWindow::Rectangle { min, max } => {
+            solid_box(axes(min)?, [max[0] - min[0], max[1] - min[1], height])
+        }
+        PlanarWindow::Disc { center, radius } => {
+            BRepPrimAPIMakeCylinder::with_axes(axes(center)?, radius, height)
+                .shape()
+                .cloned()
+                .map_err(|cause| format!("break-out of radius {radius} cm: {cause}"))
+        }
+    }
+}
+
+fn solid_box(axes: Axis2, [x, y, z]: [f64; 3]) -> Result<Shape, String> {
+    BRepPrimAPIMakeBox::with_axes(axes, x, y, z)
+        .shape()
+        .cloned()
+        .map_err(|cause| format!("view cut of {x} x {y} x {z} cm: {cause}"))
+}
+
+/// The model point at a position on the view plane and a height toward the viewer.
+fn model_point(frame: DrawingProjectionFrame, [x, y, height]: [f64; 3]) -> [f64; 3] {
+    let up = cross(frame.normal, frame.x_direction);
+    std::array::from_fn(|k| {
+        frame.origin[k] + x * frame.x_direction[k] + y * up[k] + height * frame.normal[k]
+    })
+}
+
+/// Two heights with all the material between them.
+fn height_range(shapes: &[Shape], frame: DrawingProjectionFrame) -> Result<[f64; 2], String> {
+    let (center, reach) = center_and_reach(shapes)?;
+    let offset = std::array::from_fn(|k| center[k] - frame.origin[k]);
+    let middle = dot(offset, frame.normal);
+    Ok([middle - reach, middle + reach])
+}
+
+/// The height, toward the viewer, of the first material at a point of the view plane.
+pub(crate) fn front_height(
+    shapes: &[Shape],
+    frame: DrawingProjectionFrame,
+    [x, y]: [f64; 2],
+) -> Result<Option<f64>, String> {
+    let [_, front] = height_range(shapes, frame)?;
+    let eye = model_point(frame, [x, y, front]);
+    let [dx, dy, dz] = frame.normal.map(|value| -value);
+    let toward = Direction3::new(dx, dy, dz).map_err(|cause| cause.to_string())?;
+    let line = Line3::new(Point3::new(eye[0], eye[1], eye[2]), toward);
+    let mut nearest: Option<f64> = None;
+    for shape in shapes {
+        let hit = nearest_face_distance(shape, &line).map_err(|cause| cause.to_string())?;
+        nearest = [nearest, hit].into_iter().flatten().reduce(f64::min);
+    }
+    Ok(nearest.map(|distance| front - distance))
 }
 
 fn center_and_reach(shapes: &[Shape]) -> Result<([f64; 3], f64), String> {
@@ -107,20 +273,6 @@ fn axes_at(origin: [f64; 3], z: [f64; 3], x: [f64; 3]) -> Result<Axis2, String> 
     let at = Point3::new(origin[0], origin[1], origin[2]);
     Axis2::with_x_direction(at, direction(z)?, direction(x)?)
         .map_err(|cause| format!("section axes {z:?} and {x:?}: {cause}"))
-}
-
-fn edges_on_plane(kept: &Shape, plane: DrawingProjectionFrame) -> Result<Vec<Shape>, String> {
-    let mut edges = Vec::new();
-    for face in collect_unique_shapes(kept, ShapeEnum::Face, ShapeEnum::Shape)? {
-        if is_on_plane(&face, plane)? {
-            edges.extend(collect_unique_shapes(
-                &face,
-                ShapeEnum::Edge,
-                ShapeEnum::Shape,
-            )?);
-        }
-    }
-    Ok(edges)
 }
 
 fn is_on_plane(face: &Shape, plane: DrawingProjectionFrame) -> Result<bool, String> {

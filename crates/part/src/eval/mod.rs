@@ -27,13 +27,13 @@ mod reference_shape;
 #[cfg(test)]
 mod reference_shape_tests;
 mod row_item;
-mod section_curves;
 mod silhouette;
 mod sketch_overlay;
 mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
+mod view_cut_curves;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};

@@ -33,7 +33,7 @@ pub use provenance::{
 pub(crate) mod report;
 mod resolution;
 pub use resolution::{PrismResolution, PrismResolutionPolicy};
-mod snapshot;
+pub(crate) mod snapshot;
 #[cfg(test)]
 #[path = "prism_snapshot_tests.rs"]
 mod snapshot_tests;
