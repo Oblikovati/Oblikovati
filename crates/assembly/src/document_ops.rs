@@ -2,6 +2,7 @@
 //! Assembly wire-level state (options, constraints, joints, patterns) and occurrence
 //! helper methods on [`AssemblyDocument`] (#4302).
 
+use crate::tolerances::TRANSFORM_DET_TOL;
 use crate::{
     assembly::{AssemblyOccurrenceRecipe, assign_open_occurrence_ids},
     document::{AssemblyDocument, identity_transform},
@@ -299,8 +300,32 @@ pub(crate) fn init_base(id: DocumentId, name: impl Into<String>) -> DocumentBase
     base
 }
 
+/// Refuse a placement without volume: the component would have no geometry, and the evaluation
+/// would fail for the complete assembly.
+pub(crate) fn require_placement(row: &AssemblyOccurrenceRecipe) -> Result<(), DomainError> {
+    let cells = row.placement().map_err(|e| doc_err("occurrence", e))?.cells;
+    if is_singular(&cells) {
+        return Err(doc_err(
+            "transform",
+            format!(
+                "occurrence {:?} {cells:?}: expected a rotation or scale that has an inverse",
+                row.name
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// True when the 3 by 3 part of the row-major matrix has no usable inverse.
+pub(crate) fn is_singular(m: &[f64; 16]) -> bool {
+    let determinant = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8])
+        + m[2] * (m[4] * m[9] - m[5] * m[8]);
+    !determinant.is_finite() || determinant.abs() < TRANSFORM_DET_TOL
+}
+
+/// A client that sends no transform gives an empty or a zero matrix: use the origin.
 pub(crate) fn normalize_transform(transform: Vec<f64>) -> Vec<f64> {
-    if transform.is_empty() {
+    if transform.iter().all(|&cell| cell == 0.0) {
         identity_transform()
     } else {
         transform

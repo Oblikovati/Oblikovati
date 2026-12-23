@@ -14,14 +14,13 @@ use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 
-/// Canonical assembly mutation wire methods owned by the Assembly Bounded Context.
-pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
+/// Canonical assembly mutation wire methods owned by the Assembly Bounded Context. The workspace
+/// owns `assembly.place` and `assembly.replace`, because they look up another open document.
+pub const ASSEMBLY_COMMAND_METHODS: [&str; 6] = [
     METHOD_ASSEMBLY_SUPPRESS,
     METHOD_ASSEMBLY_REMOVE,
-    METHOD_ASSEMBLY_REPLACE,
     METHOD_ASSEMBLY_GROUND,
     METHOD_ASSEMBLY_TRANSFORM,
-    METHOD_ASSEMBLY_PLACE,
     METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
     METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
 ];
@@ -186,7 +185,6 @@ pub(crate) fn dispatch_wire(
     }
     match method {
         METHOD_ASSEMBLY_OCCURRENCES => handle_list(doc),
-        METHOD_ASSEMBLY_PLACE => handle_place(doc, request_json),
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION => handle_place_by_def(doc, request_json),
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH => handle_place_batch(doc, request_json),
         _ => dispatch_occurrence_edit(doc, method, request_json),
@@ -225,7 +223,6 @@ fn dispatch_occurrence_edit(
     match method {
         METHOD_ASSEMBLY_SUPPRESS => handle_suppress(doc, request_json),
         METHOD_ASSEMBLY_REMOVE => handle_remove(doc, request_json),
-        METHOD_ASSEMBLY_REPLACE => handle_replace(doc, request_json),
         METHOD_ASSEMBLY_GROUND => handle_ground(doc, request_json),
         METHOD_ASSEMBLY_TRANSFORM => handle_transform(doc, request_json),
         other => Err(wire_err(
@@ -246,18 +243,9 @@ fn handle_list(doc: &AssemblyDocument) -> Result<String, DomainError> {
     })
 }
 
-fn handle_place(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: PlaceOccurrenceArgs = decode_json(METHOD_ASSEMBLY_PLACE, json)?;
-    require_positive_doc_id(args.document)?;
-    let component = format!("doc:{}", args.document);
-    let cells = wire_occurrences::matrix_cells_or_identity(&args.transform);
-    let id = doc.place_occurrence(args.name, component, cells)?;
-    encode_occurrence_result(doc, id)
-}
-
 fn handle_place_by_def(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: PlaceByDefinitionArgs = decode_json(METHOD_ASSEMBLY_PLACE_BY_DEFINITION, json)?;
-    let cells = wire_occurrences::matrix_cells_or_identity(&args.transform);
+    let cells = args.transform.cells.to_vec();
     let id = doc.place_by_definition(args.source, args.name, cells)?;
     encode_occurrence_result(doc, id)
 }
@@ -267,7 +255,7 @@ fn handle_place_batch(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
         decode_json(METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, json)?;
     let mut created = Vec::new();
     for item in args.placements.unwrap_or_default() {
-        let cells = wire_occurrences::matrix_cells_or_identity(&item.transform);
+        let cells = item.transform.cells.to_vec();
         let id = doc.place_by_definition(args.source, item.name, cells)?;
         created.push(to_occurrence_info(doc.find_occurrence(id)?)?);
     }
@@ -286,23 +274,6 @@ fn handle_remove(doc: &mut AssemblyDocument, json: &str) -> Result<String, Domai
     let args: RemoveOccurrenceArgs = decode_json(METHOD_ASSEMBLY_REMOVE, json)?;
     let _ = doc.remove_occurrence(args.id)?;
     handle_list(doc)
-}
-
-fn handle_replace(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: ReplaceOccurrenceArgs = decode_json(METHOD_ASSEMBLY_REPLACE, json)?;
-    require_positive_doc_id(args.document)?;
-    doc.replace_occurrence(args.id, format!("doc:{}", args.document))?;
-    encode_occurrence_result(doc, args.id)
-}
-
-fn require_positive_doc_id(document: u64) -> Result<(), DomainError> {
-    if document == 0 {
-        return Err(wire_err(
-            "document",
-            format!("positive document id (> 0), got {document}"),
-        ));
-    }
-    Ok(())
 }
 
 fn handle_ground(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {

@@ -4,7 +4,8 @@
 
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
-    document::{AssemblyDocument, identity_transform},
+    document::AssemblyDocument,
+    document_ops::normalize_transform,
     slices::wire::{
         decode_json, encode_json, encode_occurrence_result, to_occurrence_info, wire_err,
     },
@@ -341,11 +342,7 @@ fn structure_from_spelling(spelling: &str) -> BOMStructure {
 }
 
 pub(super) fn matrix_cells_or_identity(m: &Matrix) -> Vec<f64> {
-    if m.cells.iter().all(|&v| v == 0.0) {
-        identity_transform()
-    } else {
-        m.cells.to_vec()
-    }
+    normalize_transform(m.cells.to_vec())
 }
 
 pub(super) fn normalize_vec3(arr: [f64; 3], label: &str) -> Result<[f64; 3], DomainError> {

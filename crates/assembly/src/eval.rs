@@ -4,8 +4,9 @@
 
 use crate::{
     document::{AssemblyDocument, OccurrenceAssetOverride},
+    document_ops::is_singular,
     express::{AssemblyLoadMode, SavedAssemblyTriangle, SavedAssemblyView},
-    tolerances::{MAX_ASSEMBLY_DEPTH, TRANSFORM_DET_TOL},
+    tolerances::MAX_ASSEMBLY_DEPTH,
 };
 use martensite_tkmath::gp::Point3;
 use oblikovati_foundation::DomainError;
@@ -393,19 +394,13 @@ fn parse_transform(raw: &[f64]) -> Result<[f64; 16], DomainError> {
     }
     let m = <[f64; 16]>::try_from(raw)
         .map_err(|_| eval_err("transform", "16 finite row-major floats"))?;
-    let det = det3(&m);
-    if !det.is_finite() || det.abs() < TRANSFORM_DET_TOL {
+    if is_singular(&m) {
         return Err(eval_err(
             "transform",
             "non-singular 3x3 rotation/scale submatrix",
         ));
     }
     Ok(m)
-}
-
-fn det3(m: &[f64; 16]) -> f64 {
-    m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8])
-        + m[2] * (m[4] * m[9] - m[5] * m[8])
 }
 
 fn identity_array() -> [f64; 16] {
