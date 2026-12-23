@@ -141,6 +141,8 @@ mod panel_freeform_tests;
 #[cfg(test)]
 mod panel_linked_datum_tests;
 #[cfg(test)]
+mod panel_loft_tests;
+#[cfg(test)]
 mod panel_requests_tests;
 #[cfg(test)]
 mod panel_surface_between_tests;

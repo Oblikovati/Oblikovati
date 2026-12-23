@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Loft and Revolve evaluation helpers for `CertifiedNamedSolidEvaluator`.
 use super::*;
-use crate::feature::part::PartFeatureFailure;
+use crate::feature::{part::PartFeatureFailure, sketch_loft::ResolvedLoft};
 
 impl<'a> PartKernelEvaluator<'a> {
     /// Bind the host's per-sketch resolution policy; example: `PartKernelEvaluator::with_policy(&history, document, policy)`.
@@ -44,7 +44,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_loft(
         &mut self,
         feature: FeatureId,
-        input: crate::feature::sketch_loft::ResolvedSketchLoft,
+        input: ResolvedLoft<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let Some(policy) = self.resolution else {
             return Err(PartFeatureFailure::Unsupported(
@@ -53,16 +53,28 @@ impl CertifiedNamedSolidEvaluator<'_> {
         };
         let failure =
             |error: EvaluationFailure| PartFeatureFailure::Kernel(error.for_feature(feature));
-        let candidate = crate::kernel::loft::build_loft(&input, policy).map_err(failure)?;
-        let topology = BlendNamedTopology::from_loft(
-            self.history,
-            self.document,
-            feature,
-            input.sections.map(|section| section.source),
-            input.center_line.map(|path| path.source),
-            candidate,
-        )
-        .map_err(|cause| {
+        let (history, document) = (self.history, self.document);
+        let topology = match input {
+            ResolvedLoft::Circles(input) => {
+                let candidate = crate::kernel::loft::build_loft(&input, policy).map_err(failure)?;
+                let sections = input.sections.map(|section| section.source);
+                let center_line = input.center_line.map(|path| path.source);
+                BlendNamedTopology::from_loft(
+                    history,
+                    document,
+                    feature,
+                    sections,
+                    center_line,
+                    candidate,
+                )
+            }
+            ResolvedLoft::Profiles(input) => {
+                let candidate =
+                    crate::kernel::loft::build_profile_loft(&input, policy).map_err(failure)?;
+                BlendNamedTopology::from_profile_loft(history, document, feature, candidate)
+            }
+        };
+        let topology = topology.map_err(|cause| {
             failure(crate::kernel::EvaluationPhase::Naming.refused(
                 crate::kernel::EvaluationFailureKind::InvalidReference,
                 crate::kernel::EvaluationEntity::Body,

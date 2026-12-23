@@ -17,6 +17,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::MoveBody(recipe) if recipe.version == 2 => 73,
             Self::MoveBody(_) => 18,
             Self::Shell(_) => 19,
+            Self::SketchLoft(recipe) if recipe.has_profiles() => 90,
             Self::SketchLoft(recipe) if recipe.placed.is_some() => 33,
             Self::SketchLoft(recipe) if recipe.center_line.is_some() => 32,
             Self::SketchLoft(recipe) => match recipe.output {
@@ -119,6 +120,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::MoveBody(_) => 23,
             Self::Shell(recipe) if recipe.version == 2 => 56,
             Self::Shell(_) => 24,
+            Self::SketchLoft(recipe) if recipe.has_profiles() => 100,
             Self::SketchLoft(recipe) if recipe.takeoff.is_some() => 39,
             Self::SketchLoft(recipe) if recipe.placed.is_some() => 38,
             Self::SketchLoft(recipe) if recipe.center_line.is_some() => 37,

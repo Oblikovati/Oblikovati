@@ -13,7 +13,7 @@ use crate::{
         part::PartFeatureDefinition,
         sketch_loft::{
             LoftTakeoffCondition, SketchLoftDefinition, SketchLoftOutput, SketchLoftPlacedSection,
-            SketchLoftRecipe, SketchLoftSection,
+            SketchLoftRecipe, SketchLoftSection, SketchLoftSections,
         },
     },
     features::{
@@ -121,7 +121,7 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
     vec![scalar_int(
         0,
         "Section 1 Sketch",
-        r.sections[0].sketch.0 as f64,
+        r.sections.sketches()[0].0 as f64,
     )]
 }
 
@@ -154,14 +154,26 @@ fn apply_loft_args(
     };
     let mut changed = apply_loft_surface_arg(recipe, v);
     if json_bool(v, "swapSections").unwrap_or(false) {
-        recipe.sections.swap(0, 1);
+        recipe.sections.reverse();
         changed = true;
     }
     if v.get("sketch2").is_some() && v.get("circle2").is_some() {
-        recipe.sections[1] = parse_section(v, "sketch2", "circle2")?;
+        replace_last_circle(recipe, parse_section(v, "sketch2", "circle2")?)?;
         changed = true;
     }
     Ok(changed)
+}
+
+fn replace_last_circle(
+    recipe: &mut SketchLoftRecipe,
+    circle: SketchLoftSection,
+) -> Result<(), DomainError> {
+    let SketchLoftSections::Circles([_, last]) = &mut recipe.sections else {
+        let subject = format!("edit loft circle2 {}", circle.circle.0);
+        return Err(wire_err(subject, "a loft through two circles"));
+    };
+    *last = circle;
+    Ok(())
 }
 
 fn apply_loft_surface_arg(recipe: &mut SketchLoftRecipe, v: &Value) -> bool {

@@ -50,6 +50,7 @@ mod extrusion_boolean;
 mod history_index;
 mod hole;
 mod loft;
+mod loft_profiles;
 mod mirror;
 mod result_names;
 mod revolve;

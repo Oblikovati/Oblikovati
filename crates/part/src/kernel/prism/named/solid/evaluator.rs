@@ -132,7 +132,7 @@ impl PartKernelEvaluator<'_> {
     pub(crate) fn evaluate_loft(
         &mut self,
         feature: FeatureId,
-        input: crate::feature::sketch_loft::ResolvedSketchLoft,
+        input: crate::feature::sketch_loft::ResolvedLoft<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         self.evaluate_named_loft(feature, input)

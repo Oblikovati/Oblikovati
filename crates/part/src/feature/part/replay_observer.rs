@@ -172,7 +172,6 @@ fn feature_referenced_sketches(
     });
     let from_def = feature_sketch_ids(feature.definition())
         .into_iter()
-        .flatten()
         .flatten();
     from_reads.chain(from_def)
 }
@@ -184,16 +183,14 @@ fn has_planar_links(snapshot: &DocumentSnapshot, id: DocumentSketchId) -> bool {
         .is_some_and(|sk| !sk.planar_point_links().is_empty())
 }
 
-pub(super) fn feature_sketch_ids(
-    def: &PartFeatureDefinition,
-) -> Option<[Option<oblikovati_sketch::DocumentSketchId>; 3]> {
+pub(super) fn feature_sketch_ids(def: &PartFeatureDefinition) -> Option<Vec<DocumentSketchId>> {
     match def {
-        PartFeatureDefinition::SketchPrism(d) => Some([Some(d.sketch()), None, None]),
-        PartFeatureDefinition::SketchRevolve(d) => Some([Some(d.sketch()), None, None]),
-        PartFeatureDefinition::SketchCoil(d) => Some([Some(d.sketch()), None, None]),
-        PartFeatureDefinition::SketchEmboss(d) => Some([Some(d.sketch()), None, None]),
-        PartFeatureDefinition::SketchRib(d) => Some([Some(d.sketch()), None, None]),
-        PartFeatureDefinition::SketchDecal(d) => Some([Some(d.sketch()), None, None]),
+        PartFeatureDefinition::SketchPrism(d) => Some(vec![d.sketch()]),
+        PartFeatureDefinition::SketchRevolve(d) => Some(vec![d.sketch()]),
+        PartFeatureDefinition::SketchCoil(d) => Some(vec![d.sketch()]),
+        PartFeatureDefinition::SketchEmboss(d) => Some(vec![d.sketch()]),
+        PartFeatureDefinition::SketchRib(d) => Some(vec![d.sketch()]),
+        PartFeatureDefinition::SketchDecal(d) => Some(vec![d.sketch()]),
         PartFeatureDefinition::Split(d) => split_sketch_id(d),
         PartFeatureDefinition::SketchLoft(d) => Some(loft_sketch_ids(d)),
         PartFeatureDefinition::SketchSweep(d) => Some(sweep_sketch_ids(d)),
@@ -202,58 +199,42 @@ pub(super) fn feature_sketch_ids(
     }
 }
 
-fn split_sketch_id(
-    d: &crate::feature::split::SplitDefinition,
-) -> Option<[Option<oblikovati_sketch::DocumentSketchId>; 3]> {
+fn split_sketch_id(d: &crate::feature::split::SplitDefinition) -> Option<Vec<DocumentSketchId>> {
     match d.tool() {
-        crate::feature::split::SplitTool::SketchCurve { sketch, .. } => {
-            Some([Some(*sketch), None, None])
-        }
+        crate::feature::split::SplitTool::SketchCurve { sketch, .. } => Some(vec![*sketch]),
         _ => None,
     }
 }
 
-fn loft_sketch_ids(
-    d: &crate::feature::sketch_loft::SketchLoftDefinition,
-) -> [Option<oblikovati_sketch::DocumentSketchId>; 3] {
-    let recipe = d.recipe();
-    let [first, last] = recipe.sections;
-    [
-        Some(first.sketch),
-        Some(last.sketch),
-        recipe.center_line.map(|p| p.sketch),
-    ]
+fn loft_sketch_ids(d: &crate::feature::sketch_loft::SketchLoftDefinition) -> Vec<DocumentSketchId> {
+    d.source_sketches().collect()
 }
 
 fn sweep_sketch_ids(
     d: &crate::feature::sketch_sweep::SketchSweepDefinition,
-) -> [Option<oblikovati_sketch::DocumentSketchId>; 3] {
+) -> Vec<DocumentSketchId> {
     let r = d.recipe();
-    [
-        Some(r.profile_sketch),
-        (r.profile_sketch != r.path_sketch).then_some(r.path_sketch),
-        None,
-    ]
+    let path = (r.profile_sketch != r.path_sketch).then_some(r.path_sketch);
+    std::iter::once(r.profile_sketch).chain(path).collect()
 }
 
 fn boundary_patch_sketch_ids(
     d: &crate::feature::boundary_patch::BoundaryPatchDefinition,
-) -> [Option<oblikovati_sketch::DocumentSketchId>; 3] {
-    let mut iter = d.referenced_sketches().into_iter();
-    [iter.next(), iter.next(), iter.next()]
+) -> Vec<DocumentSketchId> {
+    d.referenced_sketches().into_iter().collect()
 }
 
 pub(super) fn collect_sketch_solve_order(
     candidate: &DocumentSnapshot,
-    sketches: [Option<oblikovati_sketch::DocumentSketchId>; 3],
+    sketches: Vec<DocumentSketchId>,
 ) -> Vec<oblikovati_sketch::DocumentSketchId> {
     let mut order = Vec::new();
-    for sketch in sketches.into_iter().flatten() {
-        if let Some(spatial) = candidate.sketches.spatial(sketch) {
+    for sketch in &sketches {
+        if let Some(spatial) = candidate.sketches.spatial(*sketch) {
             order.extend(spatial.linked_planar_sketches());
         }
     }
-    order.extend(sketches.into_iter().flatten());
+    order.extend(sketches);
     order
 }
 
