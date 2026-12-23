@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.current_scene = scene_upload::empty_viewport_scene();
         self.frame.sketches.show(None);
         self.frame.annotations.clear();
+        self.frame.sheet = None;
         self.frame.browser_rows.clear();
         self.frame.window_title = "Oblikovati".into();
         self.frame.scene_dirty = true;
@@ -55,6 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.current_scene = self.clip_display_scene(base_scene);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();
+        self.refresh_sheet_scene();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.name_front_window();

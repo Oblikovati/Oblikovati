@@ -47,6 +47,7 @@ mod recent_documents;
 pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
+mod sheet_view;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;

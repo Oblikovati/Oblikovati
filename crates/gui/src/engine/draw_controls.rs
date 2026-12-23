@@ -105,6 +105,9 @@ impl GuiFrameEngine {
             .workspace
             .object_visibility
             .dimension_positions(ui, request, area);
+        let sheet_area = area.framebuffer_region(request.layout_scale(), request.extent);
+        let sheet_area = sheet_area.filter(|_| !self.home.active);
+        crate::declarative::sheet_canvas::draw(ui, request, sheet_area);
         let sketch_marks = crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(

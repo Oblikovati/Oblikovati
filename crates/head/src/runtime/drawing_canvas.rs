@@ -139,10 +139,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.popup_open || self.workspace.active_drawing_views().is_none() {
             return false;
         }
+        let Some(at) = self.sheet_placement().map(|place| place.sheet_mm(position)) else {
+            return false;
+        };
         let double_click = self.record_drawing_click(position);
-        let sheet = [f64::from(position[0]), f64::from(position[1])];
-        self.handle_drawing_canvas_click(sheet, double_click)
-            .is_some()
+        self.handle_drawing_canvas_click(at, double_click).is_some()
     }
 
     fn record_drawing_click(&mut self, position: [i32; 2]) -> bool {

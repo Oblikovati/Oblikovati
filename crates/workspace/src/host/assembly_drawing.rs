@@ -376,7 +376,8 @@ fn scaled_positive_quantity(
     Some(scaled)
 }
 
-fn resolve_drawing_source_part(
+/// The model of a drawing when it is a part, evaluated as its document is now.
+pub(crate) fn resolve_drawing_source_part(
     ws: &mut WorkspaceState,
     drawing_id: DocumentId,
 ) -> Result<Option<Arc<EvaluatedPart>>, Error> {

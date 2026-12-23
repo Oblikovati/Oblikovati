@@ -113,6 +113,10 @@ pub struct GuiCommandState {
     pub degrees_of_freedom_shown: bool,
     /// Freedom marks of the open sketch in window pixels.
     pub freedom_marks: Vec<crate::GuiFreedomMark>,
+    /// The active sheet of the drawing in front; `None` when no drawing is in front.
+    pub sheet_scene: Option<std::sync::Arc<oblikovati_foundation::SheetScene>>,
+    /// Lines of the running drawing command, in sheet millimetres.
+    pub sheet_preview: Vec<(oblikovati_foundation::SheetInk, Vec<[f64; 2]>)>,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

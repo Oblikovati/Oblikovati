@@ -3,6 +3,7 @@
 
 use crate::{host_caller::call, mass_rollup_host::create_document, seq_guids::SeqGuids};
 use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_foundation::SheetInk;
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
@@ -63,4 +64,47 @@ fn a_dimension_follows_the_part_document_and_one_undo_removes_it() {
     assert!(values(&host).is_empty());
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
     assert_eq!(values(&host), [35.0]);
+}
+
+/// The sheet that the user sees now, with the length of its only dimension.
+fn shown_length(workspace: &mut Workspace<MemoryDocumentFiles>) -> Option<String> {
+    let scene = workspace.active_sheet_scene().unwrap().unwrap();
+    assert_eq!(scene.defects, []);
+    let ink = SheetInk::Dimension;
+    let mut texts = scene.texts.into_iter();
+    texts.find_map(|text| (text.ink == ink).then_some(text.text))
+}
+
+#[test]
+fn the_active_sheet_shows_the_views_and_the_dimensions_as_the_model_is_now() {
+    let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
+    let [part, feature] = block(&host);
+    let drawing = front_view(&host);
+    let height = json!({
+        "viewName": "Front", "type": "vertical", "x1": 120.0, "y1": 90.0, "x2": 120.0, "y2": 110.0
+    });
+    call(&host, METHOD_DRAWING_DIMENSIONS_ADD_LINEAR, height);
+    drop(host);
+    assert_eq!(shown_length(&mut workspace).as_deref(), Some("20.00"));
+    let scene = workspace.active_sheet_scene().unwrap().unwrap();
+    let corners = scene.views[0].1.map(|corner| corner.map(f64::round));
+    assert_eq!(corners, [[80.0, 90.0], [120.0, 110.0]]);
+    assert!(scene.curves.iter().all(|(view, _)| *view == 0));
+    assert!(!scene.curves.is_empty());
+
+    let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
+    call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": part}));
+    let taller = json!({"id": feature, "scalars": [{"index": 0, "value": "3.5"}]});
+    call(&host, METHOD_FEATURES_EDIT, taller);
+    drop(host);
+    assert!(
+        workspace.active_sheet_scene().unwrap().is_none(),
+        "a part has no sheet"
+    );
+    let host = WorkspaceHost::new(&mut workspace, &mut guids, "test");
+    call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({"id": drawing}));
+    drop(host);
+    assert_eq!(shown_length(&mut workspace).as_deref(), Some("35.00"));
 }

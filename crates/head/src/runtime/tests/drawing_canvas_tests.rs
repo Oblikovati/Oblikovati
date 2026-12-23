@@ -314,11 +314,23 @@ fn gui_events_viewport_clicks_and_shell_actions_route_into_drawing_and_sketch_ha
         Some(DrawingPanelKind::SectionView)
     );
 
+    // The first frame gives the sheet its place in the window.
+    let _ = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    let place = rt.sheet_placement().expect("the sheet is in the window");
+    let front = place
+        .pixel([120.0, 140.0])
+        .map(|value| value.round() as i32);
+    rt.set_drawing_view_hitboxes(vec![DrawingViewHitBox {
+        name: "Front".into(),
+        min_mm: [80.0, 100.0],
+        max_mm: [160.0, 180.0],
+    }]);
+
     // Viewport left double-click on Front hitbox -> handle_drawing_canvas_click -> edit_drawing_view("Front").
     let click = ViewportEvent::Input(ViewportInput::Button {
         button: ViewportButton::Left,
         pressed: true,
-        position: [120, 140],
+        position: front,
         modifiers: ViewportModifiers::default(),
     });
     rt.push_viewport_event(click);

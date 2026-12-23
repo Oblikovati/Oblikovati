@@ -28,6 +28,7 @@ pub mod part_panels;
 pub(crate) mod part_select_other;
 pub(crate) mod preview_picture;
 pub mod property_panel;
+pub(crate) mod sheet_canvas;
 mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
@@ -61,6 +62,7 @@ pub use operation_dialogs::sketch_move::{
 };
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use sheet_canvas::SheetPlacement;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
 pub use sketch3d_interaction::{

@@ -101,6 +101,14 @@ unsafe extern "C" {
         color: u32,
         background: bool,
     );
+    fn oblikovati_gui_sized_text(
+        text: *const u8,
+        length: usize,
+        x: f32,
+        y: f32,
+        height: f32,
+        color: u32,
+    );
 }
 /// Set the row height for one native multiline input, for example `text_line_advance(ui, 2.)`.
 #[cfg(test)]
@@ -310,6 +318,27 @@ pub(crate) fn literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &
 /// Draw below windows without a vector ABI; example: `background_literal_text(ui, point, color, "d0 = 10 mm")`.
 pub(crate) fn background_literal_text(ui: &Ui, position: [f32; 2], color: [f32; 4], text: &str) {
     draw_literal_text(ui, position, color, text, true);
+}
+/// Draw below windows with a given font height; example: `background_sized_text(ui, point, 9., color, "A3")`.
+pub(crate) fn background_sized_text(
+    _: &Ui,
+    position: [f32; 2],
+    height: f32,
+    color: [f32; 4],
+    text: &str,
+) {
+    let color: ImColor32 = color.into();
+    // The byte slice outlives AddText, which copies its glyph vertices into the draw list.
+    unsafe {
+        oblikovati_gui_sized_text(
+            text.as_ptr(),
+            text.len(),
+            position[0],
+            position[1],
+            height,
+            color.to_bits(),
+        )
+    };
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
     let color: ImColor32 = color.into();

@@ -440,7 +440,7 @@ impl WorkspaceState {
             .ok_or_else(|| expected_kind(id, "an Assembly"))
     }
 
-    fn require_drawing(
+    pub(crate) fn require_drawing(
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<DrawingDocument>, WorkspaceError> {

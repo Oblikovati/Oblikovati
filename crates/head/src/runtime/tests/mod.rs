@@ -26,6 +26,7 @@ mod part_panel_picks_tests;
 mod part_panels_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
+mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
