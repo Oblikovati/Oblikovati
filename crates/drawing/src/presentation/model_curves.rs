@@ -205,11 +205,7 @@ impl SheetPresenter<'_> {
 
 impl ModelView<'_> {
     fn projection(&self) -> DrawingProjectionFrame {
-        DrawingProjectionFrame {
-            origin: self.origin,
-            normal: self.frame.toward_viewer,
-            x_direction: self.frame.right,
-        }
+        projection_of(self.frame, self.origin)
     }
 
     fn on_sheet(&self, curves: &[PlanarCurve]) -> Vec<PlanarCurve> {
@@ -250,7 +246,15 @@ impl ModelView<'_> {
     }
 }
 
-fn frame_of(view: &DrawingBaseViewDefinition) -> Result<ViewFrame, DomainError> {
+pub(super) fn projection_of(frame: ViewFrame, origin: [f64; 3]) -> DrawingProjectionFrame {
+    DrawingProjectionFrame {
+        origin,
+        normal: frame.toward_viewer,
+        x_direction: frame.right,
+    }
+}
+
+pub(super) fn frame_of(view: &DrawingBaseViewDefinition) -> Result<ViewFrame, DomainError> {
     ViewFrame::of_view(view).map_err(|cause| proj_err("orientation", cause))
 }
 

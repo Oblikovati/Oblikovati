@@ -8,6 +8,7 @@ use crate::{
     },
     projection::SheetCurve,
     slices::{
+        followed_dimensions::followed_dimensions,
         wire::wire_err,
         wire_view_geom::{ViewArc, ViewGeometry, append_curve, extract_view_geometry},
     },
@@ -39,6 +40,9 @@ pub(super) fn build_active_sheet_dxf(
     emit_sheet_views(&mut writer, sheet, source_part)?;
     emit_sheet_sketches(&mut writer, sheet);
     emit_sheet_annotations(&mut writer, doc, sheet);
+    for now in followed_dimensions(doc, doc.active_sheet(), source_part) {
+        emit_dimension(&mut writer, doc, &now.dimension);
+    }
     Ok(writer.finish())
 }
 
@@ -134,7 +138,8 @@ fn emit_sheet_annotations(w: &mut DxfWriter, doc: &DrawingDocument, sheet: &Draw
 fn emit_annotation(w: &mut DxfWriter, doc: &DrawingDocument, ann: &DrawingAnnotationDefinition) {
     use DrawingAnnotationDefinition as A;
     match ann {
-        A::Dimension(dim) => emit_dimension(w, doc, dim),
+        // The dimensions follow the model, thus they come from `followed_dimensions`.
+        A::Dimension(_) => {}
         A::OrdinateDimension(ord) => emit_ordinate_dimension(w, doc, ord),
         A::Note {
             x_mm,

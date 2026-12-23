@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The named model edges of one view, to find what a dimension measures and to follow it (#4399).
+
+use super::{
+    breaks::place_with_breaks,
+    center,
+    model_curves::{frame_of, projection_of},
+};
+use crate::{
+    model::{DrawingBaseViewDefinition, DrawingEdgeAnchor, DrawingEdgeSpot},
+    projection::proj_err,
+    tolerances::GEOM_EPS,
+    view_frame::SheetPlacement,
+};
+use oblikovati_foundation::{DomainError, PlanarCurve};
+use oblikovati_part::EvaluatedPart;
+
+/// Clients send positions that they read from `drawingViews.curves` with rounded digits.
+const ANCHOR_REACH_MM: f64 = 1.0e-2; // tol:pick — the largest distance between a sent point and its edge
+
+/// The edges are on the view plane in model centimetres, without the breaks of the view: a break
+/// makes the picture shorter, but not the part.
+pub(crate) struct ModelEdges<'a> {
+    views: &'a [DrawingBaseViewDefinition],
+    view: &'a DrawingBaseViewDefinition,
+    edges: Vec<(String, PlanarCurve)>,
+}
+
+impl<'a> ModelEdges<'a> {
+    pub(crate) fn of_view(
+        views: &'a [DrawingBaseViewDefinition],
+        view: &'a DrawingBaseViewDefinition,
+        part: &EvaluatedPart,
+    ) -> Result<Self, DomainError> {
+        let shown = Self {
+            views,
+            view,
+            edges: Vec::new(),
+        };
+        let model_view = shown.model_view()?;
+        if model_view.draft_size_mm.is_some() {
+            return Ok(shown);
+        }
+        let frame = projection_of(frame_of(model_view)?, part.bounds_center()?);
+        let deflection = crate::DISPLAY_MESH.chord_error / view.scale / 10.0;
+        let edges = part.named_edge_curves(frame, deflection)?;
+        Ok(Self { edges, ..shown })
+    }
+
+    /// A detail has no projection of its own: it enlarges the view at the end of its parents.
+    fn model_view(&self) -> Result<&'a DrawingBaseViewDefinition, DomainError> {
+        let mut view = self.view;
+        for _ in self.views {
+            if view.detail.is_none() {
+                return Ok(view);
+            }
+            view = self.parent_of(view).ok_or_else(|| {
+                let expected = format!("a parent of view {:?} on the sheet", view.name);
+                proj_err(
+                    "parentView",
+                    format!("{expected}, got {:?}", view.parent_view),
+                )
+            })?;
+        }
+        let cause = format!(
+            "a parent chain without a loop, got view {:?}",
+            self.view.name
+        );
+        Err(proj_err("detail", cause))
+    }
+
+    fn parent_of(&self, view: &DrawingBaseViewDefinition) -> Option<&'a DrawingBaseViewDefinition> {
+        let name = view.parent_view.as_deref()?;
+        self.views.iter().find(|parent| parent.name == name)
+    }
+
+    pub(crate) fn scale(&self) -> f64 {
+        self.view.scale
+    }
+
+    /// The sheet position of a point of the view plane; `None` in a removed part of a break.
+    pub(crate) fn place(&self, point: [f64; 2]) -> Option<[f64; 2]> {
+        self.place_on(self.view, point)
+    }
+
+    // `model_view` refused a loop of parents before a value of this type exists.
+    fn place_on(&self, view: &DrawingBaseViewDefinition, point: [f64; 2]) -> Option<[f64; 2]> {
+        let placed = match &view.detail {
+            None => SheetPlacement::of_view(view).place(point),
+            Some(spec) => {
+                let parent = self.parent_of(view)?;
+                let at = self.place_on(parent, point)?;
+                let (to, from, ratio) = (center(view), center(parent), view.scale / parent.scale);
+                [0, 1].map(|k| to[k] + (at[k] - from[k] - spec.fence_center_mm[k]) * ratio)
+            }
+        };
+        place_with_breaks(view, placed)
+    }
+
+    /// The edge end, the centre, or the point on a straight edge that is at a sheet position.
+    pub(crate) fn anchor_at(&self, at: [f64; 2]) -> Option<DrawingEdgeAnchor> {
+        let ends = self.edges.iter().flat_map(|(key, curve)| {
+            let on_edge = move |(spot, point)| (key, spot, point);
+            spots(curve).into_iter().map(on_edge)
+        });
+        let near = ends
+            .filter_map(|(key, spot, point)| Some((distance(self.place(point)?, at), key, spot)));
+        // `min_by` keeps the first of equal distances, thus the edge nearest to the viewer.
+        let best = near.min_by(|(a, ..), (b, ..)| quantized(*a).cmp(&quantized(*b)));
+        match best {
+            Some((gap, key, spot)) if gap <= ANCHOR_REACH_MM => Some(anchor(key, spot)),
+            _ => self.anchor_along(at, |_| true),
+        }
+    }
+
+    /// The point on a straight edge that is at a sheet position and has the direction of `line`.
+    pub(crate) fn anchor_on_line(
+        &self,
+        at: [f64; 2],
+        line: [[f64; 2]; 2],
+    ) -> Option<DrawingEdgeAnchor> {
+        self.anchor_along(at, |edge| {
+            edge.iter()
+                .all(|end| line_distance(*end, line) <= ANCHOR_REACH_MM)
+        })
+    }
+
+    fn anchor_along(
+        &self,
+        at: [f64; 2],
+        accepts: impl Fn([[f64; 2]; 2]) -> bool,
+    ) -> Option<DrawingEdgeAnchor> {
+        self.edges.iter().find_map(|(key, curve)| {
+            let PlanarCurve::Segment { start, end } = curve else {
+                return None;
+            };
+            let edge = [self.place(*start)?, self.place(*end)?];
+            let along = fraction_at(at, edge)?;
+            let point = mix(*start, *end, along);
+            let near = distance(self.place(point)?, at) <= ANCHOR_REACH_MM;
+            (near && accepts(edge)).then(|| anchor(key, DrawingEdgeSpot::Along(along)))
+        })
+    }
+
+    /// The position of an anchor on the view plane; `None` when the model lost the edge.
+    pub(crate) fn point_of(&self, anchor: &DrawingEdgeAnchor) -> Option<[f64; 2]> {
+        match (self.curve(anchor)?, anchor.spot) {
+            (PlanarCurve::Segment { start, end }, DrawingEdgeSpot::Along(along)) => {
+                Some(mix(*start, *end, along))
+            }
+            (curve, spot) => spots(curve)
+                .into_iter()
+                .find_map(|(found, point)| (found == spot).then_some(point)),
+        }
+    }
+
+    pub(crate) fn curve(&self, anchor: &DrawingEdgeAnchor) -> Option<&PlanarCurve> {
+        let mut edges = self.edges.iter();
+        edges.find_map(|(key, curve)| (*key == anchor.edge_key).then_some(curve))
+    }
+
+    /// The circular edge with its centre and one more point at these sheet positions.
+    pub(crate) fn circle_at(&self, center: [f64; 2], tip: [f64; 2]) -> Option<DrawingEdgeAnchor> {
+        self.edges.iter().find_map(|(key, curve)| {
+            let PlanarCurve::Arc(arc) = curve else {
+                return None;
+            };
+            let radius = arc.radii[0] * self.view.scale * 10.0;
+            let is_same = arc.is_circular()
+                && distance(self.place(arc.center)?, center) <= ANCHOR_REACH_MM
+                && (distance(center, tip) - radius).abs() <= ANCHOR_REACH_MM;
+            is_same.then(|| anchor(key, DrawingEdgeSpot::Center))
+        })
+    }
+}
+
+fn anchor(edge_key: &str, spot: DrawingEdgeSpot) -> DrawingEdgeAnchor {
+    DrawingEdgeAnchor {
+        edge_key: edge_key.to_owned(),
+        spot,
+    }
+}
+
+fn spots(curve: &PlanarCurve) -> Vec<(DrawingEdgeSpot, [f64; 2])> {
+    use DrawingEdgeSpot::{Center, End, Start};
+    match curve {
+        // An edge along the view direction is one point: the edges that end there are the better
+        // choice, because they show what the point is.
+        PlanarCurve::Segment { start, end } if distance(*start, *end) <= GEOM_EPS => Vec::new(),
+        PlanarCurve::Segment { start, end } => vec![(Start, *start), (End, *end)],
+        PlanarCurve::Arc(arc) if arc.is_closed() => vec![(Center, arc.center)],
+        PlanarCurve::Arc(arc) => vec![
+            (Start, arc.point_at(arc.start)),
+            (End, arc.point_at(arc.end())),
+            (Center, arc.center),
+        ],
+        PlanarCurve::Path(points) => match (points.first(), points.last()) {
+            (Some(first), Some(last)) => vec![(Start, *first), (End, *last)],
+            _ => Vec::new(),
+        },
+    }
+}
+
+/// Distances in steps of the sheet tolerance: rounding must not choose between two edges that are
+/// at one place.
+fn quantized(gap_mm: f64) -> i64 {
+    (gap_mm / GEOM_EPS).round() as i64
+}
+
+fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+fn mix(start: [f64; 2], end: [f64; 2], along: f64) -> [f64; 2] {
+    [0, 1].map(|k| start[k] + (end[k] - start[k]) * along)
+}
+
+fn fraction_at(at: [f64; 2], [start, end]: [[f64; 2]; 2]) -> Option<f64> {
+    let along = [end[0] - start[0], end[1] - start[1]];
+    let length = along[0].hypot(along[1]);
+    let from = [at[0] - start[0], at[1] - start[1]];
+    let fraction = (from[0] * along[0] + from[1] * along[1]) / (length * length);
+    (length > GEOM_EPS).then_some(fraction.clamp(0.0, 1.0))
+}
+
+fn line_distance(point: [f64; 2], [start, end]: [[f64; 2]; 2]) -> f64 {
+    let along = [end[0] - start[0], end[1] - start[1]];
+    let from = [point[0] - start[0], point[1] - start[1]];
+    (along[0] * from[1] - along[1] * from[0]).abs() / along[0].hypot(along[1])
+}

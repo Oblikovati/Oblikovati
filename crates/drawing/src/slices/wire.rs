@@ -103,7 +103,7 @@ pub(crate) fn dispatch_query(
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
-        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc),
+        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc, source_part),
         METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE => {
             handle_list_retrievable(doc, source_params, request_json)
         }
@@ -142,7 +142,7 @@ fn try_dispatch_ext_wire(
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_sheet_formats(doc, method, request_json)
         .or_else(|| try_dispatch_views_ext(doc, source_part, method, request_json))
-        .or_else(|| try_dispatch_dimensions(doc, method, request_json))
+        .or_else(|| try_dispatch_dimensions(doc, source_part, method, request_json))
         .or_else(|| {
             try_dispatch_dimensions_ext(doc, source_part, source_params, method, request_json)
         })

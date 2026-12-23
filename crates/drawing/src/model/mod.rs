@@ -26,6 +26,7 @@ pub use detail::{
     next_detail_identifier,
 };
 mod dimension;
+mod dimension_anchor;
 mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
@@ -41,6 +42,7 @@ pub use dimension::{
     DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
     DrawingInspectionShape, DrawingTextAlignment, DrawingToleranceMethod,
 };
+pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
 pub use dimension_style::DrawingDimensionStyle;
 pub use general_table::DrawingGeneralTableDefinition;
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};

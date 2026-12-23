@@ -20,6 +20,7 @@ mod machining;
 #[cfg(test)]
 mod machining_tests;
 mod mass;
+mod named_edge_curves;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;

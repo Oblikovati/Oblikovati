@@ -7,10 +7,12 @@
 mod breaks;
 mod hatch;
 mod model_curves;
+mod model_edges;
 #[cfg(test)]
 mod tests;
 mod window;
 
+pub(crate) use model_edges::ModelEdges;
 pub(crate) use window::boundary_window;
 
 use crate::{

@@ -9,6 +9,7 @@ use crate::{
     },
     slices::{
         wire::{decode_json, encode_json, find_view, wire_err},
+        wire_dimensions::{DimensionTarget, add_dimension},
         wire_dimensions_fmt::{next_dim_name, safe_scale, to_dim_info},
         wire_view_geom::{ViewArc, ViewSegment, all_straight_segments, extract_view_geometry},
     },
@@ -67,56 +68,31 @@ fn handle_add_angular(
 ) -> Result<String, DomainError> {
     let args: AddAngularDimensionArgs = decode_json(METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR, json)?;
     require_finite_coords("addAngular", &[args.x1, args.y1, args.x2, args.y2])?;
-    let sheet = doc.active_sheet();
-    let view = find_view(doc, sheet, &args.view_name)?.clone();
-    let angle_deg = compute_angle_deg(
-        &doc.sheets()[doc.active_sheet()].views,
-        &view,
-        source_part,
-        [args.x1, args.y1],
-        [args.x2, args.y2],
-    )?;
-    let name = next_dim_name(doc, sheet, &args.name);
-    let def = build_angular_dim(name, &view, &args, angle_deg);
-    doc.add_drawing_dimension(sheet, def.clone())
-        .map_err(|e| wire_err("addAngular", e))?;
-    encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &def),
-    })
+    let name = next_dim_name(doc, doc.active_sheet(), &args.name);
+    let target = DimensionTarget::find(doc, source_part, &args.view_name)?;
+    let dim = build_angular_dim(name, &target, [args.x1, args.y1], [args.x2, args.y2])?;
+    let dimension = add_dimension(doc, source_part, dim)?;
+    encode_json(&DimensionResult { dimension })
 }
 
 fn build_angular_dim(
     name: String,
-    view: &DrawingBaseViewDefinition,
-    args: &AddAngularDimensionArgs,
-    angle_deg: f64,
-) -> DrawingDimensionDefinition {
-    let text_pos = [(args.x1 + args.x2) * 0.5, (args.y1 + args.y2) * 0.5 + 8.0];
-    let mut def = DrawingDimensionDefinition::new(
-        name,
-        view.name.clone(),
-        DrawingDimensionKind::LinearAligned,
-        [args.x1, args.y1],
-        [args.x2, args.y2],
-        text_pos,
-        0.0,
-    );
-    def.wire_type = Some("angular".into());
-    def.value_deg = angle_deg;
-    def
-}
-
-fn compute_angle_deg(
-    views: &[DrawingBaseViewDefinition],
-    view: &DrawingBaseViewDefinition,
-    source_part: Option<&EvaluatedPart>,
+    target: &DimensionTarget<'_>,
     p1: [f64; 2],
     p2: [f64; 2],
-) -> Result<f64, DomainError> {
-    let geom = extract_view_geometry(views, view, source_part)?;
-    let segments = all_straight_segments(&geom);
+) -> Result<DrawingDimensionDefinition, DomainError> {
+    let view = target.view;
+    let geometry = extract_view_geometry(target.views, view, target.part)?;
+    let segments = all_straight_segments(&geometry);
     let (seg_a, seg_b) = pick_two_segments(&view.name, &segments, p1, p2)?;
-    angle_between_picked_segments(seg_a, seg_b, p1, p2)
+    let kind = DrawingDimensionKind::LinearAligned;
+    let text = [0.5 * (p1[0] + p2[0]), 0.5 * (p1[1] + p2[1]) + 8.0];
+    let mut dim = DrawingDimensionDefinition::new(name, view.name.clone(), kind, p1, p2, text, 0.0);
+    dim.wire_type = Some("angular".into());
+    dim.value_deg = angle_between_picked_segments(seg_a, seg_b, p1, p2)?;
+    dim.start_on = target.anchor_on(p1, seg_a);
+    dim.end_on = target.anchor_on(p2, seg_b);
+    Ok(dim)
 }
 
 fn pick_two_segments(
@@ -161,7 +137,7 @@ fn nearest_segment_idx(
         })
 }
 
-fn angle_between_picked_segments(
+pub(super) fn angle_between_picked_segments(
     seg_a: ViewSegment,
     seg_b: ViewSegment,
     p1: [f64; 2],
@@ -389,7 +365,7 @@ fn collect_retrievable(
         .collect()
 }
 
-fn require_finite_coords(subject: &str, coords: &[f64]) -> Result<(), DomainError> {
+pub(super) fn require_finite_coords(subject: &str, coords: &[f64]) -> Result<(), DomainError> {
     if coords.iter().all(|v| v.is_finite()) {
         return Ok(());
     }

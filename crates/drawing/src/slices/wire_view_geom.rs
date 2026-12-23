@@ -41,15 +41,19 @@ impl ViewSegment {
     }
 
     pub(super) fn distance_to_point(self, pt: [f64; 2]) -> f64 {
+        let nearest = self.nearest_point(pt);
+        (pt[0] - nearest[0]).hypot(pt[1] - nearest[1])
+    }
+
+    pub(super) fn nearest_point(self, pt: [f64; 2]) -> [f64; 2] {
         let ab = [self.end[0] - self.start[0], self.end[1] - self.start[1]];
         let ap = [pt[0] - self.start[0], pt[1] - self.start[1]];
         let len_sq = ab[0] * ab[0] + ab[1] * ab[1];
         if len_sq <= NORM_EPS {
-            return ap[0].hypot(ap[1]);
+            return self.start;
         }
         let t = ((ap[0] * ab[0] + ap[1] * ab[1]) / len_sq).clamp(0.0, 1.0);
-        let proj = [self.start[0] + t * ab[0], self.start[1] + t * ab[1]];
-        (pt[0] - proj[0]).hypot(pt[1] - proj[1])
+        [self.start[0] + t * ab[0], self.start[1] + t * ab[1]]
     }
 }
 

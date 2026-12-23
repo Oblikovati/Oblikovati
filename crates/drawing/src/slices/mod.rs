@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Drawing `FeatureSlice` / `CommandSlice` registry and `drawing.*` wire entrypoint.
 
+mod followed_dimensions;
+#[cfg(test)]
+mod followed_dimensions_tests;
 mod spec;
 mod spec_table;
 mod spec_table_views;
@@ -17,6 +20,7 @@ mod wire_dimensions_fmt;
 mod wire_dxf;
 #[cfg(test)]
 mod wire_dxf_tests;
+mod wire_radial_dimensions;
 mod wire_sheet_formats;
 mod wire_sheets;
 mod wire_view_geom;
