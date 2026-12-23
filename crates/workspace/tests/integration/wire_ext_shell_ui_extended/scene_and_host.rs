@@ -70,7 +70,10 @@ fn scene_gizmos_windows_host_services_and_ribbons_round_trip_on_workspace_host()
         METHOD_MANIPULATORS_SET,
         &SetManipulatorsArgs {
             id: "drag.1".into(),
-            handles: Some(vec![ManipulatorHandleSpec::default()]),
+            handles: Some(vec![ManipulatorHandleSpec {
+                id: "tip".into(),
+                ..Default::default()
+            }]),
             command: "extrude".into(),
         },
     );

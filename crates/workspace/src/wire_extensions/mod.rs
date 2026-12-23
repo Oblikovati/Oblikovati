@@ -4,6 +4,7 @@
 //! rules, and point clouds. A method has one owner: the document, preference, and view handlers in
 //! `host` are first, and this module gets only the methods that they do not have.
 
+mod scene_gizmos;
 mod shell_ui;
 mod unsupported;
 mod views_styles;
@@ -26,7 +27,7 @@ pub(crate) trait WorkspaceWireDocAccess {
 pub(crate) struct WorkspaceWireExtensions {
     pub(crate) views_styles: views_styles::ViewsStylesState,
     pub(crate) panels: shell_ui::panels::PanelStore,
-    scene_gizmos: shell_ui::scene_gizmos::SceneGizmosState,
+    pub(crate) scene_gizmos: scene_gizmos::SceneGizmosState,
     pub(crate) host_services: shell_ui::host_services::HostServicesState,
     sheet_metal: BTreeMap<u64, w3a::sheet_metal::SheetMetalRuleState>,
     point_clouds: BTreeMap<u64, Vec<w3a::point_clouds::PointCloudRecord>>,
@@ -46,8 +47,8 @@ impl WorkspaceWireExtensions {
         &shell_ui::surfaces::MINI_TOOLBAR_METHODS,
         &shell_ui::surfaces::DIALOG_METHODS,
         &shell_ui::browser_panes::BROWSER_METHODS,
-        &shell_ui::scene_gizmos::TRIAD_METHODS,
-        &shell_ui::scene_gizmos::MANIPULATOR_METHODS,
+        &scene_gizmos::TRIAD_METHODS,
+        &scene_gizmos::MANIPULATOR_METHODS,
         &shell_ui::host_services::ADDIN_METHODS,
         &shell_ui::host_services::HELP_METHODS,
         &shell_ui::host_services::LOG_METHODS,

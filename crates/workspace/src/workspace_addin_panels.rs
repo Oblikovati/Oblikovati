@@ -39,7 +39,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Option<(AddInPanelRevision, AddInPanelSpecs)> {
         let state = &mut self.state;
         let tool = state.repl.active_tool().map(|tool| tool.command_id());
-        state.wire_extensions.panels.follow_tool(tool);
+        if state.wire_extensions.panels.follow_tool(tool) {
+            state.wire_extensions.scene_gizmos.drop_command_gizmos();
+        }
         let panels = &state.wire_extensions.panels;
         let stores = &state.shell.stores;
         let environment = &stores.active_parallel_env;

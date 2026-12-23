@@ -117,9 +117,10 @@ impl PanelStore {
     }
 
     /// Follow the active tool. A toolbar that belongs to a command goes away with the tool.
-    pub(crate) fn follow_tool(&mut self, tool: Option<&str>) {
+    /// The answer is true when a tool ended.
+    pub(crate) fn follow_tool(&mut self, tool: Option<&str>) -> bool {
         if self.tool.as_deref() == tool {
-            return;
+            return false;
         }
         let ended = std::mem::replace(&mut self.tool, tool.map(str::to_owned));
         let before = self.specs.mini_toolbars.len();
@@ -130,6 +131,7 @@ impl PanelStore {
         if self.specs.mini_toolbars.len() != before {
             self.revision += 1;
         }
+        ended.is_some()
     }
 
     fn show_file_dialog(&mut self, request: &[u8]) -> Result<(), Error> {
