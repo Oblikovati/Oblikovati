@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Projection of the active document into the GUI: browser tree, parameters, properties, units,
-//! and history (#4308). Every value comes from the same wire methods that add-ins read.
+//! and history (#4308). Every value comes from the same wire methods that add-ins read; the bodies
+//! come from the same rows, without the keys of their faces and edges.
 
 mod asset_choices;
 mod browser_rows;
@@ -11,15 +12,14 @@ use super::DesktopRuntime;
 use oblikovati_api::{
     types::SketchSettings,
     wire::{
-        BodyListResult, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
+        BodyInfo, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
         ListParametersResult, ListPropertiesResult, ListSketches3DResult, ListSketchesResult,
-        METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST,
-        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
-        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
-        METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
-        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
-        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchSettingsResult,
-        TransactionHistory,
+        METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_OCCURRENCES, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
+        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
+        METHOD_SKETCH_LIST, METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult,
+        OccurrencesResult, ParameterInfo, PartDesignViewsResult, PropertyInfo,
+        SketchSettingsResult, TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -163,11 +163,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
         browser.sketches.extend(spatial);
-        let bodies: Option<BodyListResult> = self.query(METHOD_BODY_LIST, issues);
-        let bodies = bodies.and_then(|r| r.bodies).unwrap_or_default();
-        browser_rows::sort_bodies(browser, bodies);
+        // The rows have no use for the entity keys of `body.list`, and a mesh has very many (#4410).
+        let bodies = self.active_body_rows();
+        let bodies = bodies.map_err(|issue| issues.push(issue)).ok();
+        browser_rows::sort_bodies(browser, bodies.unwrap_or_default());
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
+    }
+
+    /// The bodies of the active part, in the order of `body.list`.
+    pub(super) fn active_body_rows(&mut self) -> Result<Vec<BodyInfo>, String> {
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or("body rows: expected an active part")?;
+        let rows = self.workspace.part_body_rows(document);
+        rows.map_err(|cause| format!("body rows: {cause}"))
     }
 
     fn read_representations(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {

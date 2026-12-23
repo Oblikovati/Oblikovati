@@ -4,6 +4,7 @@
 mod add_registry;
 mod arg_edit;
 mod arg_schema;
+mod body_rows;
 mod chamfer;
 mod circular_pattern;
 mod coil;

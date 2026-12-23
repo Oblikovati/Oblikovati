@@ -294,8 +294,10 @@ impl NamedSolid {
             return self.native_shape(history, document).cloned();
         }
         self.resolve_face_by_wire_key(history, document, trimmed)
-            .or_else(|_| self.resolve_edge_by_wire_key(history, document, trimmed))
-            .cloned()
+            .or_else(|_| {
+                self.resolve_edge_by_wire_key(history, document, trimmed)
+                    .cloned()
+            })
             .or_else(|_| {
                 self.resolve_vertex_point_cm(history, document, trimmed)
                     .and_then(make_vertex_shape)
@@ -341,7 +343,7 @@ impl NamedSolid {
     ) -> Result<f64, String> {
         let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
         let mut props = GProps::new();
-        BRepGProp::surface_properties(face_shape, &mut props, false, false)
+        BRepGProp::surface_properties(&face_shape, &mut props, false, false)
             .map_err(|cause| format!("face area {face_key:?}: {cause}"))?;
         Ok(props.mass().abs())
     }

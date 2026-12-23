@@ -37,19 +37,33 @@ fn the_order_of_the_parents_does_not_change_the_name() {
 }
 
 #[test]
-fn a_name_needs_a_role_and_one_to_sixteen_distinct_parents() {
+fn a_name_needs_a_role_and_distinct_parents() {
     let parent = face(document('1'), 1);
     let long = "a".repeat(65);
     for role in ["", "Rim", "rim 1", long.as_str()] {
         let error = refusal(edge(role, std::slice::from_ref(&parent)));
         assert!(error.contains(&format!("role {role:?}")), "{error}");
     }
-    let many: Vec<_> = (1..=17).map(|local| face(document('1'), local)).collect();
-    assert!(edge("rim", &many[..16]).is_ok());
-    assert!(refusal(edge("rim", &many)).contains("derived parents 17"));
     assert!(refusal(edge("rim", &[])).contains("derived parents 0"));
     let twice = refusal(edge("rim", &[parent.clone(), parent]));
     assert!(twice.contains("distinct"), "{twice}");
+}
+
+#[test]
+fn a_set_above_sixteen_parents_becomes_one_digest() {
+    let many: Vec<_> = (1..=300).map(|local| face(document('1'), local)).collect();
+    let parents = |name: &[u8]| DerivedReferenceName::decode(name).unwrap().parents().len();
+    assert_eq!(parents(&edge("rim", &many[..16]).unwrap()), 16);
+    let name = edge("rim", &many).unwrap();
+    assert_eq!(parents(&name), 1);
+    let mut reversed = many.clone();
+    reversed.reverse();
+    assert_eq!(name, edge("rim", &reversed).unwrap());
+    let others = [&many[..299], &many[1..], &many[..17]];
+    assert!(others.iter().all(|set| edge("rim", set).unwrap() != name));
+    let mut twice = many.clone();
+    twice.push(many[0].clone());
+    assert!(refusal(edge("rim", &twice)).contains("distinct"));
 }
 
 #[test]

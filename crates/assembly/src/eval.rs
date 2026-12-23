@@ -6,6 +6,7 @@ use crate::{
     document::{AssemblyDocument, OccurrenceAssetOverride},
     document_ops::is_singular,
     express::{AssemblyLoadMode, SavedAssemblyTriangle, SavedAssemblyView},
+    machining::{Failures, Machining},
     tolerances::MAX_ASSEMBLY_DEPTH,
 };
 use martensite_tkmath::gp::Point3;
@@ -72,9 +73,24 @@ pub struct EvaluatedAssembly {
     express_triangles: Vec<SavedAssemblyTriangle>,
     total_volume: f64,
     total_area: f64,
+    feature_failures: Failures,
 }
 
 impl EvaluatedAssembly {
+    /// Why an assembly feature did not change one of its components; `None` when it is healthy.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert!(evaluated.unwrap().feature_failure(1).is_none());
+    /// ```
+    pub fn feature_failure(&self, feature: u64) -> Option<&str> {
+        self.feature_failures.get(&feature).map(String::as_str)
+    }
+
     pub const fn generation(&self) -> u64 {
         self.generation
     }
@@ -119,6 +135,7 @@ impl EvaluatedAssembly {
 #[derive(Default)]
 pub struct AssemblyEvaluationService {
     cached: Option<Arc<EvaluatedAssembly>>,
+    machining: Machining,
 }
 
 impl AssemblyEvaluationService {
@@ -141,6 +158,7 @@ impl AssemblyEvaluationService {
             express_triangles: view.triangles.clone(),
             total_volume: 0.0,
             total_area: 0.0,
+            feature_failures: Failures::new(),
         });
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
@@ -162,7 +180,8 @@ impl AssemblyEvaluationService {
             depth: 0,
         };
         collect_doc_occurrences(doc, snapshots, &mut ctx, &mut stack, &mut out)?;
-        let evaluated = Arc::new(finalize_full(doc.generation(), out));
+        let failures = self.machining.run(doc, &mut out)?;
+        let evaluated = Arc::new(finalize_full(doc.generation(), out, failures));
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
     }
@@ -339,7 +358,11 @@ fn rebase_child(
     }
 }
 
-fn finalize_full(generation: u64, occurrences: Vec<EvaluatedOccurrence>) -> EvaluatedAssembly {
+fn finalize_full(
+    generation: u64,
+    occurrences: Vec<EvaluatedOccurrence>,
+    feature_failures: Failures,
+) -> EvaluatedAssembly {
     let total_volume = occurrences
         .iter()
         .flat_map(|o| &o.bodies)
@@ -357,6 +380,7 @@ fn finalize_full(generation: u64, occurrences: Vec<EvaluatedOccurrence>) -> Eval
         express_triangles: Vec::new(),
         total_volume,
         total_area,
+        feature_failures,
     }
 }
 

@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! `interference.analyze`: common volumes of the solid bodies of placed assembly occurrences.
+//! `interference.analyze`: common volumes of the solid bodies of placed assembly occurrences, as
+//! the features of the assembly leave them.
 
 use super::{decode_wire_arguments, documents::active_id, encode_wire_reply};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, types::Point, wire::*};
-use oblikovati_assembly::{AssemblyOccurrenceRecipe, compose_placements};
+use oblikovati_assembly::{AssemblyOccurrenceRecipe, EvaluatedAssembly};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{EvaluatedPart, SolidOverlap};
 use std::sync::Arc;
-
-const MAX_ASSEMBLY_DEPTH: usize = 128;
 
 /// One top-level occurrence with each of its leaf parts, placed in the frame of the assembly.
 struct PlacedOccurrence {
@@ -31,10 +30,12 @@ pub(super) fn analyze(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
         assembly,
         args.occurrences.as_deref().unwrap_or_default(),
     )?;
-    let mut placed = Vec::with_capacity(rows.len());
-    for row in &rows {
-        placed.push(place_occurrence(ws, assembly, row)?);
-    }
+    let evaluated = super::assembly_features::evaluated(ws, assembly);
+    let evaluated = evaluated.map_err(|cause| Error(format!("interference.analyze: {cause}")))?;
+    let rows = rows.iter();
+    let placed: Vec<_> = rows
+        .map(|row| place_occurrence(&evaluated, row.session_id))
+        .collect();
     let results = overlapping_pairs(&placed)?;
     encode_wire_reply(&InterferenceResultsResult {
         total_volume: results.iter().map(|found| found.volume).sum(),
@@ -68,65 +69,18 @@ fn is_visible(row: &AssemblyOccurrenceRecipe) -> bool {
     !row.suppressed && !row.hidden
 }
 
-fn place_occurrence(
-    ws: &mut WorkspaceState,
-    assembly: DocumentId,
-    row: &AssemblyOccurrenceRecipe,
-) -> Result<PlacedOccurrence, Error> {
-    let mut parts = Vec::new();
-    collect_parts(ws, assembly, row, None, 1, &mut parts)?;
-    Ok(PlacedOccurrence {
-        id: row.session_id,
-        parts,
-    })
-}
-
-fn collect_parts(
-    ws: &mut WorkspaceState,
-    assembly: DocumentId,
-    row: &AssemblyOccurrenceRecipe,
-    parent: Option<&[f64; 16]>,
-    depth: usize,
-    parts: &mut Vec<PlacedPart>,
-) -> Result<(), Error> {
-    if depth > MAX_ASSEMBLY_DEPTH {
-        return Err(Error(format!(
-            "occurrence {:?} depth {depth}: expected at most {MAX_ASSEMBLY_DEPTH} levels without a cycle",
-            row.name
-        )));
+fn place_occurrence(evaluated: &EvaluatedAssembly, id: u64) -> PlacedOccurrence {
+    let parts = evaluated.occurrences().iter();
+    let parts =
+        parts.filter(|placed| !placed.hidden && placed.occurrence_path.first() == Some(&id));
+    let parts = parts.map(|placed| PlacedPart {
+        part: Arc::clone(&placed.part),
+        pose: placed.world_transform,
+    });
+    PlacedOccurrence {
+        id,
+        parts: parts.collect(),
     }
-    let local = row.placement().map_err(Error)?.cells;
-    let pose = parent.map_or(local, |outer| compose_placements(outer, &local));
-    // A virtual component has no geometry, so it cannot interfere.
-    let Some(reference) = row.component_reference() else {
-        return Ok(());
-    };
-    let source = ws
-        .dependencies
-        .source_of(assembly, reference)
-        .ok_or_else(|| {
-            Error(format!(
-                "occurrence {:?} component {reference:?}: expected a fully loaded component",
-                row.name
-            ))
-        })?;
-    let Some(children) = visible_children(ws, source) else {
-        let part = ws.evaluate_part(source).map_err(|e| Error(e.to_string()))?;
-        parts.push(PlacedPart { part, pose });
-        return Ok(());
-    };
-    children
-        .iter()
-        .try_for_each(|child| collect_parts(ws, source, child, Some(&pose), depth + 1, parts))
-}
-
-/// Return the visible occurrences of a subassembly, or `None` for a part.
-fn visible_children(
-    ws: &WorkspaceState,
-    source: DocumentId,
-) -> Option<Vec<AssemblyOccurrenceRecipe>> {
-    let rows = ws.document(source)?.as_assembly()?.document().occurrences();
-    Some(rows.iter().filter(|row| is_visible(row)).cloned().collect())
 }
 
 fn overlapping_pairs(placed: &[PlacedOccurrence]) -> Result<Vec<InterferenceResultInfo>, Error> {

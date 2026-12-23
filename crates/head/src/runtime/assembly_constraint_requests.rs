@@ -22,7 +22,9 @@ pub(super) fn constraint_request(
 ) -> Result<ConstraintRequest, String> {
     let kind = spec_choice(spec, "type", "Mate");
     if kind == "Angle" {
-        return angle_request(a, b, spec_scalar_deg(spec, "offset")?);
+        // The panel shows degrees, and the API reads radians (#4380).
+        let angle = spec_scalar_deg(spec, "offset")?.to_radians();
+        return angle_request(a, b, angle);
     }
     linear_constraint_request(&kind, a, b, spec_scalar_cm(spec, "offset")?)
 }

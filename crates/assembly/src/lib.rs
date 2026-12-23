@@ -17,17 +17,20 @@ mod document;
 mod document_ops;
 mod eval;
 mod express;
+mod machining;
 mod occurrence_frame;
 #[cfg(test)]
 mod occurrence_frame_tests;
 #[cfg(test)]
 mod placement_tests;
+mod positioning;
 mod slices;
 #[cfg(test)]
 mod slices_tests;
 mod tolerances;
 #[cfg(test)]
 mod wire_reps_tests;
+mod wire_state_codec;
 
 // --- Narrow Public Bounded-Context Facade (16 items <= 30 ceiling) ---
 pub use assembly::{
@@ -48,4 +51,5 @@ pub use express::{
 };
 pub use slices::{
     ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandKind, AssemblyCommandSlice,
+    AssemblySources,
 };

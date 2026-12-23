@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Solve the assembly after each command that changes a relationship or a component (#4380).
+
+use crate::{
+    assembly::AssemblyOccurrenceRecipe,
+    document::AssemblyDocument,
+    eval::ComponentSnapshotRegistry,
+    positioning::{
+        Change, JointVariable, Pin, Travel,
+        extras::{ConstraintExtras, JointExtras},
+        settle,
+    },
+    slices::wire::{encode_json, to_occurrence_info, wire_err},
+};
+use oblikovati_api::wire::{AssemblyConstraintInfo, JointInfo};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The state that the solver reads, before a command.
+#[derive(Clone, PartialEq)]
+pub(super) struct Before {
+    constraints: Vec<AssemblyConstraintInfo>,
+    constraint_extras: BTreeMap<u64, ConstraintExtras>,
+    joints: Vec<JointInfo>,
+    joint_extras: BTreeMap<u64, JointExtras>,
+    occurrences: Vec<AssemblyOccurrenceRecipe>,
+}
+
+impl Before {
+    pub(super) fn read(doc: &AssemblyDocument) -> Self {
+        let state = doc.wire_state();
+        Self {
+            constraints: state.constraints.clone(),
+            constraint_extras: state.constraint_extras.clone(),
+            joints: state.joints.clone(),
+            joint_extras: state.joint_extras.clone(),
+            occurrences: doc.occurrences().to_vec(),
+        }
+    }
+
+    /// Solve when the command changed an input of the solver, and put the solved rows in the reply.
+    pub(super) fn settle_changes(
+        self,
+        doc: &mut AssemblyDocument,
+        components: &ComponentSnapshotRegistry,
+        reply: String,
+    ) -> Result<String, DomainError> {
+        let has_relations =
+            !doc.wire_state().constraints.is_empty() || !doc.wire_state().joints.is_empty();
+        if !has_relations || self == Self::read(doc) {
+            return Ok(reply);
+        }
+        drop_orphans(doc);
+        let change = Change {
+            travels: self.travels(doc),
+            moved: self.moved(doc),
+        };
+        settle(doc, components, &change)?;
+        refreshed(doc, reply)
+    }
+
+    /// The joint positions that the command set.
+    fn travels(&self, doc: &AssemblyDocument) -> Vec<Travel> {
+        let mut travels = Vec::new();
+        for old in &self.joints {
+            let mut rows = doc.wire_state().joints.iter();
+            let Some(new) = rows.find(|row| row.id == old.id) else {
+                continue;
+            };
+            for (variable, from, value) in [
+                (
+                    JointVariable::Angular,
+                    old.angular_position,
+                    new.angular_position,
+                ),
+                (
+                    JointVariable::Linear,
+                    old.linear_position,
+                    new.linear_position,
+                ),
+            ] {
+                let pin = Pin {
+                    joint: new.id,
+                    variable,
+                    value,
+                };
+                travels.extend((from != value).then_some(Travel { pin, from }));
+            }
+        }
+        travels
+    }
+
+    /// The component that the command moved, when it is only one.
+    fn moved(&self, doc: &AssemblyDocument) -> Option<u64> {
+        let mut moved = doc.occurrences().iter().filter(|new| {
+            let mut rows = self.occurrences.iter();
+            let old = rows.find(|old| old.session_id == new.session_id);
+            old.is_some_and(|old| old.transform != new.transform)
+        });
+        let first = moved.next()?;
+        moved.next().is_none().then_some(first.session_id)
+    }
+}
+
+/// A relationship goes away together with one of its components.
+fn drop_orphans(doc: &mut AssemblyDocument) {
+    let known: BTreeSet<u64> = doc.occurrences().iter().map(|row| row.session_id).collect();
+    let is_known = |body: u64| body == 0 || known.contains(&body);
+    let state = doc.wire_state();
+    let thirds = state.constraint_extras.iter();
+    let lost: BTreeSet<u64> = thirds
+        .filter(|(_, extras)| {
+            let third = extras.third.as_ref();
+            third.is_some_and(|side| !is_known(side.occurrence))
+        })
+        .map(|(id, _)| *id)
+        .collect();
+    let keeps = |row: &AssemblyConstraintInfo| {
+        is_known(row.a.occurrence) && is_known(row.b.occurrence) && !lost.contains(&row.id)
+    };
+    let joins = |row: &JointInfo| is_known(row.a.occurrence) && is_known(row.b.occurrence);
+    if state.constraints.iter().all(keeps) && state.joints.iter().all(joins) {
+        return;
+    }
+    doc.mutate_wire_state(|state| {
+        state.constraints.retain(keeps);
+        state.joints.retain(joins);
+    });
+}
+
+/// The command made its reply before the solve, thus its rows have the old placement and health.
+fn refreshed(doc: &AssemblyDocument, reply: String) -> Result<String, DomainError> {
+    let parsed = serde_json::from_str(&reply);
+    let mut value: Value = parsed.map_err(|cause| wire_err("reply", cause))?;
+    let Some(fields) = value.as_object_mut() else {
+        return Ok(reply);
+    };
+    for (name, field) in fields {
+        let kind = name.trim_end_matches('s');
+        match field {
+            Value::Array(rows) => {
+                for row in rows {
+                    refresh_row(doc, kind, row)?;
+                }
+            }
+            row => refresh_row(doc, kind, row)?,
+        }
+    }
+    encode_json(&value)
+}
+
+fn refresh_row(doc: &AssemblyDocument, kind: &str, row: &mut Value) -> Result<(), DomainError> {
+    let Some(id) = row.get("id").and_then(Value::as_u64) else {
+        return Ok(());
+    };
+    let state = doc.wire_state();
+    let current = match kind {
+        "constraint" => {
+            let found = state.constraints.iter().find(|info| info.id == id);
+            found.map(serde_json::to_value)
+        }
+        "joint" => {
+            let found = state.joints.iter().find(|info| info.id == id);
+            found.map(serde_json::to_value)
+        }
+        "occurrence" => match doc.find_occurrence(id) {
+            Ok(found) => Some(serde_json::to_value(to_occurrence_info(found)?)),
+            Err(_) => None,
+        },
+        _ => None,
+    };
+    if let Some(current) = current {
+        *row = current.map_err(|cause| wire_err("reply", cause))?;
+    }
+    Ok(())
+}

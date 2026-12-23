@@ -9,7 +9,7 @@ use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topods::{Edge, Face},
 };
-use martensite_tkernel::standard::Handle;
+use martensite_tkernel::standard::{Failure, Handle};
 use martensite_tkg2d::geom2d::{Geom2dBSplineCurve, Geom2dCurve, Geom2dTrimmedCurve};
 use martensite_tkg3d::{
     adaptor3d::{Adaptor3dCurve, Adaptor3dSurface},
@@ -48,7 +48,9 @@ pub(crate) fn bspline_curve_to_model(
     } else {
         None
     };
-    let knots = extract_flat_knots_1d(curve)?;
+    let knots = expanded_knots(curve.nb_knots(), |i| {
+        Ok((curve.knot(i)?, curve.multiplicity(i)?))
+    })?;
     let periodic = curve.is_periodic();
     Ok(BsplineCurveModel {
         degree,
@@ -79,10 +81,9 @@ pub(crate) fn bspline_curve2d_to_model(
     } else {
         None
     };
-    let flat = curve.knot_sequence();
-    let knots: Vec<f64> = (flat.lower()..=flat.upper())
-        .filter_map(|i| flat.value(i).ok().copied())
-        .collect();
+    let knots = expanded_knots(curve.nb_knots(), |i| {
+        Ok((curve.knot(i)?, curve.multiplicity(i)?))
+    })?;
     Ok(BsplineCurve2dModel {
         degree,
         poles,
@@ -117,8 +118,12 @@ pub(crate) fn bspline_surface_to_model(
             }
         }
     }
-    let knots_u = extract_surface_flat_knots(surf, true);
-    let knots_v = extract_surface_flat_knots(surf, false);
+    let knots_u = expanded_knots(surf.nb_u_knots(), |i| {
+        Ok((surf.u_knot(i)?, surf.u_multiplicity(i)?))
+    })?;
+    let knots_v = expanded_knots(surf.nb_v_knots(), |i| {
+        Ok((surf.v_knot(i)?, surf.v_multiplicity(i)?))
+    })?;
     Ok(BsplineSurfaceModel {
         degree_u,
         degree_v,
@@ -300,22 +305,16 @@ fn plane_to_bilinear_bspline(
     })
 }
 
-fn extract_flat_knots_1d(curve: &GeomBSplineCurve) -> Result<Vec<f64>, String> {
-    let flat = curve.knot_sequence();
-    let mut out = Vec::with_capacity(flat.len());
-    for i in flat.lower()..=flat.upper() {
-        out.push(*flat.value(i).map_err(|cause| cause.to_string())?);
+/// Repeat each knot by its multiplicity, which is the knot form of the contract. The kernel's own
+/// knot sequence adds knots of the next period to a periodic curve, and the builder refuses it.
+fn expanded_knots(
+    count: i32,
+    read: impl Fn(i32) -> Result<(f64, i32), Failure>,
+) -> Result<Vec<f64>, String> {
+    let mut knots = Vec::new();
+    for index in 1..=count {
+        let (knot, multiplicity) = read(index).map_err(|cause| cause.to_string())?;
+        knots.extend((0..multiplicity).map(|_| knot));
     }
-    Ok(out)
-}
-
-fn extract_surface_flat_knots(surf: &GeomBSplineSurface, is_u: bool) -> Vec<f64> {
-    let flat = if is_u {
-        surf.u_knot_sequence()
-    } else {
-        surf.v_knot_sequence()
-    };
-    (flat.lower()..=flat.upper())
-        .filter_map(|i| flat.value(i).ok().copied())
-        .collect()
+    Ok(knots)
 }

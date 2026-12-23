@@ -57,7 +57,7 @@ impl EvaluatedOccurrence {
 
 /// The vector that the 3 by 3 part of the matrix changes into `right`, by the rule of Cramer.
 /// The evaluation refuses a placement without an inverse, thus the divisor is not zero.
-fn solve(m: &[f64], right: [f64; 3]) -> [f64; 3] {
+pub(crate) fn solve(m: &[f64], right: [f64; 3]) -> [f64; 3] {
     let column = |i: usize| [m[i], m[4 + i], m[8 + i]];
     let columns = [column(0), column(1), column(2)];
     let whole = triple(columns);

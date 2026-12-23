@@ -18,9 +18,9 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BodyInfo, BodyListResult, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST,
-    METHOD_DOCUMENTS_IMPORT, METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES,
-    METHOD_WORK_SURFACES_LIST, ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
+    BodyInfo, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST, METHOD_DOCUMENTS_IMPORT,
+    METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
+    ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
     featureargs::{KIND_STITCH, Stitch},
 };
 use oblikovati_foundation::DomainError;
@@ -67,7 +67,7 @@ pub(crate) fn dispatch_extended(
         return reply;
     }
     match method {
-        METHOD_BODY_LIST => handle_body_list(doc, eval),
+        METHOD_BODY_LIST => super::body_rows::handle_body_list(doc, eval),
         METHOD_DOCUMENTS_IMPORT => {
             crate::features::wire_documents::import::handle_import(doc, eval, json)
         }
@@ -144,22 +144,6 @@ fn build_stitch_recipe(
     })
 }
 
-fn handle_body_list(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Result<String, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let bodies: Result<Vec<BodyInfo>, DomainError> = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .enumerate()
-        .map(|(index, ((fid, _), solid))| build_body_info(doc, index, fid, solid, &evaluated))
-        .collect();
-    encode_json(&BodyListResult {
-        bodies: Some(bodies?),
-    })
-}
-
 pub(super) fn body_key_and_topo<'a>(
     solid: &'a NamedSolid,
     evaluated: &'a EvaluatedPart,
@@ -172,24 +156,6 @@ pub(super) fn body_key_and_topo<'a>(
         .topology_summary(evaluated.scope(), evaluated.document_guid(), key)
         .map_err(|e| wire_err(ctx, e))?;
     Ok((key, topo))
-}
-
-pub(super) fn build_body_info(
-    doc: &PartDocument,
-    index: usize,
-    fid: crate::feature::FeatureId,
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-) -> Result<BodyInfo, DomainError> {
-    let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
-    let key = hex_key(raw_key);
-    let default_name = format!("Body{}", fid.0);
-    let feature = doc.features().features().iter().find(|f| f.id() == fid);
-    Ok(BodyInfo {
-        feature_id: fid.0,
-        feature_name: feature.map_or_else(String::new, |f| f.name().to_owned()),
-        ..build_body_info_entry(doc, index as i64, default_name, key, &topo)
-    })
 }
 
 pub(super) fn build_body_info_entry(
@@ -276,26 +242,30 @@ fn handle_reference_keys(
     eval: &mut PartEvaluationService,
 ) -> Result<String, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let bodies: Vec<BodyTopology> = evaluated
+    let bodies = evaluated
         .evaluation()
         .ordered_body_slots()
         .map(|(_, solid)| build_body_topology(solid, &evaluated))
-        .collect();
+        .collect::<Result<Vec<BodyTopology>, DomainError>>()?;
     encode_json(&ReferenceKeysResult {
         bodies: Some(bodies),
     })
 }
 
-fn build_body_topology(solid: &NamedSolid, evaluated: &EvaluatedPart) -> BodyTopology {
+fn build_body_topology(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+) -> Result<BodyTopology, DomainError> {
     let scope = evaluated.scope();
     let guid = evaluated.document_guid();
-    let faces = to_topo_refs(solid.face_reference_keys(scope, guid).unwrap_or_default());
-    let edges = to_topo_refs(solid.edge_reference_keys(scope, guid).unwrap_or_default());
-    BodyTopology {
-        faces: Some(faces),
-        edges: Some(edges),
+    let list_error = |cause: String| wire_err(METHOD_MODEL_REFERENCE_KEYS, cause);
+    let faces = solid.face_keys_in_body_order(scope, guid);
+    let edges = solid.edge_keys_in_body_order(scope, guid);
+    Ok(BodyTopology {
+        faces: Some(to_topo_refs(faces.map_err(list_error)?)),
+        edges: Some(to_topo_refs(edges.map_err(list_error)?)),
         ..BodyTopology::default()
-    }
+    })
 }
 
 fn to_topo_refs(keys: Vec<Vec<u8>>) -> Vec<TopologyRef> {

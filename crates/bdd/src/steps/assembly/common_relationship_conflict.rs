@@ -93,11 +93,11 @@ fn seed_rigid_joint_wire(world: &mut BddWorld) {
         .add_rigid(&AddJointArgs {
             a: ConstraintGeomRef {
                 occurrence: a,
-                entity: "Corner:0,0,8".into(),
+                entity: "Center Point".into(),
             },
             b: ConstraintGeomRef {
                 occurrence: b,
-                entity: "Corner:40,0,8".into(),
+                entity: "Center Point".into(),
             },
             ..Default::default()
         })

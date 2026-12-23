@@ -4,9 +4,10 @@
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
     document::AssemblyDocument,
+    eval::ComponentSnapshotRegistry,
     slices::{
-        wire_derive, wire_features, wire_occurrences, wire_patterns, wire_relations,
-        wire_relations_extra, wire_reps,
+        wire_derive, wire_drive, wire_features, wire_joints, wire_occurrences, wire_patterns,
+        wire_relations, wire_reps, wire_settle::Before,
     },
 };
 use oblikovati_api::wire::*;
@@ -15,7 +16,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 
 /// Canonical assembly mutation wire methods owned by the Assembly Bounded Context. The workspace
-/// owns `assembly.place` and `assembly.replace`, because they look up another open document.
+/// owns `assembly.place`, `assembly.replace`, and `assembly.mirrorIntoPart`, because they need another
+/// document.
 pub const ASSEMBLY_COMMAND_METHODS: [&str; 6] = [
     METHOD_ASSEMBLY_SUPPRESS,
     METHOD_ASSEMBLY_REMOVE,
@@ -28,7 +30,7 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 6] = [
 /// Extended Assembly wire methods (virtual, state, options, copy/mirror, derive/shrinkwrap,
 /// BOM, constraints, joints, patterns, assembly features, design/positional/LOD reps, contact
 /// sets, DS joints, and drive preview; #4302, #4308).
-pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 99] = [
     METHOD_ASSEMBLY_ADD_VIRTUAL,
     METHOD_ASSEMBLY_SET_VISIBLE,
     METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
@@ -41,7 +43,6 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
     METHOD_ASSEMBLY_SET_END_OF_FEATURES,
     METHOD_ASSEMBLY_COPY,
     METHOD_ASSEMBLY_MIRROR,
-    METHOD_ASSEMBLY_MIRROR_INTO_PART,
     METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
     METHOD_ASSEMBLY_DERIVE_CREATE,
     METHOD_ASSEMBLY_DERIVE_STATUS,
@@ -131,18 +132,35 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
     METHOD_DS_JOINTS_SET_IMPOSED_MOTION,
 ];
 
+/// What a request can read from the workspace around the assembly.
+///
+/// # Example
+/// ```
+/// use oblikovati_assembly::AssemblySources;
+/// let sources = AssemblySources { document: 1, ..AssemblySources::default() };
+/// assert!(sources.revisions.is_empty());
+/// ```
+#[derive(Clone, Default)]
+pub struct AssemblySources {
+    /// The identity of the assembly document.
+    pub document: u64,
+    /// The revision of each open assembly.
+    pub revisions: BTreeMap<u64, String>,
+    /// The evaluated components, which have the geometry of the relationships.
+    pub components: ComponentSnapshotRegistry,
+}
+
 /// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
 pub(crate) fn dispatch_query(
     doc: &AssemblyDocument,
-    active_doc_id: Option<u64>,
-    sources: Option<&BTreeMap<u64, String>>,
+    sources: Option<&AssemblySources>,
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
     if method == METHOD_ASSEMBLY_OCCURRENCES {
         return handle_list(doc);
     }
-    try_dispatch_query_groups(doc, active_doc_id, sources, method, request_json)
+    try_dispatch_query_groups(doc, sources, method, request_json)
         .unwrap_or_else(|| Err(unknown_query_method(method)))
 }
 
@@ -155,32 +173,54 @@ fn unknown_query_method(method: &str) -> DomainError {
 
 fn try_dispatch_query_groups(
     doc: &AssemblyDocument,
-    active_doc_id: Option<u64>,
-    sources: Option<&BTreeMap<u64, String>>,
+    sources: Option<&AssemblySources>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
+    let empty = ComponentSnapshotRegistry::new();
+    let components = sources.map_or(&empty, |sources| &sources.components);
+    let (id, revisions) = open_documents(sources);
     wire_occurrences::try_dispatch_query(doc, method, json)
-        .or_else(|| wire_relations::try_dispatch_query(doc, method))
-        .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, json))
+        .or_else(|| wire_relations::try_dispatch_query(doc, components, method))
+        .or_else(|| wire_joints::try_dispatch_query(doc, method))
+        .or_else(|| wire_drive::try_dispatch_query(doc, components, method, json))
         .or_else(|| wire_patterns::try_dispatch_query(doc, method))
         .or_else(|| wire_reps::try_dispatch_query(doc, method))
-        .or_else(|| {
-            wire_derive::try_dispatch_query_with_sources(doc, active_doc_id, sources, method, json)
-        })
+        .or_else(|| wire_derive::try_dispatch_query_with_sources(doc, id, revisions, method, json))
         .or_else(|| wire_features::try_dispatch_query(doc, method))
 }
 
-/// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`].
+fn open_documents(
+    sources: Option<&AssemblySources>,
+) -> (Option<u64>, Option<&BTreeMap<u64, String>>) {
+    let id = sources.map(|sources| sources.document);
+    (id, sources.map(|sources| &sources.revisions))
+}
+
+/// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`]. After a change
+/// the relationships are solved, thus the reply has the placements that they permit.
 pub(crate) fn dispatch_wire(
     doc: &mut AssemblyDocument,
-    active_doc_id: Option<u64>,
-    sources: Option<&BTreeMap<u64, String>>,
+    sources: Option<&AssemblySources>,
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_sub_command(doc, active_doc_id, sources, method, request_json)
-    {
+    let empty = ComponentSnapshotRegistry::new();
+    let components = sources.map_or(&empty, |sources| &sources.components);
+    let before = Before::read(doc);
+    let reply = dispatch_command(doc, sources, components, method, request_json)?;
+    before.settle_changes(doc, components, reply)
+}
+
+fn dispatch_command(
+    doc: &mut AssemblyDocument,
+    sources: Option<&AssemblySources>,
+    components: &ComponentSnapshotRegistry,
+    method: &str,
+    request_json: &str,
+) -> Result<String, DomainError> {
+    let groups = try_dispatch_sub_command(doc, sources, components, method, request_json);
+    if let Some(reply) = groups {
         return reply;
     }
     match method {
@@ -193,26 +233,22 @@ pub(crate) fn dispatch_wire(
 
 fn try_dispatch_sub_command(
     doc: &mut AssemblyDocument,
-    active_doc_id: Option<u64>,
-    sources: Option<&BTreeMap<u64, String>>,
+    sources: Option<&AssemblySources>,
+    components: &ComponentSnapshotRegistry,
     method: &str,
-    request_json: &str,
+    json: &str,
 ) -> Option<Result<String, DomainError>> {
-    wire_occurrences::try_dispatch_command(doc, method, request_json)
-        .or_else(|| wire_relations::try_dispatch_command(doc, method, request_json))
-        .or_else(|| wire_relations_extra::try_dispatch_command(doc, method, request_json))
-        .or_else(|| wire_patterns::try_dispatch_command(doc, method, request_json))
-        .or_else(|| wire_reps::try_dispatch_command(doc, method, request_json))
+    let (id, revisions) = open_documents(sources);
+    wire_occurrences::try_dispatch_command(doc, method, json)
+        .or_else(|| wire_relations::try_dispatch_command(doc, components, method, json))
+        .or_else(|| wire_joints::try_dispatch_command(doc, components, method, json))
+        .or_else(|| wire_drive::try_dispatch_query(doc, components, method, json))
+        .or_else(|| wire_patterns::try_dispatch_command(doc, method, json))
+        .or_else(|| wire_reps::try_dispatch_command(doc, method, json))
         .or_else(|| {
-            wire_derive::try_dispatch_command_with_sources(
-                doc,
-                active_doc_id,
-                sources,
-                method,
-                request_json,
-            )
+            wire_derive::try_dispatch_command_with_sources(doc, id, revisions, method, json)
         })
-        .or_else(|| wire_features::try_dispatch_command(doc, method, request_json))
+        .or_else(|| wire_features::try_dispatch_command(doc, method, json))
 }
 
 fn dispatch_occurrence_edit(
