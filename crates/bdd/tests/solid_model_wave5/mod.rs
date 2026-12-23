@@ -64,6 +64,11 @@ pub(crate) fn create_xy_sketch(client: &Client<&WireCaller>) -> i64 {
         .sketch_index
 }
 
+/// The contract gives the origin of a fixed frame in centimeters (#4436).
+pub(crate) fn frame_origin_mm(origin: [f64; 3]) -> Option<Vec<f64>> {
+    Some(origin.map(|value| value / 10.0).to_vec())
+}
+
 pub(crate) fn add_line_mm(
     client: &Client<&WireCaller>,
     sketch_index: i64,

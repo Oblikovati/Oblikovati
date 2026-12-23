@@ -35,6 +35,7 @@ mod drawing_wire_parity_ext;
 mod host_caller;
 mod host_ownership_host;
 mod interference_host;
+mod loops_of_arcs_4436;
 mod mass_rollup_host;
 mod part_harness;
 mod part_mass_aggregation;

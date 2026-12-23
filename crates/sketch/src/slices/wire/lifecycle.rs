@@ -215,7 +215,7 @@ fn build_solve_reply(
     SolveSketchResult {
         sketch_index: id.0 as i64,
         dof,
-        status: status_label(status).into(),
+        status: crate::constraint_status_name(status),
         converged,
         healthy: converged && status != ConstraintStatus::OverConstrained,
     }
@@ -450,13 +450,5 @@ fn parse_bool(val: &str) -> Result<bool, Error> {
         "true" | "1" => Ok(true),
         "false" | "0" => Ok(false),
         _ => Err(Error(format!("boolean {val:?}: expected true or false"))),
-    }
-}
-
-fn status_label(status: ConstraintStatus) -> &'static str {
-    match status {
-        ConstraintStatus::UnderConstrained => "under-constrained",
-        ConstraintStatus::WellConstrained => "fully-constrained",
-        ConstraintStatus::OverConstrained => "over-constrained",
     }
 }
