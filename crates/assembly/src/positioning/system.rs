@@ -17,7 +17,7 @@ use super::{
 use crate::tolerances::{POSITION_ANGLE_TOL, POSITION_LENGTH_TOL, ZERO_NORM_TOL};
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
-    nonlinear::{SolveOptions, solve_constraints},
+    nonlinear::{SolveOptions, SolveTermination, solve_constraints},
     residual::{
         ResidualBlock, ResidualError, ResidualEvaluation, ResidualSource, ResidualTolerance,
         evaluate_residuals,
@@ -29,6 +29,8 @@ const VARIABLES: usize = 6;
 /// A new round starts from the reached placement, thus one round needs few iterations.
 const ROUNDS: usize = 6;
 const ROUND_ITERATIONS: usize = 40;
+/// A round that stalled must bring the residual below this part of the last one.
+const LEAST_PROGRESS: f64 = 0.5;
 
 /// Where the six variables of one component act.
 #[derive(Clone, Copy, Debug)]
@@ -100,7 +102,7 @@ impl<'a> System<'a> {
     }
 
     /// Run one round from the present placement, and give the motion of each component.
-    fn round(&self) -> Result<BTreeMap<u64, RigidMotion>, String> {
+    fn round(&self) -> Result<Round, String> {
         let options = SolveOptions {
             max_iterations: ROUND_ITERATIONS,
             ..SolveOptions::default()
@@ -109,9 +111,13 @@ impl<'a> System<'a> {
         let solved = solve_constraints(&start, &self.blocks(), options, || false)
             .map_err(|cause| cause.to_string())?;
         let motions = self.handles.iter();
-        Ok(motions
-            .map(|(body, handle)| (*body, handle.motion(&solved.values)))
-            .collect())
+        Ok(Round {
+            motions: motions
+                .map(|(body, handle)| (*body, handle.motion(&solved.values)))
+                .collect(),
+            has_stalled: solved.termination == SolveTermination::Stalled,
+            residual: solved.relative_residual,
+        })
     }
 
     /// Solve `relations` from `seed`, and come as near to `start` as the relations permit. The
@@ -127,25 +133,47 @@ impl<'a> System<'a> {
         Some(nearest(relations, start, reached, free))
     }
 
-    /// Repeat the rounds until the relations hold.
+    /// Repeat the rounds until the relations hold, or until a round makes no progress.
     pub(crate) fn converge(
         relations: &[&'a Relation],
         placements: &Placements,
         free: &[u64],
     ) -> Option<Placements> {
         let mut reached = placements.clone();
+        let mut last = f64::INFINITY;
         for _ in 0..ROUNDS {
             let system = Self::new(relations, &reached, free);
             if system.holds() {
                 return Some(reached);
             }
-            for (body, motion) in system.round().ok()? {
+            let round = system.round().ok()?;
+            let is_stuck = round.is_stuck(last);
+            last = round.residual;
+            for (body, motion) in round.motions {
                 let pose = motion.applied_to(reached.pose(body));
                 reached.set(body, pose);
             }
+            if is_stuck {
+                break;
+            }
         }
-        let last = Self::new(relations, &reached, free);
-        last.holds().then_some(reached)
+        let end = Self::new(relations, &reached, free);
+        end.holds().then_some(reached)
+    }
+}
+
+/// The motion of one round, and how it ended.
+struct Round {
+    motions: BTreeMap<u64, RigidMotion>,
+    has_stalled: bool,
+    residual: f64,
+}
+
+impl Round {
+    /// Relations that contradict each other stop the solver at the same distance from a solution
+    /// in each round. More rounds then only cost time.
+    fn is_stuck(&self, last: f64) -> bool {
+        self.has_stalled && self.residual > LEAST_PROGRESS * last
     }
 }
 
@@ -359,3 +387,7 @@ fn mirrored(frame: MovedFrame, plane: &MovedFrame) -> Result<MovedFrame, Residua
         half_turn: frame.half_turn,
     })
 }
+
+#[cfg(test)]
+#[path = "system_tests.rs"]
+mod tests;

@@ -9,7 +9,7 @@ use oblikovati_foundation::DomainError;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The placement of each occurrence, and which of them the solver can move.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Placements {
     poses: BTreeMap<u64, Pose>,
     movable: BTreeSet<u64>,

@@ -129,14 +129,17 @@ fn keep_consistent(
     healths: &mut Healths,
 ) -> (Placements, Vec<usize>) {
     let mut kept: Vec<usize> = Vec::new();
-    let mut placements = start;
+    let mut placements = start.clone();
     for index in whole.relations {
         kept.push(*index);
         let part = Problem {
             relations: &kept,
             ..whole
         };
-        match part.satisfy(&placements, &[], SEEDS) {
+        // The caller already knows that all relations together fail from this start.
+        let is_whole = kept.len() == whole.relations.len() && placements == start;
+        let solved = (!is_whole).then(|| part.satisfy(&placements, &[], SEEDS));
+        match solved.flatten() {
             Some(reached) => placements = reached,
             None => {
                 kept.truncate(kept.len() - 1);
