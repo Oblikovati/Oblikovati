@@ -2,7 +2,10 @@
 //! Which point or curve of a 3D sketch is at the cursor (#4308).
 
 use super::spatial::SpatialStrokes;
-use crate::{document_sketch::DocumentSketches, kernel::SketchKernelService};
+use crate::{
+    document_sketch::{DocumentSketchId, DocumentSketches},
+    kernel::SketchKernelService,
+};
 
 /// Chords this near to a curve are exact enough for a click of some pixels.
 const PICK_DEFLECTION: f64 = 0.01;
@@ -52,6 +55,25 @@ impl DocumentSketches {
         let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
         let curve = strokes.into_iter().find(|(entity, _)| entity.0 == id)?;
         curve.1.ok()
+    }
+
+    /// The chords of each curve of the 3D sketch `id`; `None` when no 3D sketch has this identity.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// assert!(sketches.spatial_sketch_paths(DocumentSketchId(1)).is_none());
+    /// ```
+    pub fn spatial_sketch_paths(&self, id: DocumentSketchId) -> Option<Vec<Vec<[f64; 3]>>> {
+        let strokes = SpatialStrokes::capture(self.spatial(id)?).strokes(PICK_DEFLECTION);
+        Some(
+            strokes
+                .into_iter()
+                .filter_map(|(_, path)| path.ok())
+                .collect(),
+        )
     }
 
     /// The point of a visible 3D sketch that is nearest to a view line; `near` is as in

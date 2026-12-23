@@ -403,6 +403,8 @@ fn hex_key(bytes: &[u8]) -> String {
 fn command_label(method: &str) -> &'static str {
     match method {
         METHOD_SKETCH3_D_CREATE => "Create 3D Sketch",
+        METHOD_SKETCH3_D_EDIT => "Edit 3D Sketch",
+        METHOD_SKETCH3_D_EXIT_EDIT => "Finish 3D Sketch",
         METHOD_SKETCH3_D_DELETE => "Delete 3D Sketch",
         METHOD_SKETCH3_D_SET_PROPERTY => "Edit 3D Sketch Property",
         METHOD_SKETCH3_D_ADD_ENTITY => "Add 3D Sketch Geometry",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Choices in the Model browser: visibility, choice, and deletion.
 
-use super::{WireRequest, representations::model_state_request, requests, unavailable};
+use super::{WireRequest, representations::model_state_request, unavailable};
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::{
     types::{
@@ -147,10 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let features = features
             .iter()
             .map(|id| WireRequest::new(METHOD_FEATURES_DELETE, &FeatureRefArgs { id: id.0 }));
-        let sketches = sketches.iter().map(|id| {
-            let sketch_index = requests::wire_index(id.0);
-            WireRequest::new(METHOD_SKETCH_DELETE, &SketchArgs { sketch_index })
-        });
+        let sketches = self.sketch_deletions(sketches);
         // A sketch can be deleted only after the features that use it.
         let requests = features.chain(sketches).collect::<Result<Vec<_>, _>>()?;
         self.run_as_one_step("Delete", &requests)

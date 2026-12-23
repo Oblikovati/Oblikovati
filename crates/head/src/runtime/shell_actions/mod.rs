@@ -14,6 +14,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 mod sketch_selection;
+mod spatial_sketches;
 mod themes;
 
 use super::DesktopRuntime;
@@ -73,7 +74,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(command) = panels::panel_command(action) {
             return self.start_command(command);
         }
-        if let Some(request) = requests::wire_request(action) {
+        let request = self.spatial_request(action);
+        if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
         if let Some(done) = self.selection_action(action) {

@@ -2,7 +2,7 @@
 //! Rows of the Model browser from the wire DTOs of the active document.
 
 use super::ProjectionKey;
-use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, SketchInfo};
+use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, Sketch3DInfo, SketchInfo};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{
     GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserSketch, GuiModelBrowser,
@@ -54,6 +54,44 @@ pub(super) fn sketches(
             inspection: Ok(info),
         })
         .collect()
+}
+
+/// The 3D sketches with their identities; both lists are in the order of the document.
+pub(super) fn spatial_sketches(
+    infos: Vec<Sketch3DInfo>,
+    ids: &[(DocumentSketchId, bool)],
+) -> Vec<GuiBrowserSketch> {
+    let row = |(info, (id, _)): (Sketch3DInfo, &(DocumentSketchId, bool))| GuiBrowserSketch {
+        id: *id,
+        name: info.name.clone(),
+        visible: info.visible,
+        consumed_by: None,
+        line_style: GuiSketchLineStyle {
+            color: hex_color(&info.color),
+            ..GuiSketchLineStyle::default()
+        },
+        dimensions_shown: info.dimensions_visible,
+        inspection: Ok(spatial_info(info)),
+    };
+    infos.into_iter().zip(ids).map(row).collect()
+}
+
+/// The browser knows a 3D sketch by the plane "3D".
+fn spatial_info(info: Sketch3DInfo) -> SketchInfo {
+    SketchInfo {
+        index: info.index,
+        name: info.name,
+        plane: "3D".into(),
+        visible: info.visible,
+        entity_count: info.entity_count,
+        dof: info.dof,
+        editing: info.editing,
+        healthy: info.healthy,
+        shared: info.shared,
+        color: info.color,
+        defer_updates: info.defer_updates,
+        ..SketchInfo::default()
+    }
 }
 
 /// A shared sketch stays at the top level although a feature uses it.

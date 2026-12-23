@@ -12,11 +12,12 @@ use oblikovati_api::{
     types::SketchSettings,
     wire::{
         BodyListResult, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
-        ListParametersResult, ListPropertiesResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
-        METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
-        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
-        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
-        METHOD_SKETCH_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
+        ListParametersResult, ListPropertiesResult, ListSketches3DResult, ListSketchesResult,
+        METHOD_APPEARANCES_LIST, METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST,
+        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
+        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST, METHOD_MODEL_STATES_LIST,
+        METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST, METHOD_SKETCH_LIST,
+        METHOD_SKETCH3_D_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
         ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchSettingsResult,
         TransactionHistory,
     },
@@ -158,6 +159,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
         let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
         browser.sketches = browser_rows::sketches(sketches, &browser.features);
+        let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
+        let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
+        let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
+        browser.sketches.extend(spatial);
         let bodies: Option<BodyListResult> = self.query(METHOD_BODY_LIST, issues);
         let bodies = bodies.and_then(|r| r.bodies).unwrap_or_default();
         browser_rows::sort_bodies(browser, bodies);
