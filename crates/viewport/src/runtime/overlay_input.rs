@@ -26,6 +26,14 @@ impl Viewport {
         self.update_overlay(|render| render.client_graphics(graphics))
     }
 
+    /// Replace the points of the laser scans; example: `view.set_point_cloud(&points)?`.
+    pub fn set_point_cloud(
+        &mut self,
+        points: &[crate::ViewportCloudPoint],
+    ) -> Result<bool, String> {
+        self.update_overlay(|render| render.point_cloud(points))
+    }
+
     pub(super) fn update_overlay(
         &mut self,
         replace: impl FnOnce(&mut RenderView) -> Result<bool, String>,

@@ -431,6 +431,8 @@ fn next_generation(current: u64) -> Result<u64, String> {
 mod client_graphics_tests;
 #[cfg(test)]
 mod look_tests;
+#[cfg(test)]
+mod point_cloud_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod render_capture_timing_tests;
 #[cfg(test)]

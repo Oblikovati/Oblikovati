@@ -58,7 +58,15 @@ impl SectionClipPlane {
         normalize(cross(self.normal, self.u_axis))
     }
 
-    pub(crate) fn signed_dist(self, p: [f64; 3]) -> f64 {
+    /// The distance of `p` from the plane, positive on the side of the normal.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_viewport::SectionClipPlane;
+    /// let floor = SectionClipPlane::new([0., 0., 1.], [0., 0., 1.]).unwrap();
+    /// assert_eq!(floor.signed_dist([5., 5., 3.]), 2.);
+    /// ```
+    pub fn signed_dist(self, p: [f64; 3]) -> f64 {
         dot(sub(p, self.origin), self.normal)
     }
 

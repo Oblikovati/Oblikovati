@@ -27,11 +27,7 @@ pub(super) fn add_points(
 ) -> Result<(), String> {
     let paint = Paint::of(points);
     let color = paint.base()?;
-    let style = Graphic3dAspectMarker3d::new(AspectTypeOfMarker::Userdefined, *color.rgb(), 1.)
-        .map_err(|cause| cause.to_string())?;
-    style.set_marker_image(sprite(mark, size.clamp(1., MAX_REACH).round(), color)?);
-    style.set_interior_color_rgba(color);
-    style.set_alpha_mode(Graphic3dAlphaMode::MaskBlend, 0.);
+    let style = point_aspect(mark, size, color)?;
     group.set_group_primitives_aspect(&Handle::new(style).cast());
     let kind = Graphic3dTypeOfPrimitiveArray::Points;
     let vertices = array(kind, points.len(), paint.flags())?;
@@ -40,6 +36,20 @@ pub(super) fn add_points(
     }
     group.add_primitive_array(&vertices.cast(), true);
     Ok(())
+}
+
+/// `size` is half the width of a mark, in pixels.
+pub(super) fn point_aspect(
+    mark: Mark,
+    size: f64,
+    color: ColorRgba,
+) -> Result<Graphic3dAspectMarker3d, String> {
+    let style = Graphic3dAspectMarker3d::new(AspectTypeOfMarker::Userdefined, *color.rgb(), 1.)
+        .map_err(|cause| cause.to_string())?;
+    style.set_marker_image(sprite(mark, size.clamp(1., MAX_REACH).round(), color)?);
+    style.set_interior_color_rgba(color);
+    style.set_alpha_mode(Graphic3dAlphaMode::MaskBlend, 0.);
+    Ok(style)
 }
 
 fn sprite(

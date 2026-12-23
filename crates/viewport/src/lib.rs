@@ -40,6 +40,8 @@ mod client_graphics;
 pub use client_graphics::{
     ViewportCorner, ViewportGraphic, ViewportGraphicShape, ViewportLinePattern, ViewportPointMark,
 };
+mod point_cloud;
+pub use point_cloud::ViewportCloudPoint;
 mod view_look;
 pub use view_look::{
     ViewportEdges, ViewportFaces, ViewportLight, ViewportLightKind, ViewportLightRig, ViewportLook,

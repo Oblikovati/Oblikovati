@@ -3,6 +3,7 @@
 
 mod arrays;
 mod marks;
+mod point_cloud;
 
 use super::{RenderView, sketch_structure::SketchStructure};
 use crate::{ViewportCorner, ViewportGraphic, ViewportGraphicShape as Shape, ViewportLinePattern};
@@ -29,16 +30,18 @@ const MAX_PRIORITY: i64 = 64;
 pub(super) struct ClientGraphicsOverlay {
     source: Vec<ViewportGraphic>,
     structures: Vec<SketchStructure>,
+    scan: Option<SketchStructure>,
 }
 
 impl ClientGraphicsOverlay {
     pub(super) fn is_empty(&self) -> bool {
-        self.structures.is_empty()
+        self.structures.is_empty() && self.scan.is_none()
     }
 
     pub(super) fn clear(&mut self) {
         self.structures.clear();
         self.source.clear();
+        self.scan = None;
     }
 }
 
@@ -56,10 +59,8 @@ impl RenderView {
         for structure in &structures {
             structure.0.display();
         }
-        self.client_graphics = ClientGraphicsOverlay {
-            source: graphics,
-            structures,
-        };
+        self.client_graphics.source = graphics;
+        self.client_graphics.structures = structures;
         Ok(true)
     }
 }
