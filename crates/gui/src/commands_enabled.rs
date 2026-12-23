@@ -15,65 +15,17 @@ impl GuiShellAction {
         }
         match self {
             Self::Command(_) => state.document.is_some() && !state.transaction_open,
-            Self::OpenTeamWebInBrowser(_) | Self::ProjectFile(_) => true,
+            Self::OpenTeamWebInBrowser(_) => true,
             Self::OpenDocumentFolder(document) => state
                 .document_storage
                 .get(document)
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
             Self::DismissConstraintDialog | Self::SetPromptMode { .. } => true,
-            Self::SetDocumentUnits { document, .. } => {
-                state.document == Some(*document)
-                    && state.document_units.is_some()
-                    && !state.transaction_open
-            }
-            Self::PreviewDrawingBaseView(None) | Self::PreviewDrawingAuxiliaryView(None) => true,
-            Self::PlaceComponent { assembly, request } => {
-                state.document == Some(*assembly)
-                    && !state.active_express()
-                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
-                    && !state.transaction_open
-                    && request.document != *assembly
-                    && state.documents.iter().any(|row| {
-                        row.id == request.document
-                            && matches!(row.type_.as_str(), "part" | "assembly")
-                    })
-                    && state
-                        .document_storage
-                        .get(&request.document)
-                        .is_some_and(|file| file.path.is_some())
-                    && !request.name.trim().is_empty()
-            }
-            Self::PlaceComponentFile {
-                assembly,
-                path,
-                name,
-            } => {
-                state.document == Some(*assembly)
-                    && !state.active_express()
-                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
-                    && !state.transaction_open
-                    && !path.trim().is_empty()
-                    && !name.trim().is_empty()
-            }
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
                     && !state.transaction_open
-            }
-            Self::PreviewComponent(None) => true,
-            Self::PreviewComponentFile { assembly, path } => {
-                state.document == Some(*assembly)
-                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
-                    && !path.is_empty()
-            }
-            Self::PreviewComponent(Some((assembly, source))) => {
-                state.document == Some(*assembly)
-                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)
-                    && *source != *assembly
-                    && state.documents.iter().any(|row| {
-                        row.id == *source && matches!(row.type_.as_str(), "part" | "assembly")
-                    })
             }
             Self::SetUiScale(_) => state.ui_scale.is_some(),
             Self::ShowHome | Self::Recent(_) => true,
@@ -84,18 +36,6 @@ impl GuiShellAction {
             Self::SetOverlayVisibility(..) => state.document.is_some(),
             Self::SetDocumentSketchSettings { document, .. } => {
                 sketch_enabled::settings_available(state, *document)
-            }
-            Self::SetSketchIsolation(isolated) => {
-                state.sketch_at_ready
-                    && state.document_type == Some(oblikovati_api::types::DOCUMENT_PART)
-                    && if *isolated {
-                        !state.sketch_isolated
-                            && state.browser.as_ref().is_some_and(|browser| {
-                                browser.bodies.iter().any(|body| body.visible)
-                            })
-                    } else {
-                        state.sketch_isolated
-                    }
             }
             Self::SetPartOptions(_) => state.part_options.is_some(),
             Self::ToggleCenterPointFormat => state.authoring == GuiAuthoringContext::Sketch,
@@ -164,10 +104,7 @@ impl GuiShellAction {
             Self::ClickModel { document, .. }
             | Self::ContextClickModel { document, .. }
             | Self::UpdateBodyProperties { document, .. } => state.document == Some(*document),
-            Self::AssignPartAsset { document, .. }
-            | Self::OpenClearBodyAppearance { document }
-            | Self::ClearSelectedFaceAppearance { document, .. }
-            | Self::ClearSelectedMixedAppearance { document, .. } => {
+            Self::AssignPartAsset { document, .. } | Self::OpenClearBodyAppearance { document } => {
                 state.document == Some(*document)
                     && state.authoring == GuiAuthoringContext::Part
                     && !state.transaction_open
@@ -235,19 +172,9 @@ impl GuiShellAction {
                     && !state.transaction_open
                     && state.document.is_some()
             }
-            Self::CreateFillet(_) | Self::CreateChamfer(_) => {
-                state.document.is_some() && !state.transaction_open
-            }
             Self::OpenExtrude => extrude_enabled::open(state),
-            Self::Extrude {
-                document,
-                sketch,
-                profile,
-                distance,
-                ..
-            } => extrude_enabled::numeric(state, *document, *sketch, *profile, distance),
             Self::OpenExtrudeEdit(feature) => extrude_enabled::open_edit(state, *feature),
-            Self::Parameter { .. } | Self::OpenIProperties => state.document.is_some(),
+            Self::OpenIProperties => state.document.is_some(),
             Self::SetDocumentProperty(request) => {
                 state.document == Some(request.document) && !state.transaction_open
             }
@@ -277,24 +204,16 @@ impl GuiShellAction {
             Self::Undo => state.undo_label.is_some() && !state.active_express(),
             Self::Redo => state.redo_label.is_some() && !state.active_express(),
             Self::Save => !state.active_express(),
-            Self::OpenFaceProperties { document, key }
-            | Self::MeasureSelectedFace { document, key }
-            | Self::StartSketchOnSelectedFace { document, key } => {
-                sketch_enabled::selected_face(state, *document, key)
-            }
             Self::ChooseSketchPlane
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)
-            | Self::StartSketchOnWorkPlane(_)
             | Self::StartSketchAt { .. } => {
                 state.authoring == GuiAuthoringContext::Part
                     && state.active_spatial_sketch.is_none()
             }
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),
-            Self::ToggleSketchFormat(_) | Self::SetSketchEntityFormat(_) => {
-                sketch_enabled::format_available(state)
-            }
+            Self::ToggleSketchFormat(_) => sketch_enabled::format_available(state),
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
             Self::ConstrainSketch(_) | Self::FinishSketch => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open

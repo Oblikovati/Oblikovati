@@ -284,16 +284,6 @@ fn build_drawing_accessibility_pair(
 pub(crate) fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
     match action {
         GuiShellAction::DrawingSheet(sheet) => sheet_create_panel_kind(sheet),
-        _ => view_create_panel_kind(action),
-    }
-}
-
-fn view_create_panel_kind(action: &GuiShellAction) -> Option<DrawingPanelKind> {
-    match action {
-        GuiShellAction::CreateDrawingBaseView(_) => Some(DrawingPanelKind::BaseView),
-        GuiShellAction::CreateDrawingProjectedViews(_) => Some(DrawingPanelKind::ProjectedView),
-        GuiShellAction::CreateDrawingAuxiliaryView(_) => Some(DrawingPanelKind::AuxiliaryView),
-        GuiShellAction::CreateDrawingDetailView(_) => Some(DrawingPanelKind::DetailView),
         _ => None,
     }
 }

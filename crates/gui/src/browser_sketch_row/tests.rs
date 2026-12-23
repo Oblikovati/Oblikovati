@@ -133,51 +133,6 @@ fn block_browser_entries_require_a_valid_owner_definition_and_identity() {
 }
 
 #[test]
-fn block_browser_selection_requires_a_current_instance_and_idle_sketch() {
-    let mut state = sample_state();
-    state.sketch_at_ready = true;
-    state.authoring = crate::GuiAuthoringContext::Sketch;
-    let browser = state.browser.as_mut().unwrap();
-    browser.block_definitions.push("Rib".into());
-    browser
-        .block_instances
-        .push(crate::GuiBrowserBlockInstance {
-            sketch: DocumentSketchId(7),
-            id: oblikovati_foundation::SketchLocalEntityId(8),
-            definition: "Rib".into(),
-            ordinal: 1,
-            style: Default::default(),
-        });
-    let action = GuiShellAction::SelectBrowserBlock {
-        document: 1,
-        sketch: DocumentSketchId(7),
-        instance: oblikovati_foundation::SketchLocalEntityId(8),
-        toggle: false,
-    };
-    assert!(action.enabled(&state));
-    state.sketch_at_ready = false;
-    assert!(!action.enabled(&state));
-    state.sketch_at_ready = true;
-    state.browser.as_mut().unwrap().block_instances.clear();
-    assert!(!action.enabled(&state));
-}
-
-#[test]
-fn place_block_requires_the_definition_and_an_editable_sketch() {
-    let mut state = sample_state();
-    state.sketch_block_names.push("Rib".into());
-    let action = GuiShellAction::PlaceSketchBlock("Rib".into());
-    assert!(!action.enabled(&state));
-    state.authoring = crate::GuiAuthoringContext::Sketch;
-    assert!(action.enabled(&state));
-    state.transaction_open = true;
-    assert!(!action.enabled(&state));
-    state.transaction_open = false;
-    state.sketch_block_names.clear();
-    assert!(!action.enabled(&state));
-}
-
-#[test]
 fn model_state_labels_reject_nul_before_browser_adoption() {
     let mut browser = sample_state().browser.unwrap();
     let mut states = crate::declarative::view_models::part_views::GuiModelStateMembers::default();

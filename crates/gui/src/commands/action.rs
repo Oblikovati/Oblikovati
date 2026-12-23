@@ -11,50 +11,14 @@ pub enum GuiShellAction {
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_command_core::KeymapPreferences),
-    PlaceSketchBlock(String),
-    SelectBlockGeometry(bool),
     OpenInferenceScope,
-    SelectInferenceGeometry(Option<Vec<u64>>),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
-    CreateSketchBlock(String),
-    ExplodeSketchBlock {
-        document: u64,
-        sketch: oblikovati_foundation::DocumentSketchId,
-        instance: oblikovati_foundation::SketchLocalEntityId,
-    },
     ExplodeSketchContext {
         token: u64,
         instance: oblikovati_foundation::SketchLocalEntityId,
     },
-    SetDocumentUnits {
-        document: u64,
-        request: oblikovati_api::wire::SetDocumentUnitsArgs,
-    },
-    CreateDrawingBaseView(Box<GuiBaseViewRequest>),
-    CreateDrawingProjectedViews(Box<GuiProjectedViewsCreateRequest>),
-    CreateDrawingAuxiliaryView(Box<GuiAuxiliaryViewRequest>),
-    CreateDrawingDetailView(Box<GuiDetailViewRequest>),
-    EditDrawingDetailProperties(GuiDetailPropertiesEditRequest),
     DrawingSheet(GuiDrawingSheetAction),
-    SetDrawingViewAlignment(GuiDrawingViewAlignmentRequest),
-    PlaceComponent {
-        assembly: u64,
-        request: oblikovati_api::wire::PlaceOccurrenceArgs,
-    },
-    PlaceComponentFile {
-        assembly: u64,
-        path: String,
-        name: String,
-    },
     OpenAssemblyBom,
-    PreviewComponent(Option<(u64, u64)>),
-    PreviewComponentFile {
-        assembly: u64,
-        path: String,
-    },
-    PreviewDrawingBaseView(Option<Box<GuiBaseViewRequest>>),
-    PreviewDrawingProjectedViews(Option<Box<GuiProjectedViewsCreateRequest>>),
-    PreviewDrawingAuxiliaryView(Option<Box<GuiAuxiliaryViewRequest>>),
     SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {
         prompt: oblikovati_command_core::ApplicationPrompt,
@@ -68,16 +32,12 @@ pub enum GuiShellAction {
         expected: oblikovati_api::types::SketchSettings,
         settings: oblikovati_api::types::SketchSettings,
     },
-    /// Hide or restore surrounding model bodies while a sketch is edited.
-    SetSketchIsolation(bool),
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
     SetPartOptions(oblikovati_command_core::PartApplicationOptions),
     SetPromptMode {
         id: crate::GuiPromptId,
         mode: crate::GuiPromptMode,
     },
-    DismissSketchPlacementFailure,
-    SelectSketchHudField(usize),
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
     SetCenterPoint {
@@ -166,15 +126,6 @@ pub enum GuiShellAction {
     OpenClearBodyAppearance {
         document: u64,
     },
-    ClearSelectedFaceAppearance {
-        document: u64,
-        keys: Vec<String>,
-    },
-    ClearSelectedMixedAppearance {
-        document: u64,
-        body_keys: Vec<String>,
-        face_keys: Vec<String>,
-    },
     ClearSelectedBodyAppearance {
         document: u64,
         keys: Vec<String>,
@@ -213,12 +164,6 @@ pub enum GuiShellAction {
         sketch: oblikovati_foundation::DocumentSketchId,
         toggle: bool,
     },
-    SelectBrowserBlock {
-        document: u64,
-        sketch: oblikovati_foundation::DocumentSketchId,
-        instance: oblikovati_foundation::SketchLocalEntityId,
-        toggle: bool,
-    },
     SetSketchVisibility {
         document: u64,
         sketch: oblikovati_foundation::DocumentSketchId,
@@ -228,17 +173,11 @@ pub enum GuiShellAction {
         document: u64,
         sketch: oblikovati_foundation::DocumentSketchId,
     },
-    Parameter {
-        mutation: GuiParameterMutation,
-        request: oblikovati_api::wire::ParameterSetArgs,
-    },
     SetDocumentProperty(oblikovati_api::wire::SetPropertyArgs),
     OpenIProperties,
-    OpenModelStateTable,
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
-    ProjectFile(GuiProjectAction),
     DrawingLayout(GuiDrawingLayoutAction),
     CaptureWindowPreview,
     CaptureIsometricPreview {
@@ -252,21 +191,7 @@ pub enum GuiShellAction {
     CloseDocumentWindow(u64),
     ChooseSketchPlane,
     ChooseSketchPlaneForExtrude,
-    MeasureSelectedFace {
-        document: u64,
-        key: String,
-    },
-    OpenFaceProperties {
-        document: u64,
-        key: String,
-    },
-    CloseFaceProperties,
-    StartSketchOnSelectedFace {
-        document: u64,
-        key: String,
-    },
     StartSketchOn(crate::GuiOriginPlaneKind),
-    StartSketchOnWorkPlane(oblikovati_foundation::DatumFeatureId),
     OpenOffsetPlane,
     /// Choose a solid face under the pointer, with an origin-plane fallback.
     StartSketchAt {
@@ -278,30 +203,16 @@ pub enum GuiShellAction {
     OpenExtrude,
     OpenFillet,
     OpenMoveBody,
-    OpenMoveBodyEdit(oblikovati_foundation::DatumFeatureId),
     OpenShellFeature,
-    OpenShellEdit(oblikovati_foundation::DatumFeatureId),
     OpenChamfer,
     OpenFilletEdit(oblikovati_foundation::DatumFeatureId),
     OpenChamferEdit(oblikovati_foundation::DatumFeatureId),
     /// Orient the view to the selected planar reference.
     LookAtSelection,
-    CreateFillet(GuiFilletRequest),
-    CreateChamfer(GuiFilletRequest),
     /// Reopen an existing extrusion's distance draft.
     OpenExtrudeEdit(oblikovati_foundation::DatumFeatureId),
-    /// Commit the chosen sketch profile through the document owner.
-    Extrude {
-        document: u64,
-        sketch: oblikovati_foundation::DocumentSketchId,
-        profile: i64,
-        distance: String,
-        second_distance: Option<String>,
-        direction: crate::GuiExtrudeDirection,
-    },
     DeleteSketchSelection,
     ToggleSketchFormat(GuiSketchCurveFormat),
-    SetSketchEntityFormat(GuiSketchEntityFormatPatch),
     PlaceSketchTool(crate::GuiSketchTool),
     ConstrainSketch(crate::GuiSketchConstraint),
     SectionView(crate::GuiSectionViewAction),

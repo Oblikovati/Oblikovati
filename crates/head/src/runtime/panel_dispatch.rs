@@ -57,20 +57,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_canvas_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             self.start_sketch_or_status(&plane);
-        } else if let GuiShellAction::EditDrawingDetailProperties(req) = action {
-            self.edit_drawing_view_or_status(&req.view_name);
         } else if let Some(kind) = drawing_panel_from_shell_action(action) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
         } else {
             return false;
         }
         true
-    }
-
-    fn edit_drawing_view_or_status(&mut self, view_name: &str) {
-        if let Err(err) = self.edit_drawing_view(view_name) {
-            self.status_message = err;
-        }
     }
 
     fn start_sketch_or_status(&mut self, plane: &str) {
@@ -122,8 +114,6 @@ fn origin_plane_name(kind: GuiOriginPlaneKind) -> &'static str {
 fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     match action {
         GuiShellAction::StartSketchOn(origin) => Some(origin_plane_name(*origin).to_owned()),
-        GuiShellAction::StartSketchOnWorkPlane(id) => Some(format!("plane/{}", id.0)),
-        GuiShellAction::StartSketchOnSelectedFace { key, .. } => Some(format!("face:{key}")),
         GuiShellAction::StartSketchAt {
             origin_plane: Some(origin),
             ..
