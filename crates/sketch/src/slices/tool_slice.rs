@@ -3,7 +3,7 @@
 
 use super::{
     SketchEvalContext, SketchEvalOutput, SketchToolKind, SketchToolRecipe,
-    tool_eval::{edit_sketch, evaluate_tool_recipe},
+    tool_eval::{draws_shape, edit_sketch, evaluate_tool_recipe},
     tool_meta::meta_for,
     tool_panel::build_tool_panel,
     tool_request::{project_request, tool_request, uses_contract},
@@ -85,6 +85,19 @@ impl SketchToolSlice {
         request: &[u8],
     ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
         super::wire::dispatch_extra_wire(sketches, allocator, guid, units, session, method, request)
+    }
+    /// True when the tool draws new geometry; the other tools change the geometry that the user
+    /// selects.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// assert!(SketchToolSlice::new(SketchToolKind::Circle).draws_geometry());
+    /// assert!(!SketchToolSlice::new(SketchToolKind::Trim).draws_geometry());
+    /// ```
+    pub fn draws_geometry(&self) -> bool {
+        let empty = SketchToolRecipe::from_values(self.kind, &BTreeMap::new());
+        !uses_contract(self.kind) && draws_shape(&empty)
     }
 
     /// True when a contract method does the work of this tool; see [`Self::contract_request`].

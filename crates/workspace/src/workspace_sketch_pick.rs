@@ -60,11 +60,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!ws.pick_with_sketch_tool([1.0, 2.0], 0.1).error.is_empty());
     /// ```
     pub fn pick_with_sketch_tool(&mut self, point: [f64; 2], radius: f64) -> CommandLineResult {
-        let pick = self
-            .edited_geometry()
-            .map_or(ToolPick::Point2D(point), |sketch| {
-                tool_pick(sketch, point, radius)
-            });
+        let pick = self.sketch_pick_at(point, radius);
         let step = self.state.repl.apply_viewport_pick(pick);
         self.commit_finished_tool(step)
     }
@@ -106,7 +102,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let tool = self.state.repl.active_tool();
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let command = tool.map(|tool| (tool.command_id(), &values));
-        let pick = cursor.map(|(point, radius)| tool_pick(sketch, point, radius));
+        let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
         Some(SketchKernelService::preview_click(
             command,
             pick.as_ref(),
@@ -141,14 +137,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn tool_pick(sketch: &Sketch2D, point: [f64; 2], radius: f64) -> ToolPick {
-    let Some(found) = SketchKernelService::pick_nearest(sketch, point, radius) else {
-        return ToolPick::Point2D(point);
-    };
+/// The entity at most `radius` from `point` as a pick of a tool.
+pub(crate) fn entity_pick(sketch: &Sketch2D, point: [f64; 2], radius: f64) -> Option<ToolPick> {
+    let found = SketchKernelService::pick_nearest(sketch, point, radius)?;
     let [x, y] = found.position;
     let is_curve = found.curve.is_some();
-    ToolPick::Entity {
+    Some(ToolPick::Entity {
         id: format!("{}@{x} cm,{y} cm", found.entity.0),
         role: if is_curve { CURVE_ROLE } else { POINT_ROLE }.into(),
-    }
+    })
 }

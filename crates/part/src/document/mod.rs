@@ -44,14 +44,15 @@ pub(crate) struct FreeformCageEdits {
 }
 
 /// Secondary Part sections owned privately by [`PartDocument`] and restored by `PartCodec`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct PartExtras {
     pub(crate) assets: DocumentAssets,
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
     pub(crate) datum_visibility: BTreeMap<u64, bool>,
-    pub(crate) sketch_settings: oblikovati_api::types::SketchSettings,
+    /// `None` means the canonical defaults; a file without the section stays without it.
+    pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
     pub(crate) named_views: NamedViews,
@@ -67,35 +68,6 @@ pub(crate) struct PartExtras {
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) attributes_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
-}
-
-impl Default for PartExtras {
-    fn default() -> Self {
-        Self {
-            assets: DocumentAssets::default(),
-            model_states: ModelStateMembers::default(),
-            design_views: PartDesignViews::default(),
-            origin_visibility: OriginVisibility::default(),
-            datum_visibility: BTreeMap::new(),
-            // Use canonical sketch defaults instead of zero-valued DTO fields (#3772).
-            sketch_settings: oblikovati_sketch::SketchSettingsService::default_settings(),
-            body_visibility: BTreeMap::new(),
-            freeform_cages: BTreeMap::new(),
-            ipart_factory: None,
-            shape_generator: None,
-            named_views: NamedViews::default(),
-            body_names: BTreeMap::new(),
-            surface_visibility: BTreeMap::new(),
-            symmetry_state: None,
-            diagnostic_shading: None,
-            collections: Vec::new(),
-            next_collection_id: 0,
-            preview_picture: None,
-            preview_picture_raw: None,
-            attributes_raw: None,
-            preserved_package: None,
-        }
-    }
 }
 
 /// Bundle of decoded fields used by the private `.opd` codec to restore a [`PartDocument`].
@@ -279,12 +251,32 @@ impl PartDocument {
         Ok(())
     }
 
-    pub fn sketch_settings(&self) -> &oblikovati_api::types::SketchSettings {
-        &self.extras.sketch_settings
+    /// The grid, snap, and inference settings of this document, or the canonical defaults (#3772).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(part.sketch_settings().infer_constraints);
+    /// ```
+    pub fn sketch_settings(&self) -> oblikovati_api::types::SketchSettings {
+        let explicit = self.extras.sketch_settings.as_ref();
+        oblikovati_sketch::SketchSettingsService::effective_settings(explicit)
     }
 
+    /// Replace the sketch settings; they are saved with the document.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let mut part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let mut settings = part.sketch_settings();
+    /// settings.infer_constraints = false;
+    /// part.set_sketch_settings(settings);
+    /// assert!(!part.sketch_settings().infer_constraints);
+    /// ```
     pub fn set_sketch_settings(&mut self, settings: oblikovati_api::types::SketchSettings) {
-        self.extras.sketch_settings = settings;
+        self.extras.sketch_settings = Some(settings);
         self.bump_generation();
     }
 

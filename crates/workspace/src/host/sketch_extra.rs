@@ -56,6 +56,8 @@ fn run_with_document_context(
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
     let units = doc.parameters().units().clone();
+    let settings = doc.sketch_settings();
+    session.set_settings(settings.clone());
     session.set_host_state(doc.parameters().clone(), collect_feature_dependents(doc));
     let mut added_params = Vec::new();
     let reply = doc.edit_sketches_and_parameters(|sketches, params, alloc, guid| {
@@ -64,6 +66,9 @@ fn run_with_document_context(
         Ok(out)
     })?;
     apply_host_parameter_mutations(doc, session, &added_params)?;
+    if *session.settings() != settings {
+        doc.set_sketch_settings(session.settings().clone());
+    }
     Ok(reply)
 }
 

@@ -25,21 +25,28 @@ pub(crate) fn try_commit(
     command_id: &str,
     values: &PanelValues,
 ) -> Option<Result<String, WorkspaceError>> {
-    let is_command = |descriptor: Option<oblikovati_command_core::CommandDescriptor>| {
-        descriptor.is_some_and(|descriptor| descriptor.id == command_id)
-    };
-    let mut tools = SketchToolKind::ALL
-        .iter()
-        .map(|kind| SketchToolSlice::new(*kind));
-    if let Some(tool) = tools.find(|tool| is_command(tool.command_descriptor().into_option())) {
+    if let Some(tool) = tool_of(command_id) {
         return Some(commit_tool(state, document, tool, values));
     }
     let mut constraints = SketchConstraintKind::ALL
         .iter()
         .map(|kind| SketchConstraintSlice::new(*kind));
     constraints
-        .find(|slice| is_command(slice.command_descriptor().into_option()))
+        .find(|slice| has_id(slice, command_id))
         .map(|slice| commit_constraint(state, document, slice, values))
+}
+
+/// The 2D sketch tool with this command.
+pub(crate) fn tool_of(command_id: &str) -> Option<SketchToolSlice> {
+    let mut tools = SketchToolKind::ALL
+        .iter()
+        .map(|kind| SketchToolSlice::new(*kind));
+    tools.find(|tool| has_id(tool, command_id))
+}
+
+fn has_id(slice: &impl CommandSlice, command_id: &str) -> bool {
+    let descriptor = slice.command_descriptor().into_option();
+    descriptor.is_some_and(|descriptor| descriptor.id == command_id)
 }
 
 /// The sketch that the user edits.

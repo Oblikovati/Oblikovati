@@ -11,9 +11,10 @@ use oblikovati_api::{
         CameraView, ContextMenuItemSpec, DisplayModeOptionsView, DisplayOptionsView,
         DisplaySettingsView, EnvironmentInfo, EnvironmentSpec, GeneralOptionsView,
         HeadsUpDisplayOptionsView, ObjectVisibilityView, PartOptionsView, SaveOptionsView,
-        SketchOptionsView, ViewFrameInfo, ViewInfo, WorkspaceLayoutSpec,
+        ViewFrameInfo, ViewInfo, WorkspaceLayoutSpec,
     },
 };
+use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_foundation::DocumentId;
 use std::collections::BTreeMap;
 
@@ -66,7 +67,7 @@ pub(crate) struct ShellHostState {
     pub(crate) display_mode_options: DisplayModeOptionsView,
     pub(crate) general_options: GeneralOptionsView,
     pub(crate) display_options: DisplayOptionsView,
-    pub(crate) sketch_options: SketchOptionsView,
+    pub(crate) sketch_options: SketchApplicationOptions,
     pub(crate) part_options: PartOptionsView,
     pub(crate) save_options: SaveOptionsView,
     pub(crate) active_locale: String,
@@ -90,7 +91,7 @@ impl ShellHostState {
             display_mode_options: DisplayModeOptionsView::default(),
             general_options: default_general_options(),
             display_options: default_display_options(),
-            sketch_options: default_sketch_options(),
+            sketch_options: SketchApplicationOptions::default(),
             part_options: default_part_options(),
             save_options: default_save_options(),
             active_locale: detect_system_locale(),
@@ -207,17 +208,6 @@ fn default_display_options() -> DisplayOptionsView {
         cube_inactive_opacity: 0.5,
         cube_size_px: 120,
         cube_corner: 0,
-    }
-}
-
-fn default_sketch_options() -> SketchOptionsView {
-    SketchOptionsView {
-        grid_spacing_cm: 1.0,
-        grid_visible: true,
-        grid_major_every: 5,
-        snap_to_points: true,
-        snap_to_grid: false,
-        auto_project_origin: true,
     }
 }
 

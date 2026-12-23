@@ -26,6 +26,7 @@ mod shell_panels_tests;
 mod sketch3d_panels_tests;
 mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
+mod sketch_grid_tests;
 mod sketch_overlay_tests;
 mod sketch_tool_input_tests;
 mod surfacing_panel_tests;

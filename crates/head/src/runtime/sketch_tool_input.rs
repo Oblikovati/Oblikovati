@@ -97,20 +97,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((point, (beside[0] - point[0]).hypot(beside[1] - point[1])))
     }
 
+    /// The document state for the plane of the edited sketch.
+    fn plane_key(&self) -> Option<PlaneKey> {
+        let document = self.workspace.active_document()?;
+        let edited = self.frame.edited_sketch?;
+        (edited.document == document.id())
+            .then(|| (edited.document, edited.index, document.generation()))
+    }
+
+    /// The plane of the edited sketch, when this document state has it already.
+    pub(super) fn known_sketch_plane(&self) -> Option<ViewportPlaneFrame> {
+        let (known, plane) = self.frame.sketch_input.plane?;
+        (Some(known) == self.plane_key()).then_some(plane)
+    }
+
     pub(super) fn edited_sketch_plane(&mut self) -> Result<ViewportPlaneFrame, String> {
-        let document = self.workspace.active_document();
-        let stamp = document.map(|document| (document.id(), document.generation()));
-        let edited = self.frame.edited_sketch.zip(stamp);
-        let edited = edited.filter(|(edited, (id, _))| edited.document == *id);
-        let Some((edited, (_, generation))) = edited else {
-            return Err("sketch tool: expected an open sketch; edit a sketch first".into());
-        };
-        let key = (edited.document, edited.index, generation);
-        if let Some((known, plane)) = self.frame.sketch_input.plane
-            && known == key
-        {
+        if let Some(plane) = self.known_sketch_plane() {
             return Ok(plane);
         }
+        let Some(key) = self.plane_key() else {
+            return Err("sketch tool: expected an open sketch; edit a sketch first".into());
+        };
         let axes = self.workspace.edited_sketch_axes();
         let [origin, x_axis, y_axis] = axes.map_err(|cause| cause.to_string())?;
         let plane = ViewportPlaneFrame::new(origin, x_axis, y_axis)?;

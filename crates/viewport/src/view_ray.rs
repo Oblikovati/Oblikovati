@@ -29,23 +29,12 @@ impl ViewportCamera {
     /// It starts on the near plane, because nothing in front of that plane is drawn.
     /// Example: `camera.pixel_ray([640, 400], [1280, 800])?` for the centre of the window.
     pub fn pixel_ray(&self, pixel: [i32; 2], extent: [u32; 2]) -> Result<ViewRay, String> {
+        let screen = self.screen_frame(extent)?;
+        let (offset, distance, forward) = (screen.offset, screen.distance, screen.forward);
         let [width, height] = extent.map(f64::from);
-        let offset = sub(self.target, self.eye);
-        let distance = length(offset);
-        let right = cross(offset, self.up);
-        if width == 0.0 || height == 0.0 || !length(right).is_normal() {
-            return Err(format!(
-                "view ray extent {extent:?}, camera {self:?}: expected a nonempty view and an independent up direction"
-            ));
-        }
-        let forward = offset.map(|v| v / distance);
-        let right = right.map(|v| v / length(right));
-        let up = cross(right, forward);
-        // The renderer fits `scale` to the smaller side of the view.
-        let half = self.scale * 0.5 / width.min(height);
-        let x = (2.0 * (f64::from(pixel[0]) + 0.5) - width) * half;
-        let y = (height - 2.0 * (f64::from(pixel[1]) + 0.5)) * half;
-        let across: [f64; 3] = std::array::from_fn(|i| right[i] * x + up[i] * y);
+        let x = (2.0 * (f64::from(pixel[0]) + 0.5) - width) * screen.half;
+        let y = (height - 2.0 * (f64::from(pixel[1]) + 0.5)) * screen.half;
+        let across: [f64; 3] = std::array::from_fn(|i| screen.right[i] * x + screen.up[i] * y);
         if !self.perspective {
             let origin = std::array::from_fn(|i| self.eye[i] + across[i] + forward[i] * self.near);
             return Ok(ViewRay {
@@ -59,6 +48,70 @@ impl ViewportCamera {
             origin: std::array::from_fn(|i| self.eye[i] + toward[i] * self.near / distance),
             direction: toward.map(|v| v / reach),
         })
+    }
+}
+
+/// The directions of the screen in model space.
+struct ScreenFrame {
+    offset: [f64; 3],
+    distance: f64,
+    forward: [f64; 3],
+    right: [f64; 3],
+    up: [f64; 3],
+    /// Half a pixel at the target, in model units.
+    half: f64,
+}
+
+impl ViewportCamera {
+    fn screen_frame(&self, extent: [u32; 2]) -> Result<ScreenFrame, String> {
+        let [width, height] = extent.map(f64::from);
+        let offset = sub(self.target, self.eye);
+        let distance = length(offset);
+        let right = cross(offset, self.up);
+        if width == 0.0 || height == 0.0 || !length(right).is_normal() {
+            return Err(format!(
+                "view ray extent {extent:?}, camera {self:?}: expected a nonempty view and an independent up direction"
+            ));
+        }
+        let forward = offset.map(|v| v / distance);
+        let right = right.map(|v| v / length(right));
+        Ok(ScreenFrame {
+            offset,
+            distance,
+            forward,
+            right,
+            up: cross(right, forward),
+            // The renderer fits `scale` to the smaller side of the view.
+            half: self.scale * 0.5 / width.min(height),
+        })
+    }
+
+    /// Give the pixel that shows `point`, the inverse of [`Self::pixel_ray`]. A point that a
+    /// perspective view has not in front of its near plane has no pixel.
+    /// Example: `camera.model_pixel([0.0; 3], [1280, 800])?`.
+    pub fn model_pixel(
+        &self,
+        point: [f64; 3],
+        extent: [u32; 2],
+    ) -> Result<Option<[i32; 2]>, String> {
+        let screen = self.screen_frame(extent)?;
+        let from_eye = sub(point, self.eye);
+        let depth = dot(from_eye, screen.forward);
+        if self.perspective && depth < self.near {
+            return Ok(None);
+        }
+        let shrink = if self.perspective {
+            screen.distance / depth
+        } else {
+            1.0
+        };
+        let [width, height] = extent.map(f64::from);
+        let across = dot(from_eye, screen.right) * shrink / screen.half;
+        let above = dot(from_eye, screen.up) * shrink / screen.half;
+        let pixel = [(across + width - 1.0) * 0.5, (height - 1.0 - above) * 0.5];
+        // A saturated position would turn the line that it ends.
+        let shown = pixel.iter().all(|v| v.abs() < f64::from(i32::MAX));
+        Ok(shown.then(|| pixel.map(|v| v.round() as i32)))
     }
 }
 
@@ -172,6 +225,27 @@ mod tests {
                 assert!((ndc.x() - (2.0 * 500.5 / 640.0 - 1.0)).abs() < 1e-9);
                 assert!((ndc.y() - (1.0 - 2.0 * 90.5 / 360.0)).abs() < 1e-9);
             }
+        }
+    }
+
+    #[test]
+    fn a_model_point_goes_to_the_pixel_of_its_ray() {
+        for perspective in [false, true] {
+            let camera = ViewportCamera {
+                eye: [12.0, -9.0, 8.0],
+                target: [1.0, 2.0, 0.5],
+                up: [0.0, 0.0, 1.0],
+                perspective,
+                ..ViewportCamera::default()
+            };
+            for pixel in [[0, 0], [500, 90], [-40, 700]] {
+                let ray = camera.pixel_ray(pixel, [640, 360]).unwrap();
+                let point = std::array::from_fn(|i| ray.origin[i] + ray.direction[i] * 7.0);
+                assert_eq!(camera.model_pixel(point, [640, 360]), Ok(Some(pixel)));
+            }
+            let behind = [40.0, -40.0, 30.0];
+            let shown = camera.model_pixel(behind, [640, 360]).unwrap();
+            assert_eq!(shown.is_none(), perspective);
         }
     }
 

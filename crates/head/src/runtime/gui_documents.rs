@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.theme.clone_from(&self.frame.theme);
         self.apply_document_projection(&mut commands);
         self.apply_sketch_state(&mut commands);
+        self.apply_sketch_grid(&mut commands);
         commands
     }
 

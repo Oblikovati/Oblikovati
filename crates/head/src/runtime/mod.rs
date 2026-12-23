@@ -46,6 +46,7 @@ mod shell_panels;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
+mod sketch_grid;
 mod sketch_move_modals;
 mod sketch_overlay;
 mod sketch_preview;

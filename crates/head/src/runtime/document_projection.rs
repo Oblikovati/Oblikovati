@@ -12,7 +12,8 @@ use oblikovati_api::{
         ListSketchesResult, METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST,
         METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
         METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_PARAMETERS_LIST, METHOD_SKETCH_LIST,
-        METHOD_TRANSACTION_HISTORY, ParameterInfo, PropertyInfo, TransactionHistory,
+        METHOD_TRANSACTION_HISTORY, ParameterInfo, PropertyInfo, SketchSettingsResult,
+        TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -85,16 +86,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let parameters: Option<ListParametersResult> = self.query(METHOD_PARAMETERS_LIST, issues);
         let properties: Option<ListPropertiesResult> =
             self.query(METHOD_DOCUMENTS_LIST_PROPERTIES, issues);
+        let sketch_settings: Option<SketchSettingsResult> = self
+            .is_active_part()
+            .then(|| self.query(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, issues))
+            .flatten();
         DocumentProjection {
             key: None,
             browser: self.read_browser(key, issues),
             units,
             parameters: parameters.and_then(|r| r.parameters).unwrap_or_default(),
             properties: properties.and_then(|r| r.properties).unwrap_or_default(),
-            sketch_settings: self
-                .is_active_part()
-                .then(|| self.query(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, issues))
-                .flatten(),
+            sketch_settings: sketch_settings.map(|reply| reply.settings),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
         }
     }

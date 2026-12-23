@@ -2,7 +2,7 @@
 //! Application HUD, display options, option groups, themes, keymap, language, and font
 //! wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
+use super::{decode_wire_arguments, encode_wire_reply, ok_reply, sketch_options};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use std::path::{Path, PathBuf};
@@ -225,7 +225,9 @@ fn fill_option_group(
     match group {
         OPTION_GROUP_GENERAL => view.general = Some(Box::new(ws.shell.general_options.clone())),
         OPTION_GROUP_DISPLAY => view.display = Some(Box::new(ws.shell.display_options.clone())),
-        OPTION_GROUP_SKETCH => view.sketch = Some(Box::new(ws.shell.sketch_options.clone())),
+        OPTION_GROUP_SKETCH => {
+            view.sketch = Some(Box::new(sketch_options::view(&ws.shell.sketch_options)));
+        }
         OPTION_GROUP_PART => view.part = Some(Box::new(ws.shell.part_options.clone())),
         OPTION_GROUP_SAVE => view.save = Some(Box::new(ws.shell.save_options.clone())),
         other => {
@@ -247,7 +249,10 @@ fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<
     match view.group.as_str() {
         OPTION_GROUP_GENERAL => ws.shell.general_options = require_group(view.general, "general")?,
         OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?)?,
-        OPTION_GROUP_SKETCH => ws.shell.sketch_options = require_group(view.sketch, "sketch")?,
+        OPTION_GROUP_SKETCH => {
+            let view = require_group(view.sketch, "sketch")?;
+            ws.shell.sketch_options = sketch_options::merged(&ws.shell.sketch_options, &view)?;
+        }
         OPTION_GROUP_PART => ws.shell.part_options = require_group(view.part, "part")?,
         OPTION_GROUP_SAVE => ws.shell.save_options = require_group(view.save, "save")?,
         other => {

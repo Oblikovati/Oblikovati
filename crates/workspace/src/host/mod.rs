@@ -37,6 +37,7 @@ mod sketch_entity_input;
 mod sketch_extra;
 #[cfg(test)]
 mod sketch_extra_tests;
+mod sketch_options;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
