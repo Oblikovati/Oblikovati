@@ -28,6 +28,28 @@ fn documents(host: &dyn Caller) -> usize {
     listed["documents"].as_array().unwrap().len()
 }
 
+#[test]
+fn a_subassembly_has_its_components_below_its_row() {
+    on_host(|host| {
+        let part = create_block_part(host, "Block", None);
+        let inner = create_document(host, "assembly", "Inner");
+        place(host, part, "Block:1", at_x(1.0));
+        let middle = create_document(host, "assembly", "Middle");
+        place(host, inner, "Inner:1", IDENTITY);
+        create_document(host, "assembly", "Top");
+        place(host, middle, "Middle:1", IDENTITY);
+        place(host, part, "Block:7", IDENTITY);
+
+        let rows = occurrences(host);
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert!(rows[1].get("children").is_none(), "a part has no rows");
+        let below = &rows[0]["children"][0];
+        assert_eq!(below["name"], "Inner:1");
+        assert_eq!(below["children"][0]["name"], "Block:1");
+        assert_eq!(below["children"][0]["transform"][3], 1.0);
+    });
+}
+
 /// A saved part and an assembly that has it at x = 5.
 fn saved_block_in_assembly(host: &dyn Caller) -> u64 {
     let part = create_block_part(host, "Block", None);

@@ -20,6 +20,7 @@ mod lighting_presets;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
+mod occurrence_tree;
 mod opposite_hand;
 mod params_assets;
 mod part_body;

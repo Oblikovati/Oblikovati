@@ -213,6 +213,9 @@ fn dispatch_assembly(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
+    if method == METHOD_ASSEMBLY_OCCURRENCES {
+        return super::occurrence_tree::occurrences(ws, id);
+    }
     let json = request_str(request)?;
     let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
