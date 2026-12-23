@@ -132,18 +132,11 @@ fn second_part_is_saved(world: &mut BddWorld) {
     assert!(!row.dirty, "expected no unsaved changes in {row:?}");
 }
 
-/// Dear ImGui shows the close mark of an inactive tab only below the pointer.
-fn click_close_mark(world: &mut BddWorld, tab: &OpenTab) {
-    let name = format!("Close {}", tab.name);
-    world.hover_widget(&name).expect("move to the close mark");
-    tabs::click(world, "button", &name);
-}
-
 #[when("the user clicks the close button on the second part's document tab")]
 #[when("I click the close button on the second part's document tab")]
 fn close_second_tab(world: &mut BddWorld) {
     let second = tabs::opened(world, 1);
-    click_close_mark(world, &second);
+    tabs::click_close_mark(world, &second);
 }
 
 #[then("the second part's tab disappears")]

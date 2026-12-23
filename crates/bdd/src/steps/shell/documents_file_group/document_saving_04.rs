@@ -122,11 +122,6 @@ fn steps_another_open(world: &mut BddWorld) {
     ops::ensure_app_running(world);
 }
 
-#[given("save-change prompts are configured to always show")]
-fn steps_prompts_always(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-}
-
 #[then("a save-changes prompt offers Yes, No and Cancel")]
 fn steps_prompt_buttons(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
@@ -138,8 +133,6 @@ fn steps_prompt_buttons(world: &mut BddWorld) {
 
 #[when("I cancel the save-changes prompt")]
 #[when("the user cancels the save-changes prompt")]
-#[when("I choose Cancel at the save-changes prompt")]
-#[when("the user chooses Cancel at the save-changes prompt")]
 fn steps_prompt_cancel(world: &mut BddWorld) {
     ops::click_control(world, "Cancel");
 }
@@ -147,14 +140,6 @@ fn steps_prompt_cancel(world: &mut BddWorld) {
 #[then("the part remains active")]
 fn steps_part_remains(world: &mut BddWorld) {
     ops::assert_active_doc_type(world, "part", "steps_part_remains");
-}
-
-#[when("I choose Yes in the save-changes prompt")]
-#[when("the user chooses Yes in the save-changes prompt")]
-#[when("I choose Yes to save changes")]
-#[when("the user chooses Yes to save changes")]
-fn steps_prompt_yes(world: &mut BddWorld) {
-    ops::click_control(world, "Yes");
 }
 
 #[when("I open the prompt-frequency list")]

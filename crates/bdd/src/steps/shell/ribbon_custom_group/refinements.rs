@@ -71,24 +71,6 @@ fn suggested_free(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[then("the application title identifies the second part")]
-fn title_second(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
-#[then("the application title identifies the second window number")]
-fn title_window(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
-#[then("the preview label displays the saved file's full path and part name on separate lines")]
-fn path_and_name_lines(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
-}
-
 #[then("a vertical list of file commands opens over Home")]
 #[then("the command entries form a vertical list on the left")]
 fn commands_listed(world: &mut BddWorld) {

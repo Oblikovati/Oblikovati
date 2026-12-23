@@ -98,11 +98,6 @@ fn relative_priority_restored(world: &mut BddWorld) {
     common::verify_constraints_min(world, 1);
 }
 
-#[given("`fixtures/cad/planar-sketch-empty-xy.opd` is open with Sketch1 being edited")]
-fn open_empty_xy_fixture(world: &mut BddWorld) {
-    common::open_sketch_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
-}
-
 #[given("Infer constraints and Persist constraints are checked")]
 fn prepare_inference_baseline(world: &mut BddWorld) {
     common::seed_line(world, [0.0, 0.0], [10.0, 0.0]);

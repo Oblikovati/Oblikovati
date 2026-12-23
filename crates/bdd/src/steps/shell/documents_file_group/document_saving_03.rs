@@ -146,8 +146,6 @@ fn steps_close_tab(world: &mut BddWorld) {
 #[when("I reopen the newly saved part in the same session")]
 #[when("the user reopens the newly saved part in the same session")]
 #[when("I reopen the saved part in the same session")]
-#[when("I reopen the saved part file")]
-#[when("the user reopens the saved part file")]
 fn steps_reopen(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     ops::press_ctrl(world, 'o');

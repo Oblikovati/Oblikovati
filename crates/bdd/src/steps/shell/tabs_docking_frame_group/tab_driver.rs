@@ -98,8 +98,24 @@ pub(super) fn click_node(world: &mut BddWorld, node: &A11yNode) {
     std::thread::sleep(POLL);
 }
 
+/// The control after a layout change: Home, for example, moves the tab strip to the left edge.
+pub(super) fn still_control(world: &BddWorld, role: &str, name: &str) -> A11yNode {
+    let mut before = None;
+    eventually("control at rest", || {
+        let node = control(world, role, name)?;
+        let place = Some(center(&node));
+        if before == place {
+            return Ok(node);
+        }
+        Err(format!(
+            "{role} {name:?}: expected it at {:?}, got {place:?}",
+            std::mem::replace(&mut before, place)
+        ))
+    })
+}
+
 pub(super) fn click(world: &mut BddWorld, role: &str, name: &str) {
-    let node = await_control(world, role, name);
+    let node = still_control(world, role, name);
     click_node(world, &node);
 }
 
@@ -108,8 +124,7 @@ pub(super) fn tab_node(world: &BddWorld, tab: &OpenTab) -> A11yNode {
 }
 
 pub(super) fn click_tab(world: &mut BddWorld, tab: &OpenTab) {
-    let node = tab_node(world, tab);
-    click_node(world, &node);
+    click(world, "tab", &tab.name);
 }
 
 /// The host and the drawn tab strip must agree on the active document.
@@ -158,4 +173,11 @@ pub(super) fn assert_browser_shows(world: &mut BddWorld, tab: &OpenTab) {
             .then_some(())
             .ok_or_else(|| format!("expected a first browser row for {stem:?}, got {rows:?}"))
     });
+}
+
+/// Dear ImGui shows the close mark of an inactive tab only below the pointer.
+pub(super) fn click_close_mark(world: &mut BddWorld, tab: &OpenTab) {
+    let name = format!("Close {}", tab.name);
+    world.hover_widget(&name).expect("move to the close mark");
+    click(world, "button", &name);
 }

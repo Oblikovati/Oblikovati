@@ -10,9 +10,7 @@ pub(super) use crate::steps::shell::shared::{
     tap_key,
 };
 use crate::world::BddWorld;
-use oblikovati_api::wire::{
-    ActivateViewTabArgs, CloseViewTabArgs, SetDockableWindowVisibleArgs, ViewTabInfo,
-};
+use oblikovati_api::wire::{ActivateViewTabArgs, SetDockableWindowVisibleArgs, ViewTabInfo};
 
 pub(super) fn list_tabs(world: &BddWorld) -> Vec<ViewTabInfo> {
     world
@@ -39,24 +37,6 @@ pub(super) fn activate_tab_index(world: &mut BddWorld, index: usize) {
             document: target.document,
         })
         .expect("windows.activateTab should succeed");
-}
-
-pub(super) fn close_active_tab(world: &mut BddWorld, force: bool) {
-    let tabs = list_tabs(world);
-    let target = tabs
-        .iter()
-        .find(|t| t.active)
-        .or_else(|| tabs.first())
-        .expect("expected an active document tab");
-    world
-        .client()
-        .expect("wire client")
-        .windows()
-        .close_tab(&CloseViewTabArgs {
-            document: target.document,
-            force,
-        })
-        .expect("windows.closeTab should succeed");
 }
 
 pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool) {

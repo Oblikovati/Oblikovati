@@ -35,12 +35,6 @@ fn then_drawing_browser_tree_restored(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[then("the drawing resources branch is collapsed")]
-fn then_drawing_browser_resources_still_collapse(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
-}
-
 #[given("its browser is docked to the left of the drawing")]
 fn given_drawing_browser_st_drawing_browser_docked(world: &mut BddWorld) {
     ensure_live_part(world);

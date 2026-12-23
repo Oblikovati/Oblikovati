@@ -37,32 +37,12 @@ fn given_reordering_parts_and_drawing_2(world: &mut BddWorld) {
 }
 
 #[given(
-    "the user opens `Window01.opd` through `Window12.opd` from `fixtures/cad/document-tabs-native/overflow` in order"
-)]
-fn given_saved_overflow_open_saved_overflow_parts(world: &mut BddWorld) {
-    for number in 1..=12 {
-        let window = format!("fixtures/cad/document-tabs-native/overflow/Window{number:02}.opd");
-        ops::open_fixture(world, &window);
-    }
-}
-
-#[given(
     "`fixtures/cad/document-creation-native-candidate/Metric/Standard Presentation.ord` is open"
 )]
 fn given_saved_overflow_open_saved_presentation(world: &mut BddWorld) {
     ops::open_fixture(
         world,
         "fixtures/cad/document-creation-native-candidate/Metric/Standard Presentation.ord",
-    );
-}
-
-#[given(
-    "the tab for `fixtures/cad/document-tabs-native/overflow/Window01.opd` is outside the visible portion of the strip"
-)]
-fn given_saved_overflow_first_saved_part_is_hidden(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/document-tabs-native/overflow/Window01.opd",
     );
 }
 

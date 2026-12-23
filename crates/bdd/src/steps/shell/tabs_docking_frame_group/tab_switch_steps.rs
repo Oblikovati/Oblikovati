@@ -38,6 +38,9 @@ fn quoted_paths(text: &str) -> Vec<String> {
     "`fixtures/cad/quick-access-toolbar/PartOne.opd`, `fixtures/cad/quick-access-toolbar/PartTwo.opd` and `fixtures/cad/blank-drawing.odd` are open"
 )]
 #[given(
+    "`fixtures/cad/quick-access-toolbar/PartOne.opd`, `fixtures/cad/quick-access-toolbar/PartTwo.opd` and `fixtures/cad/revolve/revolve-profile.opd` are open"
+)]
+#[given(
     "`fixtures/cad/quick-access-toolbar/PartOne.opd`, `fixtures/cad/quick-access-toolbar/PartTwo.opd`, `fixtures/cad/revolve/revolve-profile.opd` and `fixtures/cad/blank-drawing.odd` are open in that order"
 )]
 fn open_named_documents(world: &mut BddWorld, step: &Step) {
@@ -145,6 +148,33 @@ fn the_drawing_stays_open(world: &mut BddWorld) {
     tabs::assert_open(world, &drawing);
 }
 
+/// The rectangle of the profile has 4 lines, and the viewport draws it.
+#[then("its rectangular profile appears in the viewport")]
+fn rectangle_is_shown(world: &mut BddWorld) {
+    let client = world.client().expect("wire client");
+    let found = client.sketch().entities(&Default::default());
+    let lines = found.expect("sketch.entities").entities.unwrap_or_default();
+    let lines = lines.iter().filter(|entity| entity.kind == "line").count();
+    assert!(
+        lines >= 4,
+        "expected the 4 sides of a rectangle, got {lines}"
+    );
+    capture_and_verify_vulkan_frame(world, "rectangular-profile");
+}
+
+#[then("the application title identifies the second part")]
+fn title_names_second_part(world: &mut BddWorld) {
+    let second = tabs::opened(world, 1);
+    let title = format!("{} - Oblikovati", second.name);
+    tabs::eventually("application title", || {
+        let nodes = tabs::nodes(world);
+        let named = nodes.iter().any(|node| node.name == title);
+        named
+            .then_some(())
+            .ok_or_else(|| format!("expected the title {title:?}"))
+    });
+}
+
 #[then("the model browser shows the second part")]
 fn browser_shows_second_part(world: &mut BddWorld) {
     let second = tabs::opened(world, 1);
@@ -153,6 +183,7 @@ fn browser_shows_second_part(world: &mut BddWorld) {
 
 #[then("its model browser and viewport are displayed")]
 #[then("its viewport and model browser are displayed")]
+#[then("its model browser and viewport are restored")]
 #[then("its sheet and drawing browser are displayed")]
 #[then("its sheet and browser remain displayed")]
 #[then("the part viewport and model browser are displayed")]

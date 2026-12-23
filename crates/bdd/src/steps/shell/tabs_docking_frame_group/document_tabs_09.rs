@@ -3,12 +3,7 @@
 
 use super::ops;
 use crate::world::BddWorld;
-use cucumber::{then, when};
-
-#[then("its rectangular profile appears in the viewport")]
-fn then_steps_rectangle_appears(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Viewport"], "then_steps_rectangle_appears");
-}
+use cucumber::when;
 
 #[when("I press Control+Tab")]
 fn when_steps_control_tab(world: &mut BddWorld) {
