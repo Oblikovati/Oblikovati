@@ -2,6 +2,7 @@
 //! In-memory `DocumentFiles` store for browser WebAssembly sessions and isolated tests.
 
 use super::DocumentFiles;
+use super::old_versions::{existing_versions, version_path};
 use crate::{
     atomic::{AtomicFiles, StagedFile},
     probe::ProjectFileProbe,
@@ -154,6 +155,23 @@ impl DocumentFiles for MemoryDocumentFiles {
             ));
         }
         Ok(normalized)
+    }
+
+    fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()> {
+        let file = normalize_virtual_path(file)?;
+        let mut entries = self.entries.borrow_mut();
+        let (Some(bytes), true) = (entries.get(&file).cloned(), count > 0) else {
+            return Ok(());
+        };
+        let versions = existing_versions(&file, |path| entries.contains_key(path));
+        let older: Vec<_> = versions
+            .iter()
+            .filter_map(|path| entries.remove(path))
+            .collect();
+        let kept = std::iter::once(bytes).chain(older).take(count);
+        let places = (1..).map_while(|number| version_path(&file, number));
+        entries.extend(places.zip(kept));
+        Ok(())
     }
 }
 
