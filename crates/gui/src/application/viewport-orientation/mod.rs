@@ -27,6 +27,7 @@ mod navigation_capsule;
 #[path = "options.rs"]
 mod options;
 use drawing::{draw_compass, draw_control};
+use oblikovati_api::wire::DisplayOptionsView;
 use options::OrientationOptions;
 
 #[derive(Clone, Copy, Debug)]
@@ -456,6 +457,14 @@ fn press(
             fit: options.fits_on_change(),
             animate: options.animates_transitions(),
         });
+    }
+}
+impl OrientationControl {
+    pub(crate) fn show_options(&mut self, options: &DisplayOptionsView) {
+        self.options.show(options);
+    }
+    pub(crate) fn write_options(&self, options: &mut DisplayOptionsView) {
+        self.options.write_into(options);
     }
 }
 #[cfg(test)]

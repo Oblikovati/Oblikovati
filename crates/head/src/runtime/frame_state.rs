@@ -80,6 +80,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) inspected_file: Option<oblikovati_gui::GuiInspectedFile>,
     pub(super) background_refusal: Option<String>,
     pub(super) parameter_rows_key: Option<(DocumentId, u64, u64)>,
+    pub(super) options: super::application_options::SeenOptions,
     /// Number of wire calls; each call can change the document.
     pub(super) wire_calls: u64,
 }

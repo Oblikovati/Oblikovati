@@ -14,6 +14,8 @@ use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
 #[path = "engine/close_prompt_scale.rs"]
 mod close_prompt_scale;
+#[path = "engine/display_options.rs"]
+mod display_options;
 #[path = "engine/dock_registration.rs"]
 pub(crate) mod dock_registration;
 #[path = "engine/dock_tab_actions.rs"]

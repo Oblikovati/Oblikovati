@@ -29,6 +29,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let loaded = super::prompt_preferences::load_from_path(persist_path)?;
             self.frame.prompt_preferences = loaded;
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
+            self.load_application_options(persist_path);
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)

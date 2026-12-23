@@ -28,8 +28,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
         self.dismiss_all_domain_panels(true);
         self.shell.open_shell_panel(kind);
-        if kind == ShellPanelKind::SketchOptions {
-            self.fill_sketch_options_panel();
+        match kind {
+            ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
+            ShellPanelKind::ApplicationOptions => self.fill_application_options_panel(),
+            _ => {}
         }
         self.set_shell_status(kind.status_prompt().to_owned());
         ShellPanelAction::Opened(kind)

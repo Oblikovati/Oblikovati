@@ -5,12 +5,8 @@
 //! status bar; asset, layout, and search panels live in `shell_panel_apply_assets`.
 
 use super::DesktopRuntime;
-use oblikovati_api::{
-    client::Caller,
-    types::{QUADRANT_NORTH, STARTUP_EMPTY_WORKSPACE, STARTUP_NEW_PART},
-    wire::*,
-};
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, SketchApplicationOptions};
+use oblikovati_api::{client::Caller, types::QUADRANT_NORTH, wire::*};
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::ShellPanelKind;
 use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
@@ -114,70 +110,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|_| ())
     }
 
-    fn apply_application_options(
-        &mut self,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
-        if let Some(theme) = spec_choice(spec, "theme") {
-            self.set_active_theme(theme)?;
-        }
-        if let Some(startup) = spec_choice(spec, "startup_action") {
-            self.sync_startup_option(startup)?;
-        }
-        if let Some(hud) = spec_toggle(spec, "hud_enabled") {
-            self.sync_hud_option(hud)?;
-        }
-        if let Some(save_deps) = spec_toggle(spec, "save_dependents") {
-            self.sync_save_dependents_option(save_deps)?;
-        }
-        Ok("Applied Application Options".into())
-    }
-
     pub(super) fn set_active_theme(&mut self, label: &str) -> Result<(), String> {
         let themes = &mut self.workspace.preferences_mut().themes;
         themes.select(label).map(|_| ())
-    }
-
-    fn sync_startup_option(&mut self, label: &str) -> Result<(), String> {
-        let startup_action = match label {
-            "New Part" => STARTUP_NEW_PART,
-            "Home" | "None" | "Empty" => STARTUP_EMPTY_WORKSPACE,
-            other => {
-                return Err(format!(
-                    "startup action {other:?}: expected \"New Part\", \"Home\", or \"None\""
-                ));
-            }
-        };
-        let view = OptionGroupView {
-            group: OPTION_GROUP_GENERAL.into(),
-            general: Some(Box::new(GeneralOptionsView { startup_action })),
-            ..Default::default()
-        };
-        self.call_workspace_json(METHOD_OPTIONS_SET_GROUP, &view)
-            .map(|_| ())
-    }
-
-    fn sync_hud_option(&mut self, enabled: bool) -> Result<(), String> {
-        let options = SketchApplicationOptions {
-            heads_up_display: enabled,
-            ..self.workspace.sketch_options().clone()
-        };
-        self.workspace.set_sketch_options(options)
-    }
-
-    fn sync_save_dependents_option(&mut self, save_dependents: bool) -> Result<(), String> {
-        let save = SaveOptionsView {
-            save_dependents,
-            old_versions_to_keep: 1,
-            ..Default::default()
-        };
-        let view = OptionGroupView {
-            group: OPTION_GROUP_SAVE.into(),
-            save: Some(Box::new(save)),
-            ..Default::default()
-        };
-        self.call_workspace_json(METHOD_OPTIONS_SET_GROUP, &view)
-            .map(|_| ())
     }
 
     fn apply_ribbon_customization(&mut self, spec: Option<&PropertyPanelSpec>) -> String {

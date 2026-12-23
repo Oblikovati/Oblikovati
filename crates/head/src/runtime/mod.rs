@@ -9,6 +9,7 @@ pub(crate) mod accessibility_legacy;
 pub(crate) mod accessibility_ui;
 mod accessors;
 mod addin_panels;
+mod application_options;
 mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
@@ -325,6 +326,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let raw_events = events::take_frame_events(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
+        self.note_option_input(&raw_events);
+        self.sync_display_options();
         self.note_open_files();
         let _ = self.sync_display_from_workspace()?;
         self.refresh_sketch_preview();
@@ -402,6 +405,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for action in &output.parameter_actions {
             self.handle_parameter_action(action);
         }
+        self.sync_display_options();
+        self.save_changed_options();
         self.workspace.set_status_text(&self.status_message);
     }
 

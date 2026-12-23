@@ -263,6 +263,7 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
             continue;
         }
         let response = dispatch_json_line(desktop, trimmed, capture);
+        desktop.save_changed_options();
         write_response_line(&mut writer, &response)?;
         write_event_lines(&mut writer, &desktop.take_viewport_pick_events())?;
         if desktop.exit_requested() {
