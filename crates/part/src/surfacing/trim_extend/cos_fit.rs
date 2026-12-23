@@ -194,12 +194,13 @@ fn eliminate(
 
 fn centripetal_params_2d(pts: &[[f64; 2]]) -> Vec<f64> {
     let n = pts.len();
-    let mut cum = vec![0.0; n];
-    for i in 1..n {
-        let d = hypot2(pts[i], pts[i - 1]).max(crate::tolerances::SINGULARITY_TOL);
-        cum[i] = cum[i - 1] + d.sqrt();
+    let mut total = 0.0;
+    let mut cum = vec![total];
+    for pair in pts.array_windows::<2>() {
+        let d = hypot2(pair[1], pair[0]).max(crate::tolerances::SINGULARITY_TOL);
+        total += d.sqrt();
+        cum.push(total);
     }
-    let total = cum[n - 1];
     if total <= crate::tolerances::ULTRA_FINE_TOL {
         return (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
     }
