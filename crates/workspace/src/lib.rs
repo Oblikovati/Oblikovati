@@ -8,6 +8,7 @@ mod drawing_views;
 mod events;
 mod host;
 mod open_document;
+mod panel_values;
 mod part_panel_commit;
 mod preferences;
 mod project;
@@ -15,7 +16,6 @@ mod propagation;
 mod selection;
 mod session;
 mod shell_state;
-mod standalone_panel_tool;
 mod types;
 mod update_slice;
 mod wire_extensions;
@@ -55,16 +55,15 @@ mod sketch_drag_unit_tests;
 #[cfg(test)]
 mod sketch_transform_unit_tests;
 #[cfg(test)]
-mod standalone_panel_tool_tests;
-#[cfg(test)]
 mod wave4_edit_commit_tests;
 #[cfg(test)]
 mod wave4_host_tests;
 #[cfg(test)]
 mod wave8d5_tests;
 #[cfg(test)]
-#[cfg(test)]
 mod workspace_camera_tests;
+#[cfg(test)]
+mod workspace_repl_tests;
 #[cfg(test)]
 mod workspace_sample_tests;
 #[cfg(test)]

@@ -59,7 +59,7 @@ mod sketch_move_modals;
 mod sketch_overlay;
 mod sketch_preview;
 mod sketch_tool_input;
-mod surfacing_panel;
+mod surface_shading;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -313,6 +313,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         self.note_open_files();
+        self.note_shading_limits();
         let _ = self.sync_display_from_workspace()?;
         self.refresh_sketch_preview();
         Ok(gui_events)

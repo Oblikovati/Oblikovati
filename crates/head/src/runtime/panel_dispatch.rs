@@ -14,7 +14,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_open_doc_or_part_panel(command_id) {
             return Ok(true);
         }
-        self.try_open_sketch_or_surface_panel(command_id)
+        self.try_sketch_or_shading_command(command_id)
     }
 
     fn try_open_doc_or_part_panel(&mut self, command_id: &str) -> bool {
@@ -37,7 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
-    fn try_open_sketch_or_surface_panel(&mut self, command_id: &str) -> Result<bool, String> {
+    fn try_sketch_or_shading_command(&mut self, command_id: &str) -> Result<bool, String> {
         if command_id == SKETCH_MOVE {
             self.begin_sketch_move();
             return Ok(true);
@@ -46,8 +46,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_sketch3d_panel_from_command(kind);
             return Ok(true);
         }
-        if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
-            self.open_surfacing_panel(kind, ToolLaunchMode::Create)?;
+        if let Some(mode) = super::surface_shading::shading_mode(command_id) {
+            self.toggle_surface_shading(mode)?;
             return Ok(true);
         }
         Ok(false)

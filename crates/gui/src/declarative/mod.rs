@@ -30,7 +30,6 @@ pub mod shell_panels;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 pub mod software_update;
-pub mod surfacing_panels;
 pub mod view_models;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
@@ -65,7 +64,6 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
-pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;
@@ -113,7 +111,6 @@ pub(crate) struct ActiveDomainPanels {
     pub(crate) assembly: Option<AssemblyPanelKind>,
     pub(crate) part: Option<PartPanelKind>,
     pub(crate) sketch3d: Option<Sketch3DPanelKind>,
-    pub(crate) surfacing: Option<SurfacingPanelKind>,
 }
 
 /// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.

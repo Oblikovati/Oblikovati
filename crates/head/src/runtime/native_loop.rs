@@ -407,12 +407,7 @@ fn upload_viewport_state(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     last_title: &mut String,
 ) -> Result<(), String> {
-    if desktop.take_scene_dirty() {
-        view.submit(desktop.current_scene())?;
-    }
-    if desktop.take_camera_dirty() {
-        view.set_camera(desktop.current_camera())?;
-    }
+    upload_scene(view, desktop)?;
     if let Some(background) = desktop.viewport_background() {
         view.set_background(background)?;
     }
@@ -435,6 +430,23 @@ fn upload_viewport_state(
         view.set_title(title)?;
         last_title.clear();
         last_title.push_str(title);
+    }
+    Ok(())
+}
+
+/// The stripes of a zebra follow the camera, thus a move colors the faces again.
+fn upload_scene(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+) -> Result<(), String> {
+    let moved = desktop.take_camera_dirty();
+    if moved {
+        view.set_camera(desktop.current_camera())?;
+    }
+    let shader = desktop.surface_shader();
+    let recolored = view.set_diagnostic_shader(None, shader)?;
+    if desktop.take_scene_dirty() || recolored || (moved && shader.is_some()) {
+        view.submit(desktop.current_scene())?;
     }
     Ok(())
 }
