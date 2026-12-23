@@ -35,7 +35,7 @@ pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod differential;
 mod evaluate;
 mod geometry_readback;
-mod nurbs_extract;
+pub(crate) mod nurbs_extract;
 mod range_box;
 mod spatial;
 mod strokes;

@@ -31,7 +31,7 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
 use oblikovati_storage::RawDocumentPackage;
 use serde_yaml_ng::Value;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// Authoritative ordered Part feature graph (real migrated `FeatureSequence`).
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
@@ -93,6 +93,8 @@ pub struct PartDocument {
     pub(super) extras: PartExtras,
     pub(super) derived_sources: BTreeMap<String, PartEvalSnapshot>,
     generation: u64,
+    /// The identity of this content. A copy has the same one until one of the two changes.
+    revision: Arc<()>,
 }
 
 impl PartDocument {
@@ -144,6 +146,7 @@ impl PartDocument {
             extras: fields.extras,
             derived_sources: BTreeMap::new(),
             generation: 1,
+            revision: Arc::default(),
         }
     }
 
@@ -294,12 +297,13 @@ impl PartDocument {
     }
 
     pub(super) fn bump_generation(&mut self) {
-        self.generation = self.generation.saturating_add(1);
+        self.bump_generation_derived();
         self.base.mark_dirty();
     }
 
     pub(super) fn bump_generation_derived(&mut self) {
         self.generation = self.generation.saturating_add(1);
+        self.revision = Arc::default();
     }
 }
 

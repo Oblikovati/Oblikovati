@@ -26,6 +26,7 @@ pub mod prism_types;
 pub mod region_identity;
 pub mod revolve;
 pub mod rib;
+mod rib_to_next;
 pub mod sketch_prism;
 pub mod snapshot;
 mod stl_shape;

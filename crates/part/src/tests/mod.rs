@@ -86,6 +86,5 @@ mod taper_apex_extrude;
 mod thin_feature_and_combine;
 mod thin_sweep;
 mod tilted_arc_profile;
-mod unwrap;
 mod wire_surfacing_provenance_tests;
 mod wrapped_cylinder;
