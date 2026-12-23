@@ -30,7 +30,7 @@ mod option_checks;
 mod params_assets;
 mod part_body;
 mod pdf_import;
-mod point_cloud_plane;
+mod point_clouds;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
@@ -161,6 +161,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, studio_lighting::METHODS);
         insert_all(&mut methods, live_clipping::METHODS);
         insert_all(&mut methods, client_graphics::METHODS);
+        insert_all(&mut methods, point_clouds::METHODS);
         insert_all(&mut methods, documents_metadata::METHODS);
         insert_all(&mut methods, documents_lifecycle::METHODS);
         insert_all(&mut methods, clients_and_exchange::METHODS);
@@ -306,22 +307,13 @@ fn dispatch_shell_state(
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
         .or_else(|| client_graphics::try_dispatch(ws, method, request))
-        .or_else(|| point_cloud_plane::try_dispatch(ws, method, request))
+        .or_else(|| point_clouds::try_dispatch(ws, method, request))
         .or_else(|| dispatch_wire_extensions(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"
             )))
         })
-}
-
-/// Read-only view of the open documents. Example: `document_view(ws).active_part_document()?`.
-fn document_view(ws: &WorkspaceState) -> WorkspaceDocView<'_> {
-    WorkspaceDocView {
-        documents: &ws.documents,
-        active_document: ws.active_document_id(),
-        sub_types: &ws.document_sub_types,
-    }
 }
 
 struct WorkspaceDocView<'a> {
@@ -334,16 +326,6 @@ struct WorkspaceDocView<'a> {
 }
 
 impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
-    fn active_part_document(&self) -> Result<u64, Error> {
-        let id = self
-            .active_document
-            .ok_or_else(|| Error("no active document".into()))?;
-        match self.documents.get(&id) {
-            Some(crate::session::OpenDocument::Part(_)) => Ok(id.raw()),
-            _ => Err(Error("active document: expected a part document".into())),
-        }
-    }
-
     fn active_sheet_metal_part(
         &self,
     ) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {

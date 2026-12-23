@@ -15,6 +15,7 @@ mod new_window_options;
 mod open_document;
 mod panel_values;
 mod part_panel_commit;
+mod point_cloud_view;
 mod preferences;
 mod project;
 mod propagation;
