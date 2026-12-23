@@ -6,6 +6,7 @@ use oblikovati_gui::*;
 #[path = "support/rendered_ribbon.rs"]
 mod rendered_ribbon;
 use rendered_ribbon::{expect_caption, open_collapsed_panel, open_tool_choices, ribbon_caption};
+mod home_menu;
 mod tab_underline;
 
 fn ribbon_request() -> GuiFrameRequest {

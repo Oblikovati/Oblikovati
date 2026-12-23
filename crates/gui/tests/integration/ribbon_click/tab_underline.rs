@@ -100,3 +100,22 @@ fn underline_at(frame: &GuiFrame, tab: [f32; 2]) -> bool {
         })
     })
 }
+
+/// A screen reader must know which ribbon tab is in front (#4308).
+#[test]
+fn the_ribbon_reports_the_tab_in_front() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = ribbon_request();
+    request.extent = [1920, 900];
+    enter_part(&mut request);
+    settle_ribbon(&mut engine, &mut request);
+    let shown = engine.frame(&request).unwrap();
+    let in_front = |name: &str| {
+        let mut widgets = shown.accessible_widgets.iter();
+        let tab = widgets.find(|widget| widget.label == name);
+        tab.unwrap_or_else(|| panic!("tab {name:?}: expected it in the window"))
+            .checked
+    };
+    assert_eq!(in_front("3D Model"), Some(true));
+    assert_eq!(in_front("View"), Some(false));
+}

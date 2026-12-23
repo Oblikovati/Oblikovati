@@ -215,6 +215,7 @@ impl SaveAsDialog {
         }
         center_dialog(ui, [1040., 480.]);
         let _dialog = ui.begin_modal_popup(TITLE)?;
+        crate::accessibility::record_dialog(ui, TITLE);
         let end = self.contents(ui, state, actions);
         if end.is_some() {
             self.draft = None;
