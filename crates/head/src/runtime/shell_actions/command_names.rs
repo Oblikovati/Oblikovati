@@ -36,7 +36,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Work.Plane.ThreePoints", "WorkPlane.ThroughThreePoints"),
     ("Assembly.CreateInPlace", "Assembly.InPlaceEdit"),
     ("Assembly.Mate", "Assembly.Constraint"),
-    ("Create.Decal", "Part.Decal"),
     ("Modify.BendPart", "Part.BendPart"),
     ("Modify.Finish", "Part.Finish"),
     ("Modify.Mark", "Part.Mark"),
@@ -105,6 +104,7 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Assembly.Return",
+    "Create.Decal",
     "Create.Derive",
     "Create.Import",
     "Drawing.AlignView",

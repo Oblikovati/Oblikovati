@@ -3,7 +3,7 @@
 //! and AccessKit semantics on [`DesktopRuntime`] (#4305).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{GuiAccessibleWidget, PartPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
@@ -26,36 +26,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_part_panel(&mut self, kind: PartPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
-        let spec = self.resolve_part_panel_spec(kind, mode);
+        let started = self
+            .workspace
+            .start_command_in_repl(kind.slice_command_id(), mode);
+        let spec = match started {
+            Ok(spec) => spec,
+            Err(cause) => {
+                self.status_message = format!("{} cannot start: {cause}", kind.title());
+                return;
+            }
+        };
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);
         self.status_message = kind.viewport_prompt().to_owned();
-        if mode == ToolLaunchMode::Create && self.workspace.repl().active_tool().is_some() {
+        if mode == ToolLaunchMode::Create {
             self.use_selection_in_panel();
         }
     }
 
-    fn resolve_part_panel_spec(
-        &mut self,
-        kind: PartPanelKind,
-        mode: ToolLaunchMode,
-    ) -> PropertyPanelSpec {
-        if let Some(slice_id) = kind.slice_command_id()
-            && let Ok(spec) = self.workspace.start_command_in_repl(slice_id, mode)
-        {
-            return spec;
-        }
-        let title = match mode {
-            ToolLaunchMode::Create => kind.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", kind.title()),
-        };
-        kind.declarative_panel_spec(title)
-    }
-
     /// Commit the active declarative Part panel (`OK` when `!keep_open`, `Apply` when `keep_open`).
     ///
-    /// A panel without an active `FeatureSlice` tool (the 12 slice-less kinds such as Thread)
-    /// is refused and stays open, because nothing could build its feature.
+    /// A refused commit keeps the panel open with its input.
     ///
     /// # Example
     /// ```no_run
@@ -65,24 +56,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// # use oblikovati_workspace::MemoryDocumentFiles;
     /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     /// rt.open_part_panel(PartPanelKind::Thread, ToolLaunchMode::Create);
-    /// assert!(rt.commit_part_panel(false).unwrap_err().contains("no FeatureSlice"));
+    /// assert!(rt.commit_part_panel(false).is_err());
     /// assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Thread));
     /// ```
     pub fn commit_part_panel(&mut self, keep_open: bool) -> Result<String, String> {
-        if self.workspace.repl().active_tool().is_some() {
-            let msg = self
-                .workspace
-                .commit_active_tool(keep_open)
-                .map_err(|e| e.to_string())?;
-            self.clear_active_sketch_for_part_feature();
-            return Ok(msg);
+        if self.workspace.repl().active_tool().is_none() {
+            return Err("commit part panel: no active tool; expected an open Part panel".into());
         }
-        let Some(kind) = self.part_panel.active_panel() else {
-            return Err(
-                "commit part panel: no active PartPanelKind; expected an open Part panel".into(),
-            );
-        };
-        Err(sliceless_commit_refusal(kind))
+        let committed = self.workspace.commit_active_tool(keep_open);
+        let msg = committed.map_err(|e| e.to_string())?;
+        self.clear_active_sketch_for_part_feature();
+        Ok(msg)
     }
 
     /// Dismiss the active declarative Part feature panel and clear its viewport prompt.
@@ -153,15 +137,6 @@ pub(super) fn point_hits_any_widget(widgets: &[GuiAccessibleWidget], pos: [i32; 
 pub(super) fn bounds_contain([x0, y0, x1, y1]: [f32; 4], pos: [i32; 2]) -> bool {
     let (px, py) = (pos[0] as f32, pos[1] as f32);
     px >= x0 && px <= x1 && py >= y0 && py <= y1
-}
-
-/// The 12 slice-less Part panels have no `FeatureSlice` yet (#4305 review); a commit would
-/// change nothing, so it is refused instead of reported as a success.
-pub(super) fn sliceless_commit_refusal(kind: PartPanelKind) -> String {
-    format!(
-        "{} cannot be committed: PartPanelKind::{kind:?} has no FeatureSlice yet, so the Part was not changed",
-        kind.title()
-    )
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]

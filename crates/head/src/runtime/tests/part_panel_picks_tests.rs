@@ -89,18 +89,10 @@ fn a_fillet_takes_the_edge_at_the_cursor_and_ok_makes_it() {
     // A second click on an edge removes it.
     click_at(&mut rt, [2.0, 0.5]);
     assert_eq!(selection(&rt, "edges"), front);
-    let field = json!("1 mm");
-    let value = PanelValue::Expression(field.as_str().unwrap().into());
-    rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::FieldChanged {
-        field_id: "radius".into(),
-        value,
-    });
+    type_expression(&mut rt, "radius", "1 mm");
     rt.commit_part_panel(false).unwrap();
-    let features = call_wire(&mut rt, METHOD_FEATURES_LIST, json!({}));
-    assert!(
-        features.to_string().to_lowercase().contains("fillet"),
-        "{features}"
-    );
+    let features = call_wire(&mut rt, METHOD_MODEL_TREE, json!({}));
+    assert!(features.to_string().contains("Fillet1"), "{features}");
 }
 
 #[test]
@@ -138,17 +130,33 @@ fn an_extrude_takes_the_profile_under_the_cursor() {
     );
 }
 
+/// Each of these panels had no feature behind it (#4424).
 #[test]
-fn a_click_for_a_panel_without_a_tool_tells_that_it_is_not_available() {
+fn a_click_on_a_face_and_ok_make_a_finish_and_a_slot() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    start(&mut rt, "Part.Thread");
-    click_at(&mut rt, [1.0, 0.5]);
-    assert!(
-        rt.status_message().contains("no FeatureSlice"),
-        "{}",
-        rt.status_message()
-    );
+    for (command, field, name) in [
+        ("Modify.Finish", "faces", "Finish1"),
+        ("Modify.Slot", "placement", "Slot1"),
+    ] {
+        start(&mut rt, command);
+        click_at(&mut rt, [1.0, 0.5]);
+        assert_eq!(selection(&rt, field).len(), 1, "{}", rt.status_message());
+        if command == "Modify.Slot" {
+            type_expression(&mut rt, "length", "12 mm");
+            type_expression(&mut rt, "distance", "2 mm");
+        }
+        rt.commit_part_panel(false).unwrap();
+        let features = call_wire(&mut rt, METHOD_MODEL_TREE, json!({}));
+        assert!(features.to_string().contains(name), "{features}");
+    }
+}
+
+fn type_expression(rt: &mut Runtime, field: &str, text: &str) {
+    rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::FieldChanged {
+        field_id: field.into(),
+        value: PanelValue::Expression(text.into()),
+    });
 }
 
 #[test]
