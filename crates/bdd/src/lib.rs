@@ -23,6 +23,8 @@ pub mod input_platform;
 mod input_platform_scripts;
 #[cfg(target_os = "linux")]
 mod input_wayland;
+mod made_fixtures;
+mod missing_fixtures;
 #[cfg(target_os = "linux")]
 mod nested_weston;
 mod process_pool;
@@ -42,6 +44,8 @@ mod a11y_tests;
 mod binary_locator_tests;
 #[cfg(test)]
 mod display_guard_tests;
+#[cfg(test)]
+mod fixture_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod nested_weston_tests;
 #[cfg(test)]
@@ -71,6 +75,7 @@ pub use input_platform::{
     PointerAction, dispatch_drag, dispatch_key_combo, dispatch_pointer_action, dispatch_scroll,
     dispatch_type_text,
 };
+pub use missing_fixtures::{MissingFixture, missing_fixtures};
 pub use report::{
     BddRunReport, BddRunReportInput, CheckoutRevisionState, inspect_checkout_revision,
     read_pinned_snapshot_commit, write_bdd_run_report, write_source_revision,
@@ -163,7 +168,7 @@ fn run_area_scenarios_for(
     let scenario_filter = std::env::var("OBK_BDD_SCENARIO").ok();
     let report_dir = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from);
     let area_dir = resolve_feature_path(&checkout_root, area, feature_filter);
-    ensure_features_present(area, &area_dir)?;
+    let missing = report_missing_fixtures(area, &checkout_root, &area_dir)?;
     let targets = selected_ported_targets(&area_dir, area, scenario_filter.as_deref())?;
     let bin = resolve_oblikovati_binary().unwrap_or_default();
     let run = execute_area_run(
@@ -177,7 +182,25 @@ fn run_area_scenarios_for(
     )?;
     let after = inspect_checkout_revision(&checkout_root);
     finalize_area_reports(report_dir.as_deref(), &run.report, &before, &after)?;
-    run.error.map_or(Ok(()), Err)
+    run.error.map_or(Ok(()), |error| match missing {
+        Some(missing) => Err(format!("{error}\n{missing}")),
+        None => Err(error),
+    })
+}
+
+/// Name all missing fixtures together before the first window opens, and not one for each scenario.
+fn report_missing_fixtures(
+    area: BddArea,
+    root: &Path,
+    area_dir: &Path,
+) -> Result<Option<String>, String> {
+    let features = features_present(area, area_dir)?;
+    let missing = missing_fixtures(root, &features)?;
+    let message = (!missing.is_empty()).then(|| missing_fixtures::describe(&missing));
+    if let Some(message) = &message {
+        eprintln!("{message}");
+    }
+    Ok(message)
 }
 
 fn finalize_area_reports(
@@ -212,7 +235,7 @@ pub fn run_area_step_diagnostic(area: BddArea) -> Result<StepBindingDiagnostic, 
     areas::write_step_binding_diagnostic(area, &checkout_root, &source, report_dir.as_deref())
 }
 
-fn ensure_features_present(area: BddArea, dir: &Path) -> Result<(), String> {
+fn features_present(area: BddArea, dir: &Path) -> Result<Vec<PathBuf>, String> {
     let features = discover_features(dir)?;
     if features.is_empty() {
         return Err(format!(
@@ -221,7 +244,7 @@ fn ensure_features_present(area: BddArea, dir: &Path) -> Result<(), String> {
             dir.display()
         ));
     }
-    Ok(())
+    Ok(features)
 }
 
 fn selected_ported_targets(

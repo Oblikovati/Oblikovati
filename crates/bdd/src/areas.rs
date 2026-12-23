@@ -2,7 +2,10 @@
 //! BDD area taxonomy, pinned `MCAD-Scenarios` feature discovery across all six areas
 //! (including `solid-model` with zero legacy sketch allowlists), and step-binding diagnostics.
 
-use crate::step_bindings::{StepBindingSummary, evaluate_step_bindings};
+use crate::{
+    missing_fixtures::{MissingFixture, missing_fixtures},
+    step_bindings::{StepBindingSummary, evaluate_step_bindings},
+};
 use serde::Serialize;
 use std::{
     fs,
@@ -247,6 +250,7 @@ pub struct StepBindingDiagnostic {
     pub unbound_steps: usize,
     pub ambiguous_steps: usize,
     pub sample_unbound_steps: Vec<String>,
+    pub missing_fixtures: Vec<MissingFixture>,
 }
 
 /// Scan `.feature` files under `source`, verify step bindings against `BddWorld`, and write
@@ -272,7 +276,8 @@ pub fn write_step_binding_diagnostic(
 ) -> Result<StepBindingDiagnostic, String> {
     let files = discover_features(source)?;
     let summary = evaluate_step_bindings(&files)?;
-    let report = build_diagnostic(area, checkout_root, &files, summary);
+    let missing = missing_fixtures(checkout_root, &files)?;
+    let report = build_diagnostic(area, checkout_root, &files, summary, missing);
     if let Some(dir) = report_dir {
         persist_diagnostic_report(dir, &report)?;
     }
@@ -291,6 +296,7 @@ fn build_diagnostic(
     checkout_root: &Path,
     files: &[PathBuf],
     summary: StepBindingSummary,
+    missing_fixtures: Vec<MissingFixture>,
 ) -> StepBindingDiagnostic {
     StepBindingDiagnostic {
         area: area.as_str().to_owned(),
@@ -303,6 +309,7 @@ fn build_diagnostic(
         unbound_steps: summary.unbound_steps,
         ambiguous_steps: summary.ambiguous_steps,
         sample_unbound_steps: summary.sample_unbound_steps,
+        missing_fixtures,
     }
 }
 
