@@ -202,3 +202,26 @@ fn a_gizmo_without_a_name_or_with_a_wrong_segment_is_refused() {
     let wrong = json!({"triad": {"position": [0, 0, 0], "allowed": [10], "visible": true}});
     assert!(call_err(&host, METHOD_TRIAD_SHOW, wrong).contains("segment 10"));
 }
+
+#[test]
+fn a_context_menu_keeps_the_rows_until_the_addin_clears_them() {
+    let mut ws = session();
+    let item = json!({"label": "Mill", "commandId": "cam.mill"});
+    let menu = json!({"addin": "cam", "kind": "body", "items": [item]});
+    ask(&mut ws, METHOD_UI_SET_CONTEXT_MENU, menu.clone());
+    ask(&mut ws, METHOD_UI_SET_CONTEXT_MENU, menu);
+    let every = json!({"addin": "cam", "kind": "", "items": [item]});
+    ask(&mut ws, METHOD_UI_SET_CONTEXT_MENU, every);
+    let kinds = |ws: &Files| ws.context_menu_rows().into_iter().map(|(kind, _)| kind);
+    assert_eq!(kinds(&ws).collect::<Vec<_>>(), ["", "body"]);
+    let none = json!({"addin": "cam", "kind": "", "items": []});
+    ask(&mut ws, METHOD_UI_SET_CONTEXT_MENU, none);
+    assert_eq!(kinds(&ws).collect::<Vec<_>>(), ["body"]);
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    let unnamed =
+        json!({"addin": "cam", "kind": "body", "items": [{"label": "", "commandId": "x"}]});
+    assert!(call_err(&host, METHOD_UI_SET_CONTEXT_MENU, unnamed).contains("expected"));
+    let unknown = json!({"addin": "cam", "kind": "face", "items": []});
+    assert!(call_err(&host, METHOD_UI_SET_CONTEXT_MENU, unknown).contains("\"face\""));
+}

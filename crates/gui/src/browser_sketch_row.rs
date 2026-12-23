@@ -356,6 +356,7 @@ fn sketch_context_menu(
         view.relationships.request(RelatedRow::Sketch(row.id));
     }
     muted_menu_item(ui, "Export Sketch As");
+    crate::declarative::addin_menu::draw_addin_rows(ui, state, "sketch", actions);
 }
 #[cfg(test)]
 fn sketch_caption(row: &GuiBrowserSketch) -> String {

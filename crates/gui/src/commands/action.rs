@@ -6,6 +6,8 @@ use oblikovati_command_core::MarkingMenuDisplay;
 pub enum GuiShellAction {
     /// Invoke a catalog command by its canonical ID (e.g. `"Create.Revolve"`).
     Command(&'static str),
+    /// Run the command of a row that an add-in put into a context menu.
+    RunAddInRow(String),
     OpenTeamWebInBrowser(&'static str),
     OpenDocumentFolder(u64),
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),

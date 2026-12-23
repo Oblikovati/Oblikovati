@@ -87,6 +87,8 @@ pub(crate) fn origin_row(
         return;
     };
     origin_row_commands(ui, state, view, row, label, actions);
+    let kind = crate::declarative::addin_menu::origin_node_kind(label);
+    crate::declarative::addin_menu::draw_addin_rows(ui, state, kind, actions);
 }
 pub(super) fn origin_plane_at_row(row: usize) -> Option<crate::GuiOriginPlaneKind> {
     use crate::GuiOriginPlaneKind::{Xy, Xz, Yz};

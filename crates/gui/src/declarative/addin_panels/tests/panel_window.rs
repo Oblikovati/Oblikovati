@@ -14,6 +14,8 @@ use oblikovati_command_core::{AddInControlId, AddInPanelEvent, AddInPanelSpecs};
 pub(super) struct PanelWindow {
     pub engine: GuiFrameEngine,
     pub commands: GuiCommandState,
+    /// The actions of the shell in all steps.
+    pub actions: Vec<crate::GuiShellAction>,
 }
 
 impl PanelWindow {
@@ -22,6 +24,7 @@ impl PanelWindow {
         let mut window = Self {
             engine,
             commands: GuiCommandState::default(),
+            actions: Vec::new(),
         };
         window.show(specs);
         window
@@ -116,8 +119,13 @@ impl PanelWindow {
     }
 
     fn play(&mut self, steps: &[Vec<GuiInputEvent>]) -> Vec<DeclarativeGuiEvent> {
-        let frames = steps.iter().map(|events| self.frame(events));
-        frames.flat_map(|frame| frame.declarative_events).collect()
+        let frames: Vec<_> = steps.iter().map(|events| self.frame(events)).collect();
+        let mut events = Vec::new();
+        for frame in frames {
+            self.actions.extend(frame.actions);
+            events.extend(frame.declarative_events);
+        }
+        events
     }
 }
 

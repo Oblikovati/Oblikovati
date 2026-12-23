@@ -36,6 +36,10 @@ impl PixelScale {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn apply_addin_menu(&self, commands: &mut GuiCommandState) {
+        commands.addin_menu_rows = self.workspace.context_menu_rows();
+    }
+
     /// The lines of the gizmos at the pixels of this camera.
     pub(super) fn apply_gizmo_lines(&self, commands: &mut GuiCommandState) {
         // Without a size of the view there is no picture that needs lines.

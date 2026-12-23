@@ -190,3 +190,47 @@ fn the_lines_and_the_name_of_a_gizmo_are_over_the_view() {
     let bare = window.corners();
     assert!(without < bare && bare < named, "{without} {bare} {named}");
 }
+
+#[test]
+fn a_context_menu_has_the_rows_for_its_node() {
+    let mut window = PanelWindow::new(AddInPanelSpecs::default());
+    let sketch = crate::GuiBrowserSketch {
+        id: oblikovati_foundation::DocumentSketchId(7),
+        name: "Section".into(),
+        visible: true,
+        consumed_by: None,
+        line_style: Default::default(),
+        dimensions_shown: true,
+        inspection: Ok(SketchInfo::default()),
+    };
+    let row = |kind: &str, label: &str| {
+        let item = ContextMenuItemSpec {
+            label: label.into(),
+            command_id: format!("run.{label}"),
+        };
+        (kind.to_owned(), item)
+    };
+    window.commands.document = Some(1);
+    window.commands.authoring = crate::GuiAuthoringContext::Part;
+    window.commands.browser = Some(crate::GuiModelBrowser {
+        name: "Part".into(),
+        sketches: vec![sketch],
+        ..Default::default()
+    });
+    window.commands.addin_menu_rows =
+        vec![row("sketch", "Mill"), row("body", "Cut"), row("", "All")];
+    for _ in 0..3 {
+        window.frame(&[]);
+    }
+    let section = window
+        .widgets()
+        .into_iter()
+        .find(|one| one.label.starts_with("Section"));
+    window.right_click(&section.expect("the row of the sketch").label);
+    assert!(window.has("All") && !window.has("Cut"));
+    let [left, top, right, bottom] = window.widget("Mill").bounds;
+    let middle = [(left + right) / 2., (top + bottom) / 2.];
+    window.click_at(middle);
+    let ran = crate::GuiShellAction::RunAddInRow("run.Mill".into());
+    assert_eq!(window.actions.last(), Some(&ran));
+}

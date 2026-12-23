@@ -346,17 +346,41 @@ fn check_layout(ws: &WorkspaceState, layout: &WorkspaceLayoutSpec) -> Result<(),
     ws.wire_extensions.panels.require_shown(layout)
 }
 
+/// The nodes of the Model browser that have a context menu. The empty kind means all of them.
+const CONTEXT_MENU_NODES: [&str; 8] = [
+    "",
+    "document",
+    "feature",
+    "sketch",
+    "body",
+    "workplane",
+    "workaxis",
+    "workpoint",
+];
+
 fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
-    if args.add_in.trim().is_empty() || args.kind.trim().is_empty() {
+    let items = args.items.unwrap_or_default();
+    let named = |text: &str| !text.trim().is_empty();
+    let complete = |item: &ContextMenuItemSpec| named(&item.label) && named(&item.command_id);
+    if !named(&args.add_in) || !items.iter().all(complete) {
         return Err(Error(format!(
-            "ui.setContextMenu: addIn={:?}, kind={:?}: expected both non-empty",
-            args.add_in, args.kind
+            "ui.setContextMenu: addin={:?}, items={items:?}: expected the add-in, and a label and \
+             a commandId for each item",
+            args.add_in
         )));
     }
-    ws.shell
-        .stores
-        .context_menus
-        .insert((args.add_in, args.kind), args.items.unwrap_or_default());
+    if !CONTEXT_MENU_NODES.contains(&&*args.kind) {
+        return Err(Error(format!(
+            "ui.setContextMenu: kind={:?}: expected one of {CONTEXT_MENU_NODES:?}",
+            args.kind
+        )));
+    }
+    let menus = &mut ws.shell.stores.context_menus;
+    let key = (args.add_in, args.kind);
+    match items.is_empty() {
+        true => drop(menus.remove(&key)),
+        false => drop(menus.insert(key, items)),
+    }
     ok_reply()
 }

@@ -7,7 +7,7 @@ use oblikovati_api::{
     types::{MINI_TOOLBAR_BUTTON, ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION},
     wire::*,
 };
-use oblikovati_gui::{GuiCommandState, ShellDockEdge};
+use oblikovati_gui::{GuiCommandState, GuiShellAction, ShellDockEdge};
 use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
@@ -145,4 +145,25 @@ fn the_model_browser_goes_to_the_chosen_edge() {
         let model = row.expect("a row of the Model browser");
         assert_eq!(model.bounds[0] > 640., right, "{edge:?} {:?}", model.bounds);
     }
+}
+
+#[test]
+fn a_row_of_a_context_menu_runs_the_command_of_the_addin() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_from_above();
+    let command = json!({"id": "cam.mill", "displayName": "Mill"});
+    call_wire(&mut rt, METHOD_COMMANDS_CREATE, command);
+    let item = json!({"label": "Mill", "commandId": "cam.mill"});
+    let menu = json!({"addin": "cam", "kind": "body", "items": [item]});
+    call_wire(&mut rt, METHOD_UI_SET_CONTEXT_MENU, menu);
+    let mut commands = GuiCommandState::default();
+    rt.apply_addin_menu(&mut commands);
+    let (_, row) = commands.addin_menu_rows.remove(0);
+    rt.workspace.take_addin_events();
+    rt.handle_shell_action(&GuiShellAction::RunAddInRow(row.command_id));
+    let events = rt.workspace.take_addin_events();
+    assert!(
+        events.iter().any(|event| event["command"] == "cam.mill"),
+        "{events:?}"
+    );
 }

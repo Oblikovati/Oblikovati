@@ -1,11 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The triad and the handles of the add-ins for the window, and the pointer on them (#4423).
+//! What the add-ins put on the model for the window: the triad, the handles, the pointer on them,
+//! and the rows of the context menus (#4423).
 
 use crate::{Workspace, client_graphics::GraphicsColors};
-use oblikovati_api::wire::DragContext;
+use oblikovati_api::wire::{ContextMenuItemSpec, DragContext};
 use oblikovati_storage::DocumentFiles;
 
 impl<F: DocumentFiles> Workspace<F> {
+    /// The context menu rows of the add-ins, each with the kind of its browser node.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.context_menu_rows().is_empty());
+    /// ```
+    pub fn context_menu_rows(&self) -> Vec<(String, ContextMenuItemSpec)> {
+        let menus = self.state.shell.stores.context_menus.iter();
+        let rows = menus.flat_map(|((_, kind), items)| {
+            let items = items.iter().cloned();
+            items.map(move |item| (kind.clone(), item))
+        });
+        rows.collect()
+    }
+
     /// The lines of the visible gizmos in model coordinates, each with a color and a name at its
     /// first point. `pixel` gives the size of a pixel at a point, thus a gizmo keeps its size.
     ///

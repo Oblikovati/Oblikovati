@@ -104,6 +104,7 @@ fn root_menu(
     };
     if browser.kind == crate::GuiBrowserKind::Assembly {
         super::assembly_root_menu::draw(ui, state, browser, view, actions);
+        crate::declarative::addin_menu::draw_addin_rows(ui, state, "document", actions);
         return;
     }
     file_location_item(ui, state, actions);
@@ -127,6 +128,7 @@ fn root_menu(
     if ui.menu_row("Find in Window") {
         find_in_window(view, ui, actions);
     }
+    crate::declarative::addin_menu::draw_addin_rows(ui, state, "document", actions);
 }
 
 pub(super) fn file_location_item(

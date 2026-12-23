@@ -59,6 +59,10 @@ fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
         (METHOD_MINI_TOOLBAR_SET, r#"{"toolbar":{"id":"tools"}}"#),
         (METHOD_CLIENT_GRAPHICS_SET, "{}"),
         (METHOD_BROWSER_SET_PANE, r#"{"pane":{"id":"cam"}}"#),
+        (
+            METHOD_UI_SET_CONTEXT_MENU,
+            r#"{"addin":"fea","kind":"body","items":[1]}"#,
+        ),
         (METHOD_TRIAD_SHOW, r#"{"triad":{}}"#),
         (METHOD_MANIPULATORS_SET, r#"{"id":"depth"}"#),
     ];
@@ -76,6 +80,10 @@ fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
         (METHOD_MANIPULATORS_REMOVE, r#"{"id":"depth"}"#),
         (METHOD_MINI_TOOLBAR_REMOVE, r#"{"id":"tools"}"#),
         (METHOD_TRIAD_HIDE, "{}"),
+        (
+            METHOD_UI_SET_CONTEXT_MENU,
+            r#"{"addin":"fea","items":[],"kind":"body"}"#,
+        ),
     ];
     let expected = expected.map(|(method, request)| (method.to_owned(), request.to_owned()));
     assert_eq!(calls, expected);
