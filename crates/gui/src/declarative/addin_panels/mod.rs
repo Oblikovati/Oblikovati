@@ -30,8 +30,8 @@ use self::{
     browser_pane::PanePlace, front_modal::FrontModal, layout_places::LayoutPlaces,
     text_drafts::TextDrafts, windows::AddInWindow,
 };
-use super::DeclarativeGuiEvent;
-use crate::{GuiFrameEngine, dockable_lifecycle::DockRegistry};
+use super::{DeclarativeGuiEvent, ShellDockEdge};
+use crate::{GuiFrameEngine, dockable_lifecycle::DockRegistry, widget_abi::DockSide};
 use imgui::Ui;
 use oblikovati_api::wire::MiniToolbarSpec;
 use oblikovati_command_core::{AddInPanelSpecs, CommandCatalog};
@@ -188,5 +188,22 @@ impl GuiFrameEngine {
     /// ```
     pub fn set_mini_toolbar_pixels(&mut self, pixels: BTreeMap<String, [i32; 2]>) {
         self.addin_panel_owners().0.toolbar_pixels = pixels;
+    }
+
+    /// Move the Model browser to an edge of the window in the next frame.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_gui::{GuiFrameEngine, ShellDockEdge};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.dock_model_browser(ShellDockEdge::Right);
+    /// ```
+    pub fn dock_model_browser(&mut self, edge: ShellDockEdge) {
+        let (side, size) = match edge {
+            ShellDockEdge::Left => (DockSide::Left, 280.),
+            ShellDockEdge::Right => (DockSide::Right, 280.),
+            ShellDockEdge::Bottom => (DockSide::Bottom, 200.),
+        };
+        self.addin_panel_owners().0.layout.move_browser(side, size);
     }
 }

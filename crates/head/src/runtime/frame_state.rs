@@ -72,6 +72,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
     /// The add-in panels that the window shows.
     pub(super) addin_panels: oblikovati_workspace::AddInPanelRevision,
+    /// The mini-toolbars that follow a point of the model, with that point.
+    pub(super) toolbar_anchors: Vec<(String, [f64; 3])>,
+    /// The last pointer of the gizmo that the user drags.
+    pub(super) gizmo_pointer: Option<oblikovati_api::wire::DragContext>,
     /// What the Open dialog asked about a closed file.
     pub(super) inspected_file: Option<oblikovati_gui::GuiInspectedFile>,
     pub(super) background_refusal: Option<String>,

@@ -13,7 +13,7 @@ use std::{
 };
 
 /// The methods that show something. Only their requests are worth a second parse.
-const SHOWING_METHODS: [&str; 7] = [
+const SHOWING_METHODS: [&str; 10] = [
     METHOD_DOCKABLE_WINDOWS_SET,
     METHOD_TASK_PANEL_SHOW,
     METHOD_DIALOGS_SHOW_MODAL,
@@ -21,6 +21,9 @@ const SHOWING_METHODS: [&str; 7] = [
     METHOD_CLIENT_GRAPHICS_SET_LEGEND,
     METHOD_CLIENT_GRAPHICS_SET,
     METHOD_INTERACTION_GRAPHICS_UPDATE,
+    METHOD_BROWSER_SET_PANE,
+    METHOD_TRIAD_SHOW,
+    METHOD_MANIPULATORS_SET,
 ];
 
 /// How to take away one panel, graphics group, or legend.
@@ -54,6 +57,9 @@ fn opposite(method: &str, request: &Value) -> Option<(&'static str, Value)> {
         METHOD_INTERACTION_GRAPHICS_UPDATE => {
             return Some((METHOD_INTERACTION_GRAPHICS_CLEAR, json!({})));
         }
+        METHOD_BROWSER_SET_PANE => (METHOD_BROWSER_DELETE_PANE, &request["pane"]["id"]),
+        METHOD_MANIPULATORS_SET => (METHOD_MANIPULATORS_REMOVE, &request["id"]),
+        METHOD_TRIAD_SHOW => return Some((METHOD_TRIAD_HIDE, json!({}))),
         _ => return None,
     };
     Some((removal, json!({"id": id.as_str()?})))

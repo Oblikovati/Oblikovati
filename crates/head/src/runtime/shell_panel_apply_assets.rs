@@ -136,38 +136,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(ShellDockEdge::parse)
             .transpose()?
             .unwrap_or(ShellDockEdge::Left);
-        self.sync_workspace_browser_dock(edge, show)?;
+        if show {
+            self.shell.dock_model_browser(edge);
+        }
         Ok("Applied Window Layout & Docking".into())
-    }
-
-    fn sync_workspace_browser_dock(
-        &mut self,
-        edge: ShellDockEdge,
-        visible: bool,
-    ) -> Result<(), String> {
-        let args = SetWorkspaceLayoutArgs {
-            layout: browser_dock_layout(edge, visible),
-        };
-        self.call_workspace_json(METHOD_UI_SET_WORKSPACE_LAYOUT, &args)
-            .map(|_| ())
-    }
-}
-
-fn browser_dock_layout(edge: ShellDockEdge, visible: bool) -> WorkspaceLayoutSpec {
-    let size = if visible { 280 } else { 0 };
-    WorkspaceLayoutSpec {
-        left_width_px: if edge == ShellDockEdge::Left { size } else { 0 },
-        right_width_px: if edge == ShellDockEdge::Right {
-            size
-        } else {
-            0
-        },
-        bottom_height_px: if edge == ShellDockEdge::Bottom && visible {
-            200
-        } else {
-            0
-        },
-        ..Default::default()
     }
 }
 

@@ -53,6 +53,12 @@ impl LayoutPlaces {
         }
     }
 
+    /// Move the Model browser alone. The other windows stay where the person put them.
+    pub(super) fn move_browser(&mut self, side: DockSide, size: f32) {
+        self.moves.retain(|(title, ..)| title != MODEL);
+        self.moves.push((MODEL.to_owned(), side, size));
+    }
+
     /// Move the windows. A window stays in the list until the dock areas exist.
     pub(super) fn follow(&mut self) {
         self.moves

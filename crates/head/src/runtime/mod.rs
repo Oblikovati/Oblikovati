@@ -21,6 +21,7 @@ pub mod display_host;
 mod document_camera;
 mod document_projection;
 mod drawing_canvas;
+mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod document_windows;
 mod edited_sketch;
@@ -352,6 +353,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_theme();
         self.refresh_parameter_editor();
         self.refresh_addin_panels();
+        self.place_mini_toolbars();
         self.refresh_viewport_legends();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {

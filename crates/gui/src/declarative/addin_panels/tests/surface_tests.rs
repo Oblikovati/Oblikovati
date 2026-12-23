@@ -178,3 +178,15 @@ fn a_layout_brings_the_active_window_to_the_front() {
         assert!(window.has_dialog(front) && !window.has_dialog(back), "{id}");
     }
 }
+
+#[test]
+fn the_lines_and_the_name_of_a_gizmo_are_over_the_view() {
+    let mut window = PanelWindow::new(AddInPanelSpecs::default());
+    let without = window.corners();
+    let line = (vec![[600, 400], [700, 400]], [1.; 4], "Depth".to_owned());
+    window.commands.gizmo_lines = vec![line.clone()];
+    let named = window.corners();
+    window.commands.gizmo_lines[0].2.clear();
+    let bare = window.corners();
+    assert!(without < bare && bare < named, "{without} {bare} {named}");
+}

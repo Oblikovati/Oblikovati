@@ -13,12 +13,16 @@ use oblikovati_command_core::{AddInControlId, AddInPanelEvent, AddInPanelSpecs};
 
 pub(super) struct PanelWindow {
     pub engine: GuiFrameEngine,
+    pub commands: GuiCommandState,
 }
 
 impl PanelWindow {
     pub(super) fn new(specs: AddInPanelSpecs) -> Self {
         let engine = GuiFrameEngine::new().unwrap();
-        let mut window = Self { engine };
+        let mut window = Self {
+            engine,
+            commands: GuiCommandState::default(),
+        };
         window.show(specs);
         window
     }
@@ -42,7 +46,7 @@ impl PanelWindow {
             events: events.to_vec(),
             delta_seconds: 1. / 60.,
             framebuffer_scale: [1.; 2],
-            commands: GuiCommandState::default(),
+            commands: self.commands.clone(),
         };
         self.engine.frame(&request).unwrap()
     }

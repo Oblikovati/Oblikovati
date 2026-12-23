@@ -37,7 +37,7 @@ pub(super) struct ClientGraphicsState {
 }
 
 /// The colors of the active theme.
-struct WindowColors {
+pub(super) struct WindowColors {
     palette: Option<ThemePalette>,
     kind: ThemeKind,
 }
@@ -99,7 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn window_colors(&self) -> WindowColors {
+    pub(super) fn window_colors(&self) -> WindowColors {
         let theme = self.frame.theme.as_ref();
         WindowColors {
             palette: theme.map(|theme| theme.palette().clone()),

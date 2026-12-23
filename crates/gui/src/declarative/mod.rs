@@ -20,6 +20,7 @@ pub mod drawing_panels;
 pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;
+pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod operation_dialogs;

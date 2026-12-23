@@ -58,6 +58,9 @@ fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
         (METHOD_INTERACTION_GRAPHICS_UPDATE, r#"{"overlay":[]}"#),
         (METHOD_MINI_TOOLBAR_SET, r#"{"toolbar":{"id":"tools"}}"#),
         (METHOD_CLIENT_GRAPHICS_SET, "{}"),
+        (METHOD_BROWSER_SET_PANE, r#"{"pane":{"id":"cam"}}"#),
+        (METHOD_TRIAD_SHOW, r#"{"triad":{}}"#),
+        (METHOD_MANIPULATORS_SET, r#"{"id":"depth"}"#),
     ];
     for (method, request) in shown {
         surfaces.note("fea", method, request.as_bytes());
@@ -66,10 +69,13 @@ fn a_stopped_addin_leaves_no_graphics_and_no_toolbar() {
     surfaces.remove("fea", &desktop);
     let calls = desktop.0.lock().unwrap().clone();
     let expected = [
+        (METHOD_BROWSER_DELETE_PANE, r#"{"id":"cam"}"#),
         (METHOD_CLIENT_GRAPHICS_DELETE, r#"{"clientId":"mesh"}"#),
         (METHOD_CLIENT_GRAPHICS_DELETE_LEGEND, r#"{"id":"s"}"#),
         (METHOD_INTERACTION_GRAPHICS_CLEAR, "{}"),
+        (METHOD_MANIPULATORS_REMOVE, r#"{"id":"depth"}"#),
         (METHOD_MINI_TOOLBAR_REMOVE, r#"{"id":"tools"}"#),
+        (METHOD_TRIAD_HIDE, "{}"),
     ];
     let expected = expected.map(|(method, request)| (method.to_owned(), request.to_owned()));
     assert_eq!(calls, expected);
