@@ -32,6 +32,7 @@ pub(crate) mod sketch;
 pub(crate) mod sketch3d;
 mod sketch3d_refs;
 mod sketch_brep_projection;
+mod sketch_corners;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
@@ -39,6 +40,7 @@ mod sketch_entity_input;
 mod sketch_extra;
 #[cfg(test)]
 mod sketch_extra_tests;
+mod sketch_kept_sizes;
 mod sketch_options;
 mod sketch_placement;
 mod sketch_queries;
