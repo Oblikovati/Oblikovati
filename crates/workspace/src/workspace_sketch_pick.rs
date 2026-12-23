@@ -133,14 +133,6 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// The role of an entity in a pick.
-    pub(crate) fn role_of(&self, entity: u64) -> &'static str {
-        let is_point = self
-            .edited_geometry()
-            .is_some_and(|sketch| sketch.point(SketchEntityId(entity)).is_ok());
-        if is_point { POINT_ROLE } else { CURVE_ROLE }
-    }
-
     pub(crate) fn edited_geometry(&self) -> Option<&Sketch2D> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;

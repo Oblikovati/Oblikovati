@@ -60,6 +60,7 @@ mod wire_lifecycle;
 mod wire_measure;
 mod wire_perf;
 mod wire_plane_ref;
+mod wire_sketch_frame;
 mod wire_surfacing;
 mod wire_surfacing_align;
 mod wire_surfacing_boundary_patch;

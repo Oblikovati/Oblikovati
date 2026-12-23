@@ -55,7 +55,7 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: path_sk.sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 30.0])]),
+                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 3.0])]),
                 ..Default::default()
             })
             .unwrap();
@@ -64,7 +64,7 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: path_sk.sketch_index,
                 kind: "line".into(),
-                points: Some(vec![Some(vec![0.0, 30.0]), Some(vec![30.0, 30.0])]),
+                points: Some(vec![Some(vec![0.0, 3.0]), Some(vec![3.0, 3.0])]),
                 ..Default::default()
             })
             .unwrap();
@@ -104,9 +104,9 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
                 sketch_index: path_sk.sketch_index,
                 kind: "arc".into(),
                 points: Some(vec![
-                    Some(vec![20.0, 0.0]),
+                    Some(vec![2.0, 0.0]),
                     Some(vec![0.0, 0.0]),
-                    Some(vec![20.0, 20.0]),
+                    Some(vec![2.0, 2.0]),
                 ]),
                 ccw: false,
                 ..Default::default()
@@ -153,8 +153,8 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
                 kind: "spline".into(),
                 points: Some(vec![
                     Some(vec![0.0, 0.0]),
-                    Some(vec![5.0, 20.0]),
-                    Some(vec![15.0, 40.0]),
+                    Some(vec![0.5, 2.0]),
+                    Some(vec![1.5, 4.0]),
                 ]),
                 ..Default::default()
             })
@@ -181,10 +181,10 @@ fn automation_sweep_accepts_arc_two_lines_line_arc_spline_and_3d_chain_4357() {
 fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
     let expected_vol = PI * 0.05_f64.powi(2) * (FRAC_PI_2 * 1.0);
     for (label, plane, center_mm) in [
-        ("+X", "XZ", [10.0, 0.0]),
-        ("-X", "XZ", [-10.0, 0.0]),
-        ("+Y", "YZ", [10.0, 0.0]),
-        ("-Y", "YZ", [-10.0, 0.0]),
+        ("+X", "XZ", [1.0, 0.0]),
+        ("-X", "XZ", [-1.0, 0.0]),
+        ("+Y", "YZ", [1.0, 0.0]),
+        ("-Y", "YZ", [-1.0, 0.0]),
     ] {
         let mut part = part_mm();
         {
@@ -268,7 +268,7 @@ fn automation_helix_alias_clockwise_start_angle_and_positions_4358() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk.sketch_index,
                 kind: "circle".into(),
-                points: Some(vec![Some(vec![10.0, 0.0])]),
+                points: Some(vec![Some(vec![1.0, 0.0])]),
                 radius: "0.5 mm".into(),
                 ..Default::default()
             })

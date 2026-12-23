@@ -126,7 +126,15 @@ fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
         K::Fillet => const { &[length("primary", "Radius", "2 mm")] },
-        K::Chamfer | K::Offset => const { &[length("primary", "Distance", "2 mm")] },
+        K::Chamfer => {
+            const {
+                &[
+                    length("primary", "Distance", "2 mm"),
+                    length("secondary", "Second distance", ""),
+                ]
+            }
+        }
+        K::Offset => const { &[length("primary", "Distance", "2 mm")] },
         K::Rotate => const { &[angle("primary", "Angle", "90 deg")] },
         K::Scale => const { &[number("primary", "Factor", "2")] },
         K::RectangularPattern => {

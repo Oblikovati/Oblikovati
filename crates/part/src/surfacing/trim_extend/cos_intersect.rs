@@ -3,7 +3,8 @@
 //! zero-set refinement (Milestone M49 P2, #4253).
 
 use super::TrimExtendError;
-use super::cos::{CurveOnSurface2D, RESIDUAL_LIMIT, fit_uv_bspline, hypot2};
+use super::cos::{CurveOnSurface2D, RESIDUAL_LIMIT, hypot2};
+use super::cos_fit::fit_uv_bspline;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::vec3;

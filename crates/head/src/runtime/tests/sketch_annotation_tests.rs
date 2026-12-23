@@ -13,7 +13,7 @@ use serde_json::json;
 /// An open sketch with a horizontal line of 40 mm that has a horizontal relation and a dimension.
 pub(super) fn dimensioned_line() -> Runtime {
     let mut rt = open_sketch();
-    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0, 10], [40, 10]]});
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 1.0], [4.0, 1.0]]});
     call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
     let rows = super::sketch_tool_input_tests::entities(&mut rt, "line");
     let line = &rows[0]["id"];

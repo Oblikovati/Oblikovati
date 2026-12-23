@@ -102,7 +102,8 @@ fn leaving_direction(
     Ok([radial[1], -radial[0]])
 }
 
-fn tangent_circle(
+/// The center, and the counter-clockwise direction, of the arc that leaves `start` along `along`.
+pub(crate) fn tangent_circle(
     start: [f64; 2],
     along: [f64; 2],
     end: [f64; 2],

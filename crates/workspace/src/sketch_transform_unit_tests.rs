@@ -72,7 +72,7 @@ fn setup_sketch_with_line(
         &AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "line".into(),
-            points: Some(vec![Some(vec![10.0, 0.0]), Some(vec![30.0, 0.0])]),
+            points: Some(vec![Some(vec![1.0, 0.0]), Some(vec![3.0, 0.0])]),
             ..Default::default()
         },
     )
@@ -109,7 +109,7 @@ fn sketch_transform_preserves_exact_move_rotate_copy_and_mirror() {
             sketch_index: sk,
             op: "move".into(),
             entities: Some(vec![line_id]),
-            vector: Some(vec![10.0, 20.0]),
+            vector: Some(vec![1.0, 2.0]),
             ..Default::default()
         },
     )
@@ -128,7 +128,7 @@ fn sketch_transform_preserves_exact_move_rotate_copy_and_mirror() {
             sketch_index: sk,
             op: "rotate".into(),
             entities: Some(vec![line_id]),
-            center: Some(vec![20.0, 20.0]),
+            center: Some(vec![2.0, 2.0]),
             angle: "90 deg".into(),
             ..Default::default()
         },
@@ -146,7 +146,7 @@ fn sketch_transform_preserves_exact_move_rotate_copy_and_mirror() {
             sketch_index: sk,
             op: "copy".into(),
             entities: Some(vec![line_id]),
-            vector: Some(vec![50.0, 0.0]),
+            vector: Some(vec![5.0, 0.0]),
             ..Default::default()
         },
     )
@@ -162,7 +162,7 @@ fn sketch_transform_preserves_exact_move_rotate_copy_and_mirror() {
         &AddSketchEntityArgs {
             sketch_index: sk,
             kind: "line".into(),
-            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 50.0])]),
+            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 5.0])]),
             ..Default::default()
         },
     )
@@ -237,7 +237,7 @@ fn sketch_transform_rejects_non_contract_drag_ops_and_plan_move_preserves_previe
                 sketch_index: sk,
                 op: non_contract.into(),
                 entities: Some(vec![pts[1]]),
-                vector: Some(vec![20.0, 15.0]),
+                vector: Some(vec![2.0, 1.5]),
                 ..Default::default()
             },
         )
@@ -254,7 +254,7 @@ fn sketch_transform_rejects_non_contract_drag_ops_and_plan_move_preserves_previe
         &oblikovati_api::wire::PlanSketchMoveArgs {
             sketch_index: sk,
             entities: Some(vec![pts[1]]),
-            vector: Some(vec![20.0, 15.0]),
+            vector: Some(vec![2.0, 1.5]),
             dimension_policy: oblikovati_api::types::SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: oblikovati_api::types::SKETCH_MOVE_GEOMETRIC_NEVER,
         },

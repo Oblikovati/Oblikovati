@@ -8,6 +8,7 @@ use crate::{
     feature::{FeatureReadKey, work_geometry::WorkPointReference},
     sketch::{SketchError, SketchFrameAlignment, SketchFrameAxis, SketchPlane},
 };
+use oblikovati_api::wire::SketchAxisAlignment;
 
 /// An origin is either an absolute point or an associative datum.
 /// Example: `SketchFrameOrigin::Position([1., 2., 0.])`.
@@ -58,19 +59,28 @@ impl DocumentSketches {
         Ok(())
     }
 
-    /// Replace only the authored frame origin on `id` without constructing `SketchFrameEditDefinition`.
-    pub fn set_frame_edit_origin(
+    /// Change the origin, the axes, or both; an absent part keeps its authored value.
+    /// Example: `sketches.change_frame(id, Some(SketchFrameOrigin::Position([1., 2., 0.])), None)?`.
+    pub fn change_frame(
         &mut self,
         id: DocumentSketchId,
-        origin: SketchFrameOrigin,
+        origin: Option<SketchFrameOrigin>,
+        axis: Option<(SketchAxisReference, &SketchAxisAlignment)>,
     ) -> Result<(), SketchError> {
-        self.set_frame_edit(
-            id,
-            Some(SketchFrameEditDefinition {
-                origin: Some(origin),
-                alignment: None,
-            }),
-        )
+        if origin.is_none() && axis.is_none() {
+            return Err(SketchError::Definition(
+                "frame change with no origin and no alignment: expected one of the two".into(),
+            ));
+        }
+        let kept = self.get(id)?.frame_edit.clone();
+        let (kept_origin, kept_axis) =
+            kept.map_or((None, None), |edit| (edit.origin, edit.alignment));
+        let axis = axis.map(|(reference, item)| SketchFrameAxisEdit::new(reference, item));
+        let edit = SketchFrameEditDefinition {
+            origin: origin.or(kept_origin),
+            alignment: axis.or(kept_axis),
+        };
+        self.set_frame_edit(id, Some(edit))
     }
 }
 impl SketchFrameEditDefinition {
@@ -153,6 +163,17 @@ impl SketchFrameEditDefinition {
     }
 }
 impl SketchFrameAxisEdit {
+    fn new(reference: SketchAxisReference, alignment: &SketchAxisAlignment) -> Self {
+        let axis = match alignment.axis_is_x {
+            true => SketchFrameAxis::X,
+            false => SketchFrameAxis::Y,
+        };
+        Self {
+            reference,
+            axis,
+            reverse: alignment.reverse,
+        }
+    }
     fn resolve(
         self,
         resolver: &dyn SketchAxisResolver,

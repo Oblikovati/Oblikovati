@@ -35,6 +35,7 @@ pub(crate) mod sketch;
 pub(crate) mod sketch3d;
 mod sketch3d_refs;
 mod sketch_brep_projection;
+mod sketch_corners;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
@@ -42,9 +43,11 @@ mod sketch_entity_input;
 mod sketch_extra;
 #[cfg(test)]
 mod sketch_extra_tests;
+mod sketch_kept_sizes;
 mod sketch_options;
 mod sketch_placement;
 mod sketch_queries;
+mod sketch_regions;
 mod sketch_shapes;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
@@ -231,6 +234,7 @@ fn insert_asset_methods(methods: &mut BTreeSet<String>) {
 
 fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, sketch::METHODS);
+    insert_all(methods, sketch_regions::METHODS);
     insert_all(
         methods,
         oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS,
@@ -275,6 +279,7 @@ fn try_dispatch_modeling_state(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     sketch::try_dispatch(ws, method, request)
+        .or_else(|| sketch_regions::try_dispatch(ws, method, request))
         .or_else(|| sketch_extra::try_dispatch(ws, method, request))
         .or_else(|| sketch3d::try_dispatch(ws, method, request))
         .or_else(|| part_body::try_dispatch(ws, method, request))

@@ -126,7 +126,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = DragTestGuids(1);
     let (sketch_index, pts) =
-        setup_fixed_horizontal_line(&mut ws, &mut guids, [0.0, 0.0], [40.0, 0.0]);
+        setup_fixed_horizontal_line(&mut ws, &mut guids, [0.0, 0.0], [4.0, 0.0]);
 
     let before = read_point_cm(&ws, sketch_index, pts[1]);
     let plan: PlanSketchMoveResult = call_wire(
@@ -136,7 +136,7 @@ fn plan_move_and_commit_move_certify_affine_drag_with_preview_commit_parity_and_
         &PlanSketchMoveArgs {
             sketch_index,
             entities: Some(vec![pts[1]]),
-            vector: Some(vec![20.0, 30.0]),
+            vector: Some(vec![2.0, 3.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -271,7 +271,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "point".into(),
-            points: Some(vec![Some(vec![10.0, 0.0])]),
+            points: Some(vec![Some(vec![1.0, 0.0])]),
             ..Default::default()
         },
     )
@@ -297,7 +297,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![-10.0, 20.0]),
+            vector: Some(vec![-1.0, 2.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -346,7 +346,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![5.0, 0.0]),
+            vector: Some(vec![0.5, 0.0]),
             dimension_policy: SketchMoveDimensionPolicy("bogus".into()),
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -362,7 +362,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![center_id]),
-            vector: Some(vec![5.0, 0.0]),
+            vector: Some(vec![0.5, 0.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -396,7 +396,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![origin_id]),
-            vector: Some(vec![5.0, 0.0]),
+            vector: Some(vec![0.5, 0.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -415,7 +415,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![10.0, -10.0]),
+            vector: Some(vec![1.0, -1.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },
@@ -455,7 +455,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         &PlanSketchMoveArgs {
             sketch_index: sk.sketch_index,
             entities: Some(vec![pt.entity_id]),
-            vector: Some(vec![10.0, -10.0]),
+            vector: Some(vec![1.0, -1.0]),
             dimension_policy: SKETCH_MOVE_DIMENSION_NEVER,
             geometric_policy: SKETCH_MOVE_GEOMETRIC_NEVER,
         },

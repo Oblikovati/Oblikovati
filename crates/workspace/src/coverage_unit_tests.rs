@@ -206,31 +206,31 @@ fn sketch_entities_curves_constraints_dimensions_and_dof_status() {
     let pt = call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "point", "points": [[5.0, 5.0]]}),
+        json!({"sketchIndex": sid, "kind": "point", "points": [[0.5, 0.5]]}),
     );
     let line1 = call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 0.0], [4.0, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[0.0, 0.0], [0.4, 0.0]]}),
     );
     let line2 = call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "line", "points": [[4.0, 0.0], [4.0, 3.0]]}),
+        json!({"sketchIndex": sid, "kind": "line", "points": [[0.4, 0.0], [0.4, 0.3]]}),
     );
     let c_param = call_json(
         &host,
         "sketch.addEntity",
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[1.0, 1.0]], "radius": "rad"}),
+        json!({"sketchIndex": sid, "kind": "circle", "points": [[0.1, 0.1]], "radius": "rad"}),
     );
     for payload in [
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[2.0, 2.0]], "radius": "10 mm"}),
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[3.0, 3.0]], "radius": "0.02 m"}),
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[4.0, 4.0]], "radius": "1 in"}),
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[6.0, 6.0]], "radius": "1 cm"}),
-        json!({"sketchIndex": sid, "kind": "circle", "variant": "threePoint", "points": [[0.0, 0.0], [10.0, 0.0], [0.0, 10.0]]}),
-        json!({"sketchIndex": sid, "kind": "arc", "points": [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]}),
-        json!({"sketchIndex": sid, "kind": "arc", "variant": "threePoint", "points": [[0.0, 0.0], [5.0, 5.0], [10.0, 0.0]]}),
+        json!({"sketchIndex": sid, "kind": "circle", "points": [[0.2, 0.2]], "radius": "10 mm"}),
+        json!({"sketchIndex": sid, "kind": "circle", "points": [[0.3, 0.3]], "radius": "0.02 m"}),
+        json!({"sketchIndex": sid, "kind": "circle", "points": [[0.4, 0.4]], "radius": "1 in"}),
+        json!({"sketchIndex": sid, "kind": "circle", "points": [[0.6, 0.6]], "radius": "1 cm"}),
+        json!({"sketchIndex": sid, "kind": "circle", "variant": "threePoint", "points": [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]}),
+        json!({"sketchIndex": sid, "kind": "arc", "points": [[0.0, 0.0], [0.2, 0.0], [0.0, 0.2]]}),
+        json!({"sketchIndex": sid, "kind": "arc", "variant": "threePoint", "points": [[0.0, 0.0], [0.5, 0.5], [1.0, 0.0]]}),
     ] {
         call_json(&host, "sketch.addEntity", payload);
     }
@@ -321,10 +321,10 @@ fn multi_kind_save_reopen_update_auto_link_and_io_rejections() {
             .as_i64()
             .unwrap();
         for [a, b] in [
-            [[0.0, 0.0], [20.0, 0.0]],
-            [[20.0, 0.0], [20.0, 20.0]],
-            [[20.0, 20.0], [0.0, 20.0]],
-            [[0.0, 20.0], [0.0, 0.0]],
+            [[0.0, 0.0], [2.0, 0.0]],
+            [[2.0, 0.0], [2.0, 2.0]],
+            [[2.0, 2.0], [0.0, 2.0]],
+            [[0.0, 2.0], [0.0, 0.0]],
         ] {
             call_json(
                 &host,

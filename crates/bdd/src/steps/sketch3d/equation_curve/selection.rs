@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection, candidate disambiguation, F8/F9 constraint visibility, and construction steps for Equation Curve (#4303).
 
+use crate::mm_point;
 use crate::{
     steps::sketch3d::{
         arc::live::{
@@ -295,7 +296,7 @@ fn add_planar_rect_lines(world: &BddWorld, sid: i64) {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sid,
                 kind: "line".into(),
-                points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
+                points: Some(vec![mm_point(p0), mm_point(p1)]),
                 ..Default::default()
             })
             .expect("sketch.addEntity(line)");

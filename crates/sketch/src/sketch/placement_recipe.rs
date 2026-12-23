@@ -13,6 +13,7 @@ mod points;
 mod polygons;
 mod rectangles;
 mod slots;
+mod tangent_chain;
 mod verification;
 pub use bindings::{SketchPlacementBinding, SketchPlacementRelation};
 pub use geometry::PlacementPrimitive;

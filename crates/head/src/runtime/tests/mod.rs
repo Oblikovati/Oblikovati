@@ -113,10 +113,10 @@ pub(super) fn author_extruded_part(
     let sk = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [20.0, 0.0]],
-        [[20.0, 0.0], [20.0, 10.0]],
-        [[20.0, 10.0], [0.0, 10.0]],
-        [[0.0, 10.0], [0.0, 0.0]],
+        [[0.0, 0.0], [2.0, 0.0]],
+        [[2.0, 0.0], [2.0, 1.0]],
+        [[2.0, 1.0], [0.0, 1.0]],
+        [[0.0, 1.0], [0.0, 0.0]],
     ] {
         call_wire(
             rt,

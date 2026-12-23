@@ -11,6 +11,7 @@ mod sample;
 mod sketch_delete;
 mod sketch_marks;
 mod sketch_queries;
+mod sketch_regions;
 mod sketch_relations;
 mod surfacing_state;
 

@@ -53,10 +53,10 @@ fn create_extruded_part(
     );
     let sid = sk["sketchIndex"].as_i64().unwrap();
     for [a, b] in [
-        [[0.0, 0.0], [20.0, 0.0]],
-        [[20.0, 0.0], [20.0, 10.0]],
-        [[20.0, 10.0], [0.0, 10.0]],
-        [[0.0, 10.0], [0.0, 0.0]],
+        [[0.0, 0.0], [2.0, 0.0]],
+        [[2.0, 0.0], [2.0, 1.0]],
+        [[2.0, 1.0], [0.0, 1.0]],
+        [[0.0, 1.0], [0.0, 0.0]],
     ] {
         call_ok(
             &host,
@@ -342,7 +342,9 @@ fn wire_command_line_submit_drains_pending_commit_into_workspace() {
     assert_eq!(snap.browser_features.len(), 1);
 }
 
+/// A rectangle with its corners in millimetres.
 fn add_rect_sketch(host: &dyn Caller, x0: f64, y0: f64, x1: f64, y1: f64) -> i64 {
+    let [x0, y0, x1, y1] = [x0, y0, x1, y1].map(|value| value / 10.0);
     let sk = call_ok(
         host,
         oblikovati_api::wire::METHOD_SKETCH_CREATE,

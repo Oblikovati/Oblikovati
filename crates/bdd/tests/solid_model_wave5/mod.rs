@@ -14,7 +14,7 @@ use oblikovati_api::{
         BodyPhysicalPropertiesArgs, CreateDocumentArgs, CreateSketchArgs, ModelHealthArgs,
     },
 };
-use oblikovati_bdd::{AppProcess, LaunchMode, WireCaller};
+use oblikovati_bdd::{AppProcess, LaunchMode, WireCaller, mm_point};
 
 pub(crate) fn spawn_live_desktop() -> AppProcess {
     let env = [
@@ -73,7 +73,7 @@ pub(crate) fn add_line_mm(
     let args = AddSketchEntityArgs {
         sketch_index,
         kind: "line".into(),
-        points: Some(vec![Some(start.to_vec()), Some(end.to_vec())]),
+        points: Some(vec![mm_point(start), mm_point(end)]),
         ..Default::default()
     };
     let res = client.sketch().add_entity(&args).expect("addEntity(line)");
@@ -87,7 +87,7 @@ pub(crate) fn add_arc_mm(
     pts: [[f64; 2]; 3],
     ccw: bool,
 ) -> (u64, [u64; 3]) {
-    let wire_pts = pts.iter().map(|p| Some(vec![p[0], p[1]])).collect();
+    let wire_pts = pts.iter().map(|p| mm_point(*p)).collect();
     let res = client
         .sketch()
         .add_entity(&AddSketchEntityArgs {
@@ -114,7 +114,7 @@ pub(crate) fn add_circle_mm(
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "circle".into(),
-            points: Some(vec![Some(vec![center[0], center[1]])]),
+            points: Some(vec![mm_point(center)]),
             radius: radius_expr.into(),
             ..Default::default()
         })

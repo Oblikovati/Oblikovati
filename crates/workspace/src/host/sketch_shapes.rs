@@ -181,7 +181,7 @@ fn add_spline(
     let res = if is_cv {
         geom.add_control_spline(sid.0, pt_ids.clone(), args.closed)
     } else {
-        geom.add_interpolation_spline(sid.0, pt_ids.clone(), args.closed)
+        geom.add_interpolation_spline(sid.0, pt_ids.clone(), args.closed, &args.fit_method)
     };
     res.map_err(sketch_err)?;
     Ok(single_curve_reply(&args.kind, sid, pt_ids))

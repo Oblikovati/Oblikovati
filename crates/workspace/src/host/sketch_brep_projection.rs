@@ -7,7 +7,7 @@ use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
-use oblikovati_sketch::SketchWireSession;
+use oblikovati_sketch::{SketchPlane, SketchWireSession};
 use std::collections::BTreeMap;
 
 // tol:geometric — B-Rep stroke/facet chordal deflection tolerance (cm) for 2D sketch projection.
@@ -20,6 +20,9 @@ pub(super) fn prepare_brep_projection_state(
     method: &str,
     request: &[u8],
 ) {
+    if [METHOD_SKETCH_PROJECT, METHOD_SKETCH_PROJECT_SILHOUETTE].contains(&method) {
+        session.set_host_planes(current_sketch_planes(ws, doc_id));
+    }
     if method == METHOD_SKETCH_PROJECT {
         let map = collect_project_polylines(ws, doc_id, request);
         session.set_host_brep_polylines(map);
@@ -27,6 +30,23 @@ pub(super) fn prepare_brep_projection_state(
         let facets = collect_silhouette_facets(ws, doc_id, request);
         session.set_host_silhouette_facets(facets);
     }
+}
+
+/// The planes from the current replay. A sketch without a plane is absent, and the projection
+/// refuses it by name.
+fn current_sketch_planes(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+) -> BTreeMap<u64, SketchPlane> {
+    let Some(mut doc) = clone_part(ws, doc_id) else {
+        return BTreeMap::new();
+    };
+    let Ok(evaluated) = ws.part_service_mut(doc_id).evaluate(&mut doc) else {
+        return BTreeMap::new();
+    };
+    let ids = doc.sketches().sketches().iter().map(|sketch| sketch.id());
+    ids.filter_map(|id| Some((id.0, evaluated.sketch_plane(&doc, id).ok()?)))
+        .collect()
 }
 
 fn collect_project_polylines(

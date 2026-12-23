@@ -3,10 +3,8 @@
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
-    sketch_entity_input::{
-        apply_reference_flags, extract_points, points_to_centimetres, refers_to_parameter,
-        require_kept_parameters, resolve_sketch_id, size_cm,
-    },
+    sketch_entity_input::{apply_reference_flags, extract_points, resolve_sketch_id, size_cm},
+    sketch_kept_sizes::{keep_form, keep_sizes, kept_sizes},
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
@@ -181,20 +179,16 @@ fn find_work_plane_by_id(
         })
 }
 
-/// The two methods make the same entities. Only the unit of plain point numbers is different.
+/// The two methods make the same entities; plain point numbers are centimetres in both (#4426).
 fn sketch_add_entity(
     ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let mut args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
+    let args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws
         .edit_part(id, "Add Sketch Entity", |doc| {
-            if method == METHOD_SKETCH_ADD_ENTITY {
-                points_to_centimetres(doc, &mut args);
-            }
-            require_kept_parameters(doc, &args)?;
             add_entity_to_part(doc, &args)
         })
         .map_err(|e| Error(e.to_string()))?;
@@ -205,6 +199,7 @@ fn add_entity_to_part(
     doc: &mut PartDocument,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
+    let sizes = kept_sizes(doc, args)?;
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
     let mut geom = doc
         .sketches()
@@ -214,7 +209,11 @@ fn add_entity_to_part(
         .clone();
     let res = dispatch_entity_kind(doc, &mut geom, args)?;
     apply_reference_flags(&mut geom, args, &res)?;
+    if !sizes.is_empty() {
+        keep_form(doc, &mut geom, args, &res)?;
+    }
     doc.replace_sketch_geometry(sketch_id, geom)?;
+    keep_sizes(doc, sketch_id, sizes, &res)?;
     Ok(res)
 }
 
@@ -231,6 +230,7 @@ fn dispatch_entity_kind(
         "line" => add_line_entity(doc, geom, args),
         "circle" => add_circle_entity(doc, geom, args),
         "arc" => add_arc_entity(doc, geom, args),
+        "fillet" | "chamfer" => super::sketch_corners::add_corner(doc, geom, args),
         other => Err(sketch_err(format!(
             "unsupported sketch entity kind {other:?}"
         ))),
@@ -296,8 +296,8 @@ fn add_circle_entity(
     let center_pos = *pts
         .first()
         .ok_or_else(|| sketch_err("circle requires center"))?;
-    let (radius_cm, bound_param) = resolve_radius(doc, &args.radius)?;
-    insert_circle(doc, geom, center_pos, radius_cm, bound_param)
+    let radius_cm = size_cm(doc, "radius", &args.radius)?;
+    insert_circle(doc, geom, center_pos, radius_cm)
 }
 
 fn insert_circle(
@@ -305,18 +305,12 @@ fn insert_circle(
     geom: &mut Sketch2D,
     center_pos: [f64; 2],
     radius_cm: f64,
-    bound_param: Option<u64>,
 ) -> Result<AddSketchEntityResult, DomainError> {
     let (center, circle_id) = (alloc_entity(doc)?, alloc_entity(doc)?);
     geom.add_defining_point(center, center_pos)
         .map_err(sketch_err)?;
     geom.add_circle(circle_id, center, radius_cm)
         .map_err(sketch_err)?;
-    if let Some(param_id) = bound_param {
-        let dim_id = doc.base_mut().reservations_mut().allocate()?;
-        geom.add_radius_constraint(dim_id, circle_id, param_id)
-            .map_err(sketch_err)?;
-    }
     Ok(entity_reply(circle_id, "circle", vec![center.0]))
 }
 
@@ -329,7 +323,7 @@ fn add_three_point_circle(
         return Err(sketch_err("threePoint circle requires 3 points"));
     }
     let (center_pt, radius) = circumcircle_cm(pts[0], pts[1], pts[2])?;
-    insert_circle(doc, geom, center_pt, radius, None)
+    insert_circle(doc, geom, center_pt, radius)
 }
 
 fn add_arc_entity(
@@ -373,15 +367,6 @@ fn entity_reply(id: SketchEntityId, kind: &str, pts: Vec<u64>) -> AddSketchEntit
         point_i_ds: Some(pts),
         ..AddSketchEntityResult::default()
     }
-}
-
-fn resolve_radius(doc: &mut PartDocument, raw: &str) -> Result<(f64, Option<u64>), DomainError> {
-    let radius = size_cm(doc, "radius", raw)?;
-    if !refers_to_parameter(doc, raw) {
-        return Ok((radius, None));
-    }
-    let (parameter, _, value) = doc.add_model_parameter(raw.trim())?;
-    Ok((value, Some(parameter)))
 }
 
 fn circumcircle_cm(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<([f64; 2], f64), DomainError> {

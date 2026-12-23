@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 /// A horizontal line of 40 mm with a dimension.
 fn dimensioned(expression: &str) -> (SketchBench, u64) {
     let mut bench = SketchBench::open();
-    let line = bench.add("line", json!({"points": [[0, 0], [40, 0]]}));
+    let line = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
     let width = json!({"sketchIndex": bench.sketch, "kind": "distance", "entities": [line],
         "expression": expression});
     bench.ok(METHOD_SKETCH_ADD_DIMENSION, width);
@@ -102,7 +102,7 @@ fn marks(bench: &mut SketchBench) -> Vec<(&'static str, bool)> {
 #[test]
 fn show_constraints_changes_the_marks_of_the_open_sketch() {
     let mut bench = SketchBench::open();
-    let line = bench.add("line", json!({"points": [[0, 0], [40, 1]]}));
+    let line = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.1]]}));
     let level = json!({"sketchIndex": bench.sketch, "kind": "horizontal", "entities": [line]});
     bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, level);
     assert!(marks(&mut bench).contains(&("H", false)));
@@ -168,7 +168,7 @@ fn a_label_shows_the_tolerance_of_its_parameter() {
 fn only_a_fix_that_the_user_made_is_always_visible() {
     let mut bench = SketchBench::open();
     assert_eq!(marks(&mut bench), [("Fix", false)]);
-    let point = bench.add("point", json!({"points": [[10, 10]]}));
+    let point = bench.add("point", json!({"points": [[1.0, 1.0]]}));
     let fix = json!({"sketchIndex": bench.sketch, "kind": "fix", "entities": [point]});
     bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, fix);
     assert_eq!(marks(&mut bench), [("Fix", false), ("Fix", true)]);

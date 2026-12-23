@@ -24,6 +24,7 @@ mod input_platform_scripts;
 mod input_wayland;
 mod process_pool;
 pub mod report;
+mod sketch_points;
 pub mod snapshot;
 pub mod step_bindings;
 pub mod steps;
@@ -67,6 +68,7 @@ pub use report::{
     BddRunReport, BddRunReportInput, CheckoutRevisionState, inspect_checkout_revision,
     read_pinned_snapshot_commit, write_bdd_run_report, write_source_revision,
 };
+pub use sketch_points::mm_point;
 pub use snapshot::{is_strict_pinned, resolve_verified_root};
 pub use step_bindings::{StepBindingSummary, evaluate_step_bindings, evaluate_step_bindings_with};
 pub use wait::{PumpOutcome, PumpTimeoutError, pump_until};
