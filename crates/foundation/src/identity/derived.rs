@@ -2,12 +2,15 @@
 //! Canonical, bounded identities derived from complete parent names (#4045).
 use super::{DocumentGuid, ReferenceEnvelope, ReferenceScheme, SemanticReferenceName};
 
+use sha2::{Digest, Sha256};
+
 const MAX_DEPTH: usize = 8;
 const MAX_PARENTS: usize = 16;
 const MAX_BYTES: usize = 16384;
 const MAX_DERIVED_PARENT_BYTES: usize = 2048;
 
-/// A versioned topology identity retaining its complete ordered parent set.
+/// A versioned topology identity with its ordered parent set, or with one digest of a set that has
+/// more than 16 parents.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DerivedReferenceName {
     document: DocumentGuid,
@@ -29,7 +32,7 @@ impl DerivedReferenceName {
         let mut ordered = parents.to_vec();
         ordered.sort();
         validate_header(feature, kind, role, 0)?;
-        validate_parent_list(&ordered)?;
+        require_distinct(&ordered)?;
         let mut compacted = Vec::with_capacity(ordered.len());
         for parent in &ordered {
             let (parent_doc, parent_depth, is_derived) = inspect_parent(parent, 0)?;
@@ -47,6 +50,9 @@ impl DerivedReferenceName {
             }
         }
         compacted.sort();
+        if compacted.len() > MAX_PARENTS {
+            compacted = vec![digest_parent_set(document, feature, &ordered)?];
+        }
         validate_parent_list(&compacted)?;
         let result = Self {
             document,
@@ -138,9 +144,43 @@ fn inspect_parent(bytes: &[u8], depth: usize) -> Result<(DocumentGuid, usize, bo
 }
 
 fn compact_parent(document: DocumentGuid, parent: &[u8]) -> Result<Vec<u8>, String> {
-    use sha2::{Digest, Sha256};
     let envelope = ReferenceEnvelope::decode(parent).map_err(|cause| cause.to_string())?;
-    let digest = Sha256::digest(parent);
+    let digest = Sha256::digest(parent).into();
+    digest_name(
+        document,
+        (envelope.context, envelope.kind),
+        "derived-digest",
+        digest,
+    )
+}
+
+/// One name for a set above the parent limit. A mesh vertex can have any number of edges, and the
+/// digest covers each parent with its length, so two different sets do not get one name (#4417).
+fn digest_parent_set(
+    document: DocumentGuid,
+    feature: u64,
+    ordered: &[Vec<u8>],
+) -> Result<Vec<u8>, String> {
+    let mut hasher = Sha256::new();
+    for parent in ordered {
+        hasher.update((parent.len() as u64).to_le_bytes());
+        hasher.update(parent);
+    }
+    let first = ReferenceEnvelope::decode(&ordered[0]).map_err(|cause| cause.to_string())?;
+    digest_name(
+        document,
+        (feature, first.kind),
+        "derived-set-digest",
+        hasher.finalize().into(),
+    )
+}
+
+fn digest_name(
+    document: DocumentGuid,
+    (context, kind): (u64, u32),
+    role: &str,
+    digest: [u8; 32],
+) -> Result<Vec<u8>, String> {
     let words: [u64; 8] = std::array::from_fn(|index| {
         let offset = index * 4;
         let chunk = [
@@ -151,15 +191,7 @@ fn compact_parent(document: DocumentGuid, parent: &[u8]) -> Result<Vec<u8>, Stri
         ];
         u64::from(u32::from_le_bytes(chunk)) + 1
     });
-    SemanticReferenceName::new(
-        document,
-        envelope.context,
-        envelope.kind,
-        "derived-digest",
-        "sha256",
-        &words,
-    )?
-    .encode()
+    SemanticReferenceName::new(document, context, kind, role, "sha256", &words)?.encode()
 }
 
 fn require_payload_size(size: usize) -> Result<(), String> {
@@ -188,11 +220,19 @@ fn validate_header(feature: u64, kind: u32, role: &str, depth: usize) -> Result<
     Ok(())
 }
 
+fn require_distinct<Name: Ord>(parents: &[Name]) -> Result<(), String> {
+    if parents.is_empty() || parents.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return Err(format!(
+            "derived parents {}: expected one or more distinct parents",
+            parents.len()
+        ));
+    }
+    Ok(())
+}
+
 fn validate_parent_list<Name: Ord>(parents: &[Name]) -> Result<(), String> {
-    if parents.is_empty()
-        || parents.len() > MAX_PARENTS
-        || parents.windows(2).any(|pair| pair[0] >= pair[1])
-    {
+    require_distinct(parents)?;
+    if parents.len() > MAX_PARENTS {
         return Err(format!(
             "derived parents {}: expected 1..={MAX_PARENTS} distinct canonical parents",
             parents.len()
