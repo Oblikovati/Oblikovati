@@ -108,11 +108,11 @@ fn field(pen: &mut PanelPen, control: &MiniToolbarControlSpec) -> Option<String>
     let before = pen.out.len();
     pen.draw(&panel_control(control));
     let sent = pen.out.split_off(before);
-    let values = sent.into_iter().filter_map(|event| match event {
+    let mut values = sent.into_iter().filter_map(|event| match event {
         DeclarativeGuiEvent::AddInPanel(AddInPanelEvent::ValueChanged { value, .. }) => Some(value),
         _ => None,
     });
-    values.last()
+    values.next_back()
 }
 
 pub(super) fn panel_control(control: &MiniToolbarControlSpec) -> PanelControlSpec {

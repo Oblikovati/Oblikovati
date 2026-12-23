@@ -146,8 +146,10 @@ impl FileTypeList {
     pub(crate) fn declared(filter: &str) -> Self {
         let parts: Vec<&str> = filter.split('|').collect();
         let declared: Vec<(String, Vec<String>)> = parts
-            .chunks_exact(2)
-            .map(|pair| (pair[0].to_owned(), endings(pair[1])))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|[label, filter]| ((*label).to_owned(), endings(filter)))
             .collect();
         let rows = match declared.is_empty() {
             true => vec![(ALL_FILES, FileFilter::Everything)],
