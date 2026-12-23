@@ -3,7 +3,9 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{copy_planar_faces, select_refs, work_surface_count},
+        patterns_work_group::ops::{
+            copy_planar_faces, select_refs, sketch_index_named, work_surface_count,
+        },
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
@@ -74,8 +76,13 @@ fn open_six_solids_five_loops(world: &mut BddWorld) {
     "the user creates four separate surface patches from the three upper rectangular loops and the lower-left loop of Sketch9"
 )]
 fn create_four_patches_on_sketch9(world: &mut BddWorld) {
+    let sketch = sketch_index_named(world, "Sketch9");
     for i in 0..4 {
-        add_feature_wire(world, "boundary_patch", json!({ "loopIndex": i }));
+        add_feature_wire(
+            world,
+            "boundaryPatch",
+            json!({ "sketchIndex": sketch, "profileIndex": i }),
+        );
     }
 }
 
@@ -114,10 +121,14 @@ fn create_four_zero_offset_surfaces(world: &mut BddWorld) {
     "the user creates Boundary Patch1 from the lower-right four-edge loop of Sketch9 using the second condition and weight 0.7"
 )]
 fn create_boundary_patch1_lower_right(world: &mut BddWorld) {
+    let sketch = sketch_index_named(world, "Sketch9");
     add_feature_wire(
         world,
-        "boundary_patch",
-        json!({ "loopIndex": 4, "weight": 0.7 }),
+        "boundaryPatch",
+        json!({
+            "sketchIndex": sketch, "profileIndex": 4,
+            "condition": "tangent", "tangentWeight": 0.7,
+        }),
     );
 }
 

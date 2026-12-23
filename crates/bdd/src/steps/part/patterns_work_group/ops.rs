@@ -36,6 +36,18 @@ fn feature_names(world: &BddWorld) -> Vec<String> {
         .collect()
 }
 
+/// The wire index of the sketch `name`: a number could also be the saved identifier of another sketch.
+pub(in crate::steps::part) fn sketch_index_named(world: &BddWorld, name: &str) -> i64 {
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list");
+    let sketches = listed.sketches.unwrap_or_default();
+    let found = sketches.iter().find(|sketch| sketch.name == name);
+    let known = || sketches.iter().map(|sketch| &sketch.name);
+    found
+        .unwrap_or_else(|| panic!("no sketch {name:?} in {:?}", known().collect::<Vec<_>>()))
+        .index
+}
+
 /// The identifiers of the features of the live part, in history order.
 pub(in crate::steps::part) fn feature_ids(world: &BddWorld) -> Vec<i64> {
     let features = model_tree(world).features.unwrap_or_default();

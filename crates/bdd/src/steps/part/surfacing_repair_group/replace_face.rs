@@ -4,8 +4,8 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            assert_body_count_at_least, select_refs, thicken_face, top_planar_face,
-            work_surface_count,
+            assert_body_count_at_least, select_refs, sketch_index_named, thicken_face,
+            top_planar_face, work_surface_count,
         },
         shared::{
             add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
@@ -56,10 +56,11 @@ fn ok_becomes_available(world: &mut BddWorld) {
     "the user revolves Sketch9 through 360 degrees about its centerline to create a separate toroidal solid"
 )]
 fn revolve_sketch9_torus(world: &mut BddWorld) {
+    let sketch = sketch_index_named(world, "Sketch9");
     add_feature_wire(
         world,
         "revolve",
-        json!({ "sketchIndex": 8, "angle": "360 deg", "newSolid": true }),
+        json!({ "sketchIndex": sketch, "angle": "360 deg", "operation": "new" }),
     );
 }
 
