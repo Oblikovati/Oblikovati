@@ -37,6 +37,27 @@ fn format_capability_and_construction_point_admission_are_owner_derived() {
     request.commands.sketch_formats.centerline = true;
     expect_ribbon(&mut engine, &mut request, [300., 68.], Place(Tool::Point));
 }
+#[test]
+fn precise_input_opens_its_window_and_the_arrow_of_the_panel_shows_the_other_commands() {
+    let (mut engine, mut request) = format_ribbon_fixture(1.);
+    request.commands.active_sketch = Some(oblikovati_foundation::DocumentSketchId(0));
+    let button = ribbon_caption(&mut engine, &mut request, "Precise Input", false);
+    // The window is a part of the GUI, thus the host gets no action.
+    assert!(click_ribbon(&mut engine, &mut request, button).is_empty());
+    settle_ribbon(&mut engine, &mut request);
+    ribbon_caption(&mut engine, &mut request, "Enter Point", false);
+    drop(engine);
+    for (caption, command) in [
+        ("Geometry Format", "Sketch.Format"),
+        ("Region Properties", "Sketch.RegionProperties"),
+        ("Sketch Doctor", "Sketch.Doctor"),
+    ] {
+        let (mut engine, mut request) = format_ribbon_fixture(1.);
+        open_collapsed_panel(&mut engine, &mut request, "Format");
+        let command = GuiShellAction::Command(command);
+        expect_caption(&mut engine, &mut request, caption, false, command);
+    }
+}
 fn format_button_colors(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,

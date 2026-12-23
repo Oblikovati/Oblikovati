@@ -7,11 +7,14 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{
     METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView,
 };
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{
     GuiCommandState, GuiShellAction, declarative::view_models::sketch::GuiSketchCurveFormat,
 };
 use oblikovati_workspace::DocumentFiles;
+
+const EDIT_COORDINATE_SYSTEM: &str = "Sketch.EditCoordinateSystem";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A click in an open sketch without an active tool selects. `extend` keeps the selection.
@@ -62,6 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::DeleteSketchSelection => Some(self.delete_sketch_selection()),
             GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
+            GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_precise_point(point)),
             _ => None,
         }
     }
@@ -106,10 +110,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_tool().is_none() {
             return;
         }
+        if command == EDIT_COORDINATE_SYSTEM {
+            self.name_sketch_of_frame();
+            return;
+        }
         self.workspace.apply_sketch_format_to_tool();
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);
         }
+    }
+
+    /// The sketch that is selected in the browser is the one that gets the new frame.
+    fn name_sketch_of_frame(&mut self) {
+        let Some(sketch) = self.selected_browser_sketch() else {
+            return;
+        };
+        let sketch = PanelValue::Text(sketch.to_string());
+        self.workspace.edit_active_tool_field("sketch", sketch);
+        self.show_sketch_tool_panel();
     }
 
     /// The sketch state that enables the sketch buttons of the window.

@@ -12,6 +12,10 @@ pub enum GuiShellAction {
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
     SetKeymap(oblikovati_command_core::KeymapPreferences),
     OpenInferenceScope,
+    /// Open the window that takes exact coordinates for the active sketch tool.
+    OpenPreciseInput,
+    /// Give a typed position to the active sketch tool, in the text form of the Command Window.
+    EnterPrecisePoint(String),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
     OpenAssemblyBom,

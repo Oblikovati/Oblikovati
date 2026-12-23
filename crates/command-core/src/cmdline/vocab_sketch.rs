@@ -15,6 +15,15 @@ pub(super) const SKETCH_2D_COMMANDS: &[CommandSpec] = &[
         "LINE 0,0 10,0 10,5",
     ),
     CommandSpec::new(
+        "Sketch.PreciseInput",
+        "PRECISEINPUT",
+        &[],
+        CommandCategory::Sketch2D,
+        CommandContext::Sketch2D,
+        "Open the window that takes exact coordinates for the active sketch tool.",
+        "PRECISEINPUT",
+    ),
+    CommandSpec::new(
         "Sketch.Circle",
         "CIRCLE",
         &[],

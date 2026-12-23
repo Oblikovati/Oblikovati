@@ -48,6 +48,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The name of another command would come back to this function.
             None | Some(GuiShellAction::Command(_)) => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
+            Some(GuiShellAction::OpenPreciseInput) if self.active_sketch_index().is_none() => {
+                Err("Precise Input: expected an open sketch; edit a sketch first".into())
+            }
             Some(action) if is_gui_only(&action) => {
                 self.shell.request_action(action);
                 Ok(true)
@@ -195,6 +198,7 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
         GuiShellAction::ShowHome
             | GuiShellAction::OpenIProperties
             | GuiShellAction::OpenHistoryBrowser
+            | GuiShellAction::OpenPreciseInput
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude

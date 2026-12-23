@@ -205,7 +205,7 @@ fn draw_window(
     let right = viewport_width.max(1.);
     let appearance = context.owners.icons.appearance;
     let command_rows = appearance == crate::ribbon_command_layout::RibbonAppearance::Normal
-        || matches!(panel, RibbonPanel::ToolOptions | RibbonPanel::Format);
+        || panel == RibbonPanel::ToolOptions;
     let preferred_width = if command_rows {
         ADDITIONAL_WIDTH
     } else {
@@ -250,7 +250,6 @@ fn draw_window(
         .focused(focus)
         .build(|| {
             close |= expansion.bend_notice.draw(ui);
-            let format_popup_active = false;
             if panel == RibbonPanel::UserCommands {
                 let right = context.owners.customization.draw_panel(
                     ui,
@@ -264,8 +263,6 @@ fn draw_window(
                 close |= !context.owners.customization.has_expanded(tab);
             } else if panel == RibbonPanel::ToolOptions {
                 close |= commands::options_flyout(ui, display, context.owners.icons);
-            } else if panel == RibbonPanel::Format {
-                let _ = format_popup_active;
             } else {
                 let before = context.actions.len();
                 commands::draw(context, tab, panel, display, &mut expansion.bend_notice);
@@ -304,7 +301,6 @@ fn draw_window(
             }
             if !expansion.pinned
                 && !expansion.bend_notice.active()
-                && !format_popup_active
                 && !preserve_tab_press
                 && ui.is_mouse_clicked(imgui::MouseButton::Left)
                 && !inside_window(ui)
