@@ -21,7 +21,12 @@ unsafe extern "C" {
         right: *mut f32,
         bottom: *mut f32,
     ) -> bool;
-    fn oblikovati_gui_dock_window_at(title: *const std::ffi::c_char, side: i32, size: f32) -> bool;
+    fn oblikovati_gui_dock_window_at(
+        title: *const std::ffi::c_char,
+        side: i32,
+        size: f32,
+        again: bool,
+    ) -> bool;
     fn oblikovati_gui_dock_window_beside(
         title: *const std::ffi::c_char,
         group: *const std::ffi::c_char,
@@ -96,9 +101,20 @@ pub(crate) enum DockSide {
 /// stays there. The result is false while the dock area does not exist.
 /// Example: `dock_window_at("Results", DockSide::Right, 320.)`.
 pub(crate) fn dock_window_at(title: &str, side: DockSide, size: f32) -> bool {
+    place_at(title, side, size, false)
+}
+
+/// Move a window to a side of the workspace, also when the user placed it, and give the dock its
+/// size: at most 45 % of the width or 35 % of the height.
+/// Example: `move_window_to("Model", DockSide::Right, 280.)`.
+pub(crate) fn move_window_to(title: &str, side: DockSide, size: f32) -> bool {
+    place_at(title, side, size, true)
+}
+
+fn place_at(title: &str, side: DockSide, size: f32, again: bool) -> bool {
     let title = ImString::new(title);
     // SAFETY: the GUI thread owns the context, and C++ copies the title.
-    unsafe { oblikovati_gui_dock_window_at(title.as_ptr().cast(), side as i32, size) }
+    unsafe { oblikovati_gui_dock_window_at(title.as_ptr().cast(), side as i32, size, again) }
 }
 
 /// Give a new window its first place as a tab beside `group`; false while `group` has no dock.

@@ -203,6 +203,12 @@ fn check_control(control: &MiniToolbarControlSpec) -> Result<(), Error> {
     )))
 }
 
+/// "*.stl" and "*.*" keep the files with an end; a different wildcard has no meaning here.
+fn is_file_ending(pattern: &str) -> bool {
+    let end = pattern.trim().strip_prefix('*');
+    end.is_some_and(|end| end == ".*" || !end.contains(['*', '?']))
+}
+
 fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
     let method = METHOD_DIALOGS_SHOW_FILE_DIALOG;
     if args.id.trim().is_empty() {
@@ -214,6 +220,12 @@ fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
         return Err(Error(format!(
             "{method}: filter {:?}: expected pairs such as \"Meshes (*.stl)|*.stl\"",
             args.filter
+        )));
+    }
+    let mut patterns = args.filter.split('|').skip(1).step_by(2);
+    if let Some(wrong) = patterns.find(|row| !row.split(';').all(is_file_ending)) {
+        return Err(Error(format!(
+            "{method}: filter pattern {wrong:?}: expected file name ends such as \"*.stl;*.obj\" or \"*.*\""
         )));
     }
     let index = usize::try_from(args.filter_index).ok();

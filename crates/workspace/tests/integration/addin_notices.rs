@@ -214,6 +214,7 @@ fn a_file_dialog_gives_the_paths_to_the_addin() {
     assert_eq!(chosen["paths"], json!(["/work/a.stl"]));
     for (args, name) in [
         (json!({"id": "x", "filter": "Meshes"}), "\"Meshes\""),
+        (json!({"id": "x", "filter": "All|mesh_*.stl"}), "mesh_*.stl"),
         (json!({"id": "x", "filterIndex": 3}), "filterIndex 3"),
         (json!({"id": "x", "initialDir": "parts"}), "\"parts\""),
     ] {

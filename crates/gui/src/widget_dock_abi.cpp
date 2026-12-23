@@ -15,6 +15,14 @@ bool window_has_place(const char* title) {
     return ImGui::FindWindowByName(title) || ImGui::FindWindowSettings(ImHashStr(title));
 }
 
+// The dock keeps the size one time; then the person can drag its splitter.
+void resize_dock(ImGuiDockNode* dock, ImGuiAxis axis, float size) {
+    if (size <= 0.0f || !dock->ParentNode) return;
+    const float most = dock->ParentNode->Size[axis] * (axis == ImGuiAxis_Y ? 0.35f : 0.45f);
+    dock->Size[axis] = dock->SizeRef[axis] = ImMin(size, most);
+    dock->WantLockSizeOnce = true;
+}
+
 // Mirrors DockNodeCalcDropRectsAndTestMousePos in vendored Dear ImGui 1.89.2-docking (#4071).
 static_assert(IMGUI_VERSION_NUM == 18920,
               "Review outer dock target geometry for the new ImGui version (#4071)");
@@ -122,8 +130,9 @@ std::uint32_t oblikovati_gui_outer_dockspace(float width, float height, bool see
 
 // The first placement of an add-in window (#4411). A saved or existing window keeps its place.
 // Sides: 1 left, 2 right, 3 bottom. The result is false until the outer dockspace exists.
-bool oblikovati_gui_dock_window_at(const char* title, int side, float size) {
-    if (window_has_place(title)) return true;
+// A layout of an add-in moves the window `again` and gives the dock its size (#4423).
+bool oblikovati_gui_dock_window_at(const char* title, int side, float size, bool again) {
+    if (!again && window_has_place(title)) return true;
     const ImGuiWindow* outer = ImGui::FindWindowByName("##workspace-outer-host");
     if (!outer) return false;
     const ImGuiID root = ImHashStr("##outer-dockspace", 0, outer->ID);
@@ -134,6 +143,7 @@ bool oblikovati_gui_dock_window_at(const char* title, int side, float size) {
     for (ImGuiDockNode* node = center; node->ParentNode; node = node->ParentNode) {
         ImGuiDockNode* there = node->ParentNode->ChildNodes[child];
         if (node->ParentNode->SplitAxis != axis || there == node || !there) continue;
+        if (again) resize_dock(there, axis, size);
         while (there->ChildNodes[0]) there = there->ChildNodes[0];
         ImGui::DockBuilderDockWindow(title, there->ID);
         return true;

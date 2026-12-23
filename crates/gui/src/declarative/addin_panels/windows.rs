@@ -83,7 +83,7 @@ impl AddInWindow {
     pub(super) fn draw(
         &self,
         ui: &Ui,
-        spec: &DockableWindowSpec,
+        (spec, focused): (&DockableWindowSpec, bool),
         (commands, drafts): (Option<&CommandCatalog>, &mut TextDrafts),
         out: &mut Vec<DeclarativeGuiEvent>,
     ) {
@@ -92,7 +92,8 @@ impl AddInWindow {
         }
         let mut open = true;
         crate::widget_abi::window_size(ui, first_size(spec), Condition::FirstUseEver);
-        Self::dockable_window(ui, window_title(spec), &mut open).build(|| {
+        let window = Self::dockable_window(ui, window_title(spec), &mut open).focused(focused);
+        window.build(|| {
             crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
             let mut pen = PanelPen {
                 ui,

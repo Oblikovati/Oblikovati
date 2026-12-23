@@ -2,8 +2,8 @@
 //! One real engine frame loop with the panels of an add-in.
 
 use crate::{
-    DeclarativeGuiEvent, GuiAccessibleWidget, GuiCommandState, GuiFrameEngine, GuiFrameOutput,
-    GuiFrameRequest, GuiInputEvent, GuiPointerButton,
+    DeclarativeGuiEvent, GuiAccessibleRole as Role, GuiAccessibleWidget, GuiCommandState,
+    GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent, GuiPointerButton,
 };
 use oblikovati_api::{
     types::PanelControlKind,
@@ -75,8 +75,28 @@ impl PanelWindow {
         self.click_at([(left + right) / 2., (top + bottom) / 2.])
     }
 
+    /// True when the window with this title draws its content, thus its tab is in front.
+    pub(super) fn has_dialog(&mut self, title: &str) -> bool {
+        let widgets = self.widgets();
+        let mut dialogs = widgets.iter().filter(|one| one.role == Role::Dialog);
+        dialogs.any(|one| one.label == title)
+    }
+
+    pub(super) fn right_click(&mut self, label: &str) -> Vec<DeclarativeGuiEvent> {
+        let [left, top, right, bottom] = self.widget(label).bounds;
+        let middle = [(left + right) / 2., (top + bottom) / 2.];
+        self.press_at(middle, GuiPointerButton::Right)
+    }
+
     pub(super) fn click_at(&mut self, position: [f32; 2]) -> Vec<DeclarativeGuiEvent> {
-        let button = GuiPointerButton::Left;
+        self.press_at(position, GuiPointerButton::Left)
+    }
+
+    fn press_at(
+        &mut self,
+        position: [f32; 2],
+        button: GuiPointerButton,
+    ) -> Vec<DeclarativeGuiEvent> {
         let press = |pressed| GuiInputEvent::PointerButton { button, pressed };
         let steps = [
             vec![GuiInputEvent::PointerMoved(position)],

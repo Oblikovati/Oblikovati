@@ -137,7 +137,12 @@ impl FolderBrowser {
     }
     /// Draw the location and listing; returns the file row a click chose.
     /// Example: `browser.controls(ui, "Save in", FileFilter::Extension("opd"))`.
-    pub(crate) fn controls(&mut self, ui: &Ui, label: &str, filter: FileFilter) -> Option<String> {
+    pub(crate) fn controls(
+        &mut self,
+        ui: &Ui,
+        label: &str,
+        filter: FileFilter<'_>,
+    ) -> Option<String> {
         let previous = (
             self.selected.clone(),
             self.folder_highlight.clone(),
@@ -311,7 +316,7 @@ impl FolderBrowser {
         self.folder = Path::new(&self.folder).join(name).display().to_string();
         self.refresh();
     }
-    fn shown_count(&self, filter: FileFilter) -> usize {
+    fn shown_count(&self, filter: FileFilter<'_>) -> usize {
         let rows = self.listing.as_deref().unwrap_or_default();
         rows.iter().filter(|row| listed(row, filter)).count()
     }
@@ -355,7 +360,7 @@ fn status_text(selected: usize, count: usize) -> String {
         several => format!("{several} items selected"),
     }
 }
-pub(super) fn listed(row: &FolderEntry, filter: FileFilter) -> bool {
+pub(super) fn listed(row: &FolderEntry, filter: FileFilter<'_>) -> bool {
     row.is_folder || filter.keeps(&row.name)
 }
 pub(super) fn row_label(row: &FolderEntry) -> String {

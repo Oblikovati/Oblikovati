@@ -257,6 +257,7 @@ impl GuiFrameEngine {
         panel.set_document_corner([area.left, area.top]);
         let view = [area.left, area.top, area.right, area.bottom];
         self.declarative.viewport_legends.set_area(view);
+        self.declarative.addin_panels.set_area(view);
         let declarative_events = self.declarative.draw_frame_surfaces(ui, declarative_ctx);
         crate::loading_modal::draw(ui, request);
         let dock_lifecycle_changed = self.dock_lifecycle.reconcile_native_tabs(ui)?;

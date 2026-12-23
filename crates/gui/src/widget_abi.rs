@@ -23,8 +23,8 @@ pub(crate) fn fill_joined_quads(_: &Ui, quads: &[[[f32; 2]; 4]], color: [f32; 4]
 mod dockspace;
 pub(crate) use dockspace::{
     DockSide, close_dock_tab, dock_tab_is_selected, dock_window_at, dock_window_beside,
-    dock_window_identity, exchange_model_dock_tab, outer_dockspace, prepare_dock_hit_test,
-    workspace_dockspace,
+    dock_window_identity, exchange_model_dock_tab, move_window_to, outer_dockspace,
+    prepare_dock_hit_test, workspace_dockspace,
 };
 #[cfg(test)]
 pub(crate) use dockspace::{dock_selected_tab_id, select_dock_tab};

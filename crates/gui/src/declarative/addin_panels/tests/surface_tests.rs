@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The mini-toolbars, the panes, and the layout of the add-ins (#4423).
+
+use super::panel_window::{PanelWindow, window_specs};
+use crate::DeclarativeGuiEvent;
+use oblikovati_api::{types::*, wire::*};
+use oblikovati_command_core::{AddInPanelEvent, AddInPanelSpecs};
+use std::boxed::Box;
+
+fn did(event: AddInPanelEvent) -> Vec<DeclarativeGuiEvent> {
+    vec![DeclarativeGuiEvent::AddInPanel(event)]
+}
+
+fn toolbar(controls: Vec<MiniToolbarControlSpec>) -> MiniToolbarSpec {
+    MiniToolbarSpec {
+        id: "mt".into(),
+        visible: true,
+        heads_up_text: "Offset".into(),
+        show_ok: true,
+        controls: Some(controls),
+        ..Default::default()
+    }
+}
+
+fn shown(toolbar: MiniToolbarSpec) -> AddInPanelSpecs {
+    AddInPanelSpecs {
+        mini_toolbars: vec![toolbar],
+        ..Default::default()
+    }
+}
+
+fn control(kind: MiniToolbarControlKind, id: &str, label: &str) -> MiniToolbarControlSpec {
+    MiniToolbarControlSpec {
+        kind,
+        id: id.into(),
+        label: label.into(),
+        ..Default::default()
+    }
+}
+
+fn changed(control: &str, value: &str) -> Vec<DeclarativeGuiEvent> {
+    did(AddInPanelEvent::MiniToolbarChanged {
+        toolbar: "mt".into(),
+        control: control.into(),
+        value: value.into(),
+    })
+}
+
+#[test]
+fn a_toolbar_sends_its_values_and_its_end() {
+    let mut window = PanelWindow::new(shown(toolbar(vec![
+        control(MINI_TOOLBAR_BUTTON, "flip", "Flip"),
+        control(MINI_TOOLBAR_CHECKBOX, "both", "Both sides"),
+        control(MINI_TOOLBAR_VALUE_EDITOR, "size", "Size"),
+        control(MINI_TOOLBAR_TEXT_EDITOR, "note", "Note"),
+    ])));
+    assert!(window.has("Offset"));
+    assert_eq!(window.click("Flip"), changed("flip", ""));
+    assert_eq!(window.click("Both sides"), changed("both", "true"));
+    window.click("Size");
+    assert_eq!(window.type_text("5"), changed("size", "5"));
+    window.click("Note");
+    assert_eq!(window.type_text("a"), changed("note", "a"));
+    let ended = did(AddInPanelEvent::MiniToolbarCommitted {
+        toolbar: "mt".into(),
+        gesture: "ok",
+    });
+    assert_eq!(window.click("OK"), ended);
+}
+
+#[test]
+fn a_toolbar_follows_its_point_and_hides_without_a_pixel() {
+    let mut spec = toolbar(Vec::new());
+    spec.anchor = Some(Box::default());
+    let mut window = PanelWindow::new(shown(spec));
+    assert!(!window.has("Offset"));
+    let pixels = [("mt".to_owned(), [700, 400])];
+    window.engine.set_mini_toolbar_pixels(pixels.into());
+    window.frame(&[]);
+    let place = window.widget("Offset").bounds;
+    assert!((700.0..730.).contains(&place[0]), "{place:?}");
+    assert!((400.0..430.).contains(&place[1]), "{place:?}");
+}
+
+fn pane() -> BrowserPaneSpec {
+    let item = |id: &str, disabled| BrowserMenuItem {
+        id: id.into(),
+        label: id.into(),
+        disabled,
+    };
+    let child = BrowserNodeSpec {
+        id: "op".into(),
+        label: "Pocket".into(),
+        badge_text: "3".into(),
+        status: BrowserNodeStatus("error".into()),
+        icon_svg: "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>\
+                   <rect width='8' height='8' fill='red'/></svg>"
+            .into(),
+        menu: Some(vec![item("Simulate", false), item("Post", true)]),
+        ..Default::default()
+    };
+    let hidden = BrowserNodeSpec {
+        id: "no".into(),
+        label: "Hidden".into(),
+        visible: Some(Box::new(false)),
+        ..Default::default()
+    };
+    let root = BrowserNodeSpec {
+        id: "root".into(),
+        label: "Setup".into(),
+        expanded: true,
+        children: Some(vec![child, hidden]),
+        ..Default::default()
+    };
+    BrowserPaneSpec {
+        id: "cam".into(),
+        title: "CAM".into(),
+        nodes: Some(vec![root]),
+    }
+}
+
+fn used(gesture: &'static str, menu_item: &str) -> Vec<DeclarativeGuiEvent> {
+    did(AddInPanelEvent::BrowserNodeUsed {
+        pane: "cam".into(),
+        node: "op".into(),
+        gesture,
+        menu_item: menu_item.into(),
+    })
+}
+
+#[test]
+fn a_pane_shows_its_tree_and_sends_the_gestures() {
+    let mut window = PanelWindow::new(AddInPanelSpecs {
+        browser_panes: vec![pane()],
+        ..Default::default()
+    });
+    assert!(window.widget("Setup").bounds[0] < 400.);
+    assert!(!window.has("Hidden"));
+    assert_eq!(window.click("Pocket [3]"), used("select", ""));
+    assert_eq!(window.right_click("Pocket [3]"), Vec::new());
+    assert!(!window.widget("Post").enabled);
+    assert_eq!(window.click("Simulate"), used("menu", "Simulate"));
+}
+
+#[test]
+fn a_layout_moves_a_window_that_has_a_place() {
+    let mut specs = window_specs(Vec::new());
+    specs.windows[0].dock = DOCK_LEFT;
+    let mut window = PanelWindow::new(specs.clone());
+    assert!(window.widget("Acme").bounds[0] < 640.);
+    specs.layout.right_window_i_ds = Some(vec!["win".into()]);
+    specs.layout.right_width_px = 300;
+    window.show(specs.clone());
+    let [left, _, right, _] = window.widget("Acme").bounds;
+    assert!(
+        right > 1200. && (290.0..=310.).contains(&(right - left)),
+        "{left} {right}"
+    );
+    // The host makes a dock that is too large smaller.
+    specs.layout.right_width_px = 5000;
+    window.show(specs);
+    let [left, _, right, _] = window.widget("Acme").bounds;
+    assert!(right - left <= 1280. * 0.45, "{left} {right}");
+}
+
+#[test]
+fn a_layout_brings_the_active_window_to_the_front() {
+    let mut specs = window_specs(Vec::new());
+    let mut other = specs.windows[0].clone();
+    other.id = "other".into();
+    other.title = "Results".into();
+    specs.windows.push(other);
+    specs.layout.right_window_i_ds = Some(vec!["win".into(), "other".into()]);
+    specs.layout.right_width_px = 300;
+    for (id, front, back) in [("win", "Acme", "Results"), ("other", "Results", "Acme")] {
+        specs.layout.right_active_id = id.into();
+        let mut window = PanelWindow::new(specs.clone());
+        assert!(window.has_dialog(front) && !window.has_dialog(back), "{id}");
+    }
+}

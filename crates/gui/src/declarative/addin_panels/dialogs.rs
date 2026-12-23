@@ -88,60 +88,16 @@ fn named<'a>(label: &'a str, other: &'a str) -> &'a str {
     }
 }
 
-/// Draw the modal dialog `spec`, and close the dialog that the add-in or the person closed.
-pub(super) fn draw_modal(
-    ui: &Ui,
-    spec: Option<&ModalDialogSpec>,
-    (shown, drafts): (&mut Option<String>, &mut TextDrafts),
-    out: &mut Vec<DeclarativeGuiEvent>,
-) {
-    let title = spec.map(|spec| format!("{}###addin-modal-{}", spec.title, spec.id));
-    if *shown != title {
-        if let Some(_old) = shown.as_ref().and_then(|old| ui.begin_modal_popup(old)) {
-            ui.close_current_popup();
-        }
-        shown.clone_from(&title);
-        if let Some(new) = &title {
-            ui.open_popup(new);
-        }
-    }
-    let (Some(spec), Some(title)) = (spec, title) else {
-        return;
-    };
-    let size = modal_size(ui, spec);
-    let middle = ui.io().display_size.map(|side| side / 2.);
-    let always = Condition::Always;
-    crate::widget_abi::window_position_with_pivot(ui, middle, [0.5; 2], always);
-    crate::widget_abi::window_size(ui, size, always);
-    let config = ui.modal_popup_config(&title);
-    let Some(_popup) = config.resizable(false).movable(false).begin_popup() else {
-        return;
-    };
-    crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
-    let mut pen = PanelPen {
-        ui,
-        panel: &spec.id,
-        width: ui.content_region_avail()[0],
-        drafts,
-        out,
-    };
-    draw_modal_body(&mut pen, spec);
-}
-
-fn modal_size(ui: &Ui, spec: &ModalDialogSpec) -> [f32; 2] {
+/// The size that the add-in wants, or the size of a small page.
+pub(super) fn modal_size(spec: &ModalDialogSpec) -> [f32; 2] {
     let wanted = [spec.width_px, spec.height_px];
-    let display = ui.io().display_size;
-    std::array::from_fn(|axis| {
-        let size = if wanted[axis] > 0 {
-            wanted[axis] as f32
-        } else {
-            MODAL_SIZE[axis]
-        };
-        size.min(display[axis] - 20.).max(1.)
+    std::array::from_fn(|axis| match wanted[axis] > 0 {
+        true => wanted[axis] as f32,
+        false => MODAL_SIZE[axis],
     })
 }
 
-fn draw_modal_body(pen: &mut PanelPen, spec: &ModalDialogSpec) {
+pub(super) fn draw_modal_body(pen: &mut PanelPen, spec: &ModalDialogSpec) {
     let ui = pen.ui;
     let footer = 2. * ui.frame_height_with_spacing();
     let height = (ui.content_region_avail()[1] - footer).max(40.);

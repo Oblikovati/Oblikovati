@@ -109,8 +109,18 @@ fn fitted(space: [f32; 2], shape: [f32; 2]) -> [f32; 2] {
     shape.map(|side| side * scale)
 }
 
+impl Cells {
+    /// The pixels of a drawn picture.
+    pub(super) fn of(picture: &SvgPicture) -> Self {
+        Self {
+            columns: picture.extent[0] as usize,
+            colors: picture.colors.clone(),
+        }
+    }
+}
+
 /// Fill the cells. Cells of one color in a row are one rectangle.
-fn draw_cells(ui: &Ui, cells: &Cells, [width, height]: [f32; 2]) {
+pub(super) fn draw_cells(ui: &Ui, cells: &Cells, [width, height]: [f32; 2]) {
     let [left, top] = ui.cursor_screen_pos();
     let rows = (cells.colors.len() / cells.columns).max(1);
     let cell = [width / cells.columns as f32, height / rows as f32];
@@ -146,10 +156,7 @@ fn draw_schematic(pen: &mut PanelPen, control: &PanelControlSpec, canvas: &Panel
     let space = [pen.width, height_of(canvas)];
     let origin = ui.cursor_screen_pos();
     let size = fitted(space, picture.shape);
-    let cells = Cells {
-        columns: picture.extent[0] as usize,
-        colors: picture.colors.clone(),
-    };
+    let cells = Cells::of(picture);
     draw_cells(ui, &cells, size);
     draw_hotspot(pen, canvas, (origin, size));
     record(pen, control, canvas);
