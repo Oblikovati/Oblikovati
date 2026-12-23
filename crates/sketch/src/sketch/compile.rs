@@ -40,10 +40,12 @@ fn authored_sources(
     sketch: &Sketch2D,
     parameters: &ParameterCollection<u64>,
 ) -> Result<(Vec<PreparedConstraint>, Vec<SketchRelationId>), SketchError> {
+    let met = sketch.met_coincidences();
     sketch
         .constraints
         .iter()
         .filter(|constraint| !sketch.reference_dimensions.contains(&constraint.id))
+        .filter(|constraint| !met.contains(&constraint.id))
         .map(|constraint| {
             Ok((
                 prepared_source(sketch, constraint, parameters)?,
