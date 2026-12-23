@@ -2,7 +2,12 @@
 //! Black-box 2D Sketch Interpolation spline steps (`sketch/spline-interpolation/handle_selection.rs`, #4306).
 
 use super::common;
-use crate::world::BddWorld;
+use crate::{
+    steps::sketch3d::spline::interpolation_handles::{
+        given_select_interp_first_entity, then_assert_interp_sole_selection,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[given("no sketch command is active and the user activates a spline endpoint handle")]
@@ -70,9 +75,12 @@ fn handle_initially_selected(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r"^the (spline handle|Parallel constraint|spline curve|Horizontal constraint) is the only selected object$"
+    regex = r"^the (spline handle|spline curve|Parallel constraint|Horizontal constraint|handle constraint|handle|endpoint) is the only selected object$"
 )]
 fn given_sole_selected(world: &mut BddWorld, name: String) {
+    if world.is_sketch3d() {
+        return given_select_interp_first_entity(world, &name);
+    }
     common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
     world.sketch.selected_entities = vec![name];
 }
@@ -81,6 +89,9 @@ fn given_sole_selected(world: &mut BddWorld, name: String) {
     regex = r"^the user clicks the (spline body|handle line|Horizontal glyph) without a modifier$"
 )]
 fn click_target_without_modifier(world: &mut BddWorld, target: String) {
+    if world.is_sketch3d() {
+        return given_select_interp_first_entity(world, canonical_handle_target(&target));
+    }
     common::set_spline_handle_live(world, true, 1.0);
     world.sketch.selected_entities = vec![canonical_handle_target(&target).into()];
 }
@@ -103,8 +114,13 @@ fn canonical_handle_target(raw: &str) -> &'static str {
     }
 }
 
-#[then(regex = r"^the (spline handle|spline curve) is the only selected object$")]
+#[then(
+    regex = r"^the (spline handle|spline curve|handle constraint|endpoint|handle) is the only selected object$"
+)]
 fn then_sole_selected(world: &mut BddWorld, result: String) {
+    if world.is_sketch3d() {
+        return then_assert_interp_sole_selection(world, &result);
+    }
     assert_eq!(
         world.sketch.selected_entities.as_slice(),
         [result.as_str()],

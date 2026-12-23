@@ -189,6 +189,8 @@ fn sheet_formats_paper_sizes_borders_and_ops() {
 #[test]
 fn projected_directions_and_view_api_ops() {
     assert!(Dir::parse("above") == Some(Dir::Above) && Dir::parse("below") == Some(Dir::Below));
+    // The API contract of `drawingViews.addProjected` names the directions right/left/up/down.
+    assert!(Dir::parse("up") == Some(Dir::Above) && Dir::parse("down") == Some(Dir::Below));
     assert!(Dir::parse("left") == Some(Dir::Left) && Dir::parse("right") == Some(Dir::Right));
     assert!(
         Dir::parse("iso") == Some(Dir::Diagonal) && Dir::parse("diagonal") == Some(Dir::Diagonal)

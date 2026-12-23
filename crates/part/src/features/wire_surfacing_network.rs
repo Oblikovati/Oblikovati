@@ -45,7 +45,7 @@ pub(crate) fn wire_add_network_surface(
         sketch_curve_refs: refs,
         ..Default::default()
     };
-    finalize_with_refs(doc, KIND_NETWORK_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_NETWORK_SURFACE, op, refs)
 }
 
 fn network_op(

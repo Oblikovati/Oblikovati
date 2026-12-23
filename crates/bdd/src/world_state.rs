@@ -54,6 +54,9 @@ pub struct PartBddState {
     pub verified_planar_faces: usize,
     pub reference_key_count: usize,
     pub named_feature_kinds: BTreeMap<String, String>,
+    /// Features that a Mirror scenario mirrors, and the volume change that they made together.
+    pub mirror_sources: Vec<i64>,
+    pub mirror_source_change_cm3: Option<f64>,
 }
 
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.

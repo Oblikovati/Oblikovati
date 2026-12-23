@@ -125,8 +125,8 @@ fn creation_method_offers_three_options(world: &mut BddWorld) {
 fn given_creates_base_pattern1(world: &mut BddWorld) {
     add_feature_wire(
         world,
-        "rectangular_pattern",
-        json!({ "features": ["Emboss1"], "dir1": "origin/axis/y", "count1": 2, "spacing1": "5 mm" }),
+        "patternRectangular",
+        json!({ "sourceFeatures": ["Emboss1"], "countX": 2, "stepX": [0.0, 0.5, 0.0] }),
     );
     assert_feature_exists(world, "Rectangular Pattern1");
 }

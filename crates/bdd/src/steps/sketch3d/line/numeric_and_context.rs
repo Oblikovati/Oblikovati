@@ -128,11 +128,6 @@ fn segment_unselected_purple(world: &mut BddWorld) {
     assert!(count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref()) >= 1);
 }
 
-#[then("the context menu offers Repeat Line")]
-fn context_menu_repeat_line(world: &mut BddWorld) {
-    assert_widget_visible(world, "Repeat Line");
-}
-
 #[when("the user clicks Repeat Line in the context menu")]
 fn click_repeat_line(world: &mut BddWorld) {
     click_control(world, "Repeat Line");

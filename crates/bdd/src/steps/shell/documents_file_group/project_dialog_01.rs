@@ -2,8 +2,10 @@
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
 use super::ops;
-use crate::world::BddWorld;
+use crate::{steps::assembly::helpers::launch_with_files, world::BddWorld};
 use cucumber::{given, then, when};
+
+const ACTIVE_PROJECT: &str = "fixtures/cad/project-dialog-native/ActiveProject.opj";
 
 #[given("the wizard fixture has no entries in either library list")]
 fn cancellation_empty_library_fixture(world: &mut BddWorld) {
@@ -36,9 +38,9 @@ fn role_fixtures_open_part_and_chooser(world: &mut BddWorld) {
     "the MCAD Software starts with `fixtures/cad/project-dialog-native/ActiveProject.opj` as its first project and `fixtures/cad/workspace-layout-native.opd` as its part"
 )]
 fn role_fixtures_start_project_with_part(world: &mut BddWorld) {
-    ops::open_fixture(
+    launch_with_files(
         world,
-        "fixtures/cad/project-dialog-native/ActiveProject.opj",
+        &[ACTIVE_PROJECT, "fixtures/cad/workspace-layout-native.opd"],
     );
 }
 
@@ -52,29 +54,24 @@ fn role_fixtures_visible_sketch_and_chooser(world: &mut BddWorld) {
     "the MCAD Software starts with `fixtures/cad/project-dialog-native/ActiveProject.opj` as its first project"
 )]
 fn role_fixtures_start_active_project(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/project-dialog-native/ActiveProject.opj",
-    );
+    launch_with_files(world, &[ACTIVE_PROJECT]);
 }
 
 #[given(
     "the MCAD Software starts with `fixtures/cad/project-dialog-native/ActiveProject.opj` first and `fixtures/cad/project-dialog-native/AlternateProject.opj` second"
 )]
 fn role_fixtures_start_two_projects(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/project-dialog-native/ActiveProject.opj",
-    );
+    let second = "fixtures/cad/project-dialog-native/AlternateProject.opj";
+    launch_with_files(world, &[ACTIVE_PROJECT, second]);
 }
 
 #[given(
     "the MCAD Software starts with `fixtures/cad/project-dialog-native/WizardProject.opj` as its first project"
 )]
 fn role_fixtures_start_wizard_project(world: &mut BddWorld) {
-    ops::open_fixture(
+    launch_with_files(
         world,
-        "fixtures/cad/project-dialog-native/WizardProject.opj",
+        &["fixtures/cad/project-dialog-native/WizardProject.opj"],
     );
 }
 

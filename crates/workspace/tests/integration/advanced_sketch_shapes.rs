@@ -339,3 +339,33 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
         1
     );
 }
+
+/// A sketch on the plate extrude (or on no feature) was made and could never be solved.
+#[test]
+fn a_sketch_on_a_feature_that_is_not_a_work_plane_is_refused_and_makes_no_sketch() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = ShapeTestGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    let sketch = new_part_sketch(&host, "WrongPlanePart");
+    let circle = json!({
+        "sketchIndex": sketch, "kind": "circle", "points": [[0.0, 0.0]], "radius": "5 mm",
+    });
+    call(&host, METHOD_SKETCH_ADD_ENTITY, circle);
+    extrude_volume_mm3(&host, sketch);
+    let features = call(&host, METHOD_MODEL_TREE, json!({}))["features"].clone();
+    let extrude = features[0]["id"].as_i64().expect("extrude id");
+    let before = call(&host, METHOD_SKETCH_LIST, json!({}));
+    for index in [extrude, 77] {
+        let error = call_err(
+            &host,
+            METHOD_SKETCH_CREATE,
+            json!({ "workPlaneIndex": index }),
+        );
+        let named = format!("workPlaneIndex {index}");
+        assert!(
+            error.contains(&named) && error.contains("existing work plane"),
+            "{error}"
+        );
+    }
+    assert_eq!(call(&host, METHOD_SKETCH_LIST, json!({})), before);
+}

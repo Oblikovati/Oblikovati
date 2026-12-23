@@ -115,3 +115,23 @@ fn a_blank_name_gives_a_name_that_is_free() {
     args["name"] = json!("Block");
     assert_eq!(part.add("extrude", args)["name"], "Block");
 }
+
+/// Two functions numbered a surfacing feature, thus the first ball was "FreeformQuadBall11".
+#[test]
+fn a_surfacing_feature_gets_one_number() {
+    let mut part = fixture();
+    for expected in ["FreeformQuadBall1", "FreeformQuadBall2"] {
+        let ball = part.add("freeformQuadBall", json!({}));
+        assert_eq!(ball["name"], expected);
+    }
+    let points = json!([
+        [0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [3.0, 1.0, 0.0]
+    ]);
+    let curve = part.add("cvCurve", json!({ "degree": 3, "points": points }));
+    assert_eq!(curve["name"], "CvCurve1");
+    let base = json!({ "bodyIndex": 0, "name": "BakedForm" });
+    assert_eq!(part.add("convertToBaseFeature", base)["name"], "BakedForm");
+}

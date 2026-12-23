@@ -38,7 +38,7 @@ mod shared_tool_lifecycle;
 mod show_constraints;
 mod silhouette_curve;
 mod smooth_g2;
-mod spline;
+pub(crate) mod spline;
 mod split;
 mod tangent;
 mod transform_3d;

@@ -83,7 +83,7 @@ fn finalize_edge_loop_patch(
     let refs = build_square_input_refs(&ordered, &rrefs, single);
     let (op, b) = loop_edges_to_square(ordered, crown, guide_rails, rrefs, KIND_BOUNDARY_PATCH)?;
     let opts = boundary_eval_options(b);
-    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, None, op, refs, opts)
+    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, op, refs, opts)
 }
 
 fn boundary_eval_options(
@@ -107,7 +107,7 @@ fn finalize_planar_edge_patch(
         boundary: edge.curve.clone(),
         planarity_tol: PLANARITY_SEW_TOL,
     };
-    finalize_with_refs(doc, KIND_BOUNDARY_PATCH, None, op, refs)
+    finalize_with_refs(doc, KIND_BOUNDARY_PATCH, op, refs)
 }
 
 fn order_loop_for_patch(

@@ -177,7 +177,7 @@ fn steps_frequency_offers(world: &mut BddWorld) {
 #[when("I dismiss the list without changing its selection")]
 #[when("the user dismisses the list without changing its selection")]
 fn steps_dismiss_frequency(world: &mut BddWorld) {
-    ops::click_control(world, "dismiss");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the document closes")]

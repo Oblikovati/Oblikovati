@@ -97,13 +97,6 @@ fn named_navigation_at_leftmost_position(world: &mut BddWorld) {
     );
 }
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/document-creation-layout-candidate.opj` as its active project"
-)]
-fn populated_layout_load_layout_project(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/document-creation-layout-candidate.opj");
-}
-
 #[given("the active document is `fixtures/cad/document-opening/OpenPart.opd` in the MCAD Software")]
 fn populated_layout_open_part_for_layout(world: &mut BddWorld) {
     ops::open_fixture(world, "fixtures/cad/document-opening/OpenPart.opd");

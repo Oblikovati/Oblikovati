@@ -49,7 +49,8 @@ fn add_cv(
     pts: Vec<[f64; 3]>,
 ) -> (FeatureId, String) {
     let p = json!({ "degree": degree, "points": pts });
-    let (name, def) = wire_add_cv_curve(doc, eval, &p).unwrap();
+    let (prefix, def) = wire_add_cv_curve(doc, eval, &p).unwrap();
+    let name = super::wire::next_feature_name(doc, &prefix);
     let fid = doc.append_feature(&name, def).unwrap();
     let ev = eval.evaluate(doc).unwrap();
     let bk = hex_key(

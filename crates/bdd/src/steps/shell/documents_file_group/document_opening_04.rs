@@ -34,7 +34,7 @@ fn lists_details_marked(world: &mut BddWorld) {
 #[when("I dismiss the menu without choosing another view")]
 #[when("the user dismisses the menu without choosing another view")]
 fn lists_dismiss_display(world: &mut BddWorld) {
-    ops::click_control(world, "dismiss");
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the file list remains in Details view")]

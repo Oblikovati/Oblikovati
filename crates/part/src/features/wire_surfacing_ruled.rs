@@ -18,8 +18,7 @@ use crate::{
         feature_args::refuse_unused,
         wire_helpers::{dto::decode_wire_ref, wire_err},
         wire_surfacing_refs::{
-            collect_refs, eval_length_expr, finalize_with_refs, next_feature_name,
-            parse_vec3_slice, single_body_refs,
+            collect_refs, eval_length_expr, finalize_with_refs, parse_vec3_slice, single_body_refs,
         },
         wire_surfacing_ruled_sketch::ruled_from_sketch,
         wire_surfacing_side::{is_on_single_face, resolve_side},
@@ -153,7 +152,7 @@ fn ruled_from_edge(
         sketch_curve_refs: collect_refs([edge]),
         ..single_body_refs(base.geom_ref)
     };
-    finalize_with_refs(doc, KIND_RULED_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_RULED_SURFACE, op, refs)
 }
 
 fn ruled_from_edges(
@@ -185,7 +184,7 @@ fn ruled_from_edges(
     };
     let def = RuledSurfaceDefinition::from_recipe(recipe);
     let def = def.map_err(|cause| wire_err(KIND_RULED_SURFACE, cause))?;
-    let name = next_feature_name(doc, "RuledSurface", None);
+    let name = "RuledSurface".to_owned();
     Ok((name, PartFeatureDefinition::RuledSurface(Box::new(def))))
 }
 

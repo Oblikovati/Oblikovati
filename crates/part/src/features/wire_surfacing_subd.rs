@@ -23,7 +23,7 @@ use crate::{
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_refs::{eval_length_expr_or, next_feature_name, resolve_canonical_surface},
+        wire_surfacing_refs::{eval_length_expr_or, resolve_canonical_surface},
     },
     kernel::{NamedSolid, body_queries::hex_key},
 };
@@ -46,7 +46,7 @@ pub(crate) fn wire_add_freeform_box(
     let def =
         FreeformDefinition::from_box(spec, true).map_err(|e| wire_err(KIND_FREEFORM_BOX, e))?;
     Ok((
-        next_feature_name(doc, "FreeformBox", None),
+        "FreeformBox".to_owned(),
         PartFeatureDefinition::Freeform(Box::new(def)),
     ))
 }
@@ -82,7 +82,7 @@ pub(crate) fn wire_add_freeform_plane(
     let def =
         FreeformDefinition::from_plane(spec, true).map_err(|e| wire_err(KIND_FREEFORM_PLANE, e))?;
     Ok((
-        next_feature_name(doc, "FreeformPlane", None),
+        "FreeformPlane".to_owned(),
         PartFeatureDefinition::Freeform(Box::new(def)),
     ))
 }
@@ -116,7 +116,7 @@ pub(crate) fn wire_add_freeform_quad_ball(
     let def = FreeformDefinition::from_quadball(spec, true)
         .map_err(|e| wire_err(KIND_FREEFORM_QUAD_BALL, e))?;
     Ok((
-        next_feature_name(doc, "FreeformQuadBall", None),
+        "FreeformQuadBall".to_owned(),
         PartFeatureDefinition::Freeform(Box::new(def)),
     ))
 }
@@ -159,10 +159,8 @@ pub(crate) fn wire_add_convert_to_base_feature(
     let out_type = NonParametricBaseOutputType::default_for_solid(is_solid && model.solid);
     let def = NonParametricBaseDefinition::new(model, out_type)
         .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?;
-    let requested = (!args.name.trim().is_empty()).then_some(args.name);
-    let name = next_feature_name(doc, "Base", requested);
     Ok((
-        name,
+        "Base".to_owned(),
         PartFeatureDefinition::NonParametricBase(Box::new(def)),
     ))
 }

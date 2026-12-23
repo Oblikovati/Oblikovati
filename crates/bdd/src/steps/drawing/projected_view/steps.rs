@@ -85,7 +85,7 @@ fn verify_projected_nested_in_browser(world: &mut BddWorld) {
     "the user selects the base view, starts Projected View, stages an aligned view above it and chooses Create"
 )]
 fn given_create_projected_above(world: &mut BddWorld) {
-    add_projected_view_dir(world, "top", 120.0, 185.0);
+    add_projected_view_dir(world, "up", 120.0, 185.0);
 }
 
 #[given("a projected view is placed above the base view")]
@@ -93,7 +93,7 @@ fn given_create_projected_above(world: &mut BddWorld) {
 #[given("a projected view is aligned to its base view")]
 fn verify_projected_placed_above_and_aligned(world: &mut BddWorld) {
     if projected_views(world).is_empty() {
-        add_projected_view_dir(world, "top", 120.0, 185.0);
+        add_projected_view_dir(world, "up", 120.0, 185.0);
     }
     let child = latest_projected_view(world);
     assert!(
@@ -273,8 +273,8 @@ fn edit_base_shaded_and_confirm(world: &mut BddWorld) {
 )]
 #[given("the user creates projected views above and below that base view")]
 fn given_create_projected_above_and_below(world: &mut BddWorld) {
-    add_projected_view_dir(world, "top", 120.0, 185.0);
-    add_projected_view_dir(world, "bottom", 120.0, 55.0);
+    add_projected_view_dir(world, "up", 120.0, 185.0);
+    add_projected_view_dir(world, "down", 120.0, 55.0);
 }
 
 #[given("a shaded base view has shaded projected children")]

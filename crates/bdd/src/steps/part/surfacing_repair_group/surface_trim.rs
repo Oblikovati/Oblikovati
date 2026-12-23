@@ -3,24 +3,23 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{select_refs, set_body_visible},
+        patterns_work_group::ops::{planar_faces, select_refs, set_body_visible, thicken_face},
         shared::{
-            add_feature_wire, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
-            click_part_widget, execute_part_command, right_click_part_widget,
+            assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
+            execute_part_command, right_click_part_widget,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[given("the user creates a zero-offset surface from a vertical block side face crossing XZ Plane")]
 fn create_zero_offset_surface_step(world: &mut BddWorld) {
-    add_feature_wire(
-        world,
-        "thicken_offset",
-        json!({ "faces": ["body/0/face/1"], "distance": "0 mm", "output": "surface" }),
-    );
+    // A side face crosses XZ when its normal is along X: the block is on both sides of XZ.
+    let faces = planar_faces(world, 0).into_iter();
+    let side = faces.into_iter().find(|face| face.normal[0].abs() > 0.5);
+    let side = side.expect("a side face of the block that is normal to X");
+    thicken_face(world, &side.key, "0 mm", "surface");
 }
 
 #[given("the user hides the original solid")]

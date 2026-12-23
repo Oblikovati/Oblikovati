@@ -45,7 +45,7 @@ pub(crate) fn wire_add_align_surface(
         body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
         ..Default::default()
     };
-    finalize_with_refs(doc, KIND_ALIGN_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_ALIGN_SURFACE, op, refs)
 }
 
 type AlignSurfacePair = (ResolvedSurfaceInput, ResolvedSurfaceInput);
@@ -163,7 +163,7 @@ pub(crate) fn wire_add_rebuild_surface(
     )?;
     let op = build_rebuild_op(doc, p, &args, base.patch)?;
     let refs = single_body_refs(base.geom_ref);
-    finalize_with_refs(doc, KIND_REBUILD_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_REBUILD_SURFACE, op, refs)
 }
 
 fn build_rebuild_op(
@@ -230,13 +230,7 @@ pub(crate) fn wire_add_fair_surface(
     )?;
     let base = resolve_fair_target(doc, eval, &args)?;
     let op = build_fair_op(doc, p, &args, base.patch)?;
-    finalize_with_refs(
-        doc,
-        KIND_FAIR_SURFACE,
-        None,
-        op,
-        single_body_refs(base.geom_ref),
-    )
+    finalize_with_refs(doc, KIND_FAIR_SURFACE, op, single_body_refs(base.geom_ref))
 }
 
 fn resolve_fair_target(

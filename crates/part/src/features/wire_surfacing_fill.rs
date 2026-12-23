@@ -58,7 +58,7 @@ pub(crate) fn wire_add_fill_surface(
         mesh_options: None,
         boundary_options: Some(b_opts),
     };
-    finalize_with_eval_options(doc, KIND_FILL_SURFACE, None, op, refs, opts)
+    finalize_with_eval_options(doc, KIND_FILL_SURFACE, op, refs, opts)
 }
 
 fn fill_surface_refs(surfaces: Vec<ResolvedSurfaceInput>) -> SurfacingInputRefs {
@@ -305,14 +305,7 @@ pub(crate) fn wire_add_fit_surface(
     let (deg, nu, nv) = validate_fit_dims(p, &args)?;
     let (mesh, geom_ref) = resolve_fit_cloud_mesh(doc, eval, args.cloud.trim(), nu, nv)?;
     let (op, opts) = fit_surface_mesh_op(mesh, deg, nu, nv);
-    finalize_with_mesh_options(
-        doc,
-        KIND_FIT_SURFACE,
-        None,
-        op,
-        single_body_refs(geom_ref),
-        opts,
-    )
+    finalize_with_mesh_options(doc, KIND_FIT_SURFACE, op, single_body_refs(geom_ref), opts)
 }
 
 fn fit_surface_mesh_op(
@@ -450,7 +443,7 @@ pub(crate) fn wire_add_bridge_surface(
     let op = SurfacingOperation::FreeformBlend {
         spec: Box::new(default_bridge_spec(a.patch, b.patch, cont_a, cont_b)),
     };
-    finalize_with_refs(doc, KIND_BRIDGE_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_BRIDGE_SURFACE, op, refs)
 }
 
 fn default_bridge_spec(
@@ -488,5 +481,5 @@ pub(crate) fn wire_add_surface_offset(
         distance,
     };
     let refs = single_body_refs(resolved.geom_ref);
-    finalize_with_refs(doc, KIND_SURFACE_OFFSET, None, op, refs)
+    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, refs)
 }

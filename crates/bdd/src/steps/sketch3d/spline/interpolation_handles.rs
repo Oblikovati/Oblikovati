@@ -98,14 +98,12 @@ fn given_select_handle_constraint_only_step(world: &mut BddWorld) {
     click_viewport(world, -20, -30);
 }
 
-#[given(
-    regex = r"^the (handle constraint|spline handle|handle|endpoint) is the only selected object$"
-)]
-fn given_select_interp_first_entity(world: &mut BddWorld, entity: String) {
-    match entity.as_str() {
+pub(crate) fn given_select_interp_first_entity(world: &mut BddWorld, entity: &str) {
+    match entity {
         "handle constraint" => click_viewport(world, -20, -30),
         "handle" | "spline handle" => click_viewport(world, -10, -25),
         "endpoint" => click_viewport(world, 40, 0),
+        "spline curve" => click_viewport(world, 0, 0),
         other => panic!("unexpected spline entity {other:?}"),
     }
 }
@@ -124,10 +122,7 @@ fn when_click_separated_handle_line(world: &mut BddWorld) {
     click_viewport(world, -10, -25);
 }
 
-#[then(
-    regex = r"^the (handle constraint|endpoint|spline handle|handle) is the only selected object$"
-)]
-fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: String) {
+pub(crate) fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: &str) {
     verify_frame(
         world,
         &format!("spline-sole-{}", expected.replace(' ', "-")),

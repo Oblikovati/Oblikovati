@@ -16,11 +16,12 @@ pub enum ProjectedDirection {
 }
 
 impl ProjectedDirection {
-    /// Parse a canonical direction name; example: `ProjectedDirection::parse("below")`.
+    /// Parse a direction name; the API says "up" and "down" for above and below.
+    /// Example: `ProjectedDirection::parse("below")`.
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
-            "above" => Self::Above,
-            "below" => Self::Below,
+            "above" | "up" => Self::Above,
+            "below" | "down" => Self::Below,
             "left" => Self::Left,
             "right" => Self::Right,
             "iso" | "diagonal" => Self::Diagonal,

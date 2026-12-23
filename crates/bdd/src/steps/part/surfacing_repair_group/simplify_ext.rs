@@ -3,7 +3,9 @@
 
 use crate::{
     steps::part::{
-        patterns_work_group::ops::{assert_body_count, model_tree, select_refs},
+        patterns_work_group::ops::{
+            assert_body_count, model_tree, select_refs, sketch_index_named,
+        },
         shared::{
             add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
             double_click_part_widget, execute_part_command, tap_part_key, type_part_text,
@@ -84,10 +86,11 @@ fn verify_sketch9_torus_profile(world: &mut BddWorld) {
     "the user revolves the circle in Sketch9 through 360 degrees around its centerline as a new solid"
 )]
 fn revolve_sketch9_torus(world: &mut BddWorld) {
+    let sketch = sketch_index_named(world, "Sketch9");
     add_feature_wire(
         world,
         "revolve",
-        json!({ "sketchIndex": 8, "angle": "360 deg", "newSolid": true }),
+        json!({ "sketchIndex": sketch, "angle": "360 deg", "operation": "new" }),
     );
 }
 
