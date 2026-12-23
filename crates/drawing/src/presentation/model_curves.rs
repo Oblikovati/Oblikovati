@@ -33,14 +33,7 @@ impl SheetPresenter<'_> {
         view: &DrawingBaseViewDefinition,
         magnification: f64,
     ) -> Result<ViewCurves, DomainError> {
-        let origin = EvaluatedPart::transformed_bounds_center(&self.instances)?;
-        let shown = ModelView {
-            view,
-            frame: frame_of(view)?,
-            origin,
-            sheet: SheetPlacement::of_view(view),
-            deflection: crate::DISPLAY_MESH.chord_error / (view.scale * magnification) / 10.0,
-        };
+        let shown = self.model_view(view, magnification)?;
         let mut defects = Vec::new();
         let plane = match &view.section {
             Some(spec) => Some(self.section_plane(&shown, spec, &mut defects)?),
@@ -48,16 +41,14 @@ impl SheetPresenter<'_> {
         };
         let mut curves = match plane {
             Some((at, _)) if shows_only_the_cut(view) => {
+                let frame = shown.projection();
                 let plane = DrawingProjectionFrame {
                     origin: at,
-                    ..shown.projection()
+                    ..frame
                 };
-                shown.slices(&[EvaluatedPart::slice_curves(
-                    &self.instances,
-                    shown.projection(),
-                    plane,
-                    shown.deflection,
-                )?])
+                let (parts, deflection) = (&self.instances, shown.deflection);
+                let slice = EvaluatedPart::slice_curves(parts, frame, plane, deflection)?;
+                shown.slices(&[slice])
             }
             _ => match self.slice_borders(&shown, &mut defects)? {
                 slices if slices.is_empty() => self.cut_curves(&shown, plane, &mut defects)?,
@@ -66,6 +57,20 @@ impl SheetPresenter<'_> {
         };
         curves.defects = defects;
         Ok(curves)
+    }
+
+    fn model_view<'v>(
+        &self,
+        view: &'v DrawingBaseViewDefinition,
+        magnification: f64,
+    ) -> Result<ModelView<'v>, DomainError> {
+        Ok(ModelView {
+            view,
+            frame: frame_of(view)?,
+            origin: EvaluatedPart::transformed_bounds_center(&self.instances)?,
+            sheet: SheetPlacement::of_view(view),
+            deflection: crate::DISPLAY_MESH.chord_error / (view.scale * magnification) / 10.0,
+        })
     }
 
     fn cut_curves(
@@ -77,10 +82,8 @@ impl SheetPresenter<'_> {
         let (frame, deflection) = (shown.projection(), shown.deflection);
         let mut pockets = Vec::new();
         for spec in &shown.view.break_outs {
-            match self.pocket(shown, spec)? {
-                Ok(pocket) => pockets.push(pocket),
-                Err(defect) => defects.push(defect),
-            }
+            let pocket = self.pocket(shown, spec)?;
+            pockets.extend(pocket.map_err(|defect| defects.push(defect)).ok());
         }
         let [visible, hidden, borders] = if section.is_none() && pockets.is_empty() {
             let [visible, hidden] =
@@ -133,13 +136,13 @@ impl SheetPresenter<'_> {
         spec: &DrawingBreakOutSpec,
     ) -> Result<Result<Pocket, Defect>, DomainError> {
         let outline = boundary_window(&spec.boundary);
-        let window = shown.sheet.window_from_center_mm(outline);
+        let window = shown.sheet.window_point_at_center_offset(outline);
         let start = match spec.depth_mode {
             DrawingBreakOutDepthMode::ThroughPart => return Ok(Ok((window, None))),
             DrawingBreakOutDepthMode::FromPoint => spec.depth_point_mm.unwrap_or(middle(outline)),
             mode => return Ok(Err(unsupported_depth(shown.view, spec, mode))),
         };
-        let at = shown.sheet.from_center_mm(start);
+        let at = shown.sheet.point_at_center_offset(start);
         let front = EvaluatedPart::front_height(&self.instances, shown.projection(), at)?;
         Ok(front
             .map(|height| (window, Some(height - spec.depth_mm / 10.0)))
@@ -185,7 +188,7 @@ impl SheetPresenter<'_> {
         })?;
         let frame = frame_of(source)?;
         let sheet = SheetPlacement::of_view(source);
-        let [start, end] = spec.slice_line_mm.map(|p| sheet.from_center_mm(p));
+        let [start, end] = spec.slice_line_mm.map(|p| sheet.point_at_center_offset(p));
         let along = normalize(frame.direction([end[0] - start[0], end[1] - start[1]]));
         let normal = cross(along, frame.toward_viewer);
         let from_center = frame.direction(start);

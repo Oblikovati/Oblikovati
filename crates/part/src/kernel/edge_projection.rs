@@ -38,10 +38,9 @@ pub(crate) fn project_edge(
             project_conic(ellipse.position(), radii, range, map)
         }
         _ => {
-            let points = curve_parameters(edge, range, deflection)?
-                .into_iter()
-                .map(|t| point_at(&curve, map, t))
-                .collect::<Result<Vec<_>, _>>()?;
+            let at = curve_parameters(edge, range, deflection)?;
+            let points = at.into_iter().map(|t| point_at(&curve, map, t));
+            let points = points.collect::<Result<Vec<_>, _>>()?;
             Ok(PlanarCurve::from_points(points, CONFUSION_TOL))
         }
     }

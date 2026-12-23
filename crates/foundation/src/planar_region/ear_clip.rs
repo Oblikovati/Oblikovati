@@ -20,16 +20,8 @@ pub(super) fn clip_ears(
     points: &[[f64; 2]],
     ring: &[usize],
 ) -> Result<Vec<[usize; 3]>, DomainError> {
-    let count = ring.len();
-    let mut triangles = Vec::with_capacity(count.saturating_sub(2));
-    let mut corners = Corners {
-        points,
-        ring,
-        before: (0..count).map(|at| (at + count - 1) % count).collect(),
-        after: (0..count).map(|at| (at + 1) % count).collect(),
-        left: count,
-        inner: (0..count).collect(),
-    };
+    let mut triangles = Vec::with_capacity(ring.len().saturating_sub(2));
+    let mut corners = Corners::of_ring(points, ring);
     let mut at = 0;
     while corners.left > 2 {
         let Some(ear) = corners.next_ear(at) else {
@@ -47,7 +39,19 @@ pub(super) fn clip_ears(
     Ok(triangles)
 }
 
-impl Corners<'_> {
+impl<'a> Corners<'a> {
+    fn of_ring(points: &'a [[f64; 2]], ring: &'a [usize]) -> Self {
+        let count = ring.len();
+        Self {
+            points,
+            ring,
+            before: (0..count).map(|at| (at + count - 1) % count).collect(),
+            after: (0..count).map(|at| (at + 1) % count).collect(),
+            left: count,
+            inner: (0..count).collect(),
+        }
+    }
+
     fn point(&self, corner: usize) -> [f64; 2] {
         self.points[self.ring[corner]]
     }

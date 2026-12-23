@@ -31,12 +31,7 @@ pub(crate) fn face_outline(face: &Shape, direction: [f64; 3]) -> Result<FaceOutl
             "outline of a face along {direction:?}: {cause}; expected a finite nonzero view direction and a valid face"
         )
     };
-    let [x, y, z] = direction;
-    let toward = Direction3::new(x, y, z).map_err(|cause| fail(&cause))?;
-    let mut contour = ContapContour::new();
-    contour
-        .init_direction(Vector3::from(toward))
-        .map_err(|cause| fail(&cause))?;
+    let mut contour = contour_along(direction).map_err(|cause| fail(&cause))?;
     let mut data = Data::new();
     let mut tools = MapOfShapeTool::default();
     DSFiller::insert(face, &mut contour, &mut data, &mut tools, 0).map_err(|cause| fail(&cause))?;
@@ -53,6 +48,14 @@ pub(crate) fn face_outline(face: &Shape, direction: [f64; 3]) -> Result<FaceOutl
         interior: listed(data.face_has_int_l(&key), data.face_int_l(&key))?,
         on_edges: listed(data.face_has_out_l(&key), data.face_out_l(&key))?,
     })
+}
+
+fn contour_along([x, y, z]: [f64; 3]) -> Result<ContapContour, String> {
+    let toward = Direction3::new(x, y, z).map_err(|cause| cause.to_string())?;
+    let mut contour = ContapContour::new();
+    let ready = contour.init_direction(Vector3::from(toward));
+    ready.map_err(|cause| cause.to_string())?;
+    Ok(contour)
 }
 
 /// The edges of `shape` that belong to one face only; a seam belongs two times to its face.

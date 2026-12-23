@@ -39,23 +39,10 @@ fn union(a: &PlanarCurve, b: &PlanarCurve, tolerance: f64) -> Option<PlanarCurve
 
 fn segment_union(a: [[f64; 2]; 2], b: [[f64; 2]; 2], tolerance: f64) -> Option<PlanarCurve> {
     // The longer segment gives the more accurate direction.
-    let (long, short) = if distance(a[0], a[1]) >= distance(b[0], b[1]) {
-        (a, b)
-    } else {
-        (b, a)
-    };
-    let length = distance(long[0], long[1]);
-    if length <= tolerance {
-        return None;
-    }
-    let along = [0, 1].map(|k| (long[1][k] - long[0][k]) / length);
-    let local = short.map(|p| {
-        let d = [p[0] - long[0][0], p[1] - long[0][1]];
-        [
-            d[0] * along[0] + d[1] * along[1],
-            d[1] * along[0] - d[0] * along[1],
-        ]
-    });
+    let a_is_longer = distance(a[0], a[1]) >= distance(b[0], b[1]);
+    let (long, short) = if a_is_longer { (a, b) } else { (b, a) };
+    let (length, along) = direction(long, tolerance)?;
+    let local = short.map(|p| from_line(long[0], along, p));
     let (low, high) = (local[0][0].min(local[1][0]), local[0][0].max(local[1][0]));
     let on_line = local.iter().all(|p| p[1].abs() <= tolerance);
     let touches = low <= length + tolerance && high >= -tolerance;
@@ -64,6 +51,22 @@ fn segment_union(a: [[f64; 2]; 2], b: [[f64; 2]; 2], tolerance: f64) -> Option<P
         start: if low < 0.0 { at(low) } else { long[0] },
         end: if high > length { at(high) } else { long[1] },
     })
+}
+
+/// The length and the direction of a segment that is longer than the tolerance.
+fn direction([start, end]: [[f64; 2]; 2], tolerance: f64) -> Option<(f64, [f64; 2])> {
+    let length = distance(start, end);
+    let along = [0, 1].map(|k| (end[k] - start[k]) / length);
+    (length > tolerance).then_some((length, along))
+}
+
+/// The distances of a point along a line and to its left.
+fn from_line(origin: [f64; 2], along: [f64; 2], p: [f64; 2]) -> [f64; 2] {
+    let d = [p[0] - origin[0], p[1] - origin[1]];
+    [
+        d[0] * along[0] + d[1] * along[1],
+        d[1] * along[0] - d[0] * along[1],
+    ]
 }
 
 /// The segment that covers `points` when all of them lie on the line of the two outermost.
@@ -76,14 +79,8 @@ pub(super) fn straight(points: &[[f64; 2]], tolerance: f64) -> Option<PlanarCurv
     };
     let end = far(first)?;
     let start = far(&end)?;
-    let length = distance(start, end);
-    if length <= tolerance {
-        return None;
-    }
-    let along = [0, 1].map(|k| (end[k] - start[k]) / length);
-    let on_line = |p: &[f64; 2]| {
-        ((p[1] - start[1]) * along[0] - (p[0] - start[0]) * along[1]).abs() <= tolerance
-    };
+    let (_, along) = direction([start, end], tolerance)?;
+    let on_line = |p: &[f64; 2]| from_line(start, along, *p)[1].abs() <= tolerance;
     // The order of the points gives the direction of the segment.
     let forward = distance(*first, start) <= distance(*first, end);
     let (start, end) = if forward { (start, end) } else { (end, start) };

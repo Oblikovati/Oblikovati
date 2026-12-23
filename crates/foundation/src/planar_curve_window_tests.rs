@@ -17,7 +17,10 @@ fn windows() -> [PlanarWindow; 2] {
 fn the_outline_is_on_the_borders() {
     for window in windows() {
         for curve in window.outline() {
-            assert_eq!(curve.clip(&window.borders(), TOL), [curve.clone()]);
+            assert_eq!(
+                curve.clip(&window.borders(), TOL),
+                std::slice::from_ref(&curve)
+            );
             let grown = window.scaled(0.5, [100.0, 100.0]);
             assert!(curve.clip(&grown.borders(), TOL).is_empty());
         }

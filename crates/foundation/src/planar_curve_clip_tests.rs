@@ -72,9 +72,12 @@ fn a_curve_on_a_border_stays() {
         start: [2.0, 0.0],
         end: [2.0, 5.0],
     };
-    assert_eq!(line.clip(&[left_of(2.0)], TOL), [line.clone()]);
+    assert_eq!(line.clip(&[left_of(2.0)], TOL), std::slice::from_ref(&line));
     let circle = arc([2.0; 2], 0.0, TAU);
-    assert_eq!(circle.clip(&[disc([0.0; 2], 2.0)], TOL), [circle.clone()]);
+    assert_eq!(
+        circle.clip(&[disc([0.0; 2], 2.0)], TOL),
+        std::slice::from_ref(&circle)
+    );
 }
 
 #[test]

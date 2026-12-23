@@ -172,18 +172,23 @@ impl DimensionInk<'_> {
                 let ends = [-0.35, 0.35].map(|part| shifted(tip, slope, part * size));
                 pen.line(self.ink, ends[0], ends[1]);
             }
-            _ => {
-                let base = shifted(tip, back, size);
-                let corners = [-1.0, 1.0].map(|part| shifted(base, side, part * size / 6.0));
-                let mut outline = vec![corners[0], tip, corners[1]];
-                // An open arrow has no base line.
-                if style != A::Open {
-                    outline.push(corners[0]);
-                }
-                pen.polyline(self.ink, &outline);
-            }
+            _ => pen.polyline(
+                self.ink,
+                &triangle(tip, [back, side], size, style == A::Open),
+            ),
         }
     }
+}
+
+/// The outline of an arrowhead; an open arrow has no base line.
+fn triangle(tip: Point, [back, side]: [Point; 2], size: f64, open: bool) -> Vec<Point> {
+    let base = shifted(tip, back, size);
+    let corners = [-1.0, 1.0].map(|part| shifted(base, side, part * size / 6.0));
+    let mut outline = vec![corners[0], tip, corners[1]];
+    if !open {
+        outline.push(corners[0]);
+    }
+    outline
 }
 
 /// The point where the extension line of `end` meets the dimension line through `on`.

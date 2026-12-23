@@ -99,30 +99,29 @@ impl PlanarRegion {
         if let Some(bad) = points.iter().find(|p| !p.iter().all(|v| v.is_finite())) {
             return Err(refusal(&format!("point {bad:?}"), "finite coordinates"));
         }
+        let (outer, holes) = self.rings();
+        ring::refuse_crossings(&points, &outer, &holes)?;
+        let joined = ring::bridge_holes(&points, outer, holes)?;
+        let mut triangles = ear_clip::clip_ears(&points, &joined)?;
+        if ring::signed_area(&self.outer) < 0.0 {
+            let each = triangles.iter_mut();
+            each.for_each(|triangle| triangle.swap(1, 2));
+        }
+        Ok(triangles)
+    }
+
+    /// The point indices of the outer loop and, in the opposite direction, of the holes.
+    fn rings(&self) -> (Vec<usize>, Vec<Vec<usize>>) {
         let mut first = 0;
         let mut rings = self.loops().map(|points| {
             let start = first;
             first += points.len();
             ring::oriented(points, start)
         });
-        let reversed = ring::signed_area(&self.outer) < 0.0;
         let outer = rings.next().unwrap_or_default();
-        let holes: Vec<_> = rings
-            .map(|mut hole| {
-                hole.reverse();
-                hole
-            })
-            .filter(|hole| hole.len() >= 3)
-            .collect();
-        ring::refuse_crossings(&points, &outer, &holes)?;
-        let joined = ring::bridge_holes(&points, outer, holes)?;
-        let mut triangles = ear_clip::clip_ears(&points, &joined)?;
-        if reversed {
-            triangles
-                .iter_mut()
-                .for_each(|triangle| triangle.swap(1, 2));
-        }
-        Ok(triangles)
+        let mut holes: Vec<_> = rings.filter(|hole| hole.len() >= 3).collect();
+        holes.iter_mut().for_each(|hole| hole.reverse());
+        (outer, holes)
     }
 
     fn loops(&self) -> impl Iterator<Item = &Vec<[f64; 2]>> {

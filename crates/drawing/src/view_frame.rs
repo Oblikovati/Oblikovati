@@ -117,11 +117,11 @@ impl SheetPlacement {
     }
 
     /// Sheet millimetres from the centre of the view to the view plane.
-    pub(crate) fn from_center_mm(&self, offset: [f64; 2]) -> [f64; 2] {
+    pub(crate) fn point_at_center_offset(&self, offset: [f64; 2]) -> [f64; 2] {
         offset.map(|value| value / self.scale_mm)
     }
 
-    pub(crate) fn window_from_center_mm(&self, window: PlanarWindow) -> PlanarWindow {
+    pub(crate) fn window_point_at_center_offset(&self, window: PlanarWindow) -> PlanarWindow {
         window.scaled(1.0 / self.scale_mm, [0.0; 2])
     }
 }
