@@ -286,8 +286,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ws.apply_sketch_format_to_tool();
     /// ```
     pub fn apply_sketch_format_to_tool(&mut self) {
-        if self.sketch_format_modes().construction && self.tool_has_control("construction") {
-            self.edit_active_tool_field("construction", PanelValue::Toggle(true));
+        let modes = self.sketch_format_modes();
+        for (on, control) in [
+            (modes.construction, "construction"),
+            (modes.center_point, "center_point"),
+        ] {
+            if on && self.tool_has_control(control) {
+                self.edit_active_tool_field(control, PanelValue::Toggle(true));
+            }
         }
     }
 

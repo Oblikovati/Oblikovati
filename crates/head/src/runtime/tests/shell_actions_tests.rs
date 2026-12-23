@@ -270,13 +270,10 @@ fn ribbon_buttons_open_the_panel_of_their_tool() {
 fn an_action_without_an_implementation_is_named() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
-    for (action, name) in [
-        (GuiShellAction::OpenInferenceScope, "OpenInferenceScope"),
-        (
-            GuiShellAction::PlaceSketchTool(GuiSketchTool::GeometryText),
-            "PlaceSketchTool",
-        ),
-    ] {
+    for (action, name) in [(
+        GuiShellAction::PlaceSketchTool(GuiSketchTool::GeometryText),
+        "PlaceSketchTool",
+    )] {
         rt.handle_shell_action(&action);
         let status = rt.status_message();
         assert!(

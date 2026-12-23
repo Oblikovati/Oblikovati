@@ -34,11 +34,6 @@ pub enum GuiShellAction {
     SetPartOptions(oblikovati_command_core::PartApplicationOptions),
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
-    SetCenterPoint {
-        point: u64,
-        center: bool,
-    },
-    DeleteSketchRelation(u64),
     DismissConstraintDialog,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,

@@ -196,6 +196,7 @@ fn is_gui_only(action: &GuiShellAction) -> bool {
         GuiShellAction::ShowHome
             | GuiShellAction::OpenIProperties
             | GuiShellAction::OpenHistoryBrowser
+            | GuiShellAction::OpenInferenceScope
             | GuiShellAction::OpenSelectionFilter
             | GuiShellAction::ChooseSketchPlane
             | GuiShellAction::ChooseSketchPlaneForExtrude

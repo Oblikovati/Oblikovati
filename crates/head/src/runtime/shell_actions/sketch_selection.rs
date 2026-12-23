@@ -4,8 +4,9 @@
 
 use super::requests::WireRequest;
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::{
-    METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView,
+use oblikovati_api::{
+    types::SketchFormatModes,
+    wire::{METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView},
 };
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{
@@ -62,6 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::DeleteSketchSelection => Some(self.delete_sketch_selection()),
             GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
+            GuiShellAction::ToggleCenterPointFormat => Some(self.toggle_center_point_format()),
             _ => None,
         }
     }
@@ -89,15 +91,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Change the selected points, or the points that the point tool makes next.
+    fn toggle_center_point_format(&mut self) -> Result<(), String> {
+        if self.workspace.selected_sketch_entities().is_empty() {
+            return self.toggle_format_mode("Center point", |modes| &mut modes.center_point);
+        }
+        let changed = self.workspace.toggle_selected_center_points();
+        let center = changed.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        let kind = if center { "center" } else { "plain" };
+        self.status_message = format!("The selected points are {kind} points");
+        Ok(())
+    }
+
     fn toggle_construction_mode(&mut self) -> Result<(), String> {
+        self.toggle_format_mode("Construction", |modes| &mut modes.construction)
+    }
+
+    fn toggle_format_mode(
+        &mut self,
+        name: &str,
+        mode: fn(&mut SketchFormatModes) -> &mut bool,
+    ) -> Result<(), String> {
         let read = WireRequest::without_arguments(METHOD_SKETCH_GET_FORMAT_MODES);
         let mut view: SketchFormatModesView =
             serde_json::from_slice(&self.request_reply(&read)?)
                 .map_err(|cause| format!("sketch format: expected its API result: {cause}"))?;
-        view.modes.construction = !view.modes.construction;
+        let mode = mode(&mut view.modes);
+        *mode = !*mode;
+        let state = if *mode { "on" } else { "off" };
         self.request_reply(&WireRequest::new(METHOD_SKETCH_SET_FORMAT_MODES, &view)?)?;
-        let state = if view.modes.construction { "on" } else { "off" };
-        self.status_message = format!("Construction format is {state}");
+        self.status_message = format!("{name} format is {state}");
         Ok(())
     }
 
@@ -130,6 +154,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.sketch_delete_available = idle && self.has_sketch_selection();
         commands.sketch_inference_scope = Some(self.workspace.sketch_inference_scope(sketch));
         commands.sketch_formats = self.workspace.sketch_format_modes();
+        commands.center_point_format = commands.sketch_formats.center_point;
     }
 }
 

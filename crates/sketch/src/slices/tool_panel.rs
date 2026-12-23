@@ -67,6 +67,9 @@ fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
             recipe.circumscribed,
         ));
     }
+    if kind == SketchToolKind::Point {
+        controls.push(toggle("center_point", "Center Point", recipe.center_point));
+    }
     if draws_curves(kind) {
         controls.push(toggle("construction", "Construction", recipe.construction));
     }

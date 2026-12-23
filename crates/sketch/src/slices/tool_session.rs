@@ -149,6 +149,7 @@ impl SketchInteractiveTool {
         match id {
             "construction" => self.recipe.construction = on,
             "circumscribed" => self.recipe.circumscribed = on,
+            "center_point" => self.recipe.center_point = on,
             _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
         }
         self.proceed("Option changed")

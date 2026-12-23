@@ -111,10 +111,22 @@ fn place(
         keep_on_curves(made, picked, ctx.sketch, ctx.parameters, ctx.ids)
             .map_err(SketchError::into_domain_error)?;
     }
+    if recipe.center_point {
+        mark_center_points(ctx.sketch, &placed.members)?;
+    }
     Ok(ToolEdit {
         sizes: typed_sizes(recipe, shape, &placed),
         entities: placed.members,
     })
+}
+
+fn mark_center_points(
+    sketch: &mut Sketch2D,
+    members: &[SketchEntityId],
+) -> Result<(), DomainError> {
+    let mut members = members.iter();
+    let marked = members.try_for_each(|point| sketch.set_center_point(*point, true));
+    marked.map_err(SketchError::into_domain_error)
 }
 
 /// Only a tool that draws separate lines infers relations; the other shapes have their own.
