@@ -123,7 +123,8 @@ fn build_fillet() -> (TestHistory, DocumentGuid, NamedSolid) {
 }
 
 fn find_face(s: &NamedSolid, h: &TestHistory, g: DocumentGuid, kind: &str) -> (Vec<u8>, String) {
-    for (i, raw) in s.face_reference_keys(h, g).unwrap().into_iter().enumerate() {
+    let keys = s.face_keys_in_body_order(h, g).unwrap();
+    for (i, raw) in keys.into_iter().enumerate() {
         let w = s.face_wire_key_at(h, g, i).unwrap();
         if s.body_face_geometry(h, g, &w, false).unwrap().surface.kind == kind {
             return (raw, w);

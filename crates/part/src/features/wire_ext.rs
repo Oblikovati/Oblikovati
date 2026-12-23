@@ -182,11 +182,32 @@ pub(super) fn build_body_info(
     let key = hex_key(raw_key);
     let default_name = format!("Body{}", fid.0);
     let feature = doc.features().features().iter().find(|f| f.id() == fid);
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let list_error = |cause: String| wire_err(METHOD_BODY_LIST, cause);
+    let face_keys = solid.face_keys_in_body_order(scope, guid);
+    let edge_keys = solid.edge_keys_in_body_order(scope, guid);
     Ok(BodyInfo {
+        kind: body_kind(solid, &topo).into(),
+        face_keys: some_keys(&face_keys.map_err(list_error)?),
+        edge_keys: some_keys(&edge_keys.map_err(list_error)?),
         feature_id: fid.0,
         feature_name: feature.map_or_else(String::new, |f| f.name().to_owned()),
         ..build_body_info_entry(doc, index as i64, default_name, key, &topo)
     })
+}
+
+/// The `kind` word of the contract; a composite body has faces that are not in a solid.
+fn body_kind(body: &NamedSolid, topo: &crate::kernel::TopologySummary) -> &'static str {
+    match topo {
+        topo if topo.solid => "solid",
+        topo if topo.faces == 0 => "wire",
+        _ if body.is_surface() => "surface",
+        _ => "composite",
+    }
+}
+
+fn some_keys(keys: &[Vec<u8>]) -> Option<Vec<String>> {
+    (!keys.is_empty()).then(|| keys.iter().map(|key| hex_key(key)).collect())
 }
 
 pub(super) fn build_body_info_entry(
@@ -273,26 +294,30 @@ fn handle_reference_keys(
     eval: &mut PartEvaluationService,
 ) -> Result<String, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let bodies: Vec<BodyTopology> = evaluated
+    let bodies = evaluated
         .evaluation()
         .ordered_body_slots()
         .map(|(_, solid)| build_body_topology(solid, &evaluated))
-        .collect();
+        .collect::<Result<Vec<BodyTopology>, DomainError>>()?;
     encode_json(&ReferenceKeysResult {
         bodies: Some(bodies),
     })
 }
 
-fn build_body_topology(solid: &NamedSolid, evaluated: &EvaluatedPart) -> BodyTopology {
+fn build_body_topology(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+) -> Result<BodyTopology, DomainError> {
     let scope = evaluated.scope();
     let guid = evaluated.document_guid();
-    let faces = to_topo_refs(solid.face_reference_keys(scope, guid).unwrap_or_default());
-    let edges = to_topo_refs(solid.edge_reference_keys(scope, guid).unwrap_or_default());
-    BodyTopology {
-        faces: Some(faces),
-        edges: Some(edges),
+    let list_error = |cause: String| wire_err(METHOD_MODEL_REFERENCE_KEYS, cause);
+    let faces = solid.face_keys_in_body_order(scope, guid);
+    let edges = solid.edge_keys_in_body_order(scope, guid);
+    Ok(BodyTopology {
+        faces: Some(to_topo_refs(faces.map_err(list_error)?)),
+        edges: Some(to_topo_refs(edges.map_err(list_error)?)),
         ..BodyTopology::default()
-    }
+    })
 }
 
 fn to_topo_refs(keys: Vec<Vec<u8>>) -> Vec<TopologyRef> {
