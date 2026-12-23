@@ -178,8 +178,11 @@ impl InteractiveTool for StandalonePanelTool {
                 ),
             };
         }
-        ToolStepOutcome::Committed {
-            message: format!("Committed {}", self.spec.title),
+        ToolStepOutcome::Rejected {
+            reason: format!(
+                "{} is not available in this version: the viewport cannot show this analysis",
+                self.spec.title
+            ),
         }
     }
 

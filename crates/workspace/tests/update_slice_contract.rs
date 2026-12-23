@@ -16,7 +16,7 @@ use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_workspace::{CheckForUpdatesSlice, MemoryDocumentFiles, Workspace, WorkspaceHost};
 
 #[test]
-fn help_check_for_updates_is_searchable_and_executable_in_repl() {
+fn help_check_for_updates_is_searchable_and_is_refused_without_a_window() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
 
     let matches = ws.catalog().search(&SearchCommandsArgs {
@@ -32,29 +32,18 @@ fn help_check_for_updates_is_searchable_and_executable_in_repl() {
         "expected Help.CheckForUpdates in catalog search"
     );
 
-    let spec = ws
-        .start_command_in_repl("Help.CheckForUpdates", ToolLaunchMode::Create)
+    // The workspace has no updater, thus it must not report a check (#4308).
+    ws.start_command_in_repl("Help.CheckForUpdates", ToolLaunchMode::Create)
         .unwrap();
-    assert_eq!(spec.title, "Software Update");
-
     let edit = ws.edit_active_tool_field("channel", PanelValue::Choice("nightly".into()));
-    assert!(edit.error.is_empty());
-
-    let res = ws.submit_command_line("Nightly");
-    assert!(res.error.is_empty());
-    let stable = ws.submit_command_line("Stable");
-    assert!(stable.error.is_empty());
-    let done = ws.submit_command_line("Done");
-    assert!(done.error.is_empty());
-
-    let started = ws.submit_command_line("UPDATE");
-    assert!(started.error.is_empty());
-    let checked = ws.submit_command_line("Check");
-    assert!(checked.error.is_empty());
-
-    let _ = ws.submit_command_line("UPD");
-    let esc = ws.escape_command_line();
-    assert!(esc.error.is_empty());
+    assert!(edit.error.contains("no updater"), "{edit:?}");
+    for line in ["Check", ""] {
+        let reply = ws.submit_command_line(line);
+        assert!(reply.error.contains("no updater"), "{line:?}: {reply:?}");
+    }
+    let refused = ws.commit_active_tool(false).unwrap_err().to_string();
+    assert!(refused.contains("no updater"), "{refused}");
+    assert!(ws.escape_command_line().error.is_empty());
 }
 
 struct TestGuids;
