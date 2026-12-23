@@ -20,7 +20,7 @@ mod loft;
 mod mirror;
 mod move_body;
 mod panel_edit;
-mod panel_input;
+pub(crate) mod panel_input;
 mod panel_requests;
 mod panel_values;
 mod pattern_args;
@@ -86,6 +86,8 @@ mod args_fixture;
 mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod item_pick_tests;
 #[cfg(test)]
 mod panel_body_tools_tests;
 #[cfg(test)]

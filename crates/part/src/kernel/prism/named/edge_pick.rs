@@ -13,6 +13,8 @@ pub struct NamedEdgeHit {
     pub key: Vec<u8>,
     pub distance: f64,
     pub reach: f64,
+    /// The point of the edge that is nearest to the ray.
+    pub point: [f64; 3],
 }
 
 impl NamedSolid {
@@ -226,7 +228,7 @@ fn edge_distance(
             extrema.nb_solution()
         ));
     }
-    let mut reach = f64::INFINITY;
+    let (mut reach, mut nearest) = (f64::INFINITY, start);
     for index in 1..=extrema.nb_solution() {
         let point = extrema
             .point_on_shape2(index)
@@ -240,11 +242,17 @@ fn edge_distance(
                 "edge {key:?}, ray reach {value}: expected a finite distance"
             ));
         }
-        reach = reach.min(value);
+        if value < reach {
+            let on_edge = extrema
+                .point_on_shape1(index)
+                .map_err(|cause| cause.to_string())?;
+            (reach, nearest) = (value, [on_edge.x(), on_edge.y(), on_edge.z()]);
+        }
     }
     Ok(NamedEdgeHit {
         key: key.to_vec(),
         distance,
         reach,
+        point: nearest,
     })
 }

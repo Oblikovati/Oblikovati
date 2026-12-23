@@ -34,6 +34,7 @@ pub mod native_loop;
 mod navigation;
 mod panel_dispatch;
 mod parameter_projection;
+mod part_panel_picks;
 mod part_panels;
 mod prompt_modals;
 mod prompt_preferences;
@@ -455,7 +456,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
         self.frame.wire_calls += 1;
-        self.workspace.set_status_text(&self.status_message);
+        let before = self.status_message.clone();
+        self.workspace.set_status_text(&before);
         if let Some(reply) = self.try_pick_wire(method, request) {
             return reply;
         }
@@ -469,8 +471,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.follow_sketch_edit(method, &reply);
         self.sync_camera_from_workspace();
-        self.status_message = self.workspace.status_text().to_owned();
+        self.adopt_workspace_status(&before);
         Ok(reply)
+    }
+
+    /// Show a new text of the workspace. Without one, a message of the window itself stays, for
+    /// example the prompt of a panel that the call opened.
+    fn adopt_workspace_status(&mut self, before: &str) {
+        if self.workspace.status_text() == before {
+            self.workspace.set_status_text(&self.status_message);
+        } else {
+            self.status_message = self.workspace.status_text().to_owned();
+        }
     }
 }
 

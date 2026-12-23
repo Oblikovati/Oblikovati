@@ -10,6 +10,7 @@ mod export;
 #[cfg(test)]
 mod export_tests;
 mod face_wire;
+mod item_pick;
 mod mass;
 mod overlap;
 #[cfg(test)]

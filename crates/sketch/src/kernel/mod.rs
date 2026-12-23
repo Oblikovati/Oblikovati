@@ -71,19 +71,23 @@ impl SketchKernelService {
         query: [f64; 2],
         radius: f64,
     ) -> Option<SketchPickWitness> {
-        let options = planar_curve::PlanarPickOptionsV1::default();
-        let pick = planar_curve::sketch::SketchPickQuery::new(sketch, query, options).ok()?;
-        let index = sketch.read_index();
-        // A curve that the kernel cannot measure is not selectable, and the others stay selectable.
-        let near = index
-            .entity_ids()
-            .iter()
-            .filter_map(|id| pick.candidate(*id).ok())
-            .filter(|found| found.distance <= radius);
-        near.min_by(|a, b| {
+        let near = entities_near(sketch, query, radius);
+        near.into_iter().min_by(|a, b| {
             let on_curve = a.curve.is_some().cmp(&b.curve.is_some());
             on_curve.then(a.distance.total_cmp(&b.distance))
         })
+    }
+
+    /// The point or, with `curves`, the curve nearest to `query` and at most `radius` away.
+    pub fn pick_nearest_of(
+        sketch: &Sketch2D,
+        query: [f64; 2],
+        radius: f64,
+        curves: bool,
+    ) -> Option<SketchPickWitness> {
+        let near = entities_near(sketch, query, radius).into_iter();
+        near.filter(|found| found.curve.is_some() == curves)
+            .min_by(|a, b| a.distance.total_cmp(&b.distance))
     }
 
     /// Pick the smallest bounded 2D profile region containing or within `tolerance` of `point`.
@@ -159,4 +163,18 @@ impl SketchKernelService {
         let witness = Self::pick_entity(sketch, entity, query).map_err(|c| c.to_string())?;
         Ok(witness.distance)
     }
+}
+
+/// A curve that the kernel cannot measure is not selectable, and the others stay selectable.
+fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
+    let options = planar_curve::PlanarPickOptionsV1::default();
+    let Ok(pick) = planar_curve::sketch::SketchPickQuery::new(sketch, query, options) else {
+        return Vec::new();
+    };
+    let index = sketch.read_index();
+    let entities = index.entity_ids().iter();
+    entities
+        .filter_map(|id| pick.candidate(*id).ok())
+        .filter(|found| found.distance <= radius)
+        .collect()
 }

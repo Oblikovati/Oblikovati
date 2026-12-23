@@ -4,12 +4,15 @@
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_viewport::ViewClip;
+use oblikovati_viewport::{ViewClip, ViewRay};
 use oblikovati_workspace::{DocumentFiles, decode_wire_arguments, encode_wire_reply};
 
 /// The live viewport draws no client graphics and no point cloud, thus only faces can be picked.
 const PICKABLE_KINDS: [&str; 2] = ["face", "surface"];
 const DEFAULT_PROMPT: &str = "Select a face";
+
+/// A view line and its visible parts `[enter, leave]`; true when a section cap closes the part.
+type ViewLine = (ViewRay, Vec<([f64; 2], bool)>);
 
 /// The active pick session and the events that no client has received yet.
 #[derive(Default)]
@@ -125,16 +128,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         position: [i32; 2],
     ) -> Result<Option<ViewportPickedEvent>, String> {
-        let extent = self.frame.pick.extent.unwrap_or_default();
-        let ray = self.current_camera.pixel_ray(position, extent)?;
-        let spans = ray.visible_spans(&self.visible_regions());
-        let spans: Vec<_> = spans
-            .iter()
-            .map(|s| ([s.enter, s.leave], s.capped))
-            .collect();
+        let (ray, spans) = self.view_line_at(position)?;
         self.workspace
             .pick_active_surface([ray.origin, ray.direction], &spans)
             .map_err(|e| e.to_string())
+    }
+
+    /// The view line through a pixel, and its parts that no clipping plane or section hides.
+    pub(super) fn view_line_at(&self, position: [i32; 2]) -> Result<ViewLine, String> {
+        let extent = self.frame.pick.extent.unwrap_or_default();
+        let ray = self.current_camera.pixel_ray(position, extent)?;
+        let spans = ray.visible_spans(&self.visible_regions());
+        let spans = spans
+            .iter()
+            .map(|s| ([s.enter, s.leave], s.capped))
+            .collect();
+        Ok((ray, spans))
     }
 
     /// Each region that Section View keeps, also clipped by all live planes.

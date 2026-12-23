@@ -4,7 +4,6 @@
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{DeclarativeGuiEvent, PartPanelKind, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::MemoryDocumentFiles;
 
 const SLICELESS_PART_PANELS: [PartPanelKind; 12] = [
@@ -77,123 +76,14 @@ fn verify_single_sliceless_commit(
 }
 
 #[test]
-fn viewport_clicks_populate_active_part_selectors_and_enable_ok() {
-    let _guard = super::lock_gui_runtime();
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    super::author_extruded_part(&mut rt, "CoilPicks", "5 mm");
-    rt.open_part_panel(PartPanelKind::Coil, ToolLaunchMode::Create);
-    assert!(rt.shell.property_panel_mut().trigger_ok().is_none());
-    push_left_viewport_click(&mut rt, [640, 400]);
-    push_left_viewport_click(&mut rt, [700, 420]);
-    let events = std::mem::take(&mut rt.frame.pending_events);
-    let _ = rt.route_viewport_events(&events);
-    let picks = rt.part_panel.picked_refs();
-    assert_eq!(picks.len(), 2);
-    assert!(picks[0].starts_with("sketch:"), "profile pick: {picks:?}");
-    assert_eq!(picks[1], "origin/axis/y");
-    assert_eq!(
-        rt.shell.property_panel_mut().trigger_ok(),
-        Some(PropertyPanelEvent::Ok)
-    );
-}
-
-fn push_left_viewport_click(rt: &mut DesktopRuntime<MemoryDocumentFiles>, position: [i32; 2]) {
-    rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Button {
-        button: ViewportButton::Left,
-        pressed: true,
-        position,
-        modifiers: ViewportModifiers::default(),
-    }));
-}
-
-#[test]
 fn on_panel_commit_ok_clears_part_panel_and_a11y_nodes() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     rt.open_part_panel(PartPanelKind::Thread, ToolLaunchMode::Create);
-    assert!(rt.pick_part_viewport_entity("body/0/face/0"));
     rt.on_panel_commit_ok("Committed Thread".into(), false);
     assert!(rt.active_part_panel().is_none());
     let tree = rt.accessibility_tree([1280, 800]);
     assert!(!tree.nodes.iter().any(|(_, n)| n.label() == Some("Thread")));
-}
-
-#[test]
-fn viewport_click_without_part_document_is_refused_not_fabricated() {
-    let _guard = super::lock_gui_runtime();
-    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    rt.open_part_panel(PartPanelKind::Coil, ToolLaunchMode::Create);
-    push_left_viewport_click(&mut rt, [640, 400]);
-    let events = std::mem::take(&mut rt.frame.pending_events);
-    let _ = rt.route_viewport_events(&events);
-    assert!(rt.part_panel.picked_refs().is_empty());
-    assert!(
-        rt.status_message.contains("pick ignored"),
-        "expected a refused pick, got {:?}",
-        rt.status_message
-    );
-    assert!(rt.shell.property_panel_mut().trigger_ok().is_none());
-}
-
-#[test]
-fn sketch_selector_without_sketch_yields_no_reference() {
-    let ctx = super::super::part_panels::PickContext {
-        first_sketch_id: None,
-        work_plane_ids: &[],
-        has_bodies: false,
-    };
-    assert_eq!(
-        super::super::part_panels::default_entity_ref_for_selector(
-            oblikovati_command_core::SelectorKind::Profile,
-            &ctx,
-            0
-        ),
-        None
-    );
-}
-
-#[test]
-fn work_plane_selector_cycles_origin_and_custom_planes_without_body_faces() {
-    use super::super::part_panels::{PickContext, default_entity_ref_for_selector};
-    let ctx = PickContext {
-        first_sketch_id: None,
-        work_plane_ids: &[42],
-        has_bodies: false,
-    };
-    let kind = oblikovati_command_core::SelectorKind::WorkPlane;
-    let picks: Vec<_> = (0..5)
-        .map(|i| default_entity_ref_for_selector(kind, &ctx, i).unwrap())
-        .collect();
-    assert_eq!(
-        picks,
-        [
-            "origin/plane/xy",
-            "origin/plane/xz",
-            "origin/plane/yz",
-            "plane/42",
-            "origin/plane/xy"
-        ]
-    );
-}
-
-#[test]
-fn face_selector_requires_existing_bodies() {
-    use super::super::part_panels::{PickContext, default_entity_ref_for_selector};
-    let empty = PickContext {
-        first_sketch_id: None,
-        work_plane_ids: &[],
-        has_bodies: false,
-    };
-    let with_body = PickContext {
-        has_bodies: true,
-        ..empty
-    };
-    let kind = oblikovati_command_core::SelectorKind::Face;
-    assert_eq!(default_entity_ref_for_selector(kind, &empty, 0), None);
-    assert_eq!(
-        default_entity_ref_for_selector(kind, &with_body, 0),
-        Some("body/0/face/0".into())
-    );
 }
 
 #[test]

@@ -269,15 +269,11 @@ mod tests {
     }
 
     #[test]
-    fn part_panel_interaction_tracks_picks_and_cancel() {
+    fn part_panel_interaction_tracks_its_panel_until_cancel() {
         let mut state = PartPanelInteraction::default();
-        assert!(!state.record_pick("body/0/face/0"));
         state.activate(PartPanelKind::Thread);
-        assert!(state.record_pick("body/0/face/0"));
-        assert!(!state.record_pick("body/0/face/0"));
-        assert_eq!(state.picked_refs(), &["body/0/face/0"]);
+        assert!(state.is_active());
         assert_eq!(state.cancel(), Some(PartPanelKind::Thread));
-        assert!(state.picked_refs().is_empty());
         assert!(!state.is_active());
     }
 }

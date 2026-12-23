@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pick the visible surface point of the active Part under a view line.
+//! Pick what the active Part shows under a view line.
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::wire::ViewportPickedEvent;
+use oblikovati_command_core::SelectorKind;
+use oblikovati_foundation::DocumentId;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Return the nearest exact surface point on `line` (point, direction) as a pick event without
@@ -21,14 +23,48 @@ impl<F: DocumentFiles> Workspace<F> {
         line: [[f64; 3]; 2],
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
+        let id = self.picked_part()?;
+        Ok(self.evaluate_part(id)?.pick_surface(line, spans)?)
+    }
+
+    /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
+    /// panel selector takes. `aperture` is the pick radius at the start of `line` and its growth
+    /// per centimeter; `line` and `spans` are as in [`Self::pick_active_surface`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.pick_active_item(SelectorKind::Face, line, &[], [0.1, 0.0]).is_err());
+    /// ```
+    pub fn pick_active_item(
+        &mut self,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let evaluated = self.evaluate_part(id)?;
+        let part = self.document(id).and_then(|doc| doc.as_part());
+        let part = part.ok_or_else(|| {
+            WorkspaceError::Invalid(format!(
+                "item pick in document {id:?}: expected an open Part"
+            ))
+        })?;
+        Ok(evaluated.pick_item(part.document(), kind, line, spans, aperture)?)
+    }
+
+    fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
         let document = self.active_document();
         let part = document.filter(|doc| doc.as_part().is_some());
-        let id = part.map(|doc| doc.id()).ok_or_else(|| {
+        part.map(|doc| doc.id()).ok_or_else(|| {
             let kind = document.map(|doc| doc.kind());
             WorkspaceError::Invalid(format!(
                 "surface pick in active document {kind:?}: expected a Part"
             ))
-        })?;
-        Ok(self.evaluate_part(id)?.pick_surface(line, spans)?)
+        })
     }
 }
