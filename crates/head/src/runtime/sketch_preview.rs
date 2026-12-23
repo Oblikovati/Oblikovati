@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The strokes at the cursor while a sketch is open, and the view of a sketch that opens (#4308).
+
+use super::{DesktopRuntime, scene_upload};
+use oblikovati_api::types::Rgba;
+use oblikovati_command_core::{
+    PanelValue, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
+    SketchRenderPrimitive,
+};
+use oblikovati_foundation::DocumentId;
+use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
+use oblikovati_workspace::DocumentFiles;
+use std::{collections::BTreeMap, sync::Arc};
+
+/// Everything that can change the strokes at the cursor.
+#[derive(Clone, Debug, PartialEq)]
+struct PreviewKey {
+    cursor: [i32; 2],
+    camera: ViewportCamera,
+    document: Option<(DocumentId, u64)>,
+    tool: Option<(String, BTreeMap<String, PanelValue>)>,
+}
+
+/// The strokes to show, and whether the window has them already.
+#[derive(Default)]
+pub(super) struct SketchPreviewState {
+    key: Option<PreviewKey>,
+    strokes: Option<Arc<dyn SketchOverlaySampler>>,
+    revision: u64,
+    dirty: bool,
+}
+
+impl SketchPreviewState {
+    fn show(&mut self, strokes: Option<Arc<dyn SketchOverlaySampler>>) {
+        self.dirty |= strokes.is_some() || self.strokes.is_some();
+        self.strokes = strokes;
+        self.revision += 1;
+    }
+}
+
+/// One cursor position in the form that the viewport reads.
+struct CursorStrokes {
+    strokes: Arc<dyn SketchOverlaySampler>,
+    revision: u64,
+    palette: SketchOverlayPalette,
+}
+
+impl ViewportSketchPreviewSource for CursorStrokes {
+    fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn sample_preview(
+        &self,
+        deflection: f64,
+        color: &Rgba,
+    ) -> Result<Vec<SketchRenderPrimitive>, String> {
+        let palette = SketchOverlayPalette {
+            preview: color.clone(),
+            ..self.palette.clone()
+        };
+        let batch = self.strokes.sample(deflection, &palette)?;
+        Ok(batch.items.into_iter().map(|item| item.primitive).collect())
+    }
+}
+
+/// The new strokes for the window; the inner value is empty when the window must clear them.
+pub(super) type SketchPreviewUpdate = Option<Box<dyn ViewportSketchPreviewSource>>;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Make the strokes for the cursor again when the cursor, the view, or the tool changed.
+    pub(super) fn refresh_sketch_preview(&mut self) {
+        let key = self.preview_key();
+        if key == self.frame.sketch_preview.key {
+            return;
+        }
+        let strokes = key.as_ref().and_then(|key| self.strokes_at(key.cursor));
+        self.frame.sketch_preview.key = key;
+        self.frame.sketch_preview.show(strokes);
+    }
+
+    /// `None` when no sketch is open or the cursor is not over the model.
+    fn preview_key(&self) -> Option<PreviewKey> {
+        self.active_sketch_index()?;
+        let cursor = self.cursor_over_model()?;
+        let tool = self.workspace.repl().active_tool();
+        let document = self.workspace.active_document();
+        Some(PreviewKey {
+            cursor,
+            camera: self.current_camera,
+            document: document.map(|document| (document.id(), document.generation())),
+            tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
+        })
+    }
+
+    fn strokes_at(&mut self, cursor: [i32; 2]) -> Option<Arc<dyn SketchOverlaySampler>> {
+        // A view that cannot take a click has no preview; the click tells the reason.
+        let (point, radius) = self.sketch_position(cursor).ok()?;
+        let plane = render_plane(self.edited_sketch_plane().ok()?);
+        self.workspace.preview_sketch_click(point, radius, plane)
+    }
+
+    /// Take the strokes at the cursor that the window does not show yet.
+    pub(super) fn take_sketch_preview(&mut self) -> Option<SketchPreviewUpdate> {
+        let palette = self.sketch_palette().cloned().unwrap_or_default();
+        let state = &mut self.frame.sketch_preview;
+        if !std::mem::take(&mut state.dirty) {
+            return None;
+        }
+        let revision = state.revision;
+        Some(state.strokes.clone().map(|strokes| {
+            Box::new(CursorStrokes {
+                strokes,
+                revision,
+                palette,
+            }) as Box<dyn ViewportSketchPreviewSource>
+        }))
+    }
+
+    pub(super) fn report_preview_failure(&mut self, cause: &str) {
+        self.status_message = format!("The sketch preview is not drawn: {cause}");
+    }
+
+    /// Turn the view to the sketch that the user opened, when the part options want it.
+    pub(super) fn face_opened_sketch(&mut self) {
+        if !self.workspace.looks_at_sketch_plane() {
+            return;
+        }
+        let facing = self
+            .edited_sketch_plane()
+            .and_then(|plane| self.current_camera.facing_sketch(plane));
+        match facing {
+            Ok(camera) => {
+                self.remember_view();
+                self.show_view(scene_upload::camera_state_from_viewport(&camera));
+            }
+            Err(cause) => self.status_message = cause,
+        }
+    }
+}
+
+fn render_plane(plane: ViewportPlaneFrame) -> SketchRenderPlane {
+    SketchRenderPlane {
+        origin: plane.origin,
+        x_axis: plane.x_axis,
+        y_axis: plane.y_axis,
+    }
+}

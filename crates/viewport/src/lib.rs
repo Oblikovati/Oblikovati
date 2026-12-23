@@ -198,6 +198,8 @@ pub use spatial_preview::ViewportSpatialPreview;
 ))]
 mod camera_transition;
 mod sketch_camera;
+#[cfg(test)]
+mod sketch_camera_tests;
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",

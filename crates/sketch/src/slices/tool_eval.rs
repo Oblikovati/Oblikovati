@@ -64,7 +64,7 @@ pub(crate) fn edit_sketch(
     .apply()
 }
 
-fn draws_shape(recipe: &SketchToolRecipe) -> bool {
+pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
     use SketchToolKind as K;
     match recipe.kind {
         // Centerline draws a line, or changes the selected lines.

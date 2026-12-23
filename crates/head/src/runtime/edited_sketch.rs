@@ -25,6 +25,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn edit_sketch(&mut self, document: u64, sketch: i64) -> Result<(), String> {
         self.require_active(document)?;
         self.sketch_edit_call(METHOD_SKETCH_EDIT, sketch)?;
+        self.face_opened_sketch();
         self.status_message = "Editing sketch".into();
         Ok(())
     }
@@ -120,7 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .filter(|edited| documents.contains_key(&edited.document));
     }
 
-    /// The edited sketch, or the last sketch when a tool starts outside a sketch.
+    /// The sketch that the user edits in the active document.
     pub(super) fn active_sketch_index(&self) -> Option<i64> {
         let active = self.workspace.active_document_id()?;
         let edited = self.frame.edited_sketch?;

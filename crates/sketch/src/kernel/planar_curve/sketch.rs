@@ -86,6 +86,7 @@ fn intersect_target(
 }
 
 mod preview;
+pub(crate) use preview::placement_geometry;
 pub use preview::{
     PlacementPreviewMember, sample_placement_preview, sample_placement_preview_with_policy,
     sample_sketch_preview_members,

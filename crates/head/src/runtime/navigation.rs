@@ -234,7 +234,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn remember_view(&mut self) {
+    pub(super) fn remember_view(&mut self) {
         let camera = self.workspace.camera().clone();
         let history = &mut self.frame.navigation.history;
         if history.last() == Some(&camera) {
@@ -246,7 +246,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         history.push(camera);
     }
 
-    fn show_view(&mut self, camera: CameraState) {
+    pub(super) fn show_view(&mut self, camera: CameraState) {
         *self.workspace.camera_mut() = camera;
         self.sync_camera_from_workspace();
     }

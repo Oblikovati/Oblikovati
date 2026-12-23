@@ -106,6 +106,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
         let _ = self.sync_display_from_workspace()?;
         self.status_message = format!("Started sketch on {plane}");
+        self.face_opened_sketch();
         Ok(created.sketch_index)
     }
 }

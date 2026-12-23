@@ -39,6 +39,7 @@ mod sketch3d_and_shapes_coverage;
 mod sketch_bench;
 mod sketch_entity_contract_host;
 mod sketch_mouse_picks;
+mod sketch_mouse_preview;
 mod sketch_overlay_host;
 mod sketch_relations_host;
 mod sketch_tools_in_command_window;

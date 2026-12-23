@@ -7,10 +7,11 @@
 
 use crate::{types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::edited_sketch};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::ToolPick;
+use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchKernelService};
 use oblikovati_storage::DocumentFiles;
+use std::sync::Arc;
 
 /// The role of a picked sketch point; each other entity is a curve.
 const POINT_ROLE: &str = "point";
@@ -66,6 +67,50 @@ impl<F: DocumentFiles> Workspace<F> {
             });
         let step = self.state.repl.apply_viewport_pick(pick);
         self.commit_finished_tool(step)
+    }
+
+    /// True when the view must turn to a sketch that the user opens (part options).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).looks_at_sketch_plane());
+    /// ```
+    pub fn looks_at_sketch_plane(&self) -> bool {
+        let options = &self.state.shell.part_options;
+        options
+            .look_at_sketch_plane
+            .as_deref()
+            .copied()
+            .unwrap_or(true)
+    }
+
+    /// The strokes for a cursor at `point` of the edited sketch: the entity there, and what a click
+    /// of the active sketch tool makes. `plane` has the axes of [`Self::edited_sketch_axes`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SketchRenderPlane;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.preview_sketch_click([0.0; 2], 0.1, SketchRenderPlane::XY).is_none());
+    /// ```
+    pub fn preview_sketch_click(
+        &self,
+        point: [f64; 2],
+        radius: f64,
+        plane: SketchRenderPlane,
+    ) -> Option<Arc<dyn SketchOverlaySampler>> {
+        let sketch = self.edited_geometry()?;
+        let part = self.state.require_part(self.state.active_document_id()?);
+        let parameters = part.ok()?.document().parameters();
+        let tool = self.state.repl.active_tool();
+        let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
+        let command = tool.map(|tool| (tool.command_id(), &values));
+        let pick = tool_pick(sketch, point, radius);
+        Some(SketchKernelService::preview_click(
+            command, &pick, sketch, plane, parameters,
+        ))
     }
 
     fn active_sketch_document(&self) -> Result<DocumentId, WorkspaceError> {

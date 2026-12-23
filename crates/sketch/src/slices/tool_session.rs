@@ -21,7 +21,7 @@ const SKETCH_POINT_ROLE: &str = "point";
 /// Active headless tool session for one [`SketchToolKind`].
 pub(crate) struct SketchInteractiveTool {
     mode: ToolLaunchMode,
-    recipe: SketchToolRecipe,
+    pub(super) recipe: SketchToolRecipe,
     picks: ToolPicks,
     /// How many fields the command line filled; the next number goes to the next field.
     typed_fields: usize,
@@ -109,24 +109,25 @@ impl SketchInteractiveTool {
 
     /// What the tool still needs, or `None` when it can finish.
     fn missing(&self) -> Option<String> {
-        let (entities, points) = (self.recipe.entities.len(), self.recipe.points.len());
-        // Centerline changes the selected lines, or draws a new one.
-        if self.kind() == SketchToolKind::Centerline && entities > 0 {
-            return None;
-        }
-        if entities < self.picks.entities {
-            let expected = self.picks.entities;
-            return Some(format!("{expected} selected entities, got {entities}"));
-        }
-        let expected = self.needed_points();
-        (points < expected).then(|| format!("{expected} points, got {points}"))
+        Self::missing_in(&self.recipe)
     }
 
-    /// Typed sizes replace all points after the first.
-    fn needed_points(&self) -> usize {
-        let sizes = typed_shape(self.kind());
-        let typed = !sizes.is_empty() && sizes.iter().all(|id| !self.recipe.text(id).is_empty());
-        if typed { 1 } else { self.picks.points }
+    pub(super) fn missing_in(recipe: &SketchToolRecipe) -> Option<String> {
+        let picks = picks_for(recipe.kind);
+        let (entities, points) = (recipe.entities.len(), recipe.points.len());
+        // Centerline changes the selected lines, or draws a new one.
+        if recipe.kind == SketchToolKind::Centerline && entities > 0 {
+            return None;
+        }
+        if entities < picks.entities {
+            let expected = picks.entities;
+            return Some(format!("{expected} selected entities, got {entities}"));
+        }
+        // Typed sizes replace all points after the first.
+        let sizes = typed_shape(recipe.kind);
+        let typed = !sizes.is_empty() && sizes.iter().all(|id| !recipe.text(id).is_empty());
+        let expected = if typed { 1 } else { picks.points };
+        (points < expected).then(|| format!("{expected} points, got {points}"))
     }
 
     fn set_field(&mut self, id: &str, value: String) -> ToolStepOutcome {

@@ -16,6 +16,7 @@ use self::{
 };
 use super::{
     DesktopRuntime,
+    sketch_preview::SketchPreviewUpdate,
     wire_server::{
         AutomationTcpServer, WireRequest, WireResponse, decode_wire_reply, dispatch_wire_request,
     },
@@ -402,6 +403,9 @@ fn upload_viewport_state(
         view.set_sketch_overlay_source(source)?;
         desktop.report_sketch_declines(view.sketch_overlay_declines()?);
     }
+    if let Some(source) = desktop.take_sketch_preview() {
+        show_sketch_preview(view, desktop, source)?;
+    }
     if let Some(palette) = desktop.sketch_palette() {
         view.set_sketch_palette(palette)?;
     }
@@ -410,6 +414,19 @@ fn upload_viewport_state(
         view.set_title(title)?;
         last_title.clear();
         last_title.push_str(title);
+    }
+    Ok(())
+}
+
+/// Strokes that cannot be sampled must not end the window; the user sees the reason.
+fn show_sketch_preview(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    source: SketchPreviewUpdate,
+) -> Result<(), String> {
+    if let Err(cause) = view.set_sketch_preview_source(source) {
+        desktop.report_preview_failure(&cause);
+        view.set_sketch_preview_source(None)?;
     }
     Ok(())
 }

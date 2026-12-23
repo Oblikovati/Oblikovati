@@ -202,6 +202,43 @@ fn a_view_along_the_sketch_plane_refuses_the_click() {
     );
 }
 
+fn preview_strokes(rt: &mut Runtime) -> usize {
+    let color = oblikovati_command_core::SketchOverlayPalette::default().preview;
+    let update = rt.take_sketch_preview().expect("a new preview");
+    update.map_or(0, |source| {
+        source.sample_preview(0.01, &color).expect("samples").len()
+    })
+}
+
+#[test]
+fn the_next_circle_shows_at_the_cursor_and_goes_with_the_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Circle").expect("circle tool");
+    click(&mut rt, [2.0, 1.0]);
+    let _at_the_click = rt.take_sketch_preview();
+    hover(&mut rt, [3.0, 1.0]);
+    assert_eq!(preview_strokes(&mut rt), 1);
+    frame(&mut rt);
+    assert!(rt.take_sketch_preview().is_none(), "nothing changed");
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert_eq!(preview_strokes(&mut rt), 0);
+}
+
+#[test]
+fn a_sketch_that_the_user_starts_faces_the_view() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let before = rt.current_camera();
+    rt.start_sketch_on_plane("YZ").expect("sketch");
+    let camera = rt.current_camera();
+    assert!(camera.eye[0].abs() > 1.0, "{camera:?}");
+    assert_eq!([camera.eye[1], camera.eye[2]], [0.0, 0.0]);
+    assert_eq!(camera.up, [0.0, 1.0, 0.0]);
+    rt.show_previous_view();
+    assert_eq!(rt.current_camera(), before, "View Previous goes back");
+}
+
 #[test]
 fn enter_finishes_a_tool_that_takes_any_number_of_picks() {
     let _lease = crate::test_context::acquire();

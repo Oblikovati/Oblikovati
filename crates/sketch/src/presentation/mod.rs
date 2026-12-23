@@ -16,10 +16,10 @@ mod types;
 mod presentation_tests;
 
 pub use display::{hover_still_valid, sample_display_batch, sample_hover_primitives};
-pub use preview::sample_preview_primitives;
+pub(crate) use preview::SketchClickStrokes;
 pub use types::{
     SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
     SketchRenderDecline, SketchRenderItem, SketchRenderPrimitive, ViewportSketchBlock,
     ViewportSketchCurvature, ViewportSketchDisplay, ViewportSketchFeedback, ViewportSketchHover,
-    ViewportSketchPreview, ViewportSketchSelection, WrappedCylinderFrame,
+    ViewportSketchSelection, WrappedCylinderFrame,
 };

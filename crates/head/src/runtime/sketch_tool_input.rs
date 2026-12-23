@@ -50,13 +50,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_input.cursor = Some(position);
     }
 
+    /// The cursor, when no panel or menu is under it.
+    pub(super) fn cursor_over_model(&self) -> Option<[i32; 2]> {
+        let cursor = self.frame.sketch_input.cursor?;
+        (!self.pixel_is_over_ui(cursor)).then_some(cursor)
+    }
+
+    fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
+        self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
+    }
+
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2]) -> bool {
-        let over_ui = self.frame.popup_open
-            || point_hits_any_widget(&self.frame.accessible_widgets, position);
         let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
-        if over_ui || !waits {
+        if self.pixel_is_over_ui(position) || !waits {
             return false;
         }
+        self.note_cursor(position);
         self.give_sketch_click(position);
         true
     }
@@ -69,7 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The position on the plane of the edited sketch and the pick radius there, in centimeters.
-    fn sketch_position(&mut self, pixel: [i32; 2]) -> Result<([f64; 2], f64), String> {
+    pub(super) fn sketch_position(&mut self, pixel: [i32; 2]) -> Result<([f64; 2], f64), String> {
         let plane = self.edited_sketch_plane()?;
         let extent = self.frame.pick.extent.unwrap_or_default();
         let on_plane = |pixel: [i32; 2]| -> Result<[f64; 2], String> {
@@ -85,7 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((point, (beside[0] - point[0]).hypot(beside[1] - point[1])))
     }
 
-    fn edited_sketch_plane(&mut self) -> Result<ViewportPlaneFrame, String> {
+    pub(super) fn edited_sketch_plane(&mut self) -> Result<ViewportPlaneFrame, String> {
         let document = self.workspace.active_document();
         let stamp = document.map(|document| (document.id(), document.generation()));
         let edited = self.frame.edited_sketch.zip(stamp);

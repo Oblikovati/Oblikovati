@@ -10,7 +10,8 @@ use crate::{
 };
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 
-pub(super) fn build(
+/// Build and solve only this shape, in its own sketch; returns the entities that the user sees.
+pub(crate) fn build(
     recipe: &SketchPlacementRecipe,
     options: SolveOptions,
 ) -> Result<(Sketch2D, Vec<SketchEntityId>), String> {

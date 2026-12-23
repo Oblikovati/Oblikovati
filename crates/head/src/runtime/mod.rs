@@ -48,6 +48,7 @@ mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
 mod sketch_move_modals;
 mod sketch_overlay;
+mod sketch_preview;
 mod sketch_tool_input;
 mod surfacing_panel;
 #[cfg(test)]
@@ -105,6 +106,7 @@ struct RuntimeFrameState {
     in_sketch: bool,
     shown_once_prompts: std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
     sketch_input: sketch_tool_input::SketchToolInput,
+    sketch_preview: sketch_preview::SketchPreviewState,
     section_view: oblikovati_gui::GuiSectionViewState,
     section_planes: [section_view_modals::SectionPlaneDraft; 2],
     constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
@@ -361,6 +363,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
+        self.refresh_sketch_preview();
         Ok(gui_events)
     }
 

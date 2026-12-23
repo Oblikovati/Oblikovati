@@ -3,6 +3,7 @@ use super::sampling::require_sampling_options;
 use super::{SketchDisplayPrimitive, SketchSamplingOptionsV1, presentation::display_primitive};
 use crate::sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe, SketchReadIndex};
 mod local_model;
+pub(crate) use local_model::build as placement_geometry;
 /// One display member in recipe order; these coordinates never drive model decisions.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacementPreviewMember {
