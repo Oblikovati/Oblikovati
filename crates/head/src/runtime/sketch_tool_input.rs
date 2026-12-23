@@ -50,6 +50,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_input.cursor = Some(position);
     }
 
+    pub(super) fn sketch_cursor(&self) -> Option<[i32; 2]> {
+        self.frame.sketch_input.cursor
+    }
+
     /// The cursor, when no panel or menu is under it.
     pub(super) fn cursor_over_model(&self) -> Option<[i32; 2]> {
         let cursor = self.frame.sketch_input.cursor?;
@@ -62,6 +66,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
         let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
+        if let Some(taken) = self.press_sketch_mark(position, extend) {
+            self.note_cursor(position);
+            return taken;
+        }
         if self.pixel_is_over_ui(position) {
             return false;
         }

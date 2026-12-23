@@ -72,6 +72,19 @@ pub fn left_button_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
     }
 }
 
+/// The position of a primary (left) button that the user lets go.
+pub(crate) fn left_button_release_position(event: &ViewportEvent) -> Option<[i32; 2]> {
+    match event {
+        ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: false,
+            position,
+            ..
+        }) => Some(*position),
+        _ => None,
+    }
+}
+
 /// True when the user holds Shift or Control during the click, to add to the selection.
 pub(crate) fn extends_selection(event: &ViewportEvent) -> bool {
     match event {

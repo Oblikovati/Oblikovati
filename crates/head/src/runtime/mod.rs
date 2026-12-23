@@ -52,6 +52,7 @@ mod sketch3d_panels_helpers;
 mod sketch3d_picks;
 mod sketch_annotations;
 mod sketch_grid;
+mod sketch_marks;
 mod sketch_move_modals;
 mod sketch_overlay;
 mod sketch_preview;
@@ -370,6 +371,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .accessible_widgets
             .clone_from(&output.accessible_widgets);
+        self.frame.marks.shown.clone_from(&output.sketch_marks);
         self.frame.close_prompt.clone_from(&output.close_prompt);
         self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {

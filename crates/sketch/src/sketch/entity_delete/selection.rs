@@ -35,6 +35,27 @@ impl Sketch2D {
         *self = candidate;
         Ok(report)
     }
+    /// Remove entities and relations of any category as one change.
+    ///
+    /// # Example
+    /// ```
+    /// let mut sketch = oblikovati_sketch::Sketch2D::default();
+    /// assert!(sketch.delete_items(&[], &[]).unwrap().entities.is_empty());
+    /// ```
+    pub fn delete_items(
+        &mut self,
+        entities: &[SketchEntityId],
+        relations: &[SketchConstraintId],
+    ) -> Result<SketchEntityDeletion, SketchError> {
+        let (dimensions, geometric_constraints) = relations
+            .iter()
+            .partition(|id| self.dimension_source(**id).is_ok());
+        self.delete_selection(&SketchDeletionSelection {
+            entities: entities.to_vec(),
+            dimensions,
+            geometric_constraints,
+        })
+    }
     fn validate_selected_relations(
         &self,
         selected: &SketchDeletionSelection,

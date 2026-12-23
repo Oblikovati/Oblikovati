@@ -60,7 +60,7 @@ fn hover(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
+pub(super) fn press(rt: &mut Runtime, keys: &[ViewportPhysicalKey]) {
     for &key in keys {
         for pressed in [true, false] {
             rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {

@@ -11,7 +11,7 @@ use oblikovati_gui::{GuiDimensionLabel, GuiDimensionValue, GuiShellAction};
 use serde_json::json;
 
 /// An open sketch with a horizontal line of 40 mm that has a horizontal relation and a dimension.
-fn dimensioned_line() -> Runtime {
+pub(super) fn dimensioned_line() -> Runtime {
     let mut rt = open_sketch();
     let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0, 10], [40, 10]]});
     call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);

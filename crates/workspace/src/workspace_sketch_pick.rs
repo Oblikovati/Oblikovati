@@ -86,19 +86,20 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// The strokes for a cursor position of the edited sketch and its pick radius: the selected
-    /// entities, the entity at the cursor, and what a click of the active sketch tool makes. `plane` has the axes of [`Self::edited_sketch_axes`].
+    /// entities and `marked` entities, the entity at the cursor, and what a click of the active sketch tool makes. `plane` has the axes of [`Self::edited_sketch_axes`].
     ///
     /// # Example
     /// ```
     /// use oblikovati_command_core::SketchRenderPlane;
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.preview_sketch_click(None, SketchRenderPlane::XY).is_none());
+    /// assert!(ws.preview_sketch_click(None, SketchRenderPlane::XY, &[]).is_none());
     /// ```
     pub fn preview_sketch_click(
         &self,
         cursor: Option<([f64; 2], f64)>,
         plane: SketchRenderPlane,
+        marked: &[u64],
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
         let sketch = self.edited_geometry()?;
         let document = self.state.active_document_id()?;
@@ -110,10 +111,16 @@ impl<F: DocumentFiles> Workspace<F> {
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let command = tool.map(|tool| (tool.command_id(), &values));
         let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
+        let mut strong = self.selected_sketch_entities();
+        strong.extend(
+            marked
+                .iter()
+                .filter(|id| sketch.entity_kind(SketchEntityId(**id)).is_ok()),
+        );
         Some(SketchKernelService::preview_click(
             command,
             pick.as_ref(),
-            &self.selected_sketch_entities(),
+            &strong,
             (sketch, plane),
             parameters,
             (&session, sketch_id.0),

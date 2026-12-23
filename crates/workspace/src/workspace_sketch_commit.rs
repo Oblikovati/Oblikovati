@@ -77,7 +77,7 @@ pub(crate) fn tool_session(
     Ok(session)
 }
 
-fn sketch_error(cause: oblikovati_sketch::SketchError) -> DomainError {
+pub(crate) fn sketch_error(cause: oblikovati_sketch::SketchError) -> DomainError {
     crate::workspace_tool_commit::domain_err("edited sketch", cause.to_string())
 }
 

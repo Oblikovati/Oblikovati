@@ -49,6 +49,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             self.note_cursor(*position);
+            self.drag_sketch_label(*position);
+        }
+        if let Some(position) = input_routing::left_button_release_position(event) {
+            self.release_sketch_label(position);
         }
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
@@ -257,6 +261,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn escape_active_interaction(&mut self) {
         if self.cancel_viewport_pick()
+            || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
             || self.clear_sketch_selection()
             || self.clear_model_selection()

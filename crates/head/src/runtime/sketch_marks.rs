@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The mouse on the dimension labels and the relation marks of the open sketch (#4308).
+//!
+//! The last frame tells where the marks are. A click selects a mark, and a dimension label also
+//! follows the mouse while the user holds the button.
+
+use super::{
+    DesktopRuntime,
+    part_panels::{bounds_contain, point_hits_any_widget},
+};
+use oblikovati_command_core::SketchAnnotation;
+use oblikovati_gui::GuiSketchMark;
+use oblikovati_workspace::DocumentFiles;
+
+/// A shorter movement during a click is not a drag.
+const DRAG_START_PIXELS: i32 = 4;
+
+#[derive(Default)]
+pub(super) struct SketchMarkState {
+    /// The marks of the last frame.
+    pub(super) shown: Vec<GuiSketchMark>,
+    drag: Option<LabelDrag>,
+}
+
+#[derive(Clone, Copy)]
+struct LabelDrag {
+    dimension: u64,
+    start: [i32; 2],
+    offset: [i32; 2],
+    moves: bool,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The marks at `position` that no panel covers, in the order that they are drawn.
+    fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
+        if self.frame.popup_open {
+            return Vec::new();
+        }
+        let marks = self.frame.marks.shown.iter().copied();
+        let mut hits: Vec<_> = marks
+            .filter(|mark| bounds_contain(mark.bounds, position))
+            .collect();
+        // A label is also a widget of the frame; each other widget there covers the marks.
+        let widgets = self.frame.accessible_widgets.iter();
+        let own = |bounds| {
+            hits.iter()
+                .any(|mark: &GuiSketchMark| mark.bounds == bounds)
+        };
+        let mut covers = widgets.filter(|widget| !own(widget.bounds));
+        if covers.any(|widget| point_hits_any_widget(std::slice::from_ref(widget), position)) {
+            hits.clear();
+        }
+        hits
+    }
+
+    /// The mark that a click at `position` selects. Marks at one place follow each other, one for
+    /// each click.
+    fn mark_to_select(&self, position: [i32; 2]) -> Option<GuiSketchMark> {
+        let hits = self.marks_at(position);
+        let selected = self.workspace.selected_sketch_constraints();
+        let last = hits
+            .iter()
+            .rposition(|mark| selected.contains(&mark.constraint));
+        let next = last.map_or(0, |index| (index + 1) % hits.len());
+        hits.get(next).copied()
+    }
+
+    fn marks_take_the_mouse(&self) -> bool {
+        self.active_sketch_index().is_some()
+            && self.frame.sketch_move.is_none()
+            && self.workspace.repl().active_tool().is_none()
+    }
+
+    /// Select the mark at `position`, and start the drag of a dimension label. `None` when there is
+    /// no mark. `Some(false)` for a label: the window must see the click, because a double-click
+    /// opens the editor of the value.
+    pub(super) fn press_sketch_mark(&mut self, position: [i32; 2], extend: bool) -> Option<bool> {
+        if !self.marks_take_the_mouse() {
+            return None;
+        }
+        let mark = self.mark_to_select(position)?;
+        if self
+            .workspace
+            .select_sketch_constraint(mark.constraint, extend)
+        {
+            self.report_sketch_selection();
+        }
+        self.frame.marks.drag = mark.dimension.then_some(LabelDrag {
+            dimension: mark.constraint,
+            start: position,
+            offset: [0; 2],
+            moves: false,
+        });
+        Some(!mark.dimension)
+    }
+
+    /// Move the held label to the cursor.
+    pub(super) fn drag_sketch_label(&mut self, position: [i32; 2]) {
+        let Some(drag) = self.frame.marks.drag.as_mut() else {
+            return;
+        };
+        drag.offset = [0, 1].map(|axis| position[axis] - drag.start[axis]);
+        drag.moves |= drag
+            .offset
+            .iter()
+            .any(|side| side.abs() >= DRAG_START_PIXELS);
+    }
+
+    /// Keep the new place of the held label.
+    pub(super) fn release_sketch_label(&mut self, position: [i32; 2]) {
+        self.drag_sketch_label(position);
+        let Some(drag) = self.frame.marks.drag.take().filter(|drag| drag.moves) else {
+            return;
+        };
+        self.status_message = match self.place_label(drag) {
+            Ok(()) => "Moved the dimension".into(),
+            Err(reason) => reason,
+        };
+    }
+
+    fn place_label(&mut self, drag: LabelDrag) -> Result<(), String> {
+        let dimension = drag.dimension;
+        let labels = self.build_frame_commands().dimension_labels.into_iter();
+        let anchor = labels
+            .filter(|label| label.edit.as_ref().map(|edit| edit.constraint) == Some(dimension))
+            .map(|label| label.pixel)
+            .next();
+        let anchor = anchor.ok_or_else(|| {
+            format!("dimension {dimension}: expected a visible label in the open sketch")
+        })?;
+        let target = [0, 1].map(|axis| anchor[axis] + drag.offset[axis]);
+        let (point, _) = self.sketch_position(target)?;
+        let moved = self.workspace.move_sketch_dimension(dimension, point);
+        moved.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace().map(|_| ())
+    }
+
+    /// The dimension that follows the mouse, and its distance from its saved place in pixels.
+    pub(super) fn dragged_label(&self) -> Option<(u64, [i32; 2])> {
+        let drag = self.frame.marks.drag.filter(|drag| drag.moves)?;
+        Some((drag.dimension, drag.offset))
+    }
+
+    pub(super) fn cancel_label_drag(&mut self) -> bool {
+        self.frame.marks.drag.take().is_some()
+    }
+
+    /// The mark under the cursor; a click selects it.
+    pub(super) fn hovered_mark(&self) -> Option<u64> {
+        if !self.marks_take_the_mouse() {
+            return None;
+        }
+        let mark = self.mark_to_select(self.sketch_cursor()?)?;
+        Some(mark.constraint)
+    }
+
+    /// The entities of the relation under the cursor and of the selected relations.
+    pub(super) fn entities_of_marks(&self) -> Vec<u64> {
+        let mut marked = self.workspace.selected_sketch_constraints();
+        marked.extend(self.hovered_mark());
+        if marked.is_empty() {
+            return Vec::new();
+        }
+        let open = self.active_sketch_index();
+        let rows = self.frame.annotations.iter();
+        let related = rows.filter_map(|row| match row {
+            SketchAnnotation::Relation {
+                sketch,
+                constraint,
+                related,
+                ..
+            } if i64::try_from(*sketch).ok() == open && marked.contains(constraint) => {
+                Some(related.iter().copied())
+            }
+            _ => None,
+        });
+        related.flatten().collect()
+    }
+}
