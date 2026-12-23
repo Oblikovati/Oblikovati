@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Move tool's current selection, constraint policies, and canvas-pick stage.
 use super::frequency_label;
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
@@ -156,7 +157,7 @@ fn draw_body(
     status: GuiSketchMoveStatus,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    ui.text(stage_prompt(status.stage));
+    ui.plain_text(stage_prompt(status.stage));
     draw_selection_options(ui, status, actions);
     let base = GuiShellAction::SketchMove(GuiSketchMoveAction::ChooseBase);
     let disabled = ui.begin_disabled(!base.enabled(state));
@@ -174,13 +175,13 @@ fn draw_body(
 fn draw_selection_options(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShellAction>) {
     let _disabled = ui.begin_disabled(status.stage != GuiSketchMoveStage::Geometry);
     let mut optimize = status.optimize_single;
-    if ui.checkbox("Optimize for Single Selection", &mut optimize) {
+    if ui.check_row("Optimize for Single Selection", &mut optimize) {
         actions.push(GuiShellAction::SketchMove(
             GuiSketchMoveAction::SetOptimizeSingle(optimize),
         ));
     }
     let mut copy = status.copy;
-    if ui.checkbox("Copy", &mut copy) {
+    if ui.check_row("Copy", &mut copy) {
         actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::SetCopy(
             copy,
         )));
@@ -219,7 +220,7 @@ fn draw_policy_combo<P: Copy + PartialEq>(
     let _combo = ui.begin_combo(label, name(current))?;
     all.iter().copied().fold(None, |chosen, policy| {
         let clicked = ui
-            .selectable_config(name(policy))
+            .choice_row_config(name(policy))
             .selected(policy == current)
             .build();
         (clicked && policy != current).then_some(policy).or(chosen)
@@ -242,7 +243,7 @@ fn dim_relax_dialog(
         ui.close_current_popup();
         return;
     }
-    ui.text("Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?");
+    ui.plain_text("Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?");
     ui.spacing();
     if ui.button("Yes") {
         ui.close_current_popup();
@@ -277,7 +278,7 @@ fn constraint_removal_dialog(
         ui.close_current_popup();
         return;
     }
-    ui.text("The geometry being moved is constrained. Remove constraints?");
+    ui.plain_text("The geometry being moved is constrained. Remove constraints?");
     ui.spacing();
     let current = state
         .prompts
@@ -286,7 +287,7 @@ fn constraint_removal_dialog(
         for frequency in PromptFrequency::ALL {
             let selected = current == frequency;
             if ui
-                .selectable_config(frequency_label(frequency))
+                .choice_row_config(frequency_label(frequency))
                 .selected(selected)
                 .build()
                 && !selected
@@ -341,9 +342,9 @@ fn rejected_move_dialog(
         return;
     };
     if let Some(line) = detail {
-        ui.text(line);
+        ui.plain_text(line);
     }
-    ui.text(message);
+    ui.plain_text(message);
     if ui.button("Cancel") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         ui.close_current_popup();
         actions.push(GuiShellAction::SketchMove(

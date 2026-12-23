@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Row controls and validation helpers for the Geometry Properties dialog.
 use super::{Editing, PropertiesTarget};
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
 use imgui::{ComboBoxFlags, ImColor32, StyleColor, Ui};
 
@@ -77,7 +78,7 @@ fn tall_list<'ui>(ui: &'ui Ui, label: &str, shown: &str) -> Option<imgui::ComboB
 }
 
 fn list_row(ui: &Ui, label: &str, selected: bool) -> bool {
-    ui.selectable_config(label).selected(selected).build()
+    ui.choice_row_config(label).selected(selected).build()
 }
 
 /// True when Select asks for the color dialog.
@@ -200,7 +201,7 @@ fn weight_list_items(ui: &Ui, editing: &mut Editing) -> bool {
 
 fn weight_sample_row(ui: &Ui, weight: f32, selected: bool) -> bool {
     let chosen = ui
-        .selectable_config(weight_label(Some(weight)))
+        .choice_row_config(weight_label(Some(weight)))
         .selected(selected)
         .size(SAMPLE_ROW)
         .build();

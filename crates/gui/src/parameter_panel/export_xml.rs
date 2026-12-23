@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Parameters Export to XML and Options modals.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiParameterAction, GuiParameterDrafts, GuiParameterRow, GuiParameterSnapshot};
 use imgui::{Key, TableColumnFlags, TableColumnSetup, TableFlags, Ui};
 
@@ -31,7 +32,7 @@ impl ParameterExportXml {
         let Some(_popup) = ui.begin_modal_popup(EXPORT_TITLE) else {
             return;
         };
-        ui.text("File name:");
+        ui.plain_text("File name:");
         ui.set_next_item_width(280.);
         ui.input_text("##export-xml-file", &mut self.filename)
             .build();
@@ -40,7 +41,7 @@ impl ParameterExportXml {
         } else {
             "All Parameters"
         };
-        ui.text(format!("Scope: {mode_label}"));
+        ui.plain_text(format!("Scope: {mode_label}"));
         if crate::widget_abi::button(ui, "Options...", [0., 0.]) {
             self.draft_key_only = self.key_only;
             self.options_requested = true;
@@ -70,11 +71,11 @@ impl ParameterExportXml {
         let Some(_popup) = ui.begin_modal_popup(OPTIONS_TITLE) else {
             return;
         };
-        ui.text("Parameters to export:");
-        if ui.radio_button_bool("All Parameters", !self.draft_key_only) {
+        ui.plain_text("Parameters to export:");
+        if ui.radio_row("All Parameters", !self.draft_key_only) {
             self.draft_key_only = false;
         }
-        if ui.radio_button_bool("Key Parameters Only", self.draft_key_only) {
+        if ui.radio_row("Key Parameters Only", self.draft_key_only) {
             self.draft_key_only = true;
         }
         if crate::widget_abi::button(ui, "OK", [0., 0.]) {
@@ -100,14 +101,14 @@ pub(super) fn draw_parameter_section(
     actions: &mut Vec<GuiParameterAction>,
 ) {
     ui.separator();
-    ui.text(title);
+    ui.plain_text(title);
     let rows: Vec<_> = snapshot
         .rows
         .iter()
         .filter(|row| row_in_section(row, section_kind, filter))
         .collect();
     if rows.is_empty() {
-        ui.text("(none)");
+        ui.plain_text("(none)");
         return;
     }
     let height = ui.frame_height_with_spacing() * (rows.len().min(4) + 1) as f32;

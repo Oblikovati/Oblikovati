@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The control's options: where it sits and how big it is. Cancel forgets what was changed.
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 
@@ -231,15 +232,15 @@ impl OrientationOptions {
         self.compass_rows(ui);
     }
     fn visibility_rows(&mut self, ui: &Ui) {
-        ui.checkbox(
+        ui.check_row(
             "Show on window creation",
             &mut self.editing.show_on_new_window,
         );
         let _off = ui.begin_disabled(!self.editing.show_on_new_window);
-        if ui.radio_button_bool("All 3D Views", self.editing.all_views) {
+        if ui.radio_row("All 3D Views", self.editing.all_views) {
             self.editing.all_views = true;
         }
-        if ui.radio_button_bool("Only in Current View", !self.editing.all_views) {
+        if ui.radio_row("Only in Current View", !self.editing.all_views) {
             self.editing.all_views = false;
         }
     }
@@ -292,7 +293,7 @@ impl OrientationOptions {
         };
         for percent in OPACITY_STEPS {
             let row = ui
-                .selectable_config(format!("{percent}%"))
+                .choice_row_config(format!("{percent}%"))
                 .selected(percent == self.editing.inactive_opacity)
                 .build();
             if row {
@@ -301,16 +302,16 @@ impl OrientationOptions {
         }
     }
     fn behavior_rows(&mut self, ui: &Ui) {
-        ui.checkbox("Snap to closest view", &mut self.editing.snap_to_closest);
-        ui.checkbox("Fit to view on change", &mut self.editing.fit_on_change);
-        ui.checkbox(
+        ui.check_row("Snap to closest view", &mut self.editing.snap_to_closest);
+        ui.check_row("Fit to view on change", &mut self.editing.fit_on_change);
+        ui.check_row(
             "Use animated transitions",
             &mut self.editing.animate_transitions,
         );
-        ui.checkbox("Keep model upright", &mut self.editing.keep_upright);
+        ui.check_row("Keep model upright", &mut self.editing.keep_upright);
     }
     fn compass_rows(&mut self, ui: &Ui) {
-        ui.checkbox("Show the compass", &mut self.editing.compass);
+        ui.check_row("Show the compass", &mut self.editing.compass);
         let _off = ui.begin_disabled(!self.editing.compass);
         ui.input_float(NORTH_ANGLE, &mut self.editing.north_angle)
             .build();
@@ -328,7 +329,7 @@ fn choice_list<T: Copy + PartialEq>(
     };
     for item in all {
         if ui
-            .selectable_config(name(*item))
+            .choice_row_config(name(*item))
             .selected(item == chosen)
             .build()
         {

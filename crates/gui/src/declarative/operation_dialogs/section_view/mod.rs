@@ -3,6 +3,7 @@
 pub mod types;
 
 use super::frequency_label;
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Condition, Ui, WindowFlags};
@@ -51,7 +52,7 @@ impl SectionViewUi {
             GuiSectionViewMode::Half,
             GuiSectionViewMode::ThreeQuarter,
         ] {
-            if ui.menu_item(mode.label()) {
+            if ui.menu_row(mode.label()) {
                 actions.push(GuiShellAction::SectionView(
                     GuiSectionViewAction::RequestMode(mode),
                 ));
@@ -60,7 +61,7 @@ impl SectionViewUi {
         ui.separator();
         let can_delete = state.section_view.active_section.is_some();
         if ui
-            .menu_item_config("Delete Section View")
+            .menu_row_config("Delete Section View")
             .enabled(can_delete)
             .build()
         {
@@ -279,8 +280,8 @@ fn draw_existing_prompt(
     else {
         return;
     };
-    ui.text("A section view already exists in the active Design View.");
-    ui.text("Do you want to edit the existing section view?");
+    ui.plain_text("A section view already exists in the active Design View.");
+    ui.plain_text("Do you want to edit the existing section view?");
     ui.spacing();
     frequency_selector(ui, state, actions);
     ui.spacing();
@@ -315,7 +316,7 @@ fn frequency_selector(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShe
         return;
     };
     for frequency in PromptFrequency::ALL {
-        if ui.selectable(frequency_label(frequency)) && frequency != current {
+        if ui.choice_row(frequency_label(frequency)) && frequency != current {
             actions.push(GuiShellAction::SetPromptFrequency { prompt, frequency });
         }
     }

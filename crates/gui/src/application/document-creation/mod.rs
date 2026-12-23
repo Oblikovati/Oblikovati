@@ -11,6 +11,7 @@ mod template_tiles;
 pub(crate) mod templates;
 #[path = "workspaces.rs"]
 pub(crate) mod workspaces;
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use template_catalog::TemplateChoice;
@@ -106,7 +107,7 @@ impl TemplateChooser {
         ui.columns(3, "template-layout", true);
         ui.set_column_width(0, FOLDER_COLUMN_WIDTH);
         ui.set_column_width(1, gallery_width);
-        ui.text("Template folders");
+        ui.plain_text("Template folders");
         self.folders(ui);
         ui.next_column();
         self.navigation_bar(ui);
@@ -198,7 +199,7 @@ impl TemplateChooser {
         };
         for view in TemplateView::ALL {
             let chosen = ui
-                .menu_item_config(view.label())
+                .menu_row_config(view.label())
                 .selected(self.view == view)
                 .build();
             if chosen {
@@ -207,7 +208,7 @@ impl TemplateChooser {
         }
         ui.separator();
         if ui
-            .menu_item_config("Grouped by Type")
+            .menu_row_config("Grouped by Type")
             .selected(!self.ungrouped)
             .build()
         {
@@ -263,7 +264,7 @@ impl TemplateChooser {
             self.sort = self.sort.toggle_size();
         }
         ui.same_line_with_pos(layout.type_column);
-        ui.text("Type");
+        ui.plain_text("Type");
         ui.separator();
     }
     fn tiles(
@@ -344,24 +345,24 @@ impl TemplateChooser {
         chosen || secondary
     }
     fn details(&mut self, ui: &Ui, state: &GuiCommandState) {
-        ui.text("Template details");
+        ui.plain_text("Template details");
         if let Some(cause) = &state.template_size_issue {
-            ui.text_wrapped(format!("Template sizes unavailable: {cause}"));
+            ui.plain_text_wrapped(format!("Template sizes unavailable: {cause}"));
         }
         if let Some(cause) = &state.project_template_issue {
-            ui.text_wrapped(cause);
+            ui.plain_text_wrapped(cause);
         }
         let Some(selected) = self.selected.as_ref() else {
-            ui.text_wrapped("Select a template.");
+            ui.plain_text_wrapped("Select a template.");
             return;
         };
-        ui.text_wrapped(selected.title());
+        ui.plain_text_wrapped(selected.title());
         let doc_type = format!("Document type: {}", selected.type_label());
-        ui.text(&doc_type);
+        ui.plain_text(&doc_type);
         let role = crate::GuiAccessibleRole::StaticText;
         crate::accessibility::record_last_item(ui, role, &doc_type, true);
         let units = selected.unit_label();
-        ui.text(&units);
+        ui.plain_text(&units);
         crate::accessibility::record_last_item(ui, role, &units, true);
         template_material::material_detail(ui, state, selected);
         if selected.kind() == GuiTemplateKind::Drawing {
@@ -402,7 +403,7 @@ impl TemplateChooser {
         if let Some(active) = state.projects.iter().find(|project| project.active) {
             ui.same_line();
             let proj_text = format!("Project: {}", active.name);
-            ui.text(&proj_text);
+            ui.plain_text(&proj_text);
             crate::accessibility::record_last_item(
                 ui,
                 crate::GuiAccessibleRole::StaticText,

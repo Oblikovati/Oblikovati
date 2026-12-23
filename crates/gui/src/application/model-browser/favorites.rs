@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Favorites pane of the browser dock: a saved list of content, as a tree or as thumbnails.
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
 const VIEW_MENU: &str = "##favorites-view";
@@ -39,7 +40,7 @@ impl FavoritesPane {
             .hint("Search")
             .build();
         if self.view == FavoritesView::Thumbnails {
-            ui.text("Content Location");
+            ui.plain_text("Content Location");
             ui.set_next_item_width(-1.);
             ui.combo_simple_string("##content-location", &mut self.location, &LOCATION_CHOICES);
         }
@@ -54,7 +55,7 @@ impl FavoritesPane {
             (FavoritesView::Thumbnails, THUMBNAIL_VIEW),
         ] {
             if ui
-                .menu_item_config(label)
+                .menu_row_config(label)
                 .selected(self.view == view)
                 .build()
             {

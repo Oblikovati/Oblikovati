@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Context menu for the assembly document root browser row.
 use super::browser_root::file_location_item;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::{BrowserView, muted_menu_item};
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
@@ -68,7 +69,7 @@ fn muted_item(ui: &Ui, label: &str) {
 
 fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {
     let _ = ui
-        .menu_item_config(label)
+        .menu_row_config(label)
         .shortcut(shortcut)
         .enabled(false)
         .build();
@@ -101,7 +102,7 @@ fn action_menu_item_shortcut(
 ) {
     let enabled = action.enabled(state);
     let clicked = ui
-        .menu_item_config(label)
+        .menu_row_config(label)
         .shortcut(shortcut)
         .enabled(enabled)
         .build();

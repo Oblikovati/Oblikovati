@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Show feature suppression differences between model states (#4119).
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 pub(super) fn model_state_indicator(
     ui: &Ui,
@@ -44,7 +45,7 @@ pub(super) fn model_state_indicator(
     let indicator_hovered = ui.is_item_hovered();
     if let Some(_popup) = ui.begin_popup("##feature-model-states") {
         for (name, suppressed) in values {
-            ui.text(format!(
+            ui.plain_text(format!(
                 "{}: {}",
                 name,
                 if suppressed { "Suppressed" } else { "Computed" }

@@ -2,6 +2,7 @@
 use super::request_state::ParameterEditRequest;
 use super::tolerance_format as format;
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use oblikovati_api::types::{
     MODEL_VALUE_LOWER, MODEL_VALUE_MEDIAN, MODEL_VALUE_NOMINAL, MODEL_VALUE_UPPER, ModelValueType,
     TOLERANCE_DEFAULT, TOLERANCE_SYMMETRIC, Tolerance, ToleranceType,
@@ -210,7 +211,7 @@ impl ParameterToleranceEditor {
             self.close();
         }
         if let Some(issue) = &self.request.issue {
-            ui.text_wrapped(issue.replace('\0', "\\0"));
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
     }
 
@@ -222,7 +223,7 @@ impl ParameterToleranceEditor {
 
     fn draw_fields(&mut self, ui: &Ui) {
         let model = self.current_model_label();
-        ui.text(format!("Model Value: {model}"));
+        ui.plain_text(format!("Model Value: {model}"));
         self.draw_bounds(ui);
         self.draw_type(ui);
         ui.input_scalar("Precision", &mut self.precision).build();

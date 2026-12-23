@@ -8,6 +8,7 @@ pub(crate) mod previews;
 pub(crate) mod properties;
 #[path = "windows.rs"]
 pub(crate) mod windows;
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{ActivateDocumentArgs, CloseDocumentArgs, DocumentInfo};
@@ -32,7 +33,7 @@ fn close(id: u64) -> GuiShellAction {
 fn document_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     for tab in windows::tab_rows(state) {
         let chosen = ui
-            .menu_item_config(&tab.name)
+            .menu_row_config(&tab.name)
             .selected(windows::is_active_window(state, &tab))
             .build();
         if chosen {
@@ -44,7 +45,7 @@ fn document_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAct
 /// One document shows at a time for now, so window arrangements are offered muted with the reason.
 fn arrangement_rows(ui: &Ui) {
     for label in ["Arrange", "Horizontal Tile", "Vertical Tile", "Restore All"] {
-        ui.menu_item_config(label).enabled(false).build();
+        ui.menu_row_config(label).enabled(false).build();
         if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
             ui.tooltip_text("This command is not available in this build.");
         }
@@ -94,10 +95,10 @@ pub(crate) fn document_list_control(
                 ui.separator();
                 document_rows(ui, state, actions);
                 ui.separator();
-                if ui.menu_item("Close Tabs") {
+                if ui.menu_row("Close Tabs") {
                     actions.extend(tab_closes(state, state.document));
                 }
-                if ui.menu_item("Close All") {
+                if ui.menu_row("Close All") {
                     actions.extend(tab_closes(state, None));
                 }
             }
@@ -129,12 +130,12 @@ impl WindowSwitcher {
         let Some(_menu) = ui.begin_popup(SWITCH_MENU) else {
             return;
         };
-        if ui.menu_item("Home") {
+        if ui.menu_row("Home") {
             actions.push(GuiShellAction::ShowHome);
         }
         document_rows(ui, state, actions);
         ui.separator();
-        if ui.menu_item("More Windows...") {
+        if ui.menu_row("More Windows...") {
             self.opening = true;
             // Starts on a different document: the active one is what a person already sees.
             self.selected = visible(state)
@@ -221,7 +222,7 @@ impl TabMenu {
             ui.open_popup(IDENTITY);
         }
         if let Some(_menu) = ui.begin_popup(IDENTITY)
-            && (ui.menu_item("Close Tabs") || ui.menu_item("Close All"))
+            && (ui.menu_row("Close Tabs") || ui.menu_row("Close All"))
         {
             actions.extend(tab_closes(state, None));
         }
@@ -233,20 +234,20 @@ impl TabMenu {
         row: &DocumentInfo,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if ui.menu_item_config("Close").shortcut("Ctrl+W").build() {
+        if ui.menu_row_config("Close").shortcut("Ctrl+W").build() {
             actions.push(close(row.id));
         }
-        if ui.menu_item("Close Tabs") {
+        if ui.menu_row("Close Tabs") {
             actions.extend(tab_closes(state, Some(row.id)));
         }
-        if ui.menu_item("Close All") {
+        if ui.menu_row("Close All") {
             actions.extend(tab_closes(state, None));
         }
-        if ui.menu_item_config("Save").shortcut("Ctrl+S").build() {
+        if ui.menu_row_config("Save").shortcut("Ctrl+S").build() {
             actions.extend((state.document != Some(row.id)).then(|| activate(row.id)));
             actions.push(GuiShellAction::Save);
         }
-        if ui.menu_item("Properties") {
+        if ui.menu_row("Properties") {
             self.properties.request(state, row.id);
         }
     }

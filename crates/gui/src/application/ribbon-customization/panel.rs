@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Render applied commands through the same actions as the built-in ribbon.
 use super::{Command, RibbonCustomization, state::Entry};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::viewport_orientation::ZoomAction;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use crate::{GuiCommandState, GuiShellAction};
@@ -205,7 +206,7 @@ impl RibbonCustomization {
             } else {
                 "Move to Expanded Panel"
             };
-            if ui.menu_item(label)
+            if ui.menu_row(label)
                 && let Err(error) = self.relocate_command(tab, command, !expanded)
             {
                 self.command_error = Some(error);

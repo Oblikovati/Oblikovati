@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Owned Dear ImGui frames for the application viewport draw boundary.
 mod accessibility;
+mod accessible_controls;
 #[cfg(target_arch = "wasm32")]
 #[allow(unsafe_code)]
 mod wasm_c_abi;

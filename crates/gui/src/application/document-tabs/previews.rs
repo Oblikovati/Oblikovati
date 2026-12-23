@@ -2,6 +2,7 @@
 //! The picture and label shown above a hovered tab, kept from each window's last frame.
 use super::preview_placement::preview_placement;
 use crate::GuiPreviewImage;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_viewport::ViewportPreviewPixels;
 use std::collections::{BTreeMap, BTreeSet};
@@ -257,7 +258,7 @@ impl TabPreviews {
             )
             .build(|| {
                 for label in &tab.labels {
-                    ui.text_wrapped(label);
+                    ui.plain_text_wrapped(label);
                 }
                 self.picture(ui, tab.key, image_size);
             });

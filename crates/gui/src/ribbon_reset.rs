@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Confirm and atomically restore the ribbon's saved defaults.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
 const RESET_TITLE: &str = "Reset Ribbon";
@@ -25,11 +26,11 @@ impl DocumentRibbon {
         let Some(_popup) = ui.begin_modal_popup(RESET_TITLE) else {
             return;
         };
-        ui.text_wrapped(
+        ui.plain_text_wrapped(
             "All ribbon user interface customizations will be removed. The ribbon will return to its default layout. Continue?",
         );
         if let Some(error) = &self.reset_error {
-            ui.text_wrapped(error);
+            ui.plain_text_wrapped(error);
         }
         if crate::widget_abi::button(ui, "Yes", [80., 0.]) {
             self.accept_reset(ui, state);

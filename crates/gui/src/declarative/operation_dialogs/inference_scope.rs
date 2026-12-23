@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Constraint Inference Scope: the geometry that a new sketch line takes relations from (#4308).
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiCommandState, GuiShellAction,
     dockable_lifecycle::{DockRegistry, DockableState},
@@ -59,7 +60,7 @@ impl InferenceScopeUi {
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         let (mut open, mut close) = (true, false);
         Self::dockable_window(ui, WINDOW, &mut open).build(|| {
-            ui.text("Infer relations of new lines from:");
+            ui.plain_text("Infer relations of new lines from:");
             for (label, scope) in &SCOPES {
                 actions.extend(scope_row(ui, state, current, (*label, scope)));
             }
@@ -80,7 +81,7 @@ fn scope_row(
 ) -> Option<GuiShellAction> {
     let request = request(state, current.sketch_index, scope);
     let disabled = ui.begin_disabled(request.is_none());
-    let chosen = ui.radio_button_bool(label, current.scope == *scope);
+    let chosen = ui.radio_row(label, current.scope == *scope);
     drop(disabled);
     if request.is_none() && ui.is_item_hovered_with_flags(ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text(NO_SELECTION);

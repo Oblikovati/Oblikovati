@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use imgui::TableFlags;
 use oblikovati_api::wire::DerivedParameterTableInfo;
 #[derive(Default)]
@@ -72,7 +73,7 @@ impl LinkPicker {
     ) {
         let _identity = parameter_controls_identity(ui, Some(snapshot.document), self.source);
         if snapshot.link_sources.is_empty() {
-            ui.text("No other open document offers parameters to link.");
+            ui.plain_text("No other open document offers parameters to link.");
         } else {
             self.draw_sources(ui, snapshot);
             self.draw_parameters(ui, snapshot);
@@ -88,11 +89,11 @@ impl LinkPicker {
             self.close();
         }
         if let Some(issue) = &self.request.issue {
-            ui.text_wrapped(issue.replace('\0', "\\0"));
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
     }
     fn draw_sources(&mut self, ui: &Ui, snapshot: &GuiParameterSnapshot) {
-        ui.text("Derive parameters from:");
+        ui.plain_text("Derive parameters from:");
         let preview = self
             .source
             .and_then(|id| {
@@ -128,10 +129,10 @@ impl LinkPicker {
             return;
         };
         ui.separator();
-        ui.text("Parameters");
+        ui.plain_text("Parameters");
         for parameter in &source.parameters {
             let mut checked = self.checked.contains(&parameter.parameter);
-            if ui.checkbox(&parameter.name, &mut checked) {
+            if ui.check_row(&parameter.name, &mut checked) {
                 if checked {
                     self.checked.insert(parameter.parameter);
                 } else {
@@ -168,9 +169,9 @@ pub(super) fn draw_linked_tables(
 ) {
     let _identity = parameter_controls_identity(ui, Some(snapshot.document), None);
     ui.separator();
-    ui.text("Linked Parameters");
+    ui.plain_text("Linked Parameters");
     if snapshot.linked_tables.is_empty() {
-        ui.text("(none linked)");
+        ui.plain_text("(none linked)");
     } else {
         let height =
             ui.frame_height_with_spacing() * (snapshot.linked_tables.len().min(8) + 1) as f32;
@@ -205,11 +206,11 @@ fn draw_linked_table_row(
     let _identity = ui.push_id(format!("linked-table:{}", table.id));
     ui.table_next_row();
     ui.table_next_column();
-    ui.text(&table.source_document);
+    ui.plain_text(&table.source_document);
     ui.table_next_column();
-    ui.text(table.linked.as_deref().unwrap_or_default().join(", "));
+    ui.plain_text(table.linked.as_deref().unwrap_or_default().join(", "));
     ui.table_next_column();
-    ui.text(linked_health_label(&table.health));
+    ui.plain_text(linked_health_label(&table.health));
     ui.table_next_column();
     if crate::widget_abi::button(ui, "Delete", [0.; 2]) {
         actions.push(GuiParameterAction::DeleteLinkedTable {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Open dialog: choose a file, look at it, and say how it should open.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::file_list::FileRequest;
 use crate::application::document_saving::folder_browser::{
     BROWSER_COLUMN_WIDTH, DialogEnd, DialogEscape, FileTypeList, FolderBrowser, center_dialog,
@@ -230,8 +231,8 @@ impl OpenDialog {
         let Some(_message) = ui.begin_modal_popup(DEFER_TITLE) else {
             return;
         };
-        ui.text_wrapped(DEFER_MESSAGE);
-        ui.checkbox(
+        ui.plain_text_wrapped(DEFER_MESSAGE);
+        ui.check_row(
             "Do not show this message again",
             &mut self.defer_message_off,
         );

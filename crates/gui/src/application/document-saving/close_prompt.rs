@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo};
@@ -297,7 +298,7 @@ impl ClosePrompt {
             "Exit the sketch environment and continue?"
         };
         self.begin_semantics(ui, EXIT_ENVIRONMENT, message.into());
-        ui.text(message);
+        ui.plain_text(message);
         frequency_list(ui, state, ApplicationPrompt::ExitEnvironment, outcome);
         let choice = self.accessible_choice.take();
         let accepted = self.prompt_button(ui, "OK", crate::GuiClosePromptChoice::ContinueSketch)
@@ -343,7 +344,7 @@ impl ClosePrompt {
             document_name(state, id)
         );
         self.begin_semantics(ui, SAVE_CHANGES, message.clone());
-        ui.text(message);
+        ui.plain_text(message);
         self.show_shared_exit_documents(ui, state, id);
         frequency_list(ui, state, ApplicationPrompt::SaveChanges, outcome);
         if let Some(choice) = self.save_changes_buttons(ui) {
@@ -362,13 +363,13 @@ impl ClosePrompt {
         if others.is_empty() {
             return;
         }
-        ui.text("This answer also applies to:");
+        ui.plain_text("This answer also applies to:");
         ui.child_window("##shared-exit-documents")
             .size([360., 80.])
             .border(true)
             .build(|| {
                 for document in others {
-                    ui.text(document_name(state, document));
+                    ui.plain_text(document_name(state, document));
                 }
             });
     }
@@ -420,7 +421,7 @@ fn frequency_list(
         return;
     };
     for frequency in PromptFrequency::ALL {
-        if ui.selectable(frequency_label(frequency)) && frequency != current {
+        if ui.choice_row(frequency_label(frequency)) && frequency != current {
             outcome
                 .actions
                 .push(GuiShellAction::SetPromptFrequency { prompt, frequency });

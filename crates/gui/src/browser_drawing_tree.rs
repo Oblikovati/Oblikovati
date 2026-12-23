@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing browser branches derived from the authored sheets and views.
+use crate::accessible_controls::AccessibleControls;
 use crate::declarative::view_models::drawing::{
     GuiDrawingDocument as DrawingDocument, GuiDrawingSheetRecipe as DrawingSheetRecipe,
 };
@@ -197,7 +198,7 @@ pub(crate) fn nested_view_row(
             };
             if child_breaks.is_empty() {
                 if ui
-                    .selectable_config(format!(
+                    .choice_row_config(format!(
                         "     {display_label}###draw-child-{branch}-{row}-{child_idx}"
                     ))
                     .selected(child_selected)
@@ -277,7 +278,7 @@ fn draw_break_entry(
         .as_ref()
         .is_some_and(|(v, b)| v == view_name && b == break_name);
     if ui
-        .selectable_config(format!("     {break_name}###{id_suffix}"))
+        .choice_row_config(format!("     {break_name}###{id_suffix}"))
         .selected(selected)
         .build()
     {
@@ -333,7 +334,7 @@ pub(crate) fn title_block_row(
     );
     let chosen = ui.is_item_clicked() && !ui.is_item_toggled_open();
     if token.is_some() {
-        ui.text(TITLE_BLOCK_FIELD);
+        ui.plain_text(TITLE_BLOCK_FIELD);
     }
     chosen
 }

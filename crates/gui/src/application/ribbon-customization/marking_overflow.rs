@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit the ordered overflow commands in a marking-menu draft.
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::MarkingMenuView;
 
 pub(super) fn editor(ui: &Ui, menu: &mut MarkingMenuView, available: &[(&str, &str)]) {
-    ui.text("Overflow commands");
+    ui.plain_text("Overflow commands");
     ui.set_next_item_width(190.);
     if let Some(_combo) = ui.begin_combo("##add-marking-overflow", "Add command") {
         for &(id, name) in available {
-            if ui.selectable(name) {
+            if ui.choice_row(name) {
                 menu.overflow.get_or_insert_default().push(id.into());
             }
         }
@@ -43,7 +44,7 @@ fn overflow_row(ui: &Ui, index: usize, command: &mut String, available: &[(&str,
     ui.set_next_item_width(160.);
     if let Some(_combo) = ui.begin_combo(format!("##marking-overflow-{index}"), preview) {
         for &(id, name) in available {
-            if ui.selectable(name) {
+            if ui.choice_row(name) {
                 *command = id.into();
             }
         }

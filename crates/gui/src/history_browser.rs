@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
@@ -37,7 +38,7 @@ impl HistoryBrowser {
     fn contents(&mut self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         for history in &state.histories {
             let mut shown = self.selected.contains(&history.document);
-            if ui.checkbox(
+            if ui.check_row(
                 format!("{}##history-document-{}", history.name, history.document),
                 &mut shown,
             ) {
@@ -105,7 +106,7 @@ fn draw_timeline(
     locked: bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    ui.text(&history.name);
+    ui.plain_text(&history.name);
     let disabled = ui.begin_disabled(locked);
     draw_position(ui, history, "Open", 0, actions);
     for (index, entry) in history

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One sketch's browser row: choosing, opening and its menu.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
 pub(super) fn sketch_row(
     ui: &Ui,
@@ -67,10 +68,10 @@ fn curves_on_face(
             &format!("Curve On Face{}", row.ordinal),
         );
         if let Some(_popup) = ui.begin_popup_context_item() {
-            if ui.menu_item("Repeat Curve on Face") {
+            if ui.menu_row("Repeat Curve on Face") {
                 actions.push(GuiShellAction::Command("Sketch3D.CurveOnFace"));
             }
-            if ui.menu_item("Finish 3D Sketch") {
+            if ui.menu_row("Finish 3D Sketch") {
                 actions.push(GuiShellAction::Command("Sketch3D.Finish"));
             }
         }
@@ -109,7 +110,7 @@ fn circular_patterns(
         );
         if let Some(_popup) = ui.begin_popup_context_item()
             && ui
-                .menu_item_config("Edit Pattern")
+                .menu_row_config("Edit Pattern")
                 .enabled(edit_action.dispatchable(state))
                 .build()
         {
@@ -150,7 +151,7 @@ fn rectangular_patterns(
         );
         if let Some(_popup) = ui.begin_popup_context_item()
             && ui
-                .menu_item_config("Edit Pattern")
+                .menu_row_config("Edit Pattern")
                 .enabled(action.dispatchable(state))
                 .build()
         {
@@ -276,7 +277,7 @@ fn sketch_context_menu(
         "Edit Sketch"
     };
     let edit_selected = ui
-        .menu_item_config(edit_label)
+        .menu_row_config(edit_label)
         .enabled(action.dispatchable(state))
         .build();
     #[cfg(test)]
@@ -288,7 +289,7 @@ fn sketch_context_menu(
     }
     let edit_coord = GuiShellAction::Command("Sketch.EditCoordinateSystem");
     if ui
-        .menu_item_config("Edit Coordinate System")
+        .menu_row_config("Edit Coordinate System")
         .enabled(edit_coord.dispatchable(state) && row.inspection.is_ok())
         .build()
     {
@@ -304,7 +305,7 @@ fn sketch_context_menu(
             "Share Sketch"
         },
     );
-    if ui.menu_item("Properties") {
+    if ui.menu_row("Properties") {
         view.geometry.request(row.id, row.line_style.clone());
     }
     crate::sketch_delete::sketch_delete_menu(ui, state, row, view, actions);
@@ -315,7 +316,7 @@ fn sketch_context_menu(
         visible: !row.visible,
     };
     if ui
-        .menu_item_config("Visibility")
+        .menu_row_config("Visibility")
         .selected(row.visible)
         .enabled(visibility.dispatchable(state))
         .build()
@@ -327,7 +328,7 @@ fn sketch_context_menu(
         view.test_visibility_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
     }
     if ui
-        .menu_item_config("Dimension Visibility")
+        .menu_row_config("Dimension Visibility")
         .selected(row.dimensions_shown)
         .enabled(row.visible)
         .build()
@@ -340,7 +341,7 @@ fn sketch_context_menu(
             },
         });
     }
-    if ui.menu_item("Show Input")
+    if ui.menu_row("Show Input")
         && let Some(RelatedRow::Origin(place)) = state.browser.as_ref().and_then(|browser| {
             crate::application::model_browser::relationships::plane_of_sketch(browser, row.id)
         })
@@ -351,7 +352,7 @@ fn sketch_context_menu(
             choice: crate::GuiBrowserChoice::Nothing,
         });
     }
-    if ui.menu_item("Relationships") {
+    if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Sketch(row.id));
     }
     muted_menu_item(ui, "Export Sketch As");

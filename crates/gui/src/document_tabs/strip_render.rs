@@ -41,12 +41,9 @@ pub(super) fn home_tab(
     };
     ui.set_next_item_width(ui.calc_text_size("Home")[0] + HOME_TAB_ROOM);
     let shown = ui.tab_item_with_flags("###home-workspace-tab", None, flags);
-    crate::accessibility::record_last_item(
-        ui,
-        crate::GuiAccessibleRole::Tab,
-        "Home",
-        !state.transaction_open,
-    );
+    let role = crate::GuiAccessibleRole::Tab;
+    let (enabled, active) = (!state.transaction_open, Some(owner.home.active));
+    crate::accessibility::record_last_item_checked(ui, role, "Home", enabled, active);
     draw_tab_label(ui, owner.icons, IconGlyph::Home, "Home");
     if owner.home.active {
         crate::widget_abi::document_tab_underline(ui);
@@ -120,12 +117,7 @@ pub(super) fn document_tab(
             .is_some_and(|id| owner.detached.contains(&id));
     let selected = !behind && is_active_window(state, tab);
     let keep = draw_document_tab(ui, owner.icons, tab, selected, room);
-    crate::accessibility::record_last_item(
-        ui,
-        crate::GuiAccessibleRole::Tab,
-        &tab.name,
-        !state.transaction_open,
-    );
+    report_document_tab(ui, &tab.name, selected, !state.transaction_open);
     if selected {
         crate::widget_abi::document_tab_underline(ui);
     }
@@ -154,6 +146,17 @@ pub(super) fn document_tab(
         owner.home.active = false;
         actions.extend(activation(state, tab).filter(|action| action.dispatchable(state)));
     }
+}
+/// The close mark has no text of its own, so its name tells which document it closes.
+fn report_document_tab(ui: &Ui, name: &str, selected: bool, enabled: bool) {
+    use crate::{GuiAccessibleRole, accessibility};
+    let role = GuiAccessibleRole::Tab;
+    accessibility::record_last_item_checked(ui, role, name, enabled, Some(selected));
+    let ([_, top], [right, bottom]) = (ui.item_rect_min(), ui.item_rect_max());
+    let mark = ui.current_font_size() + ui.clone_style().frame_padding[0] * 2.;
+    let bounds = [right - mark, top, right, bottom];
+    let label = format!("Close {name}");
+    accessibility::record_widget(GuiAccessibleRole::Button, &label, bounds, enabled, false);
 }
 fn note_hovered_tab(
     ui: &Ui,

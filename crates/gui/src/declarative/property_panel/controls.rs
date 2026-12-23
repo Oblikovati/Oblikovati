@@ -2,6 +2,7 @@
 //! Stateless ImGui control, diagnostic, and lifecycle action renderers for [`PropertyPanelSpec`].
 
 use super::{CustomViewDrawer, PropertyPanelEvent};
+use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
     CustomViewId, PanelControlSpec, PanelPreset, PanelSection, PanelValue, PropertyPanelSpec,
@@ -116,7 +117,7 @@ fn draw_simple_control(
 ) {
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
-            let changed = ui.checkbox(format!("{label}##{id}"), checked);
+            let changed = ui.check_row(format!("{label}##{id}"), checked);
             crate::accessibility::record_last_item_checked(
                 ui,
                 crate::GuiAccessibleRole::CheckBox,
@@ -248,7 +249,7 @@ fn draw_radio_choice(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    ui.text(label);
+    ui.plain_text(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
     for (idx, opt) in options.iter().enumerate() {
         draw_radio_option(ui, id, idx, opt, selected, events);
@@ -280,7 +281,7 @@ fn draw_radio_option(
         ui.same_line();
     }
     let is_selected = selected == opt;
-    let clicked = ui.radio_button_bool(format!("{opt}##rad-{id}-{idx}"), is_selected);
+    let clicked = ui.radio_row(format!("{opt}##rad-{id}-{idx}"), is_selected);
     let checked = Some(is_selected || clicked);
     let role = crate::GuiAccessibleRole::RadioButton;
     crate::accessibility::record_last_item_checked(ui, role, opt, true, checked);
@@ -342,7 +343,7 @@ pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
             Severity::Info => ui.style_color(StyleColor::TextDisabled),
         };
         let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
-        ui.text_wrapped(&diag.message);
+        ui.plain_text_wrapped(&diag.message);
     }
 }
 

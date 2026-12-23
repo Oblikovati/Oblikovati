@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction, GuiSketchTool, ribbon_split};
 use imgui::Ui;
 
@@ -97,7 +98,7 @@ fn circular_tool_choices(
             ui.close_current_popup();
             return;
         }
-        if ui.menu_item(choice.menu_label()) {
+        if ui.menu_row(choice.menu_label()) {
             actions.push(action);
         }
     }

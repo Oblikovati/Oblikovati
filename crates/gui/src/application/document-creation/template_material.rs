@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{GuiCommandState, GuiDocumentTemplate, GuiTemplateKind, TemplateChoice};
 use crate::GuiTemplateMaterial;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
 pub(super) fn material_detail(ui: &Ui, state: &GuiCommandState, selected: &TemplateChoice) {
@@ -12,7 +13,7 @@ pub(super) fn material_detail(ui: &Ui, state: &GuiCommandState, selected: &Templ
             .map(|material| material_caption(Some(material))),
     };
     if let Some(label) = label {
-        ui.text_wrapped(label);
+        ui.plain_text_wrapped(label);
     }
 }
 fn material_label(state: &GuiCommandState, selected: GuiDocumentTemplate) -> Option<String> {

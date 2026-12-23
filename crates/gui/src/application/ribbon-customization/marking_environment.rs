@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Available profiles in the canvas menu editor.
 use crate::GuiAuthoringContext;
+use crate::accessible_controls::AccessibleControls;
 use imgui::{ComboBoxFlags, Ui};
 use oblikovati_api::types::{self, Environment};
 
@@ -72,7 +73,7 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
     };
     for (label, choice) in CHOICES {
         if ui
-            .selectable_config(label)
+            .choice_row_config(label)
             .selected(choice == Some(*selected))
             .disabled(choice.is_none())
             .build()
@@ -113,7 +114,7 @@ pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> boo
     };
     for &label in choices {
         let selected = label == "None Selected";
-        ui.selectable_config(label)
+        ui.choice_row_config(label)
             .selected(selected)
             .disabled(!selected)
             .build();

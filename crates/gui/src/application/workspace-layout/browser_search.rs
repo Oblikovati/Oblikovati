@@ -6,6 +6,7 @@ use super::{
     GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiShellAction, ORIGIN_ROWS, Ui, drawing_tree,
 };
 use super::{HIGHLIGHT, NO_RESULTS, match_start};
+use crate::accessible_controls::AccessibleControls;
 
 /// One line of a search's results: a match, or a row above one, kept so its place can be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -308,7 +309,7 @@ fn drawing_results(
         return;
     }
     for (branch, rows) in branches {
-        ui.text(branch);
+        ui.plain_text(branch);
         ui.indent();
         for row in rows {
             result_row(ui, &row, query);
@@ -317,7 +318,7 @@ fn drawing_results(
     }
 }
 fn result_row(ui: &Ui, row: &str, query: &str) {
-    ui.text(row);
+    ui.plain_text(row);
     highlight_last_item(ui, row, query);
 }
 fn highlight_last_item(ui: &Ui, row: &str, query: &str) {

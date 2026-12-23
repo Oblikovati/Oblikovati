@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The document's own browser row: choosing it, and the commands on the whole document.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::{BrowserView, muted_menu_item};
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction, GuiViewCommand};
 use imgui::{MouseButton, Ui};
@@ -46,7 +47,7 @@ pub(crate) fn root_row(
         crate::browser::browser_art::prefix(ui, view, glyph, ui.cursor_screen_pos());
         ui.dummy([16., ui.text_line_height()]);
         ui.same_line_with_spacing(0., 4.);
-        ui.text(&browser.name);
+        ui.plain_text(&browser.name);
         crate::accessibility::record_last_item(
             ui,
             crate::GuiAccessibleRole::TreeItem,
@@ -107,7 +108,7 @@ fn root_menu(
     }
     file_location_item(ui, state, actions);
     if ui
-        .menu_item_config("Copy File Path")
+        .menu_row_config("Copy File Path")
         .enabled(browser.path.is_some())
         .build()
     {
@@ -117,13 +118,13 @@ fn root_menu(
     muted_menu_item(ui, "Create Drawing View");
     muted_menu_item(ui, "Open Drawing");
     ui.separator();
-    if ui.menu_item("Expand All Children") {
+    if ui.menu_row("Expand All Children") {
         view.set_expansion(true);
     }
-    if ui.menu_item("Collapse All Children") {
+    if ui.menu_row("Collapse All Children") {
         view.set_expansion(false);
     }
-    if ui.menu_item("Find in Window") {
+    if ui.menu_row("Find in Window") {
         find_in_window(view, ui, actions);
     }
 }
@@ -136,7 +137,7 @@ pub(super) fn file_location_item(
     let request = state.document.map(GuiShellAction::OpenDocumentFolder);
     let enabled = request.as_ref().is_some_and(|action| action.enabled(state));
     if ui
-        .menu_item_config("Open File Location")
+        .menu_row_config("Open File Location")
         .enabled(enabled)
         .build()
         && let Some(action) = request

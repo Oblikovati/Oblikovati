@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The model browser's own commands: expanding its tree and searching its rows.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::{
     feature_properties::FeatureProperties, find_dialog::FindDialog,
     geometry_properties::GeometryProperties, relationships::RelationshipsDialog,
@@ -188,16 +189,16 @@ impl BrowserView {
         };
         if !drawing {
             // The choice is kept for the tree's selection sync, which scrolls only when it is on.
-            ui.checkbox("Autoscroll", &mut self.autoscroll);
+            ui.check_row("Autoscroll", &mut self.autoscroll);
         }
-        if ui.menu_item("Expand All") {
+        if ui.menu_row("Expand All") {
             self.expansion = Some(true);
         }
-        if ui.menu_item("Collapse All") {
+        if ui.menu_row("Collapse All") {
             self.expansion = Some(false);
         }
         if !drawing {
-            if ui.menu_item("Find") {
+            if ui.menu_row("Find") {
                 self.find.request();
             }
             self.display_preferences(ui);
@@ -210,7 +211,7 @@ impl BrowserView {
             muted_menu_item(ui, "Hide UCS");
             let hidden = self.hide_work_features;
             if ui
-                .menu_item_config("Hide Work Features")
+                .menu_row_config("Hide Work Features")
                 .selected(hidden)
                 .build()
             {
@@ -221,14 +222,14 @@ impl BrowserView {
             for row in [notes, documents, warnings] {
                 muted_menu_item(ui, row);
             }
-            ui.menu_item_config("Show Extended Names")
+            ui.menu_row_config("Show Extended Names")
                 .build_with_ref(&mut self.show_extended_names);
             for row in rest {
                 muted_menu_item(ui, row);
             }
-            ui.menu_item_config("Auto expand Representations Folder on Open")
+            ui.menu_row_config("Auto expand Representations Folder on Open")
                 .build_with_ref(&mut self.auto_expand_representations.0);
-            ui.menu_item_config("Design View Expansion")
+            ui.menu_row_config("Design View Expansion")
                 .build_with_ref(&mut self.design_view_expansion);
         });
     }
@@ -427,7 +428,7 @@ impl BrowserView {
     }
 }
 pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
-    ui.menu_item_config(label).enabled(false).build();
+    ui.menu_row_config(label).enabled(false).build();
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text("This command is not available in this build.");
     }

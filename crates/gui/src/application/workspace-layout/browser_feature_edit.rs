@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 
 pub(super) fn datum_visibility_menu_item(
     ui: &imgui::Ui,
@@ -12,7 +13,7 @@ pub(super) fn datum_visibility_menu_item(
         return;
     }
     let visible = !browser.hidden_datums.contains(&feature.id);
-    if ui.menu_item_config("Visibility").selected(visible).build() {
+    if ui.menu_row_config("Visibility").selected(visible).build() {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: crate::GuiBrowserChoice::DatumVisible {
@@ -65,7 +66,7 @@ pub(super) fn feature_delete_menu_item(
     let enabled = delete.dispatchable(state)
         && state.authoring != crate::GuiAuthoringContext::Sketch
         && state.active_spatial_sketch.is_none();
-    if ui.menu_item_config("Delete").enabled(enabled).build() {
+    if ui.menu_row_config("Delete").enabled(enabled).build() {
         actions.push(delete);
     }
 }

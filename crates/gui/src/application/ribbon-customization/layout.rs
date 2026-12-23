@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Layout of the Customize window and its command lists.
 use super::{RibbonCustomization, Ui};
+use crate::accessible_controls::AccessibleControls;
 use imgui::StyleVar;
 
 const DEFAULT_SIZE: [f32; 2] = [760., 590.];
@@ -15,11 +16,11 @@ pub(super) fn source_sort_header(ui: &Ui, width: f32) -> bool {
 
 pub(super) fn target_headings(ui: &Ui) {
     let origin = ui.cursor_pos()[0] + ui.clone_style().window_padding[0];
-    ui.text("Name");
+    ui.plain_text("Name");
     for (offset, label) in TARGET_OPTIONS_X.into_iter().zip(["Large", "Text"]) {
         let center = origin + offset + ui.frame_height() * 0.5;
         same_row_at(ui, center - ui.calc_text_size(label)[0] * 0.5);
-        ui.text(label);
+        ui.plain_text(label);
     }
 }
 
@@ -51,15 +52,15 @@ impl RibbonCustomization {
         self.ribbon_tab_active = false;
         self.marking_selector_open = false;
         if let Some(_tabs) = ui.tab_bar("##customize-tabs") {
-            if let Some(_ribbon) = ui.tab_item("Ribbon") {
+            if let Some(_ribbon) = ui.page_tab("Ribbon") {
                 self.ribbon_tab_active = true;
-                ui.text("Customize user commands");
+                ui.plain_text("Customize user commands");
                 self.lists(ui);
             }
-            if let Some(_keyboard) = ui.tab_item("Keyboard") {
+            if let Some(_keyboard) = ui.page_tab("Keyboard") {
                 self.keyboard_catalog(ui);
             }
-            if let Some(_marking) = ui.tab_item("Marking Menu") {
+            if let Some(_marking) = ui.page_tab("Marking Menu") {
                 self.marking_editor(ui);
             }
         }

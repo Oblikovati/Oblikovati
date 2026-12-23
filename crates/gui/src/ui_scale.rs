@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAtlas, GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{Context, FontConfig, FontGlyphRanges, FontId, FontSource, TextureId, Ui};
@@ -299,7 +300,7 @@ impl GuiScalePreferences {
                 if body.visible {
                     {
                         let _semi = ui_semibold_font(ui);
-                        ui.text("UI");
+                        ui.plain_text("UI");
                     }
                     ui.separator();
                     ui.text_colored(crate::theme::text_secondary(ui), "Text size");
@@ -378,13 +379,12 @@ fn scale_choices(
     actions: &mut Vec<GuiShellAction>,
     #[cfg(test)] scale_200_bounds: &mut Option<[[f32; 2]; 2]>,
 ) {
-    if ui.radio_button_bool("Automatic", options.saved_font().is_none()) {
+    if ui.radio_row("Automatic", options.saved_font().is_none()) {
         actions.push(GuiShellAction::SetUiScale(options.with_automatic_font()));
     }
     for percent in [75_u16, 100, 125, 150, 175, 200] {
         let scale = f32::from(percent) / 100.;
-        let selected =
-            ui.radio_button_bool(format!("{percent}%"), options.saved_font() == Some(scale));
+        let selected = ui.radio_row(format!("{percent}%"), options.saved_font() == Some(scale));
         #[cfg(test)]
         if percent == 200 {
             *scale_200_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);

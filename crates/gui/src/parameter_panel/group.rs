@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::request_state::ParameterEditRequest;
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 use oblikovati_api::types::ParameterGroupKey;
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiParameterGroupEdit {
@@ -39,7 +40,7 @@ super::request_state::impl_parameter_modal_methods! {
     action_variant: Group,
     clear_extra: |this| this.name.clear(),
     draw_fields: |this, ui| {
-        ui.text("Group name:");
+        ui.plain_text("Group name:");
         ui.input_text("##group-name", &mut this.name).build();
     }
 }

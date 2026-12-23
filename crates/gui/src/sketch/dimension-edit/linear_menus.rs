@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dimension orientation/type context menus and duplicate-dimension warning modal.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiDimensionAction, GuiFrameRequest, GuiShellAction};
 use imgui::{Key, Ui};
 use oblikovati_api::types::{
@@ -56,7 +57,7 @@ pub(super) fn style_error_modal(
     let Some(_popup) = ui.begin_modal_popup(STYLE_ERROR_TITLE) else {
         return true;
     };
-    ui.text_wrapped("Change Style of Multiple Sketch Objects: problems encountered while executing this command.");
+    ui.plain_text_wrapped("Change Style of Multiple Sketch Objects: problems encountered while executing this command.");
     ui.separator();
     let part_name = state
         .browser
@@ -69,7 +70,7 @@ pub(super) fn style_error_modal(
         .border(true)
         .build(|| {
             if let Some(_root) = ui.tree_node_config(part_name).push() {
-                ui.text_wrapped(message);
+                ui.plain_text_wrapped(message);
             }
         });
     ui.spacing();
@@ -111,7 +112,7 @@ pub(super) fn selection_priority_menu(
     ] {
         let action = GuiShellAction::Dimension(GuiDimensionAction::SetSelectionPriority(choice));
         if ui
-            .menu_item_config(label)
+            .menu_row_config(label)
             .selected(state.sketch_selection_priority == choice)
             .enabled(action.enabled(state))
             .build()
@@ -149,7 +150,7 @@ pub(super) fn duplicate_warning(
     let Some(_popup) = ui.begin_modal_popup(title) else {
         return true;
     };
-    ui.text(crate::dimensions::DUPLICATE_DIMENSION_REFUSAL);
+    ui.plain_text(crate::dimensions::DUPLICATE_DIMENSION_REFUSAL);
     if crate::widget_abi::button(ui, "Cancel", [0.; 2]) || ui.is_key_pressed_no_repeat(Key::Escape)
     {
         actions.push(GuiShellAction::Dimension(GuiDimensionAction::Cancel {
@@ -183,7 +184,7 @@ pub(crate) fn orientation_menu(
     ] {
         let action = GuiShellAction::Dimension(GuiDimensionAction::SetOrientation(value.into()));
         if ui
-            .menu_item_config(label)
+            .menu_row_config(label)
             .selected(current == value)
             .enabled(action.enabled(state))
             .build()
@@ -197,7 +198,7 @@ pub(crate) fn orientation_menu(
         .as_ref()
         .is_none_or(|settings| settings.edit_dimensions_when_created);
     if ui
-        .menu_item_config("Edit Dimension")
+        .menu_row_config("Edit Dimension")
         .selected(edit_checked)
         .enabled(state.document.is_some() && state.document_sketch_settings.is_some())
         .build()
@@ -246,7 +247,7 @@ pub(crate) fn dimension_type_menu(
         for &(label, kind) in entries {
             let action = GuiShellAction::Dimension(GuiDimensionAction::SetType(kind.into()));
             if ui
-                .menu_item_config(label)
+                .menu_row_config(label)
                 .selected(menu.current == kind)
                 .enabled(action.enabled(state))
                 .build()

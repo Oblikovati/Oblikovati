@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The navigation bar beside the orientation control: Pan, Zoom and Orbit as running commands.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 #[path = "navigation_buttons.rs"]
 mod navigation_buttons;
@@ -196,7 +197,7 @@ impl NavigationBar {
             ("Rotate at Angle", OrbitAction::RotateAtAngle),
         ] {
             let row = ui
-                .menu_item_config(label)
+                .menu_row_config(label)
                 .selected(self.orbit_action == action)
                 .build();
             if row {
@@ -232,7 +233,7 @@ impl NavigationBar {
         };
         for action in ZoomAction::ALL {
             let row = ui
-                .menu_item_config(action.label())
+                .menu_row_config(action.label())
                 .selected(self.zoom_action == action)
                 .build();
             if row {
@@ -312,7 +313,7 @@ impl NavigationBar {
         let Some(_menu) = ui.begin_popup(REPEAT_MENU) else {
             return;
         };
-        if ui.menu_item("Repeat Navigation Wheel") {
+        if ui.menu_row("Repeat Navigation Wheel") {
             self.wheel.request();
         }
     }
@@ -387,10 +388,10 @@ impl NavigationBar {
         let Some(_menu) = ui.begin_popup(VIEW_MENU) else {
             return;
         };
-        if ui.menu_item("Done") || ui.menu_item("OK") {
+        if ui.menu_row("Done") || ui.menu_row("OK") {
             self.end(actions);
         }
-        if ui.menu_item("Home View") {
+        if ui.menu_row("Home View") {
             actions.push(GuiShellAction::Home);
         }
         for (label, other) in [
@@ -401,11 +402,11 @@ impl NavigationBar {
             let running = other == mode
                 || (other == GuiNavigationMode::Orbit
                     && mode == GuiNavigationMode::ConstrainedOrbit);
-            if !running && ui.menu_item(label) {
+            if !running && ui.menu_row(label) {
                 self.start(other, actions);
             }
         }
-        if ui.menu_item("Previous View") {
+        if ui.menu_row("Previous View") {
             actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Previous));
         }
     }

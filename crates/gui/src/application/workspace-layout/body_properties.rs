@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Body Properties dialog: a body's physical values on request, and its appearance override.
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiBrowserBody, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::{Key, Ui};
@@ -125,7 +126,7 @@ impl BodyPropertiesDialog {
         document: u64,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        ui.text(&body.name);
+        ui.plain_text(&body.name);
         ui.same_line();
         if crate::widget_abi::button(ui, "Update", [0.; 2]) {
             actions.push(GuiShellAction::UpdateBodyProperties {
@@ -150,7 +151,7 @@ impl BodyPropertiesDialog {
             return;
         };
         if ui
-            .selectable_config(AS_PART)
+            .choice_row_config(AS_PART)
             .selected(chosen.is_empty())
             .build()
         {
@@ -158,7 +159,7 @@ impl BodyPropertiesDialog {
         }
         for choice in &browser.appearances {
             let row = ui
-                .selectable_config(&choice.name)
+                .choice_row_config(&choice.name)
                 .selected(choice.id == chosen)
                 .build();
             if row {
@@ -195,19 +196,19 @@ fn physical_rows(ui: &Ui, body: &GuiBrowserBody) {
             .map_or(NOT_CALCULATED, pick)
             .to_owned()
     };
-    ui.text("General Properties");
-    ui.text(format!("Mass: {}", shown(|row| &row.mass)));
-    ui.text(format!("Area: {}", shown(|row| &row.area)));
-    ui.text(format!("Volume: {}", shown(|row| &row.volume)));
-    ui.text(format!("X: {}", shown(|row| &row.center[0])));
-    ui.text(format!("Y: {}", shown(|row| &row.center[1])));
-    ui.text(format!("Z: {}", shown(|row| &row.center[2])));
+    ui.plain_text("General Properties");
+    ui.plain_text(format!("Mass: {}", shown(|row| &row.mass)));
+    ui.plain_text(format!("Area: {}", shown(|row| &row.area)));
+    ui.plain_text(format!("Volume: {}", shown(|row| &row.volume)));
+    ui.plain_text(format!("X: {}", shown(|row| &row.center[0])));
+    ui.plain_text(format!("Y: {}", shown(|row| &row.center[1])));
+    ui.plain_text(format!("Z: {}", shown(|row| &row.center[2])));
 }
 /// Listed as observed; this build keeps no overrides for it to clear.
 fn muted_checkbox(ui: &Ui) {
     let _muted = ui.begin_disabled(true);
     let mut unchecked = false;
-    ui.checkbox("Clear All Overrides", &mut unchecked);
+    ui.check_row("Clear All Overrides", &mut unchecked);
 }
 
 #[cfg(test)]

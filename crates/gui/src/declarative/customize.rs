@@ -2,6 +2,7 @@
 //! Declarative Marking Menu and Customize views backed directly by `CommandCatalog` and `KeyboardRouter`.
 
 use super::{DeclarativeGuiEvent, DeclarativeQuickAccess};
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::MarkingMenuView;
 use oblikovati_command_core::{CommandCatalog, KeyboardRouter, ShortcutChord};
@@ -56,7 +57,7 @@ impl DeclarativeMarkingMenu {
         };
         for entry in Self::resolve_sectors(catalog, view) {
             if ui
-                .menu_item_config(format!("{}##mm-{}", entry.display_name, entry.sector))
+                .menu_row_config(format!("{}##mm-{}", entry.display_name, entry.sector))
                 .enabled(entry.enabled)
                 .build()
             {
@@ -175,7 +176,7 @@ impl DeclarativeCustomize {
             .chord_drafts
             .entry(row.operation_id.clone())
             .or_insert_with(|| row.chord.map_or_else(String::new, |c| c.to_string()));
-        ui.text(&row.display_name);
+        ui.plain_text(&row.display_name);
         ui.same_line();
         ui.set_next_item_width(96.);
         let entered = ui

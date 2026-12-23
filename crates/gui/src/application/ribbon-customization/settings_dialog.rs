@@ -2,6 +2,7 @@
 //! Exchange applied ribbon settings and stage imports through the shared file browser.
 use super::settings_xml::{self, SettingsDocument};
 use super::{RibbonCustomization, interface_export::Sections};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::folder_browser::{
     DialogEnd, DialogEscape, FileFilter, FolderBrowser, center_dialog, dialog_buttons,
     file_name_field_focused, full_path,
@@ -165,11 +166,11 @@ impl SettingsDialog {
         ui.separator();
         let entered =
             file_name_field_focused(ui, &mut draft.name, std::mem::take(&mut draft.focus_name));
-        ui.text("Files of type");
+        ui.plain_text("Files of type");
         ui.same_line();
-        ui.text("XML Files (*.xml)");
+        ui.plain_text("XML Files (*.xml)");
         if let Some(error) = &draft.error {
-            ui.text_wrapped(error);
+            ui.plain_text_wrapped(error);
         }
         let end = dialog_buttons(
             ui,
@@ -225,8 +226,8 @@ fn missing_warning(ui: &Ui, draft: &mut DialogDraft) {
     let Some(_warning) = ui.begin_modal_popup(MISSING_FILE) else {
         return;
     };
-    ui.text_wrapped(format!("File {path:?} was not found."));
-    ui.text("Check the file name.");
+    ui.plain_text_wrapped(format!("File {path:?} was not found."));
+    ui.plain_text("Check the file name.");
     if ui.button("OK") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
         draft.missing = None;
         draft.focus_name = true;

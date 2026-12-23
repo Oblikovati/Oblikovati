@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The location, listing and bottom row that the Save As and Open dialogs share.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::{FolderEntry, GuiFolders};
 use imgui::{Condition, Key, Ui};
 use std::{path::Path, rc::Rc};
@@ -196,7 +197,7 @@ impl FolderBrowser {
         };
         for (view, label) in FileListView::MENU {
             if ui
-                .menu_item_config(label)
+                .menu_row_config(label)
                 .selected(self.view == view)
                 .build()
             {
@@ -249,7 +250,7 @@ impl FolderBrowser {
     }
     fn location(&mut self, ui: &Ui, label: &str) {
         ui.align_text_to_frame_padding();
-        ui.text(label);
+        ui.plain_text(label);
         ui.same_line_with_spacing(0., LABEL_GAP);
         ui.set_next_item_width(LOCATION_FIELD_WIDTH);
         let entered = ui
@@ -389,7 +390,7 @@ pub(crate) fn file_name_field(ui: &Ui, name: &mut String) -> bool {
 /// Focus and select the filename after a dialog warning; example: `file_name_field_focused(ui, name, true)`.
 pub(crate) fn file_name_field_focused(ui: &Ui, name: &mut String, focus: bool) -> bool {
     ui.align_text_to_frame_padding();
-    ui.text("File name");
+    ui.plain_text("File name");
     ui.same_line_with_pos(110.);
     if focus || ui.is_window_appearing() {
         ui.set_keyboard_focus_here();
@@ -406,7 +407,7 @@ pub(crate) fn file_name_field_focused(ui: &Ui, name: &mut String, focus: bool) -
 /// Draw the file type list; example: `file_type_field(ui, &types, &mut draft.file_type)`.
 pub(crate) fn file_type_field(ui: &Ui, types: &FileTypeList, file_type: &mut usize) {
     ui.align_text_to_frame_padding();
-    ui.text("Files of type");
+    ui.plain_text("Files of type");
     ui.same_line_with_pos(110.);
     ui.set_next_item_width(-1.);
     let labels = types.labels();

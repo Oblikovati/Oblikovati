@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The bottom status line: the current prompt, and how much an edited sketch still needs.
 use crate::GuiFrameRequest;
+use crate::accessible_controls::AccessibleControls;
 use imgui::{StyleColor, Ui, WindowFlags};
 use oblikovati_api::types::{TOKEN_CHROME_WINDOW_BG, TOKEN_DIMENSION_DRIVEN};
 
@@ -65,7 +66,7 @@ pub(crate) fn status_bar(
             );
             let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
             crate::widget_abi::cursor_position(ui, [prompt_x, y]);
-            ui.text(&prompt);
+            ui.plain_text(&prompt);
             crate::accessibility::record_current_window(
                 ui,
                 crate::GuiAccessibleRole::StatusBar,
@@ -193,7 +194,7 @@ fn draw_telemetry(
                 ui.style_color(StyleColor::NavHighlight),
             )),
         };
-        ui.text(cell);
+        ui.plain_text(cell);
         right = left - 2. * CELL_GAP;
     }
 }

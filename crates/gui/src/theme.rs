@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use imgui::StyleColor;
 use oblikovati_api::types::*;
 use oblikovati_command_core::ThemePalette;
@@ -269,7 +270,7 @@ pub(crate) fn floating_property_shadow(ui: &imgui::Ui) {
 pub(crate) fn property_label(ui: &imgui::Ui, label: &str) {
     let value_start = ui.cursor_pos()[0] + ui.content_region_avail()[0] * 0.4;
     ui.align_text_to_frame_padding();
-    ui.text(label);
+    ui.plain_text(label);
     ui.same_line_with_pos(value_start);
     ui.set_next_item_width(-1.);
 }

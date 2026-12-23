@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Independent dock windows that ImGui combines into one native tab group.
 
+use crate::accessible_controls::AccessibleControls;
 const IDLE_STATUS: &str = "Ready";
 const MESSAGE_CAPACITY: usize = 200;
 
@@ -224,7 +225,7 @@ impl DockPanels {
         }
         ui.text_disabled("Application messages");
         for message in &self.messages {
-            ui.text_wrapped(message);
+            ui.plain_text_wrapped(message);
         }
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The small windows the Find dialog opens: grouping, no match, and its saved searches.
 use super::find_criteria::{FindCriterion, FindObject};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_saving::folder_browser::center_dialog;
 use imgui::Ui;
 
@@ -28,8 +29,8 @@ pub(super) struct SavedSearch {
 pub(super) fn group_prompt(ui: &Ui) -> Option<bool> {
     center_dialog(ui, PROMPT_SIZE);
     let _prompt = ui.begin_modal_popup(GROUP_TITLE)?;
-    ui.text(GROUP_MESSAGE);
-    ui.text(GROUP_QUESTION);
+    ui.plain_text(GROUP_MESSAGE);
+    ui.plain_text(GROUP_QUESTION);
     let yes = crate::widget_abi::button(ui, "Yes", BUTTON);
     ui.same_line();
     let no = crate::widget_abi::button(ui, "No", BUTTON);
@@ -44,7 +45,7 @@ pub(super) fn no_match_message(ui: &Ui) {
     let Some(_message) = ui.begin_modal_popup(NO_MATCH_TITLE) else {
         return;
     };
-    ui.text(NO_MATCH_MESSAGE);
+    ui.plain_text(NO_MATCH_MESSAGE);
     if crate::widget_abi::button(ui, "OK", BUTTON) {
         ui.close_current_popup();
     }

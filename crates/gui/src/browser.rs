@@ -3,6 +3,7 @@
 pub(crate) mod browser_drawing_sheet;
 #[path = "browser_drawing_tree.rs"]
 pub(crate) mod drawing_tree;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
@@ -27,7 +28,7 @@ pub(crate) fn browser_contents(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let Some(browser) = &state.browser else {
-        ui.text("(no document)");
+        ui.plain_text("(no document)");
         return;
     };
     if ui.is_window_hovered()
@@ -78,7 +79,7 @@ impl BrowserTree<'_> {
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
             GuiBrowserKind::Assembly => self.assembly(view, actions),
             GuiBrowserKind::Drawing => self.drawing(view, actions),
-            GuiBrowserKind::Presentation => self.ui.text("Scene1"),
+            GuiBrowserKind::Presentation => self.ui.plain_text("Scene1"),
         }
     }
     fn branch(&self, label: &str, default_open: bool) -> Option<imgui::TreeNodeToken<'_>> {
@@ -202,7 +203,7 @@ impl BrowserTree<'_> {
                 } else {
                     let clicked = self
                         .ui
-                        .selectable_config(format!("     {name}###draw-row-{branch}-{row}"))
+                        .choice_row_config(format!("     {name}###draw-row-{branch}-{row}"))
                         .selected(selected)
                         .build();
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);

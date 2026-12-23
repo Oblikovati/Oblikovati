@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keyboard and mouse selection of the customized ribbon target.
 use super::{RibbonCustomization, RibbonTab, category::move_cursor};
+use crate::accessible_controls::AccessibleControls;
 use imgui::{Key, Ui};
 
 const TARGETS: [RibbonTab; 7] = [
@@ -51,7 +52,7 @@ impl RibbonCustomization {
         let enter = ui.is_key_pressed_no_repeat(Key::Enter);
         for (index, target) in TARGETS.into_iter().enumerate() {
             let clicked = ui
-                .selectable_config(target_caption(target, ""))
+                .choice_row_config(target_caption(target, ""))
                 .selected(index == self.target_cursor)
                 .build();
             if clicked || (enter && index == self.target_cursor) {
@@ -66,7 +67,7 @@ impl RibbonCustomization {
             ("Assembly", UNAVAILABLE_ASSEMBLY_TABS),
         ] {
             for tab in tabs {
-                ui.selectable_config(format!("{environment} | {tab}"))
+                ui.choice_row_config(format!("{environment} | {tab}"))
                     .disabled(true)
                     .build();
                 if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {

@@ -3,6 +3,7 @@
 //! `oblikovati_command_core::CommandCatalog::search` and `KeyboardRouter`.
 
 use super::DeclarativeGuiEvent;
+use crate::accessible_controls::AccessibleControls;
 use imgui::{Key, Ui};
 use oblikovati_api::wire::SearchCommandsArgs;
 use oblikovati_command_core::{CommandCatalog, KeyboardRouter};
@@ -116,7 +117,7 @@ impl CatalogCommandSearch {
             ui.close_current_popup();
             return;
         }
-        ui.text("Search Commands");
+        ui.plain_text("Search Commands");
         if std::mem::take(&mut self.focus_input) {
             ui.set_keyboard_focus_here();
         }
@@ -149,7 +150,7 @@ fn draw_match_rows(
         }
         let label = format_match_label(row, idx);
         let _dis = (!row.enabled).then(|| ui.begin_disabled(true));
-        if ui.selectable(&label) && row.enabled {
+        if ui.choice_row(&label) && row.enabled {
             events.push(DeclarativeGuiEvent::ExecuteCommand(row.command_id.clone()));
             ui.close_current_popup();
             return;

@@ -3,6 +3,7 @@
 //! through a single `DeclarativeGuiEvent::EditFeature(FeatureId)` path for editable Part features.
 
 use super::DeclarativeGuiEvent;
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::{MouseButton, StyleColor, Ui};
@@ -95,7 +96,7 @@ impl DeclarativeModelBrowser {
         let mut open = true;
         crate::widget_abi::window_size(ui, [260., 460.], imgui::Condition::FirstUseEver);
         Self::dockable_window(ui, DECLARATIVE_MODEL_BROWSER_TITLE, &mut open).build(|| {
-            ui.text(document_title);
+            ui.plain_text(document_title);
             crate::accessibility::record_last_item(
                 ui,
                 crate::GuiAccessibleRole::TreeItem,
@@ -152,7 +153,7 @@ impl DeclarativeModelBrowser {
             return;
         };
         self.selected = Some(row.id);
-        if row.editable && ui.menu_item("Edit Feature") {
+        if row.editable && ui.menu_row("Edit Feature") {
             self.trigger_edit_feature(row.id, events);
         }
     }

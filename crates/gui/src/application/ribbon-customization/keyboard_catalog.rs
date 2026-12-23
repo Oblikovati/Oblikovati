@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::RibbonCustomization;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::wire::BindingInfo;
 
@@ -64,12 +65,12 @@ impl RibbonCustomization {
     }
     pub(super) fn keyboard_catalog(&mut self, ui: &Ui) {
         let Some(draft) = &self.keyboard_draft else {
-            ui.text("Keyboard shortcuts are unavailable.");
+            ui.plain_text("Keyboard shortcuts are unavailable.");
             return;
         };
         let bindings = draft.catalog();
         let mut default_aliases = draft.default_aliases();
-        ui.text("Keyboard shortcuts");
+        ui.plain_text("Keyboard shortcuts");
         ui.set_next_item_width(130.);
         ui.combo_simple_string(
             "Categories",
@@ -96,7 +97,7 @@ impl RibbonCustomization {
             .build(|| {
                 ui.columns(4, "##keyboard-columns", true);
                 for title in ["Keys", "Command Name", "Type", "Category"] {
-                    ui.text(title);
+                    ui.plain_text(title);
                     ui.next_column();
                 }
                 ui.separator();
@@ -108,12 +109,12 @@ impl RibbonCustomization {
                 ) {
                     let label = format!("{}##{}", binding.chord, binding.action_id);
                     let selected_key = ui
-                        .selectable_config(label)
+                        .choice_row_config(label)
                         .selected(self.keyboard_selected.as_deref() == Some(&binding.action_id))
                         .build();
                     ui.next_column();
                     let selected_name = ui
-                        .selectable_config(format!(
+                        .choice_row_config(format!(
                             "{}##name-{}",
                             binding.display_name, binding.action_id
                         ))
@@ -127,13 +128,13 @@ impl RibbonCustomization {
                     }
                     ui.next_column();
                     for value in [&binding.kind, &category(binding)] {
-                        ui.text(value);
+                        ui.plain_text(value);
                         ui.next_column();
                     }
                 }
                 ui.columns(1, "##keyboard-columns-end", false);
             });
-        if ui.checkbox(
+        if ui.check_row(
             "Use default multi-character command aliases",
             &mut default_aliases,
         ) && let Some(draft) = &mut self.keyboard_draft
@@ -190,7 +191,7 @@ impl RibbonCustomization {
             self.close_after_apply = false;
         }
         if let Some(error) = &self.keyboard_error {
-            ui.text_wrapped(error);
+            ui.plain_text_wrapped(error);
         }
     }
     fn stage_binding(&mut self, id: &str) -> Result<(), String> {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Modal feedback for sketch constraint creation, cursor badge, and ellipse axis preview.
 use super::frequency_label;
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction, GuiSketchConstraint};
 use imgui::Ui;
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
@@ -93,20 +94,20 @@ pub(crate) fn draw_dialog(
     };
     match dialog.kind {
         GuiConstraintDialogKind::FixedOrReference => {
-            ui.text("Cannot constrain or dimension reference or fixed geometry");
+            ui.plain_text("Cannot constrain or dimension reference or fixed geometry");
         }
         GuiConstraintDialogKind::OverConstrained => {
-            ui.text("Adding this constraint will over-constrain the sketch");
+            ui.plain_text("Adding this constraint will over-constrain the sketch");
         }
         GuiConstraintDialogKind::OverConstrainedDimension => {
-            ui.text("Adding this dimension will over-constrain the sketch.");
-            ui.text("Create a driven dimension?");
+            ui.plain_text("Adding this dimension will over-constrain the sketch.");
+            ui.plain_text("Create a driven dimension?");
         }
         GuiConstraintDialogKind::AlreadyExists => {
-            ui.text("Sketch constraint already exists");
+            ui.plain_text("Sketch constraint already exists");
         }
         GuiConstraintDialogKind::FailedToCreate => {
-            ui.text("Failed to create constraint");
+            ui.plain_text("Failed to create constraint");
         }
     }
     if prompt.is_some() {
@@ -119,7 +120,7 @@ pub(crate) fn draw_dialog(
             ui.spacing();
             for frequency in PromptFrequency::ALL {
                 let selected = *staged_frequency == frequency;
-                if ui.radio_button_bool(frequency_label(frequency), selected) {
+                if ui.radio_row(frequency_label(frequency), selected) {
                     *staged_frequency = frequency;
                 }
             }

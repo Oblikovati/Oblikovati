@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session display categories in the View ribbon.
+use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph};
 use imgui::Ui;
 use oblikovati_api::wire::ObjectVisibilityView;
@@ -106,7 +107,7 @@ impl ObjectVisibility {
     }
 
     fn checklist(&mut self, ui: &Ui) -> bool {
-        let mut changed = ui.checkbox("All Workfeatures", &mut self.workfeatures);
+        let mut changed = ui.check_row("All Workfeatures", &mut self.workfeatures);
         if changed {
             for ((_, follows_master), shown) in CATEGORIES.iter().zip(&mut self.categories) {
                 if *follows_master {
@@ -120,7 +121,7 @@ impl ObjectVisibility {
             }
             let not_drawn = NOT_DRAWN.contains(&index);
             let muted = ui.begin_disabled(not_drawn);
-            changed |= ui.checkbox(name, shown);
+            changed |= ui.check_row(name, shown);
             drop(muted);
             let hovered =
                 ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED);

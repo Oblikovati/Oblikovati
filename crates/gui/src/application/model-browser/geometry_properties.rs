@@ -6,6 +6,7 @@ mod controls;
 #[path = "geometry_properties_tests.rs"]
 mod geometry_properties_tests;
 use super::color_dialog::{ColorAnswer, ColorDialog, TITLE as COLOR_TITLE};
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
 use controls::{AnswerOutcome, color_row, scale_row, type_row, weight_row};
@@ -179,7 +180,7 @@ impl GeometryProperties {
         let Some(_modal) = ui.begin_modal_popup(WARNING_TITLE) else {
             return;
         };
-        ui.text(WARNING_MESSAGE);
+        ui.plain_text(WARNING_MESSAGE);
         ui.separator();
         if crate::widget_abi::button(ui, "OK##scale-warning", [80., 0.]) {
             ui.close_current_popup();

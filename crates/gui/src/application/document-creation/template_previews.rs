@@ -2,6 +2,7 @@
 //! Draw chooser sheet thumbnails from authored page settings and layout positions.
 use super::TemplateChoice;
 use super::workspaces::{LINE_COLOR as INK, SHEET_COLOR as PAPER};
+use crate::accessible_controls::AccessibleControls;
 use crate::declarative::view_models::drawing::{
     GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
     GuiDrawingSheetRecipe as DrawingSheetRecipe,
@@ -85,7 +86,7 @@ pub(super) fn show(ui: &Ui, template: &TemplateChoice, accepted: &mut bool) {
 fn card(ui: &Ui, label: &str, selected: bool) -> bool {
     let _highlight = selected
         .then(|| ui.push_style_color(StyleColor::Header, ui.style_color(StyleColor::HeaderActive)));
-    ui.selectable_config(label)
+    ui.choice_row_config(label)
         .flags(SelectableFlags::DONT_CLOSE_POPUPS)
         .size([0., ui.text_line_height() * 4.5])
         .selected(selected)

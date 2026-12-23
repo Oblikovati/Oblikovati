@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The shared value editor for placed and previously authored dimensions.
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{Key, Ui};
@@ -56,7 +57,7 @@ fn dimension_choice_action(
     draft: &crate::GuiDimensionDraft,
 ) -> Option<crate::GuiDimensionAction> {
     ui.dummy([280., 0.]);
-    ui.text_wrapped(
+    ui.plain_text_wrapped(
         "Adding this dimension will over-constrain the sketch. Create a Driven Dimension?",
     );
     if ui.button("Accept") || ui.is_key_pressed_no_repeat(Key::Enter) {
@@ -181,16 +182,16 @@ impl GuiDimensionValueEditor {
         Self::dockable_window(ui, title, &mut window_open)
             .focused(focus_window)
             .build(|| {
-                ui.text(format!("Edit Dimension : {}", edit.name));
+                ui.plain_text(format!("Edit Dimension : {}", edit.name));
                 if self.unplaced {
                     if let Some(refusal) = state
                         .dimension_draft
                         .as_ref()
                         .and_then(|draft| draft.refusal.as_deref())
                     {
-                        ui.text_wrapped(refusal);
+                        ui.plain_text_wrapped(refusal);
                     }
-                    ui.checkbox("Reference (driven)", &mut self.reference);
+                    ui.check_row("Reference (driven)", &mut self.reference);
                 }
                 let refocus = std::mem::take(&mut self.focus);
                 if refocus {
@@ -355,11 +356,11 @@ impl GuiDimensionValueEditor {
         let Some(_warning) = ui.begin_modal_popup(WARNING) else {
             return false;
         };
-        ui.text("Failed to edit dimension value.");
+        ui.plain_text("Failed to edit dimension value.");
         if !expression_syntax_valid(&self.text) {
-            ui.text("The expression cannot be evaluated.");
+            ui.plain_text("The expression cannot be evaluated.");
         } else {
-            ui.text_wrapped(&self.refusal);
+            ui.plain_text_wrapped(&self.refusal);
         }
         if ui.button("OK") || ui.is_key_pressed_no_repeat(Key::Enter) {
             ui.close_current_popup();

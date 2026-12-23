@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A feature's browser row: its label, its menu, and the outline of its solid over the view.
 use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::{browser_root::find_in_window, relationships::RelatedRow};
 use crate::{
     GuiBrowserChoice, GuiBrowserFeature, GuiCommandState, GuiFrameRequest, GuiModelBrowser,
@@ -158,13 +159,13 @@ fn feature_menu(
     edit_sketch_row(ui, state, browser, feature, actions);
     let edit = GuiShellAction::OpenFeatureEdit(feature.id);
     if ui
-        .menu_item_config("Edit Feature")
+        .menu_row_config("Edit Feature")
         .enabled(edit.enabled(state))
         .build()
     {
         actions.push(edit);
     }
-    if ui.menu_item("Show Dimensions") {
+    if ui.menu_row("Show Dimensions") {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: GuiBrowserChoice::ShowFeatureDimensions(Some(feature.id)),
@@ -174,21 +175,21 @@ fn feature_menu(
     muted_menu_item(ui, "Copy");
     edit::feature_delete_menu_item(ui, state, feature, actions);
     muted_menu_item(ui, "Measure");
-    if ui.menu_item("Properties") {
+    if ui.menu_row("Properties") {
         view.feature_properties.request(feature);
     }
     edit::datum_visibility_menu_item(ui, state, browser, feature, actions);
     ui.separator();
-    if ui.menu_item("Expand All Children") {
+    if ui.menu_row("Expand All Children") {
         view.open_branch(BrowserBranch::Feature(feature.id));
     }
     // A feature's direct rows stay; only what sits below them folds, and nothing does yet.
-    ui.menu_item("Collapse All Children");
+    ui.menu_row("Collapse All Children");
     ui.separator();
-    if ui.menu_item("Relationships") {
+    if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Feature(feature.id));
     }
-    if ui.menu_item("Find in Window") {
+    if ui.menu_row("Find in Window") {
         find_in_window(view, ui, actions);
     }
 }
@@ -242,11 +243,11 @@ pub(crate) fn body_row<'ui>(
         });
     }
     if let Some(_menu) = ui.begin_popup(BODY_MENU) {
-        if browser.has_solid(body.feature) && ui.menu_item("Properties") {
+        if browser.has_solid(body.feature) && ui.menu_row("Properties") {
             view.body_properties.request(body.feature);
         }
         if ui
-            .menu_item_config("Visibility")
+            .menu_row_config("Visibility")
             .selected(body.visible)
             .build()
         {
@@ -280,7 +281,7 @@ pub(crate) fn bodies_menu(
     };
     let all_visible = browser.bodies.iter().all(|body| body.visible);
     if ui
-        .menu_item_config("Visibility")
+        .menu_row_config("Visibility")
         .selected(all_visible)
         .build()
     {
@@ -290,10 +291,10 @@ pub(crate) fn bodies_menu(
         }
     }
     ui.separator();
-    if ui.menu_item("Expand All Children") {
+    if ui.menu_row("Expand All Children") {
         view.set_bodies_expansion(true);
     }
-    if ui.menu_item("Collapse All Children") {
+    if ui.menu_row("Collapse All Children") {
         view.set_bodies_expansion(false);
     }
 }
@@ -310,7 +311,7 @@ fn edit_sketch_row(
         .iter()
         .find(|row| row.consumed_by == Some(feature.id));
     let chosen = ui
-        .menu_item_config("Edit Sketch")
+        .menu_row_config("Edit Sketch")
         .enabled(source.is_some())
         .build();
     if let (true, Some(source)) = (chosen, source) {

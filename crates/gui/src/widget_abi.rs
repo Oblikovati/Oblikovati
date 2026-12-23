@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
 
 /// Fill adjacent quads without feathering their shared edges. The caller draws the outer stroke.
@@ -248,7 +249,7 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
         ui.open_popup(popup);
     }
     let _list = ui.begin_popup(popup)?;
-    rows.iter().position(|row| ui.menu_item(row.as_ref()))
+    rows.iter().position(|row| ui.menu_row(row.as_ref()))
 }
 /// Focus the current window, for example after selecting a row with a secondary click.
 pub(crate) fn focus_current_window(_: &Ui) {

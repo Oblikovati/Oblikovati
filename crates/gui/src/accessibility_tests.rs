@@ -52,10 +52,16 @@ fn frame_emits_real_bounds_for_ribbon_tabs_status_and_property_panel() {
         "expected Ribbon toolbar widget, got {widgets:?}"
     );
     assert!(
+        widgets.iter().any(|w| w.role == GuiAccessibleRole::Tab
+            && w.label == "Part1.opd"
+            && w.checked == Some(true)),
+        "expected Part1.opd as the active tab"
+    );
+    assert!(
         widgets
             .iter()
-            .any(|w| w.role == GuiAccessibleRole::Tab && w.label == "Part1.opd"),
-        "expected Part1.opd tab widget"
+            .any(|w| w.role == GuiAccessibleRole::Button && w.label == "Close Part1.opd"),
+        "expected a named close button on the Part1.opd tab"
     );
     assert!(
         widgets

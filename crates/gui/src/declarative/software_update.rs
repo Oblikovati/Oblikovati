@@ -2,6 +2,7 @@
 //! Declarative `DockableWindow`-registered `Software Update` dialog and status-bar badge (`#4315`).
 
 use super::DeclarativeGuiEvent;
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::{Condition, ProgressBar, Ui};
@@ -105,27 +106,27 @@ impl DeclarativeSoftwareUpdate {
 }
 
 fn draw_header(ui: &Ui, snap: &SoftwareUpdateSnapshot) {
-    ui.text(format!("Current Version: {}", snap.current_version));
-    ui.text(format!("Channel: {}", snap.channel));
-    ui.text(format!("Install Origin: {}", snap.origin_badge));
+    ui.plain_text(format!("Current Version: {}", snap.current_version));
+    ui.plain_text(format!("Channel: {}", snap.channel));
+    ui.plain_text(format!("Install Origin: {}", snap.origin_badge));
     ui.separator();
-    ui.text_wrapped(&snap.status_detail);
+    ui.plain_text_wrapped(&snap.status_detail);
 }
 
 fn draw_availability(ui: &Ui, snap: &SoftwareUpdateSnapshot) {
     if let Some(ver) = &snap.available_version {
-        ui.text(format!("Available Version: {ver}"));
+        ui.plain_text(format!("Available Version: {ver}"));
     }
     if !snap.release_notes_summary.is_empty() {
-        ui.text_wrapped(&snap.release_notes_summary);
+        ui.plain_text_wrapped(&snap.release_notes_summary);
     }
     if let Some(progress) = snap.download_progress {
         draw_download_progress(ui, progress);
     }
     if let Some(cmd) = &snap.package_manager_command {
         ui.separator();
-        ui.text("Managed by system package manager:");
-        ui.text_wrapped(cmd);
+        ui.plain_text("Managed by system package manager:");
+        ui.plain_text_wrapped(cmd);
     }
 }
 
@@ -192,7 +193,7 @@ fn draw_apply_button(
         return;
     }
     if snap.has_unsaved_documents {
-        ui.text_wrapped("Save all modified documents before restarting to upgrade.");
+        ui.plain_text_wrapped("Save all modified documents before restarting to upgrade.");
     }
     let label = if snap.has_unsaved_documents {
         "Save Documents Before Restart"

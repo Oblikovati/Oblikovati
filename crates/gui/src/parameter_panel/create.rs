@@ -3,6 +3,7 @@ use super::{
     GuiParameterAck, GuiParameterAction, Ui, parameter_controls_identity,
     request_state::ParameterEditRequest,
 };
+use crate::accessible_controls::AccessibleControls;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiParameterInitialValue {
     Numeric(String),
@@ -84,7 +85,7 @@ impl ParameterCreationForm {
         ui.separator();
         let _disabled =
             ui.begin_disabled(self.request.pending.is_some() || self.document.is_none());
-        ui.text("Add");
+        ui.plain_text("Add");
         ui.same_line();
         self.draw_kind(ui);
         ui.same_line();
@@ -97,7 +98,7 @@ impl ParameterCreationForm {
             self.enqueue(actions);
         }
         if let Some(issue) = &self.request.issue {
-            ui.text_wrapped(issue.replace('\0', "\\0"));
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
     }
     fn draw_kind(&mut self, ui: &Ui) {
@@ -114,7 +115,7 @@ impl ParameterCreationForm {
     }
     fn draw_value(&mut self, ui: &Ui) {
         if self.kind == 2 {
-            ui.checkbox("value##add-bool", &mut self.boolean);
+            ui.check_row("value##add-bool", &mut self.boolean);
             return;
         }
         ui.set_next_item_width(140.);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::icons::{IconGlyph, IconSize};
 use imgui::{StyleColor, TextureId, Ui};
@@ -32,7 +33,7 @@ pub(super) fn rollback_marker(ui: &Ui, text: &str) {
         x += 7.;
     }
     ui.dummy([0., 4.]);
-    ui.text(text);
+    ui.plain_text(text);
 }
 
 pub(crate) fn strike_feature_name(ui: &Ui, name: &str, start: f32) {

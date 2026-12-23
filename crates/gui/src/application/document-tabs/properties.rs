@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::GuiCommandState;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::{FileFacts, GuiFolders, NativeFolders, timestamp_text};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
@@ -107,10 +108,10 @@ impl DocumentProperties {
         let mut closed = false;
         Self::dockable_window(ui, &title, &mut open).build(|| {
             if let Some(_pages) = ui.tab_bar("##property-pages") {
-                if let Some(_general) = ui.tab_item("General") {
+                if let Some(_general) = ui.page_tab("General") {
                     general_page(ui, state, target, row);
                 }
-                if let Some(_custom) = ui.tab_item("Custom") {
+                if let Some(_custom) = ui.page_tab("Custom") {
                     custom_page(ui, state);
                 }
             }
@@ -131,7 +132,7 @@ fn custom_page(ui: &Ui, state: &GuiCommandState) {
         .filter(|prop| prop.set == oblikovati_foundation::USER_DEFINED)
         .collect();
     if rows.is_empty() {
-        ui.text("(none)");
+        ui.plain_text("(none)");
         return;
     }
     for prop in rows {
@@ -141,7 +142,7 @@ fn custom_page(ui: &Ui, state: &GuiCommandState) {
             VariantValue::Boolean(b) => ("Yes or No", b.to_string()),
             other => ("Number", format!("{other:?}")),
         };
-        ui.text(format!("{} | {} | {}", prop.name, kind, text));
+        ui.plain_text(format!("{} | {} | {}", prop.name, kind, text));
     }
 }
 
@@ -158,7 +159,7 @@ fn general_page(
     let path = target.file.as_deref().or(stored);
     let fields = general_fields(row, path, &target.facts);
     for (label, value) in &fields {
-        ui.text(format!("{label}: {value}"));
+        ui.plain_text(format!("{label}: {value}"));
     }
 }
 /// The General page's rows; an unsaved document names what it does not have yet.

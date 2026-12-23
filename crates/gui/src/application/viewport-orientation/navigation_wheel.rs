@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The navigation wheel: a floating ring of view tools, opened from the navigation bar.
 use super::navigation_bar::{GuiNavigationMode, GuiViewCommand, drag_command};
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Key, MouseButton, StyleColor, Ui, WindowFlags};
@@ -372,7 +373,7 @@ impl NavigationWheel {
         };
         for layout in WheelLayout::ALL {
             let row = ui
-                .menu_item_config(layout.label())
+                .menu_row_config(layout.label())
                 .selected(self.layout == layout)
                 .build();
             if row {
@@ -380,19 +381,19 @@ impl NavigationWheel {
             }
         }
         ui.separator();
-        if ui.menu_item("Go Home") && state.document.is_some() {
+        if ui.menu_row("Go Home") && state.document.is_some() {
             actions.push(GuiShellAction::Home);
         }
-        if ui.menu_item("Fit to Window") {
+        if ui.menu_row("Fit to Window") {
             actions.push(GuiShellAction::ViewCommand(GuiViewCommand::FitAll));
         }
         muted_row(ui, "Restore Original Center");
         ui.separator();
-        if ui.menu_item("Options") {
+        if ui.menu_row("Options") {
             self.editing = self.options;
             self.options_opening = true;
         }
-        if ui.menu_item("Close Wheel") {
+        if ui.menu_row("Close Wheel") {
             self.open = false;
         }
         muted_row(ui, "Help Topics");
@@ -408,8 +409,8 @@ impl NavigationWheel {
         let mut open = true;
         let mut close = false;
         Self::dockable_window(ui, OPTIONS_TITLE, &mut open).build(|| {
-            ui.checkbox("Show Tool Messages", &mut self.editing.tool_messages);
-            ui.checkbox("Show Tool Tips", &mut self.editing.tool_tips);
+            ui.check_row("Show Tool Messages", &mut self.editing.tool_messages);
+            ui.check_row("Show Tool Tips", &mut self.editing.tool_tips);
             choice_list(
                 ui,
                 "Mini Wheel Size",
@@ -418,16 +419,16 @@ impl NavigationWheel {
             );
             choice_list(ui, "Big Wheel Size", &BIG_SIZES, &mut self.editing.big_size);
             choice_list(ui, "Wheel Opacity", &OPACITIES, &mut self.editing.opacity);
-            ui.checkbox(
+            ui.check_row(
                 "Invert vertical axis for Look",
                 &mut self.editing.invert_look,
             );
-            ui.checkbox("Zoom to the pointer", &mut self.editing.zoom_to_pointer);
-            ui.checkbox(
+            ui.check_row("Zoom to the pointer", &mut self.editing.zoom_to_pointer);
+            ui.check_row(
                 "Keep scene upright while orbiting",
                 &mut self.editing.keep_up_while_orbiting,
             );
-            ui.checkbox(
+            ui.check_row(
                 "Constrain Walk to the ground plane",
                 &mut self.editing.walk_on_plane,
             );
@@ -463,14 +464,14 @@ fn wheel_flags() -> WindowFlags {
 }
 fn muted_row(ui: &Ui, label: &str) {
     let _muted = ui.begin_disabled(true);
-    ui.menu_item(label);
+    ui.menu_row(label);
 }
 fn choice_list(ui: &Ui, label: &str, choices: &[&str], chosen: &mut usize) {
     let Some(_list) = ui.begin_combo(label, choices[*chosen]) else {
         return;
     };
     for (index, row) in choices.iter().enumerate() {
-        if ui.selectable_config(row).selected(index == *chosen).build() {
+        if ui.choice_row_config(row).selected(index == *chosen).build() {
             *chosen = index;
         }
     }

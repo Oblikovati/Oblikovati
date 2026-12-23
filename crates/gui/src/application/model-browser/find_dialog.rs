@@ -8,6 +8,7 @@ use super::find_prompts::{
     GROUP_TITLE, NO_MATCH_TITLE, OPEN_TITLE, PickerAnswer, SAVE_TITLE, SavedSearch, group_prompt,
     no_match_message, open_picker, save_prompt,
 };
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
@@ -158,7 +159,7 @@ impl FindDialog {
         if let Some(_list) = ui.begin_combo("Find##object", self.object.label()) {
             for (object, label) in FindObject::ALL {
                 if ui
-                    .selectable_config(label)
+                    .choice_row_config(label)
                     .selected(object == self.object)
                     .build()
                     && object != self.object
@@ -172,13 +173,17 @@ impl FindDialog {
         if case_on_line {
             ui.same_line();
         }
-        ui.checkbox("Match case", &mut self.match_case);
+        ui.check_row("Match case", &mut self.match_case);
         if joins_on_line {
             ui.same_line();
         }
-        ui.radio_button("And", &mut self.pending.join, FindJoin::And);
+        if ui.radio_row("And", self.pending.join == FindJoin::And) {
+            self.pending.join = FindJoin::And;
+        }
         ui.same_line();
-        ui.radio_button("Or", &mut self.pending.join, FindJoin::Or);
+        if ui.radio_row("Or", self.pending.join == FindJoin::Or) {
+            self.pending.join = FindJoin::Or;
+        }
     }
     fn criterion_row(&mut self, ui: &Ui) {
         let property_width = combo_width(ui, self.object.properties());
@@ -188,7 +193,7 @@ impl FindDialog {
         if let Some(_list) = ui.begin_combo("Property", self.pending.property) {
             for property in self.object.properties() {
                 let chosen = *property == self.pending.property;
-                if ui.selectable_config(property).selected(chosen).build() && !chosen {
+                if ui.choice_row_config(property).selected(chosen).build() && !chosen {
                     let join = self.pending.join;
                     self.pending = PendingCriterion::of_property(property);
                     self.pending.join = join;
@@ -202,7 +207,7 @@ impl FindDialog {
         if let Some(_list) = ui.begin_combo("Condition", self.pending.condition) {
             for condition in conditions_of(self.pending.property) {
                 let chosen = *condition == self.pending.condition;
-                if ui.selectable_config(condition).selected(chosen).build() {
+                if ui.choice_row_config(condition).selected(chosen).build() {
                     self.pending.condition = condition;
                 }
             }
@@ -218,7 +223,7 @@ impl FindDialog {
         if let Some(_list) = ui.begin_combo("Value", &self.pending.value) {
             for choice in choices {
                 let chosen = *choice == self.pending.value;
-                if ui.selectable_config(choice).selected(chosen).build() {
+                if ui.choice_row_config(choice).selected(chosen).build() {
                     self.pending.value = (*choice).to_owned();
                 }
             }
@@ -261,7 +266,7 @@ impl FindDialog {
                 for (index, row) in self.criteria.iter().enumerate() {
                     let label = format!("{}##criterion-{index}", row.row_text());
                     if ui
-                        .selectable_config(&label)
+                        .choice_row_config(&label)
                         .selected(self.selected == Some(index))
                         .build()
                     {

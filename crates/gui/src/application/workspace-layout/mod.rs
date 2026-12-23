@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Panel visibility and the model browser's dock; the viewport fills whatever they leave free.
+use crate::accessible_controls::AccessibleControls;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::dockable_window::TabbedDockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
@@ -431,23 +432,23 @@ impl WorkspaceLayout {
             ui.open_popup("##user-interface");
         }
         if let Some(_menu) = ui.begin_popup("##user-interface") {
-            ui.checkbox("ViewCube", &mut self.view_cube_visible);
-            ui.checkbox("Navigation Bar", &mut self.navigation_bar_visible);
-            ui.checkbox("Mini-Toolbar", &mut self.selection_toolbar_visible);
-            ui.checkbox("Status Bar", &mut self.status_bar_visible);
-            ui.checkbox("Marking Menu", &mut self.marking_menu_enabled);
+            ui.check_row("ViewCube", &mut self.view_cube_visible);
+            ui.check_row("Navigation Bar", &mut self.navigation_bar_visible);
+            ui.check_row("Mini-Toolbar", &mut self.selection_toolbar_visible);
+            ui.check_row("Status Bar", &mut self.status_bar_visible);
+            ui.check_row("Marking Menu", &mut self.marking_menu_enabled);
             let mut model_open = self.panels.model_open;
-            if ui.checkbox("Model Browser", &mut model_open) {
+            if ui.check_row("Model Browser", &mut model_open) {
                 self.panels
                     .set_open(panel_tabs::DockPanel::Model, model_open);
             }
             let mut log_open = self.panels.log_open;
-            if ui.checkbox("Log Panel", &mut log_open) {
+            if ui.check_row("Log Panel", &mut log_open) {
                 self.panels.set_open(panel_tabs::DockPanel::Log, log_open);
             }
-            ui.checkbox("Document Tabs", &mut self.tabs_visible);
+            ui.check_row("Document Tabs", &mut self.tabs_visible);
             let mut favorites = self.panels.favorites_visible();
-            if ui.checkbox("Favorites", &mut favorites) {
+            if ui.check_row("Favorites", &mut favorites) {
                 self.panels.toggle_favorites();
             }
             ui.separator();
@@ -460,7 +461,7 @@ impl WorkspaceLayout {
                 ("History Browser", &mut tv.history),
                 ("Command Bar", &mut tv.command_bar),
             ] {
-                ui.checkbox(label, flag);
+                ui.check_row(label, flag);
             }
         }
     }

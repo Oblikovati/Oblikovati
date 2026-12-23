@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The direct panel list shares visibility with the context menu but stays open on a change (#3856).
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 #[path = "panel_selector_help.rs"]
 mod help;
 pub(crate) const PANEL_SELECTOR_WIDTH: f32 = 32.;
@@ -112,7 +113,7 @@ impl RibbonDisplayState {
                 ui.set_keyboard_focus_here();
             }
             let mut shown = !self.hidden_panels.contains(&(tab, panel));
-            let clicked = ui.checkbox(panel.label(), &mut shown);
+            let clicked = ui.check_row(panel.label(), &mut shown);
             if preserve.is_none() && ui.is_item_focused() {
                 self.selector_focused_panel = Some(panel);
             }

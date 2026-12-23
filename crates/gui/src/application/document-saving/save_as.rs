@@ -4,6 +4,7 @@ use super::folder_browser::{
     dialog_buttons, file_name_field, file_type_field, full_path, native_file_type,
     proposed_file_name,
 };
+use crate::accessible_controls::AccessibleControls;
 use crate::application::file_system::{GuiFolders, NativeFolders};
 use crate::declarative::preview_picture::draw_preview_image;
 use crate::{GuiCommandState, GuiShellAction};
@@ -429,8 +430,8 @@ fn replace_confirmation(ui: &Ui, draft: &mut SaveAsDraft) -> bool {
         return false;
     };
     let path = draft.replacing.as_deref().unwrap_or_default();
-    ui.text(format!("{path} already exists."));
-    ui.text("Do you want to replace it?");
+    ui.plain_text(format!("{path} already exists."));
+    ui.plain_text("Do you want to replace it?");
     let replace = crate::widget_abi::button(ui, "Yes", [80., 0.]);
     ui.same_line();
     let keep = crate::widget_abi::button(ui, "No", [80., 0.]);

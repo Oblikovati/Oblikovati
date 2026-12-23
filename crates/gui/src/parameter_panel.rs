@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{
     GuiParameterAck, GuiParameterDrafts, GuiParameterRow, GuiParameterSnapshot,
@@ -404,12 +405,12 @@ impl ParameterPanel {
         ui.input_text("##parameter-search", &mut self.search)
             .build();
         if let Some(issue) = &self.metadata_issue {
-            ui.text("Parameter view unavailable:");
-            ui.text_wrapped(issue.replace('\0', "\\0"));
+            ui.plain_text("Parameter view unavailable:");
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
             return;
         }
         let Some(snapshot) = &self.snapshot else {
-            ui.text("Open a part or assembly to edit parameters.");
+            ui.plain_text("Open a part or assembly to edit parameters.");
             return;
         };
         if crate::widget_abi::button(ui, "Export to XML...", [0.; 2]) {
@@ -459,7 +460,7 @@ impl ParameterPanel {
         linked_tables::draw_linked_tables(ui, snapshot, actions, &mut self.link_picker);
         self.group_manager.draw(ui, snapshot, actions);
         if let Some(issue) = &self.issue {
-            ui.text_wrapped(issue.replace('\0', "\\0"));
+            ui.plain_text_wrapped(issue.replace('\0', "\\0"));
         }
     }
 }

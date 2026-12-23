@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The application-owned window controls share the top bar with quick access.
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiFrameRequest, GuiShellAction, GuiWindowAction};
 use imgui::{Condition, MouseButton, Ui};
 
@@ -155,7 +156,7 @@ fn control(
         );
         ui.tooltip(|| {
             ui.indent_by(4.);
-            ui.text(accessible);
+            ui.plain_text(accessible);
         });
     }
     clicked

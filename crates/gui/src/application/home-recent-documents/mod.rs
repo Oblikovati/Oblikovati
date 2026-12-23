@@ -10,6 +10,7 @@ pub(crate) mod recent_filter;
 pub(crate) mod recent_rows;
 #[path = "recent_view.rs"]
 pub(crate) mod recent_view;
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use recent_filter::{DateFilter, RecentFilter};
@@ -220,7 +221,7 @@ impl HomeWorkspace {
         ui.text_disabled("Search History");
         for term in self.history.clone() {
             // The clock mark says this is a past search, not a result.
-            if ui.selectable(format!("(h) {term}###history-{term}")) {
+            if ui.choice_row(format!("(h) {term}###history-{term}")) {
                 self.query = term;
                 self.apply_search();
             }
@@ -280,16 +281,16 @@ impl HomeWorkspace {
             });
     }
     fn filter_rows(&mut self, ui: &Ui) {
-        ui.text("Date Modified");
+        ui.plain_text("Date Modified");
         for choice in DateFilter::ALL {
-            if ui.radio_button_bool(choice.label(), self.filter.date == choice) {
+            if ui.radio_row(choice.label(), self.filter.date == choice) {
                 self.filter.date = choice;
             }
         }
         ui.separator();
-        ui.text("File Types");
+        ui.plain_text("File Types");
         for (choice, mut chosen) in self.filter.type_rows() {
-            if ui.checkbox(choice.label(), &mut chosen) {
+            if ui.check_row(choice.label(), &mut chosen) {
                 self.filter.set_type(choice, chosen);
             }
         }
@@ -304,15 +305,15 @@ impl HomeWorkspace {
         }
     }
     fn column_rows(&mut self, ui: &Ui) {
-        ui.text("Displayed Columns");
+        ui.plain_text("Displayed Columns");
         for (index, column) in self.columns.shown.clone().into_iter().enumerate() {
             self.displayed_column(ui, index, column);
         }
         ui.separator();
-        ui.text("Available Columns");
+        ui.plain_text("Available Columns");
         for column in recent_view::ADJUSTABLE {
             let mut shown = self.columns.shown.contains(&column);
-            if ui.checkbox(format!("{}##available", column.label()), &mut shown) {
+            if ui.check_row(format!("{}##available", column.label()), &mut shown) {
                 self.columns.set_shown(column, shown);
             }
         }
@@ -323,7 +324,7 @@ impl HomeWorkspace {
     }
     /// A row moves to whichever displayed row the pointer is over while it is held.
     fn displayed_column(&mut self, ui: &Ui, index: usize, column: SortField) {
-        ui.selectable(format!("{}##displayed", column.label()));
+        ui.choice_row(format!("{}##displayed", column.label()));
         if ui.is_item_activated() {
             self.dragged_column = Some(index);
         }
@@ -353,8 +354,8 @@ impl HomeWorkspace {
         let Some(_notice) = ui.begin_modal_popup(NOTICE_TITLE) else {
             return;
         };
-        ui.text("These properties come from the file on disk.");
-        ui.text("Open the document to change its own properties.");
+        ui.plain_text("These properties come from the file on disk.");
+        ui.plain_text("Open the document to change its own properties.");
         if crate::widget_abi::button(ui, "OK", [80., 0.]) {
             self.notice_seen = true;
             self.requests.file_properties = self.noticed_file.take();
@@ -375,7 +376,7 @@ impl HomeWorkspace {
         if let Some(_popup) = ui.begin_popup(SORT_POPUP) {
             for field in SortField::MENU {
                 if ui
-                    .menu_item_config(field.label())
+                    .menu_row_config(field.label())
                     .selected(self.sort.field == field)
                     .build()
                 {
@@ -386,7 +387,7 @@ impl HomeWorkspace {
     }
     fn no_results(&mut self, ui: &Ui) {
         ui.dummy([0., 60.]);
-        ui.text("No results");
+        ui.plain_text("No results");
         ui.text_disabled("Try a different search, or remove the filters.");
         if ui.button("Clear search and filters") {
             self.query.clear();

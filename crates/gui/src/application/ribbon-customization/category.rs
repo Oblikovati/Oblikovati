@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keyboard and mouse selection in the command category list.
 use super::{Command, RibbonCustomization};
+use crate::accessible_controls::AccessibleControls;
 use imgui::{Key, Ui};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,7 +64,7 @@ impl RibbonCustomization {
         let enter = ui.is_key_pressed_no_repeat(Key::Enter);
         for (index, category) in CATEGORIES.into_iter().enumerate() {
             let clicked = ui
-                .selectable_config(category.label())
+                .choice_row_config(category.label())
                 .selected(index == self.category_cursor)
                 .build();
             if clicked || (enter && index == self.category_cursor) {

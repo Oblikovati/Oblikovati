@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How a selected file should open. A new selection starts these again.
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use std::path::Path;
 
@@ -50,7 +51,7 @@ impl FileChoices {
     }
     fn part_rows(&mut self, ui: &Ui, views: &[String]) {
         let state_label = format!("Model State: {PRIMARY}");
-        ui.text(&state_label);
+        ui.plain_text(&state_label);
         crate::accessibility::record_last_item(
             ui,
             crate::GuiAccessibleRole::StaticText,
@@ -62,7 +63,7 @@ impl FileChoices {
     fn assembly_rows(&mut self, ui: &Ui, views: &[String]) {
         crate::accessibility::checkbox(ui, "Load in Express Mode", &mut self.express, true);
         let state_label = format!("Model State: {PRIMARY}");
-        ui.text(&state_label);
+        ui.plain_text(&state_label);
         crate::accessibility::record_last_item(
             ui,
             crate::GuiAccessibleRole::StaticText,
@@ -73,7 +74,7 @@ impl FileChoices {
         let _express = ui.begin_disabled(self.express);
         self.design_view_row(ui, views, en);
         let pos_label = format!("Position View: {PRIMARY}");
-        ui.text(&pos_label);
+        ui.plain_text(&pos_label);
         crate::accessibility::record_last_item(
             ui,
             crate::GuiAccessibleRole::StaticText,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Origin branch's rows: their menus, what a chosen row shows in the view, and clearing them.
 use super::browser_view::{BrowserBranch, BrowserView, muted_menu_item};
+use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
 use crate::browser::ORIGIN_ROWS;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
@@ -30,11 +31,11 @@ pub(crate) fn origin_branch_menu(ui: &Ui, view: &mut BrowserView) {
     let Some(_menu) = ui.begin_popup(ORIGIN_MENU) else {
         return;
     };
-    if ui.menu_item("Expand All Children") {
+    if ui.menu_row("Expand All Children") {
         view.open_branch(BrowserBranch::Origin);
     }
     // Origin's rows have nothing below them, so there is nothing for this to fold yet.
-    ui.menu_item("Collapse All Children");
+    ui.menu_row("Collapse All Children");
 }
 /// One origin row; a press on it, with either button, chooses it.
 pub(crate) fn origin_row(
@@ -57,7 +58,7 @@ pub(crate) fn origin_row(
     ui.same_line_with_spacing(0., 4.);
     let selected =
         view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
-    let clicked = ui.selectable_config(label).selected(selected).build();
+    let clicked = ui.choice_row_config(label).selected(selected).build();
     crate::accessibility::record_tree_item(ui, label, true);
     if clicked {
         choose_origin_row(state, view, row, actions);
@@ -133,7 +134,7 @@ fn origin_row_commands(
 ) {
     let plane = origin_plane_at_row(row);
     if let Some(plane) = plane {
-        if ui.menu_item("New Sketch") {
+        if ui.menu_row("New Sketch") {
             actions.push(GuiShellAction::StartSketchOn(plane));
         }
         muted_menu_item(ui, "Measure");
@@ -151,7 +152,7 @@ fn origin_row_commands(
         }
         visibility_row(ui, state, row, actions);
     }
-    if ui.menu_item("Relationships") {
+    if ui.menu_row("Relationships") {
         view.relationships.request(RelatedRow::Origin(row));
     }
 }
@@ -161,7 +162,7 @@ fn visibility_row(ui: &Ui, state: &GuiCommandState, row: usize, actions: &mut Ve
         return;
     };
     let visible = state.origin_visibility.is_visible(item);
-    if ui.menu_item_config("Visibility").selected(visible).build() {
+    if ui.menu_row_config("Visibility").selected(visible).build() {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: crate::GuiBrowserChoice::OriginVisible {
@@ -207,11 +208,7 @@ fn auto_resize_row(ui: &Ui, state: &GuiCommandState, view: &mut BrowserView, row
         return;
     };
     let selected = view.origin_auto_resize(document, row);
-    if ui
-        .menu_item_config("Auto-Resize")
-        .selected(selected)
-        .build()
-    {
+    if ui.menu_row_config("Auto-Resize").selected(selected).build() {
         view.toggle_origin_auto_resize(document, row);
     }
 }

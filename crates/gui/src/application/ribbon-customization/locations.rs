@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Locations of commands available from the standard ribbon.
 use super::Command;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 
 fn ribbon_locations(command: Command) -> &'static [&'static str] {
@@ -26,9 +27,9 @@ pub(super) fn show(ui: &Ui, command: Command) {
         return;
     }
     ui.tooltip(|| {
-        ui.text(command.label());
+        ui.plain_text(command.label());
         for location in locations {
-            ui.text(location);
+            ui.plain_text(location);
         }
     });
 }

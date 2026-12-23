@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Application Options -> Prompts section for inspecting and restoring suppressed prompts.
 use crate::GuiShellAction;
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 
@@ -39,7 +40,7 @@ impl PromptsOptionsDraft {
         ui.separator();
         {
             let _semi = crate::ui_scale::ui_semibold_font(ui);
-            ui.text("Prompts");
+            ui.plain_text("Prompts");
         }
         ui.set_next_item_width(SEARCH_WIDTH);
         ui.input_text("Search##prompts-search", &mut self.search)
@@ -63,7 +64,7 @@ impl PromptsOptionsDraft {
             return;
         };
         for frequency in PromptFrequency::ALL {
-            let row = ui.selectable_config(frequency.label());
+            let row = ui.choice_row_config(frequency.label());
             if row.selected(frequency == shown).build() {
                 self.choose(prompt, frequency);
             }

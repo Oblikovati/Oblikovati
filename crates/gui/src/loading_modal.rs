@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Modal progress window shown while a document is opening and evaluating.
 use crate::GuiFrameRequest;
+use crate::accessible_controls::AccessibleControls;
 
 /// Live state for the document-loading modal window.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +66,7 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
         .always_auto_resize(true)
         .focused(true)
         .build(|| {
-            ui.text(&title);
+            ui.plain_text(&title);
             ui.spacing();
             let progress = if loading.progress.is_finite() {
                 loading.progress.clamp(0.0, 1.0)

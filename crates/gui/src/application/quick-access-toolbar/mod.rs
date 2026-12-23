@@ -4,6 +4,7 @@ mod clear_appearance;
 mod materials;
 mod standard_buttons;
 mod standard_commands;
+use crate::accessible_controls::AccessibleControls;
 use standard_commands::{STANDARD, StandardCommand};
 #[path = "plane_selection.rs"]
 pub(crate) mod plane_selection;
@@ -260,11 +261,11 @@ impl QuickAccessToolbar {
         let Some(_menu) = ui.begin_popup(UNDO_HISTORY) else {
             return;
         };
-        if ui.menu_item("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
+        if ui.menu_row("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
             actions.push(GuiShellAction::OpenHistoryBrowser);
         }
         for label in state.undo_labels.iter().rev() {
-            ui.text(label);
+            ui.plain_text(label);
         }
         // The last row's descenders must fit inside the popup clip (#4068).
         ui.dummy([0., 2.]);
@@ -318,10 +319,10 @@ impl QuickAccessToolbar {
         let Some(label) = self.shortcut_under_menu.clone() else {
             return;
         };
-        if ui.menu_item("Remove from Quick Access Toolbar") {
+        if ui.menu_row("Remove from Quick Access Toolbar") {
             self.selection(state).remove_command(&label);
         }
-        if ui.menu_item("Add Separator") {
+        if ui.menu_row("Add Separator") {
             add_separator_after(self.selection(state), &label);
         }
         // Leave room for the last menu row's descenders.
@@ -337,7 +338,7 @@ impl QuickAccessToolbar {
         for command in STANDARD {
             let shown = self.selection(state).shows(command);
             if ui
-                .menu_item_config(command.label())
+                .menu_row_config(command.label())
                 .selected(shown)
                 .enabled(command.implemented())
                 .build()
@@ -356,7 +357,7 @@ impl QuickAccessToolbar {
         } else {
             "Show Below the Ribbon"
         };
-        if ui.menu_item(placement) {
+        if ui.menu_row(placement) {
             self.below_ribbon = !self.below_ribbon;
         }
     }
@@ -400,7 +401,7 @@ impl QuickAccessToolbar {
     ) {
         let present = self.has_ribbon_command(state, label);
         if ui
-            .menu_item_config("Add to Quick Access Toolbar")
+            .menu_row_config("Add to Quick Access Toolbar")
             .enabled(supported && !present)
             .build()
         {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The menu of the right mouse button in an open sketch. The host owns the rows (#4308).
 
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 
 const POPUP: &str = "##sketch-context-menu";
@@ -64,7 +65,7 @@ fn draw_row(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let enabled = row.action.enabled(state);
-    let item = ui.menu_item_config(&row.label).selected(row.checked);
+    let item = ui.menu_row_config(&row.label).selected(row.checked);
     if item.enabled(enabled).build() {
         actions.push(row.action.clone());
     }

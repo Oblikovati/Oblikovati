@@ -17,6 +17,7 @@ mod settings_xml;
 mod state;
 mod store;
 mod target_selector;
+use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::ribbon::RibbonTab;
 use category::Category;
@@ -147,7 +148,7 @@ impl RibbonCustomization {
         let Some(_popup) = ui.begin_modal_popup("Ribbon Settings Error") else {
             return;
         };
-        ui.text_wrapped(error);
+        ui.plain_text_wrapped(error);
         if ui.button("Close") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             self.command_error = None;
             ui.close_current_popup();
@@ -189,12 +190,12 @@ impl RibbonCustomization {
             .build(|| {
                 self.tabs(ui);
                 if let Some(error) = &self.settings_error {
-                    ui.text_wrapped(error);
+                    ui.plain_text_wrapped(error);
                 }
                 if self.keyboard_conflict {
-                    ui.text_wrapped("Keyboard settings changed outside this dialog. Close and reopen Customize to edit the current settings.");
+                    ui.plain_text_wrapped("Keyboard settings changed outside this dialog. Close and reopen Customize to edit the current settings.");
                 }
-                if self.marking_conflict { ui.text_wrapped("Marking menu changed outside this dialog. Close and reopen Customize to edit the current menu."); }
+                if self.marking_conflict { ui.plain_text_wrapped("Marking menu changed outside this dialog. Close and reopen Customize to edit the current menu."); }
                 self.buttons(ui, actions, retain_empty_panels);
                 let focused = ui.is_window_focused_with_flags(
                     imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS,
@@ -220,7 +221,7 @@ impl RibbonCustomization {
     }
     fn source_list(&mut self, ui: &Ui) {
         let size = layout::list_size(ui, 230., 150.);
-        ui.text("Available commands");
+        ui.plain_text("Available commands");
         ui.set_next_item_width(size[0]);
         let category = ui.begin_combo("##command-category", self.draft.category.label());
         if category.is_some() && !self.category_open {
@@ -247,7 +248,7 @@ impl RibbonCustomization {
                 let mut transfer = None;
                 for command in self.draft.available_commands() {
                     let clicked = ui
-                        .selectable_config(command.label())
+                        .choice_row_config(command.label())
                         .selected(
                             self.draft.source == Some(command)
                                 || self.draft.source_extra.contains(&command),
@@ -302,7 +303,7 @@ impl RibbonCustomization {
     }
     fn target_list(&mut self, ui: &Ui) {
         let size = layout::list_size(ui, 245., 210.);
-        ui.text("Custom panel");
+        ui.plain_text("Custom panel");
         let suffix = if self.draft.target_changed() {
             " *"
         } else {
@@ -335,7 +336,7 @@ impl RibbonCustomization {
                 for (index, entry) in self.draft.rows().iter().enumerate() {
                     let row_x = ui.cursor_pos()[0];
                     let clicked = ui
-                        .selectable_config(format!("{}##target-{index}", entry.command.label()))
+                        .choice_row_config(format!("{}##target-{index}", entry.command.label()))
                         .size([126., 0.])
                         .selected(
                             selected == Some(index) || self.draft.target_extra.contains(&index),
@@ -363,9 +364,9 @@ impl RibbonCustomization {
                     layout::same_row_at(ui, row_x + layout::TARGET_OPTIONS_X[0]);
                     let mut large = entry.large;
                     let mut text = entry.text;
-                    let changed_large = ui.checkbox(format!("##large-{index}"), &mut large);
+                    let changed_large = ui.check_row(format!("##large-{index}"), &mut large);
                     layout::same_row_at(ui, row_x + layout::TARGET_OPTIONS_X[1]);
-                    let changed_text = ui.checkbox(format!("##text-{index}"), &mut text);
+                    let changed_text = ui.check_row(format!("##text-{index}"), &mut text);
                     if changed_large || changed_text {
                         options.push((index, large, text));
                         self.focus_add_after_option |=

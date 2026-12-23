@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Staged edits for radial and overflow commands.
 use super::{RibbonCustomization, marking_environment};
+use crate::accessible_controls::AccessibleControls;
 use imgui::Ui;
 use oblikovati_api::{
     types::ScreenQuadrant,
@@ -105,7 +106,7 @@ impl RibbonCustomization {
         let (Some(menus), Some(environment)) =
             (&mut self.marking_draft, &mut self.marking_environment)
         else {
-            ui.text("Marking menu is unavailable.");
+            ui.plain_text("Marking menu is unavailable.");
             return;
         };
         self.marking_selector_open |= marking_environment::selector(ui, environment);
@@ -134,7 +135,7 @@ impl RibbonCustomization {
                 .expect("the editor supplies unique marking-menu locations");
         }
         ui.same_line();
-        ui.checkbox(
+        ui.check_row(
             "Use Classic Context Menu",
             &mut self.marking_display_draft.classic,
         );
@@ -168,7 +169,7 @@ fn marking_selector<T: Copy + Eq>(
     };
     for &(choice, name) in choices {
         if ui
-            .selectable_config(name)
+            .choice_row_config(name)
             .selected(choice == *value)
             .build()
         {
@@ -200,11 +201,11 @@ fn slot_editor(
     let Some(_combo) = ui.begin_combo(format!("{label}##marking-slot-{slot}"), preview) else {
         return;
     };
-    if ui.selectable("None") {
+    if ui.choice_row("None") {
         replace_slot(menu, slot, "");
     }
     for &(id, name) in commands {
-        if ui.selectable(name) {
+        if ui.choice_row(name) {
             replace_slot(menu, slot, id);
         }
     }

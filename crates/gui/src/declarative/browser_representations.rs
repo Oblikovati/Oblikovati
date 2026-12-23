@@ -2,6 +2,7 @@
 //! The model states and the design views of a part in the Model Browser (#4308).
 
 use super::view_models::part_views::{GuiModelStateMember, GuiPartDesignView};
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiBrowserChoice, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::{Condition, MouseButton, Ui};
 
@@ -67,7 +68,7 @@ impl<'a> RepresentationRows<'a> {
         let _id = ui.push_id(format!("representation-{}", row.id));
         let mark = if row.active { " (Active)" } else { "" };
         let text = format!("{}{mark}###row", row.label);
-        ui.selectable_config(text).selected(row.active).build();
+        ui.choice_row_config(text).selected(row.active).build();
         crate::accessibility::record_tree_item(ui, row.label, true);
         let opened = ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
         if opened && !row.active {
@@ -117,7 +118,7 @@ impl<'a> RepresentationRows<'a> {
         if crate::accessibility::menu_item_enabled(self.ui, "Save Camera", free && !view.locked) {
             actions.push(self.action(GuiBrowserChoice::SavePartViewCamera(view.id)));
         }
-        let item = self.ui.menu_item_config("Lock").selected(view.locked);
+        let item = self.ui.menu_row_config("Lock").selected(view.locked);
         let chosen = item.enabled(free).build();
         crate::accessibility::record_list_item(self.ui, "Lock", free);
         if chosen {

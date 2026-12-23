@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::GuiParameterGroup;
+use crate::accessible_controls::AccessibleControls;
 use imgui::{TreeNodeFlags, Ui};
 #[cfg(test)]
 #[path = "group_manager_tests.rs"]
@@ -65,7 +66,7 @@ impl ParameterGroupManager {
         actions: &mut Vec<GuiParameterAction>,
     ) {
         for group in &snapshot.groups {
-            ui.text(format!("{} ({})", group.display_name, group.key));
+            ui.plain_text(format!("{} ({})", group.display_name, group.key));
             ui.same_line();
             if ui.small_button(format!("Edit##group:{}", group.key)) {
                 self.selected = Some(group.key.clone());
@@ -108,7 +109,7 @@ impl ParameterGroupManager {
 
     fn draw_create(&mut self, ui: &Ui, document: u64, actions: &mut Vec<GuiParameterAction>) {
         ui.separator();
-        ui.text("New group");
+        ui.plain_text("New group");
         ui.input_text("Internal name##new-group", &mut self.internal_name)
             .build();
         ui.input_text("Display name##new-group", &mut self.create_display_name)
@@ -143,7 +144,7 @@ impl ParameterGroupManager {
         actions: &mut Vec<GuiParameterAction>,
     ) {
         ui.separator();
-        ui.text(format!("Edit {key}"));
+        ui.plain_text(format!("Edit {key}"));
         ui.input_text("Display name##edit-group", &mut self.edit_display_name)
             .build();
         self.queue(
@@ -164,7 +165,7 @@ impl ParameterGroupManager {
         key: String,
         actions: &mut Vec<GuiParameterAction>,
     ) {
-        ui.checkbox("Delete member parameters", &mut self.delete_parameters);
+        ui.check_row("Delete member parameters", &mut self.delete_parameters);
         ui.same_line();
         self.queue(
             actions,

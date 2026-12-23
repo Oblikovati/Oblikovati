@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{
     GuiAuthoringContext, GuiBrowserChoice, GuiBrowserSketch, GuiCommandState, GuiModelBrowser,
@@ -90,11 +91,11 @@ impl SketchDeleteConfirmation {
         let features_label = pending.dependent_feature_names.join(", ");
         ui.text_colored(WARNING_COLOR, "!");
         ui.same_line();
-        ui.text(format!(
+        ui.plain_text(format!(
             "Deleting {sketches_label} will affect dependent feature(s): {features_label}."
         ));
         ui.spacing();
-        ui.text("Delete the sketch and its dependent feature(s)?");
+        ui.plain_text("Delete the sketch and its dependent feature(s)?");
         ui.separator();
         let confirm = crate::widget_abi::button(ui, "OK", [80.0, 0.0]);
         ui.same_line();
@@ -200,7 +201,7 @@ pub(crate) fn sketch_delete_menu(
     let enabled = delete.dispatchable(state)
         && state.authoring != GuiAuthoringContext::Sketch
         && state.active_spatial_sketch.is_none();
-    let chosen = ui.menu_item_config("Delete").enabled(enabled).build();
+    let chosen = ui.menu_row_config("Delete").enabled(enabled).build();
     #[cfg(test)]
     {
         view.test_delete_bounds = Some([ui.item_rect_min(), ui.item_rect_max()]);
