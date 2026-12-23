@@ -35,15 +35,25 @@ mod units;
 mod vec3;
 
 #[cfg(test)]
+mod allocation_tests;
+#[cfg(test)]
 mod application_prompts_tests;
 #[cfg(test)]
 mod datum_ref_tests;
 #[cfg(test)]
+mod datum_refs_tests;
+#[cfg(test)]
+mod dependency_tests;
+#[cfg(test)]
 mod document_tests;
+#[cfg(test)]
+mod fits_tests;
 #[cfg(test)]
 mod ids_tests;
 #[cfg(test)]
 mod ui_scale_tests;
+#[cfg(test)]
+mod vec3_tests;
 
 pub use allocation::{RecipeIdAllocator, RecipeIdError};
 pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferences};

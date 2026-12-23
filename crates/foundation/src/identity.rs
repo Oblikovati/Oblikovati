@@ -2,6 +2,8 @@
 //! Document-scoped identity, persistent reference envelopes, and workspace identity index.
 
 mod derived;
+#[cfg(test)]
+mod derived_tests;
 mod envelope;
 mod file;
 mod occurrence_ref;
