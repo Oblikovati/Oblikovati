@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A client of `--automation-listen` on the real window.
-use crate::compiler::WorkflowCompiler;
+use crate::{app_command::desktop_command, compiler::WorkflowCompiler};
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
     net::TcpStream,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     time::{Duration, Instant},
 };
 
@@ -14,6 +14,7 @@ use std::{
 struct Window {
     process: Child,
     lines: BufReader<TcpStream>,
+    _profile: tempfile::TempDir,
 }
 
 impl Drop for Window {
@@ -29,7 +30,8 @@ impl Window {
     }
 
     fn with_addins(directory: &Path) -> Self {
-        let mut process = Command::new(env!("CARGO_BIN_EXE_oblikovati"))
+        let profile = tempfile::tempdir().unwrap();
+        let mut process = desktop_command(profile.path())
             .args(["--automation-listen", "127.0.0.1:0"])
             .env("OBK_ADDINS_DIR", directory)
             .stdout(Stdio::piped())
@@ -40,7 +42,11 @@ impl Window {
         BufReader::new(output).read_line(&mut first).unwrap();
         let address = first.trim().strip_prefix("OBK_AUTOMATION_ADDR=").unwrap();
         let lines = BufReader::new(TcpStream::connect(address).unwrap());
-        Self { process, lines }
+        Self {
+            process,
+            lines,
+            _profile: profile,
+        }
     }
 
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {

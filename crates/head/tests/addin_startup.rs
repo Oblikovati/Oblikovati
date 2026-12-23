@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use crate::compiler;
-use std::{path::Path, process::Command};
+use crate::{app_command::desktop_command, compiler};
+use std::path::Path;
 #[test]
 fn executable_starts_real_go_and_rust_addins_and_skips_a_broken_library() {
     start_addins(&[]);
@@ -19,7 +19,7 @@ fn start_addins(flags: &[&str]) -> String {
     std::fs::create_dir(&selected).unwrap();
     let compiler = compiler::WorkflowCompiler::new();
     prepare_startup_libraries(&compiler, directory.path(), &selected);
-    let output = Command::new(env!("CARGO_BIN_EXE_oblikovati"))
+    let output = desktop_command(&directory.path().join("profile"))
         .args(["--frames", "3"])
         .args(flags)
         .env("OBK_ADDINS_DIR", &selected)

@@ -4,6 +4,8 @@ use oblikovati_addin_host::test_workflow_compiler as compiler;
 
 #[cfg(target_os = "linux")]
 mod addin_startup;
+#[cfg(target_os = "linux")]
+mod app_command;
 mod arguments;
 #[cfg(target_os = "linux")]
 mod automation;

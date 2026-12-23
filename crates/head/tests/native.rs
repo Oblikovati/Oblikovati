@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use std::process::{Command, Output};
+use crate::app_command::desktop_command;
+use std::process::Output;
 fn invoke(arguments: &[&str], display: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_oblikovati"));
+    let profile = tempfile::tempdir().unwrap();
+    let mut command = desktop_command(profile.path());
     command.args(arguments);
     if let Some(display) = display {
         command
