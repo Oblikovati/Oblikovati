@@ -64,7 +64,14 @@ impl DrawingInteractiveTool {
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        if let Some(sel_id) = self.next_selector_id() {
+        let is_full = self.next_selector_id().is_none();
+        // After the last field is full, a click moves it: the user looks for the best location.
+        let last = self.all_fields().filter_map(selector_bounds).last();
+        let last = last.filter(|_| is_full).map(|(id, ..)| id);
+        if let Some(id) = last {
+            self.values.remove(id);
+        }
+        if let Some(sel_id) = last.or_else(|| self.next_selector_id()) {
             let entry = self
                 .values
                 .entry(sel_id.into())
@@ -192,7 +199,12 @@ impl InteractiveTool for DrawingInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        if self.picks.len() < self.spec.meta.min_picks || !self.panel_spec().is_valid() {
+        let needed = match self.mode {
+            ToolLaunchMode::Create => self.spec.meta.min_picks,
+            // The item gave its own values to the panel.
+            ToolLaunchMode::Edit { .. } => 0,
+        };
+        if self.picks.len() < needed || !self.panel_spec().is_valid() {
             return ToolStepOutcome::Rejected {
                 reason: format!("complete required inputs for {}", self.spec.meta.label),
             };

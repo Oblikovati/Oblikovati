@@ -148,7 +148,7 @@ fn annotations(rt: &mut Runtime) -> usize {
     listed["annotations"].as_array().map_or(0, Vec::len)
 }
 
-fn set_field(rt: &mut Runtime, field_id: &str, value: PanelValue) {
+pub(super) fn set_field(rt: &mut Runtime, field_id: &str, value: PanelValue) {
     let field_id = field_id.to_owned();
     rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged { field_id, value });
 }

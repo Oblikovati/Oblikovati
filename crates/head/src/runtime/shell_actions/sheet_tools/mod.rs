@@ -9,6 +9,9 @@ mod dimension;
 mod pick;
 #[cfg(test)]
 mod tests;
+mod view_panels;
+#[cfg(test)]
+mod view_panels_tests;
 
 use crate::runtime::DesktopRuntime;
 use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
@@ -143,6 +146,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Edit Dimension: press OK or Cancel first".into();
                 return true;
             }
+            Some(id) if view_panels::is_view_panel(id) => {
+                self.give_view_panel_click(click);
+                return true;
+            }
             Some(id) if PLACED_PANELS.contains(&id) => {
                 self.place_panel_item(at);
                 return true;
@@ -176,9 +183,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn ask_for_sheet_location(&mut self) -> bool {
         let tool = self.workspace.repl().active_tool();
         let waiting = tool.filter(|tool| {
-            PLACED_PANELS.contains(&tool.command_id()) && !tool.panel_spec().is_valid()
+            let id = tool.command_id();
+            let takes_clicks = PLACED_PANELS.contains(&id) || view_panels::is_view_panel(id);
+            takes_clicks && view_panels::waits_for_click(&tool.panel_spec())
         });
-        let Some(prompt) = waiting.map(|tool| tool.prompt().to_owned()) else {
+        let Some(prompt) = waiting.map(view_panels::missing_click) else {
             return false;
         };
         self.status_message = prompt;
@@ -259,6 +268,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let picks = &self.frame.sheet_tool.picks;
         let mut lines: Vec<Vec<[f64; 2]>> = picks.iter().filter_map(selected_line).collect();
         lines.extend(self.dimension_ghost());
+        lines.extend(self.panel_marks());
         let lines = lines.into_iter().map(|line| (SheetInk::Dimension, line));
         GuiSheetTool {
             preview: lines.collect(),

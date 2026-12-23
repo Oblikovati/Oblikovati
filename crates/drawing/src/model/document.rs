@@ -416,6 +416,9 @@ impl DrawingDocument {
         if let Some(cutout) = edit.cutout_shape {
             next.cutout_shape = cutout;
         }
+        if let Some(extents) = edit.fence_extents_mm {
+            next.fence_extents_mm = extents;
+        }
         if let Some(attach) = edit.attach_fence {
             next.attach_fence = attach;
         }

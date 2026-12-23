@@ -162,6 +162,17 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
         state.repl.restore_active_tool(fresh);
         return;
     }
+    // The clicks of a sheet command are used up; a second OK must not make the same view again.
+    let is_drawing = state
+        .active_document()
+        .is_some_and(|doc| doc.kind() == DocumentKind::Drawing);
+    if is_drawing
+        && fallback.launch_mode() == ToolLaunchMode::Create
+        && let Ok(fresh) = state.start_command_tool(fallback.command_id(), ToolLaunchMode::Create)
+    {
+        state.repl.restore_active_tool(fresh);
+        return;
+    }
     state.repl.restore_active_tool(fallback);
 }
 

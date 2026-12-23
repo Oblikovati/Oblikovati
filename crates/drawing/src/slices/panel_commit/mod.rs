@@ -5,15 +5,24 @@ mod dimension;
 mod table;
 #[cfg(test)]
 mod tests;
+mod view_changes;
+mod view_values;
+mod views;
+#[cfg(test)]
+mod views_tests;
 
 pub(super) use dimension::dimension_tool;
+pub(super) use view_values::view_tool;
 
 use super::wire::{dispatch_wire, encode_json, wire_err};
 use crate::model::DrawingDocument;
 use oblikovati_api::wire::{
-    AddDrawingNoteArgs, METHOD_DRAWING_ADD_SHEET, METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
+    AddCenterlinesArgs, AddDrawingNoteArgs, METHOD_DRAWING_ADD_SHEET,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES, METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
 };
-use oblikovati_command_core::{InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec};
+use oblikovati_command_core::{
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+};
 use oblikovati_foundation::DomainError;
 use std::collections::BTreeMap;
 
@@ -21,6 +30,7 @@ use std::collections::BTreeMap;
 struct PanelInput {
     spec: PropertyPanelSpec,
     picks: BTreeMap<String, PanelValue>,
+    is_create: bool,
 }
 
 impl PanelInput {
@@ -28,6 +38,7 @@ impl PanelInput {
         Self {
             spec: tool.panel_spec(),
             picks: tool.commit_values(),
+            is_create: tool.launch_mode() == ToolLaunchMode::Create,
         }
     }
 
@@ -65,13 +76,43 @@ impl PanelInput {
         text.parse().map_err(refusal)
     }
 
+    /// A positive length in millimetres.
+    fn length(&self, id: &str) -> Result<f64, DomainError> {
+        let expected = "a positive number of millimetres";
+        let value: f64 = self.number(id, expected)?;
+        let is_length = value.is_finite() && value > 0.0;
+        let refusal = || wire_err(id, format!("{expected}, got {value}"));
+        is_length.then_some(value).ok_or_else(refusal)
+    }
+
+    fn picked(&self, id: &str) -> Option<&str> {
+        match self.picks.get(id) {
+            Some(PanelValue::Selection(tags)) => tags.first().map(String::as_str),
+            _ => None,
+        }
+    }
+
+    /// The name of the view that the user clicked for a selector.
+    fn view(&self, id: &str) -> Result<&str, DomainError> {
+        let picked = self.picked(id);
+        let name = picked.and_then(|tag| tag.strip_prefix("view:"));
+        name.ok_or_else(|| wire_err(id, format!("a click on a view, got {picked:?}")))
+    }
+
+    /// The straight curve that the user clicked for a selector.
+    fn line(&self, id: &str) -> Result<[[f64; 2]; 2], DomainError> {
+        let picked = self.picked(id);
+        let ends = picked.and_then(|tag| {
+            let (start, end) = tag.strip_prefix("line:")?.split_once(';')?;
+            Some([sheet_position(start)?, sheet_position(end)?])
+        });
+        ends.ok_or_else(|| wire_err(id, format!("a click on a straight edge, got {picked:?}")))
+    }
+
     /// The sheet position that the user clicked for a selector.
     fn point(&self, id: &str) -> Result<[f64; 2], DomainError> {
-        let picked = match self.picks.get(id) {
-            Some(PanelValue::Selection(tags)) => tags.first(),
-            _ => None,
-        };
-        let position = picked.and_then(|tag| sheet_position(tag));
+        let picked = self.picked(id);
+        let position = picked.and_then(|tag| sheet_position(tag.strip_prefix("pt2:")?));
         position.ok_or_else(|| wire_err(id, format!("a click on the sheet, got {picked:?}")))
     }
 }
@@ -86,9 +127,9 @@ fn shown_text<'a>(control: &'a PanelControlSpec, field: &str) -> Option<&'a str>
     (id == field).then_some(text.as_str())
 }
 
-/// Read the tag that the tool records for a click on the sheet, for example `pt2:80.000,220.000`.
-fn sheet_position(tag: &str) -> Option<[f64; 2]> {
-    let (x, y) = tag.strip_prefix("pt2:")?.split_once(',')?;
+/// Read a position in millimetres, for example `80.000,220.000`.
+fn sheet_position(text: &str) -> Option<[f64; 2]> {
+    let (x, y) = text.split_once(',')?;
     Some([x.parse().ok()?, y.parse().ok()?])
 }
 
@@ -103,6 +144,21 @@ pub(super) fn commit_panel(
         "Drawing.AddNote" => add_note(doc, &input, None),
         "Drawing.LeaderText" => add_note(doc, &input, Some(input.point("arrow")?)),
         "Drawing.GeneralTable" => table::add_table(doc, &input, source),
+        "Drawing.BaseView"
+        | "Drawing.ProjectedView"
+        | "Drawing.SectionView"
+        | "Drawing.DetailView"
+        | "Drawing.AuxiliaryView" => views::commit(doc, &input, tool.launch_mode()),
+        "Drawing.BreakView" => view_changes::add_break(doc, &input),
+        "Drawing.BreakOutView" => view_changes::add_break_out(doc, &input),
+        "Drawing.SliceView" => view_changes::slice(doc, &input),
+        "Drawing.AddCenterline" => add_centerlines(doc, &input),
+        "Drawing.SetModelReference" => set_model(doc, &input),
+        "Drawing.SetStandard" => set_standard(doc, &input),
+        "Drawing.OverlayView" => Err(wire_err(
+            "overlay",
+            "a view of one position: the sheet cannot show a positional representation",
+        )),
         "Drawing.GeneralDimension" => dimension::edit(doc, &input, tool.launch_mode()),
         other => Err(wire_err(
             "commit",
@@ -120,6 +176,33 @@ fn add_sheet(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, Do
     let request = encode_json(&request)?;
     dispatch_wire(doc, None, &[], METHOD_DRAWING_ADD_SHEET, &request)?;
     Ok("Added drawing sheet".into())
+}
+
+fn add_centerlines(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
+    let view_name = input.view("view")?.to_owned();
+    let done = format!("Added center lines to view {view_name}");
+    let name = String::new();
+    let request = encode_json(&AddCenterlinesArgs { name, view_name })?;
+    let method = METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES;
+    dispatch_wire(doc, None, &[], method, &request).map(|_| done)
+}
+
+fn set_model(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
+    let model = input.shown("model")?.trim();
+    if model.is_empty() {
+        let expected = "the file of a part or an assembly, got an empty name";
+        return Err(wire_err("model", expected));
+    }
+    doc.set_model_reference(model)
+        .map_err(|cause| wire_err("model", cause))?;
+    Ok(format!("The drawing shows {model}"))
+}
+
+fn set_standard(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
+    let standard = input.shown("standard")?;
+    doc.set_drafting_standard(standard)
+        .map_err(|cause| wire_err("standard", cause))?;
+    Ok(format!("The drafting standard is {standard}"))
 }
 
 fn add_note(

@@ -22,12 +22,6 @@ const ANCHOR_FIELD: FieldBlueprint = FieldBlueprint::selector(
     Some(1),
 );
 
-pub(super) const ANNOTATION_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "annotation",
-    title: "Annotation",
-    fields: &[ANCHOR_FIELD],
-}];
-
 const NOTE_ENDPOINTS: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, "Add drawing note"),
     WireEndpoint::host_query(METHOD_DRAWING_ANNOTATIONS_LIST, "List drawing annotations"),

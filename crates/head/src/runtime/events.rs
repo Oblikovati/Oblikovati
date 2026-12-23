@@ -408,6 +408,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         } else {
             let _ = self.part_panel.cancel();
+            let _ = self.drawing_canvas.cancel();
             self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {

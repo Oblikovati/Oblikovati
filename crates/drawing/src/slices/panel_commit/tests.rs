@@ -13,7 +13,7 @@ use oblikovati_command_core::{
     CommandSlice, InteractiveTool, PanelValue, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome,
 };
 
-fn started(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
+pub(super) fn started(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
     let slice = DrawingCommandSlice::from_command_id(command).unwrap();
     let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else {
         panic!("{command} has a tool");
@@ -24,7 +24,7 @@ fn started(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
     tool
 }
 
-fn set(tool: &mut Box<dyn InteractiveTool>, field: &str, value: PanelValue) {
+pub(super) fn set(tool: &mut Box<dyn InteractiveTool>, field: &str, value: PanelValue) {
     let step = tool.on_panel_edit(field, value);
     assert!(
         matches!(step, ToolStepOutcome::Continue { .. }),
@@ -32,7 +32,7 @@ fn set(tool: &mut Box<dyn InteractiveTool>, field: &str, value: PanelValue) {
     );
 }
 
-fn text(value: &str) -> PanelValue {
+pub(super) fn text(value: &str) -> PanelValue {
     PanelValue::Text(value.into())
 }
 
@@ -165,17 +165,4 @@ fn the_dimension_panel_shows_and_changes_the_dimension() {
     set(&mut tool, "text", text("no value"));
     let refused = DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None);
     assert!(refused.unwrap_err().to_string().contains("no value"));
-}
-
-#[test]
-fn a_command_that_needs_the_sheet_is_not_reported_as_done() {
-    let mut doc = DrawingDocument::new();
-    let tool = started("Drawing.BaseView", &[[80.0, 220.0]]);
-    let refused = DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None);
-    assert!(
-        refused
-            .unwrap_err()
-            .to_string()
-            .contains("Drawing.BaseView")
-    );
 }

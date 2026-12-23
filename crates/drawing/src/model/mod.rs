@@ -9,10 +9,12 @@ mod break_out;
 mod break_view;
 mod centerlines;
 mod crop_view;
-pub use break_out::{DrawingBreakOutDepthMode, DrawingBreakOutSpec, next_break_out_name};
+pub use break_out::{
+    DrawingBreakOutDepthMode, DrawingBreakOutEdit, DrawingBreakOutSpec, next_break_out_name,
+};
 pub use break_view::{
-    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakOrientation,
-    DrawingBreakSpec, DrawingBreakStyle, next_break_name,
+    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakEdit,
+    DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle, next_break_name,
 };
 pub use centerlines::{DrawingCenterlines, drawing_view_bounds};
 pub use crop_view::{
@@ -96,6 +98,7 @@ mod tables_tests;
 mod validation;
 mod view;
 mod view_api_ops;
+mod view_placement;
 pub use annotation::DrawingAnnotationDefinition;
 pub use document::DrawingDocument;
 pub use error::DrawingError;

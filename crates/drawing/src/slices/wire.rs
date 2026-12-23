@@ -308,7 +308,7 @@ pub(super) fn find_view<'a>(
         .ok_or_else(|| wire_err("view", format!("existing view {name:?}")))
 }
 
-fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
+pub(super) fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
     if raw.is_empty() {
         return Ok(BASE_VIEW_FRONT);
     }
@@ -319,7 +319,7 @@ fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
         .ok_or_else(|| wire_err("orientation", format!("canonical orientation, got {raw:?}")))
 }
 
-fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
+pub(super) fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
     if raw.is_empty() {
         return Ok(HIDDEN_LINE_VIEW_STYLE);
     }
@@ -394,14 +394,14 @@ fn view_type_name(kind: DrawingViewType) -> &'static str {
     .map_or("base", |(_, name)| name)
 }
 
-fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
+pub(super) fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
     ORIENTATIONS
         .iter()
         .find(|(_, k)| *k == orientation)
         .map_or("front", |(n, _)| *n)
 }
 
-fn style_name(style: DrawingViewStyle) -> &'static str {
+pub(super) fn style_name(style: DrawingViewStyle) -> &'static str {
     STYLES
         .iter()
         .find(|(_, k)| *k == style)

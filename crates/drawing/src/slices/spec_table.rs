@@ -5,12 +5,15 @@ use super::{
     DrawingCommandKind,
     spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
     spec_table_annotations::{
-        ANNOTATION_SECTIONS, GENERAL_DIMENSION_SPEC, GENERAL_TABLE_SPEC, LEADER_TEXT_SPEC,
-        NOTE_SPEC,
+        GENERAL_DIMENSION_SPEC, GENERAL_TABLE_SPEC, LEADER_TEXT_SPEC, NOTE_SPEC,
     },
     spec_table_views::{
         AUXILIARY_VIEW_SPEC, BREAK_OUT_VIEW_SPEC, BREAK_VIEW_SPEC, OVERLAY_VIEW_SPEC,
         SLICE_VIEW_SPEC,
+    },
+    spec_view_fields::{
+        BASE_VIEW_SECTIONS, CENTERLINE_SECTIONS, DETAIL_VIEW_SECTIONS, PROJECTED_VIEW_SECTIONS,
+        SECTION_VIEW_SECTIONS,
     },
 };
 use oblikovati_api::{
@@ -24,8 +27,7 @@ use oblikovati_api::{
         METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
-use oblikovati_foundation::Dimension;
+use oblikovati_command_core::WireEndpoint;
 
 const ALL_SPECS: [(DrawingCommandKind, &DrawingSliceSpec); DrawingCommandKind::ALL.len()] = [
     (DrawingCommandKind::BaseView, &BASE_VIEW_SPEC),
@@ -62,36 +64,6 @@ pub(super) const fn spec_for(kind: DrawingCommandKind) -> &'static DrawingSliceS
     ALL_SPECS[kind as usize].1
 }
 
-const BASE_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "base_view",
-    title: "Base View",
-    fields: &[
-        FieldBlueprint::selector(
-            "placement",
-            "Sheet Location",
-            SelectorKind::AnyEntity,
-            1,
-            Some(1),
-        ),
-        FieldBlueprint::choice(
-            "orientation",
-            "Orientation",
-            &["Front", "Top", "Right", "Iso"],
-            "Front",
-        ),
-        FieldBlueprint::quantity("scale", "Scale", Dimension::Unitless, "1"),
-    ],
-}];
-
-pub(super) const PARENT_VIEW_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "derived_view",
-    title: "Derived View",
-    fields: &[
-        FieldBlueprint::selector("parent", "Parent View", SelectorKind::AnyEntity, 1, Some(1)),
-        FieldBlueprint::selector("location", "Placement", SelectorKind::AnyEntity, 1, Some(1)),
-    ],
-}];
-
 const SHEET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "sheet",
     title: "Sheet",
@@ -111,9 +83,9 @@ const PAPER_SIZE_FIELD: FieldBlueprint =
     FieldBlueprint::choice("size", "Paper Size", &["A4", "A3", "A2", "A1", "A0"], "A3");
 
 const MODEL_REF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "sheet",
-    title: "Sheet",
-    fields: &[PAPER_SIZE_FIELD],
+    id: "model",
+    title: "Model",
+    fields: &[FieldBlueprint::text("model", "Model")],
 }];
 
 const STANDARD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -138,7 +110,9 @@ const BASE_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         aliases: &["BASE"],
         syntax: "BASEVIEW <orientation> <scale> <point>",
         prompt: "Click on sheet to place Base View",
-        options: &["FRONT", "TOP", "RIGHT", "ISO", "DONE"],
+        options: &[
+            "FRONT", "BACK", "TOP", "BOTTOM", "LEFT", "RIGHT", "ISO", "DONE",
+        ],
         default_chord: Some("Shift+B"),
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,
@@ -174,7 +148,7 @@ const PROJECTED_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List projected views"),
         ],
     },
-    sections: PARENT_VIEW_SECTIONS,
+    sections: PROJECTED_VIEW_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -192,13 +166,13 @@ const SECTION_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         options: &["FULL", "DISTANCE", "DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 4,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_SECTION, "Add section view"),
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List section views"),
         ],
     },
-    sections: PARENT_VIEW_SECTIONS,
+    sections: SECTION_VIEW_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -213,16 +187,16 @@ const DETAIL_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         aliases: &["DETVIEW"],
         syntax: "DETAIL <parent> <fence>",
         prompt: "Select parent view then detail center",
-        options: &["CIRCLE", "RECT", "DONE"],
+        options: &["CIRCULAR", "RECTANGULAR", "DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 4,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_DETAIL, "Add detail view"),
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List detail views"),
         ],
     },
-    sections: PARENT_VIEW_SECTIONS,
+    sections: DETAIL_VIEW_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -260,7 +234,7 @@ const MODEL_REF_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         primary_word: "MODELREF",
         aliases: &["SETMODEL"],
         syntax: "MODELREF <path>",
-        prompt: "Select model reference path",
+        prompt: "Type the file of the part or the assembly",
         options: &["OK"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -294,7 +268,7 @@ const CENTERLINE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             "Add centerlines to drawing view",
         )],
     },
-    sections: ANNOTATION_SECTIONS,
+    sections: CENTERLINE_SECTIONS,
     primary_quantity_id: None,
 };
 

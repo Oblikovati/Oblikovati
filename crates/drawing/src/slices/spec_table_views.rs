@@ -3,8 +3,11 @@
 //! drawing view commands (#4301, #4347).
 
 use super::{
-    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
-    spec_table::PARENT_VIEW_SECTIONS,
+    spec::{DrawingSliceMeta, DrawingSliceSpec},
+    spec_view_fields::{
+        AUXILIARY_VIEW_SECTIONS, BREAK_OUT_SECTIONS, BREAK_SECTIONS, OVERLAY_SECTIONS,
+        SLICE_SECTIONS,
+    },
 };
 use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
@@ -14,16 +17,7 @@ use oblikovati_api::{
         METHOD_DRAWING_VIEWS_LIST,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
-
-const VIEW_MODIFIER_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "view_modifier",
-    title: "View Region",
-    fields: &[
-        FieldBlueprint::selector("view", "Target View", SelectorKind::AnyEntity, 1, Some(1)),
-        FieldBlueprint::selector("region", "Boundary", SelectorKind::AnyEntity, 1, Some(1)),
-    ],
-}];
+use oblikovati_command_core::WireEndpoint;
 
 pub(super) const AUXILIARY_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     meta: DrawingSliceMeta {
@@ -39,13 +33,13 @@ pub(super) const AUXILIARY_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 3,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_AUXILIARY, "Add auxiliary view"),
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List auxiliary views"),
         ],
     },
-    sections: PARENT_VIEW_SECTIONS,
+    sections: AUXILIARY_VIEW_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -63,13 +57,13 @@ pub(super) const BREAK_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         options: &["HORIZONTAL", "VERTICAL", "DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 3,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_BREAK, "Add break to drawing view"),
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List drawing views"),
         ],
     },
-    sections: VIEW_MODIFIER_SECTIONS,
+    sections: BREAK_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -84,10 +78,10 @@ pub(super) const BREAK_OUT_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         aliases: &["BKOVIEW"],
         syntax: "BREAKOUT <view> <profile>",
         prompt: "Select drawing view with closed break-out sketch",
-        options: &["DEPTH", "DONE"],
+        options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 3,
         wire_endpoints: &[
             WireEndpoint::host_command(
                 METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
@@ -96,7 +90,7 @@ pub(super) const BREAK_OUT_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List drawing views"),
         ],
     },
-    sections: VIEW_MODIFIER_SECTIONS,
+    sections: BREAK_OUT_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -114,13 +108,13 @@ pub(super) const SLICE_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 4,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_SLICE, "Slice drawing view"),
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List drawing views"),
         ],
     },
-    sections: VIEW_MODIFIER_SECTIONS,
+    sections: SLICE_SECTIONS,
     primary_quantity_id: None,
 };
 
@@ -138,12 +132,12 @@ pub(super) const OVERLAY_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 2,
+        min_picks: 1,
         wire_endpoints: &[WireEndpoint::host_query(
             METHOD_DRAWING_VIEWS_LIST,
             "List drawing views for overlay",
         )],
     },
-    sections: VIEW_MODIFIER_SECTIONS,
+    sections: OVERLAY_SECTIONS,
     primary_quantity_id: None,
 };

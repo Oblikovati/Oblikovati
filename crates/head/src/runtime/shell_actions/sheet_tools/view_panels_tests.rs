@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A user makes and changes views with clicks on the sheet and OK (#4399).
+
+use super::tests::set_field;
+use crate::runtime::tests::{
+    call_wire,
+    sheet_view_tests::{block_drawing, click_sheet, show},
+    sketch_tool_input_tests::Runtime,
+};
+use oblikovati_api::wire::*;
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::PropertyPanelEvent;
+use serde_json::{Value, json};
+
+fn views(rt: &mut Runtime) -> Vec<Value> {
+    let listed = call_wire(rt, METHOD_DRAWING_VIEWS_LIST, json!({}));
+    listed["views"].as_array().cloned().unwrap_or_default()
+}
+
+fn ok(rt: &mut Runtime) {
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    show(rt);
+    show(rt);
+}
+
+fn is_open(rt: &Runtime) -> bool {
+    rt.shell().property_panel().is_open()
+}
+
+#[test]
+fn a_base_view_in_a_new_drawing_shows_the_part_that_was_in_front() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    let part = json!({"type": "drawing", "name": "second"});
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, part);
+    show(&mut rt);
+    rt.start_command("Drawing.BaseView").unwrap();
+    set_field(&mut rt, "orientation", PanelValue::Choice("Top".into()));
+    set_field(
+        &mut rt,
+        "style",
+        PanelValue::Choice("Hidden Line Removed".into()),
+    );
+    ok(&mut rt);
+    assert_eq!(rt.status_message(), "Base View: click the Sheet Location");
+    assert!(is_open(&rt) && views(&mut rt).is_empty());
+    click_sheet(&mut rt, [120.0, 200.0]);
+    click_sheet(&mut rt, [150.0, 180.0]);
+    assert_eq!(
+        rt.shown_sheet_tool().preview.len(),
+        2,
+        "the mark of one place"
+    );
+    ok(&mut rt);
+    assert!(!is_open(&rt), "{}", rt.status_message());
+    let added = views(&mut rt);
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0]["orientation"], "top");
+    let sheet = rt.active_sheet().expect("a sheet");
+    assert!(sheet.defects.is_empty(), "{:?}", sheet.defects);
+    assert_eq!(sheet.curves.len(), 4, "the outline of the block from above");
+    assert!(rt.shown_sheet_tool().preview.is_empty());
+    rt.start_command("Edit.Undo").unwrap();
+    assert!(views(&mut rt).is_empty());
+}
+
+#[test]
+fn a_section_and_a_projected_view_come_from_clicks() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.ProjectedView").unwrap();
+    click_sheet(&mut rt, [300.0, 250.0]);
+    assert_eq!(rt.status_message(), "Parent View: click a view");
+    for at in [[100.0, 150.0], [200.0, 152.0]] {
+        click_sheet(&mut rt, at);
+    }
+    ok(&mut rt);
+    rt.start_command("Drawing.SectionView").unwrap();
+    for at in [
+        [100.0, 150.0],
+        [100.0, 130.0],
+        [100.0, 170.0],
+        [300.0, 140.0],
+    ] {
+        click_sheet(&mut rt, at);
+    }
+    ok(&mut rt);
+    let status = rt.status_message().to_owned();
+    let added = views(&mut rt);
+    let kinds: Vec<_> = added.iter().map(|view| &view["type"]).collect();
+    assert_eq!(kinds, ["base", "projected", "section"], "{status}");
+    for view in &added {
+        let y = view["centerYmm"].as_f64().unwrap();
+        // tol:test — the clicks are pixels, but the views are in line exactly.
+        assert!((y - 150.0).abs() < 1e-9, "{view}");
+    }
+    let sheet = rt.active_sheet().expect("a sheet");
+    assert!(sheet.defects.is_empty(), "{:?}", sheet.defects);
+}
+
+#[test]
+fn a_double_click_on_a_view_edits_it() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.edit_drawing_view("Front").unwrap();
+    set_field(&mut rt, "scale", PanelValue::Expression("2:1".into()));
+    ok(&mut rt);
+    let status = rt.status_message().to_owned();
+    let changed = views(&mut rt);
+    assert_eq!(
+        (changed.len(), &changed[0]["scale"]),
+        (1, &json!(2.0)),
+        "{status}"
+    );
+    assert_eq!(rt.active_drawing_panel(), None);
+}
+
+#[test]
+fn apply_makes_one_view_and_asks_for_the_next_place() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.BaseView").unwrap();
+    click_sheet(&mut rt, [250.0, 200.0]);
+    rt.handle_property_panel_event(&PropertyPanelEvent::Apply);
+    rt.handle_property_panel_event(&PropertyPanelEvent::Apply);
+    assert_eq!(views(&mut rt).len(), 2);
+    assert!(is_open(&rt), "{}", rt.status_message());
+}

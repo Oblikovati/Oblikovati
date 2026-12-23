@@ -10,6 +10,7 @@ mod spec;
 mod spec_table;
 mod spec_table_annotations;
 mod spec_table_views;
+mod spec_view_fields;
 mod tool;
 mod wire;
 mod wire_annotations_ext;
@@ -284,6 +285,21 @@ impl DrawingCommandSlice {
         name: &str,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
         panel_commit::dimension_tool(doc, name)
+    }
+
+    /// The panel of a view of the drawing, with the values that the view has now. `ordinal` is the
+    /// one-based position of the view, counted through all sheets.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::view_tool(&DrawingDocument::new(), 1).is_err());
+    /// ```
+    pub fn view_tool(
+        doc: &DrawingDocument,
+        ordinal: u64,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::view_tool(doc, ordinal)
     }
 
     /// All that the active sheet shows now, in sheet millimetres. `projected` has the views of the

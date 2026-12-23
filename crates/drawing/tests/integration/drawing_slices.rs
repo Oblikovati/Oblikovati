@@ -71,6 +71,9 @@ fn drawing_document_codec_and_command_slices_roundtrip_wire_and_tools() {
         };
         let _ = tool.on_viewport_pick(ToolPick::Point2D([100.0, 100.0]));
         let _ = tool.on_viewport_pick(ToolPick::Point2D([200.0, 100.0]));
+        // A cutting line, a fence, and a slice line need two more clicks.
+        let _ = tool.on_viewport_pick(ToolPick::Point2D([200.0, 140.0]));
+        let _ = tool.on_viewport_pick(ToolPick::Point2D([260.0, 120.0]));
         if *kind == DrawingCommandKind::BaseView {
             let _ = tool.on_command_token(&CommandToken::Value(2.0));
             let _ = tool.on_command_token(&CommandToken::Keyword("ISO".into()));
