@@ -4,11 +4,14 @@
 mod add_registry;
 mod arg_edit;
 mod arg_schema;
+mod bend_part;
 mod body_rows;
 mod chamfer;
 mod circular_pattern;
 mod coil;
 mod combine;
+mod copy_object;
+mod datum_refs;
 mod delete_body;
 mod delete_face;
 mod direct_edit;
@@ -18,9 +21,14 @@ mod extrude;
 mod feature_args;
 mod field;
 mod fillet;
+mod finish;
+mod fit_mesh_face;
 mod hole;
+mod imate;
 mod kind;
+mod linked_args;
 mod loft;
+mod mark;
 mod mirror;
 mod move_body;
 mod panel_edit;
@@ -30,12 +38,16 @@ mod panel_values;
 mod pattern_args;
 mod rectangular_pattern;
 mod registry;
+mod repair_body;
 mod replace_face;
 mod revolve;
 mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod simplify;
+mod sketch_driven_pattern;
+mod slot;
 mod source_files;
 #[cfg(test)]
 mod source_files_tests;
@@ -44,7 +56,9 @@ mod split;
 mod surfacing_slices;
 mod sweep;
 mod thicken_offset;
+mod thread;
 mod tool;
+mod ucs;
 mod unwrap;
 mod wire;
 mod wire_body_analysis;
@@ -56,6 +70,7 @@ mod wire_documents;
 mod wire_ext;
 pub(crate) mod wire_freeform;
 mod wire_helpers;
+mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;
 mod wire_perf;
@@ -95,13 +110,25 @@ mod arg_schema_tests;
 #[cfg(test)]
 mod args_fixture;
 #[cfg(test)]
+mod bend_pattern_ucs_tests;
+#[cfg(test)]
 mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod finish_mark_tests;
+#[cfg(test)]
+mod fit_mesh_face_tests;
+#[cfg(test)]
+mod imate_simplify_repair_tests;
+#[cfg(test)]
 mod item_outline_tests;
 #[cfg(test)]
 mod item_pick_tests;
+#[cfg(test)]
+mod linked_args_tests;
+#[cfg(test)]
+mod modify_fixture;
 #[cfg(test)]
 mod panel_body_tools_tests;
 #[cfg(test)]
@@ -111,7 +138,13 @@ mod panel_dressup_tests;
 #[cfg(test)]
 mod panel_edit_tests;
 #[cfg(test)]
+mod panel_freeform_face_tests;
+#[cfg(test)]
 mod panel_freeform_tests;
+#[cfg(test)]
+mod panel_linked_datum_tests;
+#[cfg(test)]
+mod panel_loft_tests;
 #[cfg(test)]
 mod panel_requests_tests;
 #[cfg(test)]
@@ -125,11 +158,17 @@ mod panel_surface_primary_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;
 #[cfg(test)]
+mod panel_surface_tools_tests;
+#[cfg(test)]
 mod part_kinds_tests;
+#[cfg(test)]
+mod slot_tests;
 #[cfg(test)]
 mod spatial_item_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod thread_tests;
 #[cfg(test)]
 mod tool_tests;
 #[cfg(test)]

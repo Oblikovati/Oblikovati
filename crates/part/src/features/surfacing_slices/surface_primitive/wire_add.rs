@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of Surface Primitive.
+use super::{super::source_args::SourceArgs, KIND_PRIMITIVE, SHAPES};
+use crate::{
+    feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation as Op},
+    features::{
+        add_registry::AddedFeature,
+        arg_schema::{ArgTable, NO_ARGS},
+        feature_args::flag_arg,
+        spec::prelude::*,
+        wire_surfacing_refs::finalize_with_refs,
+    },
+    tolerances::DIRECTION_TOL,
+    vec3,
+};
+use serde_json::Value;
+
+pub(crate) const PRIMITIVE_ARGS: ArgTable = ArgTable {
+    text: &[
+        "radius",
+        "secondRadius",
+        "width",
+        "depth",
+        "height",
+        "sweep",
+    ],
+    boolean: &["capped"],
+    list: &["position", "axis"],
+    choice: &[(
+        "shape",
+        &[
+            SHAPES[0].name,
+            SHAPES[1].name,
+            SHAPES[2].name,
+            SHAPES[3].name,
+            SHAPES[4].name,
+            SHAPES[5].name,
+        ],
+    )],
+    ..NO_ARGS
+};
+
+/// Make a primitive. The position is the center; for a cylinder and a cone it is that of the base.
+pub(crate) fn add_primitive(
+    doc: &mut PartDocument,
+    _: &mut PartEvaluationService,
+    args: &Value,
+) -> AddedFeature {
+    let kind = KIND_PRIMITIVE;
+    let source = SourceArgs { args, kind };
+    let given = source.required("shape")?;
+    let names = SHAPES.each_ref().map(|shape| shape.name);
+    let shape = SHAPES.iter().find(|shape| shape.name == given);
+    let label = format!("{} {given:?}", source.label("shape"));
+    let shape = shape.ok_or_else(|| wire_err(label, format!("one of {names:?}")))?;
+    source.only(&[shape.args, &["shape", "position"]].concat())?;
+    let inputs = Inputs {
+        doc,
+        source,
+        position: source.vector("position")?.unwrap_or_default(),
+        axis: unit_axis(source)?,
+    };
+    let operation = inputs.operation(shape.name)?;
+    finalize_with_refs(doc, kind, operation, SurfacingInputRefs::default())
+}
+
+fn unit_axis(source: SourceArgs<'_>) -> Result<[f64; 3], DomainError> {
+    let axis = source.vector("axis")?.unwrap_or([0.0, 0.0, 1.0]);
+    let label = || format!("{} {axis:?}", source.label("axis"));
+    vec3::normalize(axis, DIRECTION_TOL).ok_or_else(|| wire_err(label(), "a direction"))
+}
+
+struct Inputs<'a> {
+    doc: &'a PartDocument,
+    source: SourceArgs<'a>,
+    position: [f64; 3],
+    axis: [f64; 3],
+}
+
+impl Inputs<'_> {
+    fn length(&self, key: &str) -> Result<f64, DomainError> {
+        self.source.length(self.doc, key)
+    }
+
+    /// The sweep in degrees; a full turn is absent, and the surface then closes.
+    fn sweep(&self) -> Result<Option<f64>, DomainError> {
+        let raw = self.source.text("sweep").unwrap_or_default();
+        let label = self.source.label("sweep");
+        let sweep = eval_angle_expr_rad(self.doc, raw, &label, 360.0)?.to_degrees();
+        Ok(Some(sweep).filter(|sweep| *sweep != 360.0))
+    }
+
+    /// The two flat ends of a cylinder or a cone.
+    fn caps(&self) -> Result<Option<u8>, DomainError> {
+        let capped = flag_arg(self.source.args, "capped", self.source.kind)?;
+        Ok(capped.then_some(2))
+    }
+
+    fn operation(&self, shape: &str) -> Result<Op, DomainError> {
+        match shape {
+            "plane" => self.plane(),
+            "cube" => self.cube(),
+            "cylinder" => self.cylinder(),
+            "cone" => self.cone(),
+            "sphere" => Ok(Op::PrimitiveSphere {
+                center: self.position,
+                radius: self.length("radius")?,
+                degree: None,
+                spans: None,
+                sweep: self.sweep()?,
+            }),
+            _ => self.torus(),
+        }
+    }
+
+    fn plane(&self) -> Result<Op, DomainError> {
+        let (u_axis, v_axis) = plane_sides(self.axis);
+        let (width, height) = (self.length("width")?, self.length("depth")?);
+        let half = |axis: usize| 0.5 * (width * u_axis[axis] + height * v_axis[axis]);
+        Ok(Op::PrimitivePlane {
+            origin: [0, 1, 2].map(|axis| self.position[axis] - half(axis)),
+            u_axis,
+            v_axis,
+            width,
+            height,
+            degree: None,
+            spans: None,
+        })
+    }
+
+    fn cube(&self) -> Result<Op, DomainError> {
+        let (size_x, size_y) = (self.length("width")?, self.length("depth")?);
+        let size_z = self.length("height")?;
+        let sizes = [size_x, size_y, size_z];
+        Ok(Op::PrimitiveCube {
+            origin: [0, 1, 2].map(|axis| self.position[axis] - 0.5 * sizes[axis]),
+            size_x,
+            size_y,
+            size_z,
+            degree: None,
+            spans: None,
+        })
+    }
+
+    fn cylinder(&self) -> Result<Op, DomainError> {
+        Ok(Op::PrimitiveCylinder {
+            origin: self.position,
+            axis: self.axis,
+            radius: self.length("radius")?,
+            height: self.length("height")?,
+            degree: None,
+            spans: None,
+            sweep: self.sweep()?,
+            caps: self.caps()?,
+        })
+    }
+
+    fn cone(&self) -> Result<Op, DomainError> {
+        Ok(Op::PrimitiveCone {
+            origin: self.position,
+            axis: self.axis,
+            bottom_radius: self.length("radius")?,
+            top_radius: self.length("secondRadius")?,
+            height: self.length("height")?,
+            degree: None,
+            spans: None,
+            sweep: self.sweep()?,
+            caps: self.caps()?,
+        })
+    }
+
+    fn torus(&self) -> Result<Op, DomainError> {
+        Ok(Op::PrimitiveTorus {
+            center: self.position,
+            axis: self.axis,
+            major_radius: self.length("radius")?,
+            minor_radius: self.length("secondRadius")?,
+            degree: None,
+            spans: None,
+            sweep: self.sweep()?,
+        })
+    }
+}
+
+/// The directions of the width and the depth: the width is along X when the normal permits it.
+fn plane_sides(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let along = |side: [f64; 3]| {
+        let height = vec3::dot(side, normal);
+        let flat = [0, 1, 2].map(|axis| side[axis] - height * normal[axis]);
+        vec3::normalize(flat, DIRECTION_TOL)
+    };
+    let width = along([1.0, 0.0, 0.0]).or_else(|| along([0.0, 1.0, 0.0]));
+    let width = width.unwrap_or([0.0, 1.0, 0.0]);
+    (width, vec3::cross(normal, width))
+}

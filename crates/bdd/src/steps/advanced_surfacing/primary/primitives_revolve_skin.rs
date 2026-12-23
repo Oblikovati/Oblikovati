@@ -16,7 +16,7 @@ use serde_json::json;
 fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
     json!({
         "degree": 1,
-        "control_points": [a, b],
+        "controlPoints": [a, b],
         "weights": [1.0, 1.0],
         "knots": [0.0, 0.0, 1.0, 1.0]
     })
@@ -28,7 +28,7 @@ fn when_place_cube_primitive_at_origin(world: &mut BddWorld) {
     add_feature(
         world,
         "surfacePrimitive",
-        json!({ "kind": "cube", "center": [0.0, 0.0, 0.0], "size": 1.0, "name": "Cube1" }),
+        json!({ "shape": "cube", "width": "1 mm", "depth": "1 mm", "height": "1 mm", "name": "Cube1" }),
     );
 }
 
@@ -53,7 +53,7 @@ fn when_choose_no_pole_sphere_and_place(world: &mut BddWorld) {
     add_feature(
         world,
         "surfacePrimitive",
-        json!({ "kind": "sphere", "center": [0.0, 0.0, 0.0], "size": 10.0, "name": "NoPoleSphere1" }),
+        json!({ "shape": "sphere", "radius": "10 cm", "name": "NoPoleSphere1" }),
     );
 }
 
@@ -108,7 +108,7 @@ fn when_revolve_global_z_270(world: &mut BddWorld) {
             "profile": line_json([5.0, 0.0, 0.0], [5.0, 0.0, 10.0]),
             "axisOrigin": [0.0, 0.0, 0.0],
             "axisDirection": [0.0, 0.0, 1.0],
-            "sweepAngleDeg": 270.0,
+            "angle": "270 deg",
             "name": "Revolve270"
         }),
     );

@@ -3,16 +3,28 @@
 
 use super::PartDocument;
 use crate::{eval_source::PartEvalSnapshot, feature::part::PartFeatureDefinition};
+use oblikovati_foundation::DocumentGuid;
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
 
-/// The evaluation inputs of each source Part by its path in the recipe.
+/// The source Parts by their path in the recipe.
 ///
 /// It is behind an `Arc` because the evaluation keeps the one of its checkpoints: the recipe of a
 /// feature does not change when its source changes, so only the identity shows that (#4308).
-pub(crate) type DerivedSources = BTreeMap<String, PartEvalSnapshot>;
+pub(crate) type DerivedSources = BTreeMap<String, DerivedSource>;
+
+/// What the evaluation of a source Part needs.
+#[derive(Clone, Debug)]
+pub(crate) struct DerivedSource {
+    /// The reference keys in the features of the source have this identity. With another one, each
+    /// feature that selects a body, a face, or an edge fails (#4424).
+    pub(crate) document: DocumentGuid,
+    pub(crate) snapshot: PartEvalSnapshot,
+    /// The sources of the source, because it can be a derived part too.
+    pub(crate) sources: Arc<DerivedSources>,
+}
 
 impl PartDocument {
     /// Attach a named source Part document for Derived Part feature evaluation.
@@ -25,8 +37,12 @@ impl PartDocument {
     /// }
     /// ```
     pub fn register_derived_source(&mut self, path: impl Into<String>, source: &PartDocument) {
-        let sources = Arc::make_mut(&mut self.derived_sources);
-        sources.insert(path.into(), source.to_eval_snapshot());
+        let loaded = DerivedSource {
+            document: source.guid(),
+            snapshot: source.to_eval_snapshot(),
+            sources: Arc::clone(&source.derived_sources),
+        };
+        Arc::make_mut(&mut self.derived_sources).insert(path.into(), loaded);
         self.bump_generation();
     }
 

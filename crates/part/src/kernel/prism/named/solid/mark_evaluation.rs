@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Connected face-chain query and Mark feature evaluation during ordered Part replay (#3918).
 use super::blend::mark::{build_mark_overlay_triangles, connected_face_chain_shapes};
+use super::display_marks::inherit_display;
 use super::*;
 use crate::feature::mark::{MarkMethod, ResolvedMark};
 
@@ -88,12 +89,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| mark_failure(feature, message))?;
+        inherit_display(&mut named, body);
         let mut combined_marks = body.mark_overlay_triangles().to_vec();
         combined_marks.extend(overlays);
         named.set_mark_overlays(combined_marks);
-        if !body.thread_overlay_triangles().is_empty() {
-            named.set_thread_overlays(body.thread_overlay_triangles().to_vec());
-        }
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }

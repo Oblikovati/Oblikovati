@@ -20,10 +20,11 @@ fn given_cube_for_scale(world: &mut BddWorld, val: f64) {
         val > 0.0 && val.is_finite(),
         "expected positive scale setup value, got {val}"
     );
+    let side = format!("{} mm", val.max(1.0));
     add_feature(
         world,
         "surfacePrimitive",
-        json!({ "kind": "cube", "center": [0.0, 0.0, 0.0], "size": val.max(1.0), "name": "ScaleCube1" }),
+        json!({ "shape": "cube", "width": side, "depth": side, "height": side, "name": "ScaleCube1" }),
     );
 }
 

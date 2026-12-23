@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The feature kinds that read another file: an exchange file or another Part (#4308).
 //!
-//! They have no panel. Thus an edit takes the present arguments from the definition itself.
+//! An edit takes the present arguments from the definition itself. An import has no panel.
 pub(crate) mod derive;
+pub(crate) mod derive_panel;
 pub(crate) mod import;
 
 use super::{
@@ -15,9 +16,10 @@ use crate::{
     feature::{FeatureId, part::PartFeatureDefinition},
 };
 use oblikovati_api::wire::{EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT};
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 /// The contract has no name for these kinds; the names are those of the previous host.
 pub(crate) const KIND_DERIVE: &str = "derive";
@@ -107,6 +109,30 @@ impl PartFeatureSlice {
         let path = request["args"][SOURCE_PATH].as_str().map(str::trim);
         let path = path.filter(|path| is_derive && !path.is_empty());
         path.map(str::to_owned)
+    }
+
+    /// The Part file that the panel `command` derives from.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_part::PartFeatureSlice;
+    /// let values = [("source".to_owned(), PanelValue::Text("/base.opd".into()))].into();
+    /// let path = PartFeatureSlice::derived_source_in_panel("Create.Derive", &values);
+    /// assert_eq!(path, Some("/base.opd"));
+    /// assert_eq!(PartFeatureSlice::derived_source_in_panel("Create.Loft", &values), None);
+    /// ```
+    pub fn derived_source_in_panel<'a>(
+        command: &str,
+        values: &'a BTreeMap<String, PanelValue>,
+    ) -> Option<&'a str> {
+        let is_derive = command == derive_panel::SPEC.meta.command_id;
+        match values.get(derive_panel::SOURCE) {
+            Some(PanelValue::Text(path)) if is_derive => {
+                Some(path.trim()).filter(|p| !p.is_empty())
+            }
+            _ => None,
+        }
     }
 }
 

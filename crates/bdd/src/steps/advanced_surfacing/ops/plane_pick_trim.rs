@@ -13,7 +13,7 @@ use oblikovati_api::wire::CreateSketchArgs;
 
 #[when("I create a 3-Point Work Plane through three picked points")]
 fn when_create_work_plane_three_points(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.ConstructionPlane");
+    exec_cmd(world, "WorkPlane.ThroughThreePoints");
     submit_line(world, "0,0,0 10,0,0 0,10,0");
 }
 
@@ -49,7 +49,7 @@ fn assert_work_plane_listed(world: &BddWorld) {
 
 #[given("Creation type 3 Pt")]
 fn given_creation_type_three_pt(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.ConstructionPlane");
+    exec_cmd(world, "WorkPlane.ThroughThreePoints");
 }
 
 #[when("I pick 0 0 0, 10 0 0 and 20 0 0")]

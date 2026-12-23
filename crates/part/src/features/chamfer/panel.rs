@@ -22,6 +22,10 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "distanceAndAngle" => args["angle"] = json!(input.expression("angle")?),
         _ => {}
     }
-    input.not_applicable(&["distance2", "angle"]);
+    if input.toggle("partial")? {
+        args["partialStart"] = json!(input.expression("partial_start")?);
+        args["partialLength"] = json!(input.expression("partial_length")?);
+    }
+    input.not_applicable(&["distance2", "angle", "partial_start", "partial_length"]);
     Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
 }

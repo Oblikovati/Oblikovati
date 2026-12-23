@@ -97,7 +97,7 @@ pub(super) fn finalize_with_eval_options(
 }
 
 /// The name in the result has no number: `features.add` numbers it once.
-fn finalize_surfacing_def(
+pub(super) fn finalize_surfacing_def(
     doc: &PartDocument,
     kind: &str,
     op: SurfacingOperation,
@@ -134,17 +134,27 @@ pub(super) fn resolve_surface_input(
     selector: &SurfacingEntityRef,
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
+    let geom_ref = surface_reference(doc, eval, selector, label)?;
+    build_resolved_surface(doc, geom_ref, label)
+}
+
+/// The reference of a selected body or face. The body can be a mesh, which has no NURBS surface.
+pub(super) fn surface_reference(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    selector: &SurfacingEntityRef,
+    label: &str,
+) -> Result<SurfacingGeometryRef, DomainError> {
     let evaluated = eval.evaluate(doc)?;
     let (fid, face_index, resolved_key) =
         lookup::locate_surface_slot(doc, &evaluated, selector, label)?;
     let feat_name = lookup::feature_name(doc, fid, label)?;
-    let geom_ref = SurfacingGeometryRef::SurfaceBody {
+    Ok(SurfacingGeometryRef::SurfaceBody {
         feature: feat_name,
         feature_id: Some(fid),
         face_index,
         reference_key: (!resolved_key.is_empty()).then_some(resolved_key),
-    };
-    build_resolved_surface(doc, geom_ref, label)
+    })
 }
 
 fn build_resolved_surface(

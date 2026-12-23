@@ -2,6 +2,7 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod curvature_combs;
 mod derived_sources;
 mod feature_mutations;
 mod invariants;
@@ -15,7 +16,7 @@ mod sketch_regions;
 mod sketch_relations;
 mod surfacing_state;
 
-pub(crate) use derived_sources::DerivedSources;
+pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 
 use crate::{
     design_view::PartDesignViews,
@@ -35,7 +36,10 @@ use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
 use oblikovati_storage::RawDocumentPackage;
 use serde_yaml_ng::Value;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 /// Authoritative ordered Part feature graph (real migrated `FeatureSequence`).
 pub type PartFeatureGraph = FeatureSequence<PartFeatureDefinition>;
@@ -66,6 +70,8 @@ pub(crate) struct PartExtras {
     pub(crate) freeform_cages: BTreeMap<u64, FreeformCageEdits>,
     pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
+    /// The sketch curves that show a curvature comb in this session; a file does not keep them.
+    pub(crate) curvature_combs: BTreeSet<oblikovati_sketch::SketchEntityId>,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
     pub(crate) preview_picture: Option<Vec<u8>>,

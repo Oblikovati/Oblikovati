@@ -88,9 +88,8 @@ pub(super) fn translate_shape(shape: &Shape, delta: [f64; 3]) -> Result<Shape, S
         .map_err(|cause| format!("offset surface translated shape: {cause}"))
 }
 
-pub(super) fn fuse_shapes(a: &Shape, b: &Shape) -> Result<Shape, String> {
-    let fuse = BRepAlgoAPIFuse::from_shapes(a, b)
-        .map_err(|cause| format!("two-direction extrude fuse: {cause}"))?;
+pub(crate) fn fuse_shapes(a: &Shape, b: &Shape) -> Result<Shape, String> {
+    let fuse = BRepAlgoAPIFuse::from_shapes(a, b).map_err(|cause| format!("fuse: {cause}"))?;
     Ok(fuse.shape().to_shape())
 }
 

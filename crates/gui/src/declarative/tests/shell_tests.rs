@@ -334,7 +334,7 @@ fn opening_a_part_panel_closes_the_open_shell_panel() {
     engine
         .declarative
         .sync_shell_panel_events(&[PropertyPanelEvent::Ok]);
-    let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
+    let spec = PropertyPanelSpec::new("Part.Coil", "Coil");
     engine.open_part_property_panel(PartPanelKind::Coil, spec);
     assert_eq!(engine.active_shell_panel(), None);
     assert!(engine.take_committed_shell_spec().is_none());

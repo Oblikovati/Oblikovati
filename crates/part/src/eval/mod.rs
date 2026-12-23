@@ -2,6 +2,7 @@
 //! Single authoritative checkpointed `PartEvaluationService` backed by the concrete
 //! `PartKernelEvaluator` and `PartReplayCheckpoints` (zero `PartFeatureEvaluator` shims).
 
+pub(crate) mod body_display;
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;
@@ -13,6 +14,7 @@ mod export;
 mod export_tests;
 mod face_curves;
 mod face_wire;
+mod health_text;
 mod item_outline;
 mod item_pick;
 mod item_plane;
@@ -267,10 +269,8 @@ impl PartEvaluationService {
         snapshot: &PartEvalSnapshot,
     ) -> Result<ReplayOutput, DomainError> {
         let scope = self.current_scope();
-        let mut kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
-        if !derived.is_empty() {
-            kernel = kernel.with_derived_sources(derived);
-        }
+        let kernel = PartKernelEvaluator::with_policy(&scope, guid, self.policy);
+        let mut kernel = kernel.with_derived_sources(derived);
         if let Some(prev) = self
             .checkpoints
             .as_ref()

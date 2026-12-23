@@ -16,7 +16,7 @@ use crate::surfacing::primary_surfaces::{
     vec_add, vec_cross, vec_dist, vec_norm, vec_normalize, vec_scale, vec_sub,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Output of `fill_planar_boundary_holes`, pairing the repaired mesh with hole-fill metrics.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,7 +41,7 @@ pub fn weld_duplicate_vertices(
         )));
     }
     let cell = tolerance.max(crate::tolerances::SINGULARITY_TOL);
-    let mut grid: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
+    let mut grid: BTreeMap<(i64, i64, i64), Vec<usize>> = BTreeMap::new();
     let mut new_verts: Vec<[f64; 3]> = Vec::new();
     let mut remap = vec![0usize; mesh.vertices.len()];
 
@@ -140,7 +140,7 @@ pub fn fill_planar_boundary_holes_with_max_size(
 ) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let edge_counts = count_undirected_edges(&mesh.triangles);
-    let mut next_map: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut next_map: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for &[a, b, c] in &mesh.triangles {
         for (u, v) in [(a, b), (b, c), (c, a)] {
             if edge_counts.get(&canonical_edge(u, v)) == Some(&1) {
@@ -150,7 +150,7 @@ pub fn fill_planar_boundary_holes_with_max_size(
         }
     }
 
-    let mut visited_edges: HashSet<(usize, usize)> = HashSet::new();
+    let mut visited_edges: BTreeSet<(usize, usize)> = BTreeSet::new();
     let mut new_tris = mesh.triangles.clone();
     let mut holes_filled = 0usize;
     let mut triangles_added = 0usize;

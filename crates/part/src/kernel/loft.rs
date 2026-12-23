@@ -20,6 +20,9 @@ use martensite_tktopalgo::brep_builder_api::{
 
 #[path = "loft_conditioned.rs"]
 mod conditioned;
+#[path = "loft_profiles.rs"]
+mod profiles;
+pub(crate) use profiles::{ProfileLoftCandidate, build_profile_loft};
 
 pub(crate) struct LoftCandidate {
     pub(crate) shape: Shape,

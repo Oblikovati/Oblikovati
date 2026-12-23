@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of `loft`.
 //!
-//! The engine makes a loft through two circles. It can follow one straight center line with one
-//! section between the ends, or leave the first circle of a surface at an angle.
+//! A loft goes through two closed profiles or more. Between two circles it can also follow one
+//! straight center line with one section between the ends, or leave the first circle of a
+//! surface at an angle.
 use crate::{
     document::PartDocument,
     feature::{
         part::PartFeatureDefinition,
         sketch_loft::{
             LoftTakeoffCondition, SketchLoftCenterLine, SketchLoftDefinition, SketchLoftOutput,
-            SketchLoftPlacedSection, SketchLoftRecipe, SketchLoftSection,
+            SketchLoftPlacedSection, SketchLoftProfile, SketchLoftRecipe, SketchLoftSection,
+            SketchLoftSections,
         },
         sketch_prism::SketchPrismSelection,
         sketch_sweep::planar_sweep_paths,
@@ -76,48 +78,47 @@ pub(crate) fn wire_add(
     Ok((json_name(v, "Loft"), def))
 }
 
-fn sections(doc: &PartDocument, v: &Value) -> Result<[SketchLoftSection; 2], DomainError> {
-    let items = v["sections"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    let [first, last] = items else {
+fn sections(doc: &PartDocument, v: &Value) -> Result<SketchLoftSections, DomainError> {
+    let items = v["sections"].as_array().map(Vec::as_slice);
+    let items = items.unwrap_or_default();
+    if items.len() < 2 {
         let subject = format!("loft with {} sections", items.len());
-        return Err(wire_err(subject, "two sections"));
-    };
-    Ok([section(doc, first)?, section(doc, last)?])
+        return Err(wire_err(subject, "two sections or more"));
+    }
+    let profiles = items.iter().map(|item| profile(doc, item));
+    let profiles = profiles.collect::<Result<Vec<_>, _>>()?;
+    if let [first, last] = profiles.as_slice()
+        && let (Some(first), Some(last)) = (circle_of(doc, first), circle_of(doc, last))
+    {
+        return Ok(SketchLoftSections::Circles([first, last]));
+    }
+    Ok(SketchLoftSections::Profiles(profiles))
 }
 
-fn section(doc: &PartDocument, v: &Value) -> Result<SketchLoftSection, DomainError> {
+fn profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainError> {
     let other_forms = ["point", "faceRef", "featureId", "edgeRef"];
     require_unused(v, &other_forms, "loft section")?;
-    let sketch = index(v, "sketchIndex")?;
-    let sketch = sketch_at_index(doc, sketch)?;
+    let sketch = sketch_at_index(doc, index(v, "sketchIndex")?)?;
     let profile = index(v, "profileIndex")? as usize;
     let selection = resolve_open_or_closed_profile(doc, sketch, profile, None, false)?;
-    let circle = match (selection.outer.as_slice(), selection.holes.as_slice()) {
-        ([only], []) => circle_of(doc, sketch, only.curve),
-        _ => None,
-    };
-    let circle = circle.ok_or_else(|| {
-        let subject = format!("loft section {v}");
-        wire_err(subject, "a profile that is one circle")
-    })?;
-    Ok(SketchLoftSection { sketch, circle })
+    if !selection.holes.is_empty() {
+        let subject = format!("loft section {v} with {} holes", selection.holes.len());
+        return Err(wire_err(subject, "a profile without holes"));
+    }
+    let boundary = selection.outer;
+    Ok(SketchLoftProfile { sketch, boundary })
 }
 
-/// The number of the profile that is only this circle.
-pub(super) fn circle_profile_index(
+/// The number of the profile in its sketch that has only the curves of this section.
+pub(super) fn profile_index(
     doc: &PartDocument,
-    section: &SketchLoftSection,
+    sketch: DocumentSketchId,
+    curves: &[SketchEntityId],
 ) -> Option<usize> {
-    let profile =
-        |index| resolve_open_or_closed_profile(doc, section.sketch, index, None, false).ok();
+    let profile = |index| resolve_open_or_closed_profile(doc, sketch, index, None, false).ok();
     let is_section = |profile: SketchPrismSelection| {
-        let [only] = profile.outer.as_slice() else {
-            return false;
-        };
-        profile.holes.is_empty() && only.curve == section.circle
+        let boundary = profile.outer.iter().map(|member| member.curve);
+        profile.holes.is_empty() && boundary.eq(curves.iter().copied())
     };
     (0..).map_while(profile).position(is_section)
 }
@@ -128,13 +129,19 @@ fn index(v: &Value, key: &str) -> Result<u64, DomainError> {
     value.ok_or_else(|| wire_err(format!("loft section {key} {}", v[key]), "zero or more"))
 }
 
-fn circle_of(
-    doc: &PartDocument,
-    sketch: DocumentSketchId,
-    curve: SketchEntityId,
-) -> Option<SketchEntityId> {
-    let sketch = doc.sketches().get(sketch).ok()?;
-    sketch.geometry().circle(curve).ok().map(|_| curve)
+/// The circle that is the full boundary of a section.
+fn circle_of(doc: &PartDocument, section: &SketchLoftProfile) -> Option<SketchLoftSection> {
+    let [only] = section.boundary.as_slice() else {
+        return None;
+    };
+    let sketch = section.sketch;
+    let placed = doc.sketches().get(sketch).ok()?;
+    let circle = placed
+        .geometry()
+        .circle(only.curve)
+        .ok()
+        .map(|_| only.curve)?;
+    Some(SketchLoftSection { sketch, circle })
 }
 
 /// The engine has no boolean for a loft, so a solid is always a new body.

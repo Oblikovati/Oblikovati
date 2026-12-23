@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Non-destructive Part Author iMate B-rep face verification and lineage preservation (#3918).
+use super::display_marks::inherit_display;
 use super::*;
 use crate::feature::imate::ResolvedIMate;
 
@@ -29,12 +30,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| imate_failure(feature, message))?;
-        if let Some(colors) = body.finish_face_colors() {
-            named.set_finish_face_colors(colors.clone());
-        }
-        if !body.thread_overlay_triangles().is_empty() {
-            named.set_thread_overlays(body.thread_overlay_triangles().to_vec());
-        }
+        inherit_display(&mut named, body);
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 }

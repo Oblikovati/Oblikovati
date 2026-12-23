@@ -15,9 +15,11 @@ use oblikovati_foundation::{Dimension, DomainError};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+mod datum_link;
 mod pick;
 mod selected_item;
 mod surface_pick;
+pub(crate) use datum_link::VertexOrPoint;
 pub(crate) use pick::{SketchPick, TargetPick, along};
 pub(crate) use selected_item::{SelectedItem, selected_item};
 pub(crate) use surface_pick::point_text;
@@ -136,6 +138,17 @@ impl<'a> PanelInput<'a> {
         match self.value(id)? {
             PanelValue::Text(text) if !text.trim().is_empty() => Ok(text.trim().to_owned()),
             _ => Err(self.refuse(id, "a text that is not empty")),
+        }
+    }
+
+    /// A text, or nothing when the field is empty.
+    pub(crate) fn note(&mut self, id: &'static str) -> Result<Option<String>, DomainError> {
+        match self.value(id)? {
+            PanelValue::Text(text) => {
+                let text = text.trim();
+                Ok((!text.is_empty()).then(|| text.to_owned()))
+            }
+            _ => Err(self.refuse(id, "a text")),
         }
     }
 

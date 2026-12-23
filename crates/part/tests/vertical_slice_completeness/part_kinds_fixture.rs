@@ -87,7 +87,7 @@ impl PartFixture {
     }
 
     /// Emboss and Rib change the only body of a part.
-    fn keep_only_the_base_box(&mut self) {
+    pub(crate) fn keep_only_the_base_box(&mut self) {
         let second = serde_json::to_string(&BodyIndexArgs { body_index: 1 }).unwrap();
         let (doc, eval) = (&mut self.doc, &mut self.eval);
         PartFeatureSlice::dispatch_wire(doc, eval, METHOD_BODY_DELETE, &second).unwrap();

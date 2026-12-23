@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed wire create, list, scalar, and edit handlers for `WorkAxis.Line` and `WorkAxis.ThroughPoints`.
 
+use super::linked;
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -198,10 +199,7 @@ fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, Dom
     match req.kind.as_str() {
         k if k == WORK_AXIS_LINE.0 => parse_axis_line(req),
         k if k == WORK_AXIS_TWO_POINTS.0 => parse_axis_points(req.refs.as_deref().unwrap_or(&[])),
-        other => Err(wire_err(
-            "create axis kind",
-            format!("supported kind, got {other:?}"),
-        )),
+        other => linked::parse(other, req.refs.as_deref().unwrap_or(&[])),
     }
 }
 
@@ -234,7 +232,7 @@ fn axis_info(
         index: id.0 as i64,
         name: name.into(),
         ref_: format!("axis/{}", id.0),
-        kind: axis_wire_kind(def).into(),
+        kind: axis_wire_kind(def),
         origin,
         direction,
         is_origin: false,
@@ -255,20 +253,21 @@ fn axis_eval_fields(
             true,
             String::new(),
         ),
-        Err(err) => (None, None, false, err.to_string()),
+        Err(err) => (None, None, false, eval.datum_reason(id, &err)),
     }
 }
 
-fn axis_wire_kind(def: &PartFeatureDefinition) -> &'static str {
+fn axis_wire_kind(def: &PartFeatureDefinition) -> String {
     match def {
-        PartFeatureDefinition::AxisThroughPoints(_) => WORK_AXIS_TWO_POINTS.0.as_ref(),
-        _ => WORK_AXIS_LINE.0.as_ref(),
+        PartFeatureDefinition::AxisThroughPoints(_) => WORK_AXIS_TWO_POINTS.0.into_owned(),
+        PartFeatureDefinition::WorkAxis(_) => linked::described(def).0,
+        _ => WORK_AXIS_LINE.0.into_owned(),
     }
 }
 
 fn axis_health(eval: &EvaluatedPart, id: FeatureId) -> (bool, String) {
     match eval.datum_axis(id) {
         Ok(_) => (true, String::new()),
-        Err(err) => (false, err.to_string()),
+        Err(err) => (false, eval.datum_reason(id, &err)),
     }
 }

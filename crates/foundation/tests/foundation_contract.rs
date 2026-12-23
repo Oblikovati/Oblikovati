@@ -217,3 +217,26 @@ fn foundation_document_metadata_properties_resources_and_derived_references() {
         .unwrap();
     assert!(units.format_display(len).unwrap().contains('"'));
 }
+
+#[test]
+fn a_converted_value_has_no_noise_of_the_conversion() {
+    let mut units = oblikovati_foundation::UnitsOfMeasure::default();
+    for (centimeters, shown) in [
+        (2.01, "20.1 mm"),
+        (0.07, "0.7 mm"),
+        (-2.01, "-20.1 mm"),
+        (0.0, "0 mm"),
+        (1.0 / 3.0, "3.333333333333333 mm"),
+        (2.0000000000001, "20.000000000001 mm"),
+    ] {
+        let length = Quantity::new(centimeters, Dimension::Length);
+        assert_eq!(units.format_precise(length).unwrap(), shown);
+    }
+    // A value in its stored unit keeps each digit.
+    units.set_preferred(Dimension::Length, "cm").unwrap();
+    let length = Quantity::new(0.1 + 0.2, Dimension::Length);
+    assert_eq!(
+        units.format_precise(length).unwrap(),
+        "0.30000000000000004 cm"
+    );
+}

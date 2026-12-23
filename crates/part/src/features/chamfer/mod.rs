@@ -14,6 +14,7 @@ use crate::{
         chamfer::ChamferDefinition, part::PartFeatureDefinition, work_geometry::DatumLength,
     },
     features::{
+        field::{quantity, size, toggle},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map,
@@ -28,7 +29,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 pub(crate) use panel::panel_request;
@@ -72,6 +73,19 @@ const FIELDS: &[FieldBlueprint] = &[
         dimension: Dimension::Angle,
         default_expr: "45 deg",
     },
+    toggle("partial", "Partial", false),
+    quantity(
+        "partial_start",
+        "Distance to Start",
+        Dimension::Length,
+        "0 mm",
+    ),
+    size(
+        "partial_length",
+        "Partial Length",
+        Dimension::Length,
+        "10 mm",
+    ),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -119,7 +133,14 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ChamferMode::DistanceAndAngle => "DistanceAndAngle",
     };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
+    let partial = r.options.partial;
+    let (start, length) = partial.as_ref().map_or((0.0, 1.0), |span| {
+        (span.to_start_cm, span.chamfer_length_cm)
+    });
     panel_map([
+        ("partial", PanelValue::Toggle(partial.is_some())),
+        ("partial_start", expr_val(start, "cm")),
+        ("partial_length", expr_val(length, "cm")),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
         ("mode", choice_value(mode)),

@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::runtime::shell_actions::command_names::UNAVAILABLE_COMMANDS;
+use oblikovati_command_core::PanelValue;
 use std::{collections::BTreeSet, path::Path};
 
 const FAMILIES: [&str; 22] = [
@@ -35,48 +36,16 @@ const FAMILIES: [&str; 22] = [
 /// `View.Navigate` is not a product command: those steps use it in place of a click on the sketch.
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Inspect.Measure",
-    "Part.CopyObject",
-    "Part.CreateIMate",
     "Part.CreateIPart",
-    "Part.Derive",
+    "Part.Decal",
     "Part.ExportObjects",
     "Part.ExtractIFeature",
-    "Part.FitMeshFace",
-    "Part.FreeformConvert",
-    "Part.FreeformCylinder",
-    "Part.FreeformFace",
-    "Part.FreeformSphere",
-    "Part.FreeformTorus",
     "Part.Import",
     "Part.InsertIFeature",
-    "Part.RepairBodies",
     "Part.ShapeGenerator",
-    "Part.Simplify",
-    "Part.Stitch",
     "Surface.CenterPivot",
-    "Surface.ConstructionPlane",
-    "Surface.CurveFillet",
-    "Surface.EditCvs",
-    "Surface.FitNurbsFromMesh",
-    "Surface.KeypointCurve",
-    "Surface.LatticeFfd",
     "Surface.LocalAxes",
-    "Surface.MeshHoleFill",
-    "Surface.NurbsToMesh",
-    "Surface.OffsetCurve",
-    "Surface.PlanarizeCurve",
-    "Surface.Primitive.Sphere",
-    "Surface.Primitive.Torus",
-    "Surface.ProjectCos",
-    "Surface.Rail",
-    "Surface.RebuildCurve",
-    "Surface.ReverseCurve",
-    "Surface.Revolve",
-    "Surface.Skin",
-    "Surface.Square",
     "Surface.Symmetry",
-    "Surface.TwistDeform",
-    "Surface.Untrim",
     "View.Navigate",
 ];
 
@@ -141,6 +110,34 @@ fn each_command_name_starts_work_or_is_listed_as_missing() {
     assert!(names.len() > 150, "found only {} names", names.len());
     let missing = names_without_work(&names);
     assert_eq!(missing, UNAVAILABLE_COMMANDS, "commands without work");
+}
+
+#[test]
+fn a_wrong_command_name_is_not_input_for_the_open_tool() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    rt.start_command("Part.Derive").unwrap();
+    let error = rt.start_command("Part.NoSuchCommand").unwrap_err();
+    assert_eq!(error, "unknown command \"Part.NoSuchCommand\"");
+    let tool = rt.workspace().repl().active_tool().expect("open tool");
+    assert!(!format!("{:?}", tool.commit_values()).contains("NoSuch"));
+}
+
+#[test]
+fn a_command_with_a_choice_opens_its_panel_with_the_choice() {
+    let _guard = lock_gui_runtime();
+    for (command, field, choice) in [
+        ("Surface.DeformTwist", "mode", "Twist"),
+        ("Repair.ReverseNormal", "operation", "Reverse Normals"),
+    ] {
+        let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+        call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+        rt.start_command(command).unwrap();
+        let tool = rt.workspace().repl().active_tool().expect("open tool");
+        let shown = tool.commit_values().get(field).cloned();
+        assert_eq!(shown, Some(PanelValue::Choice(choice.into())), "{command}");
+    }
 }
 
 /// A scenario with a wrong command name must fail here, and not in the live run (#4395).

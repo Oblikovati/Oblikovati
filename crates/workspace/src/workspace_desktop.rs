@@ -6,6 +6,7 @@
 #[path = "workspace_desktop_helpers.rs"]
 mod helpers;
 
+use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
     session::OpenDocument,
     types::{CameraState, WorkspaceError},
@@ -29,27 +30,6 @@ use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
 use oblikovati_part::PartFeatureSlice;
 use oblikovati_storage::DocumentFiles;
 use std::{path::Path, sync::Arc};
-
-/// Plain tessellated face mesh emitted by [`Workspace::active_display_snapshot`] for viewport upload.
-#[derive(Clone, Debug, PartialEq)]
-pub struct WorkspaceFaceMesh {
-    pub feature_id: FeatureId,
-    pub face_key: Vec<u8>,
-    pub triangles: Vec<[[f64; 3]; 3]>,
-    pub normals: Vec<[[f64; 3]; 3]>,
-}
-
-/// Plain Model Browser outline entry emitted by [`Workspace::active_display_snapshot`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WorkspaceBrowserItem {
-    pub id: FeatureId,
-    pub name: String,
-    pub kind: &'static str,
-    pub editable: bool,
-    pub suppressed: bool,
-    pub healthy: bool,
-    pub health_summary: String,
-}
 
 type DisplaySnapshotPayload = (
     Vec<WorkspaceFaceMesh>,

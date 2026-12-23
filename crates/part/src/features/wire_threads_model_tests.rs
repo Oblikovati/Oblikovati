@@ -69,3 +69,16 @@ fn queries_and_resolves_jis_pipe_thread_13_157_g_quarter() {
     assert_eq!(info.nominal_size, "13.157");
     assert!((info.major_diameter - 13.157).abs() < 1e-6);
 }
+
+/// The panel of the Thread feature offers all rows of the tables, and no other name (#4424).
+#[test]
+fn the_thread_panel_offers_the_designations_of_the_tables() {
+    let sizes = [METRIC_SIZES, ANSI_SIZES, JIS_PIPE_SIZES].into_iter();
+    let mut in_tables = Vec::new();
+    for size in sizes.flatten() {
+        for pitch in size.pitches {
+            in_tables.push(format_designation(size, *pitch));
+        }
+    }
+    assert_eq!(crate::features::thread::DESIGNATIONS, in_tables);
+}

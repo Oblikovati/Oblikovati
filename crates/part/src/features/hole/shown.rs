@@ -1,18 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel values that show the inputs of an existing hole.
 use crate::{
-    feature::hole::{HoleDrillPoint, HoleExtent, HoleFastenerFit, HoleKind, HoleOptions, HoleSeat},
-    features::spec::prelude::*,
+    feature::hole::{
+        HoleDrillPoint, HoleExtent, HoleFastenerFit, HoleKind, HoleOptions, HoleSeat,
+        HoleTerminationSurface,
+    },
+    features::{spec::prelude::*, wire_helpers::origin_plane_ref},
+    kernel::body_queries::hex_key,
 };
 
-pub(super) fn extent(extent: &HoleExtent, doc: &PartDocument) -> InitialPanelValues {
+pub(crate) fn extent(extent: &HoleExtent, doc: &PartDocument) -> InitialPanelValues {
     match extent {
         HoleExtent::ThroughAll => panel_map([("termination", choice_value("ThroughAll"))]),
-        HoleExtent::ToSurface(_) => panel_map([("termination", choice_value("ToSurface"))]),
+        HoleExtent::ToSurface(surface) => panel_map([
+            ("termination", choice_value("ToSurface")),
+            ("termination_surface", sel_val(vec![surface_tag(surface)])),
+        ]),
         HoleExtent::Distance(depth) => panel_map([
             ("termination", choice_value("Distance")),
             ("depth", length_value(depth, doc)),
         ]),
+    }
+}
+
+fn surface_tag(surface: &HoleTerminationSurface) -> String {
+    match surface {
+        HoleTerminationSurface::OriginPlane(plane) => origin_plane_ref(*plane).into(),
+        HoleTerminationSurface::WorkPlane(id) => format!("plane/{}", id.0),
+        HoleTerminationSurface::Face(key) => format!("face:{}", hex_key(key)),
     }
 }
 
@@ -47,7 +62,7 @@ pub(super) fn bore(options: &HoleOptions) -> InitialPanelValues {
     values
 }
 
-pub(super) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
+pub(crate) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
     let (kind, diameter, size) = match seat {
         HoleSeat::None => return panel_map([("seat", choice_value("None"))]),
         HoleSeat::Counterbore { diameter, depth } => (

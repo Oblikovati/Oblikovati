@@ -6,7 +6,7 @@
 use crate::{
     document::PartDocument,
     feature::{
-        FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
+        FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
         work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
@@ -163,19 +163,6 @@ impl EvaluatedPart {
             .datum_evaluation()
             .point(feature)
             .map_err(|e| eval_err("work_point", e))
-    }
-
-    /// Format the live evaluation health string for `feature` (empty when healthy or suppressed).
-    pub(crate) fn feature_health_summary(&self, feature: FeatureId) -> String {
-        let Some(rec) = self.health().iter().find(|r| r.feature == feature) else {
-            return String::new();
-        };
-        match &rec.status {
-            FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => String::new(),
-            FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
-            FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
-            FeatureEvaluationStatus::Blocked { drivers } => format!("blocked by {drivers:?}"),
-        }
     }
 
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.
@@ -338,21 +325,28 @@ impl EvaluatedPart {
     /// that splits a body has more than one slot.
     pub fn tessellate_body(
         &self,
-        (feature, slot): (FeatureId, u32),
+        slot: (FeatureId, u32),
         options: PrismMeshOptions,
     ) -> Result<Vec<NamedFaceMesh>, DomainError> {
-        let mut bodies = self.evaluation.ordered_body_slots();
-        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
-        let body = match (body, slot) {
-            (Some(body), _) => body,
-            (None, 0) => self.require_body(feature)?,
-            _ => {
-                let subject = format!("body {feature:?} slot {slot}");
-                return Err(eval_err(subject, "a live body slot"));
-            }
-        };
+        let body = self.body_at(slot)?;
         body.named_face_meshes(&self.scope, self.document, options)
             .map_err(|e| eval_err("tessellate_body", e))
+    }
+
+    pub(super) fn body_at(
+        &self,
+        (feature, slot): (FeatureId, u32),
+    ) -> Result<&NamedSolid, DomainError> {
+        let mut bodies = self.evaluation.ordered_body_slots();
+        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
+        match (body, slot) {
+            (Some(body), _) => Ok(body),
+            (None, 0) => self.require_body(feature),
+            _ => {
+                let subject = format!("body {feature:?} slot {slot}");
+                Err(eval_err(subject, "a live body slot"))
+            }
+        }
     }
 
     /// Project all live bodies via OCCT HLR into 2D visible/hidden curves for Drawing.

@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A Loft through closed profiles that are not two circles (#4425).
+use super::PartFeatureKind as Kind;
+use super::args_fixture::{Fixture, chosen, fixture, selected};
+use crate::feature::part::PartFeatureDefinition as Definition;
+use crate::feature::sketch_loft::{SketchLoftDefinition, SketchLoftSections};
+use oblikovati_command_core::PanelValue;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+use std::f64::consts::PI;
+
+fn plane(height: f64) -> SketchPlane {
+    let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    let origin = [0.0, 0.0, height];
+    SketchPlane::from_directions(origin, axes[0], axes[1], Default::default()).unwrap()
+}
+
+/// A section: a circle with this radius, or a polygon. Both have the origin as center.
+#[derive(Clone)]
+enum Shape {
+    Circle(f64),
+    Polygon(Vec<[f64; 2]>),
+}
+
+fn square(half: f64) -> Shape {
+    Shape::Polygon(vec![
+        [-half, -half],
+        [half, -half],
+        [half, half],
+        [-half, half],
+    ])
+}
+
+/// A part has one number for each sketch entity, so each section starts at its own number.
+fn sketch(first: u64, shape: &Shape) -> Sketch2D {
+    let mut sketch = Sketch2D::default();
+    let id = |offset: u64| SketchEntityId(first + offset);
+    let corners = match shape {
+        Shape::Circle(radius) => {
+            sketch.add_point(id(0), [0.0, 0.0]).unwrap();
+            sketch.add_circle(id(1), id(0), *radius).unwrap();
+            return sketch;
+        }
+        Shape::Polygon(corners) => corners,
+    };
+    let count = corners.len() as u64;
+    for (offset, corner) in (0..).zip(corners) {
+        sketch.add_point(id(offset), *corner).unwrap();
+    }
+    for offset in 0..count {
+        let ends = [id(offset), id((offset + 1) % count)];
+        sketch.add_line(id(count + offset), ends).unwrap();
+    }
+    sketch
+}
+
+fn part(sections: Vec<(f64, Shape)>) -> (Fixture, (&'static str, PanelValue)) {
+    let mut part = fixture();
+    let mut picks = Vec::new();
+    for (first, (height, shape)) in (100..).step_by(100).zip(sections) {
+        let name = format!("Section at {height}");
+        let id = part
+            .doc
+            .add_sketch(&name, plane(height), sketch(first, &shape))
+            .unwrap();
+        picks.push(format!("sketch:{}/profile/0", id.0));
+    }
+    (part, ("sections", PanelValue::Selection(picks)))
+}
+
+fn faces(part: &mut Fixture) -> usize {
+    let loft = part.doc.features().features().last().unwrap().id();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    evaluated.face_reference_keys(loft).unwrap().len()
+}
+
+#[test]
+fn a_loft_between_two_squares_is_a_frustum_with_one_face_for_each_side() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (3.0, square(0.5))]);
+    part.panel(Kind::Loft, &[sections]);
+    // h/3 (A1 + A2 + sqrt(A1 A2))
+    part.assert_volume(4.0 + 1.0 + 2.0);
+    assert_eq!(faces(&mut part), 6);
+}
+
+#[test]
+fn a_loft_goes_through_each_of_three_sections() {
+    let equal = [0.0, 1.0, 3.0].map(|height| (height, square(1.0)));
+    let (mut part, sections) = self::part(equal.to_vec());
+    part.panel(Kind::Loft, &[sections]);
+    part.assert_volume(12.0);
+    assert_eq!(faces(&mut part), 6);
+    let Definition::SketchLoft(loft) = part.last() else {
+        panic!("expected a loft");
+    };
+    assert_eq!(loft.source_sketches().count(), 3);
+
+    let round = vec![
+        (0.0, Shape::Circle(1.0)),
+        (1.0, Shape::Circle(1.0)),
+        (2.0, Shape::Circle(1.0)),
+    ];
+    let (mut part, sections) = self::part(round);
+    part.panel(Kind::Loft, &[sections]);
+    part.assert_volume(2.0 * PI);
+    assert_eq!(faces(&mut part), 3);
+}
+
+#[test]
+fn a_loft_joins_profiles_with_different_curves() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (2.0, Shape::Circle(1.0))]);
+    part.panel(Kind::Loft, &[sections]);
+    // The start of the circle divides one side of the square, so the wall has five faces.
+    assert_eq!(faces(&mut part), 7);
+    let volume = part.volume();
+    assert!(2.0 * PI < volume && volume < 8.0, "{volume}");
+    let triangle = Shape::Polygon(vec![[-1.0, -1.0], [1.0, -1.0], [0.0, 1.0]]);
+    let (mut part, sections) = self::part(vec![(0.0, square(1.0)), (2.0, triangle)]);
+    part.panel(Kind::Loft, &[sections]);
+    assert!(faces(&mut part) >= 6);
+}
+
+#[test]
+fn a_surface_loft_has_only_the_wall() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (3.0, square(0.5))]);
+    part.panel(Kind::Loft, &[sections, ("output", chosen("Surface"))]);
+    assert_eq!(faces(&mut part), 4);
+}
+
+#[test]
+fn a_file_keeps_the_profiles() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (3.0, square(0.5))]);
+    part.panel(Kind::Loft, &[sections]);
+    let Definition::SketchLoft(loft) = part.last() else {
+        panic!("expected a loft");
+    };
+    let text = serde_json::to_string(loft.recipe()).unwrap();
+    let restored = SketchLoftDefinition::from_recipe(serde_json::from_str(&text).unwrap());
+    assert_eq!(restored.unwrap(), **loft);
+    assert!(matches!(
+        loft.recipe().sections,
+        SketchLoftSections::Profiles(_)
+    ));
+}
+
+#[test]
+fn a_loft_refuses_what_the_builder_cannot_make() {
+    let (mut part, sections) = part(vec![(0.0, square(1.0)), (3.0, square(0.5))]);
+    let angle = [
+        sections.clone(),
+        ("output", chosen("Surface")),
+        ("start", chosen("Angle")),
+    ];
+    part.assert_panel_refused(Kind::Loft, &angle, "two circles");
+    let PanelValue::Selection(picks) = &sections.1 else {
+        panic!("expected a selection");
+    };
+    let twice = ("sections", selected([picks[0].as_str(), picks[0].as_str()]));
+    part.assert_panel_refused(Kind::Loft, &[twice], "its own sketch");
+}

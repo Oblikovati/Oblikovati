@@ -72,7 +72,13 @@ impl UnitsOfMeasure {
 
     /// Format a preferred-unit value at full precision; for example `units.format_value(length)`.
     pub fn format_value(&self, quantity: Quantity) -> Result<String, UnitError> {
-        Ok(number::shortest(self.display_value(quantity)?))
+        let value = self.display_value(quantity)?;
+        // A value in its stored unit has no conversion error, thus all of its digits are true.
+        let is_converted = value.to_bits() != quantity.value.to_bits();
+        Ok(match is_converted {
+            true => number::converted(value),
+            false => number::shortest(value),
+        })
     }
 
     /// Format a preferred-unit value with an explicit decimal precision.

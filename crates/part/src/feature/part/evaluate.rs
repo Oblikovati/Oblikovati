@@ -465,6 +465,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             PartFeatureDefinition::WorkPlaneExtended(d) => {
                 self.evaluate_work_plane_extended(snapshot, backend, id, d)
             }
+            PartFeatureDefinition::WorkAxis(d) => self.evaluate_work_axis(snapshot, backend, id, d),
             _ => self.evaluate_datum_entry(snapshot, backend, id),
         }
     }

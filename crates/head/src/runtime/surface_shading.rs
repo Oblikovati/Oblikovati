@@ -6,6 +6,7 @@ use oblikovati_api::wire::{DiagnosticShadingArgs, METHOD_INSPECT_SET_DIAGNOSTIC_
 use oblikovati_viewport::{DiagnosticShaderMode, ViewportDiagnosticShader};
 use oblikovati_workspace::DocumentFiles;
 
+pub(super) const CURVATURE_COMB: &str = "Inspect.CurvatureComb";
 const OFF: &str = "off";
 /// (command, mode of the API)
 const SHADING_COMMANDS: [(&str, &str); 5] = [
@@ -36,6 +37,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
         self.status_message = format!("Surface shading: {next}");
+        Ok(())
+    }
+
+    /// The combs of the selected sketch curves come and go with the same command (#4424).
+    pub(super) fn toggle_curvature_combs(&mut self) -> Result<(), String> {
+        let status = self.workspace.toggle_curvature_combs();
+        self.status_message = status.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
         Ok(())
     }
 

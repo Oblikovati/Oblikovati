@@ -167,9 +167,11 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                         chamfer.body(),
                     )?;
                     let _ = current;
-                    let distance = chamfer
-                        .resolved_distance(&snapshot.parameters)
+                    let resolved = chamfer
+                        .resolve(&snapshot.parameters)
                         .map_err(PartFeatureFailure::ChamferInput)?;
+                    super::circular_pattern_target::require_symmetric_chamfer(source, &resolved)?;
+                    let distance = resolved.distance;
                     sources.push(PatternFeatureSource::Chamfer { source, distance });
                     target_keys.push(chamfer.body());
                 }

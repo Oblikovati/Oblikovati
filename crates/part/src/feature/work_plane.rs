@@ -6,11 +6,10 @@ mod construction;
 mod extended;
 mod face_reference;
 mod go_prism_frame;
-#[cfg(test)]
-pub use extended::{WorkPlaneEdgeReference, WorkPlaneVertexReference};
+pub(in crate::feature) use extended::PlainPlaneResolver;
 pub use extended::{
-    WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver, WorkPlaneSurfaceReference,
-    WorkPlaneTopologyRef,
+    WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver,
+    WorkPlaneSurfaceReference, WorkPlaneTopologyRef, WorkPlaneVertexReference,
 };
 pub use face_reference::WorkPlaneFaceReference;
 mod recipe;
@@ -173,9 +172,15 @@ fn plane_length_error(error: super::work_geometry::DatumLengthError) -> WorkPlan
 /// Extension resolving `WorkPlaneReference` to a `SketchPlane` via a `WorkPlaneResolver`.
 pub(crate) trait WorkPlaneReferenceExt {
     fn frame(self, resolver: &impl WorkPlaneResolver) -> Result<SketchPlane, WorkPlaneError>;
+    /// True for a planar face of a body.
+    fn is_face(&self) -> bool;
 }
 
 impl WorkPlaneReferenceExt for WorkPlaneReference {
+    fn is_face(&self) -> bool {
+        matches!(self, Self::Face(_) | Self::GoPrismFace(_))
+    }
+
     fn frame(self, resolver: &impl WorkPlaneResolver) -> Result<SketchPlane, WorkPlaneError> {
         match self {
             Self::Origin(origin) => Ok(crate::sketch::SketchPlane::from_origin(origin)),

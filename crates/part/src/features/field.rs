@@ -41,6 +41,7 @@ pub(crate) enum FieldBlueprint {
     Text {
         id: &'static str,
         label: &'static str,
+        required: bool,
     },
 }
 
@@ -85,6 +86,15 @@ pub(crate) const fn choice(
     }
 }
 
+/// A text that can stay empty.
+pub(crate) const fn note(id: &'static str, label: &'static str) -> FieldBlueprint {
+    FieldBlueprint::Text {
+        id,
+        label,
+        required: false,
+    }
+}
+
 /// A selection of exactly one item.
 pub(crate) const fn one_pick(
     id: &'static str,
@@ -97,6 +107,23 @@ pub(crate) const fn one_pick(
         kind,
         min_count: 1,
         max_count: Some(1),
+    }
+}
+
+/// A selection of any number of items; `min_count` of them are necessary.
+pub(crate) const fn picks(
+    id: &'static str,
+    label: &'static str,
+    kind: SelectorKind,
+    min_count: usize,
+    max_count: Option<usize>,
+) -> FieldBlueprint {
+    FieldBlueprint::Selector {
+        id,
+        label,
+        kind,
+        min_count,
+        max_count,
     }
 }
 
@@ -129,7 +156,7 @@ impl FieldBlueprint {
             | Self::PositiveQuantity { id, label, .. }
             | Self::Choice { id, label, .. }
             | Self::Toggle { id, label, .. }
-            | Self::Text { id, label } => (id, label),
+            | Self::Text { id, label, .. } => (id, label),
         };
         FieldHeader { id, label }
     }
@@ -231,7 +258,7 @@ pub(crate) fn build_control(
         Toggle {
             default_checked, ..
         } => toggle_control(h, default_checked, v),
-        Text { .. } => text_control(h, v),
+        Text { required, .. } => text_control(h, required, v),
     }
 }
 
@@ -296,8 +323,11 @@ fn choice_control(
     }
 }
 
-/// A part panel has a text field only for a value that it cannot do without.
-fn text_control(h: FieldHeader, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+fn text_control(
+    h: FieldHeader,
+    required: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
     let value = match values.get(h.id) {
         Some(PanelValue::Text(text)) => text.clone(),
         _ => String::new(),
@@ -306,7 +336,7 @@ fn text_control(h: FieldHeader, values: &BTreeMap<String, PanelValue>) -> PanelC
         id: h.id.into(),
         label: h.label.into(),
         value,
-        required: true,
+        required,
     }
 }
 

@@ -2,7 +2,7 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use super::SurfacingGeometryRef;
+use super::{KeypointShape, SurfacingGeometryRef};
 use crate::surfacing::{
     ContinuityOrder, KnotSpacing, NurbsCurve3D, blend_curve::BlendBetweenCurvesOptions,
     primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge,
@@ -164,6 +164,26 @@ pub enum CurveEditRecipe {
         degree: usize,
         samples: usize,
     },
+    /// A parallel curve in the work plane of the feature.
+    Offset {
+        distance: f64,
+    },
+    /// An arc that is tangent to two curves.
+    Fillet {
+        radius: f64,
+    },
+    /// A curve on a surface; no direction projects along the normals of the surface.
+    Project {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        direction: Option<[f64; 3]>,
+    },
+    Keypoint {
+        shape: KeypointShape,
+    },
+    /// A freeform cage with this number of faces along the length and the width of its source.
+    FreeformGrid {
+        faces: [usize; 2],
+    },
     Snapped {
         is_edit_point: bool,
         base_points: Vec<[f64; 3]>,
@@ -197,6 +217,7 @@ pub enum SurfacingCurveKind {
     PlanarizeCurve,
     OffsetCurve,
     SectionCurve,
+    ProjectedCurve,
 }
 
 impl SurfacingCurveKind {
@@ -214,6 +235,7 @@ impl SurfacingCurveKind {
             Self::PlanarizeCurve => "PlanarizeCurve",
             Self::OffsetCurve => "OffsetCurve",
             Self::SectionCurve => "SectionCurve",
+            Self::ProjectedCurve => "ProjectedCurve",
         }
     }
 
@@ -231,6 +253,7 @@ impl SurfacingCurveKind {
             Self::PlanarizeCurve => "Planarize Curve",
             Self::OffsetCurve => "Offset Curve",
             Self::SectionCurve => "Section Curve",
+            Self::ProjectedCurve => "Projected Curve",
         }
     }
 }

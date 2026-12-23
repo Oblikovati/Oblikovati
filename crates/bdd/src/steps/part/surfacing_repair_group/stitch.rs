@@ -36,7 +36,7 @@ fn hide_original_solid(world: &mut BddWorld) {
 
 #[given("Stitch is open without selected surfaces")]
 fn stitch_open_without_selected_surfaces(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Stitch");
+    execute_part_command(world, "Surface.Stitch");
     assert_widget_visible(world, "Stitch");
 }
 
@@ -63,7 +63,7 @@ fn count_is_two_and_apply_available(world: &mut BddWorld) {
 
 #[given("the user opens Stitch and its Analyze tab")]
 fn open_stitch_and_analyze_tab(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Stitch");
+    execute_part_command(world, "Surface.Stitch");
     click_part_widget(world, "Analyze");
 }
 
@@ -94,7 +94,7 @@ fn hide_rounded_body(world: &mut BddWorld) {
     "the user opens Stitch and selects the two coaxial surfaces centered at X = -100 mm, spanning Z = 0 to 10 mm and Z = 10 to 20 mm"
 )]
 fn open_stitch_and_select_coaxial_surfaces(world: &mut BddWorld) {
-    execute_part_command(world, "Part.Stitch");
+    execute_part_command(world, "Surface.Stitch");
     select_refs(world, &["surface/0", "surface/1"]);
 }
 

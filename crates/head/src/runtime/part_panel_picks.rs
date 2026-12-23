@@ -4,11 +4,7 @@
 //! The active tool owns the selected items. An Assembly panel without a tool keeps them itself. A click finds the item that the window shows at the
 //! cursor, and a click that finds nothing changes nothing.
 
-use super::{
-    DesktopRuntime,
-    part_panels::{point_hits_any_widget, sliceless_commit_refusal},
-    viewport_pick::ViewLine,
-};
+use super::{DesktopRuntime, part_panels::point_hits_any_widget, viewport_pick::ViewLine};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_workspace::DocumentFiles;
@@ -44,10 +40,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || point_hits_any_widget(&self.frame.accessible_widgets, position);
         if over_ui || !(self.part_panel.is_active() || self.assembly_panel_takes_items()) {
             return false;
-        }
-        if let Some(kind) = self.part_panel.active_panel().filter(|_| !self.has_tool()) {
-            self.status_message = sliceless_commit_refusal(kind);
-            return true;
         }
         let Some(field) = self.selector_for_click() else {
             let spec = self.shell.property_panel().active_spec();

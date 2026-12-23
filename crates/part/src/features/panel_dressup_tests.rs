@@ -41,6 +41,30 @@ fn the_fillet_panel_uses_the_selected_edge_and_the_radius() {
 }
 
 #[test]
+fn the_fillet_panel_changes_the_radius_along_one_edge() {
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let values = [
+        ("edges", selected([&edge])),
+        ("radius", typed("1 mm")),
+        ("type", chosen("Variable")),
+        ("end_radius", typed("2 mm")),
+    ];
+    part.panel(Kind::Fillet, &values);
+    let PartFeatureDefinition::Fillet(made) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(made.recipe().options.variable_points.len(), 2);
+    // Between the volumes for a constant radius of 1 mm and of 2 mm.
+    let removed = 2.0 - part.volume();
+    let constant = |radius: f64| 2.0 * (1.0 - FRAC_PI_4) * radius * radius;
+    assert!(
+        (constant(0.1)..constant(0.2)).contains(&removed),
+        "{removed}"
+    );
+}
+
+#[test]
 fn the_chamfer_panel_uses_the_values_of_its_mode() {
     let edge = |part: &mut Fixture| ("edges", selected([&vertical(part)]));
     let cases = [
@@ -66,6 +90,22 @@ fn the_chamfer_panel_uses_the_values_of_its_mode() {
         part.panel(Kind::Chamfer, &values);
         part.assert_volume(2.0 - removed);
     }
+}
+
+#[test]
+fn the_chamfer_panel_bevels_a_part_of_the_edge() {
+    let mut part = box_part();
+    let mut values = vec![
+        ("edges", selected([&vertical(&mut part)])),
+        ("distance", typed("1 mm")),
+        ("partial", ON),
+        ("partial_start", typed("5 mm")),
+        ("partial_length", typed("16 mm")),
+    ];
+    part.assert_panel_refused(Kind::Chamfer, &values, "a span of the 2 cm edge");
+    values[4] = ("partial_length", typed("10 mm"));
+    part.panel(Kind::Chamfer, &values);
+    part.assert_volume(2.0 - 0.005);
 }
 
 #[test]
@@ -140,6 +180,31 @@ fn the_draft_panel_uses_the_fixed_side_the_angle_and_the_flip() {
     let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
     let incomplete = [("faces", selected([&side]))];
     part.assert_panel_refused(Kind::Draft, &incomplete, "neutral_plane");
+}
+
+#[test]
+fn the_draft_panel_turns_a_side_about_the_parting_plane() {
+    let wedge = 0.087_488_663_525_924;
+    let side_at = |part: &mut Fixture| part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let mut changes = Vec::new();
+    for flip in [OFF, ON] {
+        let (mut part, plane) = box_with_plane();
+        let side = side_at(&mut part);
+        let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+        let values = [
+            ("faces", selected([&side])),
+            ("neutral_plane", selected([&top])),
+            ("parting_plane", selected([&plane])),
+            ("flip", flip),
+        ];
+        part.panel(Kind::Draft, &values);
+        changes.push(part.volume() - 2.0);
+    }
+    // The plane at 0.5 cm divides the height into 0.5 and 1.5 cm: (1.5^2 - 0.5^2) / 2 = 1.
+    for change in &changes {
+        assert!((change.abs() - wedge).abs() < 1e-4, "{changes:?}");
+    }
+    assert!(changes[0] * changes[1] < 0.0, "{changes:?}");
 }
 
 /// The box, and a work plane at z = 0.5 cm.

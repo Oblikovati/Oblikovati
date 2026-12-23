@@ -194,9 +194,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         topology: BlendNamedTopology,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let result = NamedSolid::Derived(Box::new(topology));
-        self.verify_result_lineage(solid, &result)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(result)
+        self.verify_and_return(solid, result)
     }
 
     pub(super) fn evaluate_named_mirror_feature(

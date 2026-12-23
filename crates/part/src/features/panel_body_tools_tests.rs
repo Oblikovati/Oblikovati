@@ -187,9 +187,6 @@ fn loft_joins_two_circles_and_follows_a_center_line() {
     let solid = [sections.clone(), ("start", chosen("Angle"))];
     part.assert_panel_refused(Kind::Loft, &solid, "loft");
     part.assert_panel_refused(Kind::Loft, &[sections, ("placed", ON)], "loft");
-    let square = format!("sketch:{}", part.doc.sketches().sketches()[0].id().0);
-    let square = [("sections", selected([&square, &last]))];
-    part.assert_panel_refused(Kind::Loft, &square, "one circle");
 }
 
 #[test]

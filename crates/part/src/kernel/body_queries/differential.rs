@@ -385,7 +385,7 @@ fn principal_direction_3d(
     normalize_or(v, fallback)
 }
 
-fn project_point_on_curve(
+pub(crate) fn project_point_on_curve(
     curve: &BRepAdaptorCurve,
     target: [f64; 3],
     t0: f64,

@@ -203,9 +203,10 @@ impl GuiFrameEngine {
     ///
     /// # Example
     /// ```no_run
+    /// # use oblikovati_command_core::PropertyPanelSpec;
     /// # use oblikovati_gui::{GuiFrameEngine, PartPanelKind};
     /// let mut engine = GuiFrameEngine::new().unwrap();
-    /// let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
+    /// let spec = PropertyPanelSpec::new("Part.Coil", "Coil");
     /// engine.open_part_property_panel(PartPanelKind::Coil, spec);
     /// assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Coil));
     /// ```

@@ -284,7 +284,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         definition: &SketchLoftDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let sections = definition
-            .resolve(snapshot, &self.datums)
+            .resolve_for_builder(snapshot, &self.datums)
             .map_err(PartFeatureFailure::LoftInput)?;
         let body = backend.evaluate_loft(feature, sections)?;
         self.register_single_body(feature, body)
@@ -483,7 +483,7 @@ fn prism_output_slots(
 fn feature_sketches_for(
     snapshot: &DocumentSnapshot,
     id: FeatureId,
-) -> Option<[Option<oblikovati_sketch::DocumentSketchId>; 3]> {
+) -> Option<Vec<oblikovati_sketch::DocumentSketchId>> {
     snapshot
         .work_geometry
         .get(id)

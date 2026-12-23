@@ -224,14 +224,36 @@ fn an_export_writes_only_key_parameters_with_escaped_text() {
 }
 
 #[test]
-fn linked_tables_are_refused_by_name() {
+fn the_picker_links_a_parameter_of_another_document_and_the_table_deletes_it() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
+    let width = add_width(&mut rt).parameter;
+    let source_document = document(&rt);
+    rt.handle_shell_action(&GuiShellAction::NewPart);
     let document = document(&rt);
-    let delete = GuiParameterAction::DeleteLinkedTable { document, table: 1 };
-    rt.handle_parameter_action(&delete);
-    let status = rt.status_message();
-    assert_eq!(status, "DeleteLinkedTable is not available in this version");
+    let offered = rt.parameter_snapshot().unwrap().unwrap().link_sources;
+    assert_eq!(offered[0].document, source_document);
+    assert_eq!(offered[0].parameters[0].name, "width");
+    let link = |parameter| {
+        GuiParameterAction::Link(oblikovati_gui::GuiParameterLinkEdit {
+            document,
+            source_document,
+            request: 1,
+            linked: vec![parameter],
+        })
+    };
+    rt.handle_parameter_action(&link(9999));
+    assert!(
+        rt.status_message().contains("9999"),
+        "{}",
+        rt.status_message()
+    );
+    rt.handle_parameter_action(&link(width));
+    assert_eq!(row(&rt, "width").detail.parameter_info.kind, "derived");
+    let table = rt.parameter_snapshot().unwrap().unwrap().linked_tables[0].id;
+    rt.handle_parameter_action(&GuiParameterAction::DeleteLinkedTable { document, table });
+    let left = rt.parameter_snapshot().unwrap().unwrap();
+    assert!(left.linked_tables.is_empty() && left.rows.is_empty());
 }
 
 #[test]

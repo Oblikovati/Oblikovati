@@ -259,10 +259,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.workspace.repl().has_tool(command_id) {
             shell_actions::command_names::require_available(command_id)?;
         }
+        // An open tool takes a word that is not a command as its input.
+        let word = command_id.split_whitespace().next().unwrap_or_default();
+        if self.workspace.catalog().resolve_id_or_alias(word).is_none() {
+            return Err(format!("unknown command {word:?}"));
+        }
         self.execute_command_line_fallback(command_id)
     }
 
-    fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
+    pub(super) fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
         let Ok(spec) = self
             .workspace
             .start_command_in_repl(command_id, ToolLaunchMode::Create)

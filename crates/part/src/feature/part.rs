@@ -17,10 +17,12 @@ mod boundary_patch_evaluation;
 mod builders;
 mod checkpoints;
 mod circular_pattern_evaluation;
+mod circular_pattern_target;
 mod combine_evaluation;
 mod copy_object_evaluation;
 mod delete_face_evaluation;
 mod extend_surface_evaluation;
+mod failure_text;
 mod finish_evaluation;
 mod fit_mesh_face_evaluation;
 mod freeform_evaluation;
@@ -142,6 +144,7 @@ pub enum PartFeatureDefinition {
     PointAtReference(WorkPointReference),
     WorkPoint(Box<super::work_point::WorkPointDefinition>),
     AxisThroughPoints(WorkAxisPoints),
+    WorkAxis(Box<super::work_axis::WorkAxisConstruction>),
     Ucs(Box<super::ucs::UcsDefinition>),
 }
 impl PartFeatureDefinition {
@@ -195,7 +198,7 @@ impl PartFeatureDefinition {
             Self::CircularPattern(_) => "circular-pattern",
             Self::RectangularPattern(_) => "rectangular-pattern",
             Self::SketchDrivenPattern(_) => "sketch-driven-pattern",
-            Self::Axis(_) | Self::AxisThroughPoints(_) => "work-axis",
+            Self::Axis(_) | Self::AxisThroughPoints(_) | Self::WorkAxis(_) => "work-axis",
             Self::Point(_) | Self::PointAtReference(_) | Self::WorkPoint(_) => "work-point",
             Self::Ucs(_) => "ucs",
             _ => "work-plane",

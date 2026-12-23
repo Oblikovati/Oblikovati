@@ -65,7 +65,7 @@ fn then_deform_numeric_result(world: &mut BddWorld, val: f64) {
 
 #[when(regex = r#"^I rotate the rig by (\d+(?:\.\d+)?) degrees$"#)]
 fn when_rotate_transformer_rig(world: &mut BddWorld, deg: f64) {
-    exec_cmd(world, "Surface.LatticeFfd");
+    exec_cmd(world, "Surface.DeformLattice");
     submit_line(world, &format!("RIGROTATE {deg}"));
 }
 
@@ -76,14 +76,14 @@ fn when_click_commit_rig(world: &mut BddWorld) {
 
 #[when(regex = r#"^I apply a twist of (\d+(?:\.\d+)?) degrees at the far end$"#)]
 fn when_apply_twist_at_far_end(world: &mut BddWorld, deg: f64) {
-    exec_cmd(world, "Surface.TwistDeform");
+    exec_cmd(world, "Surface.DeformTwist");
     submit_line(world, &format!("TWISTDEFORM {deg}"));
 }
 
 #[given(regex = r#"^a twist rig with one handle at (\d+(?:\.\d+)?) degrees$"#)]
 fn given_twist_rig_single_handle(world: &mut BddWorld, deg: f64) {
     create_nurbs_primitive(world, "plane", "TwistTarget1");
-    exec_cmd(world, "Surface.TwistDeform");
+    exec_cmd(world, "Surface.DeformTwist");
     submit_line(world, &format!("TWISTDEFORM {deg}"));
 }
 

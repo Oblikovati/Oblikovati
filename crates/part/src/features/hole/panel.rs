@@ -90,7 +90,7 @@ const BORE: &[FieldBlueprint] = &[
     },
 ];
 
-const END: &[FieldBlueprint] = &[
+pub(crate) const TERMINATION: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "termination",
         label: "Termination",
@@ -111,6 +111,9 @@ const END: &[FieldBlueprint] = &[
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
+];
+
+const BOTTOM: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "drill_point",
         label: "Drill Point",
@@ -126,7 +129,7 @@ const END: &[FieldBlueprint] = &[
     },
 ];
 
-const SEAT: &[FieldBlueprint] = &[
+pub(crate) const SEAT: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "seat",
         label: "Seat",
@@ -169,7 +172,8 @@ const fn section(
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[
     section("hole", "Hole Geometry", BORE),
-    section("end", "Termination", END),
+    section("end", "Termination", TERMINATION),
+    section("bottom", "Bottom", BOTTOM),
     section("seat", "Seat", SEAT),
 ];
 
@@ -210,6 +214,21 @@ fn add_thread(input: &mut PanelInput<'_>, args: &mut Value, tap: &str) -> Result
 }
 
 fn add_end(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+    let termination = add_termination(input, args)?;
+    let has_tip = input.choice("drill_point")? == "Angle";
+    if has_tip && termination != "through-all" {
+        args["drillPoint"] = json!("angled");
+        args["tipAngle"] = json!(input.expression("tip_angle")?);
+    }
+    input.not_applicable(&["tip_angle"]);
+    Ok(())
+}
+
+/// Read the fields of [`TERMINATION`]; gives the API name of the choice.
+pub(crate) fn add_termination(
+    input: &mut PanelInput<'_>,
+    args: &mut Value,
+) -> Result<&'static str, DomainError> {
     let names = [
         ("ThroughAll", "through-all"),
         ("Distance", "distance"),
@@ -223,16 +242,11 @@ fn add_end(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainErr
         _ => {}
     }
     input.not_applicable(&["depth", "termination_surface"]);
-    let has_tip = input.choice("drill_point")? == "Angle";
-    if has_tip && termination != "through-all" {
-        args["drillPoint"] = json!("angled");
-        args["tipAngle"] = json!(input.expression("tip_angle")?);
-    }
-    input.not_applicable(&["tip_angle"]);
-    Ok(())
+    Ok(termination)
 }
 
-fn add_seat(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+/// Read the fields of [`SEAT`].
+pub(crate) fn add_seat(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
     let names = [
         ("None", "drilled"),
         ("Counterbore", "counterbore"),

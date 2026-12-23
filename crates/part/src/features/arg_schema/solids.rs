@@ -311,7 +311,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
 };
 
 pub(crate) const DRAFT: ArgTable = ArgTable {
-    text: &["angle", "neutralPlane"],
+    text: &["angle", "neutralPlane", "partingPlane"],
     list: &["faceRefs", "pullDirection", "facesGeom"],
     ..NO_ARGS
 };

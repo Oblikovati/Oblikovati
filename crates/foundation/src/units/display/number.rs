@@ -23,6 +23,17 @@ pub(super) fn shortest(value: f64) -> String {
     value.to_string()
 }
 
+/// Two factors, one product, and one quotient make a converted value; each has half a unit of error.
+const CONVERSION_ERROR: f64 = 2.0 * f64::EPSILON;
+
+/// The shortest decimal that a converted value can stand for, without the noise of the conversion.
+pub(super) fn converted(value: f64) -> String {
+    let limit = value.abs() * CONVERSION_ERROR;
+    let decimals = (0..17).filter_map(|digits| format!("{value:.digits$e}").parse().ok());
+    let mut near = decimals.filter(|decimal: &f64| (decimal - value).abs() <= limit);
+    shortest(near.next().unwrap_or(value))
+}
+
 pub fn fixed(value: f64, precision: i64) -> Result<String, UnitError> {
     // Keep output work bounded independently of the persisted preference (#3654).
     const MAX_FORMAT_DIGITS: i64 = 1_000_000;

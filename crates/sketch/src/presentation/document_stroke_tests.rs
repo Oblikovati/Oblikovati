@@ -13,6 +13,7 @@ use crate::document_sketch::{
 use crate::sketch::{Sketch2D, SketchEntityId as Id, SketchPlane};
 use crate::tests::shape_fixture::no_parameters;
 use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, Rgba};
+use std::collections::BTreeSet;
 use std::f64::consts::FRAC_PI_2;
 
 const SKETCH: DocumentSketchId = DocumentSketchId(500);
@@ -74,7 +75,7 @@ fn sample(
     cylinder: Option<WrappedCylinderFrame>,
 ) -> SketchRenderBatch {
     let frame = |_: &_| Ok((SketchPlane::xy(), Vec::new(), cylinder));
-    let sampler = sketches.overlay_sampler(&no_parameters(), "Part1.opd", frame);
+    let sampler = sketches.overlay_sampler(&no_parameters(), "Part1.opd", &BTreeSet::new(), frame);
     sampler.sample(0.01, &palette()).expect("strokes")
 }
 
@@ -154,7 +155,9 @@ fn the_line_color_of_the_sketch_colors_its_curves() {
 #[test]
 fn a_sketch_without_a_frame_is_told_and_a_hidden_sketch_is_not_drawn() {
     let mut sketches = document();
-    let lost = sketches.overlay_sampler(&no_parameters(), "", |_| Err("no face".into()));
+    let lost = sketches.overlay_sampler(&no_parameters(), "", &BTreeSet::new(), |_| {
+        Err("no face".into())
+    });
     let batch = lost.sample(0.01, &palette()).expect("batch");
     assert!(batch.items.is_empty());
     let [decline] = batch.declines.as_slice() else {

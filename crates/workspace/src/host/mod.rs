@@ -12,6 +12,7 @@ pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
 mod commands_camera;
 mod derived_parts;
+mod derived_tables;
 mod document_export;
 mod documents;
 mod documents_files;
@@ -223,6 +224,7 @@ fn insert_domain_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, documents::METHODS);
     insert_all(methods, ParameterWireService::QUERY_METHODS);
     insert_all(methods, params_assets::MUTATION_METHODS);
+    insert_all(methods, derived_tables::METHODS);
     insert_asset_methods(methods);
     insert_modeling_methods(methods);
 }

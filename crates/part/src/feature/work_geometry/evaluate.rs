@@ -99,6 +99,13 @@ impl WorkGeometryEvaluation {
         self.datums.insert(id, datum);
         Ok(())
     }
+    pub(crate) fn insert_evaluated_axis(
+        &mut self,
+        id: FeatureId,
+        axis: crate::feature::work_axis::WorkAxisLine,
+    ) {
+        self.datums.insert(id, WorkGeometryResult::Axis(axis));
+    }
     pub(crate) fn insert_sketch_face(
         &mut self,
         reference: &crate::feature::work_plane::WorkPlaneFaceReference,

@@ -235,6 +235,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
         SurfacingOperation::UntrimSurface {
             body: Box::new(trimmed),
             face_index: 0,
+            last_only: false,
         },
         SurfacingOperation::ExtendSurface {
             base_surface: base_plane(),

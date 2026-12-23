@@ -25,6 +25,9 @@ impl DocumentSnapshot {
             if let PartFeatureDefinition::WorkPoint(definition) = feature.definition() {
                 return definition.requires_named_part_replay();
             }
+            if let PartFeatureDefinition::WorkAxis(definition) = feature.definition() {
+                return definition.requires_topology();
+            }
             if let PartFeatureDefinition::WorkPlaneExtended(definition) = feature.definition() {
                 return definition.requires_topology();
             }

@@ -164,7 +164,7 @@ impl PartFixture {
         self.add_feature(&dto.kind(), payload)
     }
 
-    fn last_body_key(&mut self) -> String {
+    pub(crate) fn last_body_key(&mut self) -> String {
         let reply =
             PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, METHOD_BODY_LIST, "{}")
                 .expect("body.list");

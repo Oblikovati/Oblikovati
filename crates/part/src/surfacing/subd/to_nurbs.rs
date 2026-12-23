@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exact SubD-to-NURBS conversion of regular valence-4 interior Catmull-Clark quad faces into
+//! Exact SubD-to-NURBS conversion of regular Catmull-Clark quad faces into
 //! clamped bicubic B-spline `NurbsSurfacePatch`es and multi-patch ADR-0044 `BrepBodyModel`
 //! (Milestone M49 P4, #4257).
 
-use super::{SubdCage, SubdError, canonical_edge, catmull_clark_subdivide};
+use super::{
+    SubdCage, SubdError, catmull_clark_subdivide,
+    stencil::{HalfEdgeTopology, Stencil},
+};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
-use std::collections::{BTreeMap, BTreeSet};
 
 /// Exact 1D uniform cubic B-spline to cubic Bezier basis-conversion matrix on `[0, 1]`.
 const BSPLINE_TO_BEZIER: [[f64; 4]; 4] = [
@@ -27,7 +29,7 @@ pub struct SubdNurbsConversion {
     pub skipped_irregular_faces: usize,
 }
 
-/// Convert regular valence-4 interior quad faces of `cage` (after `pre_subdiv_levels` of
+/// Convert regular quad faces, also those on an open border, of `cage` (after `pre_subdiv_levels` of
 /// Catmull-Clark pre-subdivision to isolate extraordinary vertices) into exact bicubic B-spline
 /// `NurbsSurfacePatch`es and an assembled multi-patch ADR-0044 `BrepBodyModel`.
 ///
@@ -43,11 +45,11 @@ pub fn subd_to_nurbs_patches(
     let mut skipped_irregular_faces = 0usize;
 
     for fi in 0..refined.faces.len() {
-        let Some(grid_idx) = topo.extract_regular_4x4_stencil(&refined, fi) else {
+        let Some(stencil) = topo.regular_stencil(&refined, fi) else {
             skipped_irregular_faces += 1;
             continue;
         };
-        let patch = build_bicubic_patch(&refined.vertices, &grid_idx)?;
+        let patch = build_bicubic_patch(&stencil)?;
         patches.push(patch);
     }
 
@@ -99,104 +101,7 @@ pub fn patches_to_brep_body(patches: &[NurbsSurfacePatch]) -> Result<BrepBodyMod
     })
 }
 
-struct HalfEdgeTopology {
-    half_edge_to_face: BTreeMap<(usize, usize), usize>,
-    edge_face_count: BTreeMap<(usize, usize), usize>,
-    vertex_face_count: Vec<usize>,
-    vertex_neighbors: Vec<BTreeSet<usize>>,
-}
-
-impl HalfEdgeTopology {
-    fn build(cage: &SubdCage) -> Self {
-        let v_count = cage.vertices.len();
-        let mut half_edge_to_face = BTreeMap::new();
-        let mut edge_face_count = BTreeMap::new();
-        let mut vertex_face_count = vec![0usize; v_count];
-        let mut vertex_neighbors = vec![BTreeSet::new(); v_count];
-
-        for (fi, face) in cage.faces.iter().enumerate() {
-            let k = face.len();
-            for i in 0..k {
-                let u = face[i];
-                let v = face[(i + 1) % k];
-                half_edge_to_face.insert((u, v), fi);
-                *edge_face_count.entry(canonical_edge(u, v)).or_insert(0) += 1;
-                vertex_face_count[u] += 1;
-                vertex_neighbors[u].insert(v);
-                vertex_neighbors[v].insert(u);
-            }
-        }
-        Self {
-            half_edge_to_face,
-            edge_face_count,
-            vertex_face_count,
-            vertex_neighbors,
-        }
-    }
-
-    fn is_regular_interior_vertex(&self, v: usize) -> bool {
-        if self.vertex_face_count[v] != 4 || self.vertex_neighbors[v].len() != 4 {
-            return false;
-        }
-        self.vertex_neighbors[v]
-            .iter()
-            .all(|&nb| self.edge_face_count.get(&canonical_edge(v, nb)) == Some(&2))
-    }
-
-    fn quad_after_edge(&self, cage: &SubdCage, u: usize, v: usize) -> Option<(usize, usize)> {
-        let fi = *self.half_edge_to_face.get(&(u, v))?;
-        let face = &cage.faces[fi];
-        if face.len() != 4 {
-            return None;
-        }
-        let pos = face.iter().position(|&x| x == u)?;
-        if face[(pos + 1) % 4] != v {
-            return None;
-        }
-        Some((face[(pos + 2) % 4], face[(pos + 3) % 4]))
-    }
-
-    fn extract_regular_4x4_stencil(&self, cage: &SubdCage, fi: usize) -> Option<[[usize; 4]; 4]> {
-        let face = &cage.faces[fi];
-        if face.len() != 4 {
-            return None;
-        }
-        let [p11, p21, p22, p12] = [face[0], face[1], face[2], face[3]];
-        if ![p11, p21, p22, p12]
-            .iter()
-            .all(|&v| self.is_regular_interior_vertex(v))
-        {
-            return None;
-        }
-
-        // Four edge-adjacent quads around the central regular quad.
-        let (p10, p20) = self.quad_after_edge(cage, p21, p11)?;
-        let (p31, p32) = self.quad_after_edge(cage, p22, p21)?;
-        let (p23, p13) = self.quad_after_edge(cage, p12, p22)?;
-        let (p02, p01) = self.quad_after_edge(cage, p11, p12)?;
-
-        // Four corner-adjacent quads with closing-vertex consistency checks.
-        let (p00, chk_p10) = self.quad_after_edge(cage, p11, p01)?;
-        let (p30, chk_p31) = self.quad_after_edge(cage, p21, p20)?;
-        let (p33, chk_p23) = self.quad_after_edge(cage, p22, p32)?;
-        let (p03, chk_p02) = self.quad_after_edge(cage, p12, p13)?;
-        if chk_p10 != p10 || chk_p31 != p31 || chk_p23 != p23 || chk_p02 != p02 {
-            return None;
-        }
-
-        Some([
-            [p00, p01, p02, p03],
-            [p10, p11, p12, p13],
-            [p20, p21, p22, p23],
-            [p30, p31, p32, p33],
-        ])
-    }
-}
-
-fn build_bicubic_patch(
-    vertices: &[[f64; 3]],
-    stencil: &[[usize; 4]; 4],
-) -> Result<NurbsSurfacePatch, SubdError> {
+fn build_bicubic_patch(stencil: &Stencil) -> Result<NurbsSurfacePatch, SubdError> {
     // Convert uniform bicubic B-spline 4x4 control net P into clamped bicubic Bezier net Q = M * P * M^T.
     let mut temp = [[[0.0; 3]; 4]; 4];
     for iu in 0..4 {
@@ -204,7 +109,7 @@ fn build_bicubic_patch(
             let mut acc = [0.0; 3];
             for k in 0..4 {
                 let w = BSPLINE_TO_BEZIER[iu][k];
-                let p = vertices[stencil[k][j]];
+                let p = stencil[k][j];
                 acc[0] += w * p[0];
                 acc[1] += w * p[1];
                 acc[2] += w * p[2];

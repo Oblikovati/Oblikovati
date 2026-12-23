@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The panels of Untrim Surface and Edit Mesh, and their requests.
+use super::{
+    super::panel_parts::{
+        choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
+    },
+    KIND_EDIT_MESH, KIND_UNTRIM, MESH_TOOLS, STAGES,
+};
+use crate::{
+    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
+    features::{
+        panel_input::{PanelInput, PanelRequest},
+        spec::{open_section, prelude::*},
+    },
+};
+use serde_json::{Value, json};
+
+pub(super) const UNTRIM: &[SectionBlueprint] = &[open_section(
+    "untrim_surface",
+    "Untrim Surface",
+    &[
+        surfaces("Trimmed Surface", 1, 1),
+        choice("stages", "Trims to Remove", &["All", "Last"], "All"),
+    ],
+)];
+
+const TOOL_LABELS: &[&str] = &["Convert", "Fill Holes", "Smooth", "Reduce", "Offset"];
+
+pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
+    "edit_mesh",
+    "Edit Mesh",
+    &[
+        surfaces("Mesh or Surface", 1, 1),
+        choice("operation", "Operation", TOOL_LABELS, "Convert"),
+        quantity("passes", "Smoothing Passes", Dimension::Unitless, "3"),
+        quantity("strength", "Strength", Dimension::Unitless, "0.5"),
+        quantity("triangles", "Triangles", Dimension::Unitless, "100"),
+        quantity("distance", "Distance", Dimension::Length, "1 cm"),
+    ],
+)];
+
+fn target(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
+    input.single_pick("surfaces")?;
+    Ok(json!(input.surfaces("surfaces")?.remove(0)))
+}
+
+pub(super) fn untrim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let stages = input.choice_as("stages", STAGES)?;
+    let args = json!({ "surface": target(input)?, "stages": stages });
+    Ok(PanelRequest::feature(KIND_UNTRIM, args))
+}
+
+pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let tool = input.choice_as("operation", MESH_TOOLS)?;
+    let mut args = json!({ "surface": target(input)?, "operation": tool });
+    let unused: &[&str] = match tool {
+        "smooth" => {
+            args["passes"] = json!(input.count("passes")?);
+            args["strength"] = json!(input.number("strength")?);
+            &["triangles", "distance"]
+        }
+        "reduce" => {
+            args["triangles"] = json!(input.count("triangles")?);
+            &["passes", "strength", "distance"]
+        }
+        "offset" => {
+            args["distance"] = json!(input.expression("distance")?);
+            &["passes", "strength", "triangles"]
+        }
+        _ => &["passes", "strength", "triangles", "distance"],
+    };
+    input.not_applicable(unused);
+    Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+}
+
+pub(super) fn show_untrim(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let stages = match operation(def) {
+        Some(SurfacingOperation::UntrimSurface {
+            last_only: true, ..
+        }) => "last",
+        _ => "all",
+    };
+    panel_map([
+        ("surfaces", shown_surfaces(def)),
+        ("stages", shown_choice(STAGES, stages)),
+    ])
+}
+
+pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let Some(SurfacingOperation::MeshSurface {
+        kind,
+        iterations,
+        factor,
+        ..
+    }) = operation(def)
+    else {
+        return InitialPanelValues::new();
+    };
+    let count = number(f64::from(*iterations));
+    let (tool, sizes) = match kind {
+        SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
+        SurfacingMeshKind::MeshHoleFill => ("fillHoles", InitialPanelValues::new()),
+        SurfacingMeshKind::MeshSmooth => {
+            let strength = ("strength", number(*factor));
+            ("smooth", panel_map([("passes", count), strength]))
+        }
+        SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
+        SurfacingMeshKind::MeshOffset => {
+            let distance = ("distance", expr_val(*factor, "cm"));
+            ("offset", panel_map([distance]))
+        }
+        SurfacingMeshKind::FitNurbsFromMesh => return InitialPanelValues::new(),
+    };
+    let mut shown = sizes;
+    shown.extend(panel_map([
+        ("surfaces", shown_surfaces(def)),
+        ("operation", shown_choice(MESH_TOOLS, tool)),
+    ]));
+    shown
+}

@@ -105,9 +105,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     )?,
             };
         }
-        self.verify_result_lineage(body, &current)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(current)
+        self.verify_and_return(body, current)
     }
 
     fn apply_single_prism_pattern(

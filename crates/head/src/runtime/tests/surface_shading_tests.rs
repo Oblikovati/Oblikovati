@@ -92,5 +92,8 @@ fn each_surface_command_opens_its_own_panel() {
         assert_eq!(spec.command_id, panel, "{command}");
     }
     let cause = rt.start_command("Surface.CurvatureComb").unwrap_err();
-    assert!(cause.contains("not available"), "{cause}");
+    assert!(
+        cause.contains("expected a selected sketch curve"),
+        "{cause}"
+    );
 }

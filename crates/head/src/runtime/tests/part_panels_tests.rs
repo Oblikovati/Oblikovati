@@ -6,17 +6,6 @@ use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{DeclarativeGuiEvent, PartPanelKind, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 
-const SLICELESS_PART_PANELS: [PartPanelKind; 8] = [
-    PartPanelKind::Slot,
-    PartPanelKind::SketchDrivenPattern,
-    PartPanelKind::Decal,
-    PartPanelKind::Thread,
-    PartPanelKind::BendPart,
-    PartPanelKind::Mark,
-    PartPanelKind::Finish,
-    PartPanelKind::Ucs,
-];
-
 #[test]
 fn desktop_runtime_opens_part_panels_and_exposes_kind_on_gui_engine() {
     let _guard = super::lock_gui_runtime();
@@ -43,32 +32,36 @@ fn verify_extrude_panel_and_a11y(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     assert!(tree.nodes.iter().any(|(_, n)| n.label() == Some("Extrude")));
 }
 
+/// A panel without a tool could only refuse its OK button (#4424).
 #[test]
-fn all_sliceless_part_panels_refuse_apply_and_ok_without_a_feature_slice() {
+fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    for kind in SLICELESS_PART_PANELS {
-        verify_single_sliceless_commit(&mut rt, kind);
+    for &kind in PartPanelKind::ALL {
+        rt.start_command(kind.command_id()).unwrap();
+        assert_eq!(rt.shell.active_part_panel(), Some(kind));
+        let tool = rt.workspace().repl().active_tool();
+        assert_eq!(
+            tool.map(|tool| tool.command_id()),
+            Some(kind.slice_command_id())
+        );
+        for event in [PropertyPanelEvent::Apply, PropertyPanelEvent::Ok] {
+            rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
+            assert_ne!(rt.status_message, kind.viewport_prompt(), "{kind:?}");
+            assert_eq!(rt.active_part_panel(), Some(kind), "{}", rt.status_message);
+        }
+        assert_eq!(rt.cancel_part_panel(), Some(kind));
     }
 }
 
-fn verify_single_sliceless_commit(
-    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
-    kind: PartPanelKind,
-) {
-    rt.start_command(kind.command_id()).unwrap();
-    assert_eq!(rt.shell.active_part_panel(), Some(kind));
-    for event in [PropertyPanelEvent::Apply, PropertyPanelEvent::Ok] {
-        rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
-        assert!(
-            rt.status_message.contains("has no FeatureSlice"),
-            "{kind:?}: expected a refusal, got {:?}",
-            rt.status_message
-        );
-        assert_eq!(rt.active_part_panel(), Some(kind));
-        assert_eq!(rt.shell.active_part_panel(), Some(kind));
-    }
-    assert_eq!(rt.cancel_part_panel(), Some(kind));
+/// The window does not draw the picture of a decal, thus the command is refused by name.
+#[test]
+fn a_decal_is_refused_by_name() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    let error = rt.start_command("Create.Decal").unwrap_err();
+    assert!(error.contains("Create.Decal is not available"), "{error}");
+    assert!(rt.active_part_panel().is_none());
 }
 
 #[test]
@@ -115,14 +108,13 @@ fn dismiss_all_domain_panels_cancels_active_part_panel() {
 }
 
 #[test]
-fn open_sliceless_part_panel_dismisses_prior_repl_tool() {
+fn a_new_part_panel_replaces_the_tool_of_the_open_one() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
-    assert!(rt.workspace().repl().active_tool().is_some());
-    rt.open_part_panel(PartPanelKind::Thread, ToolLaunchMode::Create);
-    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Thread));
-    assert!(rt.workspace().repl().active_tool().is_none());
-    let err = rt.commit_part_panel(false).unwrap_err();
-    assert!(err.contains("no FeatureSlice"), "unexpected err: {err}");
+    for kind in [PartPanelKind::Extrude, PartPanelKind::Thread] {
+        rt.open_part_panel(kind, ToolLaunchMode::Create);
+        assert_eq!(rt.active_part_panel(), Some(kind));
+        let tool = rt.workspace().repl().active_tool().unwrap();
+        assert_eq!(tool.command_id(), kind.slice_command_id());
+    }
 }

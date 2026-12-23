@@ -77,6 +77,7 @@ impl WorkGeometryDefinition {
         match self {
             Axis(_)
             | AxisThroughPoints(_)
+            | WorkAxis(_)
             | Point(_)
             | PointAtReference(_)
             | WorkPoint(_)

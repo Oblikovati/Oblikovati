@@ -37,7 +37,8 @@ pub(crate) struct PartFixture {
     second_body_key_b64: String,
     pub(crate) body_key_b64: String,
     pub(crate) face_key_b64: String,
-    edge_key_b64: String,
+    pub(crate) edge_key_b64: String,
+    pub(crate) round_face: String,
     pt_refs: [String; 4],
 }
 
@@ -101,6 +102,7 @@ impl PartFixture {
             body_key_b64: STANDARD.encode(&body_key),
             face_key_b64: STANDARD.encode(&top_face.face_key),
             edge_key_b64: STANDARD.encode(&edge_hit.key),
+            round_face: String::new(),
             pt_refs: [p1, p2, p3, p4],
         }
     }
@@ -167,7 +169,7 @@ impl PartFixture {
             PartFeatureKind::WorkPointAtReference => {
                 req.args = JsonValue(Some(json!({ "refs": [self.pt_refs[1]] })));
             }
-            surfacing => self.surfacing_edit_args(surfacing, &mut req),
+            other => self.modify_edit_args(other, &mut req),
         }
         req
     }
@@ -287,7 +289,7 @@ impl PartFixture {
                 None,
                 Some(vec![self.pt_refs[0].clone()]),
             ),
-            surfacing => self.surfacing_wire_create(surfacing),
+            other => self.modify_wire_create(other),
         }
     }
 
@@ -413,12 +415,16 @@ impl PartFixture {
         )
     }
 
-    fn dispatch_work_create(&mut self, method: &str, req: &impl serde::Serialize) -> u64 {
+    pub(crate) fn dispatch_work_create(
+        &mut self,
+        method: &str,
+        req: &impl serde::Serialize,
+    ) -> u64 {
         let json = serde_json::to_string(req).unwrap();
         let resp = PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &json)
             .unwrap_or_else(|e| panic!("{method} failed: {e}"));
         let val: Value = serde_json::from_str(&resp).unwrap();
-        assert_eq!(val["healthy"].as_bool(), Some(true));
+        assert_eq!(val["healthy"].as_bool(), Some(true), "{json}: {val}");
         val["index"].as_u64().unwrap()
     }
 
@@ -474,7 +480,11 @@ fn one_scalar(val: &str) -> Option<Vec<ScalarEdit>> {
     }])
 }
 
-fn add_point(doc: &mut PartDocument, eval: &mut PartEvaluationService, at: [f64; 3]) -> String {
+pub(crate) fn add_point(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    at: [f64; 3],
+) -> String {
     let args = CreateWorkPointArgs {
         kind: WORK_POINT_POSITION.0.into_owned(),
         at: Some(at.to_vec()),
