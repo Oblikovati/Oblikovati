@@ -60,6 +60,29 @@ fn sketch_words_work_only_while_a_sketch_is_open() {
 }
 
 #[test]
+fn a_sketch_word_scales_the_selected_geometry() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    rt.start_sketch_on_plane("XY").unwrap();
+    let listed = call_wire(&mut rt, METHOD_SKETCH_LIST, json!({}));
+    let sketch = listed["sketches"][0]["index"].clone();
+    let line = json!({"sketchIndex": sketch, "kind": "line", "points": [[1.0, 1.0], [2.0, 1.0]]});
+    let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
+    let refs = [format!("sketch:{sketch}/entity/{line}")];
+    call_wire(&mut rt, METHOD_MODEL_SELECT, json!({"refs": refs}));
+    let reply = rt.submit_repl_line("SCALE 3 0,0");
+    assert_eq!((reply.error.as_str(), reply.awaiting), ("", false));
+    let rows = call_wire(
+        &mut rt,
+        METHOD_SKETCH_ENTITIES,
+        json!({"sketchIndex": sketch}),
+    );
+    let mut rows = rows["entities"].as_array().unwrap().iter();
+    let scaled = rows.rfind(|row| row["id"] == line).unwrap();
+    assert_eq!(scaled["points"], json!([[3.0, 3.0], [6.0, 3.0]]));
+}
+
+#[test]
 fn undo_and_an_empty_line_that_repeats_it_change_the_document() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("part");

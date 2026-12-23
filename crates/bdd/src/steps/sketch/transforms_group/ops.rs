@@ -5,13 +5,23 @@ use crate::mm_point;
 use crate::world::BddWorld;
 use oblikovati_api::{
     types::{SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_PROMPT},
-    wire::{CommitSketchMoveArgs, PlanSketchMoveArgs, TransformSketchArgs},
+    wire::{
+        CommitSketchMoveArgs, PlanSketchMoveArgs, SelectArgs, SubmitCommandLineArgs,
+        TransformSketchArgs,
+    },
 };
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
 
 pub(super) fn run_transform(world: &mut BddWorld, op: &str, vector: [f64; 2], angle: &str) {
+    // sketch.transform has no scale and no stretch in the contract; these are commands (#4396).
+    let [x, y] = vector;
+    match op {
+        "scale" => return run_on_all_geometry(world, &format!("SCALE {x} 0,0")),
+        "stretch" => return run_on_all_geometry(world, &format!("STRETCH 0,0 {x},{y}")),
+        _ => {}
+    }
     let idx = ensure_active_sketch(world);
     let ids = collect_entity_ids(world, idx);
     world
@@ -28,6 +38,23 @@ pub(super) fn run_transform(world: &mut BddWorld, op: &str, vector: [f64; 2], an
             ..Default::default()
         })
         .unwrap_or_else(|e| panic!("sketch.transform({op}) failed: {e}"));
+}
+
+fn run_on_all_geometry(world: &mut BddWorld, line: &str) {
+    let idx = ensure_active_sketch(world);
+    let refs = collect_entity_ids(world, idx).into_iter();
+    let refs = refs.map(|id| format!("sketch:{idx}/entity/{id}")).collect();
+    let client = world.client().expect("wire client");
+    let selection = SelectArgs {
+        refs: Some(refs),
+        mode: "replace".into(),
+    };
+    client.model().select(&selection).expect("model.select");
+    let line = SubmitCommandLineArgs { line: line.into() };
+    let reply = client.commands().submit_line(&line);
+    let reply = reply.expect("commandLine.submit");
+    assert_eq!(reply.error, "", "{}", line.line);
+    assert!(!reply.awaiting, "{}: {}", line.line, reply.prompt);
 }
 
 pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], approve: bool) {
