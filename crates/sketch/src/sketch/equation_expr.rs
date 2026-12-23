@@ -53,10 +53,6 @@ impl EquationExprStatus {
         matches!(self, Self::Valid { .. })
     }
 
-    pub fn is_syntax_error(&self) -> bool {
-        matches!(self, Self::SyntaxError(_))
-    }
-
     pub fn unit_error_message(&self) -> Option<&str> {
         match self {
             Self::UnitError { message, .. } => Some(message.as_str()),
@@ -178,24 +174,6 @@ pub fn eval_bound_expr(
         return Err(format!("non-finite bound {src:?}"));
     }
     Ok(value)
-}
-
-/// Format a bound value with its unit suffix for display (e.g. `0 ul`, `0 deg`, `360 deg`).
-pub fn format_bound_with_unit(
-    src: &str,
-    expected: ExpectedEquationUnit,
-    parameters: &ParameterCollection<u64>,
-) -> String {
-    let trimmed = src.trim();
-    let suffix = match expected {
-        ExpectedEquationUnit::Length => parameters.units().preferred_name(Dimension::Length),
-        ExpectedEquationUnit::Angle => parameters.units().preferred_name(Dimension::Angle),
-        ExpectedEquationUnit::Dimensionless => "ul",
-    };
-    if trimmed.ends_with(suffix) {
-        return trimmed.to_owned();
-    }
-    format!("{trimmed} {suffix}")
 }
 
 struct CheckInfo {

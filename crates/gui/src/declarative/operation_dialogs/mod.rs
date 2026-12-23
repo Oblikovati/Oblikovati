@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, and the
-//! Create Constraint notice (#4308).
+//! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
+//! Create Constraint notice, and the sketch context menu (#4308).
 pub mod constraint_dialog;
 pub mod section_view;
+pub mod sketch_context_menu;
 pub mod sketch_move;
 
 use crate::dockable_lifecycle::DockRegistry;
@@ -15,6 +16,7 @@ pub(crate) struct OperationDialogs {
     section_view: section_view::SectionViewUi,
     constraint: constraint_dialog::ConstraintDialogUi,
     sketch_move: sketch_move::SketchMoveUi,
+    context_menu: sketch_context_menu::SketchContextMenuUi,
 }
 
 impl OperationDialogs {
@@ -37,6 +39,7 @@ impl OperationDialogs {
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
         self.sketch_move.draw(ui, state, actions);
+        self.context_menu.draw(ui, state, actions);
     }
 }
 

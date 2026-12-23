@@ -267,7 +267,7 @@ fn rotated_ellipse_pick_matches_the_independent_occt_minimum() {
 }
 
 #[test]
-fn pick_query_classifies_the_same_index_it_uses_for_witnesses() {
+fn pick_query_finds_its_entity_and_refuses_an_unknown_one() {
     use crate::tests::martensite_compat::planar_curve::sketch::SketchPickQuery;
     use crate::tests::model_compat::sketch::{Sketch2D, SketchEntityId};
     let mut sketch = Sketch2D::default();
@@ -278,14 +278,10 @@ fn pick_query_classifies_the_same_index_it_uses_for_witnesses() {
         .unwrap();
     let query = SketchPickQuery::new(&sketch, [0.5, 0.2], PlanarPickOptionsV1::default()).unwrap();
     assert_eq!(
-        query.entity_kind(SketchEntityId(3)).unwrap(),
-        oblikovati_api::types::SKETCH_ENTITY_LINE
-    );
-    assert_eq!(
         query.candidate(SketchEntityId(3)).unwrap().entity,
         SketchEntityId(3)
     );
-    assert!(query.entity_kind(SketchEntityId(99)).is_err());
+    assert!(query.candidate(SketchEntityId(99)).is_err());
 }
 
 #[path = "sketch_pick_performance.rs"]

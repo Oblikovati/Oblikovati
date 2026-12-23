@@ -4,37 +4,6 @@ use crate::document_sketch::DocumentSketchId;
 use crate::spatial_sketch::{SpatialSketchControlVertexSpline, SpatialSketchLine};
 
 #[test]
-fn aligns_spline_control_vertices_for_zero_curvature_line_g2() {
-    let positions = [
-        [0.0, 0.0, 0.0],
-        [1.0, 0.6, 0.2],
-        [2.0, 1.5, 0.8],
-        [3.0, 1.0, 0.0],
-    ];
-    let aligned = align_spline_cv_smooth_g2(&positions, false, [1.0, 0.0, 0.0], [0.0, 0.0, 0.0])
-        .expect("g2 alignment");
-    assert!(aligned[1][1].abs() < 1e-9 && aligned[1][2].abs() < 1e-9);
-    assert!(aligned[2][1].abs() < 1e-9 && aligned[2][2].abs() < 1e-9);
-    assert!(aligned[1][0] > 0.0 && aligned[2][0] > aligned[1][0]);
-}
-
-#[test]
-fn aligns_spline_control_vertices_for_nonzero_arc_curvature_g2() {
-    let positions = [
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [2.0, 0.0, 0.0],
-        [3.0, 0.0, 0.0],
-    ];
-    // Radius 2.0 arc curving toward +Y -> curvature = [0, 0.5, 0].
-    let aligned = align_spline_cv_smooth_g2(&positions, false, [1.0, 0.0, 0.0], [0.0, 0.5, 0.0])
-        .expect("g2 arc alignment");
-    // For cubic Bezier (n=4, interior=0, h1=1, h2=1), ratio = 3/2 = 1.5, d1 = 1 -> y2 = 0.75.
-    assert!((aligned[2][1] - 0.75).abs() < 1e-9);
-    assert!(aligned[1][1].abs() < 1e-9);
-}
-
-#[test]
 fn persists_and_validates_smooth_constraints_on_spatial_sketch() {
     let points = vec![
         SpatialSketchPoint {

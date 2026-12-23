@@ -108,14 +108,10 @@ impl SketchCornerEdit {
         blend: SketchEntityId,
         ids: &mut RecipeIdAllocator,
     ) -> Result<(), SketchError> {
-        // An extended chamfer can lie outside the source line, thus it does not own the relation.
-        let owned = !matches!(self.size, SketchCornerSize::ExtendedChamfer(_));
         for (point, line) in corners.into_iter().zip(self.lines) {
             let id = relation_id(ids)?;
             sketch.add_constraint(id, PlanarConstraint::PointOnLine { point, line })?;
-            if owned {
-                sketch.own_relation(blend, id)?;
-            }
+            sketch.own_relation(blend, id)?;
         }
         if sketch.coincidence_path(corners[0], corners[1], &BTreeSet::new()) {
             return Ok(());

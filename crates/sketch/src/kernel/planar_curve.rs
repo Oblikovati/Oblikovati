@@ -8,17 +8,15 @@ mod closest;
 pub mod construct;
 mod curvature_display;
 pub use circumcircle::{CircumcircleOptions, PlanarCircumcircle, construct_planar_circumcircle};
-pub use closest::{
-    PlanarPickOptionsV1, PlanarPickOrigin, PlanarPickPoint, nearest_planar_curve_candidate,
-};
+pub use closest::{PlanarPickOptionsV1, PlanarPickPoint, nearest_planar_curve_candidate};
 pub use curvature_display::{PlanarCurvatureStation, sample_planar_curvature};
 mod failure;
 mod report;
 /// Owned sketch curve conversion and native incidence queries.
 pub mod sketch;
 mod transition;
-pub use failure::{PlanarCurveFailure, PlanarCurveFailureKind};
-pub use transition::{CurvePosition, CurveTransition, TouchSide, TransitionKind};
+pub use failure::PlanarCurveFailure;
+pub use transition::CurveTransition;
 
 /// Conic center, local X axis, and positive-parameter travel direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,3 +96,11 @@ pub fn intersect_planar_curves(
             .with_input("second", second)
     })
 }
+
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use closest::PlanarPickOrigin;
+#[cfg(test)]
+pub(crate) use failure::PlanarCurveFailureKind;
+#[cfg(test)]
+pub(crate) use transition::{CurvePosition, TransitionKind};

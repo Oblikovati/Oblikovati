@@ -12,13 +12,17 @@ use std::collections::BTreeMap;
 /// Separates a picked line end from the length that the user typed for that line.
 pub(super) const TYPED_LENGTH: char = '~';
 
+/// Separates a picked position from the curve that it is on.
+pub(super) const ON_CURVE: char = '&';
+
 /// Marks a mouse position, which the tool may align. A typed position stays exact.
 pub(super) const MOUSE_POSITION: char = '*';
 
 /// The picks and typed values of one [`SketchToolKind`].
 ///
 /// A point is `"x,y"` with two length expressions, `"@dx,dy"` relative to the point before it, or
-/// `"#id"` for a point of the sketch. `"*x,y"` is a mouse position, which the tool may align. A line end can have a typed length, `"x,y~length"`: the pick
+/// `"#id"` for a point of the sketch. `"*x,y"` is a mouse position, which the tool may align, and
+/// `"x,y&id"` is a position on the curve `id`. A line end can have a typed length, `"x,y~length"`: the pick
 /// then gives only the direction. An entity is `"id"`, or `"id@x,y"` with the picked position.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchToolRecipe {
@@ -42,7 +46,21 @@ pub struct SketchToolRecipe {
 pub(super) struct ToolPoint {
     pub at: [f64; 2],
     pub owned: Option<SketchEntityId>,
+    /// The curve that the user picked at this position.
+    pub curve: Option<SketchEntityId>,
     pub freedom: Freedom,
+}
+
+impl ToolPoint {
+    /// A position that no tool moves.
+    fn exact(at: [f64; 2]) -> Self {
+        Self {
+            at,
+            owned: None,
+            curve: None,
+            freedom: Freedom::Exact,
+        }
+    }
 }
 
 /// How a line tool may move a position to align the line.
@@ -186,25 +204,20 @@ impl SketchToolRecipe {
     ) -> Result<ToolPoint, DomainError> {
         if let Some((toward, length)) = raw.split_once(TYPED_LENGTH) {
             let picked = self.resolve_point(toward, before, sketch, sheet)?;
-            let subject = format!("{:?} length", self.kind);
-            let length = evaluate(sheet, length, Dimension::Length, &subject)?;
-            let start = before.unwrap_or([0.0, 0.0]);
-            let at = self.at_length(start, picked.at, length)?;
-            let freedom = match picked.freedom {
-                Freedom::Free => Freedom::AtLength,
-                other => other,
-            };
+            return self.at_typed_length(picked, before, length, sheet);
+        }
+        if let Some((position, curve)) = raw.split_once(ON_CURVE) {
+            let curve = Some(self.entity_id(curve)?);
+            let at = self.position(position, sheet)?;
             return Ok(ToolPoint {
-                at,
-                owned: None,
-                freedom,
+                curve,
+                ..ToolPoint::exact(at)
             });
         }
         if let Some(position) = raw.strip_prefix(MOUSE_POSITION) {
             return Ok(ToolPoint {
-                at: self.position(position, sheet)?,
-                owned: None,
                 freedom: Freedom::Free,
+                ..ToolPoint::exact(self.position(position, sheet)?)
             });
         }
         if let Some(id) = raw.strip_prefix('#') {
@@ -214,9 +227,8 @@ impl SketchToolRecipe {
                 .map_err(crate::sketch::SketchError::into_domain_error)?
                 .position;
             return Ok(ToolPoint {
-                at,
                 owned: Some(id),
-                freedom: Freedom::Exact,
+                ..ToolPoint::exact(at)
             });
         }
         let at = match raw.strip_prefix('@') {
@@ -227,10 +239,27 @@ impl SketchToolRecipe {
             }
             None => self.position(raw, sheet)?,
         };
+        Ok(ToolPoint::exact(at))
+    }
+
+    /// The end of a line with a typed length; the pick gives only the direction.
+    fn at_typed_length(
+        &self,
+        picked: ToolPoint,
+        before: Option<[f64; 2]>,
+        length: &str,
+        sheet: &ParameterSheet,
+    ) -> Result<ToolPoint, DomainError> {
+        let subject = format!("{:?} length", self.kind);
+        let length = evaluate(sheet, length, Dimension::Length, &subject)?;
+        let start = before.unwrap_or([0.0, 0.0]);
+        let freedom = match picked.freedom {
+            Freedom::Free => Freedom::AtLength,
+            other => other,
+        };
         Ok(ToolPoint {
-            at,
-            owned: None,
-            freedom: Freedom::Exact,
+            freedom,
+            ..ToolPoint::exact(self.at_length(start, picked.at, length)?)
         })
     }
 

@@ -455,6 +455,7 @@ impl PartDocument {
         ) -> Result<R, DomainError>,
     ) -> Result<R, DomainError> {
         let guid = self.guid();
+        let dimensions = self.dimension_parameters();
         let out = f(
             &mut self.sketches,
             &mut self.parameters,
@@ -463,6 +464,7 @@ impl PartDocument {
         )?;
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
+        self.remove_parameters_of_deleted_dimensions(&dimensions)?;
         self.bump_generation();
         Ok(out)
     }

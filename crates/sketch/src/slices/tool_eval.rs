@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    curve_picks::keep_on_curves,
     line_inference::LineInference,
     tool_modify::SketchModification,
     tool_place::placement,
@@ -64,12 +65,8 @@ pub(crate) fn edit_sketch(
         return Err(recipe.refused("a document that sends the contract request of this tool"));
     }
     let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
-    if let Some(inference) = ctx.inference.take().filter(|_| draws_lines(recipe)) {
-        return draw_lines(recipe, points, &inference, ctx);
-    }
     if draws_shape(recipe) {
-        let shape = placement(recipe, points, ctx.parameters)?;
-        return place(recipe, &shape, ctx);
+        return draw_shape(recipe, points, ctx);
     }
     let entities = SketchModification {
         recipe,
@@ -86,14 +83,34 @@ pub(crate) fn edit_sketch(
     })
 }
 
+/// Draw the shape. With inference, lines are aligned, and a point picked on a curve stays there.
+fn draw_shape(
+    recipe: &SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    let inference = ctx.inference.take();
+    if let Some(inference) = inference.as_ref().filter(|_| draws_lines(recipe)) {
+        return draw_lines(recipe, points, inference, ctx);
+    }
+    let shape = placement(recipe, points.clone(), ctx.parameters)?;
+    place(recipe, &shape, (&points, inference.as_ref()), ctx)
+}
+
 fn place(
     recipe: &SketchToolRecipe,
     shape: &SketchPlacementRecipe,
+    (picked, inference): (&[ToolPoint], Option<&LineInference>),
     ctx: &mut SketchEvalContext<'_>,
 ) -> Result<ToolEdit, DomainError> {
     let placed = shape
         .commit(ctx.sketch, ctx.ids)
         .map_err(SketchError::into_domain_error)?;
+    if inference.is_some_and(LineInference::keeps_picked_curves) {
+        let made = (shape, &placed);
+        keep_on_curves(made, picked, ctx.sketch, ctx.parameters, ctx.ids)
+            .map_err(SketchError::into_domain_error)?;
+    }
     Ok(ToolEdit {
         sizes: typed_sizes(recipe, shape, &placed),
         entities: placed.members,
@@ -118,7 +135,8 @@ fn draw_lines(
         .align(ctx.sketch, points, units)
         .map_err(refused)?;
     let shape = placement(recipe, aligned.points.clone(), ctx.parameters)?;
-    let made = place(recipe, &shape, ctx)?;
+    let picked = (aligned.points.as_slice(), Some(inference));
+    let made = place(recipe, &shape, picked, ctx)?;
     let is_line = |id: &SketchEntityId| ctx.sketch.line(*id).is_ok();
     let lines: Vec<_> = made.entities.iter().copied().filter(is_line).collect();
     aligned

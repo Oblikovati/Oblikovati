@@ -29,18 +29,13 @@ pub(crate) fn definition(cause: impl std::fmt::Display) -> SketchError {
     SketchError::Definition(cause.to_string())
 }
 
-/// Add one curve or point; an owned defining point keeps its identity, so two curves can share it.
+/// Add one curve; an owned defining point keeps its identity, so two curves can share it.
 pub(crate) fn append_primitive(
     sketch: &mut Sketch2D,
     input: &SketchPrimitiveCreation,
     ids: &mut RecipeIdAllocator,
 ) -> Result<SketchEntityId, SketchError> {
     input.validate(sketch)?;
-    if let SketchPrimitiveCreation::Point { position } = input {
-        let id = entity_id(ids).map_err(definition)?;
-        sketch.add_point(id, *position)?;
-        return Ok(id);
-    }
     let points = input
         .defining_points()
         .into_iter()

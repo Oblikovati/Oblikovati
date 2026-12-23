@@ -164,6 +164,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         answer.map_err(|issue| issues.push(issue)).ok()
     }
 
+    /// The sketch settings of the active document, as the last frame showed them.
+    pub(super) fn active_sketch_settings(&self) -> Option<SketchSettings> {
+        self.frame.projection.sketch_settings.clone()
+    }
+
     /// Copy the projection into the state of this frame.
     pub(super) fn apply_document_projection(&self, commands: &mut GuiCommandState) {
         let projection = &self.frame.projection;

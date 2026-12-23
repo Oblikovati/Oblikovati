@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Real workspace state mutations for all 11 [`ShellPanelKind`] declarative panels (#4307).
+//! Real workspace state mutations for all [`ShellPanelKind`] declarative panels (#4307).
 //!
 //! Every apply returns `Err` on a real failure so the panel stays open with the error in the
 //! status bar; asset, layout, and search panels live in `shell_panel_apply_assets`.
@@ -10,7 +10,7 @@ use oblikovati_api::{
     types::{QUADRANT_NORTH, STARTUP_EMPTY_WORKSPACE, STARTUP_NEW_PART},
     wire::*,
 };
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, SketchApplicationOptions};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::ShellPanelKind;
 use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
@@ -34,6 +34,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ShellPanelKind::ModelStateTable => self.apply_model_state_table(spec),
             ShellPanelKind::CommandSearch => self.apply_command_search(spec),
             ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
+            ShellPanelKind::SketchOptions => self.apply_sketch_options(spec),
         }
     }
 
@@ -157,16 +158,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn sync_hud_option(&mut self, enabled: bool) -> Result<(), String> {
-        let hud = HeadsUpDisplayOptionsView {
-            enabled,
-            pointer_input_enabled: true,
-            pointer_input_in_cartesian_coordinates: true,
-            dimension_input_enabled: true,
-            dimension_input_in_cartesian_coordinates: true,
-            create_dimensions_on_value_input: true,
+        let options = SketchApplicationOptions {
+            heads_up_display: enabled,
+            ..self.workspace.sketch_options().clone()
         };
-        self.call_workspace_json(METHOD_APPLICATION_SET_HUD_OPTIONS, &hud)
-            .map(|_| ())
+        self.workspace.set_sketch_options(options)
     }
 
     fn sync_save_dependents_option(&mut self, save_dependents: bool) -> Result<(), String> {

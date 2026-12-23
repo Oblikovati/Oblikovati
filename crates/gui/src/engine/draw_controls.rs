@@ -105,8 +105,7 @@ impl GuiFrameEngine {
             .workspace
             .object_visibility
             .dimension_positions(ui, request, area);
-        let constraint_hover =
-            crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
+        let sketch_marks = crate::sketch::draw_viewport_overlays(ui, request, &dimension_positions);
         self.document_tabs.previews.synchronize(&request.commands);
         self.document_tabs.panel(
             ui,
@@ -253,8 +252,6 @@ impl GuiFrameEngine {
         panel.set_document_corner([area.left, area.top]);
         let declarative_events = self.declarative.draw_frame_surfaces(ui, declarative_ctx);
         crate::loading_modal::draw(ui, request);
-        let constraint_hover =
-            crate::sketch::constraint_glyphs::unobstructed_hover(ui, constraint_hover);
         let dock_lifecycle_changed = self.dock_lifecycle.reconcile_native_tabs(ui)?;
         let snapshot = self.capture_controls(request.extent)?;
         let extra_layout = cancelled_pick || self.workspace_needs_frame(home_was_active);
@@ -278,7 +275,7 @@ impl GuiFrameEngine {
             actions: selected,
             declarative_events,
             parameter_actions,
-            constraint_hover,
+            sketch_marks,
             extrude_profile_target: None,
             capture,
             sketch_double_click: doubled,

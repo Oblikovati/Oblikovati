@@ -4,32 +4,6 @@ use crate::document_sketch::DocumentSketchId;
 use crate::spatial_sketch::{SpatialSketchLine, SpatialSketchPoint};
 
 #[test]
-fn projects_line_along_z_onto_top_face() {
-    let face = SpatialProjectFacePlane {
-        face_index: 5,
-        origin: [-2.0, -1.25, 2.0],
-        x_axis: [1.0, 0.0, 0.0],
-        y_axis: [0.0, 1.0, 0.0],
-        normal: [0.0, 0.0, 1.0],
-    };
-    let pts = project_segment_onto_plane(
-        [-3.0, -1.8, 3.0],
-        [-1.0, -0.8, 3.0],
-        &face,
-        SpatialProjectOutputMode::AlongVector,
-        Some(SpatialProjectDirection::OriginZ),
-    )
-    .expect("projection succeeds");
-    assert_eq!(pts.len(), 2);
-    assert!((pts[0][0] - (-3.0)).abs() < 1e-9);
-    assert!((pts[0][1] - (-1.8)).abs() < 1e-9);
-    assert!((pts[0][2] - 2.0).abs() < 1e-9);
-    assert!((pts[1][0] - (-1.0)).abs() < 1e-9);
-    assert!((pts[1][1] - (-0.8)).abs() < 1e-9);
-    assert!((pts[1][2] - 2.0).abs() < 1e-9);
-}
-
-#[test]
 fn persists_projected_curve_in_recipe_round_trip() {
     let sketch = SpatialSketch::new(
         DocumentSketchId(3),

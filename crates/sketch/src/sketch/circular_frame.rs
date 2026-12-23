@@ -13,6 +13,11 @@ pub(super) struct CircularFrame {
     pub endpoints: Option<[SketchEntityId; 2]>,
 }
 impl Sketch2D {
+    /// True for a circle and for an arc.
+    pub(crate) fn is_circular(&self, id: SketchEntityId) -> bool {
+        self.circular_frame(id).is_ok()
+    }
+
     pub(super) fn circular_frame(&self, id: SketchEntityId) -> Result<CircularFrame, SketchError> {
         if let Some(circle) = self.circles.iter().find(|circle| circle.id == id) {
             return Ok(CircularFrame {

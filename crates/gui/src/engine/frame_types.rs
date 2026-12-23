@@ -40,7 +40,8 @@ pub struct GuiFrameOutput {
     pub actions: Vec<GuiShellAction>,
     pub declarative_events: Vec<crate::DeclarativeGuiEvent>,
     pub parameter_actions: Vec<crate::GuiParameterAction>,
-    pub constraint_hover: Option<crate::GuiConstraintHover>,
+    /// The labels and marks of the open sketch, in the order that they are drawn.
+    pub sketch_marks: Vec<crate::GuiSketchMark>,
     pub extrude_profile_target: Option<crate::GuiExtrudeProfilePick>,
     pub capture: GuiInputCapture,
     pub sketch_double_click: bool,

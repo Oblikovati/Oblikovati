@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure committed sketch display and transient hover tessellation (#4308).
 
-use super::blocks::{
-    append_block, block_display, transform_primitive, wrapped_display_point,
-    wrapped_display_polyline,
-};
+use super::blocks::{append_block, wrapped_display_point, wrapped_display_polyline};
 use super::curvature::append_curvature;
 use super::entity_style::{
     BlockLineOverride, entity_color_for, entity_line_style_with_override,
@@ -14,13 +11,11 @@ use super::spline_handles::append_spline_handles;
 use super::spline_polygon::append_spline_polygons;
 use super::types::{
     SketchOverlayPalette, SketchPointStyle, SketchRenderBatch, SketchRenderDecline,
-    SketchRenderItem, SketchRenderPrimitive, ViewportSketchDisplay, ViewportSketchFeedback,
-    ViewportSketchHover, ViewportSketchSelection,
+    SketchRenderItem, SketchRenderPrimitive, ViewportSketchDisplay, ViewportSketchSelection,
 };
 use crate::document_sketch::DocumentSketchId;
 use crate::kernel::planar_curve::sketch::{
     SketchDisplayEntity, SketchDisplayPrimitive, SketchSamplingOptionsV1, sample_sketch_display,
-    sample_sketch_entity,
 };
 use crate::sketch::{SketchEntityId, SketchPoint2D};
 use oblikovati_api::types::{Color, Rgba};
@@ -41,67 +36,6 @@ pub fn sample_display_batch(
         append_sketch(&mut batch, sketch, deflection, palette, &selected)?;
     }
     Ok(batch)
-}
-
-/// Sample transient hover feedback against the active displayed sketches.
-///
-/// Example: `let primitives = sample_hover_primitives(&sketches, Some(&feedback), 0.01, &palette)?;`
-pub fn sample_hover_primitives(
-    sketches: &[ViewportSketchDisplay],
-    hover: Option<&ViewportSketchFeedback>,
-    deflection: f64,
-    palette: &SketchOverlayPalette,
-) -> Result<Vec<SketchRenderPrimitive>, String> {
-    let Some(hover) = hover else {
-        return Ok(Vec::new());
-    };
-    let sketch = find_sketch(sketches, hover)?;
-    match hover {
-        ViewportSketchFeedback::Entities(ViewportSketchHover { entities, .. }) => entities
-            .iter()
-            .map(|id| hover_entity(sketch, *id, deflection, palette))
-            .collect(),
-        ViewportSketchFeedback::BlockMember {
-            instance, member, ..
-        } => hover_block_member(sketch, *instance, *member, deflection, palette)
-            .map(|item| vec![item]),
-        ViewportSketchFeedback::Point { position, .. } => {
-            Ok(vec![SketchRenderPrimitive::Point2D {
-                plane: sketch.plane.into(),
-                position: *position,
-                style: SketchPointStyle::Dot,
-                color: palette.candidate.clone(),
-                transient: true,
-            }])
-        }
-    }
-}
-
-/// Return true if a previously active hover target still exists in the updated sketch source.
-///
-/// Example: `if hover_still_valid(&sketches, &hover) { ... }`
-pub fn hover_still_valid(
-    sketches: &[ViewportSketchDisplay],
-    hover: &ViewportSketchFeedback,
-) -> bool {
-    if let ViewportSketchFeedback::BlockMember {
-        instance, member, ..
-    } = hover
-    {
-        return find_sketch(sketches, hover).is_ok_and(|sketch| {
-            sketch.blocks.iter().any(|block| {
-                block.instance.id() == *instance && block.geometry.entity_kind(*member).is_ok()
-            })
-        });
-    }
-    let ViewportSketchFeedback::Entities(ViewportSketchHover { entities, .. }) = hover else {
-        return false;
-    };
-    find_sketch(sketches, hover).is_ok_and(|sketch| {
-        entities
-            .iter()
-            .all(|id| sketch.geometry.entity_kind(*id).is_ok())
-    })
 }
 
 fn append_sketch(
@@ -340,100 +274,6 @@ fn build_entity_primitive(
             }
         }
     }
-}
-
-fn hover_entity(
-    sketch: &ViewportSketchDisplay,
-    id: SketchEntityId,
-    deflection: f64,
-    palette: &SketchOverlayPalette,
-) -> Result<SketchRenderPrimitive, String> {
-    let entity = sample_sketch_entity(
-        &sketch.geometry,
-        id,
-        SketchSamplingOptionsV1 {
-            working_scale: sketch.working_scale,
-            deflection,
-            maximum_curve_points: 4096,
-        },
-    )?;
-    Ok(build_entity_primitive(
-        sketch,
-        &entity,
-        &palette.candidate,
-        true,
-        None,
-        true,
-    ))
-}
-
-fn hover_block_member(
-    sketch: &ViewportSketchDisplay,
-    instance: SketchEntityId,
-    member: SketchEntityId,
-    deflection: f64,
-    palette: &SketchOverlayPalette,
-) -> Result<SketchRenderPrimitive, String> {
-    let block = sketch
-        .blocks
-        .iter()
-        .find(|block| block.instance.id() == instance)
-        .ok_or_else(|| format!("hover block {instance:?}: expected a displayed instance"))?;
-    let mut entity = sample_sketch_entity(
-        &block.geometry,
-        member,
-        SketchSamplingOptionsV1 {
-            working_scale: sketch.working_scale,
-            deflection: deflection / block.instance.scale().abs(),
-            maximum_curve_points: 4096,
-        },
-    )?;
-    entity.primitive = transform_primitive(&entity.primitive, &block.instance)?;
-    let definition = block_display(sketch, block);
-    Ok(build_entity_primitive(
-        &definition,
-        &entity,
-        &palette.candidate,
-        true,
-        None,
-        true,
-    ))
-}
-
-fn find_sketch<'a>(
-    sketches: &'a [ViewportSketchDisplay],
-    hover: &ViewportSketchFeedback,
-) -> Result<&'a ViewportSketchDisplay, String> {
-    let id = match hover {
-        ViewportSketchFeedback::Entities(ViewportSketchHover { sketch, entities }) => {
-            let mut distinct = BTreeSet::new();
-            if entities.is_empty() || !entities.iter().all(|id| distinct.insert(*id)) {
-                return Err(format!(
-                    "sketch hover {entities:?}: expected distinct entity identities"
-                ));
-            }
-            *sketch
-        }
-        ViewportSketchFeedback::Point { sketch, position } => {
-            if !position.iter().all(|coordinate| coordinate.is_finite()) {
-                return Err(format!(
-                    "sketch hover point {position:?}: expected finite coordinates"
-                ));
-            }
-            *sketch
-        }
-        ViewportSketchFeedback::BlockMember { sketch, .. } => *sketch,
-    };
-    let mut found = sketches.iter().filter(|sketch| sketch.sketch == id);
-    let sketch = found
-        .next()
-        .ok_or_else(|| format!("hover sketch {id:?}: expected one displayed sketch"))?;
-    if found.next().is_some() {
-        return Err(format!(
-            "hover sketch {id:?}: expected an unambiguous display"
-        ));
-    }
-    Ok(sketch)
 }
 
 pub(super) fn display_decline(

@@ -8,22 +8,22 @@
 
 use super::{
     SketchWireSession,
+    curve_picks::{add_unless_repeated, new_relation_id},
     tool_recipe::{Freedom, ToolPoint},
 };
 use crate::{
     sketch::{
-        LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchDirectionInference,
-        SketchEntityId, SketchError, SketchInferenceCandidates, SketchInferencePolicy,
+        LineRelation, PlanarConstraint, Sketch2D, SketchDirectionInference, SketchEntityId,
+        SketchError, SketchInferenceCandidates, SketchInferencePolicy, allows_type,
     },
     tolerances::CONFUSION_TOL,
 };
 use oblikovati_api::types::{
     INFER_HORIZONTAL, INFER_PARALLEL, INFER_PERPENDICULAR, INFER_VERTICAL,
-    INFERENCE_SCOPE_ALL_GEOMETRY, SketchSettings,
+    INFERENCE_SCOPE_ALL_GEOMETRY, SKETCH_INFER_COINCIDENT, SketchSettings,
 };
 use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_solve::nonlinear::SolveOptions;
 use std::collections::BTreeMap;
 
 /// What the inference may use: the settings of the document and the geometry that is in scope.
@@ -65,6 +65,12 @@ impl LineInference {
             None => SketchInferenceCandidates::new(INFERENCE_SCOPE_ALL_GEOMETRY, &[])?,
         };
         Ok(Some(Self { settings, scope }))
+    }
+
+    /// True when a point that the user picks on a curve gets a relation to this curve.
+    pub(super) fn keeps_picked_curves(&self) -> bool {
+        self.settings.persist_inferred_constraints
+            && allows_type(&self.settings, SKETCH_INFER_COINCIDENT)
     }
 
     /// Align the ends of the lines through `points` with the sketch and with each other.
@@ -261,25 +267,14 @@ impl AlignedLines {
             let Some(relation) = inferred.relation(lines)? else {
                 continue;
             };
-            let id = ids.allocate().map_err(|cause| {
-                SketchError::Definition(format!("inferred line relation: {cause}"))
-            })?;
-            let mut candidate = sketch.clone();
-            candidate.add_constraint(SketchConstraintId(id), relation)?;
-            let repeats = inferred.fixed_end
-                && redundant(&candidate, parameters)? > redundant(sketch, parameters)?;
-            if !repeats {
-                *sketch = candidate;
+            if inferred.fixed_end {
+                add_unless_repeated(sketch, relation, parameters, ids)?;
+            } else {
+                sketch.add_constraint(new_relation_id(ids)?, relation)?;
             }
         }
         Ok(())
     }
-}
-
-fn redundant(sketch: &Sketch2D, parameters: &ParameterSheet) -> Result<usize, SketchError> {
-    let tolerance = SolveOptions::default().rank_tolerance;
-    let structure = sketch.analyze(parameters, tolerance)?;
-    Ok(structure.redundant_equations)
 }
 
 impl InferredRelation {

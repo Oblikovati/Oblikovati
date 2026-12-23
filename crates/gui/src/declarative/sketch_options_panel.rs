@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The controls of the Sketch Options panel (#4308).
+//!
+//! The panel has only the options that change the behaviour of this application. The API keeps the
+//! other options for the add-ins that read them.
+
+use oblikovati_api::types::{
+    OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
+    OverConstrainedDimensionBehavior, SketchSettings,
+};
+use oblikovati_command_core::{
+    PanelControlSpec, PanelSection, PropertyPanelSpec, SketchApplicationOptions,
+};
+
+type Switch<Settings> = (&'static str, &'static str, fn(&mut Settings) -> &mut bool);
+
+/// The identity and the label of a number field, and the setting that it edits.
+type Field<Number> = (
+    &'static str,
+    &'static str,
+    fn(&mut SketchSettings) -> &mut Number,
+);
+
+const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 7] = [
+    ("grid_visible", "Show Grid", |options| {
+        &mut options.grid_visible
+    }),
+    ("minor_grid_visible", "Show Minor Grid Lines", |options| {
+        &mut options.minor_grid_visible
+    }),
+    ("axes_visible", "Show Axes", |options| {
+        &mut options.axes_visible
+    }),
+    ("snap_to_points", "Snap to Points", |options| {
+        &mut options.snap_to_points
+    }),
+    ("snap_to_grid", "Snap to Grid", |options| {
+        &mut options.snap_to_grid
+    }),
+    (
+        "create_dimensions",
+        "Create Dimensions From Typed Sizes",
+        |options| &mut options.create_dimensions_on_value_input,
+    ),
+    (
+        "constraints_of_selection",
+        "Show Constraints of Selected Objects",
+        |options| &mut options.show_constraints_for_selected_objects,
+    ),
+];
+
+const DOCUMENT_SWITCHES: [Switch<SketchSettings>; 2] = [
+    ("infer_constraints", "Infer Constraints", |settings| {
+        &mut settings.infer_constraints
+    }),
+    ("persist_constraints", "Persist Constraints", |settings| {
+        &mut settings.persist_inferred_constraints
+    }),
+];
+
+/// The grid steps of the document, in centimeters. The document always has them, thus the panel
+/// does not show the grid steps of the application.
+const STEPS: [Field<f64>; 2] = [
+    ("x_snap_spacing", "X Snap Spacing (cm)", |settings| {
+        &mut settings.x_snap_spacing
+    }),
+    ("y_snap_spacing", "Y Snap Spacing (cm)", |settings| {
+        &mut settings.y_snap_spacing
+    }),
+];
+
+const COUNTS: [Field<i64>; 2] = [
+    ("snaps_per_minor", "Snaps per Minor Line", |settings| {
+        &mut settings.snaps_per_minor_grid
+    }),
+    (
+        "minor_per_major",
+        "Minor Lines per Major Line",
+        |settings| &mut settings.minor_lines_per_major_grid_line,
+    ),
+];
+
+const OVER_CONSTRAINED: &str = "over_constrained";
+const OVER_CONSTRAINED_CHOICES: [(&str, OverConstrainedDimensionBehavior); 3] = [
+    ("Warn", OVER_CONSTRAINED_PROMPT),
+    ("Apply as Driven", OVER_CONSTRAINED_APPLY_DRIVEN),
+    ("Apply as Driving", OVER_CONSTRAINED_APPLY_DRIVING),
+];
+
+/// The sections of the panel with the current values. A document without sketches has no
+/// `document` settings.
+///
+/// # Example
+/// ```
+/// use oblikovati_command_core::SketchApplicationOptions;
+/// use oblikovati_gui::sketch_options_sections;
+/// let options = SketchApplicationOptions::default();
+/// assert_eq!(sketch_options_sections(&options, None).len(), 1);
+/// ```
+pub fn sketch_options_sections(
+    options: &SketchApplicationOptions,
+    document: Option<&SketchSettings>,
+) -> Vec<PanelSection> {
+    let controls = switches(&APPLICATION_SWITCHES, options);
+    let application = section("sketch_application", "Sketch", controls);
+    let document = document.map(|settings| {
+        let mut controls = switches(&DOCUMENT_SWITCHES, settings);
+        controls.extend(numbers(&STEPS, settings));
+        controls.extend(numbers(&COUNTS, settings));
+        controls.push(over_constrained_choice(settings.over_constrained_behavior));
+        section("sketch_document", "Active Document", controls)
+    });
+    std::iter::once(application).chain(document).collect()
+}
+
+/// The options after the edits of the user in `panel`. An option without a control keeps its value.
+///
+/// # Example
+/// ```
+/// use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
+/// use oblikovati_gui::{read_sketch_options, sketch_options_sections};
+/// let options = SketchApplicationOptions::default();
+/// let mut panel = PropertyPanelSpec::new("Shell.SketchOptions", "Sketch Options");
+/// panel.sections = sketch_options_sections(&options, None);
+/// assert_eq!(read_sketch_options(&panel, (options.clone(), None)), Ok((options, None)));
+/// ```
+pub fn read_sketch_options(
+    panel: &PropertyPanelSpec,
+    (mut options, mut document): (SketchApplicationOptions, Option<SketchSettings>),
+) -> Result<(SketchApplicationOptions, Option<SketchSettings>), String> {
+    for control in panel.sections.iter().flat_map(|section| &section.controls) {
+        match control {
+            PanelControlSpec::Toggle { id, checked, .. } => {
+                set_switch(&APPLICATION_SWITCHES, &mut options, id, *checked);
+                if let Some(settings) = document.as_mut() {
+                    set_switch(&DOCUMENT_SWITCHES, settings, id, *checked);
+                }
+            }
+            PanelControlSpec::TextInput { id, value, .. } => {
+                if let Some(settings) = document.as_mut() {
+                    read_grid(settings, id, value)?;
+                }
+            }
+            PanelControlSpec::EnumChoice { id, selected, .. } if id == OVER_CONSTRAINED => {
+                let chosen = over_constrained_behavior(selected)?;
+                if let Some(settings) = document.as_mut() {
+                    settings.over_constrained_behavior = chosen;
+                }
+            }
+            _ => {}
+        }
+    }
+    options.validate()?;
+    Ok((options, document))
+}
+
+fn switches<Settings: Clone>(
+    table: &[Switch<Settings>],
+    settings: &Settings,
+) -> Vec<PanelControlSpec> {
+    let mut settings = settings.clone();
+    let rows = table.iter().map(|(id, label, value)| {
+        let checked = *value(&mut settings);
+        PanelControlSpec::Toggle {
+            id: (*id).into(),
+            label: (*label).into(),
+            checked,
+        }
+    });
+    rows.collect()
+}
+
+fn set_switch<Settings>(
+    table: &[Switch<Settings>],
+    settings: &mut Settings,
+    id: &str,
+    checked: bool,
+) {
+    let mut rows = table.iter();
+    if let Some((_, _, value)) = rows.find(|(row, ..)| *row == id) {
+        *value(settings) = checked;
+    }
+}
+
+fn numbers<Number: ToString>(
+    table: &[Field<Number>],
+    settings: &SketchSettings,
+) -> Vec<PanelControlSpec> {
+    let mut settings = settings.clone();
+    let rows = table.iter();
+    rows.map(|(id, label, value)| PanelControlSpec::TextInput {
+        id: (*id).into(),
+        label: (*label).into(),
+        value: value(&mut settings).to_string(),
+        required: true,
+    })
+    .collect()
+}
+
+fn read_grid(settings: &mut SketchSettings, id: &str, text: &str) -> Result<(), String> {
+    if let Some((_, label, value)) = STEPS.iter().find(|(row, ..)| *row == id) {
+        let number = text.trim().replace(',', ".").parse().ok();
+        let step = number.filter(|step: &f64| step.is_finite() && *step > 0.0);
+        *value(settings) =
+            step.ok_or_else(|| format!("{label} {text:?}: expected a positive number"))?;
+    }
+    if let Some((_, label, value)) = COUNTS.iter().find(|(row, ..)| *row == id) {
+        let count = text.trim().parse().ok().filter(|count: &i64| *count >= 1);
+        *value(settings) =
+            count.ok_or_else(|| format!("{label} {text:?}: expected a whole number from 1"))?;
+    }
+    Ok(())
+}
+
+fn over_constrained_choice(behavior: OverConstrainedDimensionBehavior) -> PanelControlSpec {
+    let mut choices = OVER_CONSTRAINED_CHOICES.iter();
+    let selected = choices.find(|(_, choice)| *choice == behavior);
+    let labels = OVER_CONSTRAINED_CHOICES.iter();
+    PanelControlSpec::EnumChoice {
+        id: OVER_CONSTRAINED.into(),
+        label: "Over-Constrained Dimension".into(),
+        options: labels.map(|(label, _)| (*label).into()).collect(),
+        selected: selected.map_or("", |(label, _)| label).into(),
+        radio: false,
+    }
+}
+
+fn over_constrained_behavior(label: &str) -> Result<OverConstrainedDimensionBehavior, String> {
+    let mut choices = OVER_CONSTRAINED_CHOICES.iter();
+    let chosen = choices.find(|(choice, _)| *choice == label);
+    chosen.map(|(_, behavior)| *behavior).ok_or_else(|| {
+        let labels = OVER_CONSTRAINED_CHOICES.map(|(label, _)| label);
+        format!("over-constrained dimension {label:?}: expected one of {labels:?}")
+    })
+}
+
+fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+    PanelSection {
+        id: id.into(),
+        title: title.into(),
+        collapsed: false,
+        controls,
+    }
+}

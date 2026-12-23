@@ -28,6 +28,7 @@ mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
+mod sketch_options_panel;
 pub mod software_update;
 pub mod surfacing_panels;
 pub mod view_models;
@@ -50,6 +51,7 @@ pub use freedom_marks::GuiFreedomMark;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::section_view::types::*;
+pub use operation_dialogs::sketch_context_menu::{GuiSketchContextMenu, GuiSketchContextRow};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
@@ -57,6 +59,7 @@ pub use operation_dialogs::sketch_move::{
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
+pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
 };

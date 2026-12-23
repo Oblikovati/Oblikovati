@@ -233,6 +233,12 @@ fn the_document_setting_decides_about_a_dimension_that_over_constrains() {
     let refused = second.expect_err("warning");
     assert!(refused.contains("over-constrains"), "{refused}");
     assert_eq!(dimensions(&mut bench).len(), 1);
+    assert!(bench.workspace.has_refused_dimension());
+    let driven = bench.workspace.make_refused_dimension_driven();
+    driven.expect("driven dimension");
+    assert_eq!(dimensions(&mut bench)[1]["driven"], true);
+    assert!(!bench.workspace.has_refused_dimension());
+    assert!(bench.workspace.make_refused_dimension_driven().is_err());
 }
 
 #[test]

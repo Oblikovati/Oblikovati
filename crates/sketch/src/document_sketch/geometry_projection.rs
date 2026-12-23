@@ -33,25 +33,6 @@ pub enum SketchProjectionSource {
     },
 }
 
-/// One 2D curve produced by intersecting a solid body with an active sketch plane.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum CutEdgeCurve2D {
-    Line {
-        start: [f64; 2],
-        end: [f64; 2],
-    },
-    Circle {
-        center: [f64; 2],
-        radius: f64,
-    },
-    Arc {
-        center: [f64; 2],
-        start: [f64; 2],
-        end: [f64; 2],
-        counter_clockwise: bool,
-    },
-}
-
 /// Authored association for one projected 2D sketch entity and its owned points.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

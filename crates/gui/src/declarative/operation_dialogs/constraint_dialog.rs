@@ -13,6 +13,8 @@ pub enum GuiConstraintDialogKind {
     FixedOrReference,
     AlreadyExists,
     OverConstrained,
+    /// The document setting asks the user about a dimension that over-constrains the sketch.
+    OverConstrainedDimension,
     FailedToCreate,
 }
 
@@ -96,6 +98,10 @@ pub(crate) fn draw_dialog(
         GuiConstraintDialogKind::OverConstrained => {
             ui.text("Adding this constraint will over-constrain the sketch");
         }
+        GuiConstraintDialogKind::OverConstrainedDimension => {
+            ui.text("Adding this dimension will over-constrain the sketch.");
+            ui.text("Create a driven dimension?");
+        }
         GuiConstraintDialogKind::AlreadyExists => {
             ui.text("Sketch constraint already exists");
         }
@@ -139,6 +145,13 @@ pub(crate) fn draw_dialog(
         let _ = ui.button("Help");
         ui.same_line();
     }
+    if dialog.kind == GuiConstraintDialogKind::OverConstrainedDimension {
+        if crate::widget_abi::button(ui, "Create Driven Dimension", [0.; 2]) {
+            ui.close_current_popup();
+            actions.push(GuiShellAction::MakeRefusedDimensionDriven);
+        }
+        ui.same_line();
+    }
     if ui.button("Cancel") {
         ui.close_current_popup();
         actions.push(GuiShellAction::DismissConstraintDialog);
@@ -147,7 +160,9 @@ pub(crate) fn draw_dialog(
 
 fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
     match kind {
-        GuiConstraintDialogKind::FixedOrReference | GuiConstraintDialogKind::FailedToCreate => None,
+        GuiConstraintDialogKind::FixedOrReference
+        | GuiConstraintDialogKind::OverConstrainedDimension
+        | GuiConstraintDialogKind::FailedToCreate => None,
         GuiConstraintDialogKind::AlreadyExists => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)
         }

@@ -2,7 +2,7 @@
 //! Associative 3D Curve On Face geometry, interpolating spline evaluation, and validation.
 use std::collections::BTreeSet;
 
-use super::{SpatialSketch, SpatialSketchPoint};
+use super::{SpatialSketch, SpatialSketchPoint, spline::catmull_rom};
 use crate::sketch::SketchEntityId;
 
 /// Chords between two fit points; the 3D splines of a sweep have the same number.
@@ -71,76 +71,31 @@ impl SpatialSketchCurveOnFace {
     }
 }
 
-/// Return `true` when any two consecutive points are within `tol` distance of each other.
-pub fn has_adjoining_duplicate_points(positions: &[[f64; 3]], tol: f64) -> bool {
-    let tol_sq = tol * tol;
-    positions.windows(2).any(|pair| {
-        let dx = pair[0][0] - pair[1][0];
-        let dy = pair[0][1] - pair[1][1];
-        let dz = pair[0][2] - pair[1][2];
-        dx * dx + dy * dy + dz * dz <= tol_sq
-    })
+/// A smooth Catmull-Rom curve through `fits`. An open curve starts and ends in the direction of
+/// its first and last chord.
+fn smooth_through(fits: &[[f64; 3]], closed: bool) -> Vec<[f64; 3]> {
+    let count = fits.len();
+    let is_loop = closed && count >= 3;
+    let mut knots = fits.to_vec();
+    if is_loop {
+        knots.insert(0, fits[count - 1]);
+        knots.extend([fits[0], fits[1]]);
+    } else {
+        knots.insert(0, beyond(fits[0], fits[1]));
+        knots.push(beyond(fits[count - 1], fits[count - 2]));
+    }
+    let steps = 0..SPAN_SEGMENTS;
+    let spans = knots.array_windows().flat_map(|&[a, b, c, d]| {
+        let at = steps.clone().map(|step| step as f64 / SPAN_SEGMENTS as f64);
+        at.map(move |t| catmull_rom(a, b, c, d, t))
+    });
+    let end = if is_loop { fits[0] } else { fits[count - 1] };
+    spans.chain([end]).collect()
 }
 
-/// Evaluate a smooth interpolating Catmull-Rom spline passing through `positions`.
-pub fn sample_curve_on_face(
-    positions: &[[f64; 3]],
-    closed: bool,
-    segments_per_span: usize,
-) -> Vec<[f64; 3]> {
-    let n = positions.len();
-    if n < 2 {
-        return positions.to_vec();
-    }
-    let steps = segments_per_span.max(4);
-    let span_count = if closed && n >= 3 { n } else { n - 1 };
-    let mut out = Vec::with_capacity(span_count * steps + 1);
-    for span in 0..span_count {
-        let p1 = positions[span];
-        let p2 = positions[(span + 1) % n];
-        let p0 = if span > 0 {
-            positions[span - 1]
-        } else if closed && n >= 3 {
-            positions[n - 1]
-        } else {
-            [
-                2.0 * p1[0] - p2[0],
-                2.0 * p1[1] - p2[1],
-                2.0 * p1[2] - p2[2],
-            ]
-        };
-        let p3 = if span + 2 < n {
-            positions[span + 2]
-        } else if closed && n >= 3 {
-            positions[(span + 2) % n]
-        } else {
-            [
-                2.0 * p2[0] - p1[0],
-                2.0 * p2[1] - p1[1],
-                2.0 * p2[2] - p1[2],
-            ]
-        };
-        let start_step = usize::from(span > 0);
-        for s in start_step..=steps {
-            let t = s as f64 / steps as f64;
-            out.push(catmull_rom(p0, p1, p2, p3, t));
-        }
-    }
-    out
-}
-
-fn catmull_rom(p0: [f64; 3], p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], t: f64) -> [f64; 3] {
-    let t2 = t * t;
-    let t3 = t2 * t;
-    let mut out = [0.0; 3];
-    for i in 0..3 {
-        out[i] = 0.5
-            * ((2.0 * p1[i])
-                + (-p0[i] + p2[i]) * t
-                + (2.0 * p0[i] - 5.0 * p1[i] + 4.0 * p2[i] - p3[i]) * t2
-                + (-p0[i] + 3.0 * p1[i] - 3.0 * p2[i] + p3[i]) * t3);
-    }
-    out
+/// The point on the other side of `end`, as far away as `inner`.
+fn beyond(end: [f64; 3], inner: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|axis| 2.0 * end[axis] - inner[axis])
 }
 
 impl SpatialSketch {
@@ -188,14 +143,10 @@ impl SpatialSketch {
     pub fn curve_on_face_samples(&self, curve: &SpatialSketchCurveOnFace) -> Option<Vec<[f64; 3]>> {
         let positions = self.curve_on_face_positions(curve)?;
         // Two points make an exact straight line, which needs no samples.
-        if positions.len() == 2 {
+        if positions.len() <= 2 {
             return Some(positions);
         }
-        Some(sample_curve_on_face(
-            &positions,
-            curve.closed,
-            SPAN_SEGMENTS,
-        ))
+        Some(smooth_through(&positions, curve.closed))
     }
 
     /// Replace Curves On Face while preserving all other sketch geometry.

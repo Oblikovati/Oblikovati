@@ -145,6 +145,8 @@ pub struct GuiCommandState {
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    /// The menu of the right mouse button in the open sketch.
+    pub sketch_context_menu: Option<crate::GuiSketchContextMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
     pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
     pub active_sketch_constraint_picks: usize,

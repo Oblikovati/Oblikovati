@@ -22,10 +22,6 @@ pub enum GuiShellAction {
         sketch: oblikovati_foundation::DocumentSketchId,
         instance: oblikovati_foundation::SketchLocalEntityId,
     },
-    ExplodeSketchContext {
-        token: u64,
-        instance: oblikovati_foundation::SketchLocalEntityId,
-    },
     SetDocumentUnits {
         document: u64,
         request: oblikovati_api::wire::SetDocumentUnitsArgs,
@@ -86,33 +82,12 @@ pub enum GuiShellAction {
     },
     DeleteSketchRelation(u64),
     DismissConstraintDialog,
-    DeleteContextConstraintGlyph {
-        token: u64,
-        glyph: oblikovati_foundation::SketchConstraintId,
-    },
-    SelectSketchContextCandidate {
-        token: u64,
-        entity: oblikovati_foundation::SketchLocalEntityId,
-    },
-    SelectSketchContextDimension {
-        token: u64,
-        dimension: oblikovati_foundation::SketchConstraintId,
-    },
-    SelectContextConstraintGlyph {
-        token: u64,
-        glyph: oblikovati_foundation::SketchConstraintId,
-    },
-    HideContextConstraintGlyph {
-        token: u64,
-        glyph: oblikovati_foundation::SketchConstraintId,
-    },
-    SetContextConstraintGlyphs {
-        token: u64,
-        shown: bool,
-    },
-    DismissSketchContext {
-        token: u64,
-    },
+    /// Make the dimension that the document refused a driven dimension.
+    MakeRefusedDimensionDriven,
+    /// Hide the mark of one relation of the open sketch.
+    HideSketchConstraint(u64),
+    /// Show or hide the marks of all relations of the open sketch.
+    SetSketchConstraintMarks(bool),
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {

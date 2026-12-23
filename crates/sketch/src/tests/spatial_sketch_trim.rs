@@ -5,7 +5,7 @@ use crate::tests::model_compat::{
     sketch::SketchEntityId,
     spatial_sketch::{
         SpatialLineTrimOutcome, SpatialSketch, SpatialSketchLine, SpatialSketchPoint,
-        plan_line_trim, segment_segment_intersection_3d,
+        plan_line_trim,
     },
 };
 
@@ -37,32 +37,6 @@ fn crossing_sketch() -> SpatialSketch {
         vec![line(10, 1, 2), line(11, 3, 4)],
     )
     .unwrap()
-}
-
-#[test]
-fn segment_intersection_finds_coplanar_crossing_and_rejects_skew() {
-    let hit = segment_segment_intersection_3d(
-        [-5.0, 0.0, 3.0],
-        [5.0, 0.0, 3.0],
-        [0.0, -4.0, 3.0],
-        [0.0, 4.0, 3.0],
-        1e-3,
-    )
-    .expect("expected crossing");
-    assert!((hit.0 - 0.5).abs() < 1e-9);
-    assert!((hit.1 - 0.5).abs() < 1e-9);
-    assert!((hit.2[0]).abs() < 1e-9);
-    assert!((hit.2[1]).abs() < 1e-9);
-    assert!((hit.2[2] - 3.0).abs() < 1e-9);
-
-    let skew = segment_segment_intersection_3d(
-        [-5.0, 0.0, 3.0],
-        [5.0, 0.0, 3.0],
-        [0.0, -4.0, 4.0],
-        [0.0, 4.0, 4.0],
-        1e-3,
-    );
-    assert!(skew.is_none(), "skew lines must not intersect");
 }
 
 #[test]

@@ -56,7 +56,9 @@ fn try_misc_prefs(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
-        METHOD_APPLICATION_GET_HUD_OPTIONS => encode_wire_reply(&ws.shell.hud_options),
+        METHOD_APPLICATION_GET_HUD_OPTIONS => {
+            encode_wire_reply(&sketch_options::hud_view(&ws.shell.sketch_options))
+        }
         METHOD_APPLICATION_SET_HUD_OPTIONS => set_hud_options(ws, request),
         METHOD_DISPLAY_GET_OPTIONS => encode_wire_reply(&ws.shell.display_mode_options),
         METHOD_DISPLAY_SET_OPTIONS => set_display_mode_options(ws, request),
@@ -77,9 +79,9 @@ fn language_info(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: HeadsUpDisplayOptionsView =
         decode_wire_arguments(METHOD_APPLICATION_SET_HUD_OPTIONS, request)?;
-    ws.shell.hud_options = args;
-    ws.shell.status_text = format!("HUD enabled={}", ws.shell.hud_options.enabled);
-    encode_wire_reply(&ws.shell.hud_options)
+    ws.shell.sketch_options = sketch_options::with_hud(&ws.shell.sketch_options, &args);
+    ws.shell.status_text = format!("HUD enabled={}", args.enabled);
+    encode_wire_reply(&args)
 }
 
 fn set_display_mode_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

@@ -21,28 +21,6 @@ pub struct BridgeCurvePlan {
     pub fit_adjustments: Vec<(SketchEntityId, [f64; 2])>,
 }
 
-/// Return the two authored endpoint IDs of an open sketch curve, or `None` if ineligible.
-/// Example: `bridge_curve_endpoints(&sketch, line_id)`.
-pub fn bridge_curve_endpoints(
-    sketch: &Sketch2D,
-    curve: SketchEntityId,
-) -> Option<[SketchEntityId; 2]> {
-    if let Ok(line) = sketch.line(curve) {
-        return Some(line.endpoints);
-    }
-    if let Ok(arc) = sketch.arc(curve) {
-        return Some([arc.start, arc.end]);
-    }
-    if let Ok(spline) = sketch.spline(curve)
-        && !spline.closed()
-    {
-        let first = *spline.points().first()?;
-        let last = *spline.points().last()?;
-        return Some([first, last]);
-    }
-    None
-}
-
 /// Resolve the endpoint of `curve` closest to `pick` along with its unit outward tangent.
 /// Example: `pick_bridge_curve_end(&sketch, arc_id, [-3.0, -2.0])?`.
 pub fn pick_bridge_curve_end(

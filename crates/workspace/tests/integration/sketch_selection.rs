@@ -3,11 +3,10 @@
 //! Selection of entities in the open sketch, and the commands that use it (#4308).
 
 use crate::sketch_bench::SketchBench;
-use oblikovati_api::wire::{
-    METHOD_MODEL_SELECTION, METHOD_PARAMETERS_LIST, METHOD_SKETCH_ADD_DIMENSION,
-    METHOD_SKETCH_CONSTRAINTS, METHOD_SKETCH_SET_FORMAT_MODES, METHOD_TRANSACTION_UNDO,
+use oblikovati_api::wire::*;
+use oblikovati_command_core::{
+    SketchAnnotation, SketchOverlayPalette, SketchRenderPlane, ToolLaunchMode,
 };
-use oblikovati_command_core::{SketchOverlayPalette, SketchRenderPlane, ToolLaunchMode};
 use serde_json::{Value, json};
 
 const RADIUS_CM: f64 = 0.1;
@@ -60,7 +59,7 @@ fn selected_entities_have_the_selection_colour() {
     select(&mut bench, ON_FIRST, false);
     let strokes = bench
         .workspace
-        .preview_sketch_click(None, SketchRenderPlane::XY)
+        .preview_sketch_click(None, SketchRenderPlane::XY, &[])
         .expect("an open sketch");
     let batch = strokes.sample(0.01, &SketchOverlayPalette::default());
     assert_eq!(batch.expect("samples").items.len(), 1);
@@ -76,8 +75,9 @@ fn delete_removes_the_geometry_its_dimension_and_the_parameter_in_one_step() {
     let with_width = count(&mut bench, METHOD_PARAMETERS_LIST, "parameters");
     assert_eq!(with_width, before + 1);
     select(&mut bench, ON_FIRST, false);
-    let deleted = bench.workspace.delete_selected_sketch_entities();
-    assert!(deleted.expect("deleted") >= 1);
+    let deleted = bench.workspace.delete_sketch_selection();
+    let [entities, constraints] = deleted.expect("deleted");
+    assert!(entities >= 1 && constraints == 0);
     assert_eq!(bench.of_kind("line").len(), 1);
     assert_eq!(
         bench.of_kind("point").len(),
@@ -93,10 +93,100 @@ fn delete_removes_the_geometry_its_dimension_and_the_parameter_in_one_step() {
     assert_eq!(restored, with_width);
 }
 
+/// Two lines; the first has a dimension of 40 mm and a horizontal relation.
+fn constrained_lines() -> (SketchBench, [u64; 2]) {
+    let (mut bench, [first, _]) = two_lines();
+    let width = json!({"sketchIndex": bench.sketch, "kind": "distance", "entities": [first],
+        "expression": "40 mm"});
+    bench.ok(METHOD_SKETCH_ADD_DIMENSION, width);
+    let level = json!({"sketchIndex": bench.sketch, "kind": "horizontal", "entities": [first]});
+    bench.ok(METHOD_SKETCH_ADD_CONSTRAINT, level);
+    let mut marks = [0; 2];
+    for row in bench.workspace.sketch_annotations().expect("marks") {
+        match row {
+            SketchAnnotation::Dimension(label) => marks[0] = label.constraint,
+            SketchAnnotation::Relation {
+                constraint,
+                text: "H",
+                ..
+            } => marks[1] = constraint,
+            _ => {}
+        }
+    }
+    (bench, marks)
+}
+
+#[test]
+fn a_dimension_and_a_relation_are_deleted_in_one_step_without_their_line() {
+    let (mut bench, [dimension, level]) = constrained_lines();
+    let counts = |bench: &mut SketchBench| {
+        [
+            count(bench, METHOD_PARAMETERS_LIST, "parameters"),
+            count(bench, METHOD_SKETCH_CONSTRAINTS, "constraints"),
+        ]
+    };
+    let before = counts(&mut bench);
+    assert!(bench.workspace.select_sketch_constraint(dimension, false));
+    assert!(bench.workspace.select_sketch_constraint(level, true));
+    assert!(!bench.workspace.select_sketch_constraint(9999, true));
+    let selected = bench.workspace.selected_sketch_constraints();
+    assert_eq!(selected, [dimension, level]);
+    assert!(bench.workspace.selected_sketch_entities().is_empty());
+    let deleted = bench.workspace.delete_sketch_selection();
+    assert_eq!(deleted.expect("deleted"), [0, 2]);
+    assert_eq!(bench.of_kind("line").len(), 2);
+    let after = counts(&mut bench);
+    assert_eq!(after[0] + 1, before[0], "the parameter is gone");
+    assert!(after[1] < before[1]);
+    bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(counts(&mut bench), before);
+}
+
+#[test]
+fn the_api_deletes_a_dimension_with_its_parameter_unless_an_expression_reads_it() {
+    let (mut bench, _) = constrained_lines();
+    let with_width = count(&mut bench, METHOD_PARAMETERS_LIST, "parameters");
+    let request = json!({"sketchIndex": bench.sketch, "dimensionIndex": 0});
+    bench.ok(METHOD_SKETCH_DELETE_DIMENSION, request.clone());
+    let without = count(&mut bench, METHOD_PARAMETERS_LIST, "parameters");
+    assert_eq!(without + 1, with_width);
+
+    bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+    let listed = bench.ok(METHOD_PARAMETERS_LIST, json!({}));
+    let rows = listed["parameters"].as_array().expect("parameters");
+    let name = rows.last().expect("width")["name"].as_str().expect("name");
+    let reader = json!({"name": "twice", "expression": format!("{name} * 2")});
+    bench.ok(METHOD_PARAMETERS_ADD, reader);
+    let with_reader = count(&mut bench, METHOD_PARAMETERS_LIST, "parameters");
+    bench.ok(METHOD_SKETCH_DELETE_DIMENSION, request);
+    let kept = count(&mut bench, METHOD_PARAMETERS_LIST, "parameters");
+    assert_eq!(kept, with_reader, "an expression reads the parameter");
+}
+
+#[test]
+fn a_dimension_label_moves_in_one_step_and_its_value_stays() {
+    let (mut bench, [dimension, level]) = constrained_lines();
+    let read = |bench: &mut SketchBench| {
+        let rows = bench.workspace.sketch_annotations().expect("labels");
+        rows.into_iter().find_map(|row| match row {
+            SketchAnnotation::Dimension(label) => Some((label.at, label.text)),
+            _ => None,
+        })
+    };
+    let before = read(&mut bench);
+    let moved = bench.workspace.move_sketch_dimension(dimension, [1.0, 7.0]);
+    moved.expect("moved");
+    assert_eq!(read(&mut bench), Some(([1.0, 7.0, 0.0], "40".into())));
+    let refused = bench.workspace.move_sketch_dimension(level, [1.0, 7.0]);
+    assert!(refused.is_err(), "a relation has no label");
+    bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(read(&mut bench), before);
+}
+
 #[test]
 fn delete_without_a_selection_is_refused() {
     let (mut bench, _) = two_lines();
-    let refused = bench.workspace.delete_selected_sketch_entities();
+    let refused = bench.workspace.delete_sketch_selection();
     let reason = refused.unwrap_err().to_string();
     assert!(reason.contains("expected selected entities"), "{reason}");
 }

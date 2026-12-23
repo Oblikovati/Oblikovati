@@ -126,7 +126,13 @@ impl InteractiveTool for SketchConstraintTool {
     }
 
     fn prompt(&self) -> &str {
-        "Select sketch entities to constrain"
+        match (self.entities.len(), self.is_dimension()) {
+            (0, true) => "Select an entity or two entities to dimension",
+            (0, false) => "Select sketch entities to constrain",
+            (1, true) => "Type the value, select a second entity, or press Enter to finish",
+            (_, true) => "Type the value, or press Enter to finish",
+            (_, false) => "Select the next entity",
+        }
     }
 
     fn options(&self) -> &[&str] {

@@ -2,7 +2,9 @@
 //! Associative and nonassociative planar circular sketch patterns.
 #[path = "circular_pattern_boundary.rs"]
 mod boundary;
-pub use boundary::{SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion};
+pub use boundary::SketchPatternBoundary;
+#[cfg(test)]
+pub(crate) use boundary::{SketchPatternBoundaryMode, SketchPatternBoundaryRegion};
 use boundary::{rotate_point, rotate_vector};
 
 use super::{

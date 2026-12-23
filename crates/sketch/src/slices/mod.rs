@@ -5,6 +5,7 @@ mod click_preview;
 mod constraint_meta;
 mod constraint_session;
 mod constraint_slice;
+mod curve_picks;
 mod dimension_operands;
 mod line_inference;
 mod relation_edit;
@@ -19,6 +20,7 @@ mod tool_meta_ext;
 mod tool_modify;
 mod tool_panel;
 mod tool_place;
+mod tool_prompts;
 mod tool_recipe;
 mod tool_request;
 mod tool_session;
@@ -26,7 +28,7 @@ mod tool_sizes;
 mod tool_slice;
 mod wire;
 
-pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
+pub use constraint_slice::SketchConstraintSlice;
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput};
 pub use tool_recipe::SketchToolRecipe;
 pub use tool_slice::SketchToolSlice;
@@ -307,3 +309,7 @@ where
         repl.register_tool_factory(desc.id, build);
     }
 }
+
+// Names that only the tests use.
+#[cfg(test)]
+pub(crate) use constraint_slice::SketchConstraintRecipe;

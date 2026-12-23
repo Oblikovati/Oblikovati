@@ -21,7 +21,9 @@ impl GuiShellAction {
                 .get(document)
                 .and_then(|storage| storage.path.as_deref())
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
-            Self::DismissConstraintDialog | Self::SetPromptMode { .. } => true,
+            Self::DismissConstraintDialog
+            | Self::MakeRefusedDimensionDriven
+            | Self::SetPromptMode { .. } => true,
             Self::SetDocumentUnits { document, .. } => {
                 state.document == Some(*document)
                     && state.document_units.is_some()
@@ -296,11 +298,13 @@ impl GuiShellAction {
                 sketch_enabled::format_available(state)
             }
             Self::PlaceSketchTool(tool) => sketch_enabled::placement_available(state, *tool),
-            Self::ConstrainSketch(_) | Self::FinishSketch => {
+            Self::ConstrainSketch(_)
+            | Self::FinishSketch
+            | Self::HideSketchConstraint(_)
+            | Self::SetSketchConstraintMarks(_) => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
             }
-            Self::DismissSketchContext { .. }
-            | Self::SetMarkingMenu(_)
+            Self::SetMarkingMenu(_)
             | Self::SetMarkingMenuPreferences(..)
             | Self::SetKeymap(_)
             | Self::CommandBar(_)
