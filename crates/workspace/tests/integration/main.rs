@@ -60,6 +60,7 @@ mod sketch_selection;
 mod sketch_snap;
 mod sketch_tools_in_command_window;
 mod sketch_typed_sizes;
+mod stl_import_host;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;
 mod surfacing_f05_fillets_host;

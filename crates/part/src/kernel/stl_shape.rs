@@ -11,7 +11,9 @@ use martensite_tkbrep::{
     topods::{self, Shape},
 };
 use martensite_tkdestl::rw_stl::RwStl;
-use martensite_tkernel::{message::ProgressRange, standard::Handle, tcollection::AsciiString};
+use martensite_tkernel::{
+    message::ProgressRange, osd::CadPath, standard::Handle, tcollection::AsciiString,
+};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::{
     gp::Point3,
@@ -20,19 +22,48 @@ use martensite_tkmath::{
 use martensite_tktopalgo::brep_builder_api::{
     BRepBuilderAPIMakeShape, BRepBuilderAPIMakeShapeOnMesh,
 };
-use std::path::Path;
+use std::{fs::File, io::Read, path::Path};
+
+/// The free text (80 bytes) and the triangle count.
+const BINARY_HEADER: usize = 84;
+const BINARY_TRIANGLE: u64 = 50;
 
 /// Read the triangles of `path` as faces and scale them from the file unit to the model unit.
 pub(super) fn read_scaled_stl(path: &Path, scale: f64) -> Result<Shape, String> {
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
-    let mesh = RwStl::read_file(&AsciiString::from(path_str), &ProgressRange::default())
-        .map_err(|cause| format!("STL read {path_str:?}: {cause}"))?;
-    let shape = scaled_mesh_shape(&mesh, scale)
-        .map_err(|cause| format!("STL read {path_str:?}: {cause}"))?;
+    let mesh = read_stl_mesh(path)?;
+    let shape =
+        scaled_mesh_shape(&mesh, scale).map_err(|cause| format!("STL read {path:?}: {cause}"))?;
     attach_facet_meshes(&shape)?;
     Ok(shape)
+}
+
+/// Read the triangles of a binary or an ASCII file in the file unit.
+/// Example: `read_stl_mesh(Path::new("part.stl"))?`.
+pub(super) fn read_stl_mesh(path: &Path) -> Result<Handle<Triangulation>, String> {
+    let name = path
+        .to_str()
+        .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
+    let progress = ProgressRange::default();
+    match has_binary_length(path).map_err(|cause| format!("STL read {name:?}: {cause}"))? {
+        true => RwStl::read_binary(&CadPath::new(name), &progress),
+        false => RwStl::read_file(&AsciiString::from(name), &progress),
+    }
+    .map_err(|cause| format!("STL read {name:?}: {cause}"))
+}
+
+/// The triangle count at byte 80 gives the exact length of a binary file. The kernel looks only
+/// for a byte above 127 at the start, and a simple part has none (#4420).
+fn has_binary_length(path: &Path) -> std::io::Result<bool> {
+    let mut file = File::open(path)?;
+    let length = file.metadata()?.len();
+    let mut start = [0_u8; BINARY_HEADER];
+    if length < BINARY_HEADER as u64 {
+        return Ok(false);
+    }
+    file.read_exact(&mut start)?;
+    let [.., a, b, c, d] = start;
+    let triangles = u64::from(u32::from_le_bytes([a, b, c, d]));
+    Ok(length == BINARY_HEADER as u64 + BINARY_TRIANGLE * triangles)
 }
 
 /// Scaling the nodes gives the same facets as scaling the finished shape, without a second copy

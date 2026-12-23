@@ -7,13 +7,13 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid, stl_shape::read_scaled_stl,
+    NamedSolid,
+    stl_shape::{read_scaled_stl, read_stl_mesh},
 };
 use martensite_tkbrep::topexp::Explorer;
 use martensite_tkbrep::topods::Shape;
 use martensite_tkdestep::step_control::StepControlReader;
-use martensite_tkdestl::rw_stl::RwStl;
-use martensite_tkernel::{message::ProgressRange, tcollection::AsciiString};
+use martensite_tkernel::message::ProgressRange;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
@@ -49,8 +49,7 @@ pub fn inspect_stl(path: &Path) -> Result<StlInspection, String> {
     let path_str = path
         .to_str()
         .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
-    let mesh = RwStl::read_file(&AsciiString::from(path_str), &ProgressRange::default())
-        .map_err(|cause| format!("STL read {path_str:?}: {cause}"))?;
+    let mesh = read_stl_mesh(path)?;
     let Some(triangulation) = mesh.get() else {
         return Err(format!("STL read {path_str:?}: expected non-empty mesh"));
     };
