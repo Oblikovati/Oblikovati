@@ -50,6 +50,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
+    /// The drawing as it was at Copy Sheet, with the index of the sheet.
+    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
 }
 
 impl WorkspaceState {
@@ -73,6 +75,7 @@ impl WorkspaceState {
             document_sub_types: BTreeMap::new(),
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
+            copied_sheet: None,
         };
         state.sync_catalog_state();
         state

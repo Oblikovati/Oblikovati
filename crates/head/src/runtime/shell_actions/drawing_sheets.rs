@@ -26,14 +26,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Sheet::DeleteSheet {
                 drawing,
                 sheet_index,
-            } => {
-                let (name, _) = self.sheet_at(*drawing, |_| Some(*sheet_index))?;
-                let args = RemoveSheetArgs { name };
-                self.run_request(&WireRequest::new(METHOD_DRAWING_REMOVE_SHEET, &args)?)
-            }
-            // The API cannot copy a sheet or change its size.
-            other => Err(unavailable(other)),
+            } => self.delete_sheet(*drawing, *sheet_index),
+            Sheet::CopySheet {
+                drawing,
+                sheet_index,
+            } => self.copy_sheet(*drawing, *sheet_index),
+            Sheet::PasteSheet { drawing } => self.paste_sheet(*drawing),
+            // The Edit Sheet panel makes a new sheet.
+            other @ Sheet::NewSheet { .. } => Err(unavailable(other)),
         }
+    }
+
+    fn delete_sheet(&mut self, drawing: u64, index: usize) -> Result<(), String> {
+        let (name, _) = self.sheet_at(drawing, |_| Some(index))?;
+        let args = RemoveSheetArgs { name };
+        self.run_request(&WireRequest::new(METHOD_DRAWING_REMOVE_SHEET, &args)?)
+    }
+
+    /// The API has no copy of a sheet, thus the workspace does it (#4427).
+    fn copy_sheet(&mut self, drawing: u64, index: usize) -> Result<(), String> {
+        let (name, _) = self.sheet_at(drawing, |_| Some(index))?;
+        let id = self.workspace.active_document_id();
+        let id = id.ok_or("Copy sheet: expected an open drawing")?;
+        let copied = self.workspace.copy_drawing_sheet(id, index);
+        copied.map_err(|cause| cause.to_string())?;
+        self.status_message = format!("Copied sheet {name}");
+        Ok(())
+    }
+
+    fn paste_sheet(&mut self, drawing: u64) -> Result<(), String> {
+        self.require_active(drawing)?;
+        let id = self.workspace.active_document_id();
+        let id = id.ok_or("Paste sheet: expected an open drawing")?;
+        let pasted = self.workspace.paste_drawing_sheet(id);
+        let name = pasted.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = format!("Pasted sheet {name}");
+        Ok(())
     }
 
     fn activate_sheet(

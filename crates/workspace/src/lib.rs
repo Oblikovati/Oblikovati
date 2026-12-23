@@ -37,6 +37,7 @@ mod workspace_parameters;
 mod workspace_pick;
 mod workspace_relationships;
 mod workspace_sample;
+mod workspace_sheet_clipboard;
 mod workspace_shell_options;
 mod workspace_sketch3d_commit;
 mod workspace_sketch_annotations;

@@ -152,7 +152,36 @@ impl DrawingDocument {
         Ok(())
     }
 
-    /// Paste a copy of `source` onto the drawing without changing the active sheet.
+    /// Paste a sheet of a drawing. Its views show the model of the drawing, thus a sheet with views
+    /// needs a drawing of the same model.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::DrawingDocument;
+    /// let mut drawing = DrawingDocument::new();
+    /// let copied = drawing.clone();
+    /// let index = drawing.paste_sheet_from(&copied, 0).unwrap();
+    /// assert_eq!(drawing.sheets()[index].name, "Copy of Sheet");
+    /// ```
+    pub fn paste_sheet_from(&mut self, from: &Self, index: usize) -> Result<usize, DrawingError> {
+        let count = from.sheets().len();
+        let missing = || {
+            DrawingError(format!(
+                "sheet index {index}: expected an index below {count}"
+            ))
+        };
+        let source = from.sheets().get(index).ok_or_else(missing)?;
+        let [model, own] = [from.model_reference(), self.model_reference()];
+        if !source.views.is_empty() && model != own {
+            return Err(DrawingError(format!(
+                "sheet {:?} shows the model {model:?}: expected a drawing of the same model, got {own:?}",
+                source.name
+            )));
+        }
+        self.paste_sheet_copy(source)
+    }
+
+    /// Paste a copy of `source` with its views and annotations, without changing the active sheet.
     /// Copied sheets are counted even when the source sheet was excluded from count.
     pub fn paste_sheet_copy(&mut self, source: &DrawingSheetRecipe) -> Result<usize, DrawingError> {
         let base = format!("Copy of {}", source.base_name());
@@ -165,8 +194,6 @@ impl DrawingDocument {
         let mut copy = source.clone();
         copy.name = candidate;
         copy.exclude_from_count = false;
-        copy.views.clear();
-        copy.annotations.clear();
         validate_sheet(&copy)?;
         self.recipe_mut().sheets.push(copy);
         Ok(self.sheets().len() - 1)
