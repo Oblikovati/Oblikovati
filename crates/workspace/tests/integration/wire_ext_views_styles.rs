@@ -236,7 +236,7 @@ fn client_graphics_fonts_and_model_selection_highlights_round_trip() {
         .graphics()
         .set(&SetClientGraphicsArgs {
             client_id: "stress-overlay".into(),
-            lane: "document".into(),
+            lane: "persistent".into(),
             visible: Some(std::boxed::Box::new(true)),
             nodes: Some(vec![GraphicsNode {
                 id: "n1".into(),

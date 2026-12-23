@@ -51,6 +51,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
     pub(crate) addin_events: crate::addin_events::AddInEventQueue,
+    pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
 }
 
 impl WorkspaceState {
@@ -75,6 +76,7 @@ impl WorkspaceState {
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
             addin_events: Default::default(),
+            client_graphics: Default::default(),
         };
         state.sync_catalog_state();
         state
@@ -409,6 +411,7 @@ impl WorkspaceState {
         self.session_scalars.document_cameras.remove(&id);
         self.session_scalars.document_pictures.remove(&id);
         self.shell.stores.document_views.remove(&id);
+        self.client_graphics.forget_document(id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),

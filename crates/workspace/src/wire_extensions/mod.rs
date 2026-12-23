@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session state of wire methods that have no other owner in the workspace (#4308): color styles,
-//! client graphics, highlight sets, add-in surfaces and messages, gizmos, help, logs, sheet-metal
+//! highlight sets, add-in surfaces and messages, gizmos, help, logs, sheet-metal
 //! rules, and point clouds. A method has one owner: the document, preference, and view handlers in
 //! `host` are first, and this module gets only the methods that they do not have.
 
@@ -38,7 +38,6 @@ pub(crate) struct WorkspaceWireExtensions {
 impl WorkspaceWireExtensions {
     const METHOD_GROUPS: &'static [&'static [&'static str]] = &[
         &views_styles::STYLES_METHODS,
-        &views_styles::CLIENT_GRAPHICS_METHODS,
         &views_styles::HIGHLIGHT_SET_METHODS,
         &shell_ui::messaging::ERROR_METHODS,
         &shell_ui::messaging::PROGRESS_METHODS,

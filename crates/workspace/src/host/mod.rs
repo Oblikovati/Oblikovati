@@ -5,6 +5,7 @@
 mod assembly_drawing;
 #[cfg(test)]
 mod assembly_drawing_tests;
+mod client_graphics;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
@@ -153,6 +154,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, views_selection::METHODS);
         insert_all(&mut methods, studio_lighting::METHODS);
         insert_all(&mut methods, live_clipping::METHODS);
+        insert_all(&mut methods, client_graphics::METHODS);
         insert_all(&mut methods, documents_metadata::METHODS);
         insert_all(&mut methods, documents_lifecycle::METHODS);
         insert_all(&mut methods, clients_and_exchange::METHODS);
@@ -297,6 +299,7 @@ fn dispatch_shell_state(
         .or_else(|| views_selection::try_dispatch(ws, method, request))
         .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .or_else(|| live_clipping::try_dispatch(ws, method, request))
+        .or_else(|| client_graphics::try_dispatch(ws, method, request))
         .or_else(|| point_cloud_plane::try_dispatch(ws, method, request))
         .or_else(|| dispatch_wire_extensions(ws, method, request))
         .unwrap_or_else(|| {
