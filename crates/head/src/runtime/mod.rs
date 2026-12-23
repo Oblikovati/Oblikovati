@@ -316,7 +316,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
-        let raw_events = std::mem::take(&mut self.frame.pending_events);
+        let raw_events = events::take_frame_events(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         self.note_open_files();

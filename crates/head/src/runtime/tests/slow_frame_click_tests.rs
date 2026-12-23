@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A click counts also when a slow frame receives all its events together (#4308).
+
+use super::*;
+use oblikovati_gui::GuiShellAction;
+use oblikovati_viewport::ViewportButton;
+
+const EXTENT: [u32; 2] = [1440, 900];
+
+fn step(desktop: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    desktop.step_frame(EXTENT, [1.; 2], 1. / 60.).unwrap();
+}
+
+/// The middle of the control that the window reports with this name.
+fn place_of(desktop: &DesktopRuntime<MemoryDocumentFiles>, label: &str) -> Option<[i32; 2]> {
+    let widgets = &desktop.frame.accessible_widgets;
+    let found = widgets.iter().find(|widget| widget.label == label)?;
+    let [left, top, right, bottom] = found.bounds;
+    Some([(left + right) as i32 / 2, (top + bottom) as i32 / 2])
+}
+
+fn button(position: [i32; 2], pressed: bool) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Left,
+        pressed,
+        position,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+fn motion(position: [i32; 2]) -> ViewportEvent {
+    ViewportEvent::Input(ViewportInput::Motion {
+        position,
+        modifiers: ViewportModifiers::default(),
+    })
+}
+
+#[test]
+fn a_move_and_a_click_in_one_slow_frame_open_the_ribbon_tab() {
+    let _gui = super::lock_gui_runtime();
+    let files = MemoryDocumentFiles::default();
+    let mut desktop = DesktopRuntime::new(files, "0.171.0").expect("runtime");
+    desktop.run_action(&GuiShellAction::NewPart).unwrap();
+    (0..6).for_each(|_| step(&mut desktop));
+    // The fault needs a pointer that comes from another control.
+    let sketch = place_of(&desktop, "Sketch").expect("the Sketch tab");
+    desktop.push_viewport_event(motion(sketch));
+    (0..3).for_each(|_| step(&mut desktop));
+    let view = place_of(&desktop, "View").expect("the View tab");
+    assert_eq!(place_of(&desktop, "Switch"), None);
+    for event in [motion(view), button(view, true), button(view, false)] {
+        desktop.push_viewport_event(event);
+    }
+    (0..6).for_each(|_| step(&mut desktop));
+    assert!(
+        place_of(&desktop, "Switch").is_some(),
+        "expected the View panels"
+    );
+}
+
+#[test]
+fn a_press_waits_one_frame_only_after_a_move() {
+    let place = [40, 50];
+    let mut moved = vec![motion(place), button(place, true), button(place, false)];
+    let first = crate::runtime::events::take_frame_events(&mut moved);
+    assert_eq!(first, [motion(place)]);
+    let second = crate::runtime::events::take_frame_events(&mut moved);
+    assert_eq!(second, [button(place, true), button(place, false)]);
+    assert!(moved.is_empty());
+}

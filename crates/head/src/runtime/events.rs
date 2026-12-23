@@ -467,3 +467,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
     }
 }
+
+/// The events of the next frame; a press that follows a pointer move waits for one frame more.
+///
+/// Dear ImGui refuses the press on a tab while the pointer was above another control in the frame
+/// before. A slow frame receives the move and the press together, and the click was lost (#4308).
+///
+/// Example: `take_frame_events(&mut pending)` with a move and a press leaves the press in `pending`.
+pub(super) fn take_frame_events(pending: &mut Vec<ViewportEvent>) -> Vec<ViewportEvent> {
+    let mut moved = false;
+    let press_after_move = pending.iter().position(|event| match event {
+        ViewportEvent::Input(ViewportInput::Motion { .. }) => {
+            moved = true;
+            false
+        }
+        ViewportEvent::Input(ViewportInput::Button { pressed: true, .. }) => moved,
+        _ => false,
+    });
+    let later = press_after_move.map(|index| pending.split_off(index));
+    std::mem::replace(pending, later.unwrap_or_default())
+}

@@ -40,6 +40,7 @@ mod sketch_marks_tests;
 mod sketch_menu_tests;
 mod sketch_overlay_tests;
 mod sketch_tool_input_tests;
+mod slow_frame_click_tests;
 mod surface_shading_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
