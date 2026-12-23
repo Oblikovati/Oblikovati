@@ -7,9 +7,11 @@
 mod arc;
 mod clip;
 mod join;
+mod window;
 
 pub use arc::PlanarArc;
 pub use clip::PlanarBorder;
+pub use window::PlanarWindow;
 
 /// One projected curve in a plane, in the length unit of its source.
 ///
