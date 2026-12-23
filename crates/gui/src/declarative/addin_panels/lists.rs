@@ -95,7 +95,8 @@ pub(super) fn table(pen: &mut PanelPen, control: &PanelControlSpec) {
     let cells = rows.iter().map(|row| row.cells.iter().flatten().count());
     let columns = cells.chain([heads.len()]).max().unwrap_or(0).max(1);
     let shown = (rows.len() + 1).min(TABLE_ROWS) as f32;
-    let height = shown * ui.text_line_height_with_spacing() + 12.;
+    let row = ui.text_line_height() + 2. * ui.clone_style().cell_padding[1];
+    let height = shown * row + 4.;
     let flags = TableFlags::BORDERS_OUTER
         | TableFlags::BORDERS_INNER_V
         | TableFlags::ROW_BG

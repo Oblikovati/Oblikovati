@@ -71,7 +71,7 @@ pub(super) fn run<W: DispatchWakeup>(
     incoming: Receiver<NativeRequest>,
     wakeup: RuntimeSignal<W>,
     binding: HostCallbackBinding,
-    routes: &PeerRoutes,
+    (routes, desktop): (&PeerRoutes, &impl Caller),
 ) {
     routes.adopt_worker();
     let mut registry = NativeAddInRegistry::new(binding);
@@ -79,7 +79,14 @@ pub(super) fn run<W: DispatchWakeup>(
         if !request.turn.start() {
             continue;
         }
+        let stopped = match &request.action {
+            NativeAction::Deactivate(id) => Some(id.clone()),
+            _ => None,
+        };
         let outcome = apply_routed(&mut registry, routes, request.action);
+        if let Some(id) = stopped {
+            routes.surfaces.remove(&id, desktop);
+        }
         let finished = outcome == Ok(NativeCompletion::Shutdown);
         let reply = checkpoint(&registry, outcome);
         let _ = request.completed.send(reply);

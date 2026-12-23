@@ -8,6 +8,7 @@ mod workflow;
 #[path = "report.rs"]
 mod report;
 static REPORT: Mutex<Option<workflow::WorkflowReport>> = Mutex::new(None);
+static HOST: Mutex<Option<(ffi::ObkHostCall, ffi::ObkHostFree)>> = Mutex::new(None);
 static EVENTS: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
 static REPLIES: Mutex<BTreeMap<usize, Box<[u8]>>> = Mutex::new(BTreeMap::new());
 #[unsafe(no_mangle)]
@@ -21,6 +22,7 @@ pub extern "C" fn ObkAddInApiMinor() -> c_int { oblikovati_api::API_MINOR }
 #[unsafe(no_mangle)]
 pub extern "C" fn ObkAddInActivate(call: Option<ffi::ObkHostCall>, free: Option<ffi::ObkHostFree>) -> c_int {
     let (Some(call), Some(free)) = (call, free) else { return ffi::OBK_ERR; };
+    *HOST.lock().unwrap() = Some((call, free));
     let result = std::panic::catch_unwind(|| {
         let transport = transport::NativeCallbackCaller::new((call, free));
         let client = Client::new(transport);
@@ -50,6 +52,7 @@ pub unsafe extern "C" fn ObkAddInAutomation(method: *const c_char, _: *const u8,
     // A Lua program cannot read the 64-bit number of the full report.
     let bytes = if method == c"parameter" { serde_json::to_vec(&report.parameter).unwrap() } else { bytes };
     let bytes = if method == c"events" { serde_json::to_vec(&*EVENTS.lock().unwrap()).unwrap() } else { bytes };
+    let bytes = if method == c"window" { show_window() } else { bytes };
     let mut bytes = bytes.into_boxed_slice();
     unsafe { *reply = bytes.as_mut_ptr(); *length = bytes.len() as c_int; }
     REPLIES.lock().unwrap().insert(bytes.as_mut_ptr() as usize, bytes);
@@ -64,4 +67,12 @@ fn verify_catalog<T: Caller>(client: &Client<T>) {
     assert!(!own.activated);
     let fetched = client.add_ins().get(&AddInRefArgs { id: own.id.clone() }).unwrap();
     assert_eq!(*own, fetched);
+}
+
+/// Open a window from the thread of the export, as an add-in does it after its command.
+fn show_window() -> Vec<u8> {
+    let host = HOST.lock().unwrap().expect("an active add-in");
+    let window = serde_json::json!({"window": {"id": "own", "title": "Own", "visible": true}});
+    let request = serde_json::to_vec(&window).unwrap();
+    transport::NativeCallbackCaller::new(host).call(METHOD_DOCKABLE_WINDOWS_SET, &request).unwrap()
 }

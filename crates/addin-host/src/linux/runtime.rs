@@ -14,6 +14,7 @@ use std::{
 mod controls;
 mod peers;
 mod queries;
+mod surfaces;
 mod worker;
 use peers::{PeerCaller, PeerRoutes};
 use queries::CatalogCaller;
@@ -72,7 +73,9 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
             requests: Arc::downgrade(&requests),
             turn_limit: timeout,
         }))?;
-        let worker = thread::spawn(move || worker::run(incoming, wakeup, binding, &routes));
+        let desktop = queued.clone();
+        let worker =
+            thread::spawn(move || worker::run(incoming, wakeup, binding, (&routes, &desktop)));
         Ok(Self {
             owner,
             caller: queued,

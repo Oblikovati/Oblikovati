@@ -71,7 +71,7 @@ fn a_panel_that_the_window_cannot_draw_is_refused() {
         ),
     ];
     for (control, cause) in wrong {
-        let group = json!({"id": "g", "kind": 7, "children": [control]});
+        let group = json!({"id": "g", "kind": 10, "children": [control]});
         let window = json!({"id": "win", "title": "Acme", "controls": [group]});
         let args = json!({"window": window});
         let error = refused(&mut ws, METHOD_DOCKABLE_WINDOWS_SET, args);
@@ -86,14 +86,14 @@ fn an_unknown_window_or_control_is_refused_by_name() {
     let args = |window: &str, control: &str| json!({"windowId": window, "controlId": control, "value": "1"});
     let method = METHOD_DOCKABLE_WINDOWS_SET_VALUE;
     assert!(refused(&mut ws, method, args("gone", "a")).contains("\"gone\""));
-    set_window(&mut ws, json!([{"id": "a", "kind": 1}]));
+    set_window(&mut ws, json!([{"id": "a", "kind": 3}]));
     assert!(refused(&mut ws, method, args("win", "b")).contains("\"b\""));
 }
 
 #[test]
 fn a_refused_patch_changes_nothing() {
     let mut ws = workspace();
-    set_window(&mut ws, json!([{"id": "a", "kind": 1, "value": "old"}]));
+    set_window(&mut ws, json!([{"id": "a", "kind": 3, "value": "old"}]));
     let patches = json!([{"id": "a", "value": "new"}, {"id": "gone", "value": "new"}]);
     let args = json!({"windowId": "win", "controls": patches});
     refused(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
@@ -138,7 +138,7 @@ fn an_edit_of_a_person_changes_the_panel_and_reaches_the_addin() {
     let rows = json!([{"ref": "face/1"}, {"ref": "face/2"}]);
     set_window(
         &mut ws,
-        json!([{"id": "a", "kind": 1}, {"id": "faces", "kind": 9, "rows": rows}]),
+        json!([{"id": "a", "kind": 3}, {"id": "faces", "kind": 12, "rows": rows}]),
     );
     ws.take_addin_events();
     let reference = "face/1".into();
@@ -186,7 +186,7 @@ fn a_list_takes_only_the_selected_objects_that_it_accepts() {
     );
     set_window(
         &mut ws,
-        json!([{"id": "faces", "kind": 9, "accepts": ["face"]}]),
+        json!([{"id": "faces", "kind": 12, "accepts": ["face"]}]),
     );
     for expected in [Ok(()), Err(())] {
         let added = AddInPanelEvent::SelectionAdded { at: at("faces") };
@@ -205,7 +205,7 @@ fn an_empty_selection_adds_nothing_and_says_so() {
     let mut ws = workspace();
     set_window(
         &mut ws,
-        json!([{"id": "faces", "kind": 9, "accepts": ["face"]}]),
+        json!([{"id": "faces", "kind": 12, "accepts": ["face"]}]),
     );
     let added = ws.apply_addin_panel_event(AddInPanelEvent::SelectionAdded { at: at("faces") });
     let error = added.unwrap_err();

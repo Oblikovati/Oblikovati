@@ -83,6 +83,53 @@ fn a_program_captures_each_change_of_the_window() {
     assert_ne!(std::fs::read(empty).unwrap(), std::fs::read(block).unwrap());
 }
 
+/// The pixels of one capture of the real window.
+fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
+    let ask = json!({"path": path});
+    window.call("viewport.capture", ask).unwrap();
+    let file = std::fs::File::open(path).unwrap();
+    let mut picture = png::Decoder::new(file).read_info().unwrap();
+    let mut bytes = vec![0; picture.output_buffer_size()];
+    let size = picture.next_frame(&mut bytes).unwrap().buffer_size();
+    bytes.truncate(size);
+    bytes
+}
+
+/// A window of an add-in with a table and a chart is a part of the picture (#4411).
+#[test]
+fn the_window_draws_the_panel_of_an_addin() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut window = Window::open();
+    let before = capture(&mut window, &folder.path().join("before.png"));
+    let rows: Vec<_> = (1..=6)
+        .map(|at| json!({"key": format!("m{at}"), "cells": [format!("Mode {at}"), format!("{}", at * 42)]}))
+        .collect();
+    let x: Vec<f64> = (0..60).map(f64::from).collect();
+    let y: Vec<f64> = x.iter().map(|at| (at / 8.).sin() * 10.).collect();
+    let chart = json!({"title": "Response", "xAxis": {"label": "Time", "unit": "s"},
+        "yAxis": {"label": "Force", "unit": "N"}, "allowExport": true,
+        "series": [{"id": "a", "label": "Load", "kind": "line", "x": x, "y": y}]});
+    let controls = json!([
+        {"id": "note", "kind": 17, "title": "Solved", "text": "The study has 6 modes.", "calloutSeverity": 1},
+        {"id": "modes", "kind": 14, "tableColumns": ["Mode", "Hz"], "tableRows": rows},
+        {"id": "chart", "kind": 19, "plot": chart},
+    ]);
+    let panel = json!({"id": "fea", "title": "Study results", "visible": true, "dock": 2, "controls": controls});
+    window
+        .call("dockableWindows.set", json!({"window": panel}))
+        .unwrap();
+    let target = std::env::var_os("OBK_PANEL_CAPTURE").map(std::path::PathBuf::from);
+    let after = target.unwrap_or_else(|| folder.path().join("after.png"));
+    capture(&mut window, &after);
+    let after = capture(&mut window, &after);
+    let changed = before.iter().zip(&after).filter(|(a, b)| a != b).count();
+    let part = before.len() / 20;
+    assert!(
+        changed > part,
+        "{changed} changed bytes, expected more than {part}"
+    );
+}
+
 const ADDIN: &str = "typed-rust-fixture";
 /// The load and the activation save and open documents.
 const STARTUP_LIMIT: Duration = Duration::from_secs(60);
@@ -136,10 +183,15 @@ fn a_client_controls_a_native_addin() {
     let program = program.unwrap();
     assert_eq!(program["output"], "true\n", "{program}");
 
+    let ask = json!({"id": ADDIN, "method": "window"});
+    window.call("addins.callAutomation", ask).unwrap();
+    assert_eq!(windows_of(&mut window), ["own"]);
     assert_eq!(
         window.call("addins.deactivate", this()).unwrap()["ok"],
         true
     );
+    let left = windows_of(&mut window);
+    assert_eq!(left, [""; 0], "the window goes away with its add-in");
     assert_eq!(fixture(&mut window).unwrap()["activated"], false);
     std::fs::remove_file(&saved).unwrap();
     assert_eq!(window.call("addins.activate", this()).unwrap()["ok"], true);
@@ -149,6 +201,15 @@ fn a_client_controls_a_native_addin() {
     window.call("addins.setLoadBehavior", demand).unwrap();
     assert_eq!(fixture(&mut window).unwrap()["loadBehavior"], 1);
     refuse_wrong_controls(&mut window);
+}
+
+fn windows_of(window: &mut Window) -> Vec<String> {
+    let listed = window.call("dockableWindows.list", json!({})).unwrap();
+    let windows = listed["windows"].as_array().cloned().unwrap_or_default();
+    let ids = windows
+        .iter()
+        .map(|one| one["id"].as_str().unwrap().to_owned());
+    ids.collect()
 }
 
 /// An add-in does its work when its command starts, thus it must get the event (#4387).

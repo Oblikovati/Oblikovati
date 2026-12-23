@@ -5,7 +5,7 @@
 //! inside an export, so the thread cannot take a queued control: the target runs directly. A call
 //! from another thread of an add-in waits for its turn on the native thread.
 
-use super::{worker::*, *};
+use super::{surfaces::OwnedSurfaces, worker::*, *};
 use crate::{automation_payload, encode_automation_reply, linux::lifecycle::AutomationExport};
 use oblikovati_workspace::decode_wire_arguments;
 use std::{
@@ -24,7 +24,10 @@ struct RouteTable {
 
 /// The add-ins that can answer now. The lock is never held during a foreign call.
 #[derive(Default)]
-pub(super) struct PeerRoutes(Mutex<RouteTable>);
+pub(super) struct PeerRoutes {
+    table: Mutex<RouteTable>,
+    pub(super) surfaces: OwnedSurfaces,
+}
 
 /// One add-in runs an export until this value drops.
 pub(super) struct Running<'a>(&'a PeerRoutes);
@@ -37,7 +40,14 @@ impl Drop for Running<'_> {
 
 impl PeerRoutes {
     fn table(&self) -> MutexGuard<'_, RouteTable> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.table.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The add-in that runs on this thread, or `None` on a different thread of an add-in.
+    fn current(&self) -> Option<String> {
+        let table = self.table();
+        let here = table.worker == Some(thread::current().id());
+        table.running.last().filter(|_| here).cloned()
     }
 
     /// The calling thread is the native thread from now on.
@@ -112,7 +122,11 @@ pub(super) struct PeerCaller<W: DispatchWakeup> {
 impl<W: DispatchWakeup> Caller for PeerCaller<W> {
     fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         if method != METHOD_ADD_INS_CALL_AUTOMATION {
-            return self.queued.call(method, request);
+            let reply = self.queued.call(method, request)?;
+            if let Some(owner) = self.routes.current() {
+                self.routes.surfaces.note(&owner, method, request);
+            }
+            return Ok(reply);
         }
         let args: CallAddInAutomationArgs = decode_wire_arguments(method, request)?;
         let reply = match self.routes.on_worker() {
