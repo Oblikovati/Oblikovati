@@ -102,18 +102,35 @@ fn commit_tool(
         return Ok(label);
     }
     let session = tool_session(state, document)?;
+    let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
     state.edit_part(document, label.clone(), |part| {
-        part.edit_sketches_and_parameters(|sketches, parameters, ids, _| {
-            let placed = sketches.get(sketch).map_err(sketch_error)?;
-            let mut geometry = placed.geometry().clone();
-            let session = Some((&session, sketch.0));
-            tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
-            sketches
-                .replace_geometry(sketch, geometry)
-                .map_err(sketch_error)
-        })
+        let sizes = draw(part, sketch, tool, values, &session)?;
+        for size in sizes.iter().filter(|_| keeps_sizes) {
+            part.add_tool_sketch_dimension(sketch, size)?;
+        }
+        Ok(())
     })?;
     Ok(label)
+}
+
+/// Do the work of the tool; returns the typed sizes as dimensions of the new geometry.
+fn draw(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    tool: SketchToolSlice,
+    values: &PanelValues,
+    session: &SketchWireSession,
+) -> Result<Vec<AddDimensionArgs>, DomainError> {
+    part.edit_sketches_and_parameters(|sketches, parameters, ids, _| {
+        let placed = sketches.get(sketch).map_err(sketch_error)?;
+        let mut geometry = placed.geometry().clone();
+        let session = Some((session, sketch.0));
+        let (_, sizes) = tool.edit_sketch(values, &mut geometry, parameters, ids, session)?;
+        sketches
+            .replace_geometry(sketch, geometry)
+            .map_err(sketch_error)?;
+        Ok(sizes)
+    })
 }
 
 fn tool_label(tool: &SketchToolSlice) -> String {
@@ -170,7 +187,7 @@ fn add_new_relation(
         }
         METHOD_SKETCH_ADD_DIMENSION => {
             let request: AddDimensionArgs = decode(method, &body)?;
-            part.add_sketch_dimension(sketch, &request)?;
+            part.add_tool_sketch_dimension(sketch, &request)?;
         }
         other => return Err(unknown_relation(other)),
     }

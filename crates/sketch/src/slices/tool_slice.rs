@@ -11,6 +11,7 @@ use super::{
     tool_session::SketchInteractiveTool,
 };
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH_ENVIRONMENT};
+use oblikovati_api::wire::AddDimensionArgs;
 use oblikovati_command_core::{
     BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
     CommandSlice, FeatureSlice, InteractiveTool, PanelValue, PropertyPanelSpec, RecipeCodec,
@@ -150,8 +151,8 @@ impl SketchToolSlice {
         Ok((method, arguments))
     }
 
-    /// Do in `sketch` what the user gave to this tool; returns the entities that it made or
-    /// changed. The sketch stays unchanged when the tool refuses an input.
+    /// Do in `sketch` what the user gave to this tool. The first list has the entities that it made
+    /// or changed; the second has the typed sizes, as dimensions of these entities. The sketch stays unchanged when the tool refuses an input.
     ///
     /// # Example
     /// ```
@@ -174,7 +175,7 @@ impl SketchToolSlice {
         parameters: &ParameterSheet,
         ids: &mut RecipeIdAllocator,
         session: Option<(&super::SketchWireSession, u64)>,
-    ) -> Result<Vec<u64>, DomainError> {
+    ) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
         let recipe = SketchToolRecipe::from_values(self.kind, values);
         let mut context = SketchEvalContext {
             sketch,
@@ -182,8 +183,9 @@ impl SketchToolSlice {
             ids,
             inference: inference_of(session)?,
         };
-        let entities = edit_sketch(&recipe, &mut context)?;
-        Ok(entities.into_iter().map(|id| id.0).collect())
+        let edit = edit_sketch(&recipe, &mut context)?;
+        let entities = edit.entities.into_iter().map(|id| id.0).collect();
+        Ok((entities, edit.sizes))
     }
 
     /// The position where a click closes the shape: the start of a line chain with two lines or

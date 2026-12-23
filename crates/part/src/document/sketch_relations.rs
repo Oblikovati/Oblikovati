@@ -3,10 +3,14 @@
 
 use super::{PartDocument, validation_err};
 use crate::eval_source::SketchSolveLimits;
+use oblikovati_api::types::{
+    OVER_CONSTRAINED_APPLY_DRIVEN, OVER_CONSTRAINED_APPLY_DRIVING, OVER_CONSTRAINED_PROMPT,
+    OverConstrainedDimensionBehavior,
+};
 use oblikovati_api::wire::{
     AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,
 };
-use oblikovati_foundation::{Document, DomainError, ParameterId};
+use oblikovati_foundation::{Document, DomainError, ParameterId, SketchConstraintId};
 use oblikovati_sketch::{
     DocumentSketchId, Sketch2D, SketchConstraintSlice, SketchError, SketchPoint2D,
 };
@@ -126,15 +130,31 @@ impl PartDocument {
         sketch: DocumentSketchId,
         request: &AddDimensionArgs,
     ) -> Result<AddDimensionResult, DomainError> {
+        // A program must get an error, because it can not see that a dimension became driven.
+        self.add_dimension(sketch, request, OVER_CONSTRAINED_PROMPT)
+    }
+
+    fn add_dimension(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+        over_constrained: OverConstrainedDimensionBehavior,
+    ) -> Result<AddDimensionResult, DomainError> {
         let mut geometry = self.sketch_geometry(sketch)?.clone();
         let (parameter, name) = self.add_dimension_parameter(&geometry, request)?;
         let id = self.allocate_id()?;
         SketchConstraintSlice::add_dimension(&mut geometry, request, id, parameter)?;
         // A conflict must be found before the solve, because the solve can only fail to converge.
-        if !request.driven && self.adds_redundancy(sketch, &geometry)? {
-            let entities = request.entities.as_deref().unwrap_or_default();
-            let subject = format!("sketch dimension {:?} of {entities:?}", request.kind);
-            return Err(refused(subject, OVER_CONSTRAINS));
+        let may_repeat = request.driven || over_constrained == OVER_CONSTRAINED_APPLY_DRIVING;
+        if !may_repeat && self.adds_redundancy(sketch, &geometry)? {
+            if over_constrained != OVER_CONSTRAINED_APPLY_DRIVEN {
+                let entities = request.entities.as_deref().unwrap_or_default();
+                let subject = format!("sketch dimension {:?} of {entities:?}", request.kind);
+                return Err(refused(subject, OVER_CONSTRAINS));
+            }
+            geometry
+                .set_dimension_reference(SketchConstraintId(id), true)
+                .map_err(invalid)?;
         }
         let index = geometry.dimension_parameters().len() - 1;
         self.replace_sketch_geometry(sketch, geometry)?;
@@ -147,6 +167,29 @@ impl PartDocument {
             value: measured.map_err(invalid)?.0,
             dof: self.sketch_dof(sketch)?,
         })
+    }
+
+    /// Add a dimension that an interactive tool makes. When it over-constrains the sketch, the
+    /// document setting for this condition says what it becomes.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::AddDimensionArgs;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn twice(part: &mut PartDocument, sketch: DocumentSketchId, length: AddDimensionArgs) {
+    ///     part.add_tool_sketch_dimension(sketch, &length).unwrap();
+    ///     // The default setting makes the second one a driven dimension.
+    ///     part.add_tool_sketch_dimension(sketch, &length).unwrap();
+    /// }
+    /// ```
+    pub fn add_tool_sketch_dimension(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddDimensionArgs,
+    ) -> Result<AddDimensionResult, DomainError> {
+        let behavior = self.sketch_settings().over_constrained_behavior;
+        self.add_dimension(sketch, request, behavior)
     }
 
     fn add_dimension_parameter(

@@ -22,6 +22,7 @@ mod tool_place;
 mod tool_recipe;
 mod tool_request;
 mod tool_session;
+mod tool_sizes;
 mod tool_slice;
 mod wire;
 

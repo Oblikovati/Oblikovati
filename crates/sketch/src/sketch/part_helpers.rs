@@ -148,21 +148,15 @@ impl Sketch2D {
         )
     }
 
-    /// List `(constraint_id, kind, parameter_id)` tuples for all dimensional constraints.
+    /// List `(constraint_id, parameter_id)` pairs for all dimensional constraints.
     ///
     /// # Example
     /// ```no_run
     /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.dimension_parameters().is_empty());
     /// ```
-    pub fn dimension_parameters(&self) -> Vec<(u64, &'static str, u64)> {
+    pub fn dimension_parameters(&self) -> Vec<(u64, u64)> {
         self.dimensional_constraints()
-            .map(|(c, param)| {
-                (
-                    c.id.0,
-                    super::part_helpers_dim::dimension_relation_kind(&c.relation),
-                    param,
-                )
-            })
+            .map(|(constraint, parameter)| (constraint.id.0, parameter))
             .collect()
     }
 

@@ -56,5 +56,5 @@ impl PartDocument {
 
 fn dimension_parameters(sketch: &Sketch2D) -> BTreeSet<u64> {
     let dimensions = sketch.dimension_parameters().into_iter();
-    dimensions.map(|(_, _, parameter)| parameter).collect()
+    dimensions.map(|(_, parameter)| parameter).collect()
 }

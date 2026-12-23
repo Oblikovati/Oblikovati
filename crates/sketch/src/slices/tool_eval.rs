@@ -8,8 +8,10 @@ use super::{
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
+    tool_sizes::{fillet_radius, typed_sizes},
 };
-use crate::sketch::{Sketch2D, SketchEntityId, SketchError};
+use crate::sketch::{Sketch2D, SketchEntityId, SketchError, SketchPlacementRecipe};
+use oblikovati_api::wire::AddDimensionArgs;
 use oblikovati_foundation::{DomainError, FeatureId, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
@@ -39,17 +41,25 @@ pub(crate) fn evaluate_tool_recipe(
     recipe: &SketchToolRecipe,
     ctx: &mut SketchEvalContext<'_>,
 ) -> Result<SketchEvalOutput, DomainError> {
-    let entities = edit_sketch(recipe, ctx)?;
-    let entities = entities.into_iter().map(|id| id.0).collect();
+    let edit = edit_sketch(recipe, ctx)?;
+    let entities = edit.entities.into_iter().map(|id| id.0).collect();
     solve_sketch_output(feature_id, ctx, (entities, Vec::new()))
 }
 
-/// Apply the tool to the sketch, without a solve; returns the entities that it made or changed.
+/// What a tool did in the sketch.
+pub(crate) struct ToolEdit {
+    /// The entities that the tool made or changed.
+    pub entities: Vec<SketchEntityId>,
+    /// The sizes that the user typed, as dimensions of these entities.
+    pub sizes: Vec<AddDimensionArgs>,
+}
+
+/// Apply the tool to the sketch, without a solve.
 /// The sketch stays unchanged when the tool refuses an input.
 pub(crate) fn edit_sketch(
     recipe: &SketchToolRecipe,
     ctx: &mut SketchEvalContext<'_>,
-) -> Result<Vec<SketchEntityId>, DomainError> {
+) -> Result<ToolEdit, DomainError> {
     if uses_contract(recipe.kind) {
         return Err(recipe.refused("a document that sends the contract request of this tool"));
     }
@@ -58,11 +68,10 @@ pub(crate) fn edit_sketch(
         return draw_lines(recipe, points, &inference, ctx);
     }
     if draws_shape(recipe) {
-        return placement(recipe, points, ctx.parameters)?
-            .commit(ctx.sketch, ctx.ids)
-            .map_err(SketchError::into_domain_error);
+        let shape = placement(recipe, points, ctx.parameters)?;
+        return place(recipe, &shape, ctx);
     }
-    SketchModification {
+    let entities = SketchModification {
         recipe,
         points,
         entities: recipe.resolve_entities(ctx.parameters)?,
@@ -70,7 +79,25 @@ pub(crate) fn edit_sketch(
         sketch: ctx.sketch,
         ids: ctx.ids,
     }
-    .apply()
+    .apply()?;
+    Ok(ToolEdit {
+        sizes: fillet_radius(recipe, &entities),
+        entities,
+    })
+}
+
+fn place(
+    recipe: &SketchToolRecipe,
+    shape: &SketchPlacementRecipe,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
+    let placed = shape
+        .commit(ctx.sketch, ctx.ids)
+        .map_err(SketchError::into_domain_error)?;
+    Ok(ToolEdit {
+        sizes: typed_sizes(recipe, shape, &placed),
+        entities: placed.members,
+    })
 }
 
 /// Only a tool that draws separate lines infers relations; the other shapes have their own.
@@ -84,17 +111,16 @@ fn draw_lines(
     points: Vec<ToolPoint>,
     inference: &LineInference,
     ctx: &mut SketchEvalContext<'_>,
-) -> Result<Vec<SketchEntityId>, DomainError> {
+) -> Result<ToolEdit, DomainError> {
     let refused = SketchError::into_domain_error;
     let units = ctx.parameters.units();
     let aligned = inference
         .align(ctx.sketch, points, units)
         .map_err(refused)?;
-    let made = placement(recipe, aligned.points.clone(), ctx.parameters)?
-        .commit(ctx.sketch, ctx.ids)
-        .map_err(refused)?;
+    let shape = placement(recipe, aligned.points.clone(), ctx.parameters)?;
+    let made = place(recipe, &shape, ctx)?;
     let is_line = |id: &SketchEntityId| ctx.sketch.line(*id).is_ok();
-    let lines: Vec<_> = made.iter().copied().filter(is_line).collect();
+    let lines: Vec<_> = made.entities.iter().copied().filter(is_line).collect();
     aligned
         .relate(ctx.sketch, &lines, ctx.parameters, ctx.ids)
         .map_err(refused)?;

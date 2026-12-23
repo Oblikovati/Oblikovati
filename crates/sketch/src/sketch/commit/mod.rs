@@ -4,6 +4,7 @@
 mod corner;
 mod fillet;
 mod placement;
+pub(crate) use placement::PlacedShape;
 mod tangent;
 
 use super::{

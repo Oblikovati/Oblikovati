@@ -80,6 +80,15 @@ impl SketchBench {
         rows
     }
 
+    /// Change some sketch settings of the document.
+    pub fn change_settings(&mut self, change: Value) {
+        let mut view = self.ok(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, json!({}));
+        for (key, value) in change.as_object().expect("settings") {
+            view["settings"][key] = value.clone();
+        }
+        self.ok(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, view);
+    }
+
     /// Submit one line of the Command Window; panics on an error.
     pub fn type_line(&mut self, line: &str) {
         let result = self.workspace.submit_command_line(line);

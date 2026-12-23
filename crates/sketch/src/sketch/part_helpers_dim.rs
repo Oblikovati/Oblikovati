@@ -2,8 +2,8 @@
 //! Public `u64`-keyed dimension inspection/reference and spline/ellipse helpers on [`Sketch2D`].
 
 use super::{
-    PlanarConstraint, Sketch2D, SketchConstraintId, SketchEllipse2D, SketchEntityId, SketchError,
-    SketchSpline2D, SketchSplineKind,
+    Sketch2D, SketchConstraintId, SketchEllipse2D, SketchEntityId, SketchError, SketchSpline2D,
+    SketchSplineKind,
 };
 
 impl Sketch2D {
@@ -74,19 +74,5 @@ impl Sketch2D {
             axis,
             radii,
         )?)
-    }
-}
-
-pub(super) fn dimension_relation_kind(relation: &PlanarConstraint) -> &'static str {
-    match relation {
-        PlanarConstraint::Radius { .. } => "radius",
-        PlanarConstraint::Diameter { .. } => "diameter",
-        PlanarConstraint::Angle { .. }
-        | PlanarConstraint::LineAngle { .. }
-        | PlanarConstraint::PointAngle { .. }
-        | PlanarConstraint::ThreePointAngle { .. } => "angle",
-        PlanarConstraint::ArcLength { .. } => "arcLength",
-        PlanarConstraint::ArcSweep { .. } => "arcSweep",
-        _ => "distance",
     }
 }

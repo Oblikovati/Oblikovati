@@ -37,14 +37,6 @@ fn last_line(bench: &mut SketchBench) -> Value {
     bench.of_kind("line").last().expect("line")["points"].clone()
 }
 
-fn change_settings(bench: &mut SketchBench, change: Value) {
-    let mut view = bench.ok(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, json!({}));
-    for (key, value) in change.as_object().expect("settings") {
-        view["settings"][key] = value.clone();
-    }
-    bench.ok(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, view);
-}
-
 #[test]
 fn an_almost_horizontal_line_becomes_horizontal() {
     let mut bench = SketchBench::open();
@@ -118,11 +110,11 @@ fn typed_coordinates_and_lengths_stay_exact() {
 #[test]
 fn the_document_settings_select_what_the_inference_does() {
     let mut bench = SketchBench::open();
-    change_settings(&mut bench, json!({"persistInferredConstraints": false}));
+    bench.change_settings(json!({"persistInferredConstraints": false}));
     draw(&mut bench, &[[1.0, 1.0], [7.0, 1.1]]);
     assert_eq!(last_line(&mut bench), json!([[1.0, 1.0], [7.0, 1.0]]));
     assert!(relations(&mut bench).is_empty(), "aligned only");
-    change_settings(&mut bench, json!({"autoApplyConstraints": false}));
+    bench.change_settings(json!({"autoApplyConstraints": false}));
     draw(&mut bench, &[[1.0, 3.0], [7.0, 3.1]]);
     assert_eq!(last_line(&mut bench), json!([[1.0, 3.0], [7.0, 3.1]]));
 }

@@ -159,7 +159,7 @@ fn changed_copy(
         ids: &mut ids,
         inference: None,
     };
-    let changed = edit_sketch(recipe, &mut context)?;
+    let changed = edit_sketch(recipe, &mut context)?.entities;
     Ok((copy, changed))
 }
 

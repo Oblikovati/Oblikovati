@@ -7,19 +7,25 @@ use crate::sketch::{
 };
 use oblikovati_foundation::RecipeIdAllocator;
 
+/// The entities that a shape became, in the order of its recipe.
+pub(crate) struct PlacedShape {
+    pub points: Vec<SketchEntityId>,
+    pub members: Vec<SketchEntityId>,
+}
+
 impl SketchPlacementRecipe {
-    /// Add the points, curves, and relations of this recipe; returns the curves in member order.
+    /// Add the points, curves, and relations of this recipe.
     /// A picked point keeps its identity, so the new curve is connected to the old geometry.
     ///
     /// # Example
     /// ```ignore
-    /// let curves = SketchPlacementRecipe::circle([0.0, 0.0], 1.0)?.commit(&mut sketch, &mut ids)?;
+    /// let placed = SketchPlacementRecipe::circle([0.0, 0.0], 1.0)?.commit(&mut sketch, &mut ids)?;
     /// ```
     pub(crate) fn commit(
         &self,
         sketch: &mut Sketch2D,
         ids: &mut RecipeIdAllocator,
-    ) -> Result<Vec<SketchEntityId>, SketchError> {
+    ) -> Result<PlacedShape, SketchError> {
         self.validate()?;
         let mut candidate = sketch.clone();
         let points = self.commit_points(&mut candidate, ids)?;
@@ -30,7 +36,7 @@ impl SketchPlacementRecipe {
             input.append(&mut candidate, relation_id(ids)?)?;
         }
         *sketch = candidate;
-        Ok(members)
+        Ok(PlacedShape { points, members })
     }
 
     fn commit_points(
