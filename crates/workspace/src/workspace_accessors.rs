@@ -257,6 +257,40 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.set_display_mode(mode);
     }
 
+    /// The lights of the scene, as `lighting.listLights` gives them.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).lights().len(), 1);
+    /// ```
+    pub fn lights(&self) -> &[oblikovati_api::wire::LightInfo] {
+        &self.state.studio_lighting.lights
+    }
+
+    /// The active lighting style.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(workspace.lighting_style().name, "Default");
+    /// ```
+    pub fn lighting_style(&self) -> &oblikovati_api::wire::LightingStyleView {
+        &self.state.studio_lighting.style
+    }
+
+    /// The shadows of the view.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).shadows().object_shadows);
+    /// ```
+    pub fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
+        self.state.shadows()
+    }
+
     /// Return the active [`DocumentId`], if any document is open.
     ///
     /// # Example

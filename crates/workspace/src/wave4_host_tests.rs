@@ -101,16 +101,14 @@ fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wa
     let l1 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req);
     assert_eq!(
         (l0["index"].as_i64(), l1["index"].as_i64()),
-        (Some(0), Some(1))
+        (Some(1), Some(2))
     );
-    let env_req = json!({ "preset": "dark", "intensity": 0.75 });
-    let env = call_ws(ws, guids, METHOD_ENVIRONMENT_SET, env_req);
-    assert_eq!(env["preset"].as_str(), Some("dark"));
-    assert_eq!(ws.state.studio_lighting.environment.intensity, 0.75);
+    let env = call_ws(ws, guids, METHOD_ENVIRONMENT_GET, json!({}));
+    assert_eq!(env["preset"], "None");
     let listed = call_ws(ws, guids, METHOD_LIGHTING_LIST_LIGHTS, json!({}));
     assert_eq!(
         listed["lights"].as_array().map(Vec::len),
-        Some(2),
+        Some(3),
         "{listed}"
     );
     let read_env = call_ws(ws, guids, METHOD_ENVIRONMENT_GET, json!({}));
@@ -119,17 +117,17 @@ fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wa
 
 /// Regression for PR #4372 review: the lighting read endpoints mirror their write endpoints.
 #[test]
-fn environment_get_defaults_to_studio_and_lights_start_empty() {
+fn environment_get_defaults_to_none_and_the_default_style_has_one_light() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = Wave4Guids::default();
     let env = call_ws(&mut ws, &mut guids, METHOD_ENVIRONMENT_GET, json!({}));
-    assert_eq!(env["preset"].as_str(), Some("studio"), "{env}");
+    assert_eq!(env["preset"].as_str(), Some("None"), "{env}");
     assert_eq!(env["intensity"].as_f64(), Some(1.0), "{env}");
     let listed = call_ws(&mut ws, &mut guids, METHOD_LIGHTING_LIST_LIGHTS, json!({}));
-    assert_eq!(listed["lights"], json!([]), "{listed}");
+    assert_eq!(listed["lights"].as_array().map(Vec::len), Some(1));
     let blank = json!({ "preset": "  ", "intensity": 0.5 });
     let set = call_ws(&mut ws, &mut guids, METHOD_ENVIRONMENT_SET, blank);
-    assert_eq!(set["preset"].as_str(), Some("studio"), "{set}");
+    assert_eq!(set["preset"].as_str(), Some("None"), "{set}");
 }
 
 fn verify_additive_selection(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {

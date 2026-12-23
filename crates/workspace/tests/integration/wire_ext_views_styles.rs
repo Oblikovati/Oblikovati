@@ -205,25 +205,17 @@ fn styles_and_lighting_round_trip() {
         })
         .expect("lighting.setLight");
     assert!((updated.intensity - 4.5).abs() < 1e-9);
-    let shadows = client
-        .view()
-        .set_shadows(&ShadowSettings {
-            ground_shadow: GROUND_SHADOW,
-            object_shadows: true,
-            ambient_shadows: true,
-            density: 0.8,
-            softness: 0.4,
-        })
-        .expect("view.setShadows");
-    assert_eq!(shadows.ground_shadow, GROUND_SHADOW);
-    assert_eq!(
-        client
-            .view()
-            .shadows()
-            .expect("view.getShadows")
-            .ground_shadow,
-        GROUND_SHADOW
-    );
+    let mut asked = ShadowSettings {
+        object_shadows: true,
+        density: 0.8,
+        ..Default::default()
+    };
+    client.view().set_shadows(&asked).expect("view.setShadows");
+    let kept = client.view().shadows().expect("view.getShadows");
+    assert_eq!((kept.object_shadows, kept.density), (true, 0.8));
+    asked.ground_shadow = GROUND_SHADOW;
+    let refused = client.view().set_shadows(&asked).unwrap_err();
+    assert!(refused.0.contains("groundShadow"), "{refused}");
 }
 
 #[test]

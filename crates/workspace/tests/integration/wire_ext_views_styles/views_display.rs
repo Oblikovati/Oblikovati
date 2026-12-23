@@ -43,22 +43,19 @@ fn views_camera_display_and_document_settings_round_trip() {
         })
         .expect("views.activate");
     assert_eq!(activated.active_index, 0);
-    let layout = client
-        .views()
-        .set_layout(&SetLayoutArgs {
-            document: 0,
-            layout: LAYOUT_TWO_V,
-        })
-        .expect("views.setLayout");
-    assert_eq!(layout.layout, LAYOUT_TWO_V);
-    assert_eq!(
-        client
-            .views()
-            .layout(&ListViewsArgs { document: 0 })
-            .expect("views.getLayout")
-            .layout,
-        LAYOUT_TWO_V
-    );
+    let asked = |layout| SetLayoutArgs {
+        document: 0,
+        layout,
+    };
+    let refused = client.views().set_layout(&asked(LAYOUT_TWO_V)).unwrap_err();
+    assert!(refused.0.contains("single view"), "{refused}");
+    let one = client.views().set_layout(&asked(LAYOUT_SINGLE));
+    assert_eq!(one.expect("views.setLayout").layout, LAYOUT_SINGLE);
+    let refused = client.view().set_display_mode(&SetDisplayModeArgs {
+        mode: WATERCOLOR_RENDERING,
+    });
+    let refused = refused.unwrap_err();
+    assert!(refused.0.contains("Watercolor"), "{refused}");
 
     let cam = client
         .view()

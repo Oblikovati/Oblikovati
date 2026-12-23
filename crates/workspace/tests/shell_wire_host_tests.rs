@@ -6,7 +6,7 @@
 use oblikovati_api::{
     client::Client,
     types::{
-        BASE_ENVIRONMENT, LAYOUT_TWO_H, SKETCH_ENVIRONMENT, STARTUP_EMPTY_WORKSPACE,
+        BASE_ENVIRONMENT, LAYOUT_SINGLE, SKETCH_ENVIRONMENT, STARTUP_EMPTY_WORKSPACE,
         SketchSettings, Variant, VariantValue,
     },
     wire::*,
@@ -316,7 +316,7 @@ fn shell_views_activate_set_layout_and_close() {
         add_iso_copy_view(client, document);
         let view = ActivateViewArgs { document, index: 1 };
         client.views().activate(&view).unwrap();
-        let layout = LAYOUT_TWO_H;
+        let layout = LAYOUT_SINGLE;
         let set = SetLayoutArgs { document, layout };
         assert_eq!(client.views().set_layout(&set).unwrap().layout, layout);
         let close = CloseViewArgs { document, index: 1 };

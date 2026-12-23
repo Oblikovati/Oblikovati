@@ -24,6 +24,18 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.shown_datums(part))
     }
 
+    /// The color and the items of each highlight set, for the picture.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).highlighted_items().is_empty());
+    /// ```
+    pub fn highlighted_items(&self) -> Vec<(oblikovati_api::types::Rgba, Vec<String>)> {
+        let styles = &self.state.wire_extensions.views_styles;
+        styles.highlight_sets.drawn()
+    }
+
     /// The border of a selected item of the active part or assembly as line segments. A point gives one
     /// segment without length.
     ///

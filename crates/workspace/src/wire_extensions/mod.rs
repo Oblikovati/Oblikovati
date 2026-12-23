@@ -24,7 +24,7 @@ pub(crate) trait WorkspaceWireDocAccess {
 /// Combined stateful wire extensions hosted by [`crate::WorkspaceHost`].
 #[derive(Default)]
 pub(crate) struct WorkspaceWireExtensions {
-    views_styles: views_styles::ViewsStylesState,
+    pub(crate) views_styles: views_styles::ViewsStylesState,
     messaging: shell_ui::messaging::MessagingState,
     pub(crate) panels: shell_ui::panels::PanelStore,
     surfaces: shell_ui::surfaces::SurfacesState,

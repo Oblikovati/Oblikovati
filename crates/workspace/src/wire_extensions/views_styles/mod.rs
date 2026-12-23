@@ -27,7 +27,7 @@ pub const HIGHLIGHT_SET_METHODS: [&str; 5] = [
 #[derive(Default)]
 pub(crate) struct ViewsStylesState {
     styles: styles::StylesState,
-    highlight_sets: highlight_sets::HighlightSetsState,
+    pub(crate) highlight_sets: highlight_sets::HighlightSetsState,
 }
 
 impl ViewsStylesState {

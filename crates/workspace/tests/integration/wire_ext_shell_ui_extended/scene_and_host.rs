@@ -25,35 +25,12 @@ fn scene_gizmos_windows_host_services_and_ribbons_round_trip_on_workspace_host()
             .is_err()
     );
     let presets: EnvironmentPresetListResult = call_empty(&host, METHOD_ENVIRONMENT_LIST_PRESETS);
-    assert_eq!(presets.presets.unwrap().len(), 6);
-    let view: EnvironmentView = call_json(
-        &host,
-        METHOD_ENVIRONMENT_SET,
-        &SetEnvironmentArgs {
-            preset: "Studio".into(),
-            rotation: 0.5,
-            intensity: 0.0,
-            show_image: false,
-        },
-    );
-    assert_eq!(view.preset, "Studio");
-    let active = |list: EnvironmentPresetListResult| {
-        let found = list.presets.unwrap().into_iter().find(|p| p.active);
-        found.map(|preset| preset.name)
-    };
-    let presets = call_empty(&host, METHOD_ENVIRONMENT_LIST_PRESETS);
-    assert_eq!(active(presets).as_deref(), Some("Studio"));
-    let image = std::env::temp_dir().join(format!("oblikovati_sky_{}.hdr", std::process::id()));
-    std::fs::write(&image, b"#?RADIANCE").unwrap();
-    let file_path = image.to_string_lossy().into_owned();
-    let request = LoadEnvironmentImageArgs {
-        file_path: file_path.clone(),
-    };
-    let loaded: EnvironmentView = call_json(&host, METHOD_ENVIRONMENT_LOAD_IMAGE, &request);
-    std::fs::remove_file(&image).unwrap();
-    assert_eq!(loaded.intensity, 1.0);
-    let got_env: EnvironmentView = call_empty(&host, METHOD_ENVIRONMENT_GET);
-    assert_eq!(got_env.file_path, file_path);
+    let presets = presets.presets.unwrap();
+    assert_eq!((presets.len(), presets[0].active), (1, true));
+    let refused = host.call(METHOD_ENVIRONMENT_SET, br#"{"preset":"Studio"}"#);
+    assert!(refused.unwrap_err().0.contains("not supported yet"));
+    let view: EnvironmentView = call_empty(&host, METHOD_ENVIRONMENT_GET);
+    assert_eq!(view.preset, presets[0].name);
 
     let _: OKResult = call_json(
         &host,
