@@ -4,9 +4,11 @@
 
 use super::eval::is_in_place_mesh;
 use super::eval_mesh_edit::edited_mesh;
+use super::freeform_grid::grid_cage;
 use super::freeform_promote::freeform_to_subd_cage;
 use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
 use super::inputs_resolve::{feature_prefix_slice, follow_surfacing_chain};
+use super::kinds::CurveEditRecipe;
 use super::resolve::ResolveCtx;
 use crate::feature::{FeatureId, work_geometry::WorkGeometryDefinition};
 use crate::history::DocumentSnapshot;
@@ -28,7 +30,7 @@ pub(crate) fn patch_to_triangle_mesh(
     }
 }
 
-fn sample_patch_grid(patch: &NurbsSurfacePatch, nu: usize, nv: usize) -> Vec<[f64; 3]> {
+pub(super) fn sample_patch_grid(patch: &NurbsSurfacePatch, nu: usize, nv: usize) -> Vec<[f64; 3]> {
     let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
     let mut vertices = Vec::with_capacity(nu * nv);
     for iu in 0..nu {
@@ -67,7 +69,7 @@ pub(crate) fn patch_to_quad_cage(patch: &NurbsSurfacePatch) -> Result<CageTuple,
     Ok((vertices, faces))
 }
 
-fn build_grid_quads(nu: usize, nv: usize) -> Vec<Vec<usize>> {
+pub(super) fn build_grid_quads(nu: usize, nv: usize) -> Vec<Vec<usize>> {
     let mut faces = Vec::with_capacity((nu - 1) * (nv - 1));
     for iu in 0..(nu - 1) {
         for iv in 0..(nv - 1) {
@@ -112,6 +114,11 @@ pub(super) fn refresh_subd_surface(
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
+    if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
+        let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
+        (*vertices, *faces) = grid_cage(&patch, *grid)?;
+        return Ok(());
+    }
     if let Some((v, f)) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
         *vertices = v;
         *faces = f;

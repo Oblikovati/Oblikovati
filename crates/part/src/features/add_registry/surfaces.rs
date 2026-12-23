@@ -4,8 +4,8 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        curve_edit, curve_surface, freeform_round, keypoint_curve, surface_primitive,
-        surface_repair,
+        curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve,
+        surface_primitive, surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -175,6 +175,18 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a freeform torus from a subdivision cage.",
         &freeform_round::TORUS_ARGS,
         freeform_round::add_torus,
+    ),
+    kind(
+        freeform_face::KIND_FACE,
+        "Make a freeform cage with one face from four corners.",
+        &freeform_face::FACE_ARGS,
+        freeform_face::add_face,
+    ),
+    kind(
+        freeform_face::KIND_CONVERT,
+        "Make a freeform cage from a face with four sides.",
+        &freeform_face::CONVERT_ARGS,
+        freeform_face::add_converted,
     ),
     kind(
         curve_surface::KIND_RAIL,

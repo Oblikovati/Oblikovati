@@ -137,6 +137,8 @@ mod panel_dressup_tests;
 #[cfg(test)]
 mod panel_edit_tests;
 #[cfg(test)]
+mod panel_freeform_face_tests;
+#[cfg(test)]
 mod panel_freeform_tests;
 #[cfg(test)]
 mod panel_linked_datum_tests;

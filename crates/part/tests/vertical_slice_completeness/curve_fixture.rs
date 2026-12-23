@@ -51,6 +51,15 @@ impl PartFixture {
                 let surface = self.last_body_key();
                 self.add_feature("untrim", json!({ "surface": surface }))
             }
+            PartFeatureKind::FreeformFace => {
+                let corners = json!([[0, 0, 0], [6, 0, 0], [6, 6, 1], [0, 6, 0]]);
+                self.add_feature("freeformFace", json!({ "corners": corners }))
+            }
+            PartFeatureKind::FreeformConvert => {
+                self.surfacing_wire_create(PartFeatureKind::NetworkSurface);
+                let surface = self.last_body_key();
+                self.add_feature("freeformConvert", json!({ "surface": surface }))
+            }
             PartFeatureKind::EditMesh => {
                 self.add_feature(
                     "surfacePrimitive",
@@ -90,6 +99,10 @@ impl PartFixture {
                 json!({ "radius": "3 cm" })
             }
             PartFeatureKind::UntrimSurface => json!({ "stages": "last" }),
+            PartFeatureKind::FreeformFace => {
+                json!({ "corners": [[0, 0, 0], [6, 0, 0], [6, 6, 2], [0, 6, 0]] })
+            }
+            PartFeatureKind::FreeformConvert => json!({ "facesWidth": 2 }),
             PartFeatureKind::EditMesh => json!({ "operation": "smooth", "passes": 2 }),
             _ => return None,
         })

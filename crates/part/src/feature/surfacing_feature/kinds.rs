@@ -180,6 +180,10 @@ pub enum CurveEditRecipe {
     Keypoint {
         shape: KeypointShape,
     },
+    /// A freeform cage with this number of faces along the length and the width of its source.
+    FreeformGrid {
+        faces: [usize; 2],
+    },
     Snapped {
         is_edit_point: bool,
         base_points: Vec<[f64; 3]>,

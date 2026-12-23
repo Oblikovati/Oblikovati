@@ -16,8 +16,8 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, curve_edit, curve_surface, freeform_round, keypoint_curve, surface_primitive,
-            surface_repair,
+            self, curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve,
+            surface_primitive, surface_repair,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -330,6 +330,11 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     ),
     (PartFeatureKind::UntrimSurface, &surface_repair::UNTRIM_SPEC),
     (PartFeatureKind::EditMesh, &surface_repair::EDIT_MESH_SPEC),
+    (PartFeatureKind::FreeformFace, &freeform_face::FACE_SPEC),
+    (
+        PartFeatureKind::FreeformConvert,
+        &freeform_face::CONVERT_SPEC,
+    ),
 ];
 
 const _: () = {

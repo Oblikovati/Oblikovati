@@ -96,6 +96,8 @@ pub enum PartFeatureKind {
     KeypointCurve,
     UntrimSurface,
     EditMesh,
+    FreeformFace,
+    FreeformConvert,
 }
 
 impl PartFeatureKind {
@@ -189,6 +191,8 @@ impl PartFeatureKind {
         Self::KeypointCurve,
         Self::UntrimSurface,
         Self::EditMesh,
+        Self::FreeformFace,
+        Self::FreeformConvert,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

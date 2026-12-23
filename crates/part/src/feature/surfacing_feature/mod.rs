@@ -15,6 +15,7 @@ mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_square;
+mod freeform_grid;
 mod freeform_promote;
 pub mod inputs;
 mod inputs_face_key;
@@ -43,6 +44,7 @@ pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
 pub(crate) use eval_helpers::to_edge_side;
+pub(crate) use freeform_grid::grid_cage;
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
 pub use inputs::resolve_surface_body_ref;

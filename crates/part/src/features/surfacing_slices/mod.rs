@@ -18,6 +18,7 @@ mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
 mod edits_stitch;
+pub(crate) mod freeform_face;
 mod freeform_mesh;
 mod freeform_panels;
 pub(crate) mod freeform_round;
@@ -156,6 +157,8 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
         (curve_edit::KIND_EDIT_CURVE, Kind::EditCurve),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
+        (freeform_face::KIND_FACE, Kind::FreeformFace),
+        (freeform_face::KIND_CONVERT, Kind::FreeformConvert),
         (surface_repair::KIND_UNTRIM, Kind::UntrimSurface),
         (surface_repair::KIND_EDIT_MESH, Kind::EditMesh),
     ];
