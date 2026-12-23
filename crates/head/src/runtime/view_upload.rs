@@ -5,7 +5,8 @@ use super::{DesktopRuntime, sketch_preview::SketchPreviewUpdate};
 use oblikovati_viewport::Viewport;
 use oblikovati_workspace::DocumentFiles;
 
-/// Send the changed parts of the picture to the view: scene, sketches, work features, and title.
+/// Send the changed parts of the picture to the view: scene, sketches, work features,
+/// client graphics, and title.
 pub(crate) fn upload_viewport_state<F: DocumentFiles>(
     view: &mut Viewport,
     desktop: &mut DesktopRuntime<F>,
@@ -22,6 +23,12 @@ pub(crate) fn upload_viewport_state<F: DocumentFiles>(
     if let Some(overlay) = desktop.take_work_overlay() {
         view.set_datum_planes(&overlay.planes)?;
         view.set_datum_axes(&overlay.lines)?;
+    }
+    if let Some(graphics) = desktop.take_client_graphics()
+        && let Err(cause) = view.set_client_graphics(graphics)
+    {
+        desktop.report_graphics_failure(&cause);
+        view.set_client_graphics(Vec::new())?;
     }
     if let Some(source) = desktop.take_sketch_preview() {
         show_sketch_preview(view, desktop, source)?;

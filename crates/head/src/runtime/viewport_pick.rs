@@ -2,14 +2,16 @@
 //! Asynchronous viewport picks: `interaction.beginPick`, `interaction.cancelPick`, and the
 //! `viewport.picked` events that answer them.
 
-use super::{DesktopRuntime, part_panels::point_hits_any_widget};
+use super::{DesktopRuntime, client_graphics::graphic_event, part_panels::point_hits_any_widget};
 use oblikovati_api::{Error, wire::*};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_viewport::{ViewClip, ViewRay};
 use oblikovati_workspace::{DocumentFiles, decode_wire_arguments, encode_wire_reply};
 
-/// The live viewport draws no client graphics and no point cloud, thus only faces can be picked.
-const PICKABLE_KINDS: [&str; 2] = ["face", "surface"];
-const DEFAULT_PROMPT: &str = "Select a face";
+const SURFACE_KINDS: [&str; 2] = ["face", "surface"];
+const GRAPHICS_KIND: &str = "clientGraphics";
+/// The live viewport draws no point cloud, thus a client cannot ask for one.
+const PICKABLE_KINDS: [&str; 3] = ["face", "surface", GRAPHICS_KIND];
 
 /// A view line and its visible parts `[enter, leave]`; true when a section cap closes the part.
 pub(super) type ViewLine = (ViewRay, Vec<([f64; 2], bool)>);
@@ -102,9 +104,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(session) = self.frame.pick.session.clone().filter(|_| !over_ui) else {
             return false;
         };
-        match self.pick_surface_at(position) {
+        match self.pick_accepted_at(&session, position) {
             Ok(Some(pick)) => self.finish_pick(&session, pick),
-            Ok(None) => self.set_pick_status("No face at this point. Select a face."),
+            Ok(None) => {
+                let wanted = wanted_item(&session);
+                self.set_pick_status(&format!("No {wanted} at this point. Select a {wanted}."));
+            }
             Err(error) => self.set_pick_status(&error),
         }
         true
@@ -121,6 +126,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             self.frame.pick.session = None;
             self.set_pick_status("Ready");
+        }
+    }
+
+    /// The item that the user sees at `position`, when the session accepts its kind.
+    fn pick_accepted_at(
+        &mut self,
+        session: &BeginPickArgs,
+        position: [i32; 2],
+    ) -> Result<Option<ViewportPickedEvent>, String> {
+        let graphic = match accepts_graphics(session) {
+            true => self.pick_graphic_at(position)?,
+            false => None,
+        };
+        let Some((graphic, radius)) = graphic else {
+            return match accepts_surfaces(session) {
+                true => self.pick_surface_at(position),
+                false => Ok(None),
+            };
+        };
+        let surface = match self.is_active_kind(DocumentKind::Part) {
+            true => self.pick_surface_at(position)?,
+            false => None,
+        };
+        let (ray, _) = self.view_line_at(position)?;
+        // A result mesh on a round face has its chords below the face, thus a small depth
+        // difference does not hide a graphic.
+        let covers = |face: &ViewportPickedEvent| {
+            !graphic.on_top && place_on(&ray, face.point) + radius < graphic.distance
+        };
+        match surface.filter(covers) {
+            Some(face) => Ok(accepts_surfaces(session).then_some(face)),
+            None => Ok(Some(graphic_event(graphic))),
         }
     }
 
@@ -161,17 +198,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn show_pick_prompt(&mut self, session: &BeginPickArgs) {
         let prompt = session.prompt.trim();
-        self.set_pick_status(if prompt.is_empty() {
-            DEFAULT_PROMPT
-        } else {
-            prompt
-        });
+        if prompt.is_empty() {
+            return self.set_pick_status(&format!("Select a {}", wanted_item(session)));
+        }
+        self.set_pick_status(prompt);
     }
 
     fn set_pick_status(&mut self, text: &str) {
         self.status_message = text.to_owned();
         self.workspace.set_status_text(text);
     }
+}
+
+/// A client that names no kind takes each kind that the viewport draws.
+fn accepts_kind(session: &BeginPickArgs, kinds: &[&str]) -> bool {
+    let mut accepted = session.accepts.iter().flatten().peekable();
+    accepted.peek().is_none() || accepted.any(|kind| kinds.contains(&kind.as_str()))
+}
+
+fn accepts_surfaces(session: &BeginPickArgs) -> bool {
+    accepts_kind(session, &SURFACE_KINDS)
+}
+
+fn accepts_graphics(session: &BeginPickArgs) -> bool {
+    accepts_kind(session, &[GRAPHICS_KIND])
+}
+
+fn wanted_item(session: &BeginPickArgs) -> &'static str {
+    match accepts_surfaces(session) {
+        true => "face",
+        false => "client graphic",
+    }
+}
+
+/// The position of `point` on the ray, in lengths of its direction.
+fn place_on(ray: &ViewRay, point: [f64; 3]) -> f64 {
+    let dot = |a: [f64; 3], b: [f64; 3]| -> f64 { a.iter().zip(b).map(|(a, b)| a * b).sum() };
+    let offset = std::array::from_fn(|axis| point[axis] - ray.origin[axis]);
+    dot(offset, ray.direction) / dot(ray.direction, ray.direction)
 }
 
 fn validate_pick(args: &BeginPickArgs) -> Result<(), Error> {

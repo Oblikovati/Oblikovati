@@ -2,9 +2,9 @@
 //! What the window keeps from one frame to the next.
 
 use super::{
-    document_projection, edited_sketch, model_selection, navigation, section_view_modals,
-    shell_actions, sketch_marks, sketch_menu, sketch_overlay, sketch_preview, sketch_tool_input,
-    viewport_pick, work_overlay,
+    client_graphics, document_projection, edited_sketch, model_selection, navigation,
+    section_view_modals, shell_actions, sketch_marks, sketch_menu, sketch_overlay, sketch_preview,
+    sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::BrowserFeatureRow;
@@ -54,6 +54,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_approved_geom: bool,
     pub(super) pick: viewport_pick::ViewportPickState,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
+    pub(super) client_graphics: client_graphics::ClientGraphicsState,
     pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,

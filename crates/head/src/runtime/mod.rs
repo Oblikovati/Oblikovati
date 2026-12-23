@@ -14,6 +14,7 @@ mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
 mod builtin_commands;
+mod client_graphics;
 mod command_words;
 mod desktop_open;
 pub mod display_host;
@@ -351,6 +352,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_theme();
         self.refresh_parameter_editor();
         self.refresh_addin_panels();
+        self.refresh_viewport_legends();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
