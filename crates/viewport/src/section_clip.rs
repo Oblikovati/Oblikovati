@@ -238,7 +238,13 @@ pub(crate) fn split_triangle(
             let denom = di - dj;
             if denom.abs() > 1e-12 {
                 let t = (di / denom).clamp(0.0, 1.0);
-                let mid = lerp_vert(vi, vj, t);
+                // Two triangles with this side in opposite directions must get the same point,
+                // else the picture has an edge between them.
+                let mid = if vi.pos.partial_cmp(&vj.pos) == Some(std::cmp::Ordering::Greater) {
+                    lerp_vert(vj, vi, (dj / -denom).clamp(0.0, 1.0))
+                } else {
+                    lerp_vert(vi, vj, t)
+                };
                 in_poly.push(mid);
                 out_poly.push(mid);
             }
