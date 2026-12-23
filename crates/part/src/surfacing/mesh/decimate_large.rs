@@ -3,7 +3,7 @@
 //! (e.g., 1,000,000-triangle scan meshes; Milestone M49 Step 9B, #4258).
 
 use super::io::TriangleMesh;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /// Decimate a large triangle mesh toward `target_triangles` using Rossignac-Borrel uniform
 /// spatial vertex clustering, preserving surface shape by placing each clustered vertex at the
@@ -89,7 +89,7 @@ fn cluster_pass(mesh: &TriangleMesh, lo: [f64; 3], hi: [f64; 3], cell: f64) -> T
             remap[vi] = rep;
         }
     } else {
-        let mut grid: HashMap<(i64, i64, i64), usize> = HashMap::new();
+        let mut grid: BTreeMap<(i64, i64, i64), usize> = BTreeMap::new();
         for (vi, &p) in mesh.vertices.iter().enumerate() {
             let key = (
                 ((p[0] - lo[0]) * inv).floor() as i64,

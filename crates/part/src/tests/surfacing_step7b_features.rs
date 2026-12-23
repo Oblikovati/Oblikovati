@@ -124,6 +124,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
             SurfacingOperation::UntrimSurface {
                 body: Box::new(trimmed_body),
                 face_index: 0,
+                last_only: false,
             },
             15.9,
             16.1,

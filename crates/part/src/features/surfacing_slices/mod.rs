@@ -4,7 +4,10 @@
 
 mod base_panels;
 mod between_panels;
+pub(crate) mod curve_edit;
+mod curve_input;
 mod curve_panels;
+pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
 mod edits;
@@ -18,6 +21,7 @@ mod edits_stitch;
 mod freeform_mesh;
 mod freeform_panels;
 pub(crate) mod freeform_round;
+pub(crate) mod keypoint_curve;
 mod modify;
 mod panel_parts;
 mod primary;
@@ -25,6 +29,9 @@ mod primary_panels;
 mod primary_values;
 mod refine_panels;
 mod shape_panels;
+mod source_args;
+pub(crate) mod surface_primitive;
+pub(crate) mod surface_repair;
 
 use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
 
@@ -133,9 +140,28 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
         PartFeatureDefinition::Surfacing(s) if s.tool() == KIND_BOUNDARY_PATCH => {
             Some(PartFeatureKind::BoundaryPatch)
         }
-        PartFeatureDefinition::Surfacing(s) => Some(surfacing_op_kind(s.operation())),
+        PartFeatureDefinition::Surfacing(s) => {
+            Some(tool_kind(s.tool()).unwrap_or(surfacing_op_kind(s.operation())))
+        }
         _ => None,
     }
+}
+
+/// Two tools can make the same operation; the tool of the feature then selects the panel.
+fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
+    use PartFeatureKind as Kind;
+    let kinds = [
+        (curve_surface::KIND_RAIL, Kind::RailSurface),
+        (curve_surface::KIND_SQUARE, Kind::SquareSurface),
+        (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
+        (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
+        (curve_edit::KIND_EDIT_CURVE, Kind::EditCurve),
+        (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
+        (surface_repair::KIND_UNTRIM, Kind::UntrimSurface),
+        (surface_repair::KIND_EDIT_MESH, Kind::EditMesh),
+    ];
+    let found = kinds.into_iter().find(|(name, _)| *name == tool);
+    found.map(|(_, kind)| kind)
 }
 
 fn freeform_kind_from_def(

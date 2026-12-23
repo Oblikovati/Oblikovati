@@ -150,6 +150,8 @@ mod panel_surface_primary_tests;
 #[cfg(test)]
 mod panel_surface_refine_tests;
 #[cfg(test)]
+mod panel_surface_tools_tests;
+#[cfg(test)]
 mod part_kinds_tests;
 #[cfg(test)]
 mod slot_tests;

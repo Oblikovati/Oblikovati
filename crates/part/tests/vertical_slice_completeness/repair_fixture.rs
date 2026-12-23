@@ -35,7 +35,7 @@ impl PartFixture {
             PartFeatureKind::FreeformTorus => {
                 ("freeformTorus", json!({ "radius": "4 cm", "ring": "1 cm" }))
             }
-            surfacing => return self.surfacing_wire_create(surfacing),
+            surfacing => return self.curve_wire_create(surfacing),
         };
         self.add_feature(name, args)
     }
@@ -51,7 +51,10 @@ impl PartFixture {
             PartFeatureKind::FreeformCylinder
             | PartFeatureKind::FreeformSphere
             | PartFeatureKind::FreeformTorus => json!({ "radius": "3 cm" }),
-            _ => return false,
+            other => match Self::curve_edit_args(other) {
+                Some(args) => args,
+                None => return false,
+            },
         };
         req.args = JsonValue(Some(args));
         true

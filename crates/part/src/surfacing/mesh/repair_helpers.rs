@@ -9,10 +9,10 @@ use super::{
 use crate::surfacing::primary_surfaces::{
     orthogonal_unit, vec_add, vec_cross, vec_dist, vec_dot, vec_normalize, vec_scale, vec_sub,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) fn count_undirected_edges(triangles: &[[usize; 3]]) -> HashMap<(usize, usize), usize> {
-    let mut counts = HashMap::new();
+pub(crate) fn count_undirected_edges(triangles: &[[usize; 3]]) -> BTreeMap<(usize, usize), usize> {
+    let mut counts = BTreeMap::new();
     for &[a, b, c] in triangles {
         for (u, v) in [(a, b), (b, c), (c, a)] {
             *counts.entry(canonical_edge(u, v)).or_insert(0) += 1;
@@ -50,8 +50,8 @@ pub(crate) fn build_vertex_neighbors(n: usize, triangles: &[[usize; 3]]) -> Vec<
 pub(crate) fn trace_boundary_loop(
     start: usize,
     first_next: usize,
-    next_map: &HashMap<usize, Vec<usize>>,
-    visited_edges: &mut HashSet<(usize, usize)>,
+    next_map: &BTreeMap<usize, Vec<usize>>,
+    visited_edges: &mut BTreeSet<(usize, usize)>,
 ) -> Option<Vec<usize>> {
     let mut loop_verts = vec![start];
     let mut curr = first_next;
@@ -212,7 +212,7 @@ pub(crate) fn find_best_collapsible_edge(
 
 fn boundary_corner_flags(
     verts: &[[f64; 3]],
-    edge_counts: &HashMap<(usize, usize), usize>,
+    edge_counts: &BTreeMap<(usize, usize), usize>,
 ) -> Vec<bool> {
     let mut b_adj = vec![Vec::new(); verts.len()];
     for (&(u, v), &count) in edge_counts {
@@ -270,7 +270,7 @@ fn collapse_preserves_normals(
 }
 
 pub(crate) fn compact_mesh(verts: &[[f64; 3]], tris: &[Option<[usize; 3]>]) -> TriangleMesh {
-    let mut remap: HashMap<usize, usize> = HashMap::new();
+    let mut remap: BTreeMap<usize, usize> = BTreeMap::new();
     let mut out_verts = Vec::new();
     let mut out_tris = Vec::new();
     for &[a, b, c] in tris.iter().flatten() {

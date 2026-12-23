@@ -16,7 +16,7 @@ use serde_json::json;
 fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
     json!({
         "degree": 1,
-        "control_points": [a, b],
+        "controlPoints": [a, b],
         "weights": [1.0, 1.0],
         "knots": [0.0, 0.0, 1.0, 1.0]
     })

@@ -87,6 +87,14 @@ pub enum PartFeatureKind {
     FreeformCylinder,
     FreeformSphere,
     FreeformTorus,
+    RailSurface,
+    SquareSurface,
+    RevolvedSurface,
+    SurfacePrimitive,
+    EditCurve,
+    KeypointCurve,
+    UntrimSurface,
+    EditMesh,
 }
 
 impl PartFeatureKind {
@@ -171,6 +179,14 @@ impl PartFeatureKind {
         Self::FreeformCylinder,
         Self::FreeformSphere,
         Self::FreeformTorus,
+        Self::RailSurface,
+        Self::SquareSurface,
+        Self::RevolvedSurface,
+        Self::SurfacePrimitive,
+        Self::EditCurve,
+        Self::KeypointCurve,
+        Self::UntrimSurface,
+        Self::EditMesh,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

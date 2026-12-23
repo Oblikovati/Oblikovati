@@ -2,7 +2,11 @@
 //! The name that `features.add` and `features.list` have for each kind of feature.
 use crate::features::{
     PartFeatureKind, copy_object, finish, imate, mark, repair_body, slot, source_files,
-    surfacing_slices::freeform_round, ucs,
+    surfacing_slices::{
+        curve_edit, curve_surface, freeform_round, keypoint_curve, surface_primitive,
+        surface_repair,
+    },
+    ucs,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -170,6 +174,23 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     ),
     (PartFeatureKind::FreeformSphere, freeform_round::KIND_SPHERE),
     (PartFeatureKind::FreeformTorus, freeform_round::KIND_TORUS),
+    (PartFeatureKind::RailSurface, curve_surface::KIND_RAIL),
+    (PartFeatureKind::SquareSurface, curve_surface::KIND_SQUARE),
+    (
+        PartFeatureKind::RevolvedSurface,
+        curve_surface::KIND_REVOLVE,
+    ),
+    (
+        PartFeatureKind::SurfacePrimitive,
+        surface_primitive::KIND_PRIMITIVE,
+    ),
+    (PartFeatureKind::EditCurve, curve_edit::KIND_EDIT_CURVE),
+    (
+        PartFeatureKind::KeypointCurve,
+        keypoint_curve::KIND_KEYPOINT_CURVE,
+    ),
+    (PartFeatureKind::UntrimSurface, surface_repair::KIND_UNTRIM),
+    (PartFeatureKind::EditMesh, surface_repair::KIND_EDIT_MESH),
 ];
 
 const _: () = {

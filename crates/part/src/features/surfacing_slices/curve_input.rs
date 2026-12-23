@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The curves of a surface tool: references that the surface follows, or explicit NURBS curves.
-use super::panel_parts::shown_reference;
+use super::{panel_parts::shown_reference, source_args::SourceArgs};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -8,9 +8,7 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingGeometryRef, SurfacingInputRefs},
     },
-    features::{
-        spec::sel_val, wire_helpers::wire_err, wire_surfacing_refs::resolve_curve_input,
-    },
+    features::{spec::sel_val, wire_helpers::wire_err, wire_surfacing_refs::resolve_curve_input},
     surfacing::NurbsCurve3D,
 };
 use oblikovati_command_core::PanelValue;
@@ -44,14 +42,25 @@ impl<'a> CurveInputs<'a> {
         }
     }
 
+    pub(super) fn source(&self) -> SourceArgs<'a> {
+        SourceArgs {
+            args: self.args,
+            kind: self.kind,
+        }
+    }
+
     /// The curve of argument `key`. A value with control points is the curve itself.
     pub(super) fn curve(&mut self, key: &str) -> Result<NurbsCurve3D, DomainError> {
         let given = self.args.get(key).cloned().unwrap_or(Value::Null);
         let label = format!("{} {key} {given}", self.kind);
         self.count += 1;
-        let read = |cause| wire_err(&label, format!("a curve reference or a NURBS curve: {cause}"));
-        let is_curve = ["control_points", "controlPoints"];
-        if is_curve.iter().any(|points| given.get(points).is_some()) {
+        let read = |cause| {
+            wire_err(
+                &label,
+                format!("a curve reference or a NURBS curve: {cause}"),
+            )
+        };
+        if given.get("controlPoints").is_some() {
             return serde_json::from_value(given.clone()).map_err(read);
         }
         let item = serde_json::from_value(given.clone()).map_err(read)?;
@@ -60,7 +69,10 @@ impl<'a> CurveInputs<'a> {
         Ok(found.curve)
     }
 
-    pub(super) fn optional_curve(&mut self, key: &str) -> Result<Option<NurbsCurve3D>, DomainError> {
+    pub(super) fn optional_curve(
+        &mut self,
+        key: &str,
+    ) -> Result<Option<NurbsCurve3D>, DomainError> {
         match self.args.get(key).is_none_or(Value::is_null) {
             true => Ok(None),
             false => self.curve(key).map(Some),
@@ -69,13 +81,13 @@ impl<'a> CurveInputs<'a> {
 
     /// The references in the order of the curves. The recompute finds a curve by its position,
     /// so a mixture of references and explicit curves would replace a wrong curve.
-    pub(super) fn references(self) -> Result<SurfacingInputRefs, DomainError> {
+    pub(super) fn references(&mut self) -> Result<SurfacingInputRefs, DomainError> {
         if ![0, self.count].contains(&self.references.len()) {
             let expected = "all curves as references, or all as NURBS curves";
             return Err(wire_err(self.kind, expected));
         }
         Ok(SurfacingInputRefs {
-            sketch_curve_refs: self.references,
+            sketch_curve_refs: std::mem::take(&mut self.references),
             ..Default::default()
         })
     }

@@ -14,7 +14,10 @@ use crate::{
         rib, sculpt, shell, simplify, sketch_driven_pattern, slot, source_files,
         spec::PartSliceSpec,
         split,
-        surfacing_slices::{self, freeform_round},
+        surfacing_slices::{
+            self, curve_edit, curve_surface, freeform_round, keypoint_curve, surface_primitive,
+            surface_repair,
+        },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
 };
@@ -307,6 +310,23 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &freeform_round::SPHERE_SPEC,
     ),
     (PartFeatureKind::FreeformTorus, &freeform_round::TORUS_SPEC),
+    (PartFeatureKind::RailSurface, &curve_surface::RAIL_SPEC),
+    (PartFeatureKind::SquareSurface, &curve_surface::SQUARE_SPEC),
+    (
+        PartFeatureKind::RevolvedSurface,
+        &curve_surface::REVOLVE_SPEC,
+    ),
+    (
+        PartFeatureKind::SurfacePrimitive,
+        &surface_primitive::PRIMITIVE_SPEC,
+    ),
+    (PartFeatureKind::EditCurve, &curve_edit::EDIT_CURVE_SPEC),
+    (
+        PartFeatureKind::KeypointCurve,
+        &keypoint_curve::KEYPOINT_CURVE_SPEC,
+    ),
+    (PartFeatureKind::UntrimSurface, &surface_repair::UNTRIM_SPEC),
+    (PartFeatureKind::EditMesh, &surface_repair::EDIT_MESH_SPEC),
 ];
 
 const _: () = {

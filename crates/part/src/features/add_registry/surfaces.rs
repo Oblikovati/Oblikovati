@@ -2,10 +2,14 @@
 //! The surface and freeform features that `features.add` can make.
 use super::{AddKind, kind};
 use crate::features::{
-    arg_schema::surfaces as args, surfacing_slices::freeform_round, wire_ext, wire_surfacing,
-    wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform, wire_surfacing_fill,
-    wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network, wire_surfacing_primary,
-    wire_surfacing_ruled, wire_surfacing_subd, wire_surfacing_trim,
+    arg_schema::surfaces as args,
+    surfacing_slices::{
+        curve_edit, curve_surface, freeform_round, keypoint_curve, surface_primitive,
+        surface_repair,
+    },
+    wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
+    wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
+    wire_surfacing_primary, wire_surfacing_ruled, wire_surfacing_subd, wire_surfacing_trim,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -171,5 +175,53 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a freeform torus from a subdivision cage.",
         &freeform_round::TORUS_ARGS,
         freeform_round::add_torus,
+    ),
+    kind(
+        curve_surface::KIND_RAIL,
+        "Move a profile curve along one rail or between two rails.",
+        &curve_surface::RAIL_ARGS,
+        curve_surface::add_rail,
+    ),
+    kind(
+        curve_surface::KIND_SQUARE,
+        "Fill the region between four connected curves.",
+        &curve_surface::SQUARE_ARGS,
+        curve_surface::add_square,
+    ),
+    kind(
+        curve_surface::KIND_REVOLVE,
+        "Turn a profile curve about an axis into a surface.",
+        &curve_surface::REVOLVE_ARGS,
+        curve_surface::add_revolve,
+    ),
+    kind(
+        surface_primitive::KIND_PRIMITIVE,
+        "Make a plane, cube, cylinder, sphere, cone, or torus of surfaces.",
+        &surface_primitive::PRIMITIVE_ARGS,
+        surface_primitive::add_primitive,
+    ),
+    kind(
+        curve_edit::KIND_EDIT_CURVE,
+        "Reverse, rebuild, fair, planarize, offset, fillet, or project a curve.",
+        &curve_edit::EDIT_CURVE_ARGS,
+        curve_edit::add_edited_curve,
+    ),
+    kind(
+        keypoint_curve::KIND_KEYPOINT_CURVE,
+        "Make a line, an arc, or a circle from points.",
+        &keypoint_curve::KEYPOINT_CURVE_ARGS,
+        keypoint_curve::add_keypoint_curve,
+    ),
+    kind(
+        surface_repair::KIND_UNTRIM,
+        "Remove the trims of a surface.",
+        &surface_repair::UNTRIM_ARGS,
+        surface_repair::add_untrim,
+    ),
+    kind(
+        surface_repair::KIND_EDIT_MESH,
+        "Make a mesh from a surface, or change a mesh.",
+        &surface_repair::EDIT_MESH_ARGS,
+        surface_repair::add_edited_mesh,
     ),
 ];

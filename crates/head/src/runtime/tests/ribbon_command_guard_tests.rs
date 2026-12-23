@@ -97,7 +97,7 @@ fn unknown(names: &BTreeSet<String>) -> Vec<&str> {
 }
 
 /// The scenarios of these part commands wait for the command (#4395).
-const SCENARIOS_WITHOUT_COMMAND: [&str; 31] = [
+const SCENARIOS_WITHOUT_COMMAND: [&str; 15] = [
     "Inspect.Measure",
     "Part.CreateIPart",
     "Part.Decal",
@@ -110,24 +110,8 @@ const SCENARIOS_WITHOUT_COMMAND: [&str; 31] = [
     "Part.InsertIFeature",
     "Part.ShapeGenerator",
     "Surface.CenterPivot",
-    "Surface.CurveFillet",
-    "Surface.KeypointCurve",
     "Surface.LocalAxes",
-    "Surface.MeshHoleFill",
-    "Surface.NurbsToMesh",
-    "Surface.OffsetCurve",
-    "Surface.PlanarizeCurve",
-    "Surface.Primitive.Sphere",
-    "Surface.Primitive.Torus",
-    "Surface.ProjectCos",
-    "Surface.Rail",
-    "Surface.RebuildCurve",
-    "Surface.ReverseCurve",
-    "Surface.Revolve",
-    "Surface.Skin",
-    "Surface.Square",
     "Surface.Symmetry",
-    "Surface.Untrim",
     "View.Navigate",
 ];
 

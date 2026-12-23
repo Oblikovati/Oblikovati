@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The surface tools of #4395 that use curves, primitives, and meshes.
+use crate::slice_fixture::PartFixture;
+use oblikovati_part::PartFeatureKind;
+use serde_json::{Value, json};
+
+impl PartFixture {
+    /// Make one feature of this file, or give the kind to the surfacing fixture.
+    pub(crate) fn curve_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
+        let (name, args) = match kind {
+            PartFeatureKind::RailSurface => {
+                let [along, up, _, _] = self.frame();
+                ("rail", json!({ "profile": up, "rail1": along }))
+            }
+            PartFeatureKind::SquareSurface => {
+                let [c0, d0, c1, d1] = self.frame();
+                ("square", json!({ "c0": c0, "c1": c1, "d0": d0, "d1": d1 }))
+            }
+            PartFeatureKind::RevolvedSurface => {
+                let profile = self.line([6, 0, 0], [6, 4, 0]);
+                let args = json!({ "profile": profile, "axisDirection": [0, 1, 0] });
+                ("surfaceRevolve", args)
+            }
+            PartFeatureKind::EditCurve => {
+                let curve = self.line([0, 0, 0], [6, 0, 0]);
+                let args = json!({
+                    "curve": curve,
+                    "operation": "offset",
+                    "plane": "origin/plane/xy",
+                    "distance": "1 cm",
+                });
+                ("editCurve", args)
+            }
+            PartFeatureKind::KeypointCurve => (
+                "keypointCurve",
+                json!({ "shape": "circle", "points": [[0, 0, 0]], "radius": "2 cm" }),
+            ),
+            PartFeatureKind::SurfacePrimitive => (
+                "surfacePrimitive",
+                json!({ "shape": "sphere", "radius": "2 cm" }),
+            ),
+            surfacing => return self.repair_surface(surfacing),
+        };
+        self.add_feature(name, args)
+    }
+
+    fn repair_surface(&mut self, kind: PartFeatureKind) -> u64 {
+        match kind {
+            PartFeatureKind::UntrimSurface => {
+                self.surfacing_wire_create(PartFeatureKind::Trim);
+                let surface = self.last_body_key();
+                self.add_feature("untrim", json!({ "surface": surface }))
+            }
+            PartFeatureKind::EditMesh => {
+                self.add_feature(
+                    "surfacePrimitive",
+                    json!({ "shape": "sphere", "radius": "2 cm" }),
+                );
+                let surface = self.last_body_key();
+                let args = json!({ "surface": surface, "operation": "convert" });
+                self.add_feature("editMesh", args)
+            }
+            surfacing => self.surfacing_wire_create(surfacing),
+        }
+    }
+
+    /// The bottom, left, top, and right curves of a frame.
+    fn frame(&mut self) -> [Value; 4] {
+        [
+            self.line([0, 0, 0], [6, 0, 0]),
+            self.line([0, 0, 0], [0, 4, 0]),
+            self.line([0, 4, 0], [6, 4, 0]),
+            self.line([6, 0, 0], [6, 4, 0]),
+        ]
+    }
+
+    fn line(&mut self, start: [i32; 3], end: [i32; 3]) -> Value {
+        let args = json!({ "shape": "line", "points": [start, end] });
+        json!({ "featureId": self.add_feature("keypointCurve", args) })
+    }
+
+    pub(crate) fn curve_edit_args(kind: PartFeatureKind) -> Option<Value> {
+        Some(match kind {
+            PartFeatureKind::RailSurface | PartFeatureKind::SquareSurface => {
+                json!({ "crown": "2 mm" })
+            }
+            PartFeatureKind::RevolvedSurface => json!({ "angle": "90 deg" }),
+            PartFeatureKind::EditCurve => json!({ "distance": "2 cm" }),
+            PartFeatureKind::KeypointCurve | PartFeatureKind::SurfacePrimitive => {
+                json!({ "radius": "3 cm" })
+            }
+            PartFeatureKind::UntrimSurface => json!({ "stages": "last" }),
+            PartFeatureKind::EditMesh => json!({ "operation": "smooth", "passes": 2 }),
+            _ => return None,
+        })
+    }
+}

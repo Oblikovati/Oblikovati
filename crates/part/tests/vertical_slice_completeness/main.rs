@@ -6,6 +6,7 @@
 //! and ADR-0048 alias/chord rules.
 #![allow(unused_crate_dependencies)]
 
+mod curve_fixture;
 mod dressup_fixture;
 mod linked_datum_fixture;
 mod modify_fixture;
