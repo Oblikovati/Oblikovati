@@ -89,7 +89,6 @@ pub use dispatch::{
 pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
-pub use in_place_session::InPlaceReturnTarget;
 pub use oblikovati_drawing::SheetPicture;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};

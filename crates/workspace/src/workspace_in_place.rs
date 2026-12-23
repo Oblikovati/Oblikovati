@@ -35,12 +35,35 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_workspace::{InPlaceReturnTarget, MemoryDocumentFiles, Workspace};
-    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(workspace.return_in_place(InPlaceReturnTarget::Parent).is_err());
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).return_to_parent().is_err());
     /// ```
-    pub fn return_in_place(&mut self, target: InPlaceReturnTarget) -> Result<(), WorkspaceError> {
-        self.state.return_in_place(target)
+    pub fn return_to_parent(&mut self) -> Result<(), WorkspaceError> {
+        self.state.return_in_place(InPlaceReturnTarget::Parent)
+    }
+
+    /// Go from the component that is edited in place to the assembly where the edit started.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).return_to_top().is_err());
+    /// ```
+    pub fn return_to_top(&mut self) -> Result<(), WorkspaceError> {
+        self.state.return_in_place(InPlaceReturnTarget::Top)
+    }
+
+    /// Whether a return to the parent and a return to the top have work to do now.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert_eq!(oblikovati_workspace::Workspace::new(files).in_place_returns(), [false, false]);
+    /// ```
+    pub fn in_place_returns(&self) -> [bool; 2] {
+        let depth = self.in_place_depth();
+        let targets = [InPlaceReturnTarget::Parent, InPlaceReturnTarget::Top];
+        targets.map(|target| target.available_at(depth))
     }
 
     /// The number of levels from the top assembly to the component in front; 0 when the document in

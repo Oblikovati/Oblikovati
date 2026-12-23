@@ -9,7 +9,7 @@ pub(crate) type DocumentCamera = (CameraState, ProjectionTypeEnum);
 
 /// Where to go from a component that is edited in place.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum InPlaceReturnTarget {
+pub(crate) enum InPlaceReturnTarget {
     /// The assembly that contains the edited component.
     Parent,
     /// The assembly where the edit in place started.
@@ -18,13 +18,7 @@ pub enum InPlaceReturnTarget {
 
 impl InPlaceReturnTarget {
     /// The name in the menus and in the undo list.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::InPlaceReturnTarget;
-    /// assert_eq!(InPlaceReturnTarget::Top.label(), "Return to Top");
-    /// ```
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Parent => "Return to Parent",
             Self::Top => "Return to Top",
@@ -32,14 +26,7 @@ impl InPlaceReturnTarget {
     }
 
     /// The parent of the first level is the top, thus Top has its own work from level 2.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::InPlaceReturnTarget;
-    /// assert!(InPlaceReturnTarget::Parent.available_at(1));
-    /// assert!(!InPlaceReturnTarget::Top.available_at(1));
-    /// ```
-    pub fn available_at(self, depth: usize) -> bool {
+    pub(crate) fn available_at(self, depth: usize) -> bool {
         match self {
             Self::Parent => depth >= 1,
             Self::Top => depth >= 2,

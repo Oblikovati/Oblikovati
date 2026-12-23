@@ -9,7 +9,7 @@ use crate::{
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::MemoryDocumentFiles;
-use oblikovati_workspace::{InPlaceReturnTarget, Workspace, WorkspaceHost};
+use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 const NEAR: f64 = 1e-9; // tol:test
@@ -37,7 +37,6 @@ impl Bench {
         let top = create_document(&host, "assembly", "Top");
         let sub_row = place(&host, sub, "Sub:1", at_x(10.0));
         let loose_row = place(&host, part, "Loose:1", IDENTITY);
-        drop(host);
         Self {
             ws,
             guids,
@@ -107,25 +106,17 @@ fn assert_near<const N: usize>(actual: [f64; N], expected: [f64; N]) {
 fn a_return_goes_one_level_up_or_to_the_top() {
     let mut bench = Bench::new();
     let (sub, top) = (bench.sub, bench.top);
-    assert!(
-        bench
-            .ws
-            .return_in_place(InPlaceReturnTarget::Parent)
-            .is_err()
-    );
+    assert!(bench.ws.return_to_parent().is_err());
     bench.ws.edit_in_place(&[bench.sub_row]).unwrap();
     assert_eq!(bench.front(), (sub, 1));
-    let refused = bench.ws.return_in_place(InPlaceReturnTarget::Top);
+    let refused = bench.ws.return_to_top();
     assert!(refused.unwrap_err().to_string().contains("got level 1"));
     bench.ws.edit_in_place(&[bench.leaf_row]).unwrap();
     assert_eq!(bench.front(), (bench.part, 2));
-    bench
-        .ws
-        .return_in_place(InPlaceReturnTarget::Parent)
-        .unwrap();
+    bench.ws.return_to_parent().unwrap();
     assert_eq!(bench.front(), (sub, 1));
     bench.ws.edit_in_place(&[bench.leaf_row]).unwrap();
-    bench.ws.return_in_place(InPlaceReturnTarget::Top).unwrap();
+    bench.ws.return_to_top().unwrap();
     assert_eq!(bench.front(), (top, 0));
 }
 
@@ -135,7 +126,7 @@ fn undo_and_redo_go_through_the_levels_and_the_changes_in_order() {
     let (part, top) = (bench.part, bench.top);
     bench.enter_leaf();
     bench.grow_part();
-    bench.ws.return_in_place(InPlaceReturnTarget::Top).unwrap();
+    bench.ws.return_to_top().unwrap();
     let grown = bench.top_volume();
     let state = bench.call(METHOD_TRANSACTION_STATE, json!({}));
     assert_eq!(state["nextUndo"], "Return to Top", "{state}");
@@ -192,7 +183,7 @@ fn the_view_does_not_move_and_shows_the_other_components() {
     // The loose block fills x = 0 to 2 of the top assembly, and the edited one starts at x = 14.
     assert_near(x_range(&shown.surroundings), [-14.0, -12.0]);
 
-    bench.ws.return_in_place(InPlaceReturnTarget::Top).unwrap();
+    bench.ws.return_to_top().unwrap();
     assert_near(bench.ws.camera().eye, camera.eye);
     let shown = bench.ws.active_display_snapshot().unwrap().unwrap();
     assert!(shown.surroundings.is_empty());
@@ -214,7 +205,7 @@ fn a_document_that_comes_to_the_front_by_itself_is_not_edited_in_place() {
     assert_eq!(bench.ws.in_place_depth(), 0);
     bench.ws.set_active_document(part).unwrap();
     assert_eq!(bench.ws.in_place_depth(), 2, "the edit in place waited");
-    bench.ws.return_in_place(InPlaceReturnTarget::Top).unwrap();
+    bench.ws.return_to_top().unwrap();
     bench.ws.set_active_document(part).unwrap();
     assert_eq!(bench.ws.in_place_depth(), 0);
     assert_eq!(bench.ws.camera().eye, own_eye);
