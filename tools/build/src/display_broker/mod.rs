@@ -59,8 +59,11 @@ pub(crate) fn plan_single_for_host(
     force_headless: bool,
     software_vulkan: bool,
 ) -> BuildResult<BrokerPlan> {
-    let (renderer_mode, vk_icd_override) = resolve_renderer(caps, software_vulkan)?;
     let (display_mode, use_xvfb_wrapper) = resolve_single_display(caps, force_headless)?;
+    // Xvfb has no DRI3, and a hardware driver cannot show its pictures without it (#4406).
+    let private = display_mode == "managed-xvfb" && caps.explicit_vk_icd.is_none();
+    let software = software_vulkan || (private && !caps.lavapipe_icds.is_empty());
+    let (renderer_mode, vk_icd_override) = resolve_renderer(caps, software)?;
     let env = build_broker_env(vk_icd_override, None);
     Ok(BrokerPlan {
         renderer_mode: renderer_mode.to_owned(),
@@ -79,18 +82,20 @@ fn resolve_single_display(
     if !caps.is_linux {
         return Ok(("native-desktop", false));
     }
-    if force_headless || (!caps.has_display && caps.active_xvfb_slots.is_none()) {
-        if caps.has_xvfb_stack {
-            return Ok(("managed-xvfb", true));
-        }
-        return Err("managed Xvfb display requires Xvfb, openbox, and xprop".into());
+    if caps.active_xvfb_slots.is_some() {
+        return Ok(("managed-xvfb", false));
     }
-    let mode = if caps.active_xvfb_slots.is_some() {
-        "managed-xvfb"
-    } else {
-        "native-desktop"
-    };
-    Ok((mode, false))
+    if !force_headless && caps.has_display {
+        return Ok(("native-desktop", false));
+    }
+    if caps.has_xvfb_stack {
+        return Ok(("managed-xvfb", true));
+    }
+    Err(
+        "managed Xvfb display requires Xvfb, openbox, and xprop; `--desktop` gives your own \
+         desktop to the tests"
+            .into(),
+    )
 }
 
 /// Compute a pure display/GPU plan from explicit host capabilities.
@@ -376,3 +381,5 @@ fn non_empty_env(name: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, target_os = "linux"))]
+mod wrapper_tests;
