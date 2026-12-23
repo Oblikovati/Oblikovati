@@ -11,6 +11,8 @@ use cucumber::gherkin::Step;
 use oblikovati_api::wire::{CreateDocumentArgs, DocumentInfo, OpenDocumentArgs};
 use std::path::{Path, PathBuf};
 
+pub(crate) use crate::steps::live_checks::assert_camera_valid;
+
 pub(crate) fn ensure_app_running(world: &mut BddWorld) {
     if world.process.is_none() {
         world
@@ -291,19 +293,6 @@ pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], conte
             .iter()
             .any(|t| lower.contains(&t.to_ascii_lowercase())),
         "{context}: expected status text to mention one of {terms:?}, got {status:?}"
-    );
-}
-
-pub(crate) fn assert_camera_valid(world: &BddWorld) {
-    let cam = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera should succeed");
-    assert!(
-        cam.eye.x.is_finite() && cam.eye.y.is_finite() && cam.eye.z.is_finite(),
-        "expected finite camera eye coordinates"
     );
 }
 

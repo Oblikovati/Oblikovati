@@ -11,7 +11,7 @@ use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
         AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, MeasureArgs,
-        ModelHealthArgs, ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
+        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
     },
 };
 use serde_json::Value;
@@ -21,6 +21,7 @@ pub(super) use super::shared_fixtures::{
     ensure_live_conical_solid, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
     open_part_fixture,
 };
+pub(super) use crate::steps::live_checks::assert_model_healthy;
 
 #[then("accepting reduces the part volume")]
 fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
@@ -300,17 +301,6 @@ pub(super) fn assert_volume_reduced(world: &mut BddWorld) {
         );
     }
     world.part.last_volume_cm3 = Some(current);
-}
-
-/// Assert the document model health reports zero sick features.
-pub(super) fn assert_model_healthy(world: &BddWorld) {
-    let health = world
-        .client()
-        .expect("wire client")
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.modelHealth");
-    assert_eq!(health.sick_count, 0, "expected 0 sick features");
 }
 
 /// Assert the model tree contains at least `min_features` features and at least `min_bodies` bodies.
