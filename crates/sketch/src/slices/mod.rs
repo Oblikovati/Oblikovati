@@ -8,6 +8,7 @@ mod constraint_slice;
 mod curve_picks;
 #[cfg(test)]
 mod dimension_edit_tests;
+mod dimension_measure;
 mod dimension_operands;
 mod doctor;
 mod line_inference;

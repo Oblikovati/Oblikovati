@@ -14,11 +14,15 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolPick};
 use oblikovati_foundation::{DocumentId, SketchConstraintId};
-use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId};
+use oblikovati_sketch::{
+    DocumentSketchId, Sketch2D, SketchConstraintKind, SketchConstraintSlice, SketchEntityId,
+};
 use oblikovati_storage::DocumentFiles;
 
 /// These tools use the position of the click, thus a selection is not sufficient for them.
 const CLICKED_POSITION_TOOLS: [&str; 3] = ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"];
+
+const DIMENSION_TOOL: &str = "Sketch.Dimension";
 
 /// The role of a pick that comes from the selection, and not from a click.
 const SELECTED_ENTITY_ROLE: &str = "selection";
@@ -206,6 +210,69 @@ impl<F: DocumentFiles> Workspace<F> {
             })
         });
         edit.map(|_| ())
+    }
+
+    /// The selected dimensions of the open sketch, and for each one if it is driven.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.selected_sketch_dimensions().is_empty());
+    /// ```
+    pub fn selected_sketch_dimensions(&self) -> Vec<(u64, bool)> {
+        let Some(geometry) = self.edited_geometry() else {
+            return Vec::new();
+        };
+        let selected = self.selected_sketch_constraints().into_iter();
+        let driven = |id| geometry.dimension_is_reference(SketchConstraintId(id)).ok();
+        selected.filter_map(|id| Some((id, driven(id)?))).collect()
+    }
+
+    /// Make the selected dimensions driven, or let all of them set their sizes when they are
+    /// driven now. This is one step in the history.
+    ///
+    /// # Errors
+    /// Refuses a dimension that would over-constrain the sketch; then nothing changes.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.toggle_driven_dimensions().is_err());
+    /// ```
+    pub fn toggle_driven_dimensions(&mut self) -> Result<bool, WorkspaceError> {
+        let selected = self.selected_sketch_dimensions();
+        let open = self.open_sketch().filter(|_| !selected.is_empty());
+        let (document, sketch) = open.ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "driven dimension: expected a selected dimension in the open sketch".into(),
+            )
+        })?;
+        let driven = !selected.iter().all(|(_, driven)| *driven);
+        let edit = self.state.edit_part(document, "Driven Dimension", |part| {
+            let mut changed = selected.iter().filter(|(_, before)| *before != driven);
+            changed.try_for_each(|(id, _)| part.set_sketch_dimension_driven(sketch, *id, driven))
+        });
+        edit.map(|_| driven)
+    }
+
+    /// The sizes that the active Dimension tool can measure, and the one that is chosen.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.dimension_measures().is_empty());
+    /// ```
+    pub fn dimension_measures(&self) -> Vec<(&'static str, bool)> {
+        let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+        let tool = self.state.repl.active_tool();
+        let tool = tool.filter(|tool| tool.command_id() == DIMENSION_TOOL);
+        let Some((tool, geometry)) = tool.zip(self.edited_geometry()) else {
+            return Vec::new();
+        };
+        slice.measures(&tool.commit_values(), geometry)
     }
 
     /// Give the selected entities to the sketch command that starts, and clear the selection.
