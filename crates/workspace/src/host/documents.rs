@@ -386,12 +386,12 @@ fn collect_feature_errors(
         .collect()
 }
 
-fn feature_error_from_record<E: std::fmt::Debug>(
+fn feature_error_from_record<E: std::fmt::Display>(
     doc: &oblikovati_part::PartDocument,
     rec: &oblikovati_part::FeatureHealthRecord<E>,
 ) -> Option<FeatureError> {
     let message = match &rec.status {
-        FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
+        FeatureEvaluationStatus::Failed(err) => err.to_string(),
         FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
         _ => return None,
     };

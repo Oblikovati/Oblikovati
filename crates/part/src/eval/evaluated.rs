@@ -163,7 +163,7 @@ impl EvaluatedPart {
         };
         match &rec.status {
             FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => String::new(),
-            FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
+            FeatureEvaluationStatus::Failed(err) => err.to_string(),
             FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
             FeatureEvaluationStatus::Blocked { drivers } => format!("blocked by {drivers:?}"),
         }

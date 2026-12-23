@@ -157,7 +157,7 @@ fn feature_health(evaluated: &EvaluatedPart, raw_id: u64) -> (bool, String) {
         FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => {
             (true, String::new())
         }
-        FeatureEvaluationStatus::Failed(err) => (false, format!("{err:?}")),
+        FeatureEvaluationStatus::Failed(err) => (false, err.to_string()),
         FeatureEvaluationStatus::ConditionFailed(err) => (false, err.to_string()),
         FeatureEvaluationStatus::Blocked { drivers } => (false, format!("blocked by {drivers:?}")),
     }

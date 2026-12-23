@@ -22,6 +22,7 @@ mod combine_evaluation;
 mod copy_object_evaluation;
 mod delete_face_evaluation;
 mod extend_surface_evaluation;
+mod failure_text;
 mod finish_evaluation;
 mod fit_mesh_face_evaluation;
 mod freeform_evaluation;
