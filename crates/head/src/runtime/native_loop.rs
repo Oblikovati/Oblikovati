@@ -156,7 +156,9 @@ impl NativeLoopContext {
         &mut self,
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     ) -> Result<(), String> {
-        previews::keep_front_picture(&mut self.view, desktop, self.state.presented_document)?;
+        if self.view.is_presentable() {
+            previews::keep_front_picture(&mut self.view, desktop, self.state.presented_document)?;
+        }
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
@@ -168,7 +170,13 @@ impl NativeLoopContext {
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
-        self.submit_and_present(desktop, &gui_output.draws)
+        let presented = self.submit_and_present(desktop, &gui_output.draws);
+        // The window can become hidden during the frame. That ended the application (#4308).
+        if self.view.is_presentable() {
+            presented
+        } else {
+            Ok(())
+        }
     }
 
     fn submit_and_present(
@@ -176,6 +184,9 @@ impl NativeLoopContext {
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
         frame: &oblikovati_viewport::GuiFrame,
     ) -> Result<(), String> {
+        if !self.view.is_presentable() {
+            return Ok(());
+        }
         let submission = self.view.submit_gui_frame_checked(&self.compiler, frame)?;
         if matches!(submission, ViewportGuiSubmission::Accepted)
             && previews::present_with_front_picture(&mut self.view, desktop)?

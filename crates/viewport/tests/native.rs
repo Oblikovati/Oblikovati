@@ -77,7 +77,9 @@ fn verify_resize_and_mapping(view: &mut Viewport) {
     assert!(resized.surface_generation > first.surface_generation);
     view.set_camera(ViewportCamera::default()).unwrap();
     verify_native(view);
+    assert!(view.is_presentable());
     view.set_mapped(false).unwrap();
+    assert!(!view.is_presentable());
     assert!(view.redraw().is_err());
     assert!(view.capture().is_err());
     assert!(view.native_pixels().is_err());

@@ -285,6 +285,15 @@ fn visibility_event_invalidates_previous_capture_even_when_extent_is_unchanged()
 }
 
 #[test]
+fn an_offscreen_view_is_presentable_until_it_closes() {
+    let (runtime, _) = runtime();
+    let mut view = runtime.open_offscreen([8, 8]).unwrap();
+    assert!(view.is_presentable());
+    view.close();
+    assert!(!view.is_presentable());
+}
+
+#[test]
 fn empty_fit_preserves_the_completed_frame_and_home_preserves_its_pivot() {
     let (runtime, _) = runtime();
     let mut view = runtime.open_offscreen([64, 48]).unwrap();
