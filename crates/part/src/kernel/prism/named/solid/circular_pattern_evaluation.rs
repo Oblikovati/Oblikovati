@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real B-rep evaluation for Part Pattern Circular Pattern features (#3918).
+use super::dressup_pattern::BlendSource;
 use super::eval_helpers::prism_refusal;
 use super::*;
 use crate::{
@@ -44,6 +45,32 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     input.base_point,
                     &input.occurrences,
                 ),
+            ResolvedCircularPatternFeatureKind::Fillet {
+                source,
+                fillet,
+                edges,
+            } => {
+                let size = fillet.radius;
+                let source = BlendSource {
+                    feature: source,
+                    size,
+                    edges,
+                };
+                self.evaluate_fillet_pattern(feature, body, source, fillet, &input.occurrences)
+            }
+            ResolvedCircularPatternFeatureKind::Chamfer {
+                source,
+                chamfer,
+                edges,
+            } => {
+                let size = chamfer.distance;
+                let source = BlendSource {
+                    feature: source,
+                    size,
+                    edges,
+                };
+                self.evaluate_chamfer_pattern(feature, body, source, chamfer, &input.occurrences)
+            }
         }
     }
 
@@ -120,7 +147,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn rotate_point(point: [f64; 3], origin: [f64; 3], direction: [f64; 3], radians: f64) -> [f64; 3] {
+pub(super) fn rotate_point(
+    point: [f64; 3],
+    origin: [f64; 3],
+    direction: [f64; 3],
+    radians: f64,
+) -> [f64; 3] {
     let len = (direction[0].powi(2) + direction[1].powi(2) + direction[2].powi(2)).sqrt();
     if len <= crate::tolerances::SINGULARITY_TOL {
         return point;

@@ -11,7 +11,6 @@ use crate::{
         circular_pattern::{
             CircularPatternAxisRef, CircularPatternDefinition, CircularPatternOrientation,
             CircularPatternPointRef, ResolvedCircularAxis, ResolvedCircularPatternFeature,
-            ResolvedCircularPatternFeatureKind,
         },
         extrusion_pattern::{ExtrusionPatternOccurrence, PatternPrismSource},
         work_geometry::DatumFaceResolver,
@@ -92,31 +91,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 "circular pattern non-extrusion features: expected a single source feature".into(),
             ));
         }
-        let (slot, target_key, kind) = match first.definition() {
-            PartFeatureDefinition::SketchEmboss(emboss) => {
-                let (key, source) = emboss.target_body();
-                let slot =
-                    resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
-                        .map_err(PartFeatureFailure::BodyReference)?;
-                let resolved = emboss
-                    .resolve_for_replay(snapshot, &self.datums)
-                    .map_err(PartFeatureFailure::EmbossInput)?;
-                (
-                    slot,
-                    key,
-                    ResolvedCircularPatternFeatureKind::Emboss {
-                        source: first_id,
-                        emboss: resolved,
-                    },
-                )
-            }
-            other => {
-                return Err(PartFeatureFailure::Unsupported(format!(
-                    "circular pattern source {first_id:?} ({}): expected an extrusion or an emboss",
-                    other.kind()
-                )));
-            }
-        };
+        let (key, body_source, kind) =
+            self.resolve_circular_target(snapshot, first_id, first.definition())?;
+        let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, body_source, key)
+            .map_err(PartFeatureFailure::BodyReference)?;
         let input = ResolvedCircularPatternFeature {
             axis,
             orientation: recipe.orientation,
@@ -132,7 +110,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         })?;
         let result = backend.evaluate_circular_pattern_feature(feature, body, input)?;
         backend
-            .verify_body_reference(&result, target_key)
+            .verify_body_reference(&result, key)
             .map_err(PartFeatureFailure::BodyReference)?;
         self.commit_replaced_body(slot, feature, result)
     }

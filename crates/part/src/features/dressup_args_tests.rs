@@ -212,20 +212,49 @@ fn a_body_moves_by_the_operations_in_their_sequence() {
     }
 }
 
-/// The pattern gave the body back without a change, and the feature stayed healthy (#4308).
+/// Four turns of 90 deg about the middle of the box give each vertical edge the blend (#4425).
 #[test]
-fn a_circular_pattern_of_a_blend_is_a_sick_feature() {
-    for (kind, size) in [("chamfer", "distance"), ("fillet", "radius")] {
+fn a_circular_pattern_repeats_a_blend_on_the_other_edges() {
+    let removed = [
+        ("chamfer", "distance", 0.01),
+        (
+            "fillet",
+            "radius",
+            2.0 * (1.0 - std::f64::consts::FRAC_PI_4) * 0.01,
+        ),
+    ];
+    for (kind, size, each) in removed {
         let mut part = box_part();
         let edges = json!([vertical(1.0, 0.0)]);
         let blend = part.add(kind, json!({ "edgesGeom": edges, size: "1 mm" }));
-        let args = json!({ "sourceFeatures": [blend["name"]], "count": 4 });
-        let reply = part.try_add("patternCircular", args).unwrap();
-        assert_eq!(reply["healthy"], false, "{kind}: {reply}");
-        let reason = reply["reason"].as_str().unwrap();
-        assert!(
-            reason.contains("expected an extrusion or an emboss"),
-            "{reason}"
-        );
+        let sources = json!([blend["name"]]);
+        let args = json!({ "sourceFeatures": sources, "count": 4, "axisPoint": [1.5, 0.5, 0.0] });
+        part.add("patternCircular", args);
+        part.assert_volume(2.0 - 4.0 * each);
+    }
+}
+
+#[test]
+fn a_pattern_of_a_blend_refuses_a_place_without_an_edge_and_an_unequal_bevel() {
+    let reason = |bevel: Value, pattern: &str, place: Value| {
+        let mut part = box_part();
+        let mut args = bevel;
+        args["edgesGeom"] = json!([vertical(1.0, 0.0)]);
+        let blend = part.add("chamfer", args);
+        let mut args = place;
+        args["sourceFeatures"] = json!([blend["name"]]);
+        let reply = part.try_add(pattern, args).unwrap();
+        assert_eq!(reply["healthy"], false, "{reply}");
+        reply["reason"].as_str().unwrap().to_owned()
+    };
+    let equal = json!({ "distance": "1 mm" });
+    let away = reason(equal, "patternCircular", json!({ "count": 4 }));
+    assert!(away.contains("occurrence 2: found 0 edges"), "{away}");
+    let unequal = json!({ "distance": "1 mm", "distance2": "2 mm", "chamferType": "twoDistances" });
+    let turn = json!({ "count": 4, "axisPoint": [1.5, 0.5, 0.0] });
+    let grid = json!({ "countX": 2, "stepX": [0.5, 0.0, 0.0] });
+    for (pattern, place) in [("patternCircular", turn), ("patternRectangular", grid)] {
+        let error = reason(unequal.clone(), pattern, place);
+        assert!(error.contains("expected EqualDistance"), "{error}");
     }
 }

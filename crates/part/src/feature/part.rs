@@ -17,6 +17,7 @@ mod boundary_patch_evaluation;
 mod builders;
 mod checkpoints;
 mod circular_pattern_evaluation;
+mod circular_pattern_target;
 mod combine_evaluation;
 mod copy_object_evaluation;
 mod delete_face_evaluation;

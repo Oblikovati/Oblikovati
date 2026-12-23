@@ -220,9 +220,11 @@ fn work_plane_and_circular_pattern_evaluation_coverage() {
     let fd = FilletDefinition::new(k1, vec![ve], c(0.2)).unwrap();
     let cid = step(&mut ch, |s, ids| s.create_chamfer("Ch", cd, ids));
     let fid = step(&mut fh, |s, ids| s.create_fillet("Fi", fd, ids));
-    // A blend has no tool body that the pattern can repeat; before, it had no effect and no error.
+    // Four turns of the square meet its four edges; three turns meet none (#4425).
     for (history, source) in [(&ch, cid), (&fh, fid)] {
         let r = mk(vec![source], 4, 360.0, false, CSp::Sweep);
+        assert!(matches!(run(history, r), FStat::Healthy));
+        let r = mk(vec![source], 3, 360.0, false, CSp::Sweep);
         assert!(matches!(run(history, r), FStat::Failed(_)));
     }
     let mut crec = mk(vec![c1], 4, 360.0, false, CSp::Sweep);

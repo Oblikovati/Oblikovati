@@ -449,6 +449,7 @@ mod delete_face_evaluation;
 mod direct_edit_evaluation;
 mod display_marks;
 mod draft_evaluation;
+mod dressup_pattern;
 pub(crate) mod eval_helpers;
 mod evaluator;
 mod extend_surface_evaluation;

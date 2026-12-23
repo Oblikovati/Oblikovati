@@ -179,6 +179,16 @@ pub enum ResolvedCircularPatternFeatureKind<'a> {
         source: FeatureId,
         emboss: ResolvedSketchEmboss<'a>,
     },
+    Fillet {
+        source: FeatureId,
+        fillet: crate::feature::fillet_options::ResolvedFillet,
+        edges: usize,
+    },
+    Chamfer {
+        source: FeatureId,
+        chamfer: crate::feature::chamfer_options::ResolvedChamfer,
+        edges: usize,
+    },
 }
 
 /// Resolved circular-pattern feature inputs ready for Martensite evaluation.
