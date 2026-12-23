@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #![allow(unused_crate_dependencies)]
-//! Integration tests covering all 59 extended 2D sketch and exchange wire endpoints
+//! Integration tests covering all 57 extended 2D sketch and exchange wire endpoints
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
@@ -13,13 +13,13 @@ use wire_harness::{
 };
 
 #[test]
-fn extra_wire_catalog_contains_all_59_methods_with_no_duplicates() {
+fn extra_wire_catalog_contains_all_57_methods_with_no_duplicates() {
     let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
         .iter()
         .copied()
         .collect();
-    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 59);
-    assert_eq!(unique.len(), 59);
+    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 57);
+    assert_eq!(unique.len(), 57);
 }
 
 #[test]
@@ -212,19 +212,6 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         },
     );
     assert!(off.entity_id > 0);
-
-    seed_circle_entity(&mut h, sk, [0.0, 0.0], 1.0);
-
-    let _: ListProfilesResult = h.call(METHOD_SKETCH_PROFILES, &SketchArgs { sketch_index: sk });
-    let props: RegionPropertiesResult = h.call(
-        METHOD_SKETCH_REGION_PROPERTIES,
-        &RegionPropertiesArgs {
-            sketch_index: sk,
-            profile_index: 0,
-            accuracy: "high".into(),
-        },
-    );
-    assert!((props.area - std::f64::consts::PI).abs() < 1e-6);
 }
 
 #[test]
@@ -286,48 +273,6 @@ fn seed_spline_entity(h: &mut Harness, sk: i64) -> u64 {
             .expect("spline");
         spline
     })
-}
-
-#[test]
-fn region_properties_ignores_construction_lines_and_measures_closed_loops() {
-    let mut h = Harness::new();
-    let sk = add_empty_test_sketch(&mut h, "LoopSk", SketchPlane::xy());
-    seed_square_with_construction_diagonal(&mut h, sk);
-    let props: RegionPropertiesResult = h.call(
-        METHOD_SKETCH_REGION_PROPERTIES,
-        &RegionPropertiesArgs {
-            sketch_index: sk,
-            profile_index: 0,
-            accuracy: "high".into(),
-        },
-    );
-    assert!((props.area - 4.0).abs() < 1e-6, "got area {}", props.area);
-    assert!(
-        (props.perimeter - 8.0).abs() < 1e-6,
-        "got perim {}",
-        props.perimeter
-    );
-}
-
-fn seed_square_with_construction_diagonal(h: &mut Harness, sk: i64) {
-    let segs = [
-        ([0.0, 0.0], [2.0, 0.0], false),
-        ([2.0, 0.0], [2.0, 2.0], false),
-        ([0.0, 2.0], [2.0, 2.0], false),
-        ([0.0, 0.0], [0.0, 2.0], false),
-        ([0.0, 0.0], [2.0, 2.0], true),
-    ];
-    for (p0, p1, construction) in segs {
-        draw(h, sk, |geometry, [start, end, line, _]| {
-            geometry.add_defining_point(start, p0).expect("start");
-            geometry.add_defining_point(end, p1).expect("end");
-            geometry.add_line(line, [start, end]).expect("line");
-            geometry
-                .set_curve_construction(&[line], construction)
-                .expect("construction");
-            line
-        });
-    }
 }
 
 #[test]

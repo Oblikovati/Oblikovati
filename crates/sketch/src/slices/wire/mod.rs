@@ -3,16 +3,15 @@
 
 mod blocks;
 mod constraints_dims;
+mod coordinate_frame;
 mod exchange;
 mod format_settings;
-mod frame_region;
 mod geometry_ops;
 mod lifecycle;
 mod pattern_offset;
 mod projection_conics;
 mod projection_curves;
 pub(crate) mod queries;
-mod region_loops;
 mod session;
 mod silhouette;
 mod text_media;
@@ -34,7 +33,7 @@ use oblikovati_parameters::ParameterCollection;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// All 59 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
+/// All 57 extended 2D sketch and AutoCAD exchange wire methods dispatched by [`dispatch_extra_wire`].
 pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
@@ -75,11 +74,9 @@ pub const EXTRA_WIRE_METHODS: &[&str] = &[
     METHOD_SKETCH_MOVE_DIMENSION,
     METHOD_SKETCH_OFFSET,
     METHOD_SKETCH_PREVIEW_COORDINATE_FRAME,
-    METHOD_SKETCH_PROFILES,
     METHOD_SKETCH_PROJECT,
     METHOD_SKETCH_PROJECT_SILHOUETTE,
     METHOD_SKETCH_REFERENCE_KEY,
-    METHOD_SKETCH_REGION_PROPERTIES,
     METHOD_SKETCH_RESOLVE_REFERENCE,
     METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
     METHOD_SKETCH_SET_BLOCK_DEFINITION_COLOR,
@@ -276,7 +273,7 @@ fn route_secondary_wire(
     format_settings::try_dispatch(ctx, method, request)
         .or_else(|| exchange::try_dispatch(ctx, method, request))
         .or_else(|| pattern_offset::try_dispatch(ctx, method, request))
-        .or_else(|| frame_region::try_dispatch(ctx, method, request))
+        .or_else(|| coordinate_frame::try_dispatch(ctx, method, request))
 }
 
 pub(super) fn decode_args<T: DeserializeOwned + Default>(

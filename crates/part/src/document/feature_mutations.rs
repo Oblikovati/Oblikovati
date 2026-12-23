@@ -8,7 +8,6 @@ use crate::{
     origin_visibility::OriginItem,
 };
 use oblikovati_foundation::{DomainError, NamedViewCamera};
-use oblikovati_sketch::DocumentSketchId;
 
 impl PartDocument {
     /// Append a validated feature to the real `PartFeatureGraph` and register with model states.
@@ -424,36 +423,6 @@ impl PartDocument {
     pub fn set_ipart_factory(&mut self, factory: Option<IpartFactory>) {
         self.extras.ipart_factory = factory;
         self.bump_generation();
-    }
-
-    /// Discover all bounded planar regions in `sketch_id` using real ADR-0041 Martensite extraction.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::{PartDocument, PrismResolutionPolicy};
-    /// use oblikovati_sketch::DocumentSketchId;
-    /// fn profiles(doc: &PartDocument, sketch_id: DocumentSketchId, policy: PrismResolutionPolicy) {
-    ///     let _regions = doc.discover_sketch_profiles(sketch_id, policy);
-    /// }
-    /// ```
-    pub fn discover_sketch_profiles(
-        &self,
-        sketch_id: DocumentSketchId,
-        policy: crate::kernel::PrismResolutionPolicy,
-    ) -> Result<Vec<crate::kernel::SketchRegionBoundary>, DomainError> {
-        let mut snapshot = self.to_eval_snapshot();
-        let datums = snapshot
-            .effective_work_geometry()
-            .evaluate_work_geometry(&snapshot.parameters)
-            .map_err(|e| validation_err("evaluate datums", e))?;
-        let outcome = snapshot.solve_pending_document_sketches_with_datums(
-            crate::eval_source::SketchSolveLimits::default(),
-            || false,
-            &datums,
-        );
-        snapshot.sketches = outcome.candidate;
-        crate::kernel::certified_sketch_regions_with_policy(&snapshot, sketch_id, policy)
-            .map_err(|e| validation_err("discover_sketch_profiles", e))
     }
 
     fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {

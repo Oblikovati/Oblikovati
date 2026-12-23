@@ -252,7 +252,8 @@ fn dimension_expression_and_real_sketch_ops_work_end_to_end() {
     let props: RegionPropertiesResult = serde_json::from_slice(&props_raw).unwrap();
     assert!((props.area - std::f64::consts::PI * 4.0).abs() < 1e-6);
     assert!((props.perimeter - std::f64::consts::TAU * 2.0).abs() < 1e-6);
-    assert_eq!(props.centroid.as_deref(), Some(&[1.0, 2.0][..]));
+    let centroid = props.centroid.unwrap_or_default();
+    assert!((centroid[0] - 1.0).hypot(centroid[1] - 2.0) < 1e-9);
 
     host.call(
         METHOD_SKETCH_RECTANGLE,

@@ -51,6 +51,7 @@ mod sketch_entity_contract_host;
 mod sketch_line_inference;
 mod sketch_mouse_picks;
 mod sketch_mouse_preview;
+mod sketch_open_profile_host;
 mod sketch_overlay_host;
 mod sketch_relation_geometry;
 mod sketch_relations_host;

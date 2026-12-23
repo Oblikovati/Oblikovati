@@ -66,6 +66,12 @@ impl ResolvedRegionList {
                     profile, resolution,
                 )?))
             }
+            // An open chain can cross a closed profile, and then a part of it divides the profile.
+            Err(failure) if matches!(failure.decline().cause, DeclineCause::OpenProfile { .. }) => {
+                build_intersecting_regions(profile, resolution)
+                    .map(Self::Intersecting)
+                    .map_err(|_| super::profile_decline::enrich_work_failure(profile, failure))
+            }
             Err(failure) => Err(super::profile_decline::enrich_work_failure(
                 profile, failure,
             )),
@@ -205,7 +211,7 @@ fn build_intersecting_regions(
     Ok(results)
 }
 
-fn build_profile_edges(
+pub(super) fn build_profile_edges(
     curves: &[ProfileCurve],
     vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
 ) -> Result<Vec<Edge>, EvaluationFailure> {
@@ -272,7 +278,8 @@ fn build_profile_edges(
     Ok(edges)
 }
 
-fn split_edges(sources: &[Edge]) -> Result<IndexedMapOfShape, EvaluationFailure> {
+/// Split the edges where they meet; the result keeps the history of each source edge.
+pub(super) fn fuse_edges(sources: &[Edge]) -> Result<BRepAlgoAPIBuilderAlgo, EvaluationFailure> {
     let mut arguments = List::default();
     for source in sources {
         arguments.append(source.clone().into_shape());
@@ -283,6 +290,11 @@ fn split_edges(sources: &[Edge]) -> Result<IndexedMapOfShape, EvaluationFailure>
     fuse.build().map_err(|cause| {
         Phase::Profile.native(Entity::Body, "fuse intersecting curves".into(), cause)
     })?;
+    Ok(fuse)
+}
+
+fn split_edges(sources: &[Edge]) -> Result<IndexedMapOfShape, EvaluationFailure> {
+    let fuse = fuse_edges(sources)?;
     let mut split = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(fuse.shape(), ShapeEnum::Edge, &mut split)
         .map_err(|cause| Phase::Profile.native(Entity::Body, "map split edges".into(), cause))?;
