@@ -184,7 +184,17 @@ fn lists_visible(world: &mut BddWorld) {
     "the MCAD Software starts with a writable copy of `fixtures/preferences/ribbon-normal` as its configuration directory"
 )]
 fn start_with_normal_profile(world: &mut BddWorld) {
-    open_fixture(world, "fixtures/preferences/ribbon-normal");
+    const PROFILE: &str = "fixtures/preferences/ribbon-normal";
+    let profile = world
+        .copy_pinned_fixture(PROFILE)
+        .expect("copy the profile");
+    // The snapshot has only the README of the profile; the harness makes the settings file.
+    world
+        .copy_pinned_fixture(&format!("{PROFILE}/ribbon-customization.xml"))
+        .expect("copy the ribbon settings");
+    world
+        .launch_app_with_profile(&profile)
+        .expect("start the application with the profile");
 }
 
 #[given("ribbon customization has not been opened earlier in the captured session")]

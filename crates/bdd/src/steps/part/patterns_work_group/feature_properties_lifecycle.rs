@@ -12,12 +12,11 @@ use crate::{
             click_part_widget, execute_part_command, right_click_part_widget, tap_part_key,
             type_part_text,
         },
-        shared_fixtures::ensure_live_solid_box,
+        shared_fixtures::{ensure_live_solid_box, import_into_part},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::ImportRequest;
 
 #[given(
     regex = r"^a (Properties panel|task dialog|in-canvas toolbar|work geometry input|Freeform task dialog) is open for (creating a new feature|editing a feature|editing a selection|choosing a reference|creating a new form) with a pending change$"
@@ -177,18 +176,7 @@ fn direct_edit_clears_and_stays_open(world: &mut BddWorld) {
 
 #[given(expr = "the user imports `{word}` into the part")]
 fn import_stl_into_part(world: &mut BddWorld, relative: String) {
-    let staged = world
-        .copy_pinned_fixture(&relative)
-        .expect("stage import fixture");
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .import(&ImportRequest {
-            path: staged.to_string_lossy().into_owned(),
-            ..Default::default()
-        })
-        .expect("documents.import");
+    import_into_part(world, &relative);
 }
 
 #[given(

@@ -9,11 +9,11 @@ use crate::{
             assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
             right_click_part_widget,
         },
+        shared_fixtures::import_into_part,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::ImportRequest;
 
 #[given(
     expr = "a disposable copy of the native fixture {string} is open in the 3D Model environment"
@@ -78,18 +78,7 @@ fn rgb_selector_is_disabled(world: &mut BddWorld) {
 
 #[given(expr = "the user imports {string} into the part")]
 fn user_imports_stl_into_part(world: &mut BddWorld, relative: String) {
-    let staged = world
-        .copy_pinned_fixture(&relative)
-        .expect("stage import fixture");
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .import(&ImportRequest {
-            path: staged.to_string_lossy().into_owned(),
-            ..Default::default()
-        })
-        .expect("documents.import");
+    import_into_part(world, &relative);
 }
 
 #[given("the user reopens Import, selects that STL and opens its options")]
