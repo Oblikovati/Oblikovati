@@ -2,9 +2,10 @@
 //! The solid features that `features.add` can make.
 use super::{AddKind, kind};
 use crate::features::{
-    arg_schema::solids as args, chamfer, circular_pattern, coil, combine, delete_face, direct_edit,
-    draft, emboss, extrude, fillet, hole, loft, mirror, move_body, rectangular_pattern,
-    replace_face, revolve, rib, sculpt, shell, split, sweep, thicken_offset, unwrap, wire_ext,
+    arg_schema::solids as args, bend_part, chamfer, circular_pattern, coil, combine, delete_face,
+    direct_edit, draft, emboss, extrude, fillet, finish, hole, loft, mark, mirror, move_body,
+    rectangular_pattern, replace_face, revolve, rib, sculpt, shell, sketch_driven_pattern, slot,
+    split, sweep, thicken_offset, thread, ucs, unwrap, wire_ext,
 };
 use oblikovati_api::wire::featureargs;
 
@@ -164,5 +165,47 @@ pub(super) const KINDS: &[AddKind] = &[
         "Add a given body as a base feature without parameters.",
         &args::NON_PARAMETRIC_BASE_FEATURE,
         |doc, eval, args| wire_ext::wire_add_non_parametric(doc, eval, args),
+    ),
+    kind(
+        featureargs::KIND_THREAD,
+        "Put a cosmetic thread on a cylindrical or conical face.",
+        &thread::ARGS,
+        thread::wire_add,
+    ),
+    kind(
+        slot::KIND_SLOT,
+        "Cut a machined slot from a face into a body.",
+        &slot::ARGS,
+        slot::wire_add,
+    ),
+    kind(
+        finish::KIND_FINISH,
+        "Give faces a coating, a treatment, or a texture.",
+        &finish::ARGS,
+        finish::wire_add,
+    ),
+    kind(
+        mark::KIND_MARK,
+        "Mark faces of a body with the curves of a sketch.",
+        &mark::ARGS,
+        mark::wire_add,
+    ),
+    kind(
+        featureargs::KIND_BEND_PART,
+        "Bend the solid body about a sketch line.",
+        &bend_part::ARGS,
+        bend_part::wire_add,
+    ),
+    kind(
+        featureargs::KIND_PATTERN_SKETCH_DRIVEN,
+        "Copy features to the points of a sketch.",
+        &sketch_driven_pattern::ARGS,
+        sketch_driven_pattern::wire_add,
+    ),
+    kind(
+        ucs::KIND_UCS,
+        "Add a coordinate system.",
+        &ucs::ARGS,
+        ucs::wire_add,
     ),
 ];

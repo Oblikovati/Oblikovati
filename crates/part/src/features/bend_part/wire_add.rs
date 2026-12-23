@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read the `features.add` arguments of a Bend Part.
+use crate::{
+    feature::bend_part::{BendDirection, BendMethod, BendPartDefinition, BendPartRecipe, BendSide},
+    features::{
+        add_registry::AddedFeature,
+        arg_schema::{ArgTable, NO_ARGS},
+        feature_args::{
+            datum_angle, flag_arg, index_arg, named_arg, optional_index_arg, positive_length,
+            require_unused, sole_solid_key,
+        },
+        spec::prelude::*,
+        wire_helpers::sketch_at_index,
+    },
+    sketch::SketchEntityId,
+};
+use oblikovati_sketch::DocumentSketchId;
+
+const SUBJECT: &str = "bend part";
+
+pub(crate) const ARGS: ArgTable = ArgTable {
+    integer: &["sketchIndex", "lineIndex"],
+    text: &["radius", "angle", "arcLength"],
+    boolean: &["flip"],
+    choice: &[(
+        "bendType",
+        &["radiusAndAngle", "radiusAndArcLength", "arcLengthAndAngle"],
+    )],
+    ..NO_ARGS
+};
+
+const METHODS: &[(&str, BendMethod)] = &[
+    ("radiusAndAngle", BendMethod::RadiusAndAngle),
+    ("radiusAndArcLength", BendMethod::RadiusAndArcLength),
+    ("arcLengthAndAngle", BendMethod::ArcLengthAndAngle),
+];
+
+/// Bend the only solid body of the part about one line of a sketch.
+pub(crate) fn wire_add(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> AddedFeature {
+    let sketch = sketch_at_index(doc, index_arg(v, "sketchIndex")?)?;
+    let method = named_arg(v, "bendType", METHODS, SUBJECT)?;
+    let [radius_cm, angle_rad, arc_length_cm] = sizes(doc, v, method)?;
+    let direction = match flag_arg(v, "flip", SUBJECT)? {
+        true => BendDirection::Down,
+        false => BendDirection::Up,
+    };
+    let recipe = BendPartRecipe {
+        version: 1,
+        body: sole_solid_key(doc, eval, SUBJECT)?,
+        sketch,
+        line_entity: bend_line(doc, sketch, v)?,
+        method,
+        radius_cm,
+        angle_rad,
+        arc_length_cm,
+        side: BendSide::default(),
+        direction,
+        bend_minimum: true,
+    };
+    let bend = BendPartDefinition::from_recipe(recipe).map_err(|cause| wire_err(SUBJECT, cause))?;
+    let definition = PartFeatureDefinition::BendPart(Box::new(bend));
+    Ok((json_name(v, "BendPart"), definition))
+}
+
+fn bend_line(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    v: &Value,
+) -> Result<SketchEntityId, DomainError> {
+    let index = optional_index_arg(v, "lineIndex")?.unwrap_or(0);
+    let placed = doc.sketches().get(sketch);
+    let placed = placed.map_err(|cause| wire_err(SUBJECT, cause))?;
+    let lines = placed.geometry().lines();
+    let line = usize::try_from(index)
+        .ok()
+        .and_then(|index| lines.get(index));
+    line.map(|line| line.id).ok_or_else(|| {
+        let expected = format!(
+            "the index of one of the {} lines of the sketch",
+            lines.len()
+        );
+        wire_err(format!("{SUBJECT} lineIndex {index}"), expected)
+    })
+}
+
+/// The radius, the angle, and the arc length. The size that the method calculates is zero, and a
+/// value for it is refused, because it would have no effect.
+fn sizes(doc: &PartDocument, v: &Value, method: BendMethod) -> Result<[f64; 3], DomainError> {
+    let length = |key| {
+        let length = positive_length(doc, v, key, SUBJECT)?;
+        let length = length.resolve(doc.parameters());
+        length.map_err(|cause| wire_err(format!("{SUBJECT} {key}"), cause))
+    };
+    let unused = |key| require_unused(v, &[key], SUBJECT);
+    match method {
+        BendMethod::RadiusAndAngle => {
+            unused("arcLength")?;
+            Ok([length("radius")?, angle(doc, v)?, 0.0])
+        }
+        BendMethod::RadiusAndArcLength => {
+            unused("angle")?;
+            Ok([length("radius")?, 0.0, length("arcLength")?])
+        }
+        BendMethod::ArcLengthAndAngle => {
+            unused("radius")?;
+            Ok([0.0, angle(doc, v)?, length("arcLength")?])
+        }
+    }
+}
+
+fn angle(doc: &PartDocument, v: &Value) -> Result<f64, DomainError> {
+    let subject = format!("{SUBJECT} angle");
+    let angle = datum_angle(doc, v, "angle")?;
+    let angle = angle.ok_or_else(|| wire_err(&subject, "an angle of more than zero"))?;
+    let radians = angle.resolve(doc.parameters());
+    radians.map_err(|cause| wire_err(subject, cause))
+}

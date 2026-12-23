@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compile-time exhaustive dispatch table and definition-to-kind classification for all 60
+//! Compile-time exhaustive dispatch table and definition-to-kind classification for all
 //! [`PartFeatureKind`] vertical slices.
 
 use crate::{
     feature::part::PartFeatureDefinition,
     features::{
-        PartFeatureKind, chamfer, circular_pattern, coil, combine, delete_body, delete_face,
-        direct_edit, draft, emboss, extrude, fillet, hole, loft, mirror, move_body,
-        rectangular_pattern, replace_face, revolve, rib, sculpt, shell, spec::PartSliceSpec, split,
-        surfacing_slices, sweep, thicken_offset, unwrap, work_axis, work_plane, work_point,
+        PartFeatureKind, bend_part, chamfer, circular_pattern, coil, combine, delete_body,
+        delete_face, direct_edit, draft, emboss, extrude, fillet, finish, hole, loft, mark, mirror,
+        move_body, rectangular_pattern, replace_face, revolve, rib, sculpt, shell,
+        sketch_driven_pattern, slot, spec::PartSliceSpec, split, surfacing_slices, sweep,
+        thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
 };
 
@@ -54,6 +55,13 @@ const fn dressup_and_pattern_kind(def: &PartFeatureDefinition) -> Option<PartFea
         D::RectangularPattern(_) => Some(PartFeatureKind::RectangularPattern),
         D::CircularPattern(_) => Some(PartFeatureKind::CircularPattern),
         D::Mirror(_) => Some(PartFeatureKind::Mirror),
+        D::Thread(_) => Some(PartFeatureKind::Thread),
+        D::Slot(_) => Some(PartFeatureKind::Slot),
+        D::Finish(_) => Some(PartFeatureKind::Finish),
+        D::Mark(_) => Some(PartFeatureKind::Mark),
+        D::BendPart(_) => Some(PartFeatureKind::BendPart),
+        D::SketchDrivenPattern(_) => Some(PartFeatureKind::SketchDrivenPattern),
+        D::Ucs(_) => Some(PartFeatureKind::Ucs),
         _ => None,
     }
 }
@@ -218,6 +226,16 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::Emboss, &emboss::SPEC),
     (PartFeatureKind::Rib, &rib::SPEC),
     (PartFeatureKind::Unwrap, &unwrap::SPEC),
+    (PartFeatureKind::Thread, &thread::SPEC),
+    (PartFeatureKind::Slot, &slot::SPEC),
+    (PartFeatureKind::Finish, &finish::SPEC),
+    (PartFeatureKind::Mark, &mark::SPEC),
+    (PartFeatureKind::BendPart, &bend_part::SPEC),
+    (
+        PartFeatureKind::SketchDrivenPattern,
+        &sketch_driven_pattern::SPEC,
+    ),
+    (PartFeatureKind::Ucs, &ucs::SPEC),
 ];
 
 const _: () = {

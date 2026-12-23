@@ -4,6 +4,7 @@
 mod add_registry;
 mod arg_edit;
 mod arg_schema;
+mod bend_part;
 mod chamfer;
 mod circular_pattern;
 mod coil;
@@ -17,9 +18,11 @@ mod extrude;
 mod feature_args;
 mod field;
 mod fillet;
+mod finish;
 mod hole;
 mod kind;
 mod loft;
+mod mark;
 mod mirror;
 mod move_body;
 mod panel_edit;
@@ -35,6 +38,8 @@ mod rib;
 mod sculpt;
 mod selection;
 mod shell;
+mod sketch_driven_pattern;
+mod slot;
 mod source_files;
 #[cfg(test)]
 mod source_files_tests;
@@ -43,7 +48,9 @@ mod split;
 mod surfacing_slices;
 mod sweep;
 mod thicken_offset;
+mod thread;
 mod tool;
+mod ucs;
 mod unwrap;
 mod wire;
 mod wire_body_analysis;
@@ -94,13 +101,19 @@ mod arg_schema_tests;
 #[cfg(test)]
 mod args_fixture;
 #[cfg(test)]
+mod bend_pattern_ucs_tests;
+#[cfg(test)]
 mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod finish_mark_tests;
+#[cfg(test)]
 mod item_outline_tests;
 #[cfg(test)]
 mod item_pick_tests;
+#[cfg(test)]
+mod modify_fixture;
 #[cfg(test)]
 mod panel_body_tools_tests;
 #[cfg(test)]
@@ -126,9 +139,13 @@ mod panel_surface_refine_tests;
 #[cfg(test)]
 mod part_kinds_tests;
 #[cfg(test)]
+mod slot_tests;
+#[cfg(test)]
 mod spatial_item_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod thread_tests;
 #[cfg(test)]
 mod tool_tests;
 #[cfg(test)]

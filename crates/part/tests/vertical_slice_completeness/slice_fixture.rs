@@ -167,7 +167,7 @@ impl PartFixture {
             PartFeatureKind::WorkPointAtReference => {
                 req.args = JsonValue(Some(json!({ "refs": [self.pt_refs[1]] })));
             }
-            surfacing => self.surfacing_edit_args(surfacing, &mut req),
+            other => self.modify_edit_args(other, &mut req),
         }
         req
     }
@@ -287,7 +287,7 @@ impl PartFixture {
                 None,
                 Some(vec![self.pt_refs[0].clone()]),
             ),
-            surfacing => self.surfacing_wire_create(surfacing),
+            other => self.modify_wire_create(other),
         }
     }
 

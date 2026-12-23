@@ -139,6 +139,17 @@ impl<'a> PanelInput<'a> {
         }
     }
 
+    /// A text, or nothing when the field is empty.
+    pub(crate) fn note(&mut self, id: &'static str) -> Result<Option<String>, DomainError> {
+        match self.value(id)? {
+            PanelValue::Text(text) => {
+                let text = text.trim();
+                Ok((!text.is_empty()).then(|| text.to_owned()))
+            }
+            _ => Err(self.refuse(id, "a text")),
+        }
+    }
+
     pub(crate) fn expression(&mut self, id: &'static str) -> Result<String, DomainError> {
         let text = match self.value(id)? {
             PanelValue::Expression(text) => text.trim().to_owned(),
