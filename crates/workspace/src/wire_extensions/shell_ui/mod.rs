@@ -3,6 +3,7 @@
 
 pub(crate) mod browser_panes;
 pub(crate) mod host_services;
+pub(crate) mod message_center;
 pub(crate) mod messaging;
 mod panel_controls;
 mod panel_events;

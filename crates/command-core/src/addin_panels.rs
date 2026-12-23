@@ -4,7 +4,11 @@
 //! The workspace keeps the panels and the window draws them. Both use these types, thus a control
 //! that the window draws has the same names as in the contract.
 
-use oblikovati_api::wire::{DockableWindowSpec, ModalDialogSpec, TaskPanelSpec};
+use oblikovati_api::wire::{
+    BeginProgressArgs, BrowserPaneSpec, DockableWindowSpec, ListErrorsResult, MiniToolbarSpec,
+    ModalDialogSpec, RegisterBalloonTipArgs, ShowFileDialogArgs, ShowPromptArgs, TaskPanelSpec,
+    UpdateProgressArgs, WorkspaceLayoutSpec,
+};
 
 /// All panels of the add-ins that the window can draw, in their order of creation.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -12,6 +16,18 @@ pub struct AddInPanelSpecs {
     pub windows: Vec<DockableWindowSpec>,
     pub task_panels: Vec<TaskPanelSpec>,
     pub modals: Vec<ModalDialogSpec>,
+    pub mini_toolbars: Vec<MiniToolbarSpec>,
+    pub browser_panes: Vec<BrowserPaneSpec>,
+    /// The questions that wait for an answer; the first one is the oldest.
+    pub prompts: Vec<ShowPromptArgs>,
+    pub file_dialogs: Vec<ShowFileDialogArgs>,
+    /// How each open progress bar started, and where it is now. The last one is the innermost.
+    pub progress: Vec<(BeginProgressArgs, UpdateProgressArgs)>,
+    pub balloon_tips: Vec<RegisterBalloonTipArgs>,
+    /// The content of the message center while it is open.
+    pub messages: Option<ListErrorsResult>,
+    /// The places that an add-in wants for the windows and the panes.
+    pub layout: WorkspaceLayoutSpec,
 }
 
 /// One control of one panel. The panel ID names a dockable window, a task panel, or a modal dialog.
@@ -92,4 +108,45 @@ pub enum AddInPanelEvent {
         dialog: String,
         accepted: bool,
     },
+    /// A new value of a control: "true" or "false", a number, the name of an option, or a text.
+    /// A button has no value.
+    MiniToolbarChanged {
+        toolbar: String,
+        control: String,
+        value: String,
+    },
+    /// The person pressed "ok", "apply", or "cancel".
+    MiniToolbarCommitted {
+        toolbar: String,
+        gesture: &'static str,
+    },
+    /// "select", "double", "expand", "collapse", or "menu" with the item of the menu.
+    BrowserNodeUsed {
+        pane: String,
+        node: String,
+        gesture: &'static str,
+        menu_item: String,
+    },
+    PromptAnswered {
+        prompt: String,
+        answer: String,
+        remembered: bool,
+    },
+    /// The dialog closed; it has no paths when the person cancelled it.
+    FilesChosen {
+        dialog: String,
+        paths: Vec<String>,
+    },
+    ProgressCancelled {
+        bar: i64,
+    },
+    BalloonTipClicked {
+        tip: String,
+    },
+    /// The person closed a tip, and maybe does not want to see it again.
+    BalloonTipClosed {
+        tip: String,
+        suppressed: bool,
+    },
+    MessagesClosed,
 }

@@ -25,10 +25,7 @@ pub(crate) trait WorkspaceWireDocAccess {
 #[derive(Default)]
 pub(crate) struct WorkspaceWireExtensions {
     pub(crate) views_styles: views_styles::ViewsStylesState,
-    messaging: shell_ui::messaging::MessagingState,
     pub(crate) panels: shell_ui::panels::PanelStore,
-    surfaces: shell_ui::surfaces::SurfacesState,
-    browser_panes: shell_ui::browser_panes::BrowserPanesState,
     scene_gizmos: shell_ui::scene_gizmos::SceneGizmosState,
     pub(crate) host_services: shell_ui::host_services::HostServicesState,
     sheet_metal: BTreeMap<u64, w3a::sheet_metal::SheetMetalRuleState>,
@@ -39,7 +36,7 @@ impl WorkspaceWireExtensions {
     const METHOD_GROUPS: &'static [&'static [&'static str]] = &[
         &views_styles::STYLES_METHODS,
         &views_styles::HIGHLIGHT_SET_METHODS,
-        &shell_ui::messaging::ERROR_METHODS,
+        &shell_ui::message_center::ERROR_METHODS,
         &shell_ui::messaging::PROGRESS_METHODS,
         &shell_ui::messaging::BALLOON_TIP_METHODS,
         &shell_ui::messaging::PROMPT_METHODS,
@@ -80,10 +77,7 @@ impl WorkspaceWireExtensions {
     ) -> Option<Result<Vec<u8>, Error>> {
         self.dispatch_part_records(docs, method, request)
             .or_else(|| self.views_styles.dispatch(method, request))
-            .or_else(|| self.messaging.dispatch(method, request))
             .or_else(|| self.panels.dispatch(method, request))
-            .or_else(|| self.surfaces.dispatch(method, request))
-            .or_else(|| self.browser_panes.dispatch(method, request))
             .or_else(|| self.scene_gizmos.dispatch(method, request))
             .or_else(|| self.host_services.dispatch(method, request))
             .or_else(|| unsupported::refuse(method).map(Err))

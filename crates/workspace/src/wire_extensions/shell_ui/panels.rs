@@ -2,6 +2,8 @@
 //! The dockable windows, task panels, and modal dialogs of the add-ins (#4217, #4411).
 
 use super::{
+    message_center::MessageCenter,
+    messaging::DialogMemory,
     panel_controls::{append_log, find_control, patch_controls, set_references},
     panel_rules::{check_controls, check_modal, normalize_task_panel},
 };
@@ -9,6 +11,7 @@ use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_command_core::AddInPanelSpecs;
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Dockable-window methods.
 pub const DOCKABLE_WINDOW_METHODS: [&str; 8] = [
@@ -42,23 +45,53 @@ pub(crate) struct PanelStore {
     pub(super) specs: AddInPanelSpecs,
     pub(super) revision: u64,
     pub(super) events: Vec<Value>,
+    pub(super) messages: MessageCenter,
+    pub(super) last_progress: i64,
+    /// The bars whose work the person wants to stop.
+    pub(super) cancelled_progress: BTreeSet<i64>,
+    pub(super) known_tips: BTreeMap<String, RegisterBalloonTipArgs>,
+    pub(crate) memory: DialogMemory,
+    /// The objects of the node that the person selected in a browser pane.
+    pub(crate) lit_refs: Vec<String>,
+    /// The tool that was active the last time that the window looked.
+    pub(super) tool: Option<String>,
 }
 
-type Reply = Result<Vec<u8>, Error>;
+pub(super) type Reply = Result<Vec<u8>, Error>;
 
 impl PanelStore {
     pub(crate) fn dispatch(&mut self, method: &str, request: &[u8]) -> Option<Reply> {
-        if method == METHOD_DOCKABLE_WINDOWS_LIST {
-            return Some(encode(&ListDockableWindowsResult {
-                windows: Some(self.specs.windows.clone()),
-            }));
+        if let Some(listed) = self.list(method) {
+            return Some(listed);
+        }
+        let answered = self
+            .answer_message(method, request)
+            .or_else(|| self.messages.dispatch(method, request));
+        if answered.is_some() {
+            self.revision += 1;
+            return answered;
         }
         let done = self
             .change_window(method, request)
             .or_else(|| self.change_task_panel(method, request))
-            .or_else(|| self.change_modal(method, request))?;
+            .or_else(|| self.change_modal(method, request))
+            .or_else(|| self.change_surface(method, request))
+            .or_else(|| self.change_pane(method, request))?;
         self.revision += 1;
         Some(done.and_then(|()| encode(&OKResult { ok: true })))
+    }
+
+    /// The methods that only read. They must not make the window copy the panels again.
+    fn list(&self, method: &str) -> Option<Reply> {
+        Some(match method {
+            METHOD_DOCKABLE_WINDOWS_LIST => encode(&ListDockableWindowsResult {
+                windows: Some(self.specs.windows.clone()),
+            }),
+            METHOD_MINI_TOOLBAR_LIST => self.list_toolbars(),
+            METHOD_BROWSER_LIST_PANES => self.list_panes(),
+            METHOD_ERRORS_LIST => encode(&self.messages.view()),
+            _ => return None,
+        })
     }
 
     fn change_window(&mut self, method: &str, request: &[u8]) -> Option<Result<(), Error>> {
@@ -309,7 +342,14 @@ macro_rules! named_panels {
         }
     )+};
 }
-named_panels!(DockableWindowSpec, TaskPanelSpec, ModalDialogSpec);
+named_panels!(
+    DockableWindowSpec,
+    TaskPanelSpec,
+    ModalDialogSpec,
+    MiniToolbarSpec,
+    BrowserPaneSpec,
+    ShowFileDialogArgs
+);
 
 fn position(panels: &[impl NamedPanel], id: &str) -> Option<usize> {
     panels.iter().position(|panel| panel.id() == id)
@@ -328,7 +368,7 @@ pub(super) fn named<'a, T: NamedPanel>(
         .ok_or_else(|| Error(format!("{by}: panel {id:?}: expected one of {known:?}")))
 }
 
-fn upsert<T: NamedPanel>(panels: &mut Vec<T>, panel: T) {
+pub(super) fn upsert<T: NamedPanel>(panels: &mut Vec<T>, panel: T) {
     match position(panels, panel.id()) {
         Some(at) => panels[at] = panel,
         None => panels.push(panel),
@@ -341,7 +381,7 @@ pub(super) fn remove<T: NamedPanel>(panels: &mut Vec<T>, by: &str, id: &str) -> 
     Ok(())
 }
 
-fn require_names(by: &str, id: &str, title: &str) -> Result<(), Error> {
+pub(super) fn require_names(by: &str, id: &str, title: &str) -> Result<(), Error> {
     if id.trim().is_empty() || title.trim().is_empty() {
         return Err(Error(format!(
             "{by}: id {id:?}, title {title:?}: expected both with text"

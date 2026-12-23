@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Session state and wire handlers for `miniToolbar.*` and for the file and web dialogs of
-//! `dialogs.*` (#4217).
+//! The mini-toolbars in the view and the file dialogs: `miniToolbar.*` and `dialogs.*`
+//! (#4217, #4423).
 
+use super::panels::{PanelStore, Reply, named, remove, upsert};
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
-use oblikovati_api::{Error, wire::*};
+use oblikovati_api::{
+    Error,
+    types::{MINI_TOOLBAR_BUTTON, MINI_TOOLBAR_CHECKBOX, MINI_TOOLBAR_COMBO, MINI_TOOLBAR_SLIDER},
+    wire::*,
+};
+use std::path::Path;
 
 /// In-canvas mini-toolbar methods.
 pub const MINI_TOOLBAR_METHODS: [&str; 4] = [
@@ -13,132 +19,215 @@ pub const MINI_TOOLBAR_METHODS: [&str; 4] = [
     METHOD_MINI_TOOLBAR_LIST,
 ];
 
-/// Host file and web dialog methods.
-pub const DIALOG_METHODS: [&str; 4] = [
-    METHOD_DIALOGS_SHOW_FILE_DIALOG,
-    METHOD_DIALOGS_SHOW_WEB_DIALOG,
-    METHOD_DIALOGS_CLOSE_WEB_DIALOG,
-    METHOD_DIALOGS_LIST_WEB_VIEWS,
-];
+/// The file dialog. The web dialogs are in the list of the refused methods.
+pub const DIALOG_METHODS: [&str; 1] = [METHOD_DIALOGS_SHOW_FILE_DIALOG];
 
-/// State of the mini-toolbars and of the file and web dialogs.
-#[derive(Default)]
-pub(crate) struct SurfacesState {
-    mini_toolbars: Vec<MiniToolbarSpec>,
-    file_dialogs: Vec<ShowFileDialogArgs>,
-    web_dialogs: Vec<WebDialogSpec>,
-}
+const BY_USER: &str = "mini-toolbar";
 
-impl SurfacesState {
-    pub(crate) fn dispatch(
+impl PanelStore {
+    pub(super) fn change_surface(
         &mut self,
         method: &str,
         request: &[u8],
-    ) -> Option<Result<Vec<u8>, Error>> {
-        match method {
-            METHOD_MINI_TOOLBAR_SET => Some(self.set_mini_toolbar(request)),
-            METHOD_MINI_TOOLBAR_UPDATE => Some(self.update_mini_toolbar(request)),
-            METHOD_MINI_TOOLBAR_REMOVE => Some(self.remove_mini_toolbar(request)),
-            METHOD_MINI_TOOLBAR_LIST => Some(encode(&ListMiniToolbarsResult {
-                toolbars: Some(self.mini_toolbars.clone()),
-            })),
-            METHOD_DIALOGS_SHOW_FILE_DIALOG => Some(self.show_file_dialog(request)),
-            METHOD_DIALOGS_SHOW_WEB_DIALOG => Some(self.show_web_dialog(request)),
-            METHOD_DIALOGS_CLOSE_WEB_DIALOG => Some(self.close_web_dialog(request)),
-            METHOD_DIALOGS_LIST_WEB_VIEWS => Some(encode(&ListWebViewsResult {
-                views: Some(self.web_dialogs.clone()),
-            })),
-            _ => None,
+    ) -> Option<Result<(), Error>> {
+        Some(match method {
+            METHOD_MINI_TOOLBAR_SET => self.set_mini_toolbar(request),
+            METHOD_MINI_TOOLBAR_UPDATE => self.update_mini_toolbar(request),
+            METHOD_MINI_TOOLBAR_REMOVE => decode(method, request).and_then(|args| {
+                let args: RemoveMiniToolbarArgs = args;
+                remove(&mut self.specs.mini_toolbars, method, &args.id)
+            }),
+            METHOD_DIALOGS_SHOW_FILE_DIALOG => self.show_file_dialog(request),
+            _ => return None,
+        })
+    }
+
+    pub(super) fn list_toolbars(&self) -> Reply {
+        encode(&ListMiniToolbarsResult {
+            toolbars: Some(self.specs.mini_toolbars.clone()),
+        })
+    }
+
+    fn set_mini_toolbar(&mut self, request: &[u8]) -> Result<(), Error> {
+        let method = METHOD_MINI_TOOLBAR_SET;
+        let toolbar = decode::<SetMiniToolbarArgs>(method, request)?.toolbar;
+        if toolbar.id.trim().is_empty() {
+            return Err(Error(format!("{method}: id is required")));
+        }
+        for control in toolbar.controls.iter().flatten() {
+            check_control(control)?;
+        }
+        upsert(&mut self.specs.mini_toolbars, toolbar);
+        Ok(())
+    }
+
+    fn update_mini_toolbar(&mut self, request: &[u8]) -> Result<(), Error> {
+        let method = METHOD_MINI_TOOLBAR_UPDATE;
+        let args: UpdateMiniToolbarArgs = decode(method, request)?;
+        let toolbar = named(&mut self.specs.mini_toolbars, method, &args.id)?;
+        // A refused update must not change a part of the toolbar.
+        let mut controls = toolbar.controls.clone().unwrap_or_default();
+        for new in args.controls.unwrap_or_default() {
+            let old = control_of(&mut controls, method, &new.id)?;
+            old.value = new.value;
+            old.checked = new.checked;
+            old.number = new.number;
+            old.selected = new.selected;
+        }
+        toolbar.controls = Some(controls);
+        Ok(())
+    }
+
+    /// Keep the value that the person set, and tell it to the add-in.
+    pub(super) fn change_toolbar_value(
+        &mut self,
+        toolbar: String,
+        control: &str,
+        value: &str,
+    ) -> Result<(), Error> {
+        let shown = named(&mut self.specs.mini_toolbars, BY_USER, &toolbar)?;
+        let controls = shown.controls.get_or_insert_default();
+        let changed = control_of(controls, BY_USER, control)?;
+        set_control(changed, value)?;
+        let event = MiniToolbarChangedEvent {
+            type_: EVENT_MINI_TOOLBAR_CHANGED.into(),
+            toolbar,
+            control: changed.id.clone(),
+            value: changed.value.clone(),
+            checked: changed.checked,
+            number: changed.number,
+            selected: changed.selected,
+        };
+        self.tell(event);
+        Ok(())
+    }
+
+    /// "ok" and "cancel" also close the toolbar.
+    pub(super) fn commit_toolbar(&mut self, toolbar: String, gesture: &str) -> Result<(), Error> {
+        named(&mut self.specs.mini_toolbars, BY_USER, &toolbar)?;
+        if gesture != "apply" {
+            remove(&mut self.specs.mini_toolbars, BY_USER, &toolbar)?;
+        }
+        self.tell(MiniToolbarCommittedEvent {
+            type_: EVENT_MINI_TOOLBAR_COMMITTED.into(),
+            toolbar,
+            gesture: gesture.into(),
+        });
+        Ok(())
+    }
+
+    /// Follow the active tool. A toolbar that belongs to a command goes away with the tool.
+    pub(crate) fn follow_tool(&mut self, tool: Option<&str>) {
+        if self.tool.as_deref() == tool {
+            return;
+        }
+        let ended = std::mem::replace(&mut self.tool, tool.map(str::to_owned));
+        let before = self.specs.mini_toolbars.len();
+        if ended.is_some() {
+            let toolbars = &mut self.specs.mini_toolbars;
+            toolbars.retain(|toolbar| toolbar.command.is_empty());
+        }
+        if self.specs.mini_toolbars.len() != before {
+            self.revision += 1;
         }
     }
 
-    fn set_mini_toolbar(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: SetMiniToolbarArgs = decode(METHOD_MINI_TOOLBAR_SET, request)?;
-        if args.toolbar.id.trim().is_empty() {
-            return Err(Error("miniToolbar.set: id is required".into()));
-        }
-        if let Some(existing) = self
-            .mini_toolbars
-            .iter_mut()
-            .find(|item| item.id == args.toolbar.id)
-        {
-            *existing = args.toolbar;
-        } else {
-            self.mini_toolbars.push(args.toolbar);
-        }
-        encode(&OKResult { ok: true })
-    }
-
-    fn update_mini_toolbar(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: UpdateMiniToolbarArgs = decode(METHOD_MINI_TOOLBAR_UPDATE, request)?;
-        let toolbar = self
-            .mini_toolbars
-            .iter_mut()
-            .find(|item| item.id == args.id)
-            .ok_or_else(|| {
-                Error(format!(
-                    "miniToolbar.update: unknown mini-toolbar {:?}",
-                    args.id
-                ))
-            })?;
-        toolbar.controls = args.controls;
-        encode(&OKResult { ok: true })
-    }
-
-    fn remove_mini_toolbar(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: RemoveMiniToolbarArgs = decode(METHOD_MINI_TOOLBAR_REMOVE, request)?;
-        let before = self.mini_toolbars.len();
-        self.mini_toolbars.retain(|item| item.id != args.id);
-        if self.mini_toolbars.len() == before {
-            return Err(Error(format!(
-                "miniToolbar.remove: unknown mini-toolbar {:?}",
-                args.id
-            )));
-        }
-        encode(&OKResult { ok: true })
-    }
-
-    fn show_file_dialog(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+    fn show_file_dialog(&mut self, request: &[u8]) -> Result<(), Error> {
         let args: ShowFileDialogArgs = decode(METHOD_DIALOGS_SHOW_FILE_DIALOG, request)?;
-        if args.id.trim().is_empty() {
-            return Err(Error("dialogs.showFileDialog: id is required".into()));
-        }
-        self.file_dialogs.push(args);
-        encode(&OKResult { ok: true })
+        check_file_dialog(&args)?;
+        upsert(&mut self.specs.file_dialogs, args);
+        Ok(())
     }
 
-    fn show_web_dialog(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: ShowWebDialogArgs = decode(METHOD_DIALOGS_SHOW_WEB_DIALOG, request)?;
-        if args.dialog.id.trim().is_empty()
-            || args.dialog.title.trim().is_empty()
-            || args.dialog.url.trim().is_empty()
-        {
-            return Err(Error(
-                "dialogs.showWebDialog: id, title, and url are required".into(),
-            ));
-        }
-        if let Some(existing) = self
-            .web_dialogs
-            .iter_mut()
-            .find(|item| item.id == args.dialog.id)
-        {
-            *existing = args.dialog;
-        } else {
-            self.web_dialogs.push(args.dialog);
-        }
-        encode(&OKResult { ok: true })
+    pub(super) fn choose_files(&mut self, dialog: String, paths: Vec<String>) -> Result<(), Error> {
+        remove(&mut self.specs.file_dialogs, "file dialog", &dialog)?;
+        self.tell(FileDialogChosenEvent {
+            type_: EVENT_FILE_DIALOG_CHOSEN.into(),
+            id: dialog,
+            cancelled: paths.is_empty(),
+            paths: (!paths.is_empty()).then_some(paths),
+        });
+        Ok(())
     }
+}
 
-    fn close_web_dialog(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let args: CloseWebDialogArgs = decode(METHOD_DIALOGS_CLOSE_WEB_DIALOG, request)?;
-        let before = self.web_dialogs.len();
-        self.web_dialogs.retain(|item| item.id != args.id);
-        if self.web_dialogs.len() == before {
-            return Err(Error(format!(
-                "dialogs.closeWebDialog: unknown web dialog {:?}",
-                args.id
-            )));
+fn control_of<'a>(
+    controls: &'a mut [MiniToolbarControlSpec],
+    by: &str,
+    id: &str,
+) -> Result<&'a mut MiniToolbarControlSpec, Error> {
+    let known: Vec<String> = controls.iter().map(|one| one.id.clone()).collect();
+    controls
+        .iter_mut()
+        .find(|one| one.id == id)
+        .ok_or_else(|| Error(format!("{by}: control {id:?}: expected one of {known:?}")))
+}
+
+fn set_control(control: &mut MiniToolbarControlSpec, value: &str) -> Result<(), Error> {
+    let refused = |expected: &str| {
+        let id = &control.id;
+        Error(format!(
+            "{BY_USER}: control {id:?}: value {value:?}: expected {expected}"
+        ))
+    };
+    match control.kind {
+        MINI_TOOLBAR_BUTTON => {}
+        MINI_TOOLBAR_CHECKBOX => control.checked = value == "true",
+        MINI_TOOLBAR_SLIDER => {
+            control.number = value.parse().map_err(|_| refused("a number"))?;
         }
-        encode(&OKResult { ok: true })
+        MINI_TOOLBAR_COMBO => {
+            let mut options = control.options.iter().flatten();
+            let index = options.position(|option| option == value);
+            let index = index.and_then(|index| i64::try_from(index).ok());
+            control.selected = index.ok_or_else(|| refused("one of the options"))?;
+        }
+        _ => value.clone_into(&mut control.value),
     }
+    Ok(())
+}
+
+fn check_control(control: &MiniToolbarControlSpec) -> Result<(), Error> {
+    let expected = if control.id.trim().is_empty() {
+        "an ID"
+    } else if control.kind == MINI_TOOLBAR_SLIDER && control.min >= control.max {
+        "a slider with min below max"
+    } else if control.kind == MINI_TOOLBAR_COMBO && control.options.iter().flatten().count() == 0 {
+        "a list with options"
+    } else {
+        return Ok(());
+    };
+    Err(Error(format!(
+        "{METHOD_MINI_TOOLBAR_SET}: control {:?} with the label {:?}: expected {expected}",
+        control.id, control.label
+    )))
+}
+
+fn check_file_dialog(args: &ShowFileDialogArgs) -> Result<(), Error> {
+    let method = METHOD_DIALOGS_SHOW_FILE_DIALOG;
+    if args.id.trim().is_empty() {
+        return Err(Error(format!("{method}: id is required")));
+    }
+    let parts = args.filter.split('|').count();
+    let filters = if args.filter.is_empty() { 0 } else { parts / 2 };
+    if !args.filter.is_empty() && !parts.is_multiple_of(2) {
+        return Err(Error(format!(
+            "{method}: filter {:?}: expected pairs such as \"Meshes (*.stl)|*.stl\"",
+            args.filter
+        )));
+    }
+    let index = usize::try_from(args.filter_index).ok();
+    if index.is_none_or(|index| index >= filters.max(1)) {
+        return Err(Error(format!(
+            "{method}: filterIndex {}: expected the index of one of {filters} filters",
+            args.filter_index
+        )));
+    }
+    if !args.initial_dir.is_empty() && !Path::new(&args.initial_dir).is_absolute() {
+        return Err(Error(format!(
+            "{method}: initialDir {:?}: expected an absolute path",
+            args.initial_dir
+        )));
+    }
+    Ok(())
 }

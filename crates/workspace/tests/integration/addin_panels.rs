@@ -37,7 +37,7 @@ fn set_window(workspace: &mut Files, controls: Value) {
     );
 }
 
-fn shown(workspace: &Files) -> AddInPanelSpecs {
+fn shown(workspace: &mut Files) -> AddInPanelSpecs {
     let nothing = AddInPanelRevision::default();
     workspace.addin_panels(&nothing).unwrap_or_default().1
 }
@@ -77,7 +77,7 @@ fn a_panel_that_the_window_cannot_draw_is_refused() {
         let error = refused(&mut ws, METHOD_DOCKABLE_WINDOWS_SET, args);
         assert!(error.contains(cause), "{error}");
     }
-    assert_eq!(shown(&ws), AddInPanelSpecs::default());
+    assert_eq!(shown(&mut ws), AddInPanelSpecs::default());
 }
 
 #[test]
@@ -97,15 +97,15 @@ fn a_refused_patch_changes_nothing() {
     let patches = json!([{"id": "a", "value": "new"}, {"id": "gone", "value": "new"}]);
     let args = json!({"windowId": "win", "controls": patches});
     refused(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
-    let value = |ws: &Files| {
+    let value = |ws: &mut Files| {
         shown(ws).windows[0].controls.as_ref().unwrap()[0]
             .value
             .clone()
     };
-    assert_eq!(value(&ws), "old");
+    assert_eq!(value(&mut ws), "old");
     let args = json!({"windowId": "win", "controls": [{"id": "a", "value": "new"}]});
     ask(&mut ws, METHOD_DOCKABLE_WINDOWS_PATCH_CONTROLS, args);
-    assert_eq!(value(&ws), "new");
+    assert_eq!(value(&mut ws), "new");
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn a_window_of_an_environment_is_there_only_in_this_environment() {
         METHOD_DOCKABLE_WINDOWS_SET,
         json!({"window": window}),
     );
-    assert!(shown(&ws).windows.is_empty());
+    assert!(shown(&mut ws).windows.is_empty());
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn an_edit_of_a_person_changes_the_panel_and_reaches_the_addin() {
     assert_eq!(events[1]["refs"], json!(["face/2"]));
     assert_eq!(events[2]["type"], EVENT_DOCKABLE_WINDOW_CHANGED);
     assert_eq!(events[2]["visible"], json!(false));
-    assert!(shown(&ws).windows.is_empty());
+    assert!(shown(&mut ws).windows.is_empty());
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn a_list_takes_only_the_selected_objects_that_it_accepts() {
         let added = AddInPanelEvent::SelectionAdded { at: at("faces") };
         // The second time the face is already in the list.
         assert_eq!(ws.apply_addin_panel_event(added).map_err(drop), expected);
-        let rows = shown(&ws).windows[0].controls.as_ref().unwrap()[0]
+        let rows = shown(&mut ws).windows[0].controls.as_ref().unwrap()[0]
             .rows
             .clone();
         let refs: Vec<_> = rows.iter().flatten().map(|row| row.ref_.as_str()).collect();
@@ -227,7 +227,7 @@ fn the_answers_of_a_task_panel_and_a_dialog_reach_the_addin() {
         METHOD_DIALOGS_SHOW_MODAL,
         json!({"dialog": dialog}),
     );
-    assert_eq!(shown(&ws).modals[0].active_page_id, "one");
+    assert_eq!(shown(&mut ws).modals[0].active_page_id, "one");
     ws.take_addin_events();
     let (panel, dialog) = (|| "task".to_owned(), || "dlg".to_owned());
     let action = AddInModalAction::PageChanged;
@@ -246,7 +246,7 @@ fn the_answers_of_a_task_panel_and_a_dialog_reach_the_addin() {
     for answer in answers {
         ws.apply_addin_panel_event(answer).unwrap();
     }
-    assert_eq!(shown(&ws).modals[0].active_page_id, "two");
+    assert_eq!(shown(&mut ws).modals[0].active_page_id, "two");
     let closed = AddInPanelEvent::ModalClosed {
         dialog: dialog(),
         accepted: false,
@@ -264,7 +264,7 @@ fn the_answers_of_a_task_panel_and_a_dialog_reach_the_addin() {
         EVENT_MODAL_DIALOG_CLOSED,
     ];
     assert_eq!(types, expected);
-    assert_eq!(shown(&ws), AddInPanelSpecs::default());
+    assert_eq!(shown(&mut ws), AddInPanelSpecs::default());
 }
 
 #[test]

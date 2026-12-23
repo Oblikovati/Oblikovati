@@ -6,6 +6,7 @@ use serde as _;
 use serde_yaml_ng as _;
 
 mod addin_events;
+mod addin_notices;
 mod addin_panels;
 mod advanced_sketch_shapes;
 mod assembly_features_host;

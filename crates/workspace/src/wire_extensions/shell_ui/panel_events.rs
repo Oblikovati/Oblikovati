@@ -21,6 +21,28 @@ impl PanelStore {
         std::mem::take(&mut self.events)
     }
 
+    /// Refuse a layout that names a window or a pane that no add-in declared.
+    pub(crate) fn require_shown(&self, layout: &WorkspaceLayoutSpec) -> Result<(), Error> {
+        let windows: Vec<&str> = self.specs.windows.iter().map(|one| &*one.id).collect();
+        let panes: Vec<&str> = self
+            .specs
+            .browser_panes
+            .iter()
+            .map(|one| &*one.id)
+            .collect();
+        let sides = [&layout.right_window_i_ds, &layout.bottom_window_i_ds];
+        let named = sides.into_iter().flatten().flatten();
+        let named = named.chain([&layout.viewport_split_window_id]);
+        let window = named.map(|id| (id, &windows));
+        let mut all = window.chain([(&layout.left_browser_pane_id, &panes)]);
+        match all.find(|(id, known)| !id.is_empty() && !known.contains(&id.as_str())) {
+            Some((id, known)) => Err(Error(format!(
+                "{METHOD_UI_SET_WORKSPACE_LAYOUT}: panel {id:?}: expected one of {known:?}"
+            ))),
+            None => Ok(()),
+        }
+    }
+
     /// The panels that the environment `active` shows. A closed window stays out.
     pub(crate) fn shown(&self, active: Option<&str>) -> AddInPanelSpecs {
         let mut specs = self.specs.clone();
@@ -29,6 +51,8 @@ impl PanelStore {
             let here = owner.is_none_or(|id| id.is_empty() || Some(id.as_str()) == active);
             window.visible && here
         });
+        specs.mini_toolbars.retain(|toolbar| toolbar.visible);
+        specs.messages = self.messages.open.then(|| self.messages.view());
         specs
     }
 
@@ -87,9 +111,61 @@ impl PanelStore {
                     accepted,
                 });
             }
-            other => self.click_breadcrumb(other)?,
+            other => self.answer_notice(other)?,
         }
         Ok(())
+    }
+
+    fn answer_notice(&mut self, event: AddInPanelEvent) -> Result<(), Error> {
+        match event {
+            AddInPanelEvent::PromptAnswered {
+                prompt,
+                answer,
+                remembered,
+            } => self.answer_prompt(&prompt, answer, remembered),
+            AddInPanelEvent::FilesChosen { dialog, paths } => self.choose_files(dialog, paths),
+            AddInPanelEvent::ProgressCancelled { bar } => self.cancel_progress(bar),
+            AddInPanelEvent::BalloonTipClicked { tip } => {
+                self.close_balloon_tip(&tip)?;
+                self.tell(BalloonTipClickedEvent {
+                    type_: EVENT_BALLOON_TIP_CLICKED.into(),
+                    id: tip,
+                });
+                Ok(())
+            }
+            AddInPanelEvent::BalloonTipClosed { tip, suppressed } => {
+                self.close_balloon_tip(&tip)?;
+                if suppressed {
+                    self.memory.hidden_tips.insert(tip);
+                }
+                Ok(())
+            }
+            AddInPanelEvent::MessagesClosed => {
+                self.messages.open = false;
+                Ok(())
+            }
+            other => self.answer_surface(other),
+        }
+    }
+
+    fn answer_surface(&mut self, event: AddInPanelEvent) -> Result<(), Error> {
+        match event {
+            AddInPanelEvent::MiniToolbarChanged {
+                toolbar,
+                control,
+                value,
+            } => self.change_toolbar_value(toolbar, &control, &value),
+            AddInPanelEvent::MiniToolbarCommitted { toolbar, gesture } => {
+                self.commit_toolbar(toolbar, gesture)
+            }
+            AddInPanelEvent::BrowserNodeUsed {
+                pane,
+                node,
+                gesture,
+                menu_item,
+            } => self.use_node((pane, node), gesture, menu_item),
+            other => self.click_breadcrumb(other),
+        }
     }
 
     fn modal_action(
@@ -156,7 +232,7 @@ impl PanelStore {
         self.change_references(BY_USER, place, refs, "add")
     }
 
-    fn tell(&mut self, event: impl serde::Serialize) {
+    pub(super) fn tell(&mut self, event: impl serde::Serialize) {
         self.events.push(json!(event));
     }
 }

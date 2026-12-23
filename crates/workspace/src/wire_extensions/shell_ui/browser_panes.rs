@@ -1,64 +1,101 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `browser.listPanes`, `browser.setPane`, and `browser.deletePane`.
+//! The browser panes of the add-ins: `browser.*` (#4423).
 
+use super::panels::{PanelStore, Reply, named, remove, require_names, upsert};
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{Error, wire::*};
+use std::collections::BTreeSet;
 
-/// Add-in browser pane methods wired on `WorkspaceHost` and `FileHost`.
 pub(crate) const BROWSER_METHODS: [&str; 3] = [
     METHOD_BROWSER_LIST_PANES,
     METHOD_BROWSER_SET_PANE,
     METHOD_BROWSER_DELETE_PANE,
 ];
 
-/// Headless add-in browser pane registry state.
-#[derive(Default)]
-pub(crate) struct BrowserPanesState {
-    panes: Vec<BrowserPaneSpec>,
-}
+const BY_USER: &str = "browser pane";
 
-impl BrowserPanesState {
-    pub(crate) fn dispatch(
+impl PanelStore {
+    pub(super) fn change_pane(
         &mut self,
         method: &str,
         request: &[u8],
-    ) -> Option<Result<Vec<u8>, Error>> {
-        match method {
-            METHOD_BROWSER_LIST_PANES => Some(encode(&ListBrowserPanesResult {
-                panes: Some(self.panes.clone()),
-            })),
-            METHOD_BROWSER_SET_PANE => Some(self.set_pane(request)),
-            METHOD_BROWSER_DELETE_PANE => Some(self.delete_pane(request)),
-            _ => None,
-        }
+    ) -> Option<Result<(), Error>> {
+        Some(match method {
+            METHOD_BROWSER_SET_PANE => self.set_pane(request),
+            METHOD_BROWSER_DELETE_PANE => decode(method, request).and_then(|args| {
+                let args: DeleteBrowserPaneArgs = args;
+                self.lit_refs.clear();
+                remove(&mut self.specs.browser_panes, method, &args.id)
+            }),
+            _ => return None,
+        })
     }
 
-    fn set_pane(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let req: SetBrowserPaneArgs = decode(METHOD_BROWSER_SET_PANE, request)?;
-        if req.pane.id.trim().is_empty() {
-            return Err(Error("browser.setPane: pane id must not be empty".into()));
-        }
-        if req.pane.title.trim().is_empty() {
-            return Err(Error(
-                "browser.setPane: pane title must not be empty".into(),
-            ));
-        }
-        if let Some(existing) = self.panes.iter_mut().find(|p| p.id == req.pane.id) {
-            *existing = req.pane;
-        } else {
-            self.panes.push(req.pane);
-        }
-        encode(&OKResult { ok: true })
+    pub(super) fn list_panes(&self) -> Reply {
+        encode(&ListBrowserPanesResult {
+            panes: Some(self.specs.browser_panes.clone()),
+        })
     }
 
-    fn delete_pane(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let req: DeleteBrowserPaneArgs = decode(METHOD_BROWSER_DELETE_PANE, request)?;
-        let pos = self
-            .panes
-            .iter()
-            .position(|p| p.id == req.id)
-            .ok_or_else(|| Error(format!("browser.deletePane: no pane with id {:?}", req.id)))?;
-        self.panes.remove(pos);
-        encode(&OKResult { ok: true })
+    fn set_pane(&mut self, request: &[u8]) -> Result<(), Error> {
+        let method = METHOD_BROWSER_SET_PANE;
+        let pane = decode::<SetBrowserPaneArgs>(method, request)?.pane;
+        require_names(method, &pane.id, &pane.title)?;
+        let nodes = pane.nodes.as_deref().unwrap_or_default();
+        check_nodes(nodes, &mut BTreeSet::new())?;
+        upsert(&mut self.specs.browser_panes, pane);
+        Ok(())
     }
+
+    /// Tell the add-in what the person did with a node, and light the objects of the node.
+    pub(super) fn use_node(
+        &mut self,
+        (pane, node): (String, String),
+        gesture: &str,
+        menu_item: String,
+    ) -> Result<(), Error> {
+        let shown = named(&mut self.specs.browser_panes, BY_USER, &pane)?;
+        let nodes = shown.nodes.as_deref().unwrap_or_default();
+        let found = find_node(nodes, &node).ok_or_else(|| {
+            Error(format!(
+                "{BY_USER} {pane:?}: node {node:?}: expected a node of the pane"
+            ))
+        })?;
+        if gesture == "select" {
+            self.lit_refs = found.highlight_refs.clone().unwrap_or_default();
+        }
+        self.tell(BrowserNodeEvent {
+            type_: EVENT_BROWSER_NODE.into(),
+            pane,
+            node,
+            gesture: gesture.into(),
+            menu_item,
+        });
+        Ok(())
+    }
+}
+
+fn find_node<'a>(nodes: &'a [BrowserNodeSpec], id: &str) -> Option<&'a BrowserNodeSpec> {
+    nodes.iter().find_map(|node| {
+        let below = || find_node(node.children.as_deref()?, id);
+        (node.id == id).then_some(node).or_else(below)
+    })
+}
+
+/// The events name a node by its ID, thus two nodes cannot have the same one.
+fn check_nodes<'a>(
+    nodes: &'a [BrowserNodeSpec],
+    known: &mut BTreeSet<&'a str>,
+) -> Result<(), Error> {
+    for node in nodes {
+        if node.id.trim().is_empty() || !known.insert(&node.id) {
+            return Err(Error(format!(
+                "{METHOD_BROWSER_SET_PANE}: node {:?} with the label {:?}: expected an ID that no \
+                 other node of the pane has",
+                node.id, node.label
+            )));
+        }
+        check_nodes(node.children.as_deref().unwrap_or_default(), known)?;
+    }
+    Ok(())
 }

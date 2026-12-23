@@ -2,14 +2,16 @@
 //! The add-in panels for the window, and the way back of what a person does in them (#4411).
 
 use crate::{workspace::Workspace, workspace_state::WorkspaceState};
+use oblikovati_api::wire::WorkspaceLayoutSpec;
 use oblikovati_command_core::{AddInPanelEvent, AddInPanelSpecs};
 use oblikovati_storage::DocumentFiles;
 
 /// The state of the add-in panels at one time. Two equal values show the same panels.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AddInPanelRevision {
     changes: u64,
     environment: Option<String>,
+    layout: WorkspaceLayoutSpec,
 }
 
 impl WorkspaceState {
@@ -28,23 +30,33 @@ impl<F: DocumentFiles> Workspace<F> {
     /// # Example
     /// ```
     /// use oblikovati_workspace::{AddInPanelRevision, MemoryDocumentFiles, Workspace};
-    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(workspace.addin_panels(&AddInPanelRevision::default()).is_none());
     /// ```
     pub fn addin_panels(
-        &self,
+        &mut self,
         known: &AddInPanelRevision,
     ) -> Option<(AddInPanelRevision, AddInPanelSpecs)> {
-        let panels = &self.state.wire_extensions.panels;
-        let environment = &self.state.shell.stores.active_parallel_env;
-        if known.changes == panels.revision() && known.environment == *environment {
-            return None;
-        }
+        let state = &mut self.state;
+        let tool = state.repl.active_tool().map(|tool| tool.command_id());
+        state.wire_extensions.panels.follow_tool(tool);
+        let panels = &state.wire_extensions.panels;
+        let stores = &state.shell.stores;
+        let environment = &stores.active_parallel_env;
+        // A layout can belong to one environment only.
+        let here = |id: &str| id.is_empty() || environment.as_deref() == Some(id);
+        let layout = Some(&stores.workspace_layout).filter(|one| here(&one.environment_id));
         let current = AddInPanelRevision {
             changes: panels.revision(),
             environment: environment.clone(),
+            layout: layout.cloned().unwrap_or_default(),
         };
-        Some((current, panels.shown(environment.as_deref())))
+        if *known == current {
+            return None;
+        }
+        let mut specs = panels.shown(environment.as_deref());
+        specs.layout.clone_from(&current.layout);
+        Some((current, specs))
     }
 
     /// Apply what a person did in an add-in panel, and tell it to the add-ins.

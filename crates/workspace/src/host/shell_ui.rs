@@ -7,8 +7,8 @@ use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{
     Error,
     types::{
-        ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey,
-        ZERO_DOC_RIBBON,
+        ASSEMBLY_RIBBON, DRAWING_RIBBON, LAYOUT_SINGLE, PART_RIBBON, PRESENTATION_RIBBON,
+        RibbonKey, ZERO_DOC_RIBBON,
     },
     wire::*,
 };
@@ -316,8 +316,34 @@ fn set_object_visibility(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
 fn set_workspace_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetWorkspaceLayoutArgs =
         decode_wire_arguments(METHOD_UI_SET_WORKSPACE_LAYOUT, request)?;
+    check_layout(ws, &args.layout)?;
     ws.shell.stores.workspace_layout = args.layout;
     ok_reply()
+}
+
+/// A layout that names an absent panel would change nothing.
+fn check_layout(ws: &WorkspaceState, layout: &WorkspaceLayoutSpec) -> Result<(), Error> {
+    let method = METHOD_UI_SET_WORKSPACE_LAYOUT;
+    if layout.view_layout != LAYOUT_SINGLE {
+        return Err(Error(format!(
+            "{method}: viewLayout {:?}: expected the single view; the window does not divide into \
+             more views yet",
+            layout.view_layout
+        )));
+    }
+    let sizes = [
+        layout.left_width_px,
+        layout.right_width_px,
+        layout.bottom_height_px,
+    ];
+    let ratio = layout.viewport_split_ratio;
+    if sizes.iter().any(|size| *size < 0) || !(0.0..1.0).contains(&ratio) {
+        return Err(Error(format!(
+            "{method}: sizes {sizes:?}, viewportSplitRatio {ratio}: expected sizes of zero or more \
+             and a ratio from 0 to below 1"
+        )));
+    }
+    ws.wire_extensions.panels.require_shown(layout)
 }
 
 fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
