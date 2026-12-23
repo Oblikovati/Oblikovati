@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed domain model for Assembly Joints (Place/Edit Joint, Limits, Drive, Modify, and Conflicts).
 use crate::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
-use crate::assembly_constraint::AssemblyConstraintUnit;
 use serde::{Deserialize, Serialize};
 
-pub mod solver;
 #[cfg(test)]
 mod tests;
 
@@ -23,62 +21,6 @@ pub enum AssemblyJointType {
 }
 
 impl AssemblyJointType {
-    /// Canonical list of all joint types shown in the Place/Edit Joint Type dropdown.
-    pub const ALL: [Self; 7] = [
-        Self::Automatic,
-        Self::Rigid,
-        Self::Rotational,
-        Self::Slider,
-        Self::Cylindrical,
-        Self::Planar,
-        Self::Ball,
-    ];
-
-    /// Display label in the Type dropdown.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Automatic => "Automatic",
-            Self::Rigid => "Rigid",
-            Self::Rotational => "Rotational",
-            Self::Slider => "Slider",
-            Self::Cylindrical => "Cylindrical",
-            Self::Planar => "Planar",
-            Self::Ball => "Ball",
-        }
-    }
-
-    /// Small associated icon identifier for the Type dropdown entry.
-    pub fn icon_name(self) -> &'static str {
-        match self {
-            Self::Automatic => "joint-automatic",
-            Self::Rigid => "joint-rigid",
-            Self::Rotational => "joint-rotational",
-            Self::Slider => "joint-slider",
-            Self::Cylindrical => "joint-cylindrical",
-            Self::Planar => "joint-planar",
-            Self::Ball => "joint-ball",
-        }
-    }
-
-    /// Parse a canonical joint type label.
-    pub fn from_label(label: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|t| t.label().eq_ignore_ascii_case(label.trim()))
-    }
-
-    /// Convert to a concrete `AssemblyRelationshipKind`, resolving `Automatic` to `Rigid`.
-    pub fn resolved_kind(self) -> AssemblyRelationshipKind {
-        match self {
-            Self::Automatic | Self::Rigid => AssemblyRelationshipKind::Rigid,
-            Self::Rotational => AssemblyRelationshipKind::Rotational,
-            Self::Slider => AssemblyRelationshipKind::Slider,
-            Self::Cylindrical => AssemblyRelationshipKind::Cylindrical,
-            Self::Planar => AssemblyRelationshipKind::Planar,
-            Self::Ball => AssemblyRelationshipKind::Ball,
-        }
-    }
-
     /// Convert from a persisted `AssemblyRelationshipKind`.
     pub fn from_kind(kind: AssemblyRelationshipKind) -> Option<Self> {
         match kind {
@@ -92,11 +34,6 @@ impl AssemblyJointType {
         }
     }
 
-    /// Whether the Gap field is applicable to this joint type.
-    pub fn supports_gap(self) -> bool {
-        !matches!(self, Self::Ball)
-    }
-
     /// Whether the Angular Limits section is active for this joint type.
     pub fn supports_angular_limits(self) -> bool {
         matches!(self, Self::Rotational | Self::Cylindrical)
@@ -105,55 +42,6 @@ impl AssemblyJointType {
     /// Whether the Linear Limits section is active for this joint type.
     pub fn supports_linear_limits(self) -> bool {
         matches!(self, Self::Slider | Self::Cylindrical)
-    }
-
-    /// Whether Drive is offered in the browser context menu for this joint type.
-    pub fn supports_drive(self) -> bool {
-        matches!(self, Self::Rotational | Self::Slider | Self::Cylindrical)
-    }
-
-    /// Whether in-place Modify is enabled in the browser context menu for this joint type.
-    pub fn supports_modify(self) -> bool {
-        !matches!(self, Self::Ball | Self::Automatic)
-    }
-
-    /// Whether Lock and Protect are enabled (when unsuppressed) for this joint type.
-    pub fn supports_lock_protect(self) -> bool {
-        !matches!(self, Self::Rigid | Self::Automatic)
-    }
-}
-
-/// Active tab inside the Place/Edit Joint property window.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum JointDialogTab {
-    #[default]
-    Joint,
-    Limits,
-}
-
-/// Drivable degree-of-freedom parameter for a Joint Drive session.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum JointDriveParameter {
-    #[default]
-    Angular,
-    Linear,
-}
-
-impl JointDriveParameter {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Angular => "Angular",
-            Self::Linear => "Linear",
-        }
-    }
-
-    pub fn unit(self) -> AssemblyConstraintUnit {
-        match self {
-            Self::Angular => AssemblyConstraintUnit::Degrees,
-            Self::Linear => AssemblyConstraintUnit::Millimeters,
-        }
     }
 }
 
@@ -319,62 +207,4 @@ pub fn format_joint_mm(value: f64) -> String {
         value
     };
     format!("{clean:.3} mm")
-}
-
-/// Format a degree value with 2 decimal places (`0.00 deg`).
-pub fn format_joint_deg(value: f64) -> String {
-    let clean = if value.abs() < crate::tolerances::ZERO_NORM_TOL {
-        0.0
-    } else {
-        value
-    };
-    format!("{clean:.2} deg")
-}
-
-/// Parse a joint numeric or simple additive expression (e.g. `"7 mm + 3 mm"`, `"-30 deg"`, `"10"`).
-pub fn parse_joint_expression(text: &str, unit: AssemblyConstraintUnit) -> Result<f64, String> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return Err("empty expression: expected a finite numeric value".into());
-    }
-    let normalized = trimmed
-        .replace("minus ", "-")
-        .replace("degrees", "")
-        .replace("degree", "")
-        .replace("deg", "")
-        .replace("mm", "")
-        .replace("°", "");
-    let mut total = 0.0;
-    let mut sign = 1.0;
-    let mut current = String::new();
-    let mut parsed_any = false;
-    for ch in normalized.chars() {
-        if ch.is_whitespace() {
-            continue;
-        }
-        if (ch == '+' || ch == '-') && !current.is_empty() {
-            let val: f64 = current
-                .parse()
-                .map_err(|_| format!("expression {text:?}: expected a valid {unit:?} number"))?;
-            total += sign * val;
-            parsed_any = true;
-            current.clear();
-            sign = if ch == '-' { -1.0 } else { 1.0 };
-        } else {
-            current.push(ch);
-        }
-    }
-    if !current.is_empty() {
-        let val: f64 = current
-            .parse()
-            .map_err(|_| format!("expression {text:?}: expected a valid {unit:?} number"))?;
-        total += sign * val;
-        parsed_any = true;
-    }
-    if !parsed_any || !total.is_finite() {
-        return Err(format!(
-            "expression {text:?}: expected a finite {unit:?} value"
-        ));
-    }
-    Ok(total)
 }

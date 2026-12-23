@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{DrawingError, DrawingSheetRecipe, spelling::border_label};
-use oblikovati_api::types::{
-    ALPHABETICAL_BORDER_LABEL, BorderLabelMode, NO_BORDER_LABEL, NUMERIC_BORDER_LABEL,
-};
+use oblikovati_api::types::{ALPHABETICAL_BORDER_LABEL, BorderLabelMode};
 
 impl DrawingSheetRecipe {
     pub(super) fn set_zoned_border(
@@ -51,25 +49,4 @@ pub(super) fn parse_label(value: &str) -> Result<BorderLabelMode, DrawingError> 
             "border label mode {value:?}: expected alphabetical, numeric, or none"
         ))
     })
-}
-
-/// Label a zero-based zone, for example `border_zone_label(26, ALPHABETICAL_BORDER_LABEL)` gives AA.
-pub fn border_zone_label(index: u64, mode: BorderLabelMode) -> String {
-    match mode {
-        NUMERIC_BORDER_LABEL => (u128::from(index) + 1).to_string(),
-        ALPHABETICAL_BORDER_LABEL => alphabetical_label(index),
-        NO_BORDER_LABEL => String::new(),
-        _ => String::new(),
-    }
-}
-
-fn alphabetical_label(mut index: u64) -> String {
-    let mut letters = Vec::new();
-    loop {
-        letters.push(char::from(b'A' + (index % 26) as u8));
-        if index < 26 {
-            return letters.into_iter().rev().collect();
-        }
-        index = index / 26 - 1;
-    }
 }

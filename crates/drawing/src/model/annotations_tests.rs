@@ -7,8 +7,7 @@ use super::ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
 };
 use super::text_note::{
-    DrawingTextNoteDefinition, DrawingTextStyleRun, apply_style_to_char_range,
-    resolve_sheet_tokens, sync_runs_with_text,
+    DrawingTextNoteDefinition, DrawingTextStyleRun, resolve_sheet_tokens, sync_runs_with_text,
 };
 use super::{
     DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDocument,
@@ -429,24 +428,19 @@ fn text_note_style_runs_tokens_validation_and_document_crud() {
         vec![DrawingTextStyleRun::plain("abc")]
     );
 
-    let bolded = apply_style_to_char_range("Hello World", &[], 0, 5, true, false, true);
-    assert_eq!(bolded.len(), 2);
-    assert!(bolded[0].bold && bolded[0].underline && !bolded[0].italic);
+    let mut head = DrawingTextStyleRun::plain("Hello");
+    (head.bold, head.underline) = (true, true);
+    let bolded = vec![head, DrawingTextStyleRun::plain(" World")];
     assert_eq!(sync_runs_with_text(&bolded, "Hello World"), bolded);
     let edited = sync_runs_with_text(&bolded, "Hello CAD");
     assert_eq!((edited[0].text.as_str(), edited[0].bold), ("Hello", true));
     assert_eq!((edited[1].text.as_str(), edited[1].bold), (" CAD", false));
 
-    let unbolded = apply_style_to_char_range("Hello World", &bolded, 5, 0, true, false, false);
-    assert!(!unbolded[0].bold && unbolded[0].underline);
-    assert_eq!(
-        apply_style_to_char_range("Hello World", &bolded, 3, 3, true, true, true),
-        bolded
-    );
-
     let mut note = DrawingTextNoteDefinition::new("T1", [10.0, 20.0], "Rev <Sheet Revision>");
     assert_eq!(note.resolved_runs(&doc, 0)[0].text, "Rev C");
-    note.runs = apply_style_to_char_range(&note.text, &[], 0, 3, true, false, false);
+    let mut bold = DrawingTextStyleRun::plain("Rev");
+    bold.bold = true;
+    note.runs = vec![bold, DrawingTextStyleRun::plain(" <Sheet Revision>")];
     let runs = note.resolved_runs(&doc, 0);
     assert_eq!((runs.len(), runs[1].text.as_str()), (2, " C"));
 

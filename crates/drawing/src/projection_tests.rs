@@ -21,7 +21,7 @@ use oblikovati_command_core::{
     CommandSlice, CommandToken as Tok, FeatureSlice, PanelValue as PV, Surface, ToolLaunchMode,
     ToolPick, ToolStepOutcome, parse_coord,
 };
-use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DomainError, FeatureId};
+use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureSlice};
 use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
 use oblikovati_storage::RawDocumentPackage;

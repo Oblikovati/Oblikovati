@@ -6,8 +6,6 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_BREAK_OUT_DEPTH_MM: f64 = 0.0;
-
 /// Depth determination mode for a drawing Break Out operation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

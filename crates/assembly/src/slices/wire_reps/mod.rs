@@ -71,8 +71,6 @@ pub(crate) const DS_JOINT_METHODS: [&str; 4] = [
 /// Read-only view of assembly state for query handlers.
 pub(super) struct RepsReadContext<'a> {
     pub state: &'a AssemblyRepsState,
-    pub occurrences: &'a [AssemblyOccurrenceRecipe],
-    pub joints: &'a [(u64, String, u64, f64, f64)],
 }
 
 /// Mutable view of assembly state for command handlers.
@@ -140,24 +138,8 @@ pub(crate) fn try_dispatch_query(
     if !handles(method) || tx_label(method).is_some() {
         return None;
     }
-    let joints: Vec<(u64, String, u64, f64, f64)> = doc
-        .wire_state()
-        .joints
-        .iter()
-        .map(|j| {
-            (
-                j.id,
-                j.type_.clone(),
-                j.b.occurrence,
-                j.linear_position,
-                j.angular_position,
-            )
-        })
-        .collect();
     let ctx = RepsReadContext {
         state: &doc.wire_state().reps,
-        occurrences: doc.occurrences(),
-        joints: &joints,
     };
     Some(dispatch_read(&ctx, method))
 }
