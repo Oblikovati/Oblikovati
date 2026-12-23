@@ -15,11 +15,17 @@ mod face_wire;
 mod item_outline;
 mod item_pick;
 mod item_plane;
+mod machining;
+#[cfg(test)]
+mod machining_tests;
 mod mass;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
 mod reference_mesh;
+mod reference_shape;
+#[cfg(test)]
+mod reference_shape_tests;
 mod row_item;
 mod sketch_overlay;
 mod spatial_item;

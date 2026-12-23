@@ -175,11 +175,11 @@ fn create_rigid_relationship(world: &mut BddWorld) {
         .add_rigid(&AddJointArgs {
             a: ConstraintGeomRef {
                 occurrence: occs[0].id,
-                entity: "origin".into(),
+                entity: "Center Point".into(),
             },
             b: ConstraintGeomRef {
                 occurrence: occs[1].id,
-                entity: "origin".into(),
+                entity: "Center Point".into(),
             },
             ..Default::default()
         })

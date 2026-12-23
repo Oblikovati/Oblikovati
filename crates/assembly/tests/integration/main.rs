@@ -5,7 +5,13 @@
 #![allow(unused_crate_dependencies)]
 
 mod codec_express_roundtrip;
+mod copies;
+mod joints;
+mod machining;
+mod parts;
+mod positioning;
 mod replace_slice_tests;
+mod saved_state;
 mod wire_components;
 mod wire_derives;
 mod wire_features;
@@ -48,6 +54,22 @@ use std::{
     sync::Arc,
 };
 
+fn integration_policy() -> PrismResolutionPolicy {
+    PrismResolutionPolicy::ModelRelative {
+        reference: PrismResolution {
+            version: 1,
+            weld: 1.0e-4,
+            sew: 1.0e-4,
+            angular: 1.0e-4,
+            display_chordal: 1.0e-2,
+            display_angular: 0.25,
+            maximum_tolerance: 1.0e-2,
+        },
+        reference_size: 10.0,
+        minimum_size: 1.0e-2,
+    }
+}
+
 #[allow(clippy::arc_with_non_send_sync)]
 fn build_box_part(doc_id: u64, size: f64) -> Arc<EvaluatedPart> {
     let mut part = PartDocument::new(DocumentId::new(doc_id).unwrap(), "BoxPart");
@@ -79,20 +101,10 @@ fn build_box_part(doc_id: u64, size: f64) -> Arc<EvaluatedPart> {
             Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap(),
         )
         .unwrap();
-    let policy = PrismResolutionPolicy::ModelRelative {
-        reference: PrismResolution {
-            version: 1,
-            weld: 1.0e-4,
-            sew: 1.0e-4,
-            angular: 1.0e-4,
-            display_chordal: 1.0e-2,
-            display_angular: 0.25,
-            maximum_tolerance: 1.0e-2,
-        },
-        reference_size: 10.0,
-        minimum_size: 1.0e-2,
-    };
-    let sel = part.discover_sketch_profiles(sk, policy).unwrap()[0].selection();
+    let sel = part
+        .discover_sketch_profiles(sk, integration_policy())
+        .unwrap()[0]
+        .selection();
     part.append_feature(
         "Box",
         PartFeatureDefinition::extrude_new_body(sk, sel, size, 0.0).unwrap(),

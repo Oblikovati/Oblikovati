@@ -16,7 +16,7 @@ use oblikovati_api::{
         TransformOccurrenceArgs,
     },
 };
-use oblikovati_assembly::AssemblyCommandSlice;
+use oblikovati_assembly::{AssemblyCommandSlice, AssemblySources};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::DocumentFiles;
@@ -43,6 +43,29 @@ impl<F: DocumentFiles> Workspace<F> {
             ))
         })?;
         commit_assembly_tool(self, doc_id, command_id, values)
+    }
+
+    /// Copy components of an assembly, with a suffix in their names and, on request, the
+    /// relationships between them. The API request for a copy has only the components (#4428).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let missing = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// assert!(ws.copy_components(missing, &[1], "_CPY", true).is_err());
+    /// ```
+    pub fn copy_components(
+        &mut self,
+        assembly: DocumentId,
+        occurrences: &[u64],
+        suffix: &str,
+        with_relationships: bool,
+    ) -> Result<Vec<u64>, WorkspaceError> {
+        let edited = self.edit_assembly(assembly, "Copy Components", |doc| {
+            AssemblyCommandSlice::copy_components(doc, occurrences, suffix, with_relationships)
+        });
+        edited.map(|(copies, _)| copies)
     }
 }
 
@@ -134,10 +157,12 @@ fn place_and_maybe_ground<T: serde::Serialize>(
     req: &T,
 ) -> Result<(), WorkspaceError> {
     let payload = serde_json::to_string(req).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    let sources = state.assembly_sources(doc_id);
     let _ = state.edit_assembly(doc_id, op.label, |doc| {
-        let reply = AssemblyCommandSlice::dispatch_wire(doc, op.method, &payload)?;
+        let send = AssemblyCommandSlice::dispatch_wire_with_sources;
+        let reply = send(doc, &sources, op.method, &payload)?;
         if op.grounded {
-            ground_placed_in_tx(doc, &reply)?;
+            ground_placed_in_tx(doc, &sources, &reply)?;
         }
         Ok(reply)
     })?;
@@ -146,6 +171,7 @@ fn place_and_maybe_ground<T: serde::Serialize>(
 
 fn ground_placed_in_tx(
     doc: &mut oblikovati_assembly::AssemblyDocument,
+    sources: &AssemblySources,
     reply: &str,
 ) -> Result<(), oblikovati_foundation::DomainError> {
     let res: OccurrenceResult = serde_json::from_str(reply)
@@ -156,7 +182,8 @@ fn ground_placed_in_tx(
     };
     let payload = serde_json::to_string(&args)
         .map_err(|e| crate::workspace_tool_commit::domain_err("place.ground", e.to_string()))?;
-    let _ = AssemblyCommandSlice::dispatch_wire(doc, METHOD_ASSEMBLY_GROUND, &payload)?;
+    let send = AssemblyCommandSlice::dispatch_wire_with_sources;
+    let _ = send(doc, sources, METHOD_ASSEMBLY_GROUND, &payload)?;
     Ok(())
 }
 
@@ -291,8 +318,9 @@ fn dispatch_assembly_edit<T: serde::Serialize>(
     req: &T,
 ) -> Result<String, WorkspaceError> {
     let payload = serde_json::to_string(req).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    let sources = state.assembly_sources(doc_id);
     let (reply, _) = state.edit_assembly(doc_id, label, |doc| {
-        AssemblyCommandSlice::dispatch_wire(doc, method, &payload)
+        AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, &payload)
     })?;
     Ok(reply)
 }

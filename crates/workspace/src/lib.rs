@@ -4,6 +4,7 @@
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
 mod addin_events;
+mod body_rows;
 mod client_graphics;
 mod derived_sources;
 mod dispatch;
@@ -30,6 +31,7 @@ mod workspace_assembly_resolve;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_component_pick;
+mod workspace_components;
 mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
@@ -37,6 +39,7 @@ mod workspace_io;
 mod workspace_linked_parameters;
 mod workspace_parameters;
 mod workspace_pick;
+mod workspace_relationships;
 mod workspace_sample;
 mod workspace_shell_options;
 mod workspace_sketch3d_commit;

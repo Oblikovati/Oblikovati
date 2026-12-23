@@ -60,7 +60,7 @@ impl NamedSolid {
         entity_key: &str,
     ) -> Result<f64, String> {
         if let Ok(face_shape) = self.resolve_face_by_wire_key(history, document, entity_key) {
-            return face_outer_loop_length_cm(face_shape);
+            return face_outer_loop_length_cm(&face_shape);
         }
         let edge = self.resolve_edge_by_wire_key(history, document, entity_key)?;
         if let Some(len) = self.incident_face_loop_length_cm(history, document, edge)? {

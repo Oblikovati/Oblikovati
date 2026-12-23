@@ -84,6 +84,15 @@ impl EvaluatedPart {
         copy
     }
 
+    pub(super) fn with_evaluation(
+        &self,
+        evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+    ) -> Self {
+        let mut copy = self.clone();
+        copy.evaluation = evaluation;
+        copy
+    }
+
     pub const fn generation(&self) -> u64 {
         self.generation
     }

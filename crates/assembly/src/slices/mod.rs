@@ -5,17 +5,20 @@ mod spec;
 mod specs_ext;
 mod tool;
 mod wire;
+mod wire_copy;
 mod wire_derive;
+mod wire_drive;
 mod wire_features;
 mod wire_features_edit;
+mod wire_joints;
 mod wire_occurrences;
 mod wire_patterns;
+mod wire_relation_kinds;
 mod wire_relations;
-mod wire_relations_extra;
-mod wire_relations_health;
 pub(crate) mod wire_reps;
+mod wire_settle;
 
-pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
+pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblySources};
 
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
@@ -127,34 +130,43 @@ impl AssemblyCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, None, None, method, request_json)
+        wire::dispatch_wire(doc, None, method, request_json)
     }
 
-    /// Dispatch any canonical Assembly wire request with open workspace assembly source revisions.
+    /// Dispatch any canonical Assembly wire request with the revisions and components of the workspace.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
-    /// use std::collections::BTreeMap;
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
     /// fn run(doc: &mut AssemblyDocument) {
-    ///     let revs = BTreeMap::new();
-    ///     let _ = AssemblyCommandSlice::dispatch_wire_with_sources(doc, 1, &revs, "assembly.occurrences", "{}");
+    ///     let sources = AssemblySources::default();
+    ///     let _ = AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, "assembly.occurrences", "{}");
     /// }
     /// ```
     pub fn dispatch_wire_with_sources(
         doc: &mut AssemblyDocument,
-        active_doc_id: u64,
-        source_revisions: &BTreeMap<u64, String>,
+        sources: &AssemblySources,
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(
-            doc,
-            Some(active_doc_id),
-            Some(source_revisions),
-            method,
-            request_json,
-        )
+        wire::dispatch_wire(doc, Some(sources), method, request_json)
+    }
+
+    /// Solve the constraints and the joints of `doc` on the components of the workspace. Use it when
+    /// a component changed outside of the assembly.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let mut doc = AssemblyDocument::new(id, "A");
+    /// AssemblyCommandSlice::solve_relationships(&mut doc, &AssemblySources::default()).unwrap();
+    /// ```
+    pub fn solve_relationships(
+        doc: &mut AssemblyDocument,
+        sources: &AssemblySources,
+    ) -> Result<(), DomainError> {
+        crate::positioning::settle(doc, &sources.components, &Default::default())
     }
 
     /// Dispatch a read-only Assembly wire query without mutating the document.
@@ -171,7 +183,7 @@ impl AssemblyCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, None, None, method, request_json)
+        wire::dispatch_query(doc, None, method, request_json)
     }
 
     /// Encode one occurrence from `doc` as a canonical `OccurrenceResult` wire JSON string.
@@ -190,31 +202,23 @@ impl AssemblyCommandSlice {
         wire::encode_occurrence_result(doc, id)
     }
 
-    /// Dispatch a read-only Assembly wire query with open workspace assembly source revisions.
+    /// Dispatch a read-only Assembly wire query with the revisions and components of the workspace.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
-    /// use std::collections::BTreeMap;
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument, AssemblySources};
     /// fn query(doc: &AssemblyDocument) {
-    ///     let revs = BTreeMap::new();
-    ///     let _ = AssemblyCommandSlice::dispatch_query_with_sources(doc, 1, &revs, "assembly.occurrences", "{}");
+    ///     let sources = AssemblySources::default();
+    ///     let _ = AssemblyCommandSlice::dispatch_query_with_sources(doc, &sources, "assembly.occurrences", "{}");
     /// }
     /// ```
     pub fn dispatch_query_with_sources(
         doc: &AssemblyDocument,
-        active_doc_id: u64,
-        source_revisions: &BTreeMap<u64, String>,
+        sources: &AssemblySources,
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(
-            doc,
-            Some(active_doc_id),
-            Some(source_revisions),
-            method,
-            request_json,
-        )
+        wire::dispatch_query(doc, Some(sources), method, request_json)
     }
 }
 

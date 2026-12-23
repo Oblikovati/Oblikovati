@@ -56,8 +56,8 @@ mod identity {
         SketchPrismReferenceRole, sketch_prism_output_reference_name, sketch_prism_reference_name,
     };
     pub(crate) use oblikovati_foundation::{
-        DerivedReferenceName, DocumentGuid, ExactReferenceBindings, RecipeIdAllocator,
-        ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
+        CheckedParent, DerivedReferenceName, DocumentGuid, ExactReferenceBindings,
+        RecipeIdAllocator, ReferenceEnvelope, SemanticReferenceName, topology_reference_document,
     };
 }
 mod sketch {
@@ -106,11 +106,11 @@ pub use feature::{
 };
 pub use features::{PartFeatureKind, PartFeatureSlice};
 pub use ipart_factory::IpartFactory;
-pub use kernel::SolidOverlap;
 pub use kernel::{
-    DrawingProjection, DrawingProjectionFrame, EvaluationFailure, MassRollup, NamedEdgeHit,
-    NamedFaceMesh, PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
+    DrawingProjection, DrawingProjectionFrame, MassRollup, NamedEdgeHit, NamedFaceMesh,
+    PrismMeshOptions, PrismResolution, PrismResolutionPolicy,
 };
+pub use kernel::{ReferenceShape, SolidOverlap};
 pub use model_state::{ModelStateMember, ModelStateMembers};
 pub use origin_visibility::{OriginItem, OriginVisibility};
 pub use shape_generator::ShapeGeneratorStudy;

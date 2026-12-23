@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Certified STL and STEP exchange inspection and Martensite shape import.
+//! Certified STL inspection and Martensite shape import.
 use crate::feature::{
     FeatureId,
     imported_model::{ImportedFileKind, ResolvedImportedModel},
@@ -7,17 +7,13 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid, stl_shape::read_scaled_stl,
+    NamedSolid,
+    step_bodies::read_step_shape,
+    stl_shape::{read_scaled_stl, read_stl_mesh},
 };
-use martensite_tkbrep::topexp::Explorer;
 use martensite_tkbrep::topods::Shape;
-use martensite_tkdestep::step_control::StepControlReader;
-use martensite_tkdestl::rw_stl::RwStl;
-use martensite_tkernel::{message::ProgressRange, tcollection::AsciiString};
-use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Point3, Transform3};
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
-use martensite_tkxsbase::{if_select::IFSelectReturnStatus, xs_control::XSControlReaderOps};
 use std::path::Path;
 
 const SCALE_EPSILON: f64 = 1e-12;
@@ -28,13 +24,6 @@ pub struct StlInspection {
     pub solid_name: String,
     pub triangle_count: usize,
     pub bounding_box: [f64; 3],
-}
-
-/// Summary extracted from a STEP file before or during import.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StepInspection {
-    pub solid_names: Vec<String>,
-    pub solid_count: usize,
 }
 
 /// Inspect an ASCII or binary STL file via Martensite `RwStl`.
@@ -49,8 +38,7 @@ pub fn inspect_stl(path: &Path) -> Result<StlInspection, String> {
     let path_str = path
         .to_str()
         .ok_or_else(|| format!("STL path {path:?}: expected valid UTF-8"))?;
-    let mesh = RwStl::read_file(&AsciiString::from(path_str), &ProgressRange::default())
-        .map_err(|cause| format!("STL read {path_str:?}: {cause}"))?;
+    let mesh = read_stl_mesh(path)?;
     let Some(triangulation) = mesh.get() else {
         return Err(format!("STL read {path_str:?}: expected non-empty mesh"));
     };
@@ -87,42 +75,6 @@ pub fn inspect_stl(path: &Path) -> Result<StlInspection, String> {
     })
 }
 
-/// Inspect a STEP file via Martensite `StepControlReader` and extract its solid names.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
-pub fn inspect_step(path: &Path) -> Result<StepInspection, String> {
-    let shape = read_step_shape(path)?;
-    let mut count = 0usize;
-    let mut explorer = Explorer::new(&shape, ShapeEnum::Solid, ShapeEnum::Shape)
-        .map_err(|cause| format!("STEP solid traversal: {cause}"))?;
-    while explorer.more() {
-        count += 1;
-        explorer
-            .next()
-            .map_err(|cause| format!("STEP solid traversal: {cause}"))?;
-    }
-    if count == 0 {
-        return Err(format!(
-            "STEP read {:?}: expected at least one solid body",
-            path
-        ));
-    }
-    let mut names = parse_step_solid_names(path);
-    while names.len() < count {
-        names.push(format!("Solid{}", names.len() + 1));
-    }
-    names.truncate(count);
-    Ok(StepInspection {
-        solid_names: names,
-        solid_count: count,
-    })
-}
-
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(crate) fn evaluate_named_imported_model(
         &mut self,
@@ -152,28 +104,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn read_step_shape(path: &Path) -> Result<Shape, String> {
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| format!("STEP path {path:?}: expected valid UTF-8"))?;
-    let mut reader =
-        StepControlReader::new().map_err(|cause| format!("STEP reader init: {cause}"))?;
-    let status = reader
-        .read_file(path_str)
-        .map_err(|cause| format!("STEP read {path_str:?}: {cause}"))?;
-    if status != IFSelectReturnStatus::RetDone {
-        return Err(format!("STEP read {path_str:?}: returned {status:?}"));
-    }
-    reader
-        .transfer_roots(&ProgressRange::default())
-        .map_err(|cause| format!("STEP transfer {path_str:?}: {cause}"))?;
-    let shape = reader.xs_reader().one_shape();
-    if shape.is_null() {
-        return Err(format!("STEP transfer {path_str:?}: produced no shape"));
-    }
-    Ok(shape)
-}
-
 /// Scale a copy of `shape` between the model unit and the unit of an exchange file.
 pub(super) fn scale_exchange_shape(shape: &Shape, scale: f64) -> Result<Shape, String> {
     if (scale - 1.0).abs() <= SCALE_EPSILON {
@@ -192,26 +122,4 @@ fn parse_ascii_stl_name(path: &Path) -> Option<String> {
     let first = content.lines().next()?.trim();
     let rest = first.strip_prefix("solid")?.trim();
     (!rest.is_empty()).then(|| rest.to_owned())
-}
-
-fn parse_step_solid_names(path: &Path) -> Vec<String> {
-    let Ok(content) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    let mut names = Vec::new();
-    let needle = "MANIFOLD_SOLID_BREP(";
-    let mut rest = content.as_str();
-    while let Some(pos) = rest.find(needle) {
-        let after = &rest[pos + needle.len()..];
-        if let Some(after_quote) = after.trim_start().strip_prefix('\'')
-            && let Some(end_quote) = after_quote.find('\'')
-        {
-            let name = after_quote[..end_quote].trim();
-            if !name.is_empty() {
-                names.push(name.to_owned());
-            }
-        }
-        rest = after;
-    }
-    names
 }

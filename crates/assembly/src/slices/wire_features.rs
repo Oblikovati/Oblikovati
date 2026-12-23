@@ -332,7 +332,8 @@ fn build_feature_info(
         kind: kind.into(),
         name,
         suppressed: false,
-        health: "healthy".into(),
+        // Empty is healthy. The host adds the reason when the evaluation of the feature fails.
+        health: String::new(),
         participants: (!participants.is_empty()).then_some(participants),
         participant_paths: None,
         scalars: (!scalars.is_empty()).then_some(scalars),

@@ -13,7 +13,8 @@ mod source;
 mod workspace;
 
 pub(crate) use crate::guid::DocumentGuid;
-pub use derived::{DerivedReferenceName, topology_reference_document};
+pub(crate) use derived::check_topology_name;
+pub use derived::{CheckedParent, DerivedReferenceName, topology_reference_document};
 pub use envelope::{ReferenceEnvelope, ReferenceEnvelopeError, ReferenceScheme};
 pub use file::{FileIdentity, RecipeDigest};
 pub use occurrence_ref::{OccurrencePath, OccurrenceReference};

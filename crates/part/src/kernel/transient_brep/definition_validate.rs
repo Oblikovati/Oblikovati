@@ -2,7 +2,9 @@
 //! Validation for bottom-up `BrepBodyModel` graphs including explicit NURBS (#4217, #4246).
 use super::nurbs::{validate_bspline_curve, validate_bspline_curve2d, validate_bspline_surface};
 use crate::feature::non_parametric_base::{BrepBodyModel, BrepCurveModel, BrepSurfaceModel};
+use crate::tolerances::SINGULARITY_TOL;
 use oblikovati_api::types::BrepDefinitionIssue;
+use std::f64::consts::FRAC_PI_2;
 
 fn issue(path: impl Into<String>, problem: impl Into<String>) -> BrepDefinitionIssue {
     BrepDefinitionIssue {
@@ -203,12 +205,11 @@ fn validate_surface(idx: usize, s: &BrepSurfaceModel, issues: &mut Vec<BrepDefin
         "cone" => {
             if !valid_xyz(s.origin.as_deref())
                 || !valid_xyz(s.axis.as_deref())
-                || !s.half_angle.is_finite()
-                || s.half_angle <= 0.0
+                || !(SINGULARITY_TOL..FRAC_PI_2).contains(&s.half_angle.abs())
             {
                 issues.push(issue(
                     format!("faces[{idx}].surface"),
-                    "cone requires finite origin, axis, and positive halfAngle",
+                    "cone requires finite origin, axis, and a halfAngle in (-π/2, π/2) that is not 0; a negative halfAngle becomes smaller along the axis",
                 ));
             }
         }

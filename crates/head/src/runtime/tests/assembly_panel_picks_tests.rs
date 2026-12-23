@@ -89,8 +89,11 @@ fn a_copy_takes_each_component_that_the_user_clicks() {
         "a second click removes"
     );
     click_at(&mut rt, FIRST);
+    change(&mut rt, "suffix", PanelValue::Text("_LEFT".into()));
     rt.commit_assembly_panel(false).expect("copied");
-    assert_eq!(placed(&mut rt).len(), 4);
+    let names = placed(&mut rt).split_off(2);
+    let names: Vec<&Value> = names.iter().map(|row| &row["name"]).collect();
+    assert_eq!(names, ["Box_LEFT:1", "Box_LEFT:2"]);
 }
 
 #[test]

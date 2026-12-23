@@ -6,13 +6,15 @@ use crate::{
     workspace_assembly_resolve::resolve_open_component_id, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{Error, wire::*};
-use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
+use oblikovati_assembly::{
+    ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice, AssemblySources,
+};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
 use oblikovati_storage::DocumentFiles;
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_ASSEMBLY_OCCURRENCES,
@@ -82,14 +84,23 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
 ];
 
 /// The methods that place an open document, which only the workspace can look up.
-pub(super) const PLACEMENT_METHODS: &[&str] = &[METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE];
+pub(super) const PLACEMENT_METHODS: &[&str] = &[
+    METHOD_ASSEMBLY_PLACE,
+    METHOD_ASSEMBLY_REPLACE,
+    METHOD_ASSEMBLY_MIRROR_INTO_PART,
+];
 
 pub(super) fn try_dispatch_workspace<F: DocumentFiles>(
     ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     match method {
+        METHOD_ASSEMBLY_MIRROR_INTO_PART => {
+            Some(super::opposite_hand::dispatch(ws, guids, version, request))
+        }
         METHOD_ASSEMBLY_PLACE => Some(dispatch_wire_place(ws, request)),
         METHOD_ASSEMBLY_REPLACE => Some(dispatch_wire_replace(ws, request)),
         _ => None,
@@ -202,33 +213,42 @@ fn dispatch_assembly(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
+    if method == METHOD_ASSEMBLY_OCCURRENCES {
+        return super::occurrence_tree::occurrences(ws, id);
+    }
     let json = request_str(request)?;
-    let sources = collect_assembly_revisions(ws);
+    let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
-        return dispatch_assembly_query(ws, id, &sources, method, json);
+        let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
+        return feature_reply(ws, id, method, reply);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
-            AssemblyCommandSlice::dispatch_wire_with_sources(doc, id.raw(), &sources, method, json)
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
-    Ok(reply.into_bytes())
+    feature_reply(ws, id, method, reply.into_bytes())
 }
 
-fn collect_assembly_revisions(ws: &WorkspaceState) -> BTreeMap<u64, String> {
-    ws.documents()
-        .iter()
-        .filter_map(|(doc_id, open)| {
-            open.as_assembly()
-                .map(|s| (doc_id.raw(), format!("rev-{}", s.document().generation())))
-        })
-        .collect()
+/// Only the evaluated assembly knows if a feature could change its components.
+fn feature_reply(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    reply: Vec<u8>,
+) -> Result<Vec<u8>, Error> {
+    let has_features =
+        method.starts_with("assemblyFeatures.") || method == METHOD_ASSEMBLY_SET_END_OF_FEATURES;
+    match has_features {
+        true => super::assembly_features::with_health(ws, id, reply),
+        false => Ok(reply),
+    }
 }
 
 fn dispatch_assembly_query(
     ws: &WorkspaceState,
     id: DocumentId,
-    sources: &BTreeMap<u64, String>,
+    sources: &AssemblySources,
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -237,7 +257,7 @@ fn dispatch_assembly_query(
         .and_then(OpenDocument::as_assembly)
         .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
         .document();
-    AssemblyCommandSlice::dispatch_query_with_sources(doc, id.raw(), sources, method, json)
+    AssemblyCommandSlice::dispatch_query_with_sources(doc, sources, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }
@@ -384,7 +404,7 @@ fn resolve_drawing_source_part(
     Ok(ws.dependencies().part_snapshot(src).cloned())
 }
 
-fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
+pub(super) fn active_assembly_id(ws: &WorkspaceState) -> Result<DocumentId, Error> {
     let id = ws
         .active_document_id()
         .ok_or_else(|| Error("assembly: no active document".into()))?;
