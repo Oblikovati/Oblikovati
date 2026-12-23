@@ -3,7 +3,7 @@
 
 use crate::{
     derived_sources::attach_derived_sources,
-    session::{OpenDocument, PresentationDocument},
+    session::{DocumentSession, OpenDocument, PresentationDocument},
     types::WorkspaceError,
     workspace::Workspace,
     workspace_io::{
@@ -22,7 +22,7 @@ use oblikovati_foundation::{
     Dimension, Document, DocumentId, DocumentKind, FileIdentity, GuidSource,
 };
 use oblikovati_parameters::ParameterCodec;
-use oblikovati_part::PartDocument;
+use oblikovati_part::{PartCodec, PartDocument};
 use oblikovati_storage::{
     DocumentFiles, DocumentPackageCodec, RawDocumentPackage, files_in_folder,
 };
@@ -241,9 +241,26 @@ fn template_package(path: &Path, bytes: &[u8]) -> Result<RawDocumentPackage, Wor
             path.display()
         )));
     }
+    if found == DocumentKind::Part {
+        keep_names(&mut package);
+    }
     // The identity is that of the template; each new document has its own.
     package.root_mut().remove("identity");
     Ok(package)
+}
+
+/// The features find faces and edges by names that contain the GUID of the template. The new
+/// document keeps this GUID for the names, as a saved copy does.
+fn keep_names(package: &mut RawDocumentPackage) {
+    if package.section(PartCodec::NAMING_GUID).is_some() {
+        return;
+    }
+    let identity = package.section("identity");
+    let guid = identity.and_then(|identity| identity.get("internalName"));
+    if let Some(guid) = guid.cloned() {
+        let section = PartCodec::NAMING_GUID.into();
+        package.root_mut().insert(section, guid);
+    }
 }
 
 fn decode_new_document(
@@ -259,8 +276,12 @@ fn decode_new_document(
         DocumentKind::Part => {
             let mut part = PartDocument::decode_package(package).map_err(codec_err)?;
             part.base_mut().set_id(id);
+            if package.section(PartCodec::NAMING_GUID).is_none() {
+                part.base_mut().set_guid(identity.internal_name);
+            }
             let _ = part.on_parameters_changed(&[]);
-            OpenDocument::Part(wrap_new(part, identity, undo))
+            let session = DocumentSession::new(part, None, identity, undo, false);
+            OpenDocument::Part(Box::new(session))
         }
         DocumentKind::Assembly => {
             let assembly = AssemblyCodec::decode(id, package).map_err(codec_err)?;

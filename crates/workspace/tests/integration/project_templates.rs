@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The project file, its template folder, and new documents from a template (#4439).
 
-use crate::seq_guids::SeqGuids;
+use crate::{host_caller::call, saved_document_links::rounded_cube, seq_guids::SeqGuids};
+use oblikovati_api::wire::METHOD_BODY_LIST;
 use oblikovati_foundation::DocumentKind;
 use oblikovati_storage::NativeDocumentFiles;
 use oblikovati_workspace::{
@@ -161,4 +162,33 @@ fn a_new_document_has_the_contents_but_not_the_identity_of_its_template() {
     assert_eq!(listed["documents"][0]["subType"], sheet_metal.as_ref());
     let parameters = bench.call("parameters.list", &json!({}));
     assert!(parameters.to_string().contains("width"), "{parameters}");
+}
+
+#[test]
+fn a_feature_of_a_template_finds_its_edge_in_the_new_document() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, VERSION);
+    rounded_cube(&host);
+    let shape = call(&host, METHOD_BODY_LIST, json!({}));
+    let source = ws.active_document_id().unwrap();
+    let template = Path::new("/work/Rounded.opd");
+    ws.save_document_as(source, template, VERSION, &mut guids)
+        .unwrap();
+    ws.close_document(source, true).unwrap();
+
+    let made = ws.create_from_template(template, "Part1", VERSION, &mut guids);
+    let kept = Path::new("/work/Part1.opd");
+    ws.save_document_as(made.unwrap(), kept, VERSION, &mut guids)
+        .unwrap();
+    // A second generation: the new document is a template too.
+    let next = ws.create_from_template(kept, "Part2", VERSION, &mut guids);
+    next.unwrap();
+    let ids: Vec<_> = ws.documents().keys().copied().collect();
+    assert_eq!(ids.len(), 2);
+    for id in ids {
+        ws.set_active_document(id).unwrap();
+        let host = WorkspaceHost::new(&mut ws, &mut guids, VERSION);
+        assert_eq!(call(&host, METHOD_BODY_LIST, json!({})), shape);
+    }
 }

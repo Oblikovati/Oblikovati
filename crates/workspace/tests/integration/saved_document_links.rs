@@ -45,7 +45,7 @@ fn file(host: &dyn Caller, path: &str) -> Value {
 }
 
 /// A cube with a round edge; the fillet finds its edge by name.
-fn rounded_cube(host: &dyn Caller) -> u64 {
+pub(crate) fn rounded_cube(host: &dyn Caller) -> u64 {
     let part = create(host, "part", "Cube");
     let cube = json!({"kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]});
     let handle = call(host, METHOD_BREP_CREATE_PRIMITIVE, cube)["handle"].clone();
