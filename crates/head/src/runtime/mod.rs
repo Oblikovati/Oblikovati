@@ -45,6 +45,7 @@ mod parameter_projection;
 mod part_panel_picks;
 mod part_panels;
 mod pick_filter;
+mod point_clouds;
 mod prompt_modals;
 mod prompt_preferences;
 mod recent_documents;

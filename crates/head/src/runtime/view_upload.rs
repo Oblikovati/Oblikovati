@@ -6,7 +6,7 @@ use oblikovati_viewport::Viewport;
 use oblikovati_workspace::DocumentFiles;
 
 /// Send the changed parts of the picture to the view: scene, sketches, work features,
-/// client graphics, and title.
+/// client graphics, laser scans, and title.
 pub(crate) fn upload_viewport_state<F: DocumentFiles>(
     view: &mut Viewport,
     desktop: &mut DesktopRuntime<F>,
@@ -26,6 +26,12 @@ pub(crate) fn upload_viewport_state<F: DocumentFiles>(
     {
         desktop.report_graphics_failure(&cause);
         view.set_client_graphics(Vec::new())?;
+    }
+    if let Some(points) = desktop.take_point_cloud()
+        && let Err(cause) = view.set_point_cloud(&points)
+    {
+        desktop.report_scan_failure(&cause);
+        view.set_point_cloud(&[])?;
     }
     if let Some(source) = desktop.take_sketch_preview() {
         show_sketch_preview(view, desktop, source)?;

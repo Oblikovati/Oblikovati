@@ -28,6 +28,7 @@ mod navigation_tests;
 mod parameter_editor_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
+mod point_cloud_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
 mod shell_actions_tests;

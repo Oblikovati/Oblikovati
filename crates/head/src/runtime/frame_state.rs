@@ -55,6 +55,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) pick: viewport_pick::ViewportPickState,
     pub(super) work_overlay: work_overlay::WorkOverlayState,
     pub(super) client_graphics: client_graphics::ClientGraphicsState,
+    pub(super) point_clouds: super::point_clouds::DrawnPointClouds,
     pub(super) body_measurement: Option<shell_actions::properties::BodyMeasurement>,
     pub(super) selection: model_selection::ModelSelection,
     pub(super) navigation: navigation::ViewNavigation,

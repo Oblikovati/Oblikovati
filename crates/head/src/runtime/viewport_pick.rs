@@ -10,11 +10,20 @@ use oblikovati_workspace::{DocumentFiles, decode_wire_arguments, encode_wire_rep
 
 const SURFACE_KINDS: [&str; 2] = ["face", "surface"];
 const GRAPHICS_KIND: &str = "clientGraphics";
-/// The live viewport draws no point cloud, thus a client cannot ask for one.
-const PICKABLE_KINDS: [&str; 3] = ["face", "surface", GRAPHICS_KIND];
+const SCAN_KIND: &str = "pointCloud";
+const PICKABLE_KINDS: [&str; 4] = ["face", "surface", GRAPHICS_KIND, SCAN_KIND];
 
 /// A view line and its visible parts `[enter, leave]`; true when a section cap closes the part.
 pub(super) type ViewLine = (ViewRay, Vec<([f64; 2], bool)>);
+
+/// A thing over the model that a pick hits, with its distance on the view line and the pick radius.
+struct Overlaid {
+    event: ViewportPickedEvent,
+    distance: f64,
+    radius: f64,
+    /// The model does not cover it.
+    on_top: bool,
+}
 
 /// The active pick session and the events that no client has received yet.
 #[derive(Default)]
@@ -135,11 +144,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         session: &BeginPickArgs,
         position: [i32; 2],
     ) -> Result<Option<ViewportPickedEvent>, String> {
-        let graphic = match accepts_graphics(session) {
-            true => self.pick_graphic_at(position)?,
-            false => None,
-        };
-        let Some((graphic, radius)) = graphic else {
+        let Some(overlaid) = self.pick_overlaid_at(session, position)? else {
             return match accepts_surfaces(session) {
                 true => self.pick_surface_at(position),
                 false => Ok(None),
@@ -153,12 +158,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A result mesh on a round face has its chords below the face, thus a small depth
         // difference does not hide a graphic.
         let covers = |face: &ViewportPickedEvent| {
-            !graphic.on_top && place_on(&ray, face.point) + radius < graphic.distance
+            !overlaid.on_top && place_on(&ray, face.point) + overlaid.radius < overlaid.distance
         };
         match surface.filter(covers) {
             Some(face) => Ok(accepts_surfaces(session).then_some(face)),
-            None => Ok(Some(graphic_event(graphic))),
+            None => Ok(Some(overlaid.event)),
         }
+    }
+
+    /// The first graphic or scan point at `position`, of the kinds that the session accepts.
+    fn pick_overlaid_at(
+        &mut self,
+        session: &BeginPickArgs,
+        position: [i32; 2],
+    ) -> Result<Option<Overlaid>, String> {
+        let graphic = match accepts_kind(session, &[GRAPHICS_KIND]) {
+            true => self.pick_graphic_at(position)?,
+            false => None,
+        };
+        let graphic = graphic.map(|(pick, radius)| Overlaid {
+            distance: pick.distance,
+            radius,
+            on_top: pick.on_top,
+            event: graphic_event(pick),
+        });
+        let scan = match accepts_kind(session, &[SCAN_KIND]) {
+            true => self.pick_scan_point_at(position)?,
+            false => None,
+        };
+        let scan = scan.map(|(event, [distance, radius])| Overlaid {
+            event,
+            distance,
+            radius,
+            on_top: false,
+        });
+        Ok(graphic.into_iter().chain(scan).min_by(|a, b| {
+            let layer = b.on_top.cmp(&a.on_top);
+            layer.then(a.distance.total_cmp(&b.distance))
+        }))
     }
 
     fn pick_surface_at(
@@ -220,14 +257,13 @@ fn accepts_surfaces(session: &BeginPickArgs) -> bool {
     accepts_kind(session, &SURFACE_KINDS)
 }
 
-fn accepts_graphics(session: &BeginPickArgs) -> bool {
-    accepts_kind(session, &[GRAPHICS_KIND])
-}
-
 fn wanted_item(session: &BeginPickArgs) -> &'static str {
-    match accepts_surfaces(session) {
-        true => "face",
-        false => "client graphic",
+    if accepts_surfaces(session) {
+        return "face";
+    }
+    match accepts_kind(session, &[GRAPHICS_KIND]) {
+        true => "client graphic",
+        false => "scan point",
     }
 }
 

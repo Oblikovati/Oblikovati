@@ -141,10 +141,7 @@ fn escape_cancel_and_a_new_pick_each_send_one_cancelled_event() {
     assert!(stale.contains("third"), "{stale}");
     for (args, needle) in [
         (json!({"pickId": " "}), "nonempty"),
-        (
-            json!({"pickId": "a", "accepts": ["pointCloud"]}),
-            "pointCloud",
-        ),
+        (json!({"pickId": "a", "accepts": ["hologram"]}), "hologram"),
     ] {
         let error = error_of(&mut rt, METHOD_INTERACTION_BEGIN_PICK, &args);
         assert!(error.contains(needle), "{error}");

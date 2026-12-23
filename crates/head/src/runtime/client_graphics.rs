@@ -30,6 +30,9 @@ struct GraphicsKey {
     clipping: u64,
 }
 
+/// `[origin, direction]`, the visible parts `[enter, leave]`, and the aperture of a pick.
+type LiveSight = ([[f64; 3]; 2], Vec<([f64; 2], bool)>, [f64; 2]);
+
 #[derive(Default)]
 pub(super) struct ClientGraphicsState {
     drawn: Option<GraphicsKey>,
@@ -123,12 +126,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(shown.filter_map(|one| one.clipped(&planes)).collect())
     }
 
-    /// The selectable graphic at a pixel, and the pick radius there in centimeters. Section View
-    /// cuts only the model, thus only the live planes hide a graphic.
-    pub(super) fn pick_graphic_at(
-        &mut self,
-        position: [i32; 2],
-    ) -> Result<Option<(GraphicsPick, f64)>, String> {
+    /// The view line at a pixel, its parts that no live plane hides, and the pick aperture.
+    /// Section View cuts only the model, thus it hides no graphic and no scan point.
+    pub(super) fn live_sight(&self, position: [i32; 2]) -> Result<LiveSight, String> {
         let ((ray, _), aperture) = self.pick_sight(position)?;
         let live = self.live_clip_planes().into_iter();
         let live = live.map(|plane| ViewClip {
@@ -136,11 +136,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             capped: false,
         });
         let spans = ray.visible_spans(&[live.collect()]);
-        let spans: Vec<_> = spans
+        let spans = spans
             .iter()
             .map(|span| ([span.enter, span.leave], span.capped))
             .collect();
-        let line = [ray.origin, ray.direction];
+        Ok(([ray.origin, ray.direction], spans, aperture))
+    }
+
+    /// The selectable graphic at a pixel, and the pick radius there in centimeters.
+    pub(super) fn pick_graphic_at(
+        &mut self,
+        position: [i32; 2],
+    ) -> Result<Option<(GraphicsPick, f64)>, String> {
+        let (line, spans, aperture) = self.live_sight(position)?;
         let found = self.workspace.pick_client_graphics(line, &spans, aperture);
         let found = found.map_err(|cause| cause.to_string())?;
         Ok(found.map(|pick| {

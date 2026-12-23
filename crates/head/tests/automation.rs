@@ -11,9 +11,9 @@ use std::{
 };
 
 /// The running application; it stops with the test.
-struct Window {
+pub(crate) struct Window {
     process: Child,
-    lines: BufReader<TcpStream>,
+    pub(crate) lines: BufReader<TcpStream>,
     _profile: tempfile::TempDir,
 }
 
@@ -25,7 +25,7 @@ impl Drop for Window {
 }
 
 impl Window {
-    fn open() -> Self {
+    pub(crate) fn open() -> Self {
         Self::with_addins(Path::new("/absent-add-ins"))
     }
 
@@ -49,7 +49,7 @@ impl Window {
         }
     }
 
-    fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let request = json!({"id": 7, "method": method, "params": params});
         writeln!(self.lines.get_mut(), "{request}").unwrap();
         let mut line = String::new();
@@ -84,7 +84,7 @@ fn a_program_captures_each_change_of_the_window() {
 }
 
 /// The pixels of one capture of the real window.
-fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
+pub(crate) fn capture(window: &mut Window, path: &Path) -> Vec<u8> {
     let ask = json!({"path": path});
     window.call("viewport.capture", ask).unwrap();
     let file = std::fs::File::open(path).unwrap();
