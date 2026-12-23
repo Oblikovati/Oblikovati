@@ -48,6 +48,7 @@ mod recent_documents;
 pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
+mod selection_presentation;
 pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
@@ -349,6 +350,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_document_projection();
         self.refresh_theme();
         self.refresh_parameter_editor();
+        self.refresh_selected_outlines();
         let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,

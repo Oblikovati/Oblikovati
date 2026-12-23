@@ -190,8 +190,7 @@ fn home_workspace_grid_list_side_panels_and_orientation_zooms_render() {
         up: [0.0, 1.0, 0.0],
         toward: [0.0, 0.0, 1.0],
     });
-    req.commands.feature_edges = vec![[[100, 100], [300, 100]], [[300, 100], [300, 300]]];
-    req.commands.selected_edge_outlines = vec![vec![[[120, 120], [280, 120]]]];
+    req.commands.selection_corner = Some([100, 100]);
     req.commands.model_face_chosen = true;
     engine.home.active = false;
     engine

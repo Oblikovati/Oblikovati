@@ -17,10 +17,6 @@ mod states;
 const FEATURE_MENU: &str = "##feature-menu";
 const BODIES_MENU: &str = "##bodies-menu";
 const BODY_MENU: &str = "##body-menu";
-const EDGE_COLOR: [f32; 4] = [45. / 255., 212. / 255., 191. / 255., 1.];
-const EDGE_HOVER_COLOR: [f32; 4] = [94. / 255., 234. / 255., 212. / 255., 1.];
-const EDGE_HOVER_REACH: f32 = 8.;
-const EDGE_THICKNESS: f32 = 2.;
 const SELECTION_TOOLBAR: &str = "##selection-toolbar";
 const TOOLBAR_RISE: f32 = 40.;
 #[cfg(test)]
@@ -419,72 +415,13 @@ fn edit_sketch_row_button(
         });
     }
 }
-/// The top left of the outline, in layout units.
+/// The top left of the outlines of the selected items, in layout units.
 fn outline_corner(request: &GuiFrameRequest) -> Option<[f32; 2]> {
     let scale = request.layout_scale();
-    let points = request.commands.feature_edges.iter().flatten();
-    let left = points.clone().map(|pixel| pixel[0]).min()?;
-    let top = points.map(|pixel| pixel[1]).min()?;
-    Some([left as f32 / scale[0], top as f32 / scale[1]])
-}
-/// Outline the chosen feature's solid in the accent colour, under every panel.
-pub(crate) fn draw_feature_edges(ui: &Ui, request: &GuiFrameRequest) {
-    let scale = request.layout_scale();
-    let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];
-    let list = ui.get_background_draw_list();
-    if !request.commands.selected_edge_outlines.is_empty() {
-        let pointer = std::array::from_fn(|axis| ui.io().mouse_pos[axis] * scale[axis]);
-        for group in &request.commands.selected_edge_outlines {
-            let color = edge_color(&request.commands, edge_group_hovered(pointer, group));
-            for [from, to] in group {
-                list.add_line(logical(*from), logical(*to), color)
-                    .thickness(EDGE_THICKNESS)
-                    .build();
-            }
-        }
-        return;
-    }
-    let color = feature_outline_color(&request.commands);
-    for [from, to] in &request.commands.feature_edges {
-        list.add_line(logical(*from), logical(*to), color)
-            .thickness(EDGE_THICKNESS)
-            .build();
-    }
-}
-fn feature_outline_color(commands: &GuiCommandState) -> [f32; 4] {
-    edge_color(
-        commands,
-        commands.model_face_chosen && commands.selected_body_keys.is_empty(),
-    )
-}
-fn edge_color(commands: &GuiCommandState, hovered: bool) -> [f32; 4] {
-    commands.color_scheme.as_ref().map_or(
-        if hovered {
-            EDGE_HOVER_COLOR
-        } else {
-            EDGE_COLOR
-        },
-        |scheme| scheme.geometry_selection(hovered),
-    )
-}
-fn edge_group_hovered(pointer: [f32; 2], segments: &[[[i32; 2]; 2]]) -> bool {
-    pointer.iter().all(|value| value.is_finite())
-        && segments.iter().any(|segment| {
-            segment_distance_squared(pointer, *segment) <= EDGE_HOVER_REACH * EDGE_HOVER_REACH
-        })
-}
-fn segment_distance_squared(point: [f32; 2], segment: [[i32; 2]; 2]) -> f32 {
-    let a = segment[0].map(|value| value as f32);
-    let b = segment[1].map(|value| value as f32);
-    let v = [b[0] - a[0], b[1] - a[1]];
-    let w = [point[0] - a[0], point[1] - a[1]];
-    let length = v[0] * v[0] + v[1] * v[1];
-    let ratio = if length > 0. {
-        ((w[0] * v[0] + w[1] * v[1]) / length).clamp(0., 1.)
-    } else {
-        0.
-    };
-    (w[0] - ratio * v[0]).powi(2) + (w[1] - ratio * v[1]).powi(2)
+    let corner = request.commands.selection_corner?;
+    Some(std::array::from_fn(|axis| {
+        corner[axis] as f32 / scale[axis]
+    }))
 }
 #[cfg(test)]
 #[path = "browser_feature/click_tests.rs"]

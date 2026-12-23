@@ -2,7 +2,9 @@
 //! Clicks on Model Browser rows and on the model select items (#4308).
 use super::super::DesktopRuntime;
 use super::{author_extruded_part, call_wire};
-use oblikovati_api::wire::{METHOD_VIEW_SET_CAMERA, METHOD_WORK_PLANES_CREATE};
+use oblikovati_api::wire::{
+    METHOD_COLOR_SCHEMES_SET_ACTIVE, METHOD_VIEW_SET_CAMERA, METHOD_WORK_PLANES_CREATE,
+};
 use oblikovati_command_core::{OriginItem, PanelValue};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
@@ -226,4 +228,36 @@ fn a_sketch_that_opens_is_no_longer_selected() {
     let (document, sketch) = (document(&rt), sketch(&mut rt).0 as i64);
     rt.edit_sketch(document, sketch).expect("open the sketch");
     assert!(rt.selected_model_items().is_empty());
+}
+
+#[test]
+fn the_toolbar_is_at_the_selected_items_and_beside_a_clicked_face() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    assert_eq!(shown(&mut rt).selection_corner, None);
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    let corner = shown(&mut rt).selection_corner.expect("corner");
+    // The camera looks at the middle of the box, thus its corner is up and to the left.
+    assert!(corner[0] < 640 && corner[1] < 400, "{corner:?}");
+    click_model(&mut rt, [660, 390], false);
+    let [x, y] = shown(&mut rt).face_toolbar_anchor.expect("anchor");
+    assert!((x - 660).abs() <= 1 && (y - 390).abs() <= 1, "{x} {y}");
+    rt.start_command("Create.Extrude").expect("extrude");
+    let busy = shown(&mut rt);
+    assert!(busy.selection_corner.is_none() && busy.face_toolbar_anchor.is_none());
+}
+
+#[test]
+fn the_color_scheme_gives_the_color_of_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    frame(&mut rt);
+    let first = rt.take_work_overlay().expect("outline").lines;
+    let scheme = json!({"name": "Sky"});
+    call_wire(&mut rt, METHOD_COLOR_SCHEMES_SET_ACTIVE, scheme);
+    let second = rt.take_work_overlay().expect("new color").lines;
+    assert_ne!(first[0].color, second[0].color);
 }

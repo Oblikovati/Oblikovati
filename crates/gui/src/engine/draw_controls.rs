@@ -21,7 +21,6 @@ impl GuiFrameEngine {
         let ui = self.context.frame();
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace.sync_origin_document(doc);
-        crate::application::workspace_layout::browser_feature::draw_feature_edges(ui, request);
         self.workspace.draw_selected_origin(ui, request);
         self.document_files.home_in_front = self.home.active;
         let home_was_active = self.home.active;

@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Where the window puts the small toolbar of the selected items (#4439).
+
+use super::DesktopRuntime;
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::GuiCommandState;
+use oblikovati_workspace::DocumentFiles;
+use std::{collections::BTreeMap, sync::Arc};
+
+pub(super) type OutlineLines = Arc<[[[f64; 3]; 2]]>;
+
+/// Outlines of one document state. The overlay and the toolbar use the same lines, and a failure
+/// is kept too, because a new try in each frame gives the same failure.
+#[derive(Default)]
+pub(super) struct ItemOutlines {
+    state: Option<(DocumentId, u64)>,
+    lines: BTreeMap<String, Result<OutlineLines, String>>,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The outline of an item in model space, from the cache when the document did not change.
+    pub(super) fn outline_of(&mut self, item: &str) -> Result<OutlineLines, String> {
+        let document = self.workspace.active_document();
+        let state = document.map(|document| (document.id(), document.generation()));
+        if self.frame.outlines.state != state {
+            self.frame.outlines = ItemOutlines {
+                state,
+                ..ItemOutlines::default()
+            };
+        }
+        if let Some(known) = self.frame.outlines.lines.get(item) {
+            return known.clone();
+        }
+        let lines = self.workspace.item_outline(item);
+        let lines = lines.map(Arc::from).map_err(|cause| cause.to_string());
+        let known = &mut self.frame.outlines.lines;
+        known.insert(item.to_owned(), lines.clone());
+        lines
+    }
+
+    /// Read the outlines of the selected items before the window asks for their corner.
+    pub(super) fn refresh_selected_outlines(&mut self) {
+        for item in self.selected_model_items().to_vec() {
+            // The overlay reports a failure; the toolbar only stays away.
+            let _ = self.outline_of(&item);
+        }
+    }
+
+    /// The toolbar has no place while a panel takes the selected items.
+    pub(super) fn apply_selection_place(&self, commands: &mut GuiCommandState) {
+        if self.part_panel.is_active() || self.panel_takes_items() {
+            return;
+        }
+        commands.selection_corner = self.selection_corner();
+        let point = self.selected_face_point();
+        commands.face_toolbar_anchor = point.and_then(|point| self.view_pixel(point));
+    }
+
+    /// Top left pixel of the box around the selected items.
+    fn selection_corner(&self) -> Option<[i32; 2]> {
+        let known = &self.frame.outlines.lines;
+        let items = self.selected_model_items().iter();
+        let outlines = items.filter_map(|item| known.get(item)?.as_ref().ok());
+        let points = outlines.flat_map(|lines| lines.iter().flatten());
+        let pixels = points.filter_map(|point| self.view_pixel(*point));
+        pixels.reduce(|corner, pixel| [corner[0].min(pixel[0]), corner[1].min(pixel[1])])
+    }
+
+    fn view_pixel(&self, point: [f64; 3]) -> Option<[i32; 2]> {
+        let extent = self.frame.pick.extent.unwrap_or_default();
+        let pixel = self.current_camera.model_pixel(point, extent);
+        pixel.ok().flatten()
+    }
+}
