@@ -172,19 +172,6 @@ impl DocumentSketches {
             .filter(|instance| instance.definition() == definition)
             .count()
     }
-    /// Create and insert a block instance without exposing `SketchBlockInstance` directly.
-    pub fn place_block_instance(
-        &mut self,
-        sketch: DocumentSketchId,
-        id: SketchEntityId,
-        definition: &str,
-        position: [f64; 2],
-        rotation: f64,
-        scale: f64,
-    ) -> Result<(), SketchError> {
-        let inst = SketchBlockInstance::new(id, definition, position, rotation, scale)?;
-        self.insert_block_instance(sketch, inst)
-    }
 
     /// Insert a reserved instance after checking its owner and definition.
     /// Example: `sketches.insert_block_instance(sketch, instance)?;`.

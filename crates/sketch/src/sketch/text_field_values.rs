@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bind authored field names to document identities before evaluating their values.
-use super::{SketchError, SketchText2D, resolve_sketch_text_display};
+use super::{SketchError, resolve_sketch_text_display};
 use crate::parameter::ParameterCollection;
-use oblikovati_api::types::{
-    SKETCH_TEXT_FIELD_FILE_NAME, SKETCH_TEXT_FIELD_MODEL_PARAMETER, SketchTextField,
-    SketchTextStyle,
-};
+use oblikovati_api::types::{SKETCH_TEXT_FIELD_FILE_NAME, SketchTextField, SketchTextStyle};
 use std::borrow::Cow;
 
 const STANDARD_FIELD_DECIMALS: u8 = 3;
@@ -16,25 +13,6 @@ const STANDARD_FIELD_DECIMALS: u8 = 3;
 pub struct SketchTextParameterBinding {
     pub at: u32,
     pub parameter_id: u64,
-}
-
-impl SketchText2D {
-    /// Read the editable wire style using the current names of bound parameters.
-    /// For example, a field authored as `d0` reads as `width` after a rename.
-    pub fn current_text_style(&self, parameters: &ParameterCollection<u64>) -> SketchTextStyle {
-        let mut style = self.style.clone();
-        let fields = style
-            .linked_fields
-            .iter_mut()
-            .flatten()
-            .filter(|field| field.kind == SKETCH_TEXT_FIELD_MODEL_PARAMETER);
-        for (field, link) in fields.zip(&self.parameter_bindings) {
-            if let Some(parameter) = parameters.get(link.parameter_id) {
-                field.parameter.clone_from(&parameter.name);
-            }
-        }
-        style
-    }
 }
 
 /// Derive text for the current document state, for example with file name `"Part6.opd"`.

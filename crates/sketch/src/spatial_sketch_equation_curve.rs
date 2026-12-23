@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 mod expr;
 pub use expr::eval_parametric_expr;
 
-use super::{SpatialSketch, SpatialSketchPoint};
+use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
@@ -31,15 +31,6 @@ impl SpatialEquationCoordinateSystem {
             Self::Cartesian => "Cartesian",
             Self::Cylindrical => "Cylindrical",
             Self::Spherical => "Spherical",
-        }
-    }
-
-    /// Labels for the three parametric equation input fields.
-    pub const fn field_labels(self) -> [&'static str; 3] {
-        match self {
-            Self::Cartesian => ["x(t)", "y(t)", "z(t)"],
-            Self::Cylindrical => ["r(t)", "θ(t)", "z(t)"],
-            Self::Spherical => ["r(t)", "φ(t)", "θ(t)"],
         }
     }
 }
@@ -221,22 +212,6 @@ impl SpatialSketch {
     ) -> Result<Self, String> {
         self.set_validated_equation_curves(equation_curves)?;
         Ok(self)
-    }
-
-    /// Replace points and Equation Curves while preserving all other sketch geometry.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_equation_curves(vec![], vec![]); }
-    /// ```
-    pub fn with_points_and_equation_curves(
-        mut self,
-        points: Vec<SpatialSketchPoint>,
-        equation_curves: Vec<SpatialSketchEquationCurve>,
-    ) -> Result<Self, String> {
-        self.points = points;
-        self.extended.equation_curves = equation_curves;
-        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_equation_curves(

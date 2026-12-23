@@ -104,21 +104,6 @@ impl DocumentSketches {
         });
         Ok(index)
     }
-    /// Mutably borrow one block definition's geometry for in-place block editing.
-    pub fn block_definition_geometry_mut(
-        &mut self,
-        name: &str,
-    ) -> Result<&mut Sketch2D, SketchError> {
-        self.block_definitions
-            .iter_mut()
-            .find(|item| item.name == name)
-            .map(|item| &mut item.geometry)
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "block definition {name:?}: expected an existing name"
-                ))
-            })
-    }
     /// Capture a selection in definition-local identities without changing the source sketch.
     /// Example: `sketches.capture_block_definition("Rib", sketch, &[line])?;`.
     pub fn capture_block_definition(

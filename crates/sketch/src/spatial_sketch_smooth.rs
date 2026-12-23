@@ -2,7 +2,7 @@
 //! 3D spatial sketch Smooth (G2) curvature-continuity constraint and alignment math.
 use std::collections::BTreeSet;
 
-use super::{SpatialSketch, SpatialSketchPoint};
+use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
 fn is_false(value: &bool) -> bool {
@@ -38,22 +38,6 @@ impl SpatialSketch {
     ) -> Result<Self, String> {
         self.set_validated_smooth_constraints(smooth_constraints)?;
         Ok(self)
-    }
-
-    /// Replace points and Smooth (G2) constraints while preserving all other sketch geometry.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_smooth_constraints(vec![], vec![]); }
-    /// ```
-    pub fn with_points_and_smooth_constraints(
-        mut self,
-        points: Vec<SpatialSketchPoint>,
-        smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
-    ) -> Result<Self, String> {
-        self.points = points;
-        self.extended.smooth_constraints = smooth_constraints;
-        self.rebuild_validated()
     }
 
     pub(super) fn set_validated_smooth_constraints(

@@ -21,8 +21,6 @@ pub struct SketchSolveOutcome {
     pub(super) origins: Vec<SketchRelationId>,
     parameter_dependencies: Vec<u64>,
     parameter_stamp: Option<super::parameter_stamp::ParameterStamp>,
-    pub(super) active_slots: Vec<Option<usize>>,
-    pub(super) grounded_inputs: Vec<SketchPoint2D>,
     pub(super) operands: Vec<Vec<SketchResidualOperand>>,
     pub(super) equations: Vec<Vec<super::equation_evidence::EquationEvidence>>,
 }
@@ -79,9 +77,6 @@ impl SketchSolveOutcome {
                     })
             })
             .collect()
-    }
-    pub fn full_to_active_slots(&self) -> &[Option<usize>] {
-        &self.active_slots
     }
     pub fn source_stamp_current(&self, parameters: &ParameterCollection<u64>) -> bool {
         self.parameter_stamp
@@ -195,10 +190,7 @@ impl Sketch2D {
             parameters,
             &prepared.parameter_dependencies,
         );
-        let active_slots = prepared.active_slots();
         let outcome = SketchSolveOutcome {
-            active_slots,
-            grounded_inputs: anchors.to_vec(),
             parameter_stamp,
             equations,
             operands,
@@ -285,10 +277,7 @@ impl Sketch2D {
             parameters,
             &prepared.parameter_dependencies,
         );
-        let active_slots = prepared.active_slots();
         Ok(SketchSolveOutcome {
-            active_slots,
-            grounded_inputs: anchors.to_vec(),
             parameter_stamp,
             equations,
             operands,

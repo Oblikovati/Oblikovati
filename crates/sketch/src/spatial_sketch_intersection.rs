@@ -116,16 +116,6 @@ impl SpatialSketch {
         &self.extended.intersection_curves
     }
 
-    /// Resolve the two 3D endpoint coordinates of an intersection curve.
-    pub fn intersection_curve_endpoints(
-        &self,
-        curve: &SpatialSketchIntersectionCurve,
-    ) -> Option<([f64; 3], [f64; 3])> {
-        let a = self.point(curve.endpoints[0])?.position;
-        let b = self.point(curve.endpoints[1])?.position;
-        Some((a, b))
-    }
-
     /// Replace points and intersection curves while preserving all other sketch geometry.
     ///
     /// # Example

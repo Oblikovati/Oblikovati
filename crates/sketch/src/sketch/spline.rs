@@ -65,40 +65,6 @@ impl SketchSpline2D {
     pub fn tension(&self) -> u8 {
         self.tension
     }
-    /// Update the closure flag; example: `spline.set_closed(true)`.
-    pub fn set_closed(&mut self, closed: bool) {
-        self.closed = closed;
-    }
-    /// Update the spline kind or fit method; example: `spline.set_kind(kind)?`.
-    pub fn set_kind(&mut self, kind: SketchSplineKind) -> Result<(), SketchError> {
-        require_spline_intent(self.points.len(), kind)?;
-        self.kind = kind;
-        Ok(())
-    }
-    /// Update the spline tension in 0..=100; example: `spline.set_tension(50)?`.
-    pub fn set_tension(&mut self, tension: u8) -> Result<(), SketchError> {
-        if tension > 100 {
-            return Err(SketchError::Definition(format!(
-                "spline tension {tension}: expected a value in 0..=100"
-            )));
-        }
-        self.tension = tension;
-        Ok(())
-    }
-    pub(super) fn insert_point(
-        &mut self,
-        index: usize,
-        point: SketchEntityId,
-    ) -> Result<(), SketchError> {
-        if point.0 == 0 || point == self.id || index > self.points.len() {
-            return Err(SketchError::Definition(format!(
-                "spline {:?} insert point {point:?} at {index}: expected a valid point and index",
-                self.id
-            )));
-        }
-        self.points.insert(index, point);
-        Ok(())
-    }
 }
 fn require_spline_definition(
     id: SketchEntityId,
@@ -202,9 +168,6 @@ impl SketchSplineHandle2D {
     /// Update the handle's curvature mode; example: `handle.set_mode(SketchSplineHandleMode::Flat)`.
     pub fn set_mode(&mut self, mode: SketchSplineHandleMode) {
         self.mode = mode;
-    }
-    pub(super) fn shift_fit_index(&mut self) {
-        self.fit_index += 1;
     }
 }
 impl SketchOffsetSpline2D {

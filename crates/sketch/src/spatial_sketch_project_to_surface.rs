@@ -184,16 +184,6 @@ impl SpatialSketch {
         &self.extended.projected_curves
     }
 
-    /// Look up a 3D Project to Surface feature by entity identity.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.projected_curve(oblikovati_sketch::SketchEntityId(1)); }
-    /// ```
-    pub fn projected_curve(&self, id: SketchEntityId) -> Option<&SpatialSketchProjectedCurve> {
-        self.extended.projected_curves.iter().find(|c| c.id == id)
-    }
-
     /// Replace projected curves while preserving all other sketch geometry.
     pub fn with_projected_curves(
         mut self,
