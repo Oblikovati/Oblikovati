@@ -5,6 +5,7 @@
 #[path = "metadata_attachments.rs"]
 mod attachments;
 
+use crate::PartCodec;
 use attachments::{restore_attachments, restore_resources, write_attachments, write_resources};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
@@ -99,14 +100,14 @@ fn populate_base_metadata(
 
 pub(super) fn capture_from_base(
     pkg: &RawDocumentPackage,
-    base: &DocumentBase,
+    (base, properties): (&DocumentBase, &DocumentProperties),
     named_views: &NamedViews,
     preview_picture: Option<&[u8]>,
     preview_picture_raw: Option<&Value>,
     attributes_raw: Option<&Value>,
 ) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut root = pkg.root().clone();
-    write_base_sections(&mut root, base)?;
+    write_base_sections(&mut root, base, properties)?;
     write_named_views(&mut root, named_views)?;
     write_preview_picture(&mut root, preview_picture, preview_picture_raw);
     write_attributes(&mut root, attributes_raw);
@@ -116,9 +117,13 @@ pub(super) fn capture_from_base(
     RawDocumentPackage::from_parts(manifest, root)
 }
 
-fn write_base_sections(root: &mut Mapping, base: &DocumentBase) -> Result<(), PackageCodecError> {
+fn write_base_sections(
+    root: &mut Mapping,
+    base: &DocumentBase,
+    properties: &DocumentProperties,
+) -> Result<(), PackageCodecError> {
     write_manifest_fields(root, base);
-    write_properties(root, &base.metadata().properties)?;
+    write_properties(root, properties)?;
     write_interests(root, &base.metadata().interests)?;
     write_attachments(root, &base.metadata().attachments)?;
     write_resources(root, &base.metadata().resources)
@@ -143,7 +148,13 @@ fn write_manifest_fields(root: &mut Mapping, base: &DocumentBase) {
     }
 }
 
+/// The GUID in the names of faces and edges. A saved copy has its own file identity, but its recipe
+/// has the names of its source, thus it keeps the GUID of the source for them.
 fn restore_guid(pkg: &RawDocumentPackage) -> Result<Option<DocumentGuid>, PackageCodecError> {
+    if let Some(names) = pkg.root().get(PartCodec::NAMING_GUID) {
+        let text = names.as_str().unwrap_or_default();
+        return text.parse().map(Some).map_err(codec_err);
+    }
     let Some(section) = pkg.root().get("identity") else {
         return Ok(None);
     };
@@ -178,14 +189,18 @@ fn write_properties(
     props: &DocumentProperties,
 ) -> Result<(), PackageCodecError> {
     let records = collect_property_records(props)?;
-    if records.is_empty() {
-        return Ok(());
-    }
     let mut model = root
         .get("model")
         .and_then(Value::as_mapping)
         .cloned()
         .unwrap_or_default();
+    if records.is_empty() {
+        // The package still has the section of the file, and a removed property must not come back.
+        if model.remove("properties").is_some() {
+            root.insert("model".into(), Value::Mapping(model));
+        }
+        return Ok(());
+    }
     model.insert(
         "properties".into(),
         serde_yaml_ng::to_value(records).map_err(codec_err)?,

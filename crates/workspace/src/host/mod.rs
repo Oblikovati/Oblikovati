@@ -12,6 +12,7 @@ mod addin_commands;
 mod commands_camera;
 mod derived_parts;
 mod document_export;
+mod document_properties;
 mod documents;
 mod documents_files;
 mod documents_lifecycle;

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Document properties, interests, attachments, and attributes wire handlers for [`crate::WorkspaceHost`].
+//! Document interests, attachments, and attributes wire handlers for [`crate::WorkspaceHost`].
 
-use super::{decode_wire_arguments, documents::resolve_doc_id, encode_wire_reply, ok_reply};
+use super::{
+    decode_wire_arguments,
+    document_properties::{get_property, list_properties, set_property},
+    documents::resolve_doc_id,
+    encode_wire_reply, ok_reply,
+};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{
     Error,
@@ -65,7 +70,10 @@ pub(super) fn try_dispatch(
     })
 }
 
-fn open_doc(ws: &WorkspaceState, raw_id: u64) -> Result<(DocumentId, &OpenDocument), Error> {
+pub(super) fn open_doc(
+    ws: &WorkspaceState,
+    raw_id: u64,
+) -> Result<(DocumentId, &OpenDocument), Error> {
     let id = resolve_doc_id(ws, raw_id)?;
     let doc = ws
         .document(id)
@@ -73,7 +81,7 @@ fn open_doc(ws: &WorkspaceState, raw_id: u64) -> Result<(DocumentId, &OpenDocume
     Ok((id, doc))
 }
 
-fn edit_meta<R>(
+pub(super) fn edit_meta<R>(
     ws: &mut WorkspaceState,
     raw_id: u64,
     label: &str,
@@ -99,65 +107,6 @@ fn edit_meta<R>(
     ws.after_document_mutated(id, kind, generation)
         .map_err(|e| Error(e.to_string()))?;
     Ok(reply)
-}
-
-fn list_properties(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: ListPropertiesArgs =
-        decode_wire_arguments(METHOD_DOCUMENTS_LIST_PROPERTIES, request)?;
-    let (_, doc) = open_doc(ws, args.document)?;
-    let props = &doc.metadata().properties;
-    let entries: Vec<PropertyInfo> = props
-        .sets()
-        .iter()
-        .flat_map(|s| {
-            s.properties()
-                .iter()
-                .filter_map(|p| props.info(&s.name, &p.name))
-        })
-        .collect();
-    encode_wire_reply(&ListPropertiesResult {
-        properties: (!entries.is_empty()).then_some(entries),
-    })
-}
-
-fn get_property(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: GetPropertyArgs = decode_wire_arguments(METHOD_DOCUMENTS_GET_PROPERTY, request)?;
-    let (_, doc) = open_doc(ws, args.document)?;
-    let property = doc
-        .metadata()
-        .properties
-        .info(&args.set, &args.name)
-        .ok_or_else(|| {
-            Error(format!(
-                "property {:?}/{:?}: expected an existing property in the document",
-                args.set, args.name
-            ))
-        })?;
-    encode_wire_reply(&PropertyResult { property })
-}
-
-fn set_property(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: SetPropertyArgs = decode_wire_arguments(METHOD_DOCUMENTS_SET_PROPERTY, request)?;
-    let reply = edit_meta(ws, args.document, "Set Property", |meta| {
-        if let Some(existing) = meta.properties.get(&args.set, &args.name)
-            && !existing.from_parameter.is_empty()
-        {
-            return Err(Error(format!(
-                "property {:?}/{:?} is owned by parameter {:?}",
-                args.set, args.name, existing.from_parameter
-            )));
-        }
-        let val = normalize_variant(args.value.value);
-        meta.properties
-            .put(&args.set, &args.name, val)
-            .map_err(|e| Error(e.to_string()))?;
-        let property = meta
-            .properties
-            .info(&args.set, &args.name)
-            .ok_or_else(|| Error("stored property missing".into()))?;
-        Ok(PropertyResult { property })
-    })?;
-    encode_wire_reply(&reply)
 }
 
 fn list_interests(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -479,7 +428,7 @@ fn find_attributes(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error
     })
 }
 
-fn normalize_variant(val: VariantValue) -> VariantValue {
+pub(super) fn normalize_variant(val: VariantValue) -> VariantValue {
     match val {
         VariantValue::Uninitialized => VariantValue::String(String::new()),
         other => other,
