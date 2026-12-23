@@ -5,6 +5,9 @@
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;
+mod dress_up;
+#[cfg(test)]
+mod dress_up_tests;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;

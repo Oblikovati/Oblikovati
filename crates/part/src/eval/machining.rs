@@ -95,8 +95,7 @@ impl EvaluatedPart {
         reaching: Vec<(u64, &Shape)>,
     ) -> Result<NamedSolid, String> {
         let (scope, document) = (self.scope(), self.document_guid());
-        let offset = machining.feature.saturating_mul(TOOL_STRIDE);
-        let first = ASSEMBLY_FEATURE_BASE.saturating_add(offset);
+        let first = first_name(machining.feature);
         let resolution = resolution(body);
         let mut tools = Vec::with_capacity(reaching.len());
         for (index, tool) in reaching {
@@ -114,6 +113,11 @@ impl EvaluatedPart {
     }
 }
 
+/// The number that names the results of an assembly feature.
+pub(super) fn first_name(feature: u64) -> u64 {
+    ASSEMBLY_FEATURE_BASE.saturating_add(feature.saturating_mul(TOOL_STRIDE))
+}
+
 fn resolution(body: &NamedSolid) -> Option<PrismResolution> {
     match body {
         NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
@@ -123,7 +127,7 @@ fn resolution(body: &NamedSolid) -> Option<PrismResolution> {
 
 /// An imported body and a derived part have no resolution. They get the one that the policy of a
 /// part gives for their size, and the Boolean operation refuses a body that is less exact.
-fn with_resolution(body: &NamedSolid, shape: &Shape) -> Result<NamedSolid, String> {
+pub(super) fn with_resolution(body: &NamedSolid, shape: &Shape) -> Result<NamedSolid, String> {
     let mut body = body.clone();
     if resolution(&body).is_none()
         && let NamedSolid::Derived(derived) = &mut body

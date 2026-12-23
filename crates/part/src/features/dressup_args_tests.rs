@@ -229,3 +229,18 @@ fn a_circular_pattern_of_a_blend_is_a_sick_feature() {
         );
     }
 }
+
+#[test]
+fn a_direct_edit_moves_one_face_and_keeps_the_others() {
+    let mut part = box_part();
+    let selector = serde_json::from_value(top()).unwrap();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let key = super::selection::face_at(&evaluated, &selector, "test").unwrap();
+    let faces = [crate::kernel::body_queries::hex_key(&key)];
+    let up = json!([0, 0, 1]);
+    part.add(
+        "directEdit",
+        json!({ "operation": "move", "faceRefs": faces, "direction": up, "distance": "5 mm" }),
+    );
+    part.assert_volume(2.5);
+}
