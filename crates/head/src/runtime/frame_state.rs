@@ -19,6 +19,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,
     pub(super) window_title: String,
+    pub(super) window_chrome: oblikovati_gui::GuiWindowChrome,
     pub(super) normal_debug: bool,
     pub(super) mesh_colors: (bool, bool),
     pub(super) want_text_input: bool,

@@ -2,7 +2,7 @@
 //! Step-driven browser desktop host running the canonical `DesktopRuntime` and `GuiFrameEngine`
 //! over a worker-owned WebGPU viewport (`#4308`, `#4326`).
 
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, view_upload::upload_viewport_state};
 use oblikovati_gui::GuiWindowChrome;
 use oblikovati_viewport::{
     GuiFrameCompiler, GuiTextureResources, Viewport, ViewportCapture, ViewportEvent,
@@ -94,17 +94,7 @@ impl WebDesktopHost {
             self.compiler = self.compiler.with_updated_resources(next_res)?;
             self.resources = next_res.clone();
         }
-        if self.desktop.take_scene_dirty() {
-            self.view.submit(self.desktop.current_scene())?;
-        }
-        if self.desktop.take_camera_dirty() {
-            self.view.set_camera(self.desktop.current_camera())?;
-        }
-        let title = self.desktop.window_title().to_owned();
-        if title != self.last_title {
-            let _ = self.view.set_title(&title);
-            self.last_title = title;
-        }
+        upload_viewport_state(&mut self.view, &mut self.desktop, &mut self.last_title)?;
         self.view.submit_gui_frame(&self.compiler, &output.draws)?;
         let _ = self.view.present()?;
         let wake_after_ms = if output.activity.needs_frame() {

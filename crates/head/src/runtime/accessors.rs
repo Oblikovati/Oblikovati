@@ -133,6 +133,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
+    /// Tell who draws the frame of the window. A browser tab has its own buttons to close it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_window_chrome(oblikovati_gui::GuiWindowChrome::Browser);
+    /// ```
+    pub fn set_window_chrome(&mut self, chrome: oblikovati_gui::GuiWindowChrome) {
+        self.frame.window_chrome = chrome;
+    }
+
     /// Return whether automatic startup software-update checks are enabled.
     ///
     /// # Example
