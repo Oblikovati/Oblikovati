@@ -214,7 +214,6 @@ fn dispatch_wire_extensions(
     let docs = WorkspaceDocView {
         documents: &ws.documents,
         active_document: ws.active_document_id(),
-        sub_types: &ws.document_sub_types,
     };
     ws.wire_extensions.dispatch_all(&docs, method, request)
 }
@@ -315,7 +314,6 @@ fn document_view(ws: &WorkspaceState) -> WorkspaceDocView<'_> {
     WorkspaceDocView {
         documents: &ws.documents,
         active_document: ws.active_document_id(),
-        sub_types: &ws.document_sub_types,
     }
 }
 
@@ -325,7 +323,6 @@ struct WorkspaceDocView<'a> {
         crate::session::OpenDocument,
     >,
     active_document: Option<oblikovati_foundation::DocumentId>,
-    sub_types: &'a std::collections::BTreeMap<oblikovati_foundation::DocumentId, String>,
 }
 
 impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
@@ -348,7 +345,7 @@ impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
         let Some(crate::session::OpenDocument::Part(session)) = self.documents.get(&id) else {
             return Err(Error("active document: expected a part document".into()));
         };
-        let sub_type = self.sub_types.get(&id).map(String::as_str).unwrap_or("");
+        let sub_type = self.documents[&id].metadata().sub_type.as_str();
         if sub_type != oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0 {
             return Err(Error(format!(
                 "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",

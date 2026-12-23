@@ -38,7 +38,7 @@ pub use preview_picture::{
     encode_preview_section, encode_preview_section_png, encode_preview_section_rgb,
     extract_preview_picture_reader, preview_picture_of_file,
 };
-pub use probe::{NativeProjectFileProbe, ProjectFileProbe, ProjectLookupError};
+pub use probe::{NativeProjectFileProbe, ProjectFileProbe, ProjectLookupError, files_in_folder};
 pub use raw_package::{
     DocumentPackageCodec, PackageCodecError, PackageManifest, RawDocumentPackage,
 };

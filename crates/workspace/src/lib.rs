@@ -14,6 +14,7 @@ mod panel_values;
 mod part_panel_commit;
 mod preferences;
 mod project;
+mod project_file;
 mod propagation;
 mod selection;
 mod session;
@@ -51,9 +52,13 @@ mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_state;
+mod workspace_templates;
 mod workspace_tool_commit;
 mod workspace_windows;
 mod workspace_work_overlay;
+
+#[cfg(test)]
+use tempfile as _;
 
 #[cfg(test)]
 mod coverage_unit_tests;
@@ -84,12 +89,12 @@ pub use dispatch::{
     DispatchWakeup, OwnerDispatch, PollingDispatchWakeup, QueuedCaller, owner_dispatch,
 };
 pub use drawing_views::DrawingViewLocation;
-pub use events::{DomainEvent, DomainEventBus, EventSubscription};
+pub use events::DomainEvent;
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_drawing::SheetPicture;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
-pub use preferences::{ApplicationOptions, WorkspacePreferences};
+pub use preferences::ApplicationOptions;
 pub use project::{DesignProject, ResolvedReference};
 pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependencies};
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
@@ -98,4 +103,5 @@ pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
 pub use workspace_sample::WorkspaceParameterRow;
+pub use workspace_templates::{TemplateFile, TemplateFolder, TemplateMaterial};
 pub use workspace_windows::DocumentWindow;

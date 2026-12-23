@@ -45,6 +45,7 @@ mod part_harness;
 mod part_mass_aggregation;
 mod part_wave5_wire;
 mod pattern_mirror_sources_4367;
+mod project_templates;
 mod read_methods_history_host;
 mod review_b1_b2;
 mod review_b3_b5;
