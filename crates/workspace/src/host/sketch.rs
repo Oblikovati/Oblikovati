@@ -109,7 +109,9 @@ fn resolve_sketch_plane_target(
     args: &CreateSketchArgs,
 ) -> Result<SketchPlaneTarget, DomainError> {
     if let Some(wp) = args.work_plane_index.as_deref().copied().filter(|&v| v > 0) {
-        return Ok(SketchPlaneTarget::WorkPlane(DatumFeatureId(wp as u64)));
+        let spec = format!("workPlaneIndex {wp}");
+        return find_work_plane_by_id(doc, DatumFeatureId(wp as u64), &spec)
+            .map(SketchPlaneTarget::WorkPlane);
     }
     let trimmed = args.plane.trim();
     if let Some(origin) = parse_origin_plane(trimmed) {
