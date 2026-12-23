@@ -11,6 +11,7 @@ mod camera_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
+mod design_view_tests;
 mod document_projection_tests;
 mod document_window_tests;
 mod drawing_canvas_tests;

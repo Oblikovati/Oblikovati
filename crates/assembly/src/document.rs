@@ -2,6 +2,7 @@
 //! Encapsulated `AssemblyDocument` aggregate root implementing `oblikovati_foundation::Document`.
 
 mod mutations;
+mod shown_view;
 
 use crate::{
     assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe},

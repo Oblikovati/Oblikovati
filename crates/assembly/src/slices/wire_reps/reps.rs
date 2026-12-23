@@ -5,7 +5,7 @@ use super::{
     RepsMutContext, RepsReadContext, decode, encode, err, reps_pos_lod, state::StoredDesignView,
 };
 use crate::assembly::AssemblyOccurrenceRecipe;
-use oblikovati_api::wire::*;
+use oblikovati_api::{types::SectionPlane, wire::*};
 use oblikovati_foundation::DomainError;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -107,13 +107,18 @@ fn design_set_visibility(
         args.occurrence,
         METHOD_DESIGN_REPS_SET_VISIBILITY,
     )?;
-    edit_design_view(ctx, METHOD_DESIGN_REPS_SET_VISIBILITY, args.rep, |rep| {
+    let rep = edit_design_view(ctx, METHOD_DESIGN_REPS_SET_VISIBILITY, args.rep, |rep| {
         if args.visible {
             rep.hidden.remove(&occ_name);
         } else {
             rep.hidden.insert(occ_name);
         }
-    })
+    })?;
+    // The active view is what the user sees, thus a change to it shows at once.
+    if rep.active {
+        change_occurrence(ctx, args.occurrence, |row| row.hidden = !args.visible);
+    }
+    encode_design_view(&rep)
 }
 
 fn design_set_appearance(
@@ -125,22 +130,37 @@ fn design_set_appearance(
         args.occurrence,
         METHOD_DESIGN_REPS_SET_APPEARANCE,
     )?;
-    edit_design_view(ctx, METHOD_DESIGN_REPS_SET_APPEARANCE, args.rep, |rep| {
+    let rep = edit_design_view(ctx, METHOD_DESIGN_REPS_SET_APPEARANCE, args.rep, |rep| {
         if args.appearance_id.is_empty() {
             rep.appearance.remove(&occ_name);
         } else {
             rep.appearance.insert(occ_name, args.appearance_id);
         }
-    })
+    })?;
+    encode_design_view(&rep)
 }
 
 fn design_add_section(
     ctx: &mut RepsMutContext<'_>,
     args: AddSectionArgs,
 ) -> Result<String, DomainError> {
-    edit_design_view(ctx, METHOD_DESIGN_REPS_ADD_SECTION, args.rep, |rep| {
+    validate_section(&args.plane)?;
+    let rep = edit_design_view(ctx, METHOD_DESIGN_REPS_ADD_SECTION, args.rep, |rep| {
         rep.sections.push(args.plane);
-    })
+    })?;
+    encode_design_view(&rep)
+}
+
+fn validate_section(plane: &SectionPlane) -> Result<(), DomainError> {
+    let (o, n) = (&plane.origin, &plane.normal);
+    let length = (n.x * n.x + n.y * n.y + n.z * n.z).sqrt();
+    if [o.x, o.y, o.z].iter().all(|cell| cell.is_finite()) && length.is_normal() {
+        return Ok(());
+    }
+    Err(err(format!(
+        "{METHOD_DESIGN_REPS_ADD_SECTION} plane origin [{}, {}, {}] normal [{}, {}, {}]: expected a finite origin and a nonzero finite normal",
+        o.x, o.y, o.z, n.x, n.y, n.z
+    )))
 }
 
 fn edit_design_view(
@@ -148,7 +168,7 @@ fn edit_design_view(
     method: &str,
     rep_id: u64,
     mutate: impl FnOnce(&mut StoredDesignView),
-) -> Result<String, DomainError> {
+) -> Result<StoredDesignView, DomainError> {
     let rep = ctx
         .state
         .design_views
@@ -160,10 +180,24 @@ fn edit_design_view(
             ))
         })?;
     mutate(rep);
-    let updated = rep.clone();
+    Ok(rep.clone())
+}
+
+fn encode_design_view(rep: &StoredDesignView) -> Result<String, DomainError> {
     encode(&DesignViewResult {
-        representation: design_info(&updated),
+        representation: design_info(rep),
     })
+}
+
+pub(super) fn change_occurrence(
+    ctx: &mut RepsMutContext<'_>,
+    occurrence: u64,
+    change: impl FnMut(&mut AssemblyOccurrenceRecipe),
+) {
+    let mut rows = ctx.occurrences.iter_mut();
+    rows.find(|row| row.session_id == occurrence)
+        .into_iter()
+        .for_each(change);
 }
 
 fn design_info(d: &StoredDesignView) -> DesignViewInfo {

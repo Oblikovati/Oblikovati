@@ -53,7 +53,7 @@ fn append_face_triangles(
         out.push(ViewportTriangle {
             positions: positions.map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]),
             normals,
-            color: DEFAULT_PART_RGBA,
+            color: face.color.unwrap_or(DEFAULT_PART_RGBA),
             face_index: Some(face_index),
         });
     }

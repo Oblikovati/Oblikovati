@@ -15,7 +15,7 @@ use crate::{
 };
 use helpers::{
     collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
-    non_part_browser_items, parse_project_bytes, wrap_assembly_triangles,
+    non_part_browser_items, parse_project_bytes,
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
@@ -37,6 +37,8 @@ pub struct WorkspaceFaceMesh {
     pub face_key: Vec<u8>,
     pub triangles: Vec<[[f64; 3]; 3]>,
     pub normals: Vec<[[f64; 3]; 3]>,
+    /// The linear color and the opacity of its appearance; `None` shows the default color.
+    pub color: Option<[f32; 4]>,
 }
 
 /// Plain Model Browser outline entry emitted by [`Workspace::active_display_snapshot`].
@@ -422,8 +424,7 @@ impl WorkspaceState {
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         self.ensure_linked_parts_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
-        let triangles = evaluated.world_display_triangles(display_mesh_options())?;
-        let faces = wrap_assembly_triangles(triangles);
+        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
         let browser = non_part_browser_items(self.documents.get(&id));
         Ok((faces, None, browser))
     }

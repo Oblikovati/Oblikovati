@@ -13,6 +13,7 @@ pub(crate) use documents_lifecycle::HostExtState;
 mod addin_commands;
 mod commands_camera;
 mod derived_parts;
+mod design_views;
 mod document_export;
 mod documents;
 mod documents_files;

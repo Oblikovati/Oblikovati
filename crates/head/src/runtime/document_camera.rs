@@ -55,7 +55,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
         let sectioned = self.clip_scene_for_active_section(base_scene);
-        self.current_scene = self.clip_scene_for_live_planes(sectioned);
+        let viewed = self.clip_scene_for_design_view(sectioned);
+        self.current_scene = self.clip_scene_for_live_planes(viewed);
         self.frame.scene_bounds = super::origin_items::scene_bounds(&self.current_scene);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();

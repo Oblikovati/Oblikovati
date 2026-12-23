@@ -5,6 +5,7 @@
 
 mod body_rows;
 mod derived_sources;
+mod design_view_display;
 mod dispatch;
 mod drawing_views;
 mod events;

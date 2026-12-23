@@ -146,14 +146,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((ray, spans))
     }
 
-    /// Each region that Section View keeps, also clipped by all live planes.
+    /// Each region that Section View keeps, also clipped by the design view and all live planes.
     fn visible_regions(&self) -> Vec<Vec<ViewClip>> {
         let capped = self.workspace.live_clipping().0.cap_visible;
         let live = self.live_clip_planes();
-        let live: Vec<ViewClip> = live
-            .into_iter()
-            .map(|plane| ViewClip { plane, capped })
-            .collect();
+        let live = live.into_iter().map(|plane| ViewClip { plane, capped });
+        let sections = self.design_view_planes().into_iter();
+        let sections = sections.map(|plane| ViewClip {
+            plane,
+            capped: true,
+        });
+        let live: Vec<ViewClip> = sections.chain(live).collect();
         let mut regions = self.active_section_regions();
         regions.iter_mut().for_each(|region| region.extend(&live));
         regions
