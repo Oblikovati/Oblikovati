@@ -18,7 +18,8 @@ use oblikovati_sketch::{
 impl PartDocument {
     /// Add the geometric constraint of `request` to a sketch and solve the sketch.
     ///
-    /// A constraint that the sketch can not satisfy is an error.
+    /// A constraint that the sketch can not satisfy is an error. For a constraint that the sketch
+    /// has already, the reply gives the index of the existing one.
     ///
     /// # Example
     /// ```no_run
@@ -36,7 +37,12 @@ impl PartDocument {
         sketch: DocumentSketchId,
         request: &AddConstraintArgs,
     ) -> Result<AddConstraintResult, DomainError> {
-        let (geometry, _) = self.with_constraint(sketch, request)?;
+        let (geometry, id) = self.with_constraint(sketch, request)?;
+        // A second equal constraint says nothing new and makes the sketch over-constrained. A new
+        // line can have the constraint already, because the sketch infers it (#4436).
+        if let Some(index) = geometry.repeated_relation(id) {
+            return self.constraint_reply(sketch, request, index);
+        }
         self.adopt_constraint(sketch, request, geometry)
     }
 
@@ -64,7 +70,7 @@ impl PartDocument {
             request.kind,
             request.entities.as_deref().unwrap_or_default()
         );
-        if geometry.repeats_relation(id) {
+        if geometry.repeated_relation(id).is_some() {
             return Err(refused(
                 subject,
                 "a new constraint; this one already exists",
@@ -103,6 +109,15 @@ impl PartDocument {
         let index = geometry.geometric_constraints().count() - 1;
         self.replace_sketch_geometry(sketch, geometry)?;
         self.require_solved_sketch(sketch)?;
+        self.constraint_reply(sketch, request, index)
+    }
+
+    fn constraint_reply(
+        &mut self,
+        sketch: DocumentSketchId,
+        request: &AddConstraintArgs,
+        index: usize,
+    ) -> Result<AddConstraintResult, DomainError> {
         Ok(AddConstraintResult {
             index: index as i64,
             kind: request.kind.clone(),

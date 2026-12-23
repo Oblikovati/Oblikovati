@@ -65,7 +65,7 @@ pub(super) struct ToolPoint {
 
 impl ToolPoint {
     /// A position that no tool moves.
-    fn exact(at: [f64; 2]) -> Self {
+    pub(super) fn exact(at: [f64; 2]) -> Self {
         Self {
             at,
             owned: None,

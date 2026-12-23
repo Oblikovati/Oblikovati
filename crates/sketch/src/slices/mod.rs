@@ -11,6 +11,7 @@ mod dimension_edit_tests;
 mod dimension_operands;
 mod doctor;
 mod line_inference;
+mod placed_lines;
 mod relation_edit;
 #[cfg(test)]
 mod relation_edit_tests;

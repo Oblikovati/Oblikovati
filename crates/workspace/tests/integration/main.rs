@@ -44,6 +44,7 @@ mod sketch3d_and_shapes_coverage;
 mod sketch3d_command_line;
 mod sketch3d_references;
 mod sketch_annotations;
+mod sketch_api_inference;
 mod sketch_associative_entity;
 mod sketch_bench;
 mod sketch_chain_and_copy;
