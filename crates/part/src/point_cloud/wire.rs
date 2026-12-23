@@ -82,7 +82,7 @@ fn to_model_space(clouds: &PointClouds, json: &str) -> Reply {
 fn from_model_space(clouds: &PointClouds, json: &str) -> Reply {
     let args: PointCloudSpaceArgs = decode_json(METHOD_POINT_CLOUDS_FROM_MODEL_SPACE, json)?;
     let cloud = find(clouds, METHOD_POINT_CLOUDS_FROM_MODEL_SPACE, &args.name)?;
-    let point = cloud.placement.from_model(cells(args.point));
+    let point = cloud.placement.into_scan(cells(args.point));
     encode_json(&PointCloudSpaceResult {
         point: to_point(point.unwrap_or_default()),
         ok: point.is_some(),

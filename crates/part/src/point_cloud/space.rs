@@ -21,7 +21,7 @@ impl Placement {
     }
 
     /// `None` when the matrix is singular.
-    pub(super) fn from_model(self, point: [f64; 3]) -> Option<[f64; 3]> {
+    pub(super) fn into_scan(self, point: [f64; 3]) -> Option<[f64; 3]> {
         let [a, b, c] = [self.row(0), self.row(1), self.row(2)];
         let volume = dot(a, cross(b, c));
         // Below this ratio the volume is only rounding noise of its terms.
