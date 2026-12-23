@@ -27,9 +27,57 @@ const FAMILIES: [&str; 19] = [
     "Work",
 ];
 
-/// Command names in the sources of the ribbon, the search, and the menus.
-fn gui_command_names() -> BTreeSet<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gui/src");
+/// Commands of the scenario steps that this version does not have, in sorted order (#4395).
+const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
+    "Inspect.Measure",
+    "Part.CopyObject",
+    "Part.CreateIMate",
+    "Part.CreateIPart",
+    "Part.Derive",
+    "Part.ExportObjects",
+    "Part.ExtractIFeature",
+    "Part.FitMeshFace",
+    "Part.FreeformConvert",
+    "Part.FreeformCylinder",
+    "Part.FreeformFace",
+    "Part.FreeformSphere",
+    "Part.FreeformTorus",
+    "Part.Import",
+    "Part.InsertIFeature",
+    "Part.RepairBodies",
+    "Part.ShapeGenerator",
+    "Part.Simplify",
+    "Part.Stitch",
+    "Surface.CenterPivot",
+    "Surface.ConstructionPlane",
+    "Surface.CurveFillet",
+    "Surface.EditCvs",
+    "Surface.FitNurbsFromMesh",
+    "Surface.KeypointCurve",
+    "Surface.LatticeFfd",
+    "Surface.LocalAxes",
+    "Surface.MeshHoleFill",
+    "Surface.NurbsToMesh",
+    "Surface.OffsetCurve",
+    "Surface.PlanarizeCurve",
+    "Surface.Primitive.Sphere",
+    "Surface.Primitive.Torus",
+    "Surface.ProjectCos",
+    "Surface.Rail",
+    "Surface.RebuildCurve",
+    "Surface.ReverseCurve",
+    "Surface.Revolve",
+    "Surface.Skin",
+    "Surface.Square",
+    "Surface.Symmetry",
+    "Surface.TwistDeform",
+    "Surface.Untrim",
+    "View.Navigate",
+];
+
+/// Command names in the sources of a crate, such as `"../gui/src"`.
+fn command_names(sources: &str, families: &[&str]) -> BTreeSet<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(sources);
     let mut names = BTreeSet::new();
     let mut folders = vec![root];
     while let Some(folder) = folders.pop() {
@@ -39,24 +87,25 @@ fn gui_command_names() -> BTreeSet<String> {
             if path.is_dir() {
                 folders.push(path);
             } else if text.ends_with(".rs") && !text.contains("test") {
-                names.extend(quoted_names(&std::fs::read_to_string(path).unwrap()));
+                let source = std::fs::read_to_string(path).unwrap();
+                names.extend(quoted_names(&source, families));
             }
         }
     }
     names
 }
 
-fn quoted_names(source: &str) -> impl Iterator<Item = String> + '_ {
+fn quoted_names<'a>(source: &'a str, families: &'a [&str]) -> impl Iterator<Item = String> + 'a {
     source
         .split('"')
         .skip(1)
         .step_by(2)
-        .filter(|text| {
+        .filter(move |text| {
             let Some((family, name)) = text.split_once('.') else {
                 return false;
             };
             let plain = |c: char| c.is_ascii_alphanumeric() || c == '.';
-            FAMILIES.contains(&family)
+            families.contains(&family)
                 && name.starts_with(|c: char| c.is_ascii_uppercase())
                 && name.chars().all(plain)
                 && !name.ends_with("Unknown")
@@ -64,24 +113,38 @@ fn quoted_names(source: &str) -> impl Iterator<Item = String> + '_ {
         .map(str::to_owned)
 }
 
-fn is_known(command: &str) -> bool {
+/// The names that start no work. All names use one window, because a new window for each name
+/// is slow; Escape ends the work of the name before.
+fn names_without_work(names: &BTreeSet<String>) -> Vec<&str> {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
-    match rt.start_command(command) {
-        Ok(()) => true,
-        Err(cause) => !cause.contains("unknown command") && !cause.contains("not available"),
-    }
+    let mut has_work = |command: &str| {
+        let started = rt.start_command(command);
+        rt.escape_active_interaction();
+        started.err().is_none_or(|cause| {
+            !cause.contains("unknown command") && !cause.contains("not available")
+        })
+    };
+    let names = names.iter().map(String::as_str);
+    names.filter(|name| !has_work(name)).collect()
 }
 
 #[test]
 fn each_command_name_starts_work_or_is_listed_as_missing() {
     let _guard = lock_gui_runtime();
-    let names = gui_command_names();
+    let names = command_names("../gui/src", &FAMILIES);
     assert!(names.len() > 150, "found only {} names", names.len());
-    let missing: Vec<&str> = names
-        .iter()
-        .map(String::as_str)
-        .filter(|n| !is_known(n))
-        .collect();
+    let missing = names_without_work(&names);
     assert_eq!(missing, UNAVAILABLE_COMMANDS, "commands without work");
+}
+
+/// A scenario with a wrong command name must fail here, and not in the live run (#4395).
+#[test]
+fn each_command_name_of_a_scenario_step_starts_work_or_is_listed_as_missing() {
+    let _guard = lock_gui_runtime();
+    let families = [&FAMILIES[..], &["Help", "Shell", "View"]].concat();
+    let names = command_names("../bdd/src/steps", &families);
+    assert!(names.len() > 80, "found only {} names", names.len());
+    let missing = names_without_work(&names);
+    assert_eq!(missing, STEP_COMMANDS_WITHOUT_WORK, "commands without work");
 }
