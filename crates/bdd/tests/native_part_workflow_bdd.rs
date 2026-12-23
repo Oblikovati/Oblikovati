@@ -68,8 +68,10 @@ fn create_part_via_native_new_ui(world: &mut BddWorld) -> u64 {
         .unwrap_or_else(|e| panic!("press Ctrl+N: {e}"));
     std::thread::sleep(std::time::Duration::from_millis(80));
     click_new_template_widgets_if_exposed(world);
-    poll_active_doc_id(world, 10)
-        .expect("Ctrl+N and the template chooser must create an active part document")
+    poll_active_doc_id(world, 10).unwrap_or_else(|| {
+        let shown = visible_names(world);
+        panic!("Ctrl+N and the template chooser must create an active part document; the window shows {shown:?}")
+    })
 }
 
 fn click_new_template_widgets_if_exposed(world: &mut BddWorld) {
@@ -81,11 +83,16 @@ fn click_new_template_widgets_if_exposed(world: &mut BddWorld) {
     {
         click_required_widget(world, "New");
     }
-    for label in ["Metric", "Standard metric part"] {
+    for label in ["Metric", "Standard metric part", "Create"] {
         if world.find_widget(label).is_ok() {
             click_required_widget(world, label);
         }
     }
+}
+
+fn visible_names(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().unwrap_or_default();
+    nodes.into_iter().map(|node| node.name).collect()
 }
 
 fn click_required_widget(world: &mut BddWorld, label: &str) {
@@ -140,18 +147,23 @@ fn enter_xy_sketch(world: &mut BddWorld) -> i64 {
     for label in ["Start 2D Sketch", "XY Plane"] {
         click_required_widget(world, label);
     }
-    let sketches = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .list()
-        .expect("sketch.list")
-        .sketches
-        .unwrap_or_default();
-    sketches
-        .first()
-        .map(|s| s.index)
-        .expect("Start 2D Sketch on the XY plane must create a sketch")
+    poll_first_sketch(world, 40).unwrap_or_else(|| {
+        let shown = visible_names(world);
+        panic!("Start 2D Sketch on the XY plane must create a sketch; the window shows {shown:?}")
+    })
+}
+
+/// The window makes the sketch in a later frame than the click.
+fn poll_first_sketch(world: &BddWorld, attempts: usize) -> Option<i64> {
+    let client = world.client().expect("wire client");
+    for _ in 0..attempts {
+        let listed = client.sketch().list().expect("sketch.list");
+        if let Some(sketch) = listed.sketches.unwrap_or_default().first() {
+            return Some(sketch.index);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    None
 }
 
 fn draw_closed_rectangle(client: &Client<&WireCaller>, sketch_index: i64) -> [u64; 2] {
