@@ -8,6 +8,7 @@ mod codec_express_roundtrip;
 mod copies;
 mod joints;
 mod machining;
+mod machining_dress_up;
 mod parts;
 mod positioning;
 mod replace_slice_tests;

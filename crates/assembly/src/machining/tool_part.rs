@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The tool of an assembly feature as evaluated parts in the frame of the assembly.
 
-use super::PlacedTool;
+use super::step::{DressUp, PlacedTool, Work};
 use crate::{
     document_ops::StoredAssemblyFeatureOp,
     eval::EvaluatedOccurrence,
@@ -12,7 +12,10 @@ use oblikovati_foundation::DocumentId;
 use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureSlice};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::json;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 const IDENTITY: [f64; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
@@ -23,7 +26,23 @@ const IDENTITY: [f64; 16] = [
 pub(super) struct ToolParts(BTreeMap<u64, (StoredAssemblyFeatureOp, Arc<EvaluatedPart>)>);
 
 impl ToolParts {
-    pub(super) fn of(
+    /// The work of the feature in the frame of the assembly.
+    pub(super) fn work_of(
+        &mut self,
+        feature: u64,
+        op: &StoredAssemblyFeatureOp,
+        placed: &[EvaluatedOccurrence],
+    ) -> Result<Work, String> {
+        if let Some(work) = dress_up(op) {
+            return Ok(work);
+        }
+        Ok(Work::Tools {
+            operation: operation(op).to_owned(),
+            tools: self.of(feature, op, placed)?,
+        })
+    }
+
+    fn of(
         &mut self,
         feature: u64,
         op: &StoredAssemblyFeatureOp,
@@ -41,6 +60,40 @@ impl ToolParts {
         let tools = vec![in_assembly(&part)];
         let _ = self.0.insert(feature, (op.clone(), part));
         Ok(tools)
+    }
+}
+
+fn dress_up(op: &StoredAssemblyFeatureOp) -> Option<Work> {
+    let (change, references) = match op {
+        StoredAssemblyFeatureOp::Fillet { radius, edges } => {
+            (DressUp::Fillet { radius: *radius }, edges)
+        }
+        StoredAssemblyFeatureOp::Chamfer { distance, edges } => {
+            let distance = *distance;
+            (DressUp::Chamfer { distance }, edges)
+        }
+        StoredAssemblyFeatureOp::MoveFace { faces, translation } => {
+            let translation = *translation;
+            (DressUp::MoveFaces { translation }, faces)
+        }
+        _ => return None,
+    };
+    // A key names the part and not the placed component, thus each copy of the part has it.
+    let keys: BTreeSet<&String> = references.iter().map(|(_, key)| key).collect();
+    Some(Work::DressUp {
+        change,
+        references: keys.into_iter().cloned().collect(),
+    })
+}
+
+fn operation(op: &StoredAssemblyFeatureOp) -> &str {
+    match op {
+        StoredAssemblyFeatureOp::BoxCut { operation, .. }
+        | StoredAssemblyFeatureOp::Extrude { operation, .. }
+        | StoredAssemblyFeatureOp::Revolve { operation, .. }
+        | StoredAssemblyFeatureOp::Sweep { operation, .. }
+        | StoredAssemblyFeatureOp::ProxyCut { operation, .. } => operation,
+        _ => "difference",
     }
 }
 
