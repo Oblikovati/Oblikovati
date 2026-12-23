@@ -55,6 +55,7 @@ mod wire_documents;
 mod wire_ext;
 pub(crate) mod wire_freeform;
 mod wire_helpers;
+mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;
 mod wire_perf;

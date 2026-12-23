@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The kinds of Part features and datums that have a vertical slice.
-use super::registry::{self, datum_kind_from_def, solid_kind_from_def, spec_for};
-use super::surfacing_slices;
+use super::registry::{datum_kind_from_def, solid_kind_from_def, spec_for};
+use super::{surfacing_slices, wire_kinds};
 use crate::feature::part::PartFeatureDefinition;
 use serde::{Deserialize, Serialize};
 
@@ -158,7 +158,7 @@ impl PartFeatureKind {
     /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
     /// ```
     pub const fn wire_kind(self) -> &'static str {
-        registry::wire_kind_for(self)
+        wire_kinds::wire_kind_for(self)
     }
 
     /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
