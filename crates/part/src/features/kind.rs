@@ -42,6 +42,8 @@ pub enum PartFeatureKind {
     WorkPointAtReference,
     WorkPlaneMidplane,
     WorkPlaneTangent,
+    WorkPlaneTwoEdges,
+    WorkPlaneNormalToEdge,
     WorkAxisFromGeometry,
     WorkPointIntersection,
     BoundaryPatch,
@@ -137,6 +139,8 @@ impl PartFeatureKind {
         Self::WorkPointAtReference,
         Self::WorkPlaneMidplane,
         Self::WorkPlaneTangent,
+        Self::WorkPlaneTwoEdges,
+        Self::WorkPlaneNormalToEdge,
         Self::WorkAxisFromGeometry,
         Self::WorkPointIntersection,
         Self::BoundaryPatch,
@@ -246,6 +250,8 @@ impl PartFeatureKind {
                 | Self::WorkPointAtReference
                 | Self::WorkPlaneMidplane
                 | Self::WorkPlaneTangent
+                | Self::WorkPlaneTwoEdges
+                | Self::WorkPlaneNormalToEdge
                 | Self::WorkAxisFromGeometry
                 | Self::WorkPointIntersection
         )

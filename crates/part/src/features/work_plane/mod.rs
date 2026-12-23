@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for the work planes.
 
+pub(crate) mod edges;
 pub(crate) mod linked;
 pub(super) mod origin_frame;
 mod panel;

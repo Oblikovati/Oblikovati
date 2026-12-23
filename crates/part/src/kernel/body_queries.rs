@@ -44,6 +44,7 @@ mod strokes;
 #[cfg(test)]
 mod w2a_tests;
 pub use definition_readback::shape_to_brep_model;
+pub(crate) use differential::project_point_on_curve;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
     EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE, FaceCurvatureSample, FaceDifferentialOutput,

@@ -219,6 +219,11 @@ pub enum WorkPlaneExtendedDefinition {
         surface: WorkPlaneSurfaceReference,
         plane: WorkPlaneReference,
     },
+    /// Normal to any edge of a body at a point of the edge.
+    NormalToEdgeAtPoint {
+        edge: WorkPlaneTopologyRef,
+        point: WorkPlaneVertexReference,
+    },
     NormalToCurveAtPoint {
         sketch: crate::document_sketch::DocumentSketchId,
         curve: crate::sketch::SketchEntityId,
@@ -290,6 +295,10 @@ impl WorkPlaneExtendedDefinition {
                 keys.push(surface.read_key());
                 keys.extend(plane_key(plane));
             }
+            Self::NormalToEdgeAtPoint { edge, point } => {
+                keys.push(FeatureReadKey::Feature(edge.source()));
+                keys.extend(point.read_key());
+            }
             Self::NormalToCurveAtPoint { sketch, .. } => {
                 keys.push(FeatureReadKey::Sketch(sketch.0));
             }
@@ -319,7 +328,8 @@ impl WorkPlaneExtendedDefinition {
             Self::MidplaneOfTorus { .. }
             | Self::TangentThroughEdge { .. }
             | Self::TangentThroughPoint { .. }
-            | Self::TangentParallelToPlane { .. } => true,
+            | Self::TangentParallelToPlane { .. }
+            | Self::NormalToEdgeAtPoint { .. } => true,
             Self::NormalToCurveAtPoint { .. } => false,
         }
     }

@@ -87,6 +87,17 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
             surface.face.key()
         )))
     }
+    /// The plane through a point of an edge, normal to the edge.
+    fn edge_normal_plane(
+        &self,
+        edge: &WorkPlaneTopologyRef,
+        point: [f64; 3],
+    ) -> Result<SketchPlane, WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "edge key {:?}, point {point:?}: expected a current named-edge resolver",
+            edge.key()
+        )))
+    }
     fn spatial_curve_normal_plane(
         &self,
         sketch: crate::document_sketch::DocumentSketchId,
@@ -188,6 +199,9 @@ impl WorkPlaneExtendedDefinition {
             Self::TangentParallelToPlane { surface, plane } => {
                 let reference = plane.clone().frame(resolver)?;
                 resolver.tangent_parallel_to_plane(surface, reference)
+            }
+            Self::NormalToEdgeAtPoint { edge, point } => {
+                resolver.edge_normal_plane(edge, point.resolve(resolver)?)
             }
             Self::NormalToCurveAtPoint {
                 sketch,

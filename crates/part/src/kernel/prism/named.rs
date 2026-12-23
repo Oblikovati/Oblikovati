@@ -368,6 +368,8 @@ pub mod base_view;
 mod cut_edges;
 #[path = "named/discretize.rs"]
 mod discretize;
+#[path = "named/edge_normal_plane.rs"]
+mod edge_normal_plane;
 #[path = "named/face_geom_match.rs"]
 mod face_geom_match;
 #[path = "named/projection.rs"]

@@ -4,10 +4,13 @@ use super::WIRE;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::{part::PartFeatureDefinition, work_plane::WorkPlaneExtendedDefinition as Plane},
+    feature::{
+        part::PartFeatureDefinition,
+        work_plane::{WorkPlaneEdgeReference as Line, WorkPlaneExtendedDefinition as Plane},
+    },
     features::{
         datum_refs::{
-            SelectorRefs, edited_refs, line_link, line_selection, plane_link, ref_texts,
+            SelectorRefs, edge_text, edited_refs, line_link, line_selection, plane_link, ref_texts,
             selector_values, surface_link, surface_text, vertex_link, vertex_text,
         },
         field::{one_pick, picks},
@@ -18,8 +21,9 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        SMALL_ICON_BUTTON, WORK_PLANE_LINE_AND_TANGENT, WORK_PLANE_PLANE_AND_TANGENT,
-        WORK_PLANE_POINT_AND_TANGENT, WORK_PLANE_TORUS_MID_PLANE, WORK_PLANE_TWO_PLANES,
+        SMALL_ICON_BUTTON, WORK_PLANE_LINE_AND_TANGENT, WORK_PLANE_NORMAL_TO_CURVE,
+        WORK_PLANE_PLANE_AND_TANGENT, WORK_PLANE_POINT_AND_TANGENT, WORK_PLANE_TORUS_MID_PLANE,
+        WORK_PLANE_TWO_LINES, WORK_PLANE_TWO_PLANES,
     },
     wire::{EditFeatureArgs, METHOD_WORK_PLANES_CREATE},
 };
@@ -55,7 +59,7 @@ const TANGENT_FIELDS: &[FieldBlueprint] = &[
     picks("point", "Through Point", SelectorKind::Vertex, 0, Some(1)),
 ];
 
-const MIDPLANE_META: PartSliceMeta = PartSliceMeta {
+pub(super) const MIDPLANE_META: PartSliceMeta = PartSliceMeta {
     command_id: "WorkPlane.Midplane",
     label: "Midplane",
     tab: "3D Model",
@@ -107,7 +111,7 @@ pub(crate) const TANGENT_SPEC: PartSliceSpec = PartSliceSpec {
     ..MIDPLANE_SPEC
 };
 
-fn create(kind: &str, refs: &[&String]) -> PanelRequest {
+pub(super) fn create(kind: &str, refs: &[&String]) -> PanelRequest {
     let body = json!({ "kind": kind, "refs": refs });
     PanelRequest::call(METHOD_WORK_PLANES_CREATE, body)
 }
@@ -165,15 +169,30 @@ pub(super) fn parse(kind: &str, refs: &[String]) -> Result<PartFeatureDefinition
             point: vertex_link(point)?,
             surface: surface_link(face)?,
         },
+        [first, second] if is(&WORK_PLANE_TWO_LINES.0) => Plane::TwoCoplanarEdges {
+            first: line_link(first)?,
+            second: line_link(second)?,
+        },
+        [line, point] if is(&WORK_PLANE_NORMAL_TO_CURVE.0) => normal_plane(line, point)?,
         _ => {
             let subject = format!("create plane kind {kind:?} with refs {refs:?}");
             return Err(wire_err(
                 subject,
-                format!("a supported kind with {MIDPLANE}, or {TANGENT}"),
+                format!(
+                    "a supported kind with {MIDPLANE}, {TANGENT}, two lines, or a line and a point"
+                ),
             ));
         }
     };
     Ok(PartFeatureDefinition::WorkPlaneExtended(Box::new(plane)))
+}
+
+fn normal_plane(line: &str, point: &str) -> Result<Plane, DomainError> {
+    let point = vertex_link(point)?;
+    Ok(match line_link(line)? {
+        Line::TopologyEdge(edge) => Plane::NormalToEdgeAtPoint { edge, point },
+        axis => Plane::NormalToAxisThroughPoint { axis, point },
+    })
 }
 
 /// The API kind and the references of a plane of this slice; other definitions have no references.
@@ -200,6 +219,18 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
             let point = ("point", vertex_text(point));
             (WORK_PLANE_POINT_AND_TANGENT, vec![point, face(surface)])
         }
+        Plane::TwoCoplanarEdges { first, second } => (
+            WORK_PLANE_TWO_LINES,
+            vec![line_selection(first), line_selection(second)],
+        ),
+        Plane::NormalToEdgeAtPoint { edge, point } => (
+            WORK_PLANE_NORMAL_TO_CURVE,
+            vec![("edge", edge_text(edge)), ("point", vertex_text(point))],
+        ),
+        Plane::NormalToAxisThroughPoint { axis, point } => (
+            WORK_PLANE_NORMAL_TO_CURVE,
+            vec![line_selection(axis), ("point", vertex_text(point))],
+        ),
         _ => return (String::new(), Vec::new()),
     };
     (kind.0.into_owned(), refs)

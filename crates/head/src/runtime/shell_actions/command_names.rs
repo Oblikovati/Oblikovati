@@ -40,11 +40,13 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Work.Axis.TwoPoints", "WorkAxis.ThroughPoints"),
     ("Work.Plane.LineThroughPoint", "WorkPlane.LineThroughPoint"),
     ("Work.Plane.NormalToAxis", "WorkPlane.NormalToAxis"),
+    ("Work.Plane.NormalToCurve", "WorkPlane.NormalToEdge"),
     (
         "Work.Plane.ParallelThroughPoint",
         "WorkPlane.ParallelThroughPoint",
     ),
     ("Work.Plane.ThreePoints", "WorkPlane.ThroughThreePoints"),
+    ("Work.Plane.TwoCoplanarEdges", "WorkPlane.TwoEdges"),
     ("Assembly.CreateInPlace", "Assembly.InPlaceEdit"),
     ("Assembly.Mate", "Assembly.Constraint"),
     ("Modify.BendPart", "Part.BendPart"),
@@ -320,10 +322,8 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Surface.SymmetryPlane",
     "Tools.CommandBar",
     "Work.Plane.Geom",
-    "Work.Plane.NormalToCurve",
     "Work.Plane.Slice",
     "Work.Plane.Toggle",
-    "Work.Plane.TwoCoplanarEdges",
     "Work.Plane.View",
 ];
 

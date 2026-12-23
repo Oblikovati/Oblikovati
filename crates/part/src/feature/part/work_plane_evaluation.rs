@@ -178,6 +178,17 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
         })
     }
 
+    fn edge_normal_plane(
+        &self,
+        edge: &WorkPlaneTopologyRef,
+        point: [f64; 3],
+    ) -> Result<SketchPlane, WorkGeometryError> {
+        resolve_body_entity(self, edge.source(), edge.key(), |body| {
+            self.backend
+                .resolve_edge_normal_plane(body, edge.key(), point)
+        })
+    }
+
     fn spatial_curve_normal_plane(
         &self,
         sketch: crate::document_sketch::DocumentSketchId,

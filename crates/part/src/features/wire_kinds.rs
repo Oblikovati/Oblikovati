@@ -79,6 +79,11 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     ),
     (PartFeatureKind::WorkPlaneMidplane, "workPlaneMidplane"),
     (PartFeatureKind::WorkPlaneTangent, "workPlaneTangent"),
+    (PartFeatureKind::WorkPlaneTwoEdges, "workPlaneTwoEdges"),
+    (
+        PartFeatureKind::WorkPlaneNormalToEdge,
+        "workPlaneNormalToEdge",
+    ),
     (
         PartFeatureKind::WorkAxisFromGeometry,
         "workAxisFromGeometry",

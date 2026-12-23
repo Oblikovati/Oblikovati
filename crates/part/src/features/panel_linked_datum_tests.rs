@@ -184,6 +184,42 @@ fn a_plane_is_between_two_planes_or_tangent_to_a_face() {
 }
 
 #[test]
+fn a_plane_goes_through_two_edges_or_is_normal_to_an_edge() {
+    let (mut part, _) = round_part();
+    let (front, back) = (part.edge([1.5, 0.0, 2.0]), part.edge([1.375, 1.0, 0.0]));
+    part.panel(
+        Kind::WorkPlaneTwoEdges,
+        &[("edge", selected([&front, &back]))],
+    );
+    let normal = [0.0, 2.0, 1.0].map(|part: f64| part / 5.0f64.sqrt());
+    part.assert_linked_plane(normal, 2.0 / 5.0f64.sqrt());
+    let half = 0.5f64.sqrt();
+    let middle = 0.75 + 0.25 * half;
+    let round = part.edge([1.0 + middle, middle, 2.0]);
+    let end = [
+        ("edge", selected([&round])),
+        ("point", selected(["2,0.75,2"])),
+    ];
+    part.panel(Kind::WorkPlaneNormalToEdge, &end);
+    part.assert_linked_plane([0.0, 1.0, 0.0], 0.75);
+    let axis = [("axis", selected([X])), ("point", selected(["2,0,2"]))];
+    part.panel(Kind::WorkPlaneNormalToEdge, &axis);
+    part.assert_linked_plane([1.0, 0.0, 0.0], 2.0);
+}
+
+#[test]
+fn planes_from_edges_refuse_other_selections() {
+    let mut part = box_part();
+    let (low, side) = (part.edge([1.5, 0.0, 0.0]), part.edge([2.0, 1.0, 1.0]));
+    let two = [("edge", selected([&low, &side]))];
+    part.assert_panel_refused(Kind::WorkPlaneTwoEdges, &two, "coplanar");
+    let one = [("edge", selected([&low]))];
+    part.assert_panel_refused(Kind::WorkPlaneTwoEdges, &one, "two straight edges");
+    let far = [("edge", selected([&low])), ("point", selected([CORNER]))];
+    part.assert_panel_refused(Kind::WorkPlaneNormalToEdge, &far, "a point on the edge");
+}
+
+#[test]
 fn a_midplane_follows_the_height_of_the_box() {
     let mut part = box_part();
     let top = part.face([1.5, 0.5, 2.0], UP);

@@ -123,6 +123,10 @@ fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureK
         P::TangentThroughEdge { .. }
         | P::TangentThroughPoint { .. }
         | P::TangentParallelToPlane { .. } => Some(PartFeatureKind::WorkPlaneTangent),
+        P::TwoCoplanarEdges { .. } => Some(PartFeatureKind::WorkPlaneTwoEdges),
+        P::NormalToEdgeAtPoint { .. } | P::NormalToAxisThroughPoint { .. } => {
+            Some(PartFeatureKind::WorkPlaneNormalToEdge)
+        }
         _ => None,
     }
 }
@@ -197,6 +201,14 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::WorkPlaneTangent,
         &work_plane::linked::TANGENT_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneTwoEdges,
+        &work_plane::edges::TWO_EDGES_SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPlaneNormalToEdge,
+        &work_plane::edges::NORMAL_SPEC,
     ),
     (
         PartFeatureKind::WorkAxisFromGeometry,

@@ -49,9 +49,9 @@ pub(super) fn parse_plane_def(
         k if k == WORK_PLANE_PLANE_AND_POINT.0 => parse_parallel(refs),
         k if k == WORK_PLANE_THREE_POINTS.0 => parse_three_points(refs),
         k if k == WORK_PLANE_LINE_AND_POINT.0 => parse_line_point(refs, false),
-        k if k == WORK_PLANE_NORMAL_TO_CURVE.0 => parse_line_point(refs, true),
+        k if k == WORK_PLANE_NORMAL_TO_CURVE.0 => parse_normal(refs),
         k if k == WORK_PLANE_LINE_PLANE_ANGLE.0 => parse_angle(doc, refs, &req.angle),
-        k if k == WORK_PLANE_TWO_LINES.0 => parse_two_axes(refs),
+        k if k == WORK_PLANE_TWO_LINES.0 => parse_two_lines(refs),
         other => linked::parse(other, refs),
     }
 }
@@ -148,6 +148,26 @@ pub(super) fn parse_two_axes(refs: &[String]) -> Result<PartFeatureDefinition, D
     ]))
 }
 
+/// Two datum axes, or lines with an edge of a body.
+fn parse_two_lines(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+    match refs {
+        [_, _] if refs.iter().any(|line| axis_ref(line).is_err()) => {
+            linked::parse(&WORK_PLANE_TWO_LINES.0, refs)
+        }
+        _ => parse_two_axes(refs),
+    }
+}
+
+/// A datum axis and a datum point, or a line and a point with an entity of a body.
+fn parse_normal(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+    match refs {
+        [line, point] if axis_ref(line).is_err() || point_ref(point).is_err() => {
+            linked::parse(&WORK_PLANE_NORMAL_TO_CURVE.0, refs)
+        }
+        _ => parse_line_point(refs, true),
+    }
+}
+
 /// The plane with new values in its number and in its reference slots.
 pub(super) fn redefined(
     doc: &PartDocument,
@@ -225,8 +245,8 @@ fn from_slots(
         (PartFeatureDefinition::ParallelThroughPoint(_), _) => parse_parallel(refs),
         (PartFeatureDefinition::ThroughThreePoints(_), _) => parse_three_points(refs),
         (PartFeatureDefinition::LineThroughPoint(_), _) => parse_line_point(refs, false),
-        (PartFeatureDefinition::NormalToAxis(_), _) => parse_line_point(refs, true),
-        (PartFeatureDefinition::ThroughTwoAxes(_), _) => parse_two_axes(refs),
+        (PartFeatureDefinition::NormalToAxis(_), _) => parse_normal(refs),
+        (PartFeatureDefinition::ThroughTwoAxes(_), _) => parse_two_lines(refs),
         (PartFeatureDefinition::WorkPlaneExtended(_), _) => {
             linked::parse(&linked::described(current).0, refs)
         }

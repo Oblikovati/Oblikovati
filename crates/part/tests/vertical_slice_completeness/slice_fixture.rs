@@ -424,7 +424,7 @@ impl PartFixture {
         let resp = PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &json)
             .unwrap_or_else(|e| panic!("{method} failed: {e}"));
         let val: Value = serde_json::from_str(&resp).unwrap();
-        assert_eq!(val["healthy"].as_bool(), Some(true));
+        assert_eq!(val["healthy"].as_bool(), Some(true), "{json}: {val}");
         val["index"].as_u64().unwrap()
     }
 
@@ -480,7 +480,11 @@ fn one_scalar(val: &str) -> Option<Vec<ScalarEdit>> {
     }])
 }
 
-fn add_point(doc: &mut PartDocument, eval: &mut PartEvaluationService, at: [f64; 3]) -> String {
+pub(crate) fn add_point(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    at: [f64; 3],
+) -> String {
     let args = CreateWorkPointArgs {
         kind: WORK_POINT_POSITION.0.into_owned(),
         at: Some(at.to_vec()),
