@@ -9,6 +9,7 @@ mod documents;
 mod panels;
 mod parameters;
 mod requests;
+mod sketch_selection;
 mod themes;
 
 use super::DesktopRuntime;
@@ -67,6 +68,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if let Some(request) = requests::wire_request(action) {
             return self.run_request(&request?);
+        }
+        if let Some(done) = self.sketch_selection_action(action) {
+            return done;
         }
         if let Some(done) = self.theme_action(action) {
             return done;

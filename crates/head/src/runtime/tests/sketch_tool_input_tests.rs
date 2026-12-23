@@ -5,6 +5,7 @@
 use super::call_wire;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::*};
+use oblikovati_gui::{GuiShellAction, declarative::view_models::sketch::GuiSketchCurveFormat};
 use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
@@ -237,6 +238,48 @@ fn a_sketch_that_the_user_starts_faces_the_view() {
     assert_eq!(camera.up, [0.0, 1.0, 0.0]);
     rt.show_previous_view();
     assert_eq!(rt.current_camera(), before, "View Previous goes back");
+}
+
+#[test]
+fn a_selected_line_can_change_its_format_and_be_deleted() {
+    use GuiSketchCurveFormat::Construction;
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("line tool");
+    click(&mut rt, [-2.0, 0.5]);
+    click(&mut rt, [2.0, 0.5]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert!(!GuiShellAction::DeleteSketchSelection.enabled(&rt.build_frame_commands()));
+    click(&mut rt, [1.0, 0.5]);
+    assert_eq!(rt.status_message(), "1 sketch entity selected");
+    assert!(GuiShellAction::DeleteSketchSelection.enabled(&rt.build_frame_commands()));
+    rt.handle_shell_action(&GuiShellAction::ToggleSketchFormat(Construction));
+    assert_eq!(entities(&mut rt, "line")[0]["construction"], true);
+    click(&mut rt, [1.0, 0.5]);
+    rt.handle_shell_action(&GuiShellAction::DeleteSketchSelection);
+    assert!(
+        entities(&mut rt, "line").is_empty(),
+        "{}",
+        rt.status_message()
+    );
+}
+
+#[test]
+fn escape_clears_the_selection_and_the_construction_format_stays_on() {
+    use GuiSketchCurveFormat::Construction;
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.handle_shell_action(&GuiShellAction::ToggleSketchFormat(Construction));
+    assert!(rt.build_frame_commands().sketch_formats.construction);
+    rt.start_command("Sketch.Circle").expect("circle tool");
+    click(&mut rt, [0.0, 0.0]);
+    click(&mut rt, [1.0, 0.0]);
+    assert_eq!(entities(&mut rt, "circle")[0]["construction"], true);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    click(&mut rt, [1.0, 0.0]);
+    assert_eq!(rt.workspace().selected_sketch_entities().len(), 1);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert!(rt.workspace().selected_sketch_entities().is_empty());
 }
 
 #[test]

@@ -55,7 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         if self.try_route_pick_click(position)
             || self.try_route_drawing_viewport_click(position)
-            || self.try_route_sketch_click(position)
+            || self.try_route_sketch_click(position, input_routing::extends_selection(event))
         {
             return true;
         }
@@ -259,7 +259,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.cancel_viewport_pick() || self.dismiss_active_domain_panel() {
+        if self.cancel_viewport_pick()
+            || self.dismiss_active_domain_panel()
+            || self.clear_sketch_selection()
+        {
             return;
         }
         let res = self.workspace.escape_command_line();

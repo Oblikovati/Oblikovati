@@ -306,6 +306,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.activate_repl_panel(spec);
+        self.prepare_sketch_tool(command_id);
         true
     }
 

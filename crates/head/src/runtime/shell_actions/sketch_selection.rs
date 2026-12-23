@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! Selection of sketch entities in the viewport, and the actions that use it (#4308).
+
+use super::requests::WireRequest;
+use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::{
+    METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView,
+};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
+use oblikovati_gui::{
+    GuiCommandState, GuiShellAction, declarative::view_models::sketch::GuiSketchCurveFormat,
+};
+use oblikovati_workspace::DocumentFiles;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// A click in an open sketch without an active tool selects. `extend` keeps the selection.
+    pub(in crate::runtime) fn select_in_sketch(
+        &mut self,
+        position: [i32; 2],
+        extend: bool,
+    ) -> bool {
+        if self.active_sketch_index().is_none() {
+            return false;
+        }
+        match self.sketch_position(position) {
+            Ok((point, radius)) => {
+                self.workspace
+                    .select_sketch_entity_at(point, radius, extend);
+                self.report_sketch_selection();
+            }
+            Err(reason) => self.status_message = reason,
+        }
+        true
+    }
+
+    fn report_sketch_selection(&mut self) {
+        self.status_message = match self.workspace.selected_sketch_entities().len() {
+            0 => "Ready".into(),
+            1 => "1 sketch entity selected".into(),
+            count => format!("{count} sketch entities selected"),
+        };
+    }
+
+    /// Escape without a tool clears the selection of the open sketch; false when there is none.
+    pub(in crate::runtime) fn clear_sketch_selection(&mut self) -> bool {
+        let idle = self.workspace.repl().active_tool().is_none();
+        idle && !self.workspace.selected_sketch_entities().is_empty()
+            && self.workspace.clear_selection()
+    }
+
+    /// The actions on selected sketch geometry; `None` for each other action.
+    pub(in crate::runtime) fn sketch_selection_action(
+        &mut self,
+        action: &GuiShellAction,
+    ) -> Option<Result<(), String>> {
+        match action {
+            GuiShellAction::DeleteSketchSelection => Some(self.delete_sketch_selection()),
+            GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
+            _ => None,
+        }
+    }
+
+    fn delete_sketch_selection(&mut self) -> Result<(), String> {
+        let deleted = self.workspace.delete_selected_sketch_entities();
+        let count = deleted.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = format!("Deleted {count} sketch entities");
+        Ok(())
+    }
+
+    /// Change the format of the selected curves, or the format of the next shapes.
+    fn toggle_sketch_format(&mut self, format: GuiSketchCurveFormat) -> Result<(), String> {
+        let selected = !self.workspace.selected_sketch_entities().is_empty();
+        match format {
+            GuiSketchCurveFormat::Construction if !selected => self.toggle_construction_mode(),
+            GuiSketchCurveFormat::Construction => {
+                self.start_command("Sketch.Construction")?;
+                self.finish_sketch_tool(false);
+                Ok(())
+            }
+            // Without a selection, this tool draws a new centerline.
+            GuiSketchCurveFormat::Centerline => self.start_command("Sketch.Centerline"),
+        }
+    }
+
+    fn toggle_construction_mode(&mut self) -> Result<(), String> {
+        let read = WireRequest::without_arguments(METHOD_SKETCH_GET_FORMAT_MODES);
+        let mut view: SketchFormatModesView =
+            serde_json::from_slice(&self.request_reply(&read)?)
+                .map_err(|cause| format!("sketch format: expected its API result: {cause}"))?;
+        view.modes.construction = !view.modes.construction;
+        self.request_reply(&WireRequest::new(METHOD_SKETCH_SET_FORMAT_MODES, &view)?)?;
+        let state = if view.modes.construction { "on" } else { "off" };
+        self.status_message = format!("Construction format is {state}");
+        Ok(())
+    }
+
+    /// A new sketch command uses the selection and the format of new geometry.
+    pub(in crate::runtime) fn prepare_sketch_tool(&mut self, command: &str) {
+        if self.active_sketch_tool().is_none() {
+            return;
+        }
+        self.workspace.apply_sketch_format_to_tool();
+        if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
+            self.follow_sketch_step(command, &step, None);
+        }
+    }
+
+    /// The sketch state that enables the sketch buttons of the window.
+    pub(in crate::runtime) fn apply_sketch_state(&self, commands: &mut GuiCommandState) {
+        let Some(sketch) = self
+            .active_sketch_index()
+            .and_then(|id| u64::try_from(id).ok())
+        else {
+            return;
+        };
+        let idle = self.workspace.repl().active_tool().is_none();
+        let selected = self.workspace.selected_sketch_entities().into_iter();
+        commands.sketch_at_ready = idle;
+        commands.sketch_format_available = idle;
+        commands.sketch_selection.entities = selected
+            .map(|entity| (DocumentSketchId(sketch), SketchLocalEntityId(entity)))
+            .collect();
+        commands.sketch_delete_available = idle && !commands.sketch_selection.entities.is_empty();
+        commands.sketch_formats = self.workspace.sketch_format_modes();
+    }
+}

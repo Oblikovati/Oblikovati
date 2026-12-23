@@ -10,7 +10,7 @@ use wire_harness::{Harness, add_empty_test_sketch, call_raw_err, seed_arc_entity
 
 /// Regression for the ignored `set_curve_construction` result in `add_line_entity`
 /// (PR #4374 review): a construction line must come back flagged, and the shared
-/// `add_free_points` path must give arcs their own center/start/end points.
+/// `add_curve_points` path must give arcs their own center/start/end points.
 #[test]
 fn associative_line_and_arc_build_from_explicit_points() {
     let mut h = Harness::new();

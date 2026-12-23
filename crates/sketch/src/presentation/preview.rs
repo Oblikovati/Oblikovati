@@ -25,6 +25,7 @@ pub(crate) struct SketchClickStrokes {
     pub result: Option<(Sketch2D, Vec<SketchEntityId>)>,
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
+    pub selected: Vec<SketchEntityId>,
 }
 
 impl SketchOverlaySampler for SketchClickStrokes {
@@ -39,9 +40,14 @@ impl SketchOverlaySampler for SketchClickStrokes {
             maximum_curve_points: MAXIMUM_CURVE_POINTS,
         };
         let mut batch = SketchRenderBatch::default();
-        let used = [(&self.used, &palette.candidate)];
-        let result = self.result.iter().map(|part| (part, &palette.preview));
-        for ((geometry, members), color) in result.chain(used) {
+        let (geometry, used) = &self.used;
+        let now = [
+            (geometry, &self.selected, &palette.selected),
+            (geometry, used, &palette.candidate),
+        ];
+        let result = self.result.iter();
+        let result = result.map(|(geometry, made)| (geometry, made, &palette.preview));
+        for (geometry, members, color) in result.chain(now) {
             let sampled = sample_sketch_preview_members(geometry, members, options)?;
             let items = sampled.iter().map(|member| self.item(member, color));
             batch.items.extend(items);

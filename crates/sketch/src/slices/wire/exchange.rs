@@ -2,7 +2,7 @@
 //! AutoCAD DXF/DWG import/export and document sketch settings wire handlers (#4306).
 
 use super::{
-    SketchWireContext, alloc_entity, decode_args, encode_reply, geometry_ops::add_free_points,
+    SketchWireContext, alloc_entity, decode_args, encode_reply, geometry_ops::add_curve_points,
 };
 use crate::{
     document_sketch::{DocumentSketchId, WorkPlaneOrigin},
@@ -210,7 +210,7 @@ fn insert_dxf_line(
     a: [f64; 2],
     b: [f64; 2],
 ) -> Result<(), Error> {
-    let ends = add_free_points(ctx, geom, &[a, b])?;
+    let ends = add_curve_points(ctx, geom, &[a, b])?;
     let lid = alloc_entity(ctx.allocator)?;
     geom.add_line(lid, [ends[0], ends[1]])
         .map_err(|e| Error(e.to_string()))
@@ -223,7 +223,8 @@ fn insert_dxf_circle(
     r: f64,
 ) -> Result<(), Error> {
     let (cid, id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    geom.add_point(cid, c).map_err(|e| Error(e.to_string()))?;
+    geom.add_defining_point(cid, c)
+        .map_err(|e| Error(e.to_string()))?;
     geom.add_circle(id, cid, r)
         .map_err(|e| Error(e.to_string()))
 }
@@ -235,7 +236,7 @@ fn insert_dxf_arc(
     start: [f64; 2],
     end: [f64; 2],
 ) -> Result<(), Error> {
-    let ids = add_free_points(ctx, geom, &[center, start, end])?;
+    let ids = add_curve_points(ctx, geom, &[center, start, end])?;
     let aid = alloc_entity(ctx.allocator)?;
     geom.add_arc(aid, ids[0], [ids[1], ids[2]], true)
         .map_err(|err| Error(err.to_string()))

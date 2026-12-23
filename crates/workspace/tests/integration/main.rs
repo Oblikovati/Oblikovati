@@ -42,6 +42,7 @@ mod sketch_mouse_picks;
 mod sketch_mouse_preview;
 mod sketch_overlay_host;
 mod sketch_relations_host;
+mod sketch_selection;
 mod sketch_tools_in_command_window;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;

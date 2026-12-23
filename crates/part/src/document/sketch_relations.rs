@@ -164,7 +164,10 @@ impl PartDocument {
         Ok((id, name))
     }
 
-    fn sketch_geometry(&self, sketch: DocumentSketchId) -> Result<&Sketch2D, DomainError> {
+    pub(super) fn sketch_geometry(
+        &self,
+        sketch: DocumentSketchId,
+    ) -> Result<&Sketch2D, DomainError> {
         self.sketches
             .get(sketch)
             .map(|placed| placed.geometry())

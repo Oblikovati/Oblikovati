@@ -263,7 +263,7 @@ fn find_or_add_point(
         return Ok(existing.id);
     }
     let id = alloc_entity(doc)?;
-    geom.add_point(id, pos).map_err(sketch_err)?;
+    geom.add_defining_point(id, pos).map_err(sketch_err)?;
     Ok(id)
 }
 
@@ -291,7 +291,8 @@ fn insert_circle(
     bound_param: Option<u64>,
 ) -> Result<AddSketchEntityResult, DomainError> {
     let (center, circle_id) = (alloc_entity(doc)?, alloc_entity(doc)?);
-    geom.add_point(center, center_pos).map_err(sketch_err)?;
+    geom.add_defining_point(center, center_pos)
+        .map_err(sketch_err)?;
     geom.add_circle(circle_id, center, radius_cm)
         .map_err(sketch_err)?;
     if let Some(param_id) = bound_param {
@@ -340,9 +341,9 @@ fn insert_arc_geometry(
 ) -> Result<AddSketchEntityResult, DomainError> {
     let (pc, ps, pe) = (alloc_entity(doc)?, alloc_entity(doc)?, alloc_entity(doc)?);
     let arc_id = alloc_entity(doc)?;
-    geom.add_point(pc, pts[0]).map_err(sketch_err)?;
-    geom.add_point(ps, pts[1]).map_err(sketch_err)?;
-    geom.add_point(pe, pts[2]).map_err(sketch_err)?;
+    geom.add_defining_point(pc, pts[0]).map_err(sketch_err)?;
+    geom.add_defining_point(ps, pts[1]).map_err(sketch_err)?;
+    geom.add_defining_point(pe, pts[2]).map_err(sketch_err)?;
     geom.add_arc(arc_id, pc, [ps, pe], ccw)
         .map_err(sketch_err)?;
     Ok(entity_reply(arc_id, "arc", vec![pc.0, ps.0, pe.0]))

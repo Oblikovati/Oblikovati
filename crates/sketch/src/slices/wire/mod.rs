@@ -126,6 +126,17 @@ impl SketchWireSession {
         self.editing_sketch
     }
 
+    /// The format that new sketch geometry gets.
+    ///
+    /// # Example
+    /// ```
+    /// let session = oblikovati_sketch::SketchWireSession::default();
+    /// assert!(!session.format_modes().construction);
+    /// ```
+    pub fn format_modes(&self) -> &SketchFormatModes {
+        &self.format_modes
+    }
+
     /// Load host parameter collection and downstream feature dependents before wire dispatch.
     ///
     /// # Example

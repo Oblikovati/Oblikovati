@@ -9,7 +9,7 @@ use crate::{types::WorkspaceError, workspace::Workspace, workspace_sketch_commit
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
-use oblikovati_sketch::{Sketch2D, SketchKernelService};
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchKernelService};
 use oblikovati_storage::DocumentFiles;
 use std::sync::Arc;
 
@@ -85,20 +85,19 @@ impl<F: DocumentFiles> Workspace<F> {
             .unwrap_or(true)
     }
 
-    /// The strokes for a cursor at `point` of the edited sketch: the entity there, and what a click
-    /// of the active sketch tool makes. `plane` has the axes of [`Self::edited_sketch_axes`].
+    /// The strokes for a cursor position of the edited sketch and its pick radius: the selected
+    /// entities, the entity at the cursor, and what a click of the active sketch tool makes. `plane` has the axes of [`Self::edited_sketch_axes`].
     ///
     /// # Example
     /// ```
     /// use oblikovati_command_core::SketchRenderPlane;
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.preview_sketch_click([0.0; 2], 0.1, SketchRenderPlane::XY).is_none());
+    /// assert!(ws.preview_sketch_click(None, SketchRenderPlane::XY).is_none());
     /// ```
     pub fn preview_sketch_click(
         &self,
-        point: [f64; 2],
-        radius: f64,
+        cursor: Option<([f64; 2], f64)>,
         plane: SketchRenderPlane,
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
         let sketch = self.edited_geometry()?;
@@ -107,9 +106,13 @@ impl<F: DocumentFiles> Workspace<F> {
         let tool = self.state.repl.active_tool();
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let command = tool.map(|tool| (tool.command_id(), &values));
-        let pick = tool_pick(sketch, point, radius);
+        let pick = cursor.map(|(point, radius)| tool_pick(sketch, point, radius));
         Some(SketchKernelService::preview_click(
-            command, &pick, sketch, plane, parameters,
+            command,
+            pick.as_ref(),
+            &self.selected_sketch_entities(),
+            (sketch, plane),
+            parameters,
         ))
     }
 
@@ -119,7 +122,15 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    fn edited_geometry(&self) -> Option<&Sketch2D> {
+    /// The role of an entity in a pick.
+    pub(crate) fn role_of(&self, entity: u64) -> &'static str {
+        let is_point = self
+            .edited_geometry()
+            .is_some_and(|sketch| sketch.point(SketchEntityId(entity)).is_ok());
+        if is_point { POINT_ROLE } else { CURVE_ROLE }
+    }
+
+    pub(crate) fn edited_geometry(&self) -> Option<&Sketch2D> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;
         let part = self.state.require_part(document).ok()?.document();

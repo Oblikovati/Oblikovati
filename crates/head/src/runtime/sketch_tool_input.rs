@@ -60,12 +60,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
     }
 
-    pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2]) -> bool {
+    pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
         let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
-        if self.pixel_is_over_ui(position) || !waits {
+        if self.pixel_is_over_ui(position) {
             return false;
         }
         self.note_cursor(position);
+        if !waits {
+            return self.select_in_sketch(position, extend);
+        }
         self.give_sketch_click(position);
         true
     }
@@ -161,7 +164,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Show the result of one tool step. `again` starts a completed tool again with these sizes,
     /// because a tool stays active until the user presses Escape.
-    fn follow_sketch_step(
+    pub(super) fn follow_sketch_step(
         &mut self,
         command: &str,
         step: &CommandLineResult,

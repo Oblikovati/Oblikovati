@@ -72,6 +72,16 @@ pub fn left_button_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
     }
 }
 
+/// True when the user holds Shift or Control during the click, to add to the selection.
+pub(crate) fn extends_selection(event: &ViewportEvent) -> bool {
+    match event {
+        ViewportEvent::Input(ViewportInput::Button { modifiers, .. }) => {
+            modifiers.shift || modifiers.control
+        }
+        _ => false,
+    }
+}
+
 /// Translate a raw [`ViewportEvent`] into zero or more [`GuiInputEvent`]s for ImGui.
 pub fn viewport_event_to_gui(event: &ViewportEvent) -> Vec<GuiInputEvent> {
     match event {

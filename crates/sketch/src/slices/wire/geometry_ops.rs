@@ -135,7 +135,7 @@ fn add_line_entity(
     construction: bool,
 ) -> Result<Vec<u64>, Error> {
     require_min_points(pts, 2, "line")?;
-    let ends = add_free_points(ctx, geom, &pts[..2])?;
+    let ends = add_curve_points(ctx, geom, &pts[..2])?;
     let line = alloc_entity(ctx.allocator)?;
     geom.add_line(line, [ends[0], ends[1]])
         .map_err(|e| Error(e.to_string()))?;
@@ -156,9 +156,10 @@ fn require_min_points(pts: &[[f64; 2]], min: usize, kind: &str) -> Result<(), Er
     Ok(())
 }
 
-/// Allocate one free sketch point per `[x, y]` in `pts`, in order; shared by every
-/// handler that builds a curve from explicit points (lines, arcs, DXF import).
-pub(super) fn add_free_points(
+/// Allocate one point per `[x, y]` in `pts`, in order; shared by every handler that builds a
+/// curve from explicit points (lines, arcs, DXF import). The curve owns its points, thus the user
+/// sees no separate points and a deleted curve takes them with it.
+pub(super) fn add_curve_points(
     ctx: &mut SketchWireContext<'_>,
     geom: &mut Sketch2D,
     pts: &[[f64; 2]],
@@ -166,7 +167,7 @@ pub(super) fn add_free_points(
     let mut ids = Vec::with_capacity(pts.len());
     for &pos in pts {
         let id = alloc_entity(ctx.allocator)?;
-        geom.add_point(id, pos)
+        geom.add_defining_point(id, pos)
             .map_err(|e| Error(format!("point {pos:?}: {e}")))?;
         ids.push(id);
     }
@@ -189,7 +190,7 @@ fn add_circle_entity(
         )));
     }
     let (cid, circle_id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    geom.add_point(cid, center)
+    geom.add_defining_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
     geom.add_circle(circle_id, cid, radius)
         .map_err(|e| Error(e.to_string()))?;
@@ -208,7 +209,7 @@ fn add_arc_entity(
             pts.len()
         )));
     }
-    let ids = add_free_points(ctx, geom, &pts[..3])?;
+    let ids = add_curve_points(ctx, geom, &pts[..3])?;
     let arc = alloc_entity(ctx.allocator)?;
     geom.add_arc(arc, ids[0], [ids[1], ids[2]], ccw)
         .map_err(|err| Error(err.to_string()))?;
@@ -232,7 +233,7 @@ fn add_ellipse_entity(
         )));
     }
     let (cid, eid) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    geom.add_point(cid, center)
+    geom.add_defining_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
     let ellipse = SketchEllipse2D::new(eid, cid, extract_unit_dir(args.axis.as_deref()), [rx, ry])
         .map_err(|e| Error(e.to_string()))?;
@@ -256,7 +257,8 @@ fn add_polyline_entities(
     let mut pt_ids = Vec::with_capacity(pts.len());
     for &p in pts {
         let id = alloc_entity(ctx.allocator)?;
-        geom.add_point(id, p).map_err(|e| Error(e.to_string()))?;
+        geom.add_defining_point(id, p)
+            .map_err(|e| Error(e.to_string()))?;
         pt_ids.push(id);
     }
     connect_polyline_segments(ctx, geom, &pt_ids, closed)

@@ -192,7 +192,7 @@ fn allocate_point_list(
     let mut ids = Vec::with_capacity(pts.len());
     for &pos in pts {
         let pid = alloc_sketch_id(doc).map_err(sketch_err)?;
-        geom.add_point(pid, pos).map_err(sketch_err)?;
+        geom.add_defining_point(pid, pos).map_err(sketch_err)?;
         ids.push(pid);
     }
     Ok(ids)
@@ -212,7 +212,7 @@ fn add_ellipse(
     ];
     let cid = alloc_sketch_id(doc).map_err(sketch_err)?;
     let eid = alloc_sketch_id(doc).map_err(sketch_err)?;
-    geom.add_point(cid, center).map_err(sketch_err)?;
+    geom.add_defining_point(cid, center).map_err(sketch_err)?;
     geom.add_ellipse_raw(eid.0, cid, ellipse_axis(args.axis.as_deref()), radii)
         .map_err(sketch_err)?;
     Ok(single_curve_reply("ellipse", eid, vec![cid]))

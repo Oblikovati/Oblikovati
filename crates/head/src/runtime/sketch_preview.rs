@@ -16,10 +16,11 @@ use std::{collections::BTreeMap, sync::Arc};
 /// Everything that can change the strokes at the cursor.
 #[derive(Clone, Debug, PartialEq)]
 struct PreviewKey {
-    cursor: [i32; 2],
+    cursor: Option<[i32; 2]>,
     camera: ViewportCamera,
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
+    selected: Vec<u64>,
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -80,25 +81,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_preview.show(strokes);
     }
 
-    /// `None` when no sketch is open or the cursor is not over the model.
+    /// `None` when no sketch is open. The cursor is `None` while it is not over the model.
     fn preview_key(&self) -> Option<PreviewKey> {
         self.active_sketch_index()?;
-        let cursor = self.cursor_over_model()?;
         let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {
-            cursor,
+            cursor: self.cursor_over_model(),
             camera: self.current_camera,
             document: document.map(|document| (document.id(), document.generation())),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
+            selected: self.workspace.selected_sketch_entities(),
         })
     }
 
-    fn strokes_at(&mut self, cursor: [i32; 2]) -> Option<Arc<dyn SketchOverlaySampler>> {
+    fn strokes_at(&mut self, cursor: Option<[i32; 2]>) -> Option<Arc<dyn SketchOverlaySampler>> {
         // A view that cannot take a click has no preview; the click tells the reason.
-        let (point, radius) = self.sketch_position(cursor).ok()?;
+        let cursor = cursor.and_then(|cursor| self.sketch_position(cursor).ok());
         let plane = render_plane(self.edited_sketch_plane().ok()?);
-        self.workspace.preview_sketch_click(point, radius, plane)
+        self.workspace.preview_sketch_click(cursor, plane)
     }
 
     /// Take the strokes at the cursor that the window does not show yet.

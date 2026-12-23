@@ -28,35 +28,36 @@ type PanelValues = BTreeMap<String, PanelValue>;
 type Shape = (Sketch2D, Vec<SketchEntityId>);
 
 impl SketchKernelService {
-    /// The strokes for a cursor at `pick`: the entity there, the entities that `command` holds,
-    /// and the shape that a click makes. `command` is a sketch command with its values.
+    /// The strokes for a cursor at `pick`: the selected entities, the entity at the cursor, the
+    /// entities that `command` holds, and the shape that a click makes. `command` is a sketch
+    /// command with its values.
     ///
     /// A click that makes no shape has no preview; the click itself tells the reason.
     ///
     /// # Example
     /// ```
-    /// use oblikovati_command_core::{SketchRenderPlane, ToolPick};
+    /// use oblikovati_command_core::SketchRenderPlane;
     /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
     /// let strokes = SketchKernelService::preview_click(
-    ///     None, &ToolPick::Point2D([0.0; 2]), &Sketch2D::default(), SketchRenderPlane::XY, &sheet,
+    ///     None, None, &[], (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
     /// );
     /// assert!(strokes.sample(0.1, &Default::default()).unwrap().items.is_empty());
     /// ```
     pub fn preview_click(
         command: Option<(&str, &PanelValues)>,
-        pick: &ToolPick,
-        sketch: &Sketch2D,
-        plane: SketchRenderPlane,
+        pick: Option<&ToolPick>,
+        selected: &[u64],
+        (sketch, plane): (&Sketch2D, SketchRenderPlane),
         parameters: &ParameterSheet,
     ) -> Arc<dyn SketchOverlaySampler> {
         let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
-        let result = tool.and_then(|(kind, values)| {
+        let result = tool.zip(pick).and_then(|((kind, values), pick)| {
             let recipe = recipe_after(kind, values, pick);
             shape_of(&recipe, sketch, parameters).ok().flatten()
         });
-        let mut used = command.map_or_else(Vec::new, |(_, values)| selected(values));
-        if let ToolPick::Entity { id, .. } = pick {
+        let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
+        if let Some(ToolPick::Entity { id, .. }) = pick {
             used.extend(picked_entity(id));
         }
         used.retain(|id| sketch.read_index().entity_ids().contains(id));
@@ -66,6 +67,7 @@ impl SketchKernelService {
             plane,
             result,
             used: (sketch.clone(), used),
+            selected: selected.iter().copied().map(SketchEntityId).collect(),
         })
     }
 }
@@ -150,7 +152,7 @@ fn changed_copy(
 }
 
 /// The entities in all selections of a tool or of a constraint.
-fn selected(values: &PanelValues) -> Vec<SketchEntityId> {
+fn held_by(values: &PanelValues) -> Vec<SketchEntityId> {
     let picks = values.values().filter_map(|value| match value {
         PanelValue::Selection(picks) => Some(picks),
         _ => None,

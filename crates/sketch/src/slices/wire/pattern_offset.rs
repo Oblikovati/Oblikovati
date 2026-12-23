@@ -280,8 +280,10 @@ fn insert_offset_line(
         alloc_entity(ctx.allocator)?,
         alloc_entity(ctx.allocator)?,
     );
-    dst.add_point(p0, a).map_err(|e| Error(e.to_string()))?;
-    dst.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
+    dst.add_defining_point(p0, a)
+        .map_err(|e| Error(e.to_string()))?;
+    dst.add_defining_point(p1, b)
+        .map_err(|e| Error(e.to_string()))?;
     dst.add_line(lid, [p0, p1])
         .map_err(|e| Error(e.to_string()))?;
     Ok(lid)
@@ -301,7 +303,7 @@ fn offset_circle(
         .map_err(|e| Error(e.to_string()))?
         .position;
     let (cid, id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    dst.add_point(cid, center)
+    dst.add_defining_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
     dst.add_circle(id, cid, nr)
         .map_err(|e| Error(e.to_string()))?;
@@ -359,11 +361,11 @@ fn insert_offset_arc(
         alloc_entity(ctx.allocator)?,
         alloc_entity(ctx.allocator)?,
     );
-    dst.add_point(cid, c)
+    dst.add_defining_point(cid, c)
         .map_err(|err| Error(err.to_string()))?;
-    dst.add_point(sid, ends[0])
+    dst.add_defining_point(sid, ends[0])
         .map_err(|err| Error(err.to_string()))?;
-    dst.add_point(eid, ends[1])
+    dst.add_defining_point(eid, ends[1])
         .map_err(|err| Error(err.to_string()))?;
     dst.add_arc(aid, cid, [sid, eid], ccw)
         .map_err(|err| Error(err.to_string()))?;

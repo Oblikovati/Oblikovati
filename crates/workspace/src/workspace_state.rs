@@ -318,6 +318,15 @@ impl WorkspaceState {
         accepted
     }
 
+    /// Add `item` to the selection, or take it away.
+    pub(crate) fn toggle_selection(&mut self, item: SelectionItem) {
+        if self.selection.toggle(item) {
+            self.sync_catalog_state();
+            let count = self.selection.items().len();
+            self.events.publish(DomainEvent::SelectionChanged { count });
+        }
+    }
+
     pub(crate) fn clear_selection(&mut self) -> bool {
         if !self.selection.clear() {
             return false;

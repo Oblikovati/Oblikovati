@@ -320,8 +320,10 @@ fn insert_construction_line(
         alloc_entity(ctx.allocator)?,
         alloc_entity(ctx.allocator)?,
     );
-    geom.add_point(p0, a).map_err(|e| Error(e.to_string()))?;
-    geom.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
+    geom.add_defining_point(p0, a)
+        .map_err(|e| Error(e.to_string()))?;
+    geom.add_defining_point(p1, b)
+        .map_err(|e| Error(e.to_string()))?;
     geom.add_line(lid, [p0, p1])
         .map_err(|e| Error(e.to_string()))?;
     geom.set_curve_construction(&[lid], true)
