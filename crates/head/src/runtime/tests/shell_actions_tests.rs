@@ -270,17 +270,14 @@ fn ribbon_buttons_open_the_panel_of_their_tool() {
 fn an_action_without_an_implementation_is_named() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
-    for (action, name) in [(
-        GuiShellAction::PlaceSketchTool(GuiSketchTool::GeometryText),
-        "PlaceSketchTool",
-    )] {
-        rt.handle_shell_action(&action);
-        let status = rt.status_message();
-        assert!(
-            status.starts_with(name) && status.contains("not available"),
-            "{status}"
-        );
-    }
+    rt.handle_shell_action(&GuiShellAction::PlaceSketchTool(
+        GuiSketchTool::GeometryText,
+    ));
+    let status = rt.status_message();
+    assert!(
+        status.starts_with("PlaceSketchTool") && status.contains("not available"),
+        "{status}"
+    );
     let before = rt.status_message().to_owned();
     rt.handle_shell_action(&GuiShellAction::ShowHome);
     assert_eq!(rt.status_message(), before);
