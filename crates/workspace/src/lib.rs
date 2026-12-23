@@ -41,6 +41,7 @@ mod workspace_sketch_choice;
 mod workspace_sketch_commit;
 mod workspace_sketch_pick;
 mod workspace_sketch_queries;
+mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
 mod workspace_state;

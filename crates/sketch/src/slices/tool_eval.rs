@@ -161,7 +161,9 @@ pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
         | K::SplineControlVertex
         | K::TangentArc
         | K::TangentCircle
-        | K::Construction => false,
+        | K::Construction
+        | K::Format
+        | K::Doctor => false,
         _ => true,
     }
 }

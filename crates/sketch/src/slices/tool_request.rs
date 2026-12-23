@@ -4,13 +4,14 @@
 
 use super::{
     SketchToolKind,
+    tool_frame::frame_request,
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_BLOCK_INSTANCE, METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_ADD_PATTERN,
     METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_AUTO_DIMENSION, METHOD_SKETCH_BLOCK_DEFINITION_CREATE,
     METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, METHOD_SKETCH_OFFSET, METHOD_SKETCH_PROJECT,
-    METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_REGION_PROPERTIES, METHOD_SKETCH_TRANSFORM,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -38,6 +39,8 @@ pub(super) fn uses_contract(kind: SketchToolKind) -> bool {
             | K::CreateBlock
             | K::PlaceBlock
             | K::ExplodeBlock
+            | K::RegionProperties
+            | K::EditCoordinateSystem
     )
 }
 
@@ -72,6 +75,14 @@ pub(super) fn tool_request(
             transform(json!({"op": op, "entities": ids, "vector": vector}))
         }
         K::Mirror => mirror(recipe, &ids),
+        K::RegionProperties => {
+            let profile = recipe.count("profile", 0..=i64::MAX)?;
+            Ok((
+                METHOD_SKETCH_REGION_PROPERTIES,
+                json!({"profileIndex": profile}),
+            ))
+        }
+        K::EditCoordinateSystem => frame_request(recipe, sheet),
         _ => pattern_or_block(recipe, points, &ids, sheet),
     }
 }

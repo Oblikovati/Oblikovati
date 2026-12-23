@@ -319,7 +319,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn entity_prefix(sketch: DocumentSketchId) -> String {
+pub(crate) fn entity_prefix(sketch: DocumentSketchId) -> String {
     format!("sketch:{}/entity/", sketch.0)
 }
 

@@ -163,7 +163,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Repair.IntersectFaces",
     "Repair.ReverseNormal",
     "Sketch.Create3D",
-    "Sketch.EditCoordinateSystem",
     "Sketch.ImportPoints",
     "Sketch.InsertAcad",
     "Sketch.InsertImage",

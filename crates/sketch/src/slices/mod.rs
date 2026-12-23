@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exhaustive registration and enums for all 45 2D sketch tools and 13 sketch constraints.
+//! Exhaustive registration and enums for all 50 2D sketch tools and 13 sketch constraints.
 
 mod click_preview;
 mod constraint_meta;
@@ -9,6 +9,7 @@ mod curve_picks;
 #[cfg(test)]
 mod dimension_edit_tests;
 mod dimension_operands;
+mod doctor;
 mod line_inference;
 mod relation_edit;
 #[cfg(test)]
@@ -21,8 +22,11 @@ mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod tool_eval;
 mod tool_fields;
+mod tool_format;
+mod tool_frame;
 mod tool_meta;
 mod tool_meta_ext;
+mod tool_meta_inspect;
 mod tool_modify;
 mod tool_panel;
 mod tool_place;
@@ -95,10 +99,14 @@ pub enum SketchToolKind {
     RectangularPattern,
     CircularPattern,
     EquationCurve,
+    Format,
+    RegionProperties,
+    Doctor,
+    EditCoordinateSystem,
 }
 
 impl SketchToolKind {
-    /// Complete ordered catalog of all 46 2D sketch tools.
+    /// Complete ordered catalog of all 50 2D sketch tools.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::MidpointLine,
@@ -146,6 +154,10 @@ impl SketchToolKind {
         Self::RectangularPattern,
         Self::CircularPattern,
         Self::EquationCurve,
+        Self::Format,
+        Self::RegionProperties,
+        Self::Doctor,
+        Self::EditCoordinateSystem,
     ];
 }
 

@@ -95,6 +95,19 @@ fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
 /// An optional quantity is a text input, because an empty quantity input is an error.
 fn field_control(field: &ToolField, value: String) -> PanelControlSpec {
     let (id, label) = (field.id.into(), field.label.into());
+    if !field.options.is_empty() {
+        return PanelControlSpec::EnumChoice {
+            id,
+            label,
+            options: field
+                .options
+                .iter()
+                .map(|option| (*option).into())
+                .collect(),
+            selected: value,
+            radio: false,
+        };
+    }
     let is_quantity = matches!(field.dimension, Dimension::Length | Dimension::Angle);
     if is_quantity && field.is_required() {
         return PanelControlSpec::QuantityInput {
@@ -124,7 +137,16 @@ fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
 fn draws_curves(kind: SketchToolKind) -> bool {
     use SketchToolKind as K;
     let draws = picks_for(kind).entities == 0 && kind != K::Centerline;
-    let no_curve = matches!(kind, K::Point | K::Text | K::AutoDimension | K::PlaceBlock);
+    let no_curve = matches!(
+        kind,
+        K::Point
+            | K::Text
+            | K::AutoDimension
+            | K::PlaceBlock
+            | K::RegionProperties
+            | K::Doctor
+            | K::EditCoordinateSystem
+    );
     let blend = matches!(
         kind,
         K::Fillet | K::Chamfer | K::BridgeCurve | K::TangentCircle

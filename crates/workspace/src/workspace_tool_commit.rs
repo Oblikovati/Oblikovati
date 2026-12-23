@@ -100,6 +100,11 @@ impl<F: DocumentFiles> Workspace<F> {
         match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => {
                 self.state.repl.record_commit_message(&msg);
+                // The document can report more than the tool did, such as measured values.
+                let output = res.output.get_or_insert_default();
+                if output.last() != Some(&msg) {
+                    output.push(msg);
+                }
                 res
             }
             Err(err) => {

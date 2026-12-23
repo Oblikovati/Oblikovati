@@ -162,6 +162,9 @@ impl SketchInteractiveTool {
                 ));
             }
         }
+        if let Some(options) = unknown_choice(self.kind(), id, &value) {
+            return self.reject(format_args!("expected one of {options:?}, got {value:?}"));
+        }
         self.dim_focused = meta_for(self.kind()).supports_dim_input;
         self.recipe.fields.insert(id.into(), value);
         self.proceed("Value changed")
@@ -238,6 +241,15 @@ impl SketchInteractiveTool {
     }
 }
 
+/// The values that a list field has, when `value` is not one of them.
+fn unknown_choice(kind: SketchToolKind, id: &str, value: &str) -> Option<&'static [&'static str]> {
+    let options = fields_for(kind)
+        .iter()
+        .find(|field| field.id == id)?
+        .options;
+    (!options.is_empty() && !options.contains(&value)).then_some(options)
+}
+
 impl InteractiveTool for SketchInteractiveTool {
     fn command_id(&self) -> &str {
         meta_for(self.kind()).command_id
@@ -289,7 +301,9 @@ impl InteractiveTool for SketchInteractiveTool {
                 self.recipe.entities = ids;
                 self.proceed("Selection changed")
             }
-            PanelValue::Expression(raw) | PanelValue::Text(raw) if field_id != "entities" => {
+            PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)
+                if field_id != "entities" =>
+            {
                 self.set_field(field_id, raw)
             }
             PanelValue::Toggle(on) => self.set_toggle(field_id, on),

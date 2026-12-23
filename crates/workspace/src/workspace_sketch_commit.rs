@@ -5,7 +5,9 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
-    types::WorkspaceError, workspace_sketch_choice::RefusedDimension,
+    types::WorkspaceError,
+    workspace_sketch_choice::RefusedDimension,
+    workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
@@ -123,20 +125,14 @@ fn commit_tool(
     (tool, values): (SketchToolSlice, &PanelValues),
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
-    let sketch = edited_sketch(state, document)?;
-    let label = tool_label(&tool);
-    if tool.uses_contract() {
-        let part = state.require_part(document)?.document();
-        let geometry = part
-            .sketches()
-            .get(sketch)
-            .map_err(sketch_error)?
-            .geometry();
-        let (method, body) =
-            tool.contract_request(sketch.0, values, geometry, part.parameters())?;
-        dispatch(state, method, &body)?;
-        return Ok(label);
+    let sketch = target_sketch(state, document, (&tool, values))?;
+    if tool.kind() == SketchToolKind::Doctor {
+        return report_problems(state, (document, sketch), (&tool, values));
     }
+    if tool.uses_contract() {
+        return send_request(state, (document, sketch), (&tool, values));
+    }
+    let label = tool_label(&tool);
     let session = tool_session(state, document)?;
     let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
     state.edit_part(document, label.clone(), |part| {
@@ -147,6 +143,24 @@ fn commit_tool(
         Ok(())
     })?;
     Ok(label)
+}
+
+/// Let the contract method of the tool do its work; returns what the user sees.
+fn send_request(
+    state: &mut WorkspaceState,
+    (document, sketch): (DocumentId, DocumentSketchId),
+    (tool, values): (&SketchToolSlice, &PanelValues),
+) -> Result<String, WorkspaceError> {
+    let part = state.require_part(document)?.document();
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let request = tool.contract_request(sketch.0, values, placed.geometry(), part.parameters());
+    let (method, body) = request?;
+    let units = part.parameters().units().clone();
+    let reply = dispatch(state, method, &body)?;
+    match tool.kind() {
+        SketchToolKind::RegionProperties => region_report(&units, &reply),
+        _ => Ok(tool_label(tool)),
+    }
 }
 
 /// Do the work of the tool; returns the typed sizes as dimensions of the new geometry.
@@ -178,10 +192,10 @@ fn dispatch(
     state: &mut WorkspaceState,
     method: &str,
     body: &serde_json::Value,
-) -> Result<(), WorkspaceError> {
+) -> Result<Vec<u8>, WorkspaceError> {
     let request = body.to_string();
     match crate::host::try_dispatch_modeling_state(state, method, request.as_bytes()) {
-        Some(Ok(_)) => Ok(()),
+        Some(Ok(reply)) => Ok(reply),
         Some(Err(cause)) => Err(WorkspaceError::Invalid(cause.0)),
         None => Err(WorkspaceError::Invalid(format!(
             "sketch method {method:?}: expected a method of the modeling host"

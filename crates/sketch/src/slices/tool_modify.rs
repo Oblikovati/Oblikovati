@@ -55,17 +55,18 @@ impl SketchModification<'_> {
             K::TangentCircle => self.tangent_circle(),
             K::Construction => self.toggle(SketchCurveFormat::Construction),
             K::Centerline => self.toggle(SketchCurveFormat::Centerline),
+            K::Format => self.format(),
             other => Err(self
                 .recipe
                 .refused(&format!("a tool that changes the sketch, got {other:?}"))),
         }
     }
 
-    fn ids(&self) -> Vec<SketchEntityId> {
+    pub(super) fn ids(&self) -> Vec<SketchEntityId> {
         self.entities.iter().map(|entity| entity.id).collect()
     }
 
-    fn entity(&self, index: usize) -> Result<ToolEntity, DomainError> {
+    pub(super) fn entity(&self, index: usize) -> Result<ToolEntity, DomainError> {
         self.entities.get(index).copied().ok_or_else(|| {
             self.recipe.refused(&format!(
                 "at least {} selected entities, got {}",

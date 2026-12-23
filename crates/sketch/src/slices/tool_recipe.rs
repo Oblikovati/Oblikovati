@@ -130,7 +130,7 @@ impl SketchToolRecipe {
             ("circumscribed", PanelValue::Toggle(on)) => self.circumscribed = *on,
             ("copy", PanelValue::Toggle(on)) => self.copy = *on,
             ("arc", PanelValue::Toggle(on)) => self.arc = *on,
-            (_, PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
+            (_, PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
             _ => {}
@@ -183,6 +183,12 @@ impl SketchToolRecipe {
     pub(super) fn value(&self, id: &str, sheet: &ParameterSheet) -> Result<f64, DomainError> {
         self.optional(id, sheet)?
             .ok_or_else(|| self.refused(&format!("a value for {id:?}, got an empty field")))
+    }
+
+    /// A length expression that is a part of a field, in centimeters.
+    pub(super) fn length(&self, raw: &str, sheet: &ParameterSheet) -> Result<f64, DomainError> {
+        let subject = format!("sketch tool {:?}", self.kind);
+        evaluate(sheet, raw, Dimension::Length, &subject)
     }
 
     /// A whole number in `range`, such as the number of polygon sides.

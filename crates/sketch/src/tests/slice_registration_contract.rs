@@ -42,8 +42,8 @@ fn setup_registry() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 }
 
 #[test]
-fn all_46_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
-    assert_eq!(SketchToolKind::ALL.len(), 46);
+fn all_50_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
+    assert_eq!(SketchToolKind::ALL.len(), 50);
     assert_eq!(SketchConstraintKind::ALL.len(), 13);
     let (catalog, _, _) = setup_registry();
     let required_ids = [
@@ -79,6 +79,10 @@ fn all_46_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
         "Sketch.ProjectGeometry",
         "Sketch.Fillet",
         "Sketch.Text",
+        "Sketch.Format",
+        "Sketch.RegionProperties",
+        "Sketch.Doctor",
+        "Sketch.EditCoordinateSystem",
         "Sketch.Dimension",
         "Sketch.Coincident",
         "Sketch.Collinear",
@@ -239,7 +243,7 @@ fn canonical_primary_words_aliases_and_shortcuts_match_desktop_defaults() {
 }
 
 #[test]
-fn sketch_text_rich_view_closed_slot_and_all_45_tool_codecs_roundtrip() {
+fn sketch_text_rich_view_closed_slot_and_all_tool_codecs_roundtrip() {
     let text_panel = SketchToolSlice::new(SketchToolKind::Text)
         .ui_panel_spec()
         .into_option()
