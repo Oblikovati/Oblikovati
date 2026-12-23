@@ -64,6 +64,9 @@ fn shell_of(solid: &Solid) -> Result<Shape, Failure> {
 
 /// Row i, column j: shell i is inside solid j.
 fn containment(solids: &[Solid]) -> Result<Vec<Vec<bool>>, String> {
+    if solids.len() < 2 {
+        return Ok(vec![vec![false]; solids.len()]);
+    }
     let limits = |solid: &Solid| bounds(solid)?.get().map_err(text);
     let boxes: Vec<Limits> = solids.iter().map(limits).collect::<Result<_, _>>()?;
     let row = |inner: usize| {
