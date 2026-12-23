@@ -55,55 +55,51 @@ pub(super) struct ResolvedCurveInput {
 pub(super) fn finalize_with_refs(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    finalize_with_curve_recipe(doc, kind, requested, op, input_refs, None)
+    finalize_with_curve_recipe(doc, kind, op, input_refs, None)
 }
 
 /// Validate, bind IDs, attach an optional [`CurveEditRecipe`], and construct a surfacing feature.
 pub(super) fn finalize_with_curve_recipe(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     curve_recipe: Option<CurveEditRecipe>,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let opts = SurfacingEvalOptions::default();
-    finalize_surfacing_def(doc, kind, requested, op, input_refs, curve_recipe, opts)
+    finalize_surfacing_def(doc, kind, op, input_refs, curve_recipe, opts)
 }
 
 /// Validate, bind IDs, attach explicit [`MeshFeatureOptions`], and construct a surfacing feature.
 pub(super) fn finalize_with_mesh_options(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     mesh_options: MeshFeatureOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let opts = SurfacingEvalOptions::from_mesh(Some(mesh_options));
-    finalize_surfacing_def(doc, kind, requested, op, input_refs, None, opts)
+    finalize_surfacing_def(doc, kind, op, input_refs, None, opts)
 }
 
 /// Validate, bind IDs, attach [`SurfacingEvalOptions`], and construct a surfacing feature (#4251).
 pub(super) fn finalize_with_eval_options(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     eval_options: SurfacingEvalOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    finalize_surfacing_def(doc, kind, requested, op, input_refs, None, eval_options)
+    finalize_surfacing_def(doc, kind, op, input_refs, None, eval_options)
 }
 
+/// The name in the result has no number: `features.add` numbers it once.
 fn finalize_surfacing_def(
     doc: &PartDocument,
     kind: &str,
-    requested: Option<String>,
     op: SurfacingOperation,
     input_refs: SurfacingInputRefs,
     curve_recipe: Option<CurveEditRecipe>,
@@ -118,18 +114,10 @@ fn finalize_surfacing_def(
     if let Some(recipe) = curve_recipe {
         def = def.with_curve_edit_recipe(recipe);
     }
-    let name = next_feature_name(doc, prefix, requested);
-    Ok((name, PartFeatureDefinition::Surfacing(Box::new(def))))
-}
-
-pub(super) fn next_feature_name(
-    doc: &PartDocument,
-    prefix: &str,
-    requested: Option<String>,
-) -> String {
-    requested
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1))
+    Ok((
+        prefix.to_owned(),
+        PartFeatureDefinition::Surfacing(Box::new(def)),
+    ))
 }
 
 /// Collect optional geometry refs into a `Vec<SurfacingGeometryRef>`.

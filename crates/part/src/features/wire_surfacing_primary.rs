@@ -17,7 +17,7 @@ use crate::{
         feature_args::refuse_unused,
         wire_helpers::{dto::resolve_open_or_closed_profile, wire_err},
         wire_surfacing_boundary_patch::build_edge_loop_patch,
-        wire_surfacing_refs::{eval_length_expr_or, next_feature_name},
+        wire_surfacing_refs::eval_length_expr_or,
     },
 };
 use oblikovati_api::wire::featureargs::{BoundaryPatch, KIND_BOUNDARY_PATCH};
@@ -57,7 +57,7 @@ fn build_sketch_boundary_patch(
     };
     let def = BoundaryPatchDefinition::from_recipe(recipe);
     let def = def.map_err(|cause| wire_err(KIND_BOUNDARY_PATCH, cause))?;
-    let name = next_feature_name(doc, "BoundaryPatch", None);
+    let name = "BoundaryPatch".to_owned();
     Ok((name, PartFeatureDefinition::BoundaryPatch(Box::new(def))))
 }
 

@@ -62,7 +62,7 @@ pub(super) fn ruled_from_sketch(
         sketch_curve_refs: collect_refs(curves.into_iter().map(|found| found.geom_ref)),
         ..Default::default()
     };
-    finalize_with_refs(doc, KIND_RULED_SURFACE, None, op, refs)
+    finalize_with_refs(doc, KIND_RULED_SURFACE, op, refs)
 }
 
 /// The sketch, and the curve that `curve` selects or all curves of the profile.

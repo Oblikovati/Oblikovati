@@ -57,7 +57,7 @@ pub(crate) fn wire_add_trim(
         keep: parse_trim_keep(&args)?,
     };
     let refs = trim_input_refs(target.geom_ref, tool_refs);
-    finalize_with_refs(doc, KIND_TRIM, None, op, refs)
+    finalize_with_refs(doc, KIND_TRIM, op, refs)
 }
 
 /// The reference of a cutting plane keeps the trim on that plane when the plane moves.
@@ -231,7 +231,7 @@ pub(crate) fn wire_add_extend(
         sketch_curve_refs: collect_refs([edge_ref]),
         ..Default::default()
     };
-    finalize_with_refs(doc, KIND_EXTEND, None, op, refs)
+    finalize_with_refs(doc, KIND_EXTEND, op, refs)
 }
 
 fn extend_op(

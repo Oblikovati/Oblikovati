@@ -38,7 +38,8 @@ fn add_cv_curve(
         points: Some(pts.into_iter().map(|p| Some(p.to_vec())).collect()),
         ..Default::default()
     };
-    let (fname, def) = wire_add_cv_curve(doc, eval, &serde_json::to_value(&dto).unwrap()).unwrap();
+    let (prefix, def) = wire_add_cv_curve(doc, eval, &serde_json::to_value(&dto).unwrap()).unwrap();
+    let fname = super::wire::next_feature_name(doc, &prefix);
     let fid = doc.append_feature(&fname, def).unwrap();
     let evaluated = eval.evaluate(doc).unwrap();
     let (_, solid) = evaluated
@@ -266,14 +267,14 @@ fn rebuild_and_fit_surface_record_reads_and_freeform_converts_to_base_feature() 
         body_index: None,
         name: "BakedForm".into(),
     };
-    let (cname, cdef) = wire_add_convert_to_base_feature(
+    let (prefix, cdef) = wire_add_convert_to_base_feature(
         &mut doc,
         &mut eval,
         &serde_json::to_value(&convert).unwrap(),
     )
     .unwrap();
     assert!(matches!(cdef, PartFeatureDefinition::NonParametricBase(_)));
-    assert_eq!(cname, "BakedForm");
-    doc.append_feature(&cname, cdef).unwrap();
+    assert_eq!(prefix, "Base");
+    doc.append_feature(&convert.name, cdef).unwrap();
     assert!(eval.evaluate(&mut doc).is_ok());
 }

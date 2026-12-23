@@ -171,7 +171,7 @@ fn handle_add(
 }
 
 /// Number a feature without a given name: later features refer to their sources by name.
-fn next_feature_name(doc: &PartDocument, prefix: &str) -> String {
+pub(super) fn next_feature_name(doc: &PartDocument, prefix: &str) -> String {
     let features = doc.features().features();
     let is_free = |name: &String| features.iter().all(|feature| feature.name() != name);
     let mut numbered = (1..).map(|number| format!("{prefix}{number}"));
