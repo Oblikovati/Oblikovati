@@ -5,7 +5,6 @@
 //! keeps the items here and draws their outlines.
 
 use super::DesktopRuntime;
-use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
@@ -109,7 +108,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.panel_takes_items() || !shows_items {
             return Ok(());
         }
-        match self.item_at(SelectorKind::AnyEntity, pixel)? {
+        match self.filtered_item_at(pixel)? {
             Some(item) => self.model_selection().click(item, mode),
             None if mode == ClickMode::Replace => self.clear_model_items(),
             None => {}

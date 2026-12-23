@@ -6,8 +6,12 @@
 mod browser;
 pub(in crate::runtime) mod command_names;
 mod documents;
+mod drawing_sheets;
 mod panels;
 mod parameters;
+mod preferences;
+pub(in crate::runtime) mod properties;
+mod representations;
 mod requests;
 mod sketch_selection;
 mod themes;
@@ -76,6 +80,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return done;
         }
         if let Some(done) = self.relation_mark_action(action) {
+            return done;
+        }
+        if let Some(done) = self.property_action(action) {
+            return done;
+        }
+        if let Some(done) = self.pick_filter_action(action) {
+            return done;
+        }
+        if let Some(done) = self.selection_view_action(action) {
+            return done;
+        }
+        if let Some(done) = self.preference_action(action) {
             return done;
         }
         if let Some(done) = self.theme_action(action) {
@@ -165,7 +181,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 /// Say which action has no implementation in this version.
-fn unavailable(action: &impl std::fmt::Debug) -> String {
+pub(super) fn unavailable(action: &impl std::fmt::Debug) -> String {
     let text = format!("{action:?}");
     let end = text.find(|c: char| !c.is_alphanumeric());
     let name = &text[..end.unwrap_or(text.len())];

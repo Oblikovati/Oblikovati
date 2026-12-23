@@ -5,6 +5,7 @@ use super::folder_browser::{
     proposed_file_name,
 };
 use crate::application::file_system::{GuiFolders, NativeFolders};
+use crate::declarative::preview_picture::draw_preview_image;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::{
@@ -45,6 +46,7 @@ impl PreviewSource {
         }
     }
 }
+const NO_PICTURES: &str = "This version does not save a picture in the file.";
 struct SaveAsDraft {
     document: u64,
     close_after: bool,
@@ -52,6 +54,8 @@ struct SaveAsDraft {
     types: FileTypeList,
     file_type: usize,
     save_preview: bool,
+    /// The host can take pictures and keep them in the file.
+    pictures: bool,
     source: PreviewSource,
     image: Option<String>,
     image_name: String,
@@ -104,6 +108,7 @@ impl SaveAsDialog {
             types: FileTypeList::saving(native),
             file_type: 0,
             save_preview: true,
+            pictures: true,
             source: PreviewSource::default(),
             image: None,
             image_name: String::new(),
@@ -189,7 +194,10 @@ impl SaveAsDialog {
         self.synchronize(state);
         let draft = self.draft.as_mut()?;
         if std::mem::take(&mut draft.opening) {
-            if state.document == Some(draft.document)
+            draft.pictures = state.document_pictures_available;
+            draft.save_preview &= draft.pictures;
+            if draft.pictures
+                && state.document == Some(draft.document)
                 && state.browser.as_ref().is_some_and(|browser| {
                     browser.bodies.iter().any(|body| body.visible)
                         || browser
@@ -245,6 +253,9 @@ impl SaveAsDialog {
 /// What the Save Preview Picture choice asks of this save; the Active Window's capture replaces
 /// the workspace's last picture, and without the choice the file holds none.
 fn kept_picture(draft: &SaveAsDraft) -> Option<GuiShellAction> {
+    if !draft.pictures {
+        return None;
+    }
     let picture = match (draft.save_preview, shown_preview(draft)) {
         (false, _) => None,
         (true, Some(image)) => Some(image.clone()),
@@ -257,6 +268,9 @@ fn kept_picture(draft: &SaveAsDraft) -> Option<GuiShellAction> {
 }
 /// What the preview area shows.
 fn preview_text(draft: &SaveAsDraft) -> &str {
+    if !draft.pictures {
+        return NO_PICTURES;
+    }
     if !draft.save_preview {
         return NO_PREVIEW;
     }
@@ -280,68 +294,6 @@ fn shown_preview(draft: &SaveAsDraft) -> Option<&crate::GuiPreviewImage> {
         PreviewSource::ImportFromFile => None,
     }
 }
-/// A grid of filled cells: the GUI binds one font texture, and a preview needs no other.
-pub(crate) fn draw_preview_image(ui: &Ui, image: &crate::GuiPreviewImage) {
-    draw_preview_cells(ui, image, ui.cursor_screen_pos(), ui.content_region_avail());
-}
-const MAX_DRAW_CELLS: u32 = 64;
-
-fn preview_draw_grid(width: u32, height: u32) -> [u32; 2] {
-    let longest = width.max(height);
-    if longest <= MAX_DRAW_CELLS {
-        return [width, height];
-    }
-    [
-        (u64::from(width) * u64::from(MAX_DRAW_CELLS) / u64::from(longest)).max(1) as u32,
-        (u64::from(height) * u64::from(MAX_DRAW_CELLS) / u64::from(longest)).max(1) as u32,
-    ]
-}
-
-fn sample_preview_rgba(
-    image: &crate::GuiPreviewImage,
-    col: u32,
-    row: u32,
-    grid: [u32; 2],
-) -> [f32; 4] {
-    let [src_w, src_h] = image.extent;
-    let sx = ((2 * u64::from(col) + 1) * u64::from(src_w) / (2 * u64::from(grid[0]))) as usize;
-    let sy = ((2 * u64::from(row) + 1) * u64::from(src_h) / (2 * u64::from(grid[1]))) as usize;
-    let [r, g, b] = image.rgb[sy * src_w as usize + sx];
-    [
-        f32::from(r) / 255.,
-        f32::from(g) / 255.,
-        f32::from(b) / 255.,
-        1.,
-    ]
-}
-
-/// The same picture at a place and size of the caller's; example: a tile in a file list.
-/// Caps ImGui cell rectangles to `MAX_DRAW_CELLS` on the long edge so HiDPI previews (#4288)
-/// stay well within ImGui's 16-bit vertex index budget.
-pub(crate) fn draw_preview_cells(
-    ui: &Ui,
-    image: &crate::GuiPreviewImage,
-    origin: [f32; 2],
-    size: [f32; 2],
-) {
-    let [src_w, src_h] = image.extent;
-    if src_w == 0 || src_h == 0 || image.rgb.len() < (src_w as usize).saturating_mul(src_h as usize)
-    {
-        return;
-    }
-    let grid @ [cols, rows] = preview_draw_grid(src_w, src_h);
-    let cell = (size[0] / cols as f32).min(size[1] / rows as f32);
-    let list = ui.get_window_draw_list();
-    for row in 0..rows {
-        for col in 0..cols {
-            let pos = [origin[0] + col as f32 * cell, origin[1] + row as f32 * cell];
-            let rgba = sample_preview_rgba(image, col, row, grid);
-            list.add_rect(pos, [pos[0] + cell, pos[1] + cell], rgba)
-                .filled(true)
-                .build();
-        }
-    }
-}
 fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
     let previous = (draft.save_preview, draft.source);
     ui.child_window("##save-preview")
@@ -360,7 +312,12 @@ fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellA
                 );
             }
         });
-    crate::accessibility::checkbox(ui, "Save Preview Picture", &mut draft.save_preview, true);
+    crate::accessibility::checkbox(
+        ui,
+        "Save Preview Picture",
+        &mut draft.save_preview,
+        draft.pictures,
+    );
     if draft.save_preview {
         source_choices(ui, draft, actions);
     } else {

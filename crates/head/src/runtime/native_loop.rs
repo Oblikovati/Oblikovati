@@ -18,6 +18,7 @@ use self::{
 };
 use super::{DesktopRuntime, sketch_preview::SketchPreviewUpdate};
 use crate::{HeadOptions, HeadSummary};
+use oblikovati_gui::GuiWindowAction;
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportPresentation, ViewportRuntime,
     ViewportWake, ViewportWindowAction,
@@ -156,7 +157,11 @@ impl NativeLoopContext {
     ) -> Result<(), String> {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
+        desktop.frame.window_maximized = self.view.window_maximized()?;
         let gui_output = desktop.step_frame(extent, scale, self.state.elapsed_dt())?;
+        if let Some(action) = gui_output.window_action {
+            self.view.window_action(viewport_window_action(action))?;
+        }
         self.refresh_compiler_resources(&gui_output.draws.resources)?;
         upload_viewport_state(&mut self.view, desktop, &mut self.state.last_title)?;
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
@@ -283,6 +288,15 @@ pub(super) fn classify_accessibility_request(
     }
 }
 
+/// The GUI draws the title bar, but only the native window can move or change its size.
+fn viewport_window_action(action: GuiWindowAction) -> ViewportWindowAction {
+    match action {
+        GuiWindowAction::Minimize => ViewportWindowAction::Minimize,
+        GuiWindowAction::ToggleMaximize => ViewportWindowAction::ToggleMaximize,
+        GuiWindowAction::Move => ViewportWindowAction::Move,
+    }
+}
+
 fn apply_accessibility_request(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
@@ -331,12 +345,7 @@ fn upload_viewport_state(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     last_title: &mut String,
 ) -> Result<(), String> {
-    if desktop.take_scene_dirty() {
-        view.submit(desktop.current_scene())?;
-    }
-    if desktop.take_camera_dirty() {
-        view.set_camera(desktop.current_camera())?;
-    }
+    upload_scene(view, desktop)?;
     if let Some(background) = desktop.viewport_background() {
         view.set_background(background)?;
     }
@@ -359,6 +368,23 @@ fn upload_viewport_state(
         view.set_title(title)?;
         last_title.clear();
         last_title.push_str(title);
+    }
+    Ok(())
+}
+
+/// The stripes of a zebra follow the camera, thus a move colors the faces again.
+fn upload_scene(
+    view: &mut Viewport,
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+) -> Result<(), String> {
+    let moved = desktop.take_camera_dirty();
+    if moved {
+        view.set_camera(desktop.current_camera())?;
+    }
+    let shader = desktop.surface_shader();
+    let recolored = view.set_diagnostic_shader(None, shader)?;
+    if desktop.take_scene_dirty() || recolored || (moved && shader.is_some()) {
+        view.submit(desktop.current_scene())?;
     }
     Ok(())
 }

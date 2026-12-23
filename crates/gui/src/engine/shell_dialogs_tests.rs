@@ -6,7 +6,7 @@ use crate::declarative::view_models::drawing::{
     GuiDrawingBaseViewDefinition, GuiDrawingDocument, GuiDrawingSheetRecipe,
 };
 use oblikovati_api::types::{
-    BASE_VIEW_FRONT, DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING, DOCUMENT_PART, DRAWING_VIEW_DETAIL,
+    DOCUMENT_ASSEMBLY, DOCUMENT_DRAWING, DOCUMENT_PART, DRAWING_VIEW_DETAIL,
     DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION,
 };
 use oblikovati_foundation::DatumFeatureId;
@@ -64,21 +64,17 @@ fn model_browser_renders_part_assembly_and_drawing_trees_with_dialogs() {
 
     let mut drw = GuiDrawingDocument::new();
     drw.set_model_reference("Bracket.opd").unwrap();
-    let base =
-        GuiDrawingBaseViewDefinition::new("VIEW1", BASE_VIEW_FRONT, 1.0, [100.0, 100.0]).unwrap();
+    let base = GuiDrawingBaseViewDefinition::new("VIEW1", 1.0, [100.0, 100.0]).unwrap();
     drw.add_base_view_definition(0, base).unwrap();
-    let mut proj =
-        GuiDrawingBaseViewDefinition::new("VIEW2", BASE_VIEW_FRONT, 1.0, [200.0, 100.0]).unwrap();
+    let mut proj = GuiDrawingBaseViewDefinition::new("VIEW2", 1.0, [200.0, 100.0]).unwrap();
     proj.kind = DRAWING_VIEW_PROJECTED;
     proj.parent_view = Some("VIEW1".into());
     drw.add_base_view_definition(0, proj).unwrap();
-    let mut sec =
-        GuiDrawingBaseViewDefinition::new("A", BASE_VIEW_FRONT, 1.0, [200.0, 200.0]).unwrap();
+    let mut sec = GuiDrawingBaseViewDefinition::new("A", 1.0, [200.0, 200.0]).unwrap();
     sec.kind = DRAWING_VIEW_SECTION;
     sec.parent_view = Some("VIEW1".into());
     drw.add_base_view_definition(0, sec).unwrap();
-    let mut det =
-        GuiDrawingBaseViewDefinition::new("B", BASE_VIEW_FRONT, 2.0, [300.0, 200.0]).unwrap();
+    let mut det = GuiDrawingBaseViewDefinition::new("B", 2.0, [300.0, 200.0]).unwrap();
     det.kind = DRAWING_VIEW_DETAIL;
     det.parent_view = Some("VIEW1".into());
     drw.add_base_view_definition(0, det).unwrap();

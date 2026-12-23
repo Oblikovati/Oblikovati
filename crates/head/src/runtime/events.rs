@@ -196,7 +196,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None if self.shell.property_panel().is_open()
                 && !self.has_non_repl_declarative_panel() =>
             {
-                self.close_surfacing_panel();
+                self.shell.close_property_panel();
             }
             _ => {}
         }
@@ -210,9 +210,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.active_assembly_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
             || self.shell.active_sketch3d_panel().is_some()
-            || self
-                .active_surfacing_panel()
-                .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
     pub(super) fn submit_repl_line(&mut self, line: &str) -> CommandLineResult {
@@ -272,7 +269,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let res = self.workspace.escape_command_line();
-        self.close_surfacing_panel();
+        self.shell.close_property_panel();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()
         } else {
@@ -449,7 +446,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         } else {
             let _ = self.part_panel.cancel();
-            self.close_surfacing_panel();
+            self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;

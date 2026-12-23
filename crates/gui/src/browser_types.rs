@@ -56,12 +56,6 @@ pub struct GuiModelBrowser {
     pub layers: Vec<GuiBrowserLayer>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
-    /// Editable extrusion distance sources, indexed by their current feature identities.
-    pub extrusion_edits: std::collections::BTreeMap<FeatureId, GuiExtrudeEditSeed>,
-    /// Authored radius expressions for editable Fillet features.
-    pub fillet_edits: std::collections::BTreeMap<FeatureId, GuiFilletEditSeed>,
-    /// Authored distance expressions for editable Chamfer features.
-    pub chamfer_edits: std::collections::BTreeMap<FeatureId, GuiFilletEditSeed>,
     /// Placed components in assembly order, including their reference status.
     pub occurrences: Vec<GuiBrowserOccurrence>,
     /// Top-level assembly relationships listed under the Relationships folder.
@@ -70,8 +64,6 @@ pub struct GuiModelBrowser {
     pub selected_occurrence: Option<GuiOccurrencePath>,
     /// The browser-focused occurrence path, retained when empty viewport space clears shading.
     pub focused_occurrence: Option<GuiOccurrencePath>,
-    /// Active assembly viewport Select Other candidate list, when overlapping occurrences were picked.
-    pub assembly_select_other: Option<GuiAssemblySelectOther>,
     /// Active part viewport Precision Selection ("Select Other") list when overlapping entities were hit.
     pub part_select_other: Option<GuiPartSelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
@@ -98,23 +90,6 @@ pub struct GuiModelBrowser {
     pub part_appearance: Option<String>,
     /// Appearance implied by the assigned part material.
     pub part_material_appearance: Option<String>,
-}
-/// Current authored inputs for a supported extrusion distance draft.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GuiExtrudeEditSeed {
-    pub sketch: DocumentSketchId,
-    pub profile_count: usize,
-    pub distance: String,
-    pub second_distance: Option<String>,
-    pub direction: crate::GuiExtrudeDirection,
-    pub taper: Option<String>,
-}
-/// Authored radius and document generation for a Fillet edit.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GuiFilletEditSeed {
-    pub generation: u64,
-    pub radius: String,
-    pub edge_count: usize,
 }
 /// A material available to a selector.
 pub type GuiMaterialChoice = crate::GuiAssetChoice;
@@ -252,19 +227,6 @@ pub struct GuiBrowserLayer {
     pub is_locked: bool,
     pub active: bool,
     pub member_count: usize,
-}
-
-/// Active assembly viewport Select Other candidate state.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GuiAssemblySelectOther {
-    /// Overlapping occurrence candidates in pick order (`(display_name, path)`).
-    pub candidates: Vec<(String, GuiOccurrencePath)>,
-    /// Index of the currently active candidate in `candidates`.
-    pub active_index: usize,
-    /// Whether the floating Select Other candidate control is visible.
-    pub control_open: bool,
-    /// Whether the dropdown candidate list is expanded.
-    pub list_open: bool,
 }
 
 /// Active part viewport Precision Selection ("Select Other") candidate state (#4364).

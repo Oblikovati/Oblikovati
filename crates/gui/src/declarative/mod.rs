@@ -7,10 +7,13 @@
 
 mod assembly_panel_specs;
 pub mod assembly_panels;
+pub(crate) mod browser_components;
+pub(crate) mod browser_representations;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
+pub(crate) mod disabled_reason;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
@@ -23,6 +26,7 @@ pub mod part_panel_interaction;
 pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
+pub(crate) mod preview_picture;
 pub mod property_panel;
 mod shell_panel_specs;
 pub mod shell_panels;
@@ -30,7 +34,6 @@ pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
 pub mod software_update;
-pub mod surfacing_panels;
 pub mod view_models;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
@@ -67,7 +70,6 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
-pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;
@@ -115,7 +117,6 @@ pub(crate) struct ActiveDomainPanels {
     pub(crate) assembly: Option<AssemblyPanelKind>,
     pub(crate) part: Option<PartPanelKind>,
     pub(crate) sketch3d: Option<Sketch3DPanelKind>,
-    pub(crate) surfacing: Option<SurfacingPanelKind>,
 }
 
 /// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.

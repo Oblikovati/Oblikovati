@@ -52,7 +52,13 @@ impl SketchWireSession {
     }
 
     /// The geometry that inference may use in `sketch`; `None` means all geometry.
-    pub(crate) fn inference_scope(&self, sketch: u64) -> Option<&(SketchInferenceScope, Vec<u64>)> {
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchWireSession;
+    /// assert!(SketchWireSession::default().inference_scope(1).is_none());
+    /// ```
+    pub fn inference_scope(&self, sketch: u64) -> Option<&(SketchInferenceScope, Vec<u64>)> {
         self.inference_scopes.get(&sketch)
     }
 

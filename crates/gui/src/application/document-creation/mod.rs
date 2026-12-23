@@ -11,7 +11,7 @@ mod template_tiles;
 pub(crate) mod templates;
 #[path = "workspaces.rs"]
 pub(crate) mod workspaces;
-use crate::{GuiCommandState, GuiDrawingLayoutAction, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use template_catalog::TemplateChoice;
 use template_sort::{TemplateSort, size_heading};
@@ -34,7 +34,7 @@ pub(crate) struct TemplateChooser {
     active_project_location: Option<String>,
     project_template_revision: u64,
     /// A drawing template offers previews, and one must be accepted before it can be created.
-    drawing_layout: Option<DrawingLayout>,
+    sheet_accepted: bool,
     view: TemplateView,
     ungrouped: bool,
     sort: TemplateSort,
@@ -44,14 +44,6 @@ pub(crate) struct TemplateChooser {
     gallery_scroll_y: Option<f32>,
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
-}
-/// What a drawing template's previews offer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DrawingLayout {
-    /// The bare sheet: Create makes the drawing.
-    Template,
-    /// A layout with a view: Create first asks which component it shows.
-    Assembly,
 }
 fn size_text(bytes: Option<u64>) -> String {
     bytes.map_or_else(|| "-".to_string(), |bytes| format!("{bytes} B"))
@@ -306,7 +298,7 @@ impl TemplateChooser {
         if self.tile_row(ui, state, &template, layout, icons, width) {
             if self.selected.as_ref() != Some(&template) {
                 self.selected = Some(template);
-                self.drawing_layout = None;
+                self.sheet_accepted = false;
             }
             self.gallery_keyboard = true;
         }
@@ -373,12 +365,12 @@ impl TemplateChooser {
         crate::accessibility::record_last_item(ui, role, &units, true);
         template_material::material_detail(ui, state, selected);
         if selected.kind() == GuiTemplateKind::Drawing {
-            template_previews::show(ui, selected, &mut self.drawing_layout);
+            template_previews::show(ui, selected, &mut self.sheet_accepted);
         }
     }
     fn can_create(&self, state: &GuiCommandState) -> bool {
         let accepted = self.selected.as_ref().is_some_and(|template| {
-            template.kind() != GuiTemplateKind::Drawing || self.drawing_layout.is_some()
+            template.kind() != GuiTemplateKind::Drawing || self.sheet_accepted
         });
         accepted && !state.transaction_open
     }
@@ -405,11 +397,6 @@ impl TemplateChooser {
         crate::accessibility::record_button(ui, "Cancel", true);
         let cancelled = cancel_btn || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape));
         if cancelled {
-            if has_layout_sources(state) {
-                actions.push(GuiShellAction::DrawingLayout(
-                    GuiDrawingLayoutAction::Cancel,
-                ));
-            }
             ui.close_current_popup();
         }
         if let Some(active) = state.projects.iter().find(|project| project.active) {
@@ -425,13 +412,6 @@ impl TemplateChooser {
         }
     }
 }
-fn has_layout_sources(state: &GuiCommandState) -> bool {
-    state
-        .documents
-        .iter()
-        .any(|document| document.type_ == "part")
-}
-
 const GALLERY_HEIGHT: f32 = 280.;
 const FOLDER_COLUMN_WIDTH: f32 = 130.;
 const GALLERY_COLUMN_WIDTH: f32 = 400.;

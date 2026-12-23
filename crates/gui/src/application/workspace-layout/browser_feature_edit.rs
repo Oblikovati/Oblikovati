@@ -1,33 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
-pub(crate) fn feature_edit_action(
-    browser: &GuiModelBrowser,
-    feature: &GuiBrowserFeature,
-) -> GuiShellAction {
-    if browser.fillet_edits.contains_key(&feature.id) {
-        return GuiShellAction::OpenFilletEdit(feature.id);
-    }
-    if browser.chamfer_edits.contains_key(&feature.id) {
-        return GuiShellAction::OpenChamferEdit(feature.id);
-    }
-    GuiShellAction::OpenExtrudeEdit(feature.id)
-}
-
-pub(super) fn feature_double_click_action(
-    browser: &GuiModelBrowser,
-    feature: &GuiBrowserFeature,
-) -> Option<GuiShellAction> {
-    Some(feature_edit_action(browser, feature))
-}
-
-pub(super) fn feature_edit_label(
-    _browser: &GuiModelBrowser,
-    _feature: &GuiBrowserFeature,
-) -> &'static str {
-    "Edit Feature"
-}
-
 pub(super) fn datum_visibility_menu_item(
     ui: &imgui::Ui,
     state: &crate::GuiCommandState,

@@ -16,10 +16,12 @@ pub(super) fn draw_visibility_panel(
     let (pos0, size0) = icons.appearance.cell(0);
     icons.cursor(ui, origin, pos0);
     let disabled = ui.begin_disabled(!has_doc);
-    owners.workspace.pending_layout |= owners
-        .workspace
-        .object_visibility
-        .ribbon(ui, icons, size0, actions);
+    owners.workspace.pending_layout |= owners.workspace.object_visibility.ribbon(
+        ui,
+        icons,
+        (state.object_visibility.as_ref(), size0),
+        actions,
+    );
     drop(disabled);
 
     let entries = [

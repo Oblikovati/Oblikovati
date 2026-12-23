@@ -9,8 +9,9 @@ use super::{
 };
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_foundation::UiScaleOptions;
 use oblikovati_gui::{ShellDockEdge, ShellPanelKind};
-use oblikovati_workspace::{DocumentFiles, UiScale};
+use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn apply_theme_color_scheme(
@@ -170,11 +171,16 @@ fn browser_dock_layout(edge: ShellDockEdge, visible: bool) -> WorkspaceLayoutSpe
     }
 }
 
-fn parse_ui_scale(raw: &str) -> Result<UiScale, String> {
-    let factor = raw.trim().parse::<f64>().map_err(|e| {
+/// One factor for text and icons. The text has the smaller range, thus it gives the limits.
+fn parse_ui_scale(raw: &str) -> Result<UiScaleOptions, String> {
+    let factor = raw.trim().parse::<f32>().map_err(|e| {
         format!("ui scale {raw:?}: expected a decimal factor such as \"1.25\": {e}")
     })?;
-    UiScale::new(factor)
+    let scale = UiScaleOptions::new(factor, factor)?;
+    if scale.font() != factor {
+        return Err(format!("ui scale {raw:?}: expected a factor from 0.5 to 2"));
+    }
+    Ok(scale)
 }
 
 fn find_matching_material(materials: &[MaterialInfo], requested: &str) -> Option<String> {

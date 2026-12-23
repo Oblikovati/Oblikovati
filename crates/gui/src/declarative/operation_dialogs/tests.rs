@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A pointer that tries each position of the window finds all controls of a dialog (#4308).
+use super::*;
+use crate::{
+    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiInputEvent, GuiPointerButton,
+    GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
+    GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
+    GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
+};
+use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
+use oblikovati_command_core::ApplicationPrompt;
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
+
+const DISPLAY: [f32; 2] = [1280., 720.];
+/// Smaller than the smallest control, thus the sweep misses no button.
+const STEP: [f32; 2] = [14., 9.];
+
+struct DialogFixture {
+    context: crate::test_context::TestContext,
+    dialogs: OperationDialogs,
+    request: GuiFrameRequest,
+    opens_scope: bool,
+}
+
+impl DialogFixture {
+    fn new(commands: GuiCommandState) -> Self {
+        let mut context = crate::test_context::create();
+        context.set_ini_filename(None);
+        context.io_mut().display_size = DISPLAY;
+        context.fonts().build_rgba32_texture();
+        Self {
+            context,
+            dialogs: OperationDialogs::default(),
+            request: GuiFrameRequest {
+                extent: DISPLAY.map(|size| size as u32),
+                events: Vec::new(),
+                commands,
+                status: None,
+                delta_seconds: 1. / 60.,
+                framebuffer_scale: [1.; 2],
+            },
+            opens_scope: false,
+        }
+    }
+
+    /// Draw one frame; the answer tells if the pointer is over a control.
+    fn frame(&mut self, events: &[GuiInputEvent], actions: &mut Vec<GuiShellAction>) -> bool {
+        self.context.io_mut().delta_time = self.request.delta_seconds;
+        for event in events {
+            crate::input::apply_input(self.context.io_mut(), event, [1.; 2]);
+        }
+        if self.opens_scope {
+            self.dialogs.open_inference_scope();
+        }
+        self.dialogs.sync_before_docking(&self.request.commands);
+        let ui = self.context.frame();
+        self.dialogs.draw(ui, &self.request, actions);
+        let over_control = ui.is_any_item_hovered();
+        self.context.render();
+        over_control
+    }
+
+    /// Click each control in the area, and collect what the dialogs ask for.
+    fn click_all(&mut self, [left, top, right, bottom]: [f32; 4]) -> Vec<GuiShellAction> {
+        let mut found = Vec::new();
+        for _ in 0..3 {
+            self.frame(&[], &mut found);
+        }
+        let mut y = top;
+        while y < bottom {
+            let mut x = left;
+            while x < right {
+                self.click([x, y], &mut found);
+                x += STEP[0];
+            }
+            y += STEP[1];
+        }
+        found
+    }
+
+    fn click(&mut self, at: [f32; 2], found: &mut Vec<GuiShellAction>) {
+        if !self.frame(&[GuiInputEvent::PointerMoved(at)], found) {
+            return;
+        }
+        let before = found.len();
+        for pressed in [true, false] {
+            let button = GuiPointerButton::Left;
+            self.frame(&[GuiInputEvent::PointerButton { button, pressed }], found);
+        }
+        if found.len() > before {
+            // The host did not change the state, thus the dialog must open again.
+            self.dialogs = OperationDialogs::default();
+            self.frame(&[], found);
+            self.frame(&[], found);
+        }
+    }
+}
+
+const WHOLE: [f32; 4] = [0., 0., DISPLAY[0], DISPLAY[1]];
+
+fn moving(stage: GuiSketchMoveStage) -> GuiCommandState {
+    GuiCommandState {
+        sketch_move: Some(GuiSketchMoveStatus {
+            stage,
+            selection_count: 1,
+            optimize_single: false,
+            copy: false,
+            dim_policy: GuiSketchMoveDimPolicy::Prompt,
+            geom_policy: GuiSketchMoveGeomPolicy::Prompt,
+        }),
+        ..Default::default()
+    }
+}
+
+fn asks(found: &[GuiShellAction], wanted: Move) -> bool {
+    found.contains(&GuiShellAction::SketchMove(wanted))
+}
+
+#[test]
+fn the_move_window_sends_each_option_and_its_next_step() {
+    let mut fixture = DialogFixture::new(moving(GuiSketchMoveStage::Geometry));
+    let found = fixture.click_all(WHOLE);
+    for wanted in [
+        Move::SetOptimizeSingle(true),
+        Move::SetCopy(true),
+        Move::ChooseBase,
+        Move::Done,
+    ] {
+        assert!(asks(&found, wanted), "{wanted:?} in {found:?}");
+    }
+}
+
+#[test]
+fn each_question_of_the_move_takes_yes_and_no() {
+    let mut fixture = DialogFixture::new(moving(GuiSketchMoveStage::ConfirmDimRelax));
+    let found = fixture.click_all(WHOLE);
+    assert!(asks(&found, Move::RespondDimRelax(true)), "{found:?}");
+    assert!(asks(&found, Move::RespondDimRelax(false)), "{found:?}");
+    let stage = GuiSketchMoveStage::ConfirmConstraintRemoval;
+    fixture.request.commands = moving(stage);
+    let found = fixture.click_all(WHOLE);
+    assert!(asks(&found, Move::RespondConstraintRemoval(true)));
+    assert!(asks(&found, Move::RespondConstraintRemoval(false)));
+}
+
+#[test]
+fn a_rejected_move_can_only_be_cancelled() {
+    for stage in [
+        GuiSketchMoveStage::ZeroDisplacement,
+        GuiSketchMoveStage::ConstrainedRejection,
+    ] {
+        let mut fixture = DialogFixture::new(moving(stage));
+        assert!(asks(&fixture.click_all(WHOLE), Move::CancelRejection));
+    }
+}
+
+fn notice(kind: Notice) -> GuiCommandState {
+    GuiCommandState {
+        constraint_dialog: Some(GuiConstraintDialogState { kind }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_constraint_notice_closes_and_can_quiet_its_prompt() {
+    let mut fixture = DialogFixture::new(notice(Notice::AlreadyExists));
+    fixture.frame(&[], &mut Vec::new());
+    fixture.dialogs.constraint.staged_frequency = PromptFrequency::SuppressPermanently;
+    let found = fixture.click_all(WHOLE);
+    assert!(found.contains(&GuiShellAction::DismissConstraintDialog));
+    let prompt = ApplicationPrompt::DuplicateSketchConstraint;
+    let quiets = |action: &GuiShellAction| matches!(action, GuiShellAction::SetPromptFrequency { prompt: it, .. } if *it == prompt);
+    assert!(found.iter().any(quiets), "{found:?}");
+}
+
+#[test]
+fn a_notice_without_a_prompt_has_only_cancel() {
+    for kind in [Notice::FixedOrReference, Notice::FailedToCreate] {
+        let mut fixture = DialogFixture::new(notice(kind));
+        let found = fixture.click_all(WHOLE);
+        let dismiss = |action: &GuiShellAction| *action == GuiShellAction::DismissConstraintDialog;
+        assert!(!found.is_empty() && found.iter().all(dismiss), "{found:?}");
+    }
+}
+
+fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
+    let mut state = GuiCommandState::default();
+    state.section_view.session = Some(GuiSectionViewSession {
+        document: 1,
+        mode: Mode::Quarter,
+        stage,
+        active_plane: 0,
+        manipulation,
+        offset_mm: 2.,
+        angle_deg: 30.,
+        flipped: false,
+        toolbar_anchor: Some([600, 300]),
+        rotate_ring: vec![[600, 300], [640, 300], [640, 340]],
+    });
+    state
+}
+
+fn section_actions(state: GuiCommandState) -> Vec<GuiSectionViewAction> {
+    let found = DialogFixture::new(state).click_all(WHOLE).into_iter();
+    let section = found.filter_map(|action| match action {
+        GuiShellAction::SectionView(action) => Some(action),
+        _ => None,
+    });
+    section.collect()
+}
+
+#[test]
+fn the_section_toolbar_edits_the_first_plane() {
+    use GuiSectionViewAction as Action;
+    let found = section_actions(section(Stage::EditPlane1, Manipulation::Rotate));
+    for wanted in [
+        Action::Flip,
+        Action::SetManipulationMode(Manipulation::Move),
+        Action::SetManipulationMode(Manipulation::Rotate),
+        Action::NextPlane,
+        Action::Cancel,
+    ] {
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+    }
+    assert!(
+        !found.contains(&Action::Accept),
+        "a second plane is necessary"
+    );
+}
+
+#[test]
+fn the_section_toolbar_edits_two_planes() {
+    use GuiSectionViewAction as Action;
+    let found = section_actions(section(Stage::EditTwoPlanes, Manipulation::Move));
+    for wanted in [
+        Action::SelectPlane(0),
+        Action::SelectPlane(1),
+        Action::SwitchTwoPlaneMode(Mode::ThreeQuarter),
+        Action::Accept,
+    ] {
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+    }
+}
+
+#[test]
+fn an_existing_section_view_asks_what_to_do() {
+    use GuiSectionViewAction as Action;
+    let mut state = GuiCommandState::default();
+    state.section_view.existing_prompt_mode = Some(Mode::Half);
+    let found = section_actions(state);
+    for wanted in [
+        Action::PromptEditExisting,
+        Action::PromptReplaceExisting,
+        Action::PromptCancel,
+    ] {
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+    }
+}
+
+#[test]
+fn the_inference_scope_needs_a_selection_for_selected_geometry() {
+    let mut state = GuiCommandState {
+        sketch_inference_scope: Some(Default::default()),
+        ..Default::default()
+    };
+    let scopes = |state: &GuiCommandState| {
+        let mut fixture = DialogFixture::new(state.clone());
+        fixture.opens_scope = true;
+        let found = fixture.click_all(WHOLE).into_iter();
+        let views = found.filter_map(|action| match action {
+            GuiShellAction::SetInferenceScope(view) => Some((view.scope, view.entities)),
+            _ => None,
+        });
+        views.collect::<Vec<_>>()
+    };
+    let found = scopes(&state);
+    let command = (INFERENCE_SCOPE_CURRENT_COMMAND, Some(Vec::new()));
+    assert!(found.contains(&command), "{found:?}");
+    let selected = INFERENCE_SCOPE_SELECTED_GEOMETRY;
+    assert!(found.iter().all(|(scope, _)| *scope != selected));
+    let entity = (DocumentSketchId(1), SketchLocalEntityId(7));
+    state.sketch_selection.entities = vec![entity];
+    assert!(scopes(&state).contains(&(selected, Some(vec![7]))));
+}

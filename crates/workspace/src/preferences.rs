@@ -4,41 +4,8 @@
 use oblikovati_assets::{
     AssetCodec, BuiltinAssetCatalog, ColorSchemeRegistry, ProjectAssetLibrary,
 };
-use oblikovati_command_core::{Keymap, MarkingMenus, ThemeLibrary};
+use oblikovati_command_core::{Keymap, MarkingMenus, ThemeLibrary, UiScaleOptions};
 use serde::{Deserialize, Serialize};
-
-/// Validated UI scale factor constrained to ergonomic bounds (`0.5`..=`4.0`).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UiScale {
-    factor: f64,
-}
-
-impl Default for UiScale {
-    fn default() -> Self {
-        Self { factor: 1.0 }
-    }
-}
-
-impl UiScale {
-    pub const MIN: f64 = 0.5;
-    pub const MAX: f64 = 4.0;
-
-    pub fn new(factor: f64) -> Result<Self, String> {
-        if !factor.is_finite() || !(Self::MIN..=Self::MAX).contains(&factor) {
-            return Err(format!(
-                "ui scale {factor}: expected finite factor in {}..={}",
-                Self::MIN,
-                Self::MAX
-            ));
-        }
-        Ok(Self { factor })
-    }
-
-    pub const fn factor(self) -> f64 {
-        self.factor
-    }
-}
 
 /// Application-wide user options shared across headless and interactive shells.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -66,7 +33,7 @@ pub struct WorkspacePreferences {
     pub keymap: Keymap,
     pub marking_menus: MarkingMenus,
     pub themes: ThemeLibrary,
-    pub ui_scale: UiScale,
+    pub ui_scale: UiScaleOptions,
     pub options: ApplicationOptions,
     pub color_schemes: ColorSchemeRegistry,
     pub project_assets: ProjectAssetLibrary,
@@ -79,7 +46,7 @@ impl Default for WorkspacePreferences {
             keymap: Keymap::desktop_defaults(),
             marking_menus: MarkingMenus::default(),
             themes: ThemeLibrary::new(Vec::new(), "Dark").expect("embedded themes are valid"),
-            ui_scale: UiScale::default(),
+            ui_scale: UiScaleOptions::default(),
             options: ApplicationOptions::default(),
             color_schemes: ColorSchemeRegistry::default(),
             project_assets: ProjectAssetLibrary::default(),

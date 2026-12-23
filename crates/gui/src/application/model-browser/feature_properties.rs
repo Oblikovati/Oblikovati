@@ -33,6 +33,10 @@ pub struct GuiFeatureEdit {
     pub name: String,
     pub always_suppressed: bool,
     pub condition: Option<GuiFeatureCondition>,
+    /// Adaptive Sketch or Adaptive Parameters is chosen.
+    pub adaptive: bool,
+    /// An own appearance; `None` is As Body.
+    pub appearance: Option<String>,
 }
 #[derive(Debug)]
 struct Editing {
@@ -72,6 +76,8 @@ impl Editing {
             feature: self.feature,
             name: self.name.trim().to_owned(),
             always_suppressed: self.always,
+            adaptive: self.adaptive_sketch || self.adaptive_parameters,
+            appearance: self.appearance.clone(),
             condition: name
                 .filter(|_| self.conditional)
                 .map(|parameter| GuiFeatureCondition {

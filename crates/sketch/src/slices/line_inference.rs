@@ -81,10 +81,14 @@ impl LineInference {
         units: &UnitsOfMeasure,
     ) -> Result<AlignedLines, SketchError> {
         let policy = SketchInferencePolicy::for_units(units);
+        let current = Self {
+            settings: self.settings.clone(),
+            scope: self.scope.existing_in(sketch),
+        };
         let mut chain = KnownLines::new(sketch, points)?;
         let mut relations = Vec::new();
         for line in 0..chain.points.len().saturating_sub(1) {
-            relations.extend(chain.align_line(line, self, policy)?);
+            relations.extend(chain.align_line(line, &current, policy)?);
         }
         if !self.settings.persist_inferred_constraints {
             relations.clear();

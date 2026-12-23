@@ -145,10 +145,6 @@ pub(super) fn home_follows_actions(
             | crate::GuiShellAction::OpenDeferredDrawing(_)
             | crate::GuiShellAction::CreateDocument(_)
             | crate::GuiShellAction::CreateProjectTemplate(_)
-            | crate::GuiShellAction::DrawingLayout(
-                crate::GuiDrawingLayoutAction::Confirm { .. }
-                | crate::GuiDrawingLayoutAction::Acknowledge { .. },
-            )
             | crate::GuiShellAction::NewPart => home.active = false,
             _ => {}
         }

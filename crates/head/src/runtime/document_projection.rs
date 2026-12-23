@@ -2,21 +2,27 @@
 //! Projection of the active document into the GUI: browser tree, parameters, properties, units,
 //! and history (#4308). Every value comes from the same wire methods that add-ins read.
 
+mod asset_choices;
 mod browser_rows;
+mod drawing_sheets;
+mod representations;
 
 use super::DesktopRuntime;
 use oblikovati_api::{
     types::SketchSettings,
     wire::{
-        BodyListResult, DocumentUnitsInfo, ListParametersResult, ListPropertiesResult,
-        ListSketchesResult, METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST,
-        METHOD_DOCUMENT_GET_SKETCH_SETTINGS, METHOD_DOCUMENTS_GET_UNITS,
-        METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_PARAMETERS_LIST, METHOD_SKETCH_LIST,
-        METHOD_TRANSACTION_HISTORY, OccurrencesResult, ParameterInfo, PropertyInfo,
-        SketchSettingsResult, TransactionHistory,
+        BodyListResult, DocumentUnitsInfo, ListAppearancesResult, ListMaterialsResult,
+        ListParametersResult, ListPropertiesResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
+        METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+        METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
+        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
+        METHOD_SKETCH_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, OccurrencesResult,
+        ParameterInfo, PartDesignViewsResult, PropertyInfo, SketchSettingsResult,
+        TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
+use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
 use serde::de::DeserializeOwned;
@@ -33,6 +39,7 @@ pub(super) struct DocumentProjection {
     history: Option<TransactionHistory>,
     /// Each component as a selected item, with its row in the browser.
     components: Vec<(String, GuiOccurrencePath)>,
+    drawing: Option<GuiDrawingDocument>,
 }
 
 /// The projection is read again when one of these values changes.
@@ -47,6 +54,10 @@ struct ProjectionKey {
 impl DocumentProjection {
     pub(super) fn components(&self) -> &[(String, GuiOccurrencePath)] {
         &self.components
+    }
+
+    pub(super) fn drawing(&self) -> Option<&GuiDrawingDocument> {
+        self.drawing.as_ref()
     }
 
     pub(super) fn browser_features(&self) -> &[oblikovati_gui::GuiBrowserFeature] {
@@ -106,6 +117,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch_settings: sketch_settings.map(|reply| reply.settings),
             history: self.query(METHOD_TRANSACTION_HISTORY, issues),
             components,
+            drawing: self.read_drawing(issues),
         }
     }
 
@@ -149,6 +161,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies: Option<BodyListResult> = self.query(METHOD_BODY_LIST, issues);
         let bodies = bodies.and_then(|r| r.bodies).unwrap_or_default();
         browser_rows::sort_bodies(browser, bodies);
+        self.read_part_assets(browser, issues);
+        self.read_representations(browser, issues);
+    }
+
+    fn read_representations(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        let states: Option<ModelStatesResult> = self.query(METHOD_MODEL_STATES_LIST, issues);
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        browser.model_states = states.zip(part).and_then(|(states, part)| {
+            let changes = part.document().model_states().suppression_table();
+            representations::model_states(states, changes)
+        });
+        let views: Option<PartDesignViewsResult> =
+            self.query(METHOD_PART_DESIGN_VIEWS_LIST, issues);
+        browser.part_design_views = views
+            .and_then(|reply| reply.views)
+            .map(representations::design_views);
+    }
+
+    fn read_part_assets(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        let materials: Option<ListMaterialsResult> = self.query(METHOD_MATERIALS_LIST, issues);
+        let materials = materials.and_then(|r| r.materials).unwrap_or_default();
+        browser.materials = asset_choices::materials(materials);
+        let looks: Option<ListAppearancesResult> = self.query(METHOD_APPEARANCES_LIST, issues);
+        let looks = looks.and_then(|r| r.appearances).unwrap_or_default();
+        browser.appearances = asset_choices::appearances(looks);
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        if let Some(part) = part {
+            let assigned = &part.document().assets().assignments;
+            browser.part_material = assigned.part_material_id().map(str::to_owned);
+            browser.part_appearance = assigned.part_appearance_id().map(str::to_owned);
+            asset_choices::show_body_appearances(
+                browser,
+                assigned
+                    .body_appearances()
+                    .map(|(body, id)| (body.reference_key(), id)),
+            );
+        }
     }
 
     /// Read-only wire query; a failure is reported in `issues`, never hidden.
@@ -173,6 +222,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn apply_document_projection(&self, commands: &mut GuiCommandState) {
         let projection = &self.frame.projection;
         commands.browser = projection.browser.clone();
+        if let Some(browser) = commands.browser.as_mut() {
+            self.apply_body_measurement(browser);
+        }
         commands.document_units = projection.units.clone();
         commands.parameters = projection.parameters.clone();
         commands.document_properties = projection.properties.clone();
@@ -180,6 +232,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.document_generation = projection.key.as_ref().map(|key| key.generation);
         commands.extrude_available = self.is_active_part();
         commands.sketch_pattern_available = self.is_active_part();
+        if let Some((id, drawing)) = commands.document.zip(projection.drawing.clone()) {
+            commands.drawing_documents.insert(id, drawing);
+        }
         if let Some(history) = &projection.history {
             apply_history(commands, history);
         }

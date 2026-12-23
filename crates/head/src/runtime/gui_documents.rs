@@ -27,8 +27,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell
                 .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
         commands.prompts = self.effective_frame_prompts();
-        let scale = self.workspace.preferences().ui_scale.factor() as f32;
-        commands.set_ui_scale_factor(scale);
+        self.apply_preferences(&mut commands);
+        self.apply_pick_filter(&mut commands);
+        self.apply_recent_files(&mut commands);
+        commands
+            .inspected_file
+            .clone_from(&self.frame.inspected_file);
+        self.apply_selection_view(&mut commands);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.sketch_move = self.frame.sketch_move;
@@ -41,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_sketch_state(&mut commands);
         self.apply_sketch_grid(&mut commands);
         self.apply_sketch_annotations(&mut commands);
+        self.apply_window_state(&mut commands);
         commands
     }
 

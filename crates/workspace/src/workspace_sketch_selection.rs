@@ -8,7 +8,10 @@ use crate::{
     workspace::Workspace,
     workspace_sketch_commit::{edited_sketch, sketch_error},
 };
-use oblikovati_api::{types::SketchFormatModes, wire::CommandLineResult};
+use oblikovati_api::{
+    types::{INFERENCE_SCOPE_ALL_GEOMETRY, SketchFormatModes},
+    wire::{CommandLineResult, SketchInferenceScopeView},
+};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolPick};
 use oblikovati_foundation::{DocumentId, SketchConstraintId};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchEntityId};
@@ -249,6 +252,29 @@ impl<F: DocumentFiles> Workspace<F> {
         let sessions = &self.state.session_scalars.sketch_wire_sessions;
         let session = document.and_then(|document| sessions.get(&document));
         session.map_or_else(Default::default, |session| session.format_modes().clone())
+    }
+
+    /// The geometry that the line tool may infer relations from in one sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let scope = Workspace::new(MemoryDocumentFiles::default()).sketch_inference_scope(1);
+    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY);
+    /// ```
+    pub fn sketch_inference_scope(&self, sketch: u64) -> SketchInferenceScopeView {
+        let document = self.state.active_document_id();
+        let sessions = &self.state.session_scalars.sketch_wire_sessions;
+        let session = document.and_then(|document| sessions.get(&document));
+        let stored = session.and_then(|session| session.inference_scope(sketch));
+        let (scope, entities) = stored
+            .cloned()
+            .unwrap_or((INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new()));
+        SketchInferenceScopeView {
+            sketch_index: i64::try_from(sketch).unwrap_or_default(),
+            scope,
+            entities: Some(entities),
+        }
     }
 
     /// A new shape is construction geometry while the construction format is on.

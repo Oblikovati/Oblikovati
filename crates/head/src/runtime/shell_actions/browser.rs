@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Choices in the Model browser: design views, model states, visibility, and deletion.
+//! Choices in the Model browser: visibility, choice, and deletion.
 
-use super::{WireRequest, requests, unavailable};
+use super::{WireRequest, representations::model_state_request, requests, unavailable};
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_api::{
     types::{
-        PART_ANNOTATION_SCALE_AUTO, PART_ANNOTATION_SCALE_CUSTOM, PartAnnotationScale,
         WORK_REF_CENTER, WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS,
         WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
     },
@@ -25,15 +24,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         choice: &GuiBrowserChoice,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        let request = design_view_request(choice)
-            .or_else(|| model_state_request(choice))
-            .or_else(|| visibility_request(choice));
+        let request = model_state_request(choice).or_else(|| visibility_request(choice));
         if let Some(request) = request {
             return self.run_request(&request?);
         }
         if let Some((path, request)) = occurrence_request(choice) {
             let id = self.occurrence_id(path)?;
             return self.run_request(&request(id)?);
+        }
+        if let Some(done) = self.run_design_view_choice(choice) {
+            return done;
         }
         match choice {
             GuiBrowserChoice::DatumVisible { feature, visible } => {
@@ -64,6 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.clear_model_items();
                 Ok(())
             }
+            // Each right click asks to hide the dimensions, and none are shown.
+            GuiBrowserChoice::ShowFeatureDimensions(None) => Ok(()),
             // The pointer crosses a row; there is no command to refuse.
             GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
@@ -158,96 +160,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 fn decode<T: serde::de::DeserializeOwned>(method: &str, reply: &[u8]) -> Result<T, String> {
     serde_json::from_slice(reply)
         .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))
-}
-
-fn design_view_request(choice: &GuiBrowserChoice) -> Option<Request> {
-    Some(match choice {
-        GuiBrowserChoice::CopyPartView(source_id) => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_COPY,
-            &CopyPartDesignViewArgs {
-                source_id: *source_id,
-                ..Default::default()
-            },
-        ),
-        GuiBrowserChoice::RenamePartView { id, name } => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_RENAME,
-            &RenamePartDesignViewArgs {
-                id: *id,
-                name: name.clone(),
-            },
-        ),
-        GuiBrowserChoice::ActivatePartView(id) => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_ACTIVATE,
-            &PartDesignViewRef { id: *id },
-        ),
-        other => WireRequest::new(
-            METHOD_PART_DESIGN_VIEWS_SET_OPTIONS,
-            &design_view_options(other)?,
-        ),
-    })
-}
-
-fn design_view_options(choice: &GuiBrowserChoice) -> Option<SetPartDesignViewOptionsArgs> {
-    let options = SetPartDesignViewOptionsArgs::default();
-    Some(match choice {
-        GuiBrowserChoice::LockPartView { id, locked } => SetPartDesignViewOptionsArgs {
-            id: *id,
-            locked: Some(Box::new(*locked)),
-            ..options
-        },
-        GuiBrowserChoice::PublishPartView { id, published } => SetPartDesignViewOptionsArgs {
-            id: *id,
-            published: Some(Box::new(*published)),
-            ..options
-        },
-        GuiBrowserChoice::PartViewAutosave { id, enabled } => SetPartDesignViewOptionsArgs {
-            id: *id,
-            autosave_camera: Some(Box::new(*enabled)),
-            ..options
-        },
-        GuiBrowserChoice::PartViewAnnotationScale {
-            id,
-            numerator,
-            denominator,
-            custom,
-        } => SetPartDesignViewOptionsArgs {
-            id: *id,
-            annotation_scale: Some(Box::new(PartAnnotationScale {
-                mode: if *custom {
-                    PART_ANNOTATION_SCALE_CUSTOM
-                } else {
-                    PART_ANNOTATION_SCALE_AUTO
-                },
-                numerator: *numerator,
-                denominator: *denominator,
-            })),
-            ..options
-        },
-        _ => return None,
-    })
-}
-
-fn model_state_request(choice: &GuiBrowserChoice) -> Option<Request> {
-    Some(match choice {
-        GuiBrowserChoice::CopyModelState(id) => WireRequest::new(
-            METHOD_MODEL_STATES_COPY,
-            &ModelStateNameArgs {
-                id: *id,
-                ..Default::default()
-            },
-        ),
-        GuiBrowserChoice::RenameModelState { id, name } => WireRequest::new(
-            METHOD_MODEL_STATES_RENAME,
-            &ModelStateNameArgs {
-                id: *id,
-                name: name.clone(),
-            },
-        ),
-        GuiBrowserChoice::ActivateModelState(id) => {
-            WireRequest::new(METHOD_MODEL_STATES_ACTIVATE, &RepRef { id: *id })
-        }
-        _ => return None,
-    })
 }
 
 fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {

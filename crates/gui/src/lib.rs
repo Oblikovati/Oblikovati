@@ -21,11 +21,11 @@ mod asset_choice;
 pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, GuiMaterialData};
 mod browser;
 pub use browser::{
-    GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
-    GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve,
-    GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed,
-    GuiFilletEditSeed, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
+    GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern, GuiBrowserCurveOnFace,
+    GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind, GuiBrowserLayer,
+    GuiBrowserOccurrence, GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve,
+    GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiMaterialChoice,
+    GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;
@@ -105,12 +105,11 @@ mod dimension_labels;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
 #[cfg(test)]
 mod context_parallel_tests;
+pub mod declarative;
 mod icons;
 mod part_options_ui;
-mod prompts_options_ui;
-pub use prompts_options_ui::{GuiPromptId, GuiPromptMode, GuiPromptRow};
-pub mod declarative;
 mod popup_press;
+mod prompts_options_ui;
 mod ribbon_advanced_surfacing;
 mod sketch_delete;
 mod ui_scale;

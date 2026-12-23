@@ -18,32 +18,6 @@ pub enum GuiBrowserChoice {
     },
     /// Store the current camera in the active part view.
     SavePartViewCamera(u64),
-    /// Restore a view's saved camera to the viewport.
-    RestorePartViewCamera(u64),
-    /// Change automatic camera capture for a part view.
-    PartViewAutosave {
-        id: u64,
-        enabled: bool,
-    },
-    /// Set whether a part view is published.
-    PublishPartView {
-        id: u64,
-        published: bool,
-    },
-    /// Set the active view's annotation ratio; zero numerator selects Auto.
-    PartViewAnnotationScale {
-        id: u64,
-        numerator: u32,
-        denominator: u32,
-        custom: bool,
-    },
-    /// Show or hide every resolved body in the active part view.
-    PartViewBodyVisibility {
-        id: u64,
-        visible: bool,
-    },
-    /// Create and activate a new model-state member.
-    CreateModelState,
     /// Copy a member without activating the copy.
     CopyModelState(u64),
     /// Rename one document-owned member.
@@ -53,10 +27,6 @@ pub enum GuiBrowserChoice {
     },
     /// Activate a document-owned model state.
     ActivateModelState(u64),
-    /// Activate a member row from the document's iPart Table.
-    ActivateIpartMember(u64),
-    /// Change whether a feature edit affects one member or all members.
-    ToggleModelStateEditScope,
     /// No row stays chosen, as after a click on empty space.
     Nothing,
     /// Show this feature's dimensions in the view, or none.
@@ -96,12 +66,6 @@ pub enum GuiBrowserChoice {
         first: crate::GuiOccurrencePath,
         second: crate::GuiOccurrencePath,
     },
-    /// Open Select Other for the overlapping assembly occurrences at the last viewport pick.
-    SelectOtherOpen,
-    /// Toggle the dropdown candidate list in the assembly Select Other control.
-    SelectOtherToggleList,
-    /// Choose a specific occurrence from the assembly Select Other candidate list.
-    SelectOtherChoose(crate::GuiOccurrencePath),
     /// Choose a specific hit entity from the part Precision Selection ("Select Other") popup (#4364).
     PartSelectOtherChoose(usize),
     /// Dismiss the part Precision Selection ("Select Other") popup (#4364).

@@ -148,7 +148,6 @@ fn move_body_shortcut_is_unique_scoped_and_dispatches_when_available() {
         document: Some(7),
         document_type: Some(oblikovati_api::types::DOCUMENT_PART),
         authoring: crate::GuiAuthoringContext::Part,
-        fillet_available: true,
         ..Default::default()
     };
     toolbar.add_ribbon_command(&state, "Move Bodies");

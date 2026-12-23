@@ -95,7 +95,7 @@ impl TemplateChooser {
             if self.active_project_location.is_some() {
                 self.remembered_project_template = None;
             }
-            self.drawing_layout = None;
+            self.sheet_accepted = false;
             self.create_requested = false;
             self.folder = TemplateFolder::default();
             self.folders_behind.clear();

@@ -29,7 +29,7 @@ pub struct GuiConstraintDialogState {
 pub(crate) struct ConstraintDialogUi {
     open: bool,
     prompts_open: bool,
-    staged_frequency: PromptFrequency,
+    pub(super) staged_frequency: PromptFrequency,
 }
 
 impl ConstraintDialogUi {
@@ -111,11 +111,8 @@ pub(crate) fn draw_dialog(
     }
     if prompt.is_some() {
         ui.spacing();
-        if ui.button(if *prompts_open {
-            "Prompts <<"
-        } else {
-            "Prompts >>"
-        }) {
+        let label = ["Prompts >>", "Prompts <<"][usize::from(*prompts_open)];
+        if crate::widget_abi::button(ui, label, [0.0; 2]) {
             *prompts_open = !*prompts_open;
         }
         if *prompts_open {
@@ -130,7 +127,7 @@ pub(crate) fn draw_dialog(
     }
     ui.spacing();
     if let Some(prompt) = prompt {
-        if ui.button("OK") {
+        if crate::widget_abi::button(ui, "OK", [0.0; 2]) {
             let current = state.prompts.frequency(prompt);
             if *staged_frequency != current {
                 actions.push(GuiShellAction::SetPromptFrequency {
@@ -142,8 +139,6 @@ pub(crate) fn draw_dialog(
             actions.push(GuiShellAction::DismissConstraintDialog);
         }
         ui.same_line();
-        let _ = ui.button("Help");
-        ui.same_line();
     }
     if dialog.kind == GuiConstraintDialogKind::OverConstrainedDimension {
         if crate::widget_abi::button(ui, "Create Driven Dimension", [0.; 2]) {
@@ -152,7 +147,7 @@ pub(crate) fn draw_dialog(
         }
         ui.same_line();
     }
-    if ui.button("Cancel") {
+    if crate::widget_abi::button(ui, "Cancel", [0.0; 2]) {
         ui.close_current_popup();
         actions.push(GuiShellAction::DismissConstraintDialog);
     }

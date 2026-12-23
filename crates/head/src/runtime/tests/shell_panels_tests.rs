@@ -256,7 +256,7 @@ fn verify_search_and_docking_shell_panels(rt: &mut DesktopRuntime<MemoryDocument
     commit_text(rt, ShellPanelKind::CommandSearch, "query", "extrude");
     assert_eq!(rt.shell().command_search_declarative().query(), "extrude");
     commit_choice(rt, ShellPanelKind::WindowLayoutDocking, "ui_scale", "1.5");
-    assert!((rt.workspace().preferences().ui_scale.factor() - 1.5).abs() < f64::EPSILON);
+    assert!((rt.workspace().preferences().ui_scale.font() - 1.5).abs() < f32::EPSILON);
 }
 
 fn commit_text(rt: &mut DesktopRuntime<MemoryDocumentFiles>, k: ShellPanelKind, f: &str, v: &str) {

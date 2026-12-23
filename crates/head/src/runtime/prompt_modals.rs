@@ -13,7 +13,7 @@ use oblikovati_gui::{
     GuiSketchConstraint,
 };
 use oblikovati_viewport::ViewportCapture;
-use oblikovati_workspace::{DocumentFiles, UiScale};
+use oblikovati_workspace::DocumentFiles;
 
 const SKETCH_DIMENSION: &str = "Sketch.Dimension";
 const RELATION_METHODS: [&str; 3] = [
@@ -26,10 +26,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
         if let GuiShellAction::SetPromptFrequency { prompt, frequency } = action {
             self.apply_prompt_frequency_action(*prompt, *frequency);
-            return true;
-        }
-        if let Some(factor) = action.ui_scale_factor() {
-            self.apply_ui_scale_shell_action(factor);
             return true;
         }
         match action {
@@ -93,13 +89,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.prompt_preferences = self.frame.prompt_preferences.with(kind, frequency);
     }
 
-    fn apply_ui_scale_shell_action(&mut self, factor: f32) {
-        match UiScale::new(f64::from(factor)) {
-            Ok(scale) => self.workspace.preferences_mut().ui_scale = scale,
-            Err(err) => self.status_message = err,
-        }
-    }
-
     fn apply_gui_dimension_action(&mut self, action: &GuiDimensionAction) {
         match action {
             GuiDimensionAction::Start | GuiDimensionAction::OpenProperties => {
@@ -108,7 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiDimensionAction::Apply {
                 expression, driven, ..
             } => self.apply_gui_dimension_value(expression, *driven),
-            _ => {}
+            other => self.status_message = super::shell_actions::unavailable(other),
         }
     }
 

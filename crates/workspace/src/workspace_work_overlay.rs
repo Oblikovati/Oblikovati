@@ -41,4 +41,18 @@ impl<F: DocumentFiles> Workspace<F> {
         let (evaluated, part) = self.part_with_result(id)?;
         Ok(evaluated.item_outline(part, item)?)
     }
+
+    /// The origin and the two axes of a flat face, a work plane, or a sketch of the active part.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.item_axes("origin/plane/xy").is_err(), "no part is open");
+    /// ```
+    pub fn item_axes(&mut self, item: &str) -> Result<[[f64; 3]; 3], WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.item_axes(part, item)?)
+    }
 }

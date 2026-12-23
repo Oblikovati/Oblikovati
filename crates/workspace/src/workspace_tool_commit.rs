@@ -3,7 +3,7 @@
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
 use crate::{
-    standalone_panel_tool::{choice_value, text_value},
+    panel_values::{choice_value, text_value},
     types::WorkspaceError,
     workspace::Workspace,
     workspace_assembly_commit::commit_assembly_tool,
