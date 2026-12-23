@@ -6,6 +6,9 @@ use crate::{GuiShellAction, GuiSketchConstraint, GuiSketchTool};
 pub(crate) fn action_glyph(action: &GuiShellAction) -> Option<IconGlyph> {
     Some(match action {
         GuiShellAction::Command(id) => return command_glyph(id),
+        GuiShellAction::RunCommand(id) => {
+            return action_glyph(&GuiShellAction::from_command_id(id)?);
+        }
         GuiShellAction::NewPart => IconGlyph::NewPart,
         GuiShellAction::NewDocumentWindow => IconGlyph::NewWindow,
         GuiShellAction::DeleteSketchSelection => IconGlyph::Delete,

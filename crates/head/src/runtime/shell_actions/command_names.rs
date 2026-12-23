@@ -252,6 +252,11 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Work.Plane.View",
 ];
 
+/// Whether `command` has no work in this version.
+pub(in crate::runtime) fn is_unavailable(command: &str) -> bool {
+    UNAVAILABLE_COMMANDS.contains(&panel_name(command))
+}
+
 /// Refuse a command of the list or of the Command Manual by name. The caller first tries all places that can start it.
 pub(in crate::runtime) fn require_available(command: &str) -> Result<(), String> {
     let vocabulary = CommandVocabulary::default_vocabulary();

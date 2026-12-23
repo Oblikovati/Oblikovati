@@ -247,9 +247,13 @@ impl GuiFrameEngine {
         if popup_open {
             self.document_tabs.previews.showing = None;
         }
+        let look = crate::declarative::operation_dialogs::viewport_menu::ViewportMenuLook {
+            icons: &self.icons.presentation,
+            marking_menu_enabled: self.workspace.marking_menu_enabled,
+        };
         self.declarative
             .operation_dialogs
-            .draw(ui, request, &mut selected);
+            .draw(ui, request, &look, &mut selected);
         if request.commands.document_pictures_available {
             self.document_tabs.previews.enqueue_picture(&mut selected);
         }

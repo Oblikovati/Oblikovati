@@ -15,6 +15,7 @@ use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::ShellPanelKind;
 use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
 use serde::Serialize;
+use std::sync::Arc;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dispatch_shell_panel_apply(
@@ -230,7 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 command_id: action_id.to_owned(),
             }]);
         }
-        let menus = &mut self.workspace.preferences_mut().marking_menus;
+        let menus = Arc::make_mut(&mut self.workspace.preferences_mut().marking_menus);
         menus
             .set(menu)
             .map_err(|e| format!("Failed to update marking menu for {action_id}: {e}"))

@@ -4,6 +4,7 @@
 use crate::{workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_command_core::{CommandVocabulary, Keymap};
 use oblikovati_storage::DocumentFiles;
+use std::sync::Arc;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// The shortcuts and the aliases of the user.
@@ -14,7 +15,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
     /// assert!(ws.keymap().catalog().iter().any(|row| row.action_id == "Sketch.Circle"));
     /// ```
-    pub fn keymap(&self) -> &Keymap {
+    pub fn keymap(&self) -> &Arc<Keymap> {
         &self.state.preferences.keymap
     }
 
@@ -54,10 +55,10 @@ impl WorkspaceState {
         &mut self,
         change: impl FnOnce(&mut Keymap) -> Result<(), String>,
     ) -> Result<(), String> {
-        let mut keymap = self.preferences.keymap.clone();
+        let mut keymap = self.preferences.keymap.as_ref().clone();
         change(&mut keymap)?;
         keymap.apply_to(&mut self.router)?;
-        self.preferences.keymap = keymap;
+        self.preferences.keymap = Arc::new(keymap);
         Ok(())
     }
 

@@ -33,17 +33,6 @@ const SKETCH_SUB_ENVIRONMENTS: &[&str] = &[
     "Text",
 ];
 
-const SKETCH_3D_COMMANDS: &[(&str, &str)] = &[
-    ("Sketch3D.Line", "Line"),
-    ("Sketch3D.Bend", "Bend"),
-    ("Sketch3D.Arc", "Three Point Arc"),
-    ("edit.undo", "Undo"),
-    ("Sketch3D.Helix", "Helical Curve"),
-    ("Sketch3D.Dimension", "General Dimension"),
-    ("Sketch3D.Include", "Include Geometry"),
-    ("Sketch3D.Finish", "Finish 3D Sketch"),
-];
-
 const SKETCH_3D_SUB_ENVIRONMENTS: &[&str] = &[
     "3D Line, 3D Arc",
     "3D Point",
@@ -88,13 +77,6 @@ pub(super) fn selector(ui: &Ui, selected: &mut Environment) -> bool {
         }
     }
     true
-}
-
-pub(super) fn commands(environment: Environment) -> Vec<(&'static str, &'static str)> {
-    match environment {
-        types::SKETCH3_D_ENVIRONMENT => SKETCH_3D_COMMANDS.to_vec(),
-        _ => Vec::new(),
-    }
 }
 
 pub(super) fn sub_environment_selector(ui: &Ui, environment: Environment) -> bool {

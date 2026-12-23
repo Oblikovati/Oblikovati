@@ -21,6 +21,7 @@ pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;
 pub mod icon_bank_cache;
+mod marking_commands;
 pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
@@ -45,22 +46,21 @@ pub use catalog_chrome::{
 };
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
-pub use customize::{
-    CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, MarkingSectorEntry,
-};
+pub use customize::{CustomizeRow, DeclarativeCustomize};
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
+pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
 pub use operation_dialogs::section_view::types::*;
-pub use operation_dialogs::sketch_context_menu::{GuiSketchContextMenu, GuiSketchContextRow};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
 };
+pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};

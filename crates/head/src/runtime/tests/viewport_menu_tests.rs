@@ -8,9 +8,7 @@ use super::{
 };
 use oblikovati_api::{types::OVER_CONSTRAINED_PROMPT, wire::*};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
-use oblikovati_gui::{
-    GuiConstraintDialogKind, GuiShellAction, GuiSketchContextRow, ShellPanelKind,
-};
+use oblikovati_gui::{GuiConstraintDialogKind, GuiShellAction, GuiViewportMenuRow, ShellPanelKind};
 use oblikovati_viewport::{ViewportButton, ViewportPhysicalKey};
 use serde_json::json;
 
@@ -22,8 +20,8 @@ fn right_click(rt: &mut Runtime, position: [i32; 2]) {
     push_button(rt, ViewportButton::Right, position, false);
 }
 
-fn rows(rt: &Runtime) -> Vec<GuiSketchContextRow> {
-    let menu = rt.build_frame_commands().sketch_context_menu;
+fn rows(rt: &Runtime) -> Vec<GuiViewportMenuRow> {
+    let menu = rt.build_frame_commands().viewport_menu;
     menu.map(|menu| menu.rows).unwrap_or_default()
 }
 

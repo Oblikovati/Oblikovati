@@ -61,7 +61,7 @@ impl WorkspaceState {
             documents: BTreeMap::new(),
             selection: SelectionEngine::new(),
             preferences: WorkspacePreferences {
-                keymap,
+                keymap: Arc::new(keymap),
                 ..Default::default()
             },
             repl,

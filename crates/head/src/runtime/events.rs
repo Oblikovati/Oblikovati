@@ -264,7 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.close_sketch_menu()
+        if self.close_viewport_menu()
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()

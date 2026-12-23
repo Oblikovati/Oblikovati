@@ -17,7 +17,7 @@ impl RibbonCustomization {
     }
 
     pub(super) fn sync_keyboard(&mut self, commands: &crate::GuiCommandState) {
-        let Some(current) = &commands.keymap else {
+        let Some(current) = commands.keymap.as_deref() else {
             return;
         };
         let preferences = current.preferences();
@@ -319,7 +319,7 @@ mod tests {
         let mut dialog = RibbonCustomization::default();
         dialog.open.set_open(true);
         let mut state = crate::GuiCommandState {
-            keymap: Some(original.clone()),
+            keymap: Some(original.clone().into()),
             ..Default::default()
         };
         dialog.sync_keyboard(&state);
@@ -335,7 +335,7 @@ mod tests {
         };
         let mut applied = original;
         applied.restore_saved(&preferences.delta).unwrap();
-        state.keymap = Some(applied);
+        state.keymap = Some(applied.into());
         dialog.close_after_apply = true;
         dialog.sync_keyboard(&state);
         dialog.finish_apply();
@@ -361,7 +361,7 @@ mod tests {
     fn concurrent_keymap_change_refuses_to_submit_stale_draft() {
         let original = oblikovati_command_core::Keymap::desktop_defaults();
         let mut state = crate::GuiCommandState {
-            keymap: Some(original.clone()),
+            keymap: Some(original.clone().into()),
             ..Default::default()
         };
         let mut dialog = RibbonCustomization::default();
@@ -371,7 +371,7 @@ mod tests {
         dialog.stage_binding("edit.undo").unwrap();
         let mut external = original;
         external.set_chord("edit.redo", "Ctrl+R").unwrap();
-        state.keymap = Some(external);
+        state.keymap = Some(external.into());
         dialog.sync_keyboard(&state);
         assert!(dialog.keyboard_conflict);
         let mut actions = Vec::new();

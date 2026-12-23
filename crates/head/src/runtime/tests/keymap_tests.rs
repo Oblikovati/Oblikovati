@@ -58,7 +58,8 @@ fn the_customize_window_gets_the_keymap_and_changes_the_keys() {
     let mut rt = part_with_a_parameter();
     let mut commands = GuiCommandState::default();
     rt.apply_preferences(&mut commands);
-    let mut draft = commands.keymap.expect("the window shows the keymap");
+    let shown = commands.keymap.expect("the window shows the keymap");
+    let mut draft = shown.as_ref().clone();
     draft.set_chord("edit.undo", "Ctrl+U").unwrap();
     draft.enable_default_aliases(false);
     rt.handle_shell_action(&GuiShellAction::SetKeymap(draft.preferences()));

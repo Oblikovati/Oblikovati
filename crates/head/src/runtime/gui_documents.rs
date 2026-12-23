@@ -38,7 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.sketch_move = self.frame.sketch_move;
-        commands.sketch_context_menu = self.sketch_context_menu();
+        commands.viewport_menu = self.viewport_menu();
         commands.view_axes = self.view_axes();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
