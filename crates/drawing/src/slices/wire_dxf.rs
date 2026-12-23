@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! ASCII DXF exporter for the active sheet of a [`DrawingDocument`].
 
+use super::sheet_picture::SheetPen;
 use crate::{
     model::{
         DrawingAnnotationDefinition, DrawingDimensionDefinition, DrawingDocument,
@@ -29,16 +30,26 @@ pub(super) fn build_active_sheet_dxf(
     source_part: Option<&EvaluatedPart>,
     version: &str,
 ) -> Result<ExportedDxf, DomainError> {
-    let sheet = &doc.sheets()[doc.active_sheet()];
-    let [w, h] = sheet
-        .dimensions_mm()
-        .map_err(|e| wire_err("exportDXF", e))?;
     let mut writer = DxfWriter::new(acad_version_code(version));
-    writer.emit_rect("BORDER", [0.0, 0.0], [w, h]);
-    emit_sheet_views(&mut writer, sheet, source_part)?;
-    emit_sheet_sketches(&mut writer, sheet);
-    emit_sheet_annotations(&mut writer, doc, sheet);
+    draw_active_sheet(&mut writer, doc, source_part)?;
     Ok(writer.finish())
+}
+
+/// Give the active sheet to `pen`, and return the size of the sheet in millimetres.
+pub(super) fn draw_active_sheet(
+    pen: &mut dyn SheetPen,
+    doc: &DrawingDocument,
+    source_part: Option<&EvaluatedPart>,
+) -> Result<[f64; 2], DomainError> {
+    let sheet = &doc.sheets()[doc.active_sheet()];
+    let size = sheet
+        .dimensions_mm()
+        .map_err(|e| wire_err("drawing sheet", e))?;
+    pen.emit_rect("BORDER", [0.0, 0.0], size);
+    emit_sheet_views(pen, sheet, source_part)?;
+    emit_sheet_sketches(pen, sheet);
+    emit_sheet_annotations(pen, doc, sheet);
+    Ok(size)
 }
 
 fn acad_version_code(version: &str) -> &'static str {
@@ -51,18 +62,20 @@ fn acad_version_code(version: &str) -> &'static str {
 }
 
 fn emit_sheet_views(
-    w: &mut DxfWriter,
+    w: &mut dyn SheetPen,
     sheet: &DrawingSheetRecipe,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<(), DomainError> {
     for view in &sheet.views {
         let geom = extract_view_geometry(view, source_part)?;
+        w.begin_view(&view.name);
         emit_view_geometry(w, &geom);
+        w.end_view();
     }
     Ok(())
 }
 
-fn emit_view_geometry(w: &mut DxfWriter, geom: &ViewGeometry) {
+fn emit_view_geometry(w: &mut dyn SheetPen, geom: &ViewGeometry) {
     for seg in &geom.segments {
         let layer = if seg.hidden { "HIDDEN" } else { "VISIBLE" };
         w.emit_line(layer, seg.start, seg.end);
@@ -77,7 +90,7 @@ fn emit_view_geometry(w: &mut DxfWriter, geom: &ViewGeometry) {
     }
 }
 
-fn emit_view_arc(w: &mut DxfWriter, layer: &str, arc: ViewArc) {
+fn emit_view_arc(w: &mut dyn SheetPen, layer: &str, arc: ViewArc) {
     if arc.is_full_circle {
         w.emit_circle(layer, arc.center_mm, arc.radius_mm);
         return;
@@ -86,10 +99,10 @@ fn emit_view_arc(w: &mut DxfWriter, layer: &str, arc: ViewArc) {
     let end_deg = (arc.start_angle_rad + arc.sweep_rad)
         .to_degrees()
         .rem_euclid(360.0);
-    w.emit_arc(layer, arc.center_mm, arc.radius_mm, start_deg, end_deg);
+    w.emit_arc(layer, arc.center_mm, arc.radius_mm, [start_deg, end_deg]);
 }
 
-fn emit_sheet_sketches(w: &mut DxfWriter, sheet: &DrawingSheetRecipe) {
+fn emit_sheet_sketches(w: &mut dyn SheetPen, sheet: &DrawingSheetRecipe) {
     for sketch in &sheet.sketches {
         for entity in &sketch.entities {
             emit_sheet_sketch_entity(w, entity);
@@ -97,7 +110,7 @@ fn emit_sheet_sketches(w: &mut DxfWriter, sheet: &DrawingSheetRecipe) {
     }
 }
 
-fn emit_sheet_sketch_entity(w: &mut DxfWriter, entity: &DrawingSheetSketchEntity) {
+fn emit_sheet_sketch_entity(w: &mut dyn SheetPen, entity: &DrawingSheetSketchEntity) {
     use DrawingSheetSketchEntity as E;
     match *entity {
         E::Line { start, end } => w.emit_line("SKETCH", start, end),
@@ -113,13 +126,13 @@ fn emit_sheet_sketch_entity(w: &mut DxfWriter, entity: &DrawingSheetSketchEntity
     }
 }
 
-fn emit_sheet_annotations(w: &mut DxfWriter, doc: &DrawingDocument, sheet: &DrawingSheetRecipe) {
+fn emit_sheet_annotations(w: &mut dyn SheetPen, doc: &DrawingDocument, sheet: &DrawingSheetRecipe) {
     for ann in &sheet.annotations {
         emit_annotation(w, doc, ann);
     }
 }
 
-fn emit_annotation(w: &mut DxfWriter, doc: &DrawingDocument, ann: &DrawingAnnotationDefinition) {
+fn emit_annotation(w: &mut dyn SheetPen, doc: &DrawingDocument, ann: &DrawingAnnotationDefinition) {
     use DrawingAnnotationDefinition as A;
     match ann {
         A::Dimension(dim) => emit_dimension(w, doc, dim),
@@ -142,7 +155,7 @@ fn emit_annotation(w: &mut DxfWriter, doc: &DrawingDocument, ann: &DrawingAnnota
 }
 
 fn emit_ordinate_dimension(
-    w: &mut DxfWriter,
+    w: &mut dyn SheetPen,
     doc: &DrawingDocument,
     ord: &crate::model::DrawingOrdinateDimension,
 ) {
@@ -150,7 +163,7 @@ fn emit_ordinate_dimension(
     w.emit_text("DIMENSIONS", ord.text_position_mm, &ord.format(&style));
 }
 
-fn emit_leader_text(w: &mut DxfWriter, points: &[[f64; 2]], text: &str) {
+fn emit_leader_text(w: &mut dyn SheetPen, points: &[[f64; 2]], text: &str) {
     for pair in points.windows(2) {
         w.emit_line("ANNOTATIONS", pair[0], pair[1]);
     }
@@ -159,7 +172,7 @@ fn emit_leader_text(w: &mut DxfWriter, points: &[[f64; 2]], text: &str) {
     }
 }
 
-fn emit_dimension(w: &mut DxfWriter, doc: &DrawingDocument, dim: &DrawingDimensionDefinition) {
+fn emit_dimension(w: &mut dyn SheetPen, doc: &DrawingDocument, dim: &DrawingDimensionDefinition) {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
     let kind_str = crate::slices::wire_dimensions_fmt::wire_kind_str(dim);
     let text = dim.format_wire_text(kind_str, &style);
@@ -167,14 +180,14 @@ fn emit_dimension(w: &mut DxfWriter, doc: &DrawingDocument, dim: &DrawingDimensi
     w.emit_text("DIMENSIONS", dim.text_position_mm, &text);
 }
 
-fn emit_note(w: &mut DxfWriter, pos: [f64; 2], leader: [f64; 2], text: &str) {
+fn emit_note(w: &mut dyn SheetPen, pos: [f64; 2], leader: [f64; 2], text: &str) {
     if leader != [0.0, 0.0] && leader != pos {
         w.emit_line("ANNOTATIONS", leader, pos);
     }
     w.emit_text("ANNOTATIONS", pos, text);
 }
 
-fn emit_markup(w: &mut DxfWriter, m: &DrawingMarkupAnnotation) {
+fn emit_markup(w: &mut dyn SheetPen, m: &DrawingMarkupAnnotation) {
     if m.leader_mm != [0.0, 0.0] && m.leader_mm != m.position_mm {
         w.emit_line("ANNOTATIONS", m.leader_mm, m.position_mm);
     }
@@ -187,7 +200,7 @@ fn emit_markup(w: &mut DxfWriter, m: &DrawingMarkupAnnotation) {
     w.emit_line("ANNOTATIONS", [cx, cy - 2.0], [cx, cy + 2.0]);
 }
 
-fn emit_symbol_annotation(w: &mut DxfWriter, ann: &DrawingAnnotationDefinition) {
+fn emit_symbol_annotation(w: &mut dyn SheetPen, ann: &DrawingAnnotationDefinition) {
     use DrawingAnnotationDefinition as A;
     let (pos, label) = match ann {
         A::DatumFeature {
@@ -225,6 +238,16 @@ impl DxfWriter {
         Self { buf, entities: 0 }
     }
 
+    fn finish(mut self) -> ExportedDxf {
+        let _ = writeln!(self.buf, "0\nENDSEC\n0\nEOF");
+        ExportedDxf {
+            content: self.buf,
+            entity_count: self.entities,
+        }
+    }
+}
+
+impl SheetPen for DxfWriter {
     fn emit_line(&mut self, layer: &str, a: [f64; 2], b: [f64; 2]) {
         let _ = writeln!(
             self.buf,
@@ -232,17 +255,6 @@ impl DxfWriter {
             a[0], a[1], b[0], b[1]
         );
         self.entities += 1;
-    }
-
-    fn emit_rect(&mut self, layer: &str, a: [f64; 2], b: [f64; 2]) {
-        let p0 = [a[0], a[1]];
-        let p1 = [b[0], a[1]];
-        let p2 = [b[0], b[1]];
-        let p3 = [a[0], b[1]];
-        self.emit_line(layer, p0, p1);
-        self.emit_line(layer, p1, p2);
-        self.emit_line(layer, p2, p3);
-        self.emit_line(layer, p3, p0);
     }
 
     fn emit_circle(&mut self, layer: &str, center: [f64; 2], radius: f64) {
@@ -254,14 +266,8 @@ impl DxfWriter {
         self.entities += 1;
     }
 
-    fn emit_arc(
-        &mut self,
-        layer: &str,
-        center: [f64; 2],
-        radius: f64,
-        start_deg: f64,
-        end_deg: f64,
-    ) {
+    fn emit_arc(&mut self, layer: &str, center: [f64; 2], radius: f64, degrees: [f64; 2]) {
+        let [start_deg, end_deg] = degrees;
         let _ = writeln!(
             self.buf,
             "0\nARC\n8\n{layer}\n10\n{:.6}\n20\n{:.6}\n40\n{:.6}\n50\n{:.6}\n51\n{:.6}",
@@ -293,13 +299,5 @@ impl DxfWriter {
             pos[0], pos[1], DEFAULT_TEXT_HEIGHT_MM
         );
         self.entities += 1;
-    }
-
-    fn finish(mut self) -> ExportedDxf {
-        let _ = writeln!(self.buf, "0\nENDSEC\n0\nEOF");
-        ExportedDxf {
-            content: self.buf,
-            entity_count: self.entities,
-        }
     }
 }

@@ -17,6 +17,7 @@ mod project;
 mod propagation;
 mod selection;
 mod session;
+mod sheet_picture;
 mod shell_state;
 mod types;
 mod update_slice;
@@ -84,6 +85,7 @@ pub use dispatch::{
 pub use drawing_views::DrawingViewLocation;
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use oblikovati_drawing::SheetPicture;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::{ApplicationOptions, WorkspacePreferences};

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Drawing `FeatureSlice` / `CommandSlice` registry and `drawing.*` wire entrypoint.
 
+mod sheet_picture;
+#[cfg(test)]
+mod sheet_picture_tests;
 mod spec;
 mod spec_table;
 mod spec_table_views;
@@ -24,6 +27,7 @@ mod wire_view_geom;
 mod wire_view_geom_tests;
 mod wire_views_ext;
 
+pub use sheet_picture::SheetPicture;
 pub use wire::DRAWING_COMMAND_METHODS;
 
 use crate::{
