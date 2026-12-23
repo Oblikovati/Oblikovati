@@ -19,6 +19,9 @@ mod mass;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
+mod reference_shape;
+#[cfg(test)]
+mod reference_shape_tests;
 mod row_item;
 mod sketch_overlay;
 mod spatial_item;
