@@ -12,6 +12,7 @@ use martensite_tkservice::{
 };
 use martensite_tkv3d::v3d::{V3dViewSource, V3dViewer};
 mod background;
+mod client_graphics;
 mod datum_plane;
 mod lighting;
 #[path = "renderer/navigation.rs"]
@@ -40,6 +41,7 @@ pub(crate) struct RenderView {
     pub(super) mesh_debug: crate::scene::MeshDebug,
     pub(super) diagnostic_shader: Option<crate::ViewportDiagnosticShader>,
     datums: datum_plane::DatumOverlay,
+    client_graphics: client_graphics::ClientGraphicsOverlay,
     status: status_text::StatusTextOverlay,
     preview: sketch_preview::SketchPreviewOverlay,
     sketches: sketch_display::SketchDisplayOverlay,
@@ -70,6 +72,7 @@ impl RenderView {
             mesh_debug: Default::default(),
             diagnostic_shader: None,
             datums: Default::default(),
+            client_graphics: Default::default(),
             status: Default::default(),
             preview: Default::default(),
             sketches: Default::default(),
@@ -224,6 +227,7 @@ impl Drop for RenderView {
         self.preview.clear();
         self.sketches.clear();
         self.datums.clear();
+        self.client_graphics.clear();
         self.view.remove();
     }
 }

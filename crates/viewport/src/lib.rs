@@ -36,6 +36,10 @@ mod section_clip;
 pub use section_clip::{
     SECTION_CAP_COLOR, SectionClipMode, SectionClipPlane, clip_scene_with_section,
 };
+mod client_graphics;
+pub use client_graphics::{
+    ViewportCorner, ViewportGraphic, ViewportGraphicShape, ViewportLinePattern, ViewportPointMark,
+};
 mod datum_axis;
 mod datum_plane;
 mod diagnostic_shader;

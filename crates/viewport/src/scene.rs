@@ -119,6 +119,13 @@ fn triangle_aspect(
         );
         return Ok(aspects);
     }
+    shaded_aspect(color)
+}
+
+/// The lit surface style of the scene for one linear color; the client graphics have it too.
+pub(crate) fn shaded_aspect(color: [f32; 4]) -> Result<Handle<Graphic3dAspects>, String> {
+    let aspects = Handle::new(Graphic3dAspects::default());
+    aspects.set_polygon_offsets(0, 0., 0.);
     aspects.set_shading_model(Graphic3dTypeOfShadingModel::Phong);
     // #4044: use the full scene color as ambient reflectance, as in the Go shaded view.
     aspects.change_front_material(|material| {

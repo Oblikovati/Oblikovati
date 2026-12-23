@@ -58,7 +58,7 @@ impl SectionClipPlane {
         normalize(cross(self.normal, self.u_axis))
     }
 
-    pub(super) fn signed_dist(self, p: [f64; 3]) -> f64 {
+    pub(crate) fn signed_dist(self, p: [f64; 3]) -> f64 {
         dot(sub(p, self.origin), self.normal)
     }
 
