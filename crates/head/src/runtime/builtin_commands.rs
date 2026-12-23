@@ -48,7 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((panel, field, choice)) = command_names::panel_choice(command_id) else {
             return Ok(false);
         };
-        let opened = self.try_open_declarative_panel(panel)?;
+        let opened = self.try_open_declarative_panel(panel)? || self.try_start_repl_tool(panel);
         self.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
             PropertyPanelEvent::FieldChanged {
                 field_id: field.into(),

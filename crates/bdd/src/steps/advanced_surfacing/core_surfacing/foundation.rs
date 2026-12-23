@@ -267,7 +267,7 @@ fn given_three_reference_points(world: &mut BddWorld) {
 
 #[when("I create a 3-Point Work Plane from the Surface > Work & Symmetry panel")]
 fn when_create_3pt_work_plane_from_surface_panel(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.ConstructionPlane");
+    exec_cmd(world, "WorkPlane.ThroughThreePoints");
 }
 
 #[then(r#"a first-class "Work Plane1" datum appears in the Model Browser"#)]
