@@ -116,9 +116,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn note_edited_sketch(&mut self, index: Option<i64>) {
         self.clear_sketch_operation_prompts();
         let document = self.workspace.active_document_id();
-        self.frame.edited_sketch = document
+        let opened = document
             .zip(index)
             .map(|(document, index)| EditedSketch { document, index });
+        // The selected row of the browser must not color all curves of the sketch that it opens.
+        if std::mem::replace(&mut self.frame.edited_sketch, opened) != opened {
+            self.clear_model_items();
+        }
     }
 
     pub(super) fn forget_closed_sketch(&mut self) {

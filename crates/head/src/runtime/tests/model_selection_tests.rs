@@ -216,3 +216,14 @@ fn a_command_starts_with_the_items_that_were_selected_before() {
     );
     assert!(rt.selected_model_items().is_empty());
 }
+
+#[test]
+fn a_sketch_that_opens_is_no_longer_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    choose_sketch(&mut rt, false);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    let (document, sketch) = (document(&rt), sketch(&mut rt).0 as i64);
+    rt.edit_sketch(document, sketch).expect("open the sketch");
+    assert!(rt.selected_model_items().is_empty());
+}
