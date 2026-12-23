@@ -87,38 +87,23 @@ pub(super) fn wrap_assembly_triangles(triangles: Vec<[[f64; 3]; 3]>) -> Vec<Work
 }
 
 pub(super) fn collect_part_face_meshes(
+    part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
     let mut out = Vec::new();
-    let mut seen_features = Vec::new();
-    for (part_feat_id, _slot) in evaluated.live_body_slots() {
-        if seen_features.contains(&part_feat_id) {
+    for body in evaluated.shown_body_slots(part) {
+        let Ok(feature_id) = FeatureId::new(body.0.0) else {
             continue;
-        }
-        seen_features.push(part_feat_id);
-        append_feature_face_meshes(evaluated, part_feat_id, &mut out)?;
-    }
-    Ok(out)
-}
-
-fn append_feature_face_meshes(
-    evaluated: &EvaluatedPart,
-    part_feat_id: oblikovati_foundation::DatumFeatureId,
-    out: &mut Vec<WorkspaceFaceMesh>,
-) -> Result<(), WorkspaceError> {
-    let Ok(fid) = FeatureId::new(part_feat_id.0) else {
-        return Ok(());
-    };
-    let meshes = evaluated.tessellate_body(part_feat_id, display_mesh_options())?;
-    for mesh in meshes {
-        out.push(WorkspaceFaceMesh {
-            feature_id: fid,
+        };
+        let meshes = evaluated.tessellate_body(body, display_mesh_options())?;
+        out.extend(meshes.into_iter().map(|mesh| WorkspaceFaceMesh {
+            feature_id,
             face_key: mesh.key,
             triangles: mesh.triangles,
             normals: mesh.normals,
-        });
+        }));
     }
-    Ok(())
+    Ok(out)
 }
 
 pub(super) fn collect_part_browser_items(

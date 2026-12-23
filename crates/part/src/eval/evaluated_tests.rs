@@ -120,7 +120,7 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
         chord_error: 0.05,
         angular_error: 0.25,
     };
-    assert!(!eval.tessellate_body(fid, mesh).unwrap().is_empty());
+    assert!(!eval.tessellate_body((fid, 0), mesh).unwrap().is_empty());
     assert!(
         eval.pick_face([1.0, 1.0, 10.0], [0.0, 0.0, -1.0])
             .unwrap()
@@ -140,7 +140,7 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
     assert!(eval.datum_axis(missing).is_err());
     assert!(eval.datum_point(missing).is_err());
     assert!(eval.physical_properties(missing).is_err());
-    assert!(eval.tessellate_body(missing, mesh).is_err());
+    assert!(eval.tessellate_body((missing, 0), mesh).is_err());
 
     // Multi-instance transformed bounds center & shared-HLR projection (rigid + non-uniform/mirrored).
     let id_m = [

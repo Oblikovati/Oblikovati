@@ -3,8 +3,9 @@
 use crate::part_harness::{TestPart, part_mm};
 use oblikovati_api::{
     json::JsonValue,
-    wire::{AddFeatureArgs, AddSketchEntityArgs, CreateSketchArgs},
+    wire::{AddFeatureArgs, AddSketchEntityArgs, BodySetVisibleArgs, CreateSketchArgs},
 };
+use oblikovati_command_core::SelectorKind;
 use serde_json::json;
 use std::{collections::BTreeSet, f64::consts::PI};
 
@@ -49,6 +50,27 @@ fn inspect_solid_bodies_mm3(part: &mut TestPart) -> Vec<(String, f64, BTreeSet<S
     bodies
         .map(|((body, volume), faces)| (body.key, volume, faces))
         .collect()
+}
+
+/// The reference keys of the faces that the window draws.
+fn drawn_faces(part: &mut TestPart) -> BTreeSet<String> {
+    let snapshot = part.workspace.active_display_snapshot().unwrap().unwrap();
+    let hex = |key: &[u8]| key.iter().map(|byte| format!("{byte:02x}")).collect();
+    snapshot
+        .faces
+        .iter()
+        .map(|face| hex(&face.face_key))
+        .collect()
+}
+
+/// The body that a click at `(x, 0)` selects in a view from above, in centimeters.
+fn body_below(part: &mut TestPart, x: f64) -> Option<String> {
+    let line = [[x, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    let all = [([0.0, f64::INFINITY], false)];
+    let picked = part
+        .workspace
+        .pick_active_item(SelectorKind::Body, line, &all, [0.01, 0.0]);
+    picked.expect("pick")
 }
 
 #[test]
@@ -110,4 +132,17 @@ fn thin_annular_extrude_cut_splits_disc_into_two_independent_bodies_4365() {
         "inner disc volume={} mm^3, expected={expected_inner}",
         bodies[1].1
     );
+
+    // The window shows the two bodies, and it does not show or select a hidden one (#4308).
+    let all: BTreeSet<String> = bodies[0].2.union(&bodies[1].2).cloned().collect();
+    assert_eq!(drawn_faces(&mut part), all);
+    assert_eq!(body_below(&mut part, 0.0).as_deref(), Some("body/1"));
+    let inner = BodySetVisibleArgs {
+        body_index: 1,
+        visible: false,
+    };
+    part.client().body().set_visible(&inner).expect("hide");
+    assert_eq!(drawn_faces(&mut part), bodies[0].2);
+    assert_eq!(body_below(&mut part, 0.0), None);
+    assert_eq!(body_below(&mut part, 1.5).as_deref(), Some("body/0"));
 }

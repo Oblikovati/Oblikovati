@@ -4,6 +4,7 @@
 //! `martensite-*` handles.
 
 use crate::{
+    document::PartDocument,
     feature::{
         FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
@@ -12,7 +13,8 @@ use crate::{
     },
     kernel::{
         AnalyticBodyProperties, DrawingProjection, DrawingProjectionFrame, EvaluationFailure,
-        NamedEdgeHit, NamedFaceMesh, NamedSolid, PrismMeshOptions, drawing_projection_solids,
+        NamedEdgeHit, NamedFaceMesh, NamedSolid, PrismMeshOptions, body_queries::hex_key,
+        drawing_projection_solids,
     },
 };
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
@@ -301,13 +303,45 @@ impl EvaluatedPart {
         Ok(best)
     }
 
-    /// Tessellate `feature`'s current body into uniquely named face meshes for Viewport.
+    /// The live bodies that `part` does not hide.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.shown_body_slots(&part).is_empty());
+    /// ```
+    pub fn shown_body_slots(&self, part: &PartDocument) -> Vec<(FeatureId, u32)> {
+        let bodies = self.evaluation.ordered_body_slots();
+        let shown = bodies.filter(|(_, body)| self.is_shown(part, body));
+        shown.map(|(slot, _)| slot).collect()
+    }
+
+    pub(super) fn is_shown(&self, part: &PartDocument, body: &NamedSolid) -> bool {
+        let key = body.body_reference_key(&self.scope, self.document);
+        // A body without a key cannot be hidden, because the list of hidden bodies holds keys.
+        key.map_or(true, |key| part.body_visible(&hex_key(key)))
+    }
+
+    /// Tessellate one body of [`Self::live_body_slots`] into uniquely named face meshes. A feature
+    /// that splits a body has more than one slot.
     pub fn tessellate_body(
         &self,
-        feature: FeatureId,
+        (feature, slot): (FeatureId, u32),
         options: PrismMeshOptions,
     ) -> Result<Vec<NamedFaceMesh>, DomainError> {
-        let body = self.require_body(feature)?;
+        let mut bodies = self.evaluation.ordered_body_slots();
+        let body = bodies.find_map(|(at, body)| (at == (feature, slot)).then_some(body));
+        let body = match (body, slot) {
+            (Some(body), _) => body,
+            (None, 0) => self.require_body(feature)?,
+            _ => {
+                let subject = format!("body {feature:?} slot {slot}");
+                return Err(eval_err(subject, "a live body slot"));
+            }
+        };
         body.named_face_meshes(&self.scope, self.document, options)
             .map_err(|e| eval_err("tessellate_body", e))
     }

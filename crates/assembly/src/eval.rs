@@ -357,8 +357,8 @@ fn append_transformed_triangles(
     out: &mut Vec<[[f64; 3]; 3]>,
 ) -> Result<(), DomainError> {
     let m = &occ.world_transform;
-    for (fid, _) in occ.part.live_body_slots() {
-        for face in occ.part.tessellate_body(fid, options)? {
+    for body in occ.part.live_body_slots() {
+        for face in occ.part.tessellate_body(body, options)? {
             out.extend(
                 face.triangles
                     .into_iter()

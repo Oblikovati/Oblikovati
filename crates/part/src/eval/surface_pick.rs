@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pick the visible surface point of an [`EvaluatedPart`] under a view line.
 use super::evaluated::{EvaluatedPart, eval_err};
-use crate::kernel::{NamedSurfaceHit, body_queries::hex_key};
+use crate::{
+    document::PartDocument,
+    kernel::{NamedSurfaceHit, body_queries::hex_key},
+};
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_foundation::DomainError;
 
@@ -42,24 +45,27 @@ impl EvaluatedPart {
     /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
     /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
     /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    /// assert!(evaluated.pick_surface(line, &[([0.0, 100.0], false)]).unwrap().is_none());
+    /// let picked = evaluated.pick_surface(&doc, line, &[([0.0, 100.0], false)]);
+    /// assert!(picked.unwrap().is_none());
     /// ```
     pub fn pick_surface(
         &self,
+        part: &PartDocument,
         line: [[f64; 3]; 2],
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<ViewportPickedEvent>, DomainError> {
-        let nearest = self.nearest_pick(line, spans)?;
+        let nearest = self.nearest_pick(part, line, spans)?;
         Ok(nearest.map(SurfacePick::into_event))
     }
 
     pub(super) fn nearest_pick(
         &self,
+        part: &PartDocument,
         line: [[f64; 3]; 2],
         spans: &[VisibleSpan],
     ) -> Result<Option<SurfacePick>, DomainError> {
         for &(range, capped) in spans {
-            let hits = self.surface_hits(line, range)?;
+            let hits = self.surface_hits(part, line, range)?;
             let covered = |(is_solid, pick): &(bool, SurfacePick)| {
                 capped && *is_solid && leaves_body(&pick.hit, line[1])
             };
@@ -79,12 +85,14 @@ impl EvaluatedPart {
 
     fn surface_hits(
         &self,
+        part: &PartDocument,
         line: [[f64; 3]; 2],
         range: [f64; 2],
     ) -> Result<Vec<(bool, SurfacePick)>, DomainError> {
         let (scope, document) = (self.scope(), self.document_guid());
         let mut hits = Vec::new();
-        for body in self.evaluation().ordered_bodies() {
+        let bodies = self.evaluation().ordered_bodies();
+        for body in bodies.filter(|body| self.is_shown(part, body)) {
             let hit = body
                 .surface_hit_on_line(scope, document, line, range)
                 .map_err(|e| eval_err("pick_surface", e))?;

@@ -27,6 +27,7 @@ const VERTEX_KEY: u32 = 3;
 
 /// The view line through the cursor, its visible parts, and the pick radius around it.
 struct Sight<'a> {
+    part: &'a PartDocument,
     line: [[f64; 3]; 2],
     spans: &'a [VisibleSpan],
     aperture: [f64; 2],
@@ -89,6 +90,7 @@ impl EvaluatedPart {
         aperture: [f64; 2],
     ) -> Result<Option<String>, DomainError> {
         let sight = Sight {
+            part,
             line,
             spans,
             aperture,
@@ -108,7 +110,7 @@ impl EvaluatedPart {
     }
 
     fn face_item(&self, sight: &Sight<'_>, planar: bool) -> Result<Option<String>, DomainError> {
-        let Some(pick) = self.nearest_pick(sight.line, sight.spans)? else {
+        let Some(pick) = self.nearest_pick(sight.part, sight.line, sight.spans)? else {
             return Ok(None);
         };
         let key = &pick.hit.face_key;
@@ -138,7 +140,7 @@ impl EvaluatedPart {
     }
 
     fn body_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        let Some(pick) = self.nearest_pick(sight.line, sight.spans)? else {
+        let Some(pick) = self.nearest_pick(sight.part, sight.line, sight.spans)? else {
             return Ok(None);
         };
         let is_picked = |body: &NamedSolid| {
@@ -152,10 +154,14 @@ impl EvaluatedPart {
     fn edge_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         // The pick radius at the far side of the model, thus no edge at the border is lost.
-        let reaches = self.vertices()?.into_iter().map(|at| sight.measure(at).0);
+        let reaches = self
+            .vertices(sight.part)?
+            .into_iter()
+            .map(|at| sight.measure(at).0);
         let widest = sight.radius(reaches.fold(0.0, f64::max));
         let mut nearest: Option<(f64, String)> = None;
-        for body in self.evaluation().ordered_bodies() {
+        let bodies = self.evaluation().ordered_bodies();
+        for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
             // The hits are in the order of their distance from the eye.
             let hits = body.edge_hits_on_ray(scope, guid, sight.line, widest);
             for hit in hits.map_err(|cause| eval_err("pick_edge", cause))? {
@@ -180,7 +186,7 @@ impl EvaluatedPart {
         }
         let direction = sight.line[1];
         let start = std::array::from_fn(|i| point[i] - direction[i] * reach);
-        let surface = self.nearest_pick([start, direction], sight.spans)?;
+        let surface = self.nearest_pick(sight.part, [start, direction], sight.spans)?;
         Ok(surface.is_none_or(|front| front.hit.distance >= reach - sight.radius(reach)))
     }
 
@@ -190,7 +196,7 @@ impl EvaluatedPart {
         snapshot: &PartEvalSnapshot,
         sight: &Sight<'_>,
     ) -> Result<Option<String>, DomainError> {
-        let mut points = self.vertices()?;
+        let mut points = self.vertices(sight.part)?;
         for sketch in self.seen_sketches(snapshot, sight) {
             let radius = sight.radius(sketch.reach);
             let near =
@@ -208,11 +214,12 @@ impl EvaluatedPart {
         Ok(nearest.map(|(_, point)| crate::features::panel_input::point_text(point)))
     }
 
-    fn vertices(&self) -> Result<Vec<[f64; 3]>, DomainError> {
+    pub(super) fn vertices(&self, part: &PartDocument) -> Result<Vec<[f64; 3]>, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let failed = |cause: String| eval_err("pick_vertex", cause);
         let mut points = Vec::new();
-        for body in self.evaluation().ordered_bodies() {
+        let bodies = self.evaluation().ordered_bodies();
+        for body in bodies.filter(|body| self.is_shown(part, body)) {
             for key in body.subentity_reference_keys(scope, guid).map_err(failed)? {
                 let envelope = ReferenceEnvelope::decode(&key);
                 if envelope.map_err(|cause| failed(cause.to_string()))?.kind == VERTEX_KEY {

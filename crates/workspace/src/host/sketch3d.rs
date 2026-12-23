@@ -262,12 +262,11 @@ fn push_work_point(
 
 fn collect_body_faces(doc: &PartDocument, evaluated: &EvaluatedPart, ctx: &mut BuiltHostContext) {
     let mut face_ordinal = 0usize;
-    for (body_idx, (feature_id, _slot)) in evaluated.live_body_slots().into_iter().enumerate() {
-        let Ok(meshes) = evaluated.tessellate_body(feature_id, oblikovati_drawing::DISPLAY_MESH)
-        else {
+    for (body_idx, body) in evaluated.live_body_slots().into_iter().enumerate() {
+        let Ok(meshes) = evaluated.tessellate_body(body, oblikovati_drawing::DISPLAY_MESH) else {
             continue;
         };
-        let body_name = resolve_body_name(doc, evaluated, feature_id, body_idx);
+        let body_name = resolve_body_name(doc, evaluated, body.0, body_idx);
         let mut sil_faces = Vec::new();
         for mesh in &meshes {
             append_mesh_to_context(mesh, face_ordinal, &mut sil_faces, ctx);

@@ -5,6 +5,8 @@ use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::wire::ViewportPickedEvent;
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::DocumentId;
+use oblikovati_part::{EvaluatedPart, PartDocument};
+use std::sync::Arc;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Return the nearest exact surface point on `line` (point, direction) as a pick event without
@@ -24,7 +26,8 @@ impl<F: DocumentFiles> Workspace<F> {
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<ViewportPickedEvent>, WorkspaceError> {
         let id = self.picked_part()?;
-        Ok(self.evaluate_part(id)?.pick_surface(line, spans)?)
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.pick_surface(part, line, spans)?)
     }
 
     /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
@@ -47,14 +50,20 @@ impl<F: DocumentFiles> Workspace<F> {
         aperture: [f64; 2],
     ) -> Result<Option<String>, WorkspaceError> {
         let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
+    }
+
+    fn part_with_result(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<(Arc<EvaluatedPart>, &PartDocument), WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
         let part = self.document(id).and_then(|doc| doc.as_part());
         let part = part.ok_or_else(|| {
-            WorkspaceError::Invalid(format!(
-                "item pick in document {id:?}: expected an open Part"
-            ))
+            WorkspaceError::Invalid(format!("pick in document {id:?}: expected an open Part"))
         })?;
-        Ok(evaluated.pick_item(part.document(), kind, line, spans, aperture)?)
+        Ok((evaluated, part.document()))
     }
 
     fn picked_part(&self) -> Result<DocumentId, WorkspaceError> {
