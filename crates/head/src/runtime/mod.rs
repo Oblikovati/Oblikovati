@@ -52,6 +52,7 @@ pub(crate) mod shell_actions;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
+mod shown_sheets;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
@@ -348,6 +349,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_document_projection();
+        self.refresh_shown_sheets();
         self.refresh_theme();
         self.refresh_parameter_editor();
         let commands = self.build_frame_commands();

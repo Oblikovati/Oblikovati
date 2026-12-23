@@ -14,9 +14,13 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
+// Two GUI contexts live on one thread, and the binding has no safe way to change between them.
+#[allow(unsafe_code)]
+mod detached_drawing;
 pub(crate) mod disabled_reason;
 pub mod drawing_canvas;
 pub mod drawing_panels;
+pub(crate) mod drawing_sheet;
 pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;
@@ -47,9 +51,11 @@ pub use catalog_chrome::{
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
 pub use customize::{CustomizeRow, DeclarativeCustomize};
+pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawingWindowFrame};
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
+pub use drawing_sheet::{GuiDrawingSheet, GuiSheetLabel, GuiSheetPick, GuiSheetStroke};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use marking_commands::marking_commands;

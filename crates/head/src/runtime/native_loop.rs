@@ -6,6 +6,7 @@
 #[allow(unsafe_code)]
 pub(super) mod addin_bridge;
 mod clients;
+pub(super) mod drawing_windows;
 mod model_pictures;
 mod platform;
 pub(super) mod previews;
@@ -86,6 +87,7 @@ struct NativeLoopContext {
     compiler: GuiFrameCompiler,
     textures: oblikovati_gui::GuiTextureResources,
     state: LoopState,
+    drawings: drawing_windows::DrawingWindows,
     /// The last field: the views close before their renderer.
     renderer: ViewportRuntime,
 }
@@ -101,6 +103,7 @@ impl NativeLoopContext {
             compiler,
             textures,
             state: LoopState::new(),
+            drawings: drawing_windows::DrawingWindows::default(),
             renderer,
         };
         Ok((ctx, wake))
@@ -165,7 +168,8 @@ impl NativeLoopContext {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
-        let gui_output = desktop.step_frame(extent, scale, self.state.elapsed_dt())?;
+        let elapsed = self.state.elapsed_dt();
+        let gui_output = desktop.step_frame(extent, scale, elapsed)?;
         if let Some(action) = gui_output.window_action {
             self.view.window_action(viewport_window_action(action))?;
         }
@@ -175,6 +179,7 @@ impl NativeLoopContext {
         update_accessibility(&mut self.accessibility, &self.view, desktop, extent)?;
         self.state.summary.attempts = self.state.summary.attempts.saturating_add(1);
         let presented = self.submit_and_present(desktop, &gui_output.draws);
+        self.drawings.step(desktop, &self.renderer, elapsed);
         // The window can become hidden during the frame. That ended the application (#4308).
         if self.view.is_presentable() {
             presented

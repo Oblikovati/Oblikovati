@@ -60,7 +60,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         if self.try_route_pick_click(position)
-            || self.try_route_drawing_viewport_click(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
         {
             return true;

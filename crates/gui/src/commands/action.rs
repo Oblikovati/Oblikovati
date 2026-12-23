@@ -16,6 +16,8 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
+    /// A click on the sheet of the active drawing.
+    PickSheet(crate::GuiSheetPick),
     OpenAssemblyBom,
     SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {

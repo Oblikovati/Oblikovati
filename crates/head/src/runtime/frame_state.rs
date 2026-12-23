@@ -28,7 +28,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) exit_requested: bool,
     pub(super) auto_update_check: bool,
     pub(super) startup_update_checked: bool,
-    pub(super) last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    pub(super) shown_sheets: super::shown_sheets::ShownSheets,
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,

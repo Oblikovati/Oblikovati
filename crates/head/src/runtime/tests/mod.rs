@@ -14,6 +14,8 @@ mod command_words_tests;
 mod document_projection_tests;
 mod document_window_tests;
 mod drawing_canvas_tests;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod drawing_window_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;

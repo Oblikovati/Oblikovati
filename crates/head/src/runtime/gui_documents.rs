@@ -44,6 +44,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
         self.apply_document_projection(&mut commands);
+        let sheets = self.frame.shown_sheets.iter();
+        commands.drawing_sheets = sheets
+            .map(|(id, shown)| (*id, shown.sheet.clone()))
+            .collect();
         self.apply_model_selection(&mut commands);
         self.apply_sketch_state(&mut commands);
         self.apply_sketch_grid(&mut commands);

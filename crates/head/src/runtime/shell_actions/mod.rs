@@ -116,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SetSketchOptions(options) => {
                 self.workspace.set_sketch_options(options.clone())
             }
+            GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
             GuiShellAction::RunCommand(command) => self.start_command(command),
             GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
             _ => self.run_file_action(action),

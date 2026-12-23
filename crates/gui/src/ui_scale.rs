@@ -35,14 +35,18 @@ const CHROME_GLYPH_RANGES: &[u32] = &[
 ];
 pub(crate) fn font_raster_scale(request: &GuiFrameRequest) -> Result<f32, String> {
     let scale = request.layout_scale().into_iter().fold(0., f32::max);
-    let pixels = DEFAULT_FONT_PIXELS * scale;
-    if !pixels.is_finite() || pixels <= 0. || pixels > MAX_FONT_PIXELS {
-        return Err(format!(
-            "GUI font size {pixels} pixels for layout scale {:?}: expected finite size in (0, {MAX_FONT_PIXELS}]",
-            request.layout_scale()
-        ));
-    }
+    check_font_pixels(scale)?;
     Ok(scale)
+}
+/// Refuse a scale that gives no usable font; example: `check_font_pixels(1.5)?`.
+pub(crate) fn check_font_pixels(scale: f32) -> Result<(), String> {
+    let pixels = DEFAULT_FONT_PIXELS * scale;
+    if pixels.is_finite() && pixels > 0. && pixels <= MAX_FONT_PIXELS {
+        return Ok(());
+    }
+    Err(format!(
+        "GUI font size {pixels} pixels for layout scale {scale}: expected finite size in (0, {MAX_FONT_PIXELS}]"
+    ))
 }
 pub(crate) fn rebuild_font_atlas(context: &mut Context, scale: f32) -> GuiAtlas {
     context.fonts().clear();
