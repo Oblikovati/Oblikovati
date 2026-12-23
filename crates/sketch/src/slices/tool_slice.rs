@@ -48,7 +48,7 @@ impl SketchToolSlice {
         self.kind
     }
 
-    /// All 60 extended 2D sketch and exchange wire methods dispatched by [`Self::dispatch_extra_wire`].
+    /// All 59 extended 2D sketch and exchange wire methods dispatched by [`Self::dispatch_extra_wire`].
     pub const EXTRA_WIRE_METHODS: &'static [&'static str] = super::wire::EXTRA_WIRE_METHODS;
 
     /// The part of [`Self::EXTRA_WIRE_METHODS`] that leaves the document unchanged; a host must
@@ -63,7 +63,7 @@ impl SketchToolSlice {
     pub const DOCUMENT_QUERY_METHODS: &'static [&'static str] =
         super::wire::queries::DOCUMENT_QUERY_METHODS;
 
-    /// Dispatch any of the 60 extended 2D sketch and exchange wire methods against `sketches`.
+    /// Dispatch any of the 59 extended 2D sketch and exchange wire methods against `sketches`.
     ///
     /// # Example
     /// ```no_run

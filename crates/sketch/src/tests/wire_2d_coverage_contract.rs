@@ -11,7 +11,7 @@ use oblikovati_api::{Error, types::*, wire::*};
 use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
 use serde::{Serialize, de::DeserializeOwned};
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub(super) struct WireEnv2D {
     pub(super) sk: DocumentSketches,
@@ -98,23 +98,58 @@ pub(super) fn err2d<Req: Serialize>(e: &mut WireEnv2D, m: &str, req: &Req) -> St
     raw2d(e, m, req).expect_err("expected 2d wire error").0
 }
 
-pub(super) fn add_ent2d(e: &mut WireEnv2D, body: Value) -> u64 {
-    let res: AddSketchEntityResult = call2d(e, METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY, &body);
-    assert!(res.entity_id > 0);
-    res.entity_id
+/// Draw in the test sketch with four new identities; the reply is the identity of the curve.
+pub(super) fn draw2d(
+    e: &mut WireEnv2D,
+    build: impl FnOnce(&mut Sketch2D, [SketchEntityId; 4]) -> SketchEntityId,
+) -> u64 {
+    let ids = std::array::from_fn(|_| SketchEntityId(e.ids.allocate().expect("id")));
+    let sketch = DocumentSketchId(e.id as u64);
+    let mut geometry = e.sk.get(sketch).expect("sketch").geometry().clone();
+    let curve = build(&mut geometry, ids);
+    e.sk.replace_geometry(sketch, geometry).expect("geometry");
+    curve.0
+}
+
+pub(super) fn draw_line2d(e: &mut WireEnv2D, ends: [[f64; 2]; 2]) -> u64 {
+    draw2d(e, |geometry, [start, end, line, _]| {
+        geometry.add_defining_point(start, ends[0]).expect("start");
+        geometry.add_defining_point(end, ends[1]).expect("end");
+        geometry.add_line(line, [start, end]).expect("line");
+        line
+    })
+}
+
+pub(super) fn draw_circle2d(e: &mut WireEnv2D, center: [f64; 2], radius: f64) -> u64 {
+    draw2d(e, |geometry, [point, circle, ..]| {
+        geometry.add_defining_point(point, center).expect("center");
+        geometry.add_circle(circle, point, radius).expect("circle");
+        circle
+    })
+}
+
+/// A quarter arc about the origin.
+pub(super) fn draw_arc2d(e: &mut WireEnv2D, radius: f64, ccw: bool) -> u64 {
+    draw2d(e, |geometry, [center, start, end, arc]| {
+        for (id, at) in [
+            (center, [0.0; 2]),
+            (start, [radius, 0.0]),
+            (end, [0.0, radius]),
+        ] {
+            geometry.add_defining_point(id, at).expect("arc point");
+        }
+        let ends = [start, end];
+        geometry.add_arc(arc, center, ends, ccw).expect("arc");
+        arc
+    })
 }
 
 fn seed_auto_dim_curves(e: &mut WireEnv2D) -> [u64; 4] {
-    let s = e.id;
-    let h = json!({"sketchIndex": s, "kind": "line", "points": [[2.0, 2.0], [8.0, 2.0]]});
-    let v = json!({"sketchIndex": s, "kind": "line", "points": [[2.0, 2.0], [2.0, 7.0]]});
-    let c = json!({"sketchIndex": s, "kind": "circle", "points": [[4.0, 4.0]], "radius": "1.5 cm"});
-    let a = json!({"sketchIndex": s, "kind": "arc", "points": [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]], "ccw": true});
     [
-        add_ent2d(e, h),
-        add_ent2d(e, v),
-        add_ent2d(e, c),
-        add_ent2d(e, a),
+        draw_line2d(e, [[2.0, 2.0], [8.0, 2.0]]),
+        draw_line2d(e, [[2.0, 2.0], [2.0, 7.0]]),
+        draw_circle2d(e, [4.0, 4.0], 1.5),
+        draw_arc2d(e, 2.0, true),
     ]
 }
 
@@ -354,12 +389,15 @@ fn assert_inference_and_modes(e: &mut WireEnv2D, el_id: u64) {
 #[test]
 fn format_modes_custom_linetypes_and_inference_settings_contract() {
     let mut e = new_env();
-    let sid = e.id;
-    let el_req = json!({
-        "sketchIndex": sid, "kind": "ellipse",
-        "points": [[1.0, 1.0]], "majorRadius": "3 cm", "minorRadius": "1 cm", "axis": [0.0, 2.0]
+    let el_id = draw2d(&mut e, |geometry, [center, ellipse, ..]| {
+        geometry
+            .add_defining_point(center, [1.0, 1.0])
+            .expect("center");
+        geometry
+            .add_ellipse_raw(ellipse.0, center, [0.0, 1.0], [3.0, 1.0])
+            .expect("ellipse");
+        ellipse
     });
-    let el_id = add_ent2d(&mut e, el_req);
     assert_entity_format(&mut e, el_id);
     assert_custom_linetypes(&mut e);
     assert_inference_and_modes(&mut e, el_id);

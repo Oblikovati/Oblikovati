@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #![allow(unused_crate_dependencies)]
-//! Integration tests covering all 60 extended 2D sketch and exchange wire endpoints
+//! Integration tests covering all 59 extended 2D sketch and exchange wire endpoints
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
@@ -8,16 +8,18 @@ use oblikovati_sketch::{SketchPlane, SketchToolSlice};
 
 mod wire_harness;
 
-use wire_harness::{Harness, add_empty_test_sketch, call_raw_err, seed_arc_entity};
+use wire_harness::{
+    Harness, add_empty_test_sketch, call_raw_err, draw, seed_arc_entity, seed_circle_entity,
+};
 
 #[test]
-fn extra_wire_catalog_contains_all_60_methods_with_no_duplicates() {
+fn extra_wire_catalog_contains_all_59_methods_with_no_duplicates() {
     let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
         .iter()
         .copied()
         .collect();
-    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 60);
-    assert_eq!(unique.len(), 60);
+    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 59);
+    assert_eq!(unique.len(), 59);
 }
 
 #[test]
@@ -211,17 +213,7 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     assert!(off.entity_id > 0);
 
-    let circle: AddSketchEntityResult = h.call(
-        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "circle".into(),
-            points: Some(vec![Some(vec![0.0, 0.0])]),
-            radius: "1 cm".into(),
-            ..AddSketchEntityArgs::default()
-        },
-    );
-    assert!(circle.entity_id > 0);
+    seed_circle_entity(&mut h, sk, [0.0, 0.0], 1.0);
 
     let _: ListProfilesResult = h.call(METHOD_SKETCH_PROFILES, &SketchArgs { sketch_index: sk });
     let props: RegionPropertiesResult = h.call(
@@ -265,52 +257,35 @@ fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
 }
 
 fn seed_rich_curves_for_projection(h: &mut Harness, sk: i64) -> Vec<u64> {
-    let c: AddSketchEntityResult = h.call(
-        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "circle".into(),
-            points: Some(vec![Some(vec![2.0, 1.0])]),
-            radius: "1.5 cm".into(),
-            ..Default::default()
-        },
-    );
+    let c = seed_circle_entity(h, sk, [2.0, 1.0], 1.5);
     let a = seed_arc_entity(h, sk);
     let e = seed_ellipse_entity(h, sk);
     let s = seed_spline_entity(h, sk);
-    vec![c.entity_id, a, e, s]
+    vec![c, a, e, s]
 }
 
 fn seed_ellipse_entity(h: &mut Harness, sk: i64) -> u64 {
-    let res: AddSketchEntityResult = h.call(
-        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "ellipse".into(),
-            points: Some(vec![Some(vec![1.0, 1.0])]),
-            major_radius: "3 cm".into(),
-            minor_radius: "1.5 cm".into(),
-            ..Default::default()
-        },
-    );
-    res.entity_id
+    draw(h, sk, |geometry, [center, ellipse, ..]| {
+        geometry
+            .add_defining_point(center, [1.0, 1.0])
+            .expect("center");
+        geometry
+            .add_ellipse_raw(ellipse.0, center, [1.0, 0.0], [3.0, 1.5])
+            .expect("ellipse");
+        ellipse
+    })
 }
 
 fn seed_spline_entity(h: &mut Harness, sk: i64) -> u64 {
-    let res: AddSketchEntityResult = h.call(
-        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "spline".into(),
-            points: Some(vec![
-                Some(vec![0.0, 0.0]),
-                Some(vec![1.0, 2.0]),
-                Some(vec![3.0, 0.5]),
-            ]),
-            ..Default::default()
-        },
-    );
-    res.entity_id
+    draw(h, sk, |geometry, [p0, p1, p2, spline]| {
+        for (id, at) in [(p0, [0.0, 0.0]), (p1, [1.0, 2.0]), (p2, [3.0, 0.5])] {
+            geometry.add_defining_point(id, at).expect("fit point");
+        }
+        geometry
+            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false)
+            .expect("spline");
+        spline
+    })
 }
 
 #[test]
@@ -343,16 +318,15 @@ fn seed_square_with_construction_diagonal(h: &mut Harness, sk: i64) {
         ([0.0, 0.0], [2.0, 2.0], true),
     ];
     for (p0, p1, construction) in segs {
-        let _: AddSketchEntityResult = h.call(
-            METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-            &AddSketchEntityArgs {
-                sketch_index: sk,
-                kind: "line".into(),
-                points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
-                construction,
-                ..Default::default()
-            },
-        );
+        draw(h, sk, |geometry, [start, end, line, _]| {
+            geometry.add_defining_point(start, p0).expect("start");
+            geometry.add_defining_point(end, p1).expect("end");
+            geometry.add_line(line, [start, end]).expect("line");
+            geometry
+                .set_curve_construction(&[line], construction)
+                .expect("construction");
+            line
+        });
     }
 }
 

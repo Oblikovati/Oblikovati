@@ -4,34 +4,27 @@
 use std::collections::BTreeMap;
 
 use super::wire_2d_coverage_contract::{
-    WireEnv2D, add_ent2d, call2d, err2d, new_env, override_color,
+    WireEnv2D, call2d, draw_arc2d, draw_circle2d, draw2d, err2d, new_env, override_color,
 };
 use crate::{DocumentSketchId, Sketch2D, WorkPlaneOrigin};
 use oblikovati_api::wire::*;
 use serde_json::json;
 
 fn assert_entities_and_handles(e: &mut WireEnv2D) -> u64 {
-    let (s, m_add) = (e.id, METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY);
-    let pid = add_ent2d(
-        e,
-        json!({"sketchIndex": s, "kind": "point", "points": [[3.0, 4.0]]}),
-    );
-    let _cv = add_ent2d(
-        e,
-        json!({"sketchIndex": s, "kind": "controlspline", "points": [[0.0, 0.0], [1.0, 2.0], [3.0, 1.0]]}),
-    );
-    let sp = add_ent2d(
-        e,
-        json!({"sketchIndex": s, "kind": "spline", "points": [[0.0, 0.0], [1.5, 2.0], [3.0, 0.5]]}),
-    );
-    let rect: AddSketchEntityResult = call2d(
-        e,
-        m_add,
-        &json!({"sketchIndex": s, "kind": "rectangle", "closed": true, "points": [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [0.0, 1.0]]}),
-    );
-    assert_eq!(rect.entity_i_ds.as_deref().map(<[_]>::len), Some(4));
-    assert!(err2d(e, m_add, &json!({"sketchIndex": s, "kind": "bogus"})).contains("bogus"));
-    assert!(err2d(e, m_add, &json!({"sketchIndex": s, "kind": "point"})).contains("point"));
+    let s = e.id;
+    let pid = draw2d(e, |geometry, [point, ..]| {
+        geometry.add_point(point, [3.0, 4.0]).expect("point");
+        point
+    });
+    let sp = draw2d(e, |geometry, [p0, p1, p2, spline]| {
+        for (id, at) in [(p0, [0.0, 0.0]), (p1, [1.5, 2.0]), (p2, [3.0, 0.5])] {
+            geometry.add_defining_point(id, at).expect("fit point");
+        }
+        geometry
+            .add_interpolation_spline(spline.0, vec![p0, p1, p2], false)
+            .expect("spline");
+        spline
+    });
     let h1: SplineHandleInfo = call2d(
         e,
         METHOD_SKETCH_SET_SPLINE_HANDLE,
@@ -75,14 +68,8 @@ fn assert_projection_and_refs(e: &mut WireEnv2D, pid: u64) {
 
 fn assert_patterns_and_offsets(e: &mut WireEnv2D, pid: u64) {
     let sid = e.id;
-    let cid = add_ent2d(
-        e,
-        json!({"sketchIndex": sid, "kind": "circle", "points": [[5.0, 5.0]], "radius": "2 cm"}),
-    );
-    let aid = add_ent2d(
-        e,
-        json!({"sketchIndex": sid, "kind": "arc", "points": [[0.0, 0.0], [3.0, 0.0], [0.0, 3.0]]}),
-    );
+    let cid = draw_circle2d(e, [5.0, 5.0], 2.0);
+    let aid = draw_arc2d(e, 3.0, false);
     let cp: AddSketchPatternResult = call2d(
         e,
         METHOD_SKETCH_ADD_PATTERN,
