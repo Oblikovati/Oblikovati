@@ -2,6 +2,7 @@
 //! `documents.import`: add the bodies of an exchange file to the part as an Imported Model feature.
 
 use crate::features::{
+    PartFeatureSlice,
     source_files::import::{self, MILLIMETRES_TO_CENTIMETRES},
     wire_ext::{decode_json, encode_json},
     wire_helpers::wire_err,
@@ -15,9 +16,7 @@ use crate::{
         part::PartFeatureDefinition,
     },
 };
-use oblikovati_api::wire::{
-    BodyListResult, ImportRequest, ImportResponse, METHOD_BODY_LIST, METHOD_DOCUMENTS_IMPORT,
-};
+use oblikovati_api::wire::{ImportRequest, ImportResponse, METHOD_DOCUMENTS_IMPORT};
 use oblikovati_foundation::DomainError;
 use std::path::Path;
 
@@ -96,9 +95,8 @@ fn listed_bodies(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
 ) -> Result<Vec<bool>, DomainError> {
-    let raw = crate::features::wire_ext::dispatch_extended(doc, eval, METHOD_BODY_LIST, "{}")?;
-    let list: BodyListResult = decode_json(METHOD_BODY_LIST, &raw)?;
-    let bodies = list.bodies.unwrap_or_default();
+    let evaluated = eval.evaluate(doc)?;
+    let bodies = PartFeatureSlice::body_rows(doc, &evaluated)?;
     Ok(bodies.iter().map(|body| body.solid).collect())
 }
 

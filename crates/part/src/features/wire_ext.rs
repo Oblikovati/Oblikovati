@@ -18,9 +18,9 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BodyInfo, BodyListResult, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST,
-    METHOD_DOCUMENTS_IMPORT, METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES,
-    METHOD_WORK_SURFACES_LIST, ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
+    BodyInfo, BodyTopology, ListWorkSurfacesResult, METHOD_BODY_LIST, METHOD_DOCUMENTS_IMPORT,
+    METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
+    ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
     featureargs::{KIND_STITCH, Stitch},
 };
 use oblikovati_foundation::DomainError;
@@ -64,7 +64,7 @@ pub(crate) fn dispatch_extended(
         return reply;
     }
     match method {
-        METHOD_BODY_LIST => handle_body_list(doc, eval),
+        METHOD_BODY_LIST => super::body_rows::handle_body_list(doc, eval),
         METHOD_DOCUMENTS_IMPORT => {
             crate::features::wire_documents::import::handle_import(doc, eval, json)
         }
@@ -141,22 +141,6 @@ fn build_stitch_recipe(
     })
 }
 
-fn handle_body_list(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Result<String, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let bodies: Result<Vec<BodyInfo>, DomainError> = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .enumerate()
-        .map(|(index, ((fid, _), solid))| build_body_info(doc, index, fid, solid, &evaluated))
-        .collect();
-    encode_json(&BodyListResult {
-        bodies: Some(bodies?),
-    })
-}
-
 pub(super) fn body_key_and_topo<'a>(
     solid: &'a NamedSolid,
     evaluated: &'a EvaluatedPart,
@@ -169,45 +153,6 @@ pub(super) fn body_key_and_topo<'a>(
         .topology_summary(evaluated.scope(), evaluated.document_guid(), key)
         .map_err(|e| wire_err(ctx, e))?;
     Ok((key, topo))
-}
-
-pub(super) fn build_body_info(
-    doc: &PartDocument,
-    index: usize,
-    fid: crate::feature::FeatureId,
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-) -> Result<BodyInfo, DomainError> {
-    let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
-    let key = hex_key(raw_key);
-    let default_name = format!("Body{}", fid.0);
-    let feature = doc.features().features().iter().find(|f| f.id() == fid);
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let list_error = |cause: String| wire_err(METHOD_BODY_LIST, cause);
-    let face_keys = solid.face_keys_in_body_order(scope, guid);
-    let edge_keys = solid.edge_keys_in_body_order(scope, guid);
-    Ok(BodyInfo {
-        kind: body_kind(solid, &topo).into(),
-        face_keys: some_keys(&face_keys.map_err(list_error)?),
-        edge_keys: some_keys(&edge_keys.map_err(list_error)?),
-        feature_id: fid.0,
-        feature_name: feature.map_or_else(String::new, |f| f.name().to_owned()),
-        ..build_body_info_entry(doc, index as i64, default_name, key, &topo)
-    })
-}
-
-/// The `kind` word of the contract; a composite body has faces that are not in a solid.
-fn body_kind(body: &NamedSolid, topo: &crate::kernel::TopologySummary) -> &'static str {
-    match topo {
-        topo if topo.solid => "solid",
-        topo if topo.faces == 0 => "wire",
-        _ if body.is_surface() => "surface",
-        _ => "composite",
-    }
-}
-
-fn some_keys(keys: &[Vec<u8>]) -> Option<Vec<String>> {
-    (!keys.is_empty()).then(|| keys.iter().map(|key| hex_key(key)).collect())
 }
 
 pub(super) fn build_body_info_entry(

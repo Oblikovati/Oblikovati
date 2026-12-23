@@ -219,3 +219,16 @@ fn circular_edge(part: &mut TestPart, keys: &[String]) -> String {
         .expect("a circular edge")
         .clone()
 }
+
+/// The desktop reads the rows after each call, so they do not carry a key for each entity (#4410).
+#[test]
+fn the_desktop_rows_are_the_listed_bodies_without_entity_keys() {
+    let mut part = part_mm();
+    add_rect_body_mm(&mut part, [0.0, 0.0, 10.0, 10.0], 5.0);
+    let mut listed = only_body(&mut part);
+    assert!(listed.face_keys.is_some() && listed.edge_keys.is_some());
+    let document = part.document();
+    let rows = part.workspace.part_body_rows(document).expect("rows");
+    (listed.face_keys, listed.edge_keys) = (None, None);
+    assert_eq!(json!(rows), json!([listed]));
+}

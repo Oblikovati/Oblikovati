@@ -475,12 +475,11 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
 /// Encode raw reference key bytes as a lowercase hexadecimal string.
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0x0f) as usize] as char);
+    let mut digits = vec![0_u8; bytes.len() * 2];
+    for (pair, byte) in digits.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
+        *pair = [HEX[usize::from(byte >> 4)], HEX[usize::from(byte & 0x0f)]];
     }
-    out
+    String::from_utf8(digits).expect("hexadecimal digits are ASCII")
 }
 
 use crate::vec3::sub as sub3;
