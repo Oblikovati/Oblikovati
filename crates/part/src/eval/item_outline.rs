@@ -18,7 +18,8 @@ type Segments = Vec<[[f64; 3]; 2]>;
 
 impl EvaluatedPart {
     /// The border of a selected item as line segments; a point gives one segment without length.
-    /// `item` is a panel reference, such as `edge:<key>`, `body/0`, or `sketch:2/profile/1`.
+    /// `item` is a panel reference, such as `edge:<key>`, `body/0`, or `sketch:2/profile/1`, or
+    /// `entity:<id>` for a curve of the edited 3D sketch.
     ///
     /// # Example
     /// ```
@@ -32,6 +33,9 @@ impl EvaluatedPart {
     pub fn item_outline(&self, part: &PartDocument, item: &str) -> Result<Segments, DomainError> {
         if let Some(shape) = self.datum_outline(part, item) {
             return Ok(shape);
+        }
+        if let Some(id) = item.strip_prefix("entity:") {
+            return spatial_curve_lines(part, id);
         }
         match selected_item(part, self, item)? {
             SelectedItem::Point(at) => Ok(vec![[at, at]]),
@@ -138,4 +142,16 @@ impl EvaluatedPart {
         let lines = sketch_region_outline(solved, default_part_policy(), index, DEFLECTION);
         lines.map_err(|cause| eval_err(subject(), cause))
     }
+}
+
+fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {
+    let number = id.parse().ok();
+    let path = number.and_then(|id| part.sketches().spatial_curve_path(id));
+    let path = path.ok_or_else(|| {
+        eval_err(
+            format!("item \"entity:{id}\""),
+            "a curve of the edited 3D sketch",
+        )
+    })?;
+    Ok(path.array_windows().copied().collect())
 }

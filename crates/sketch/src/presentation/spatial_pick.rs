@@ -40,6 +40,20 @@ impl DocumentSketches {
         nearest(hits)
     }
 
+    /// The chords of one curve of the edited 3D sketch; `None` when the sketch has no such curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// assert!(DocumentSketches::default().spatial_curve_path(1).is_none());
+    /// ```
+    pub fn spatial_curve_path(&self, id: u64) -> Option<Vec<[f64; 3]>> {
+        let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
+        let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
+        let curve = strokes.into_iter().find(|(entity, _)| entity.0 == id)?;
+        curve.1.ok()
+    }
+
     /// The point of a visible 3D sketch that is nearest to a view line; `near` is as in
     /// [`Self::spatial_curve_at`].
     ///

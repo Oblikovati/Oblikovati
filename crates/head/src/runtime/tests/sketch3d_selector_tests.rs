@@ -69,8 +69,8 @@ fn curve_on_face_uses_points_selector_uv_not_face_pick() {
     let mut rt = part_runtime("CurveOnFacePart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::CurveOnFace, ToolLaunchMode::Create);
     let _ = rt.handle_sketch3d_viewport_pick("xy", [99.0, 88.0, 0.0]);
-    let _ = rt.handle_sketch3d_viewport_pick("pt:1", [0.25, 0.5, 0.0]);
-    let _ = rt.handle_sketch3d_viewport_pick("pt:2", [0.75, 0.9, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("uv:0.25,0.5", [7.0, 7.0, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("uv:0.75,0.9", [8.0, 8.0, 0.0]);
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     let picks = Sketch3DPicks {
         by_selector: rt.sketch3d_panels.all_selector_picks(),

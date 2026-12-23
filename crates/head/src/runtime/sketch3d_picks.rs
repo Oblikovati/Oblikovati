@@ -146,8 +146,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .pick_active_surface([ray.origin, ray.direction], &spans)
             .map_err(|cause| cause.to_string())?;
         let on_face = hit.filter(|hit| face == format!("face:{}", hit.face_key));
-        let [u, v] = on_face.ok_or("Fit Points: click on the target face")?.uv;
-        Ok((format!("uv:{u},{v}"), [u, v, 0.0]))
+        let hit = on_face.ok_or("Fit Points: click on the target face")?;
+        let [u, v] = hit.uv;
+        Ok((format!("uv:{u},{v}"), hit.point))
+    }
+
+    /// The selected items in the text of a panel item; a point is its position.
+    pub(super) fn sketch3d_outlined_items(&self) -> Vec<String> {
+        let fields = self.sketch3d_panels.all_selector_picks().iter();
+        let items = fields.flat_map(|(field, picks)| {
+            picks.iter().map(move |(at, item)| match field.as_str() {
+                "points" => position_text(*at),
+                _ => item.clone(),
+            })
+        });
+        items.collect()
     }
 
     fn free_sketch3d_point(&self, position: [i32; 2]) -> Result<SpatialPick, String> {
@@ -155,8 +168,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let last = self.sketch3d_panels.selector_picks("points").last();
         let at = point_facing_view(&ray, last.map_or([0.0; 3], |(at, _)| *at))
             .ok_or("Points: the work plane is behind the camera at this point")?;
-        Ok((format!("{},{},{}", at[0], at[1], at[2]), at))
+        Ok((position_text(at), at))
     }
+}
+
+fn position_text([x, y, z]: [f64; 3]) -> String {
+    format!("{x},{y},{z}")
 }
 
 /// The 3D sketch commands name their own curves by number, thus an edge of a body is no input.

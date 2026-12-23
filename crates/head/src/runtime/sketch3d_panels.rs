@@ -136,7 +136,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             kind, pick_count, ..
         } = &action
         {
-            self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), entity, *pick_count);
+            self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), *pick_count);
         }
         Some((action, target_id))
     }
@@ -157,7 +157,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         kind: Sketch3DPanelKind,
         target_id: Option<&str>,
-        entity: &str,
         pick_count: usize,
     ) {
         let selected: Vec<String> = target_id
@@ -174,7 +173,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(id) = target_id {
             advance_sketch3d_selector_pick(panel, id, selected);
         }
-        self.status_message = format!("{}: picked {entity} ({pick_count})", kind.title());
+        self.status_message = format!("{}: {pick_count} selected", kind.title());
     }
 
     /// Begin a 3D Triad drag gesture along `axis` starting at `origin`.

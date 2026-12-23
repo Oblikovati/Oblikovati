@@ -14,7 +14,7 @@ use crate::runtime::{
 use oblikovati_api::wire::*;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent, Sketch3DTriadAxis};
 use oblikovati_viewport::{
-    ViewRay, ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+    ViewRay, ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
 };
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
@@ -68,7 +68,20 @@ fn a_point_is_a_corner_of_the_model_or_a_position_at_the_depth_of_the_last_point
     assert!(near(points[0], [3.0, 0.5, 0.0], PIXEL), "{points:?}");
     assert!(near(points[1], [2.0, 1.0, 0.5], 1e-9), "{points:?}");
     assert!(near(points[2], [3.0, 1.5, 0.5], PIXEL), "{points:?}");
-    press_ok(&mut rt);
+    let marks = rt.take_work_overlay().expect("overlay").lines;
+    assert!(
+        marks.iter().filter(|line| line.selected).count() >= 9,
+        "a cross for each point"
+    );
+    let enter = ViewportInput::PhysicalKey {
+        key: ViewportPhysicalKey::Enter,
+        pressed: true,
+        layout_key: ViewportPhysicalKey::Enter,
+        command: None,
+        modifiers: ViewportModifiers::default(),
+    };
+    rt.push_viewport_event(ViewportEvent::Input(enter));
+    frame(&mut rt);
     assert_eq!(
         entities(&mut rt, "spline").len(),
         1,
@@ -105,6 +118,12 @@ fn a_dimension_takes_a_curve_of_the_sketch_and_no_edge_of_the_model() {
     click_at(&mut rt, [3.0, 0.5]);
     let line = entities(&mut rt, "line")[0]["id"].clone();
     assert_eq!(picks(&rt, "entities")[0].1, format!("entity:{line}"));
+    let outline = rt.take_work_overlay().expect("overlay").lines;
+    assert!(
+        outline.iter().any(|line| line.selected),
+        "{}",
+        rt.status_message()
+    );
     click_at(&mut rt, [3.0, 1.0]);
     assert!(
         picks(&rt, "entities").is_empty(),

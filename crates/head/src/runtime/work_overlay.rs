@@ -83,10 +83,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn outlined_items(&self) -> Vec<String> {
-        match self.part_panel.is_active() {
-            true => self.tool_selection(),
-            false => self.selected_model_items().to_vec(),
+        if self.part_panel.is_active() {
+            return self.tool_selection();
         }
+        if self.sketch3d_panels.active_panel().is_some() {
+            return self.sketch3d_outlined_items();
+        }
+        self.selected_model_items().to_vec()
     }
 
     /// The items in all selection fields of the open part panel.

@@ -4,6 +4,7 @@
 
 use super::{DesktopRuntime, input_routing};
 use oblikovati_command_core::{KeyInputEvent, RouteDecision, RouterContext};
+use oblikovati_gui::PropertyPanelEvent;
 use oblikovati_viewport::{ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::DocumentFiles;
 
@@ -14,10 +15,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         modifiers: ViewportModifiers,
         pressed: bool,
     ) -> bool {
+        if pressed && self.try_confirm_panel(key) {
+            return true;
+        }
         let ctx = self.build_router_context();
         let key_event = input_routing::key_input_event(key, modifiers, pressed);
         let decision = self.workspace.route_key(&key_event, &ctx);
         self.apply_key_route_decision(decision, &key_event)
+    }
+
+    /// Enter is OK for the open tool panel. A sketch tool has its own Enter for a typed size, and
+    /// a text field, a menu, or a different button of the panel keeps the key.
+    fn try_confirm_panel(&mut self, key: ViewportPhysicalKey) -> bool {
+        let is_enter = matches!(
+            key,
+            ViewportPhysicalKey::Enter | ViewportPhysicalKey::KeypadEnter
+        );
+        let mut widgets = self.frame.accessible_widgets.iter();
+        let on_other_button =
+            widgets.any(|it| it.focused && ["Apply", "Cancel"].contains(&it.label.as_str()));
+        let is_busy = self.frame.want_text_input || self.frame.popup_open || on_other_button;
+        let has_panel =
+            self.shell.property_panel().is_open() && self.active_sketch_tool().is_none();
+        if !is_enter || is_busy || !has_panel {
+            return false;
+        }
+        self.handle_property_panel_event(&PropertyPanelEvent::Ok);
+        true
     }
 
     pub(super) fn build_router_context(&self) -> RouterContext {
