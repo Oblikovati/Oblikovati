@@ -261,3 +261,20 @@ fn the_color_scheme_gives_the_color_of_the_selection() {
     let second = rt.take_work_overlay().expect("new color").lines;
     assert_ne!(first[0].color, second[0].color);
 }
+
+#[test]
+fn cancel_ends_the_tool_at_once_when_an_item_is_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(DatumFeatureId(extrusion)));
+    frame(&mut rt);
+    assert!(rt.shell.property_panel().is_open());
+    rt.escape_active_interaction();
+    frame(&mut rt);
+    assert!(!rt.shell.property_panel().is_open());
+    assert!(rt.workspace.repl().active_tool().is_none());
+    rt.escape_active_interaction();
+    assert!(rt.selected_model_items().is_empty());
+}

@@ -263,8 +263,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
-            || self.clear_sketch_selection()
-            || self.clear_model_selection()
+            || self.clear_selection_without_tool()
         {
             return;
         }
@@ -275,6 +274,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             res.prompt
         };
+    }
+
+    /// The items that were selected before a tool started must not keep Cancel from the tool.
+    fn clear_selection_without_tool(&mut self) -> bool {
+        self.workspace.repl().active_tool().is_none()
+            && (self.clear_sketch_selection() || self.clear_model_selection())
     }
 
     fn dismiss_active_domain_panel(&mut self) -> bool {
