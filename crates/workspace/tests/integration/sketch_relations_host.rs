@@ -21,24 +21,24 @@ impl Shapes {
         let mut bench = SketchBench::open();
         let mut line = |a: [f64; 2], b: [f64; 2]| bench.add("line", json!({"points": [a, b]}));
         let lines = [
-            line([0.0, 0.0], [4.0, 0.2]),
-            line([0.0, 2.0], [4.0, 3.0]),
-            line([20.0, -5.0], [20.0, 5.0]),
+            line([0.0, 0.0], [0.4, 0.02]),
+            line([0.0, 0.2], [0.4, 0.3]),
+            line([2.0, -0.5], [2.0, 0.5]),
         ];
         let mut point = |at: [f64; 2]| bench.add("point", json!({"points": [at]}));
-        let points = [point([6.0, 1.0]), point([7.0, 2.0]), point([8.0, 1.5])];
+        let points = [point([0.6, 0.1]), point([0.7, 0.2]), point([0.8, 0.15])];
         let mut circle = |at: [f64; 2], radius: f64| {
             bench.add(
                 "circle",
                 json!({"points": [at], "radius": format!("{radius} mm")}),
             )
         };
-        let circles = [circle([10.0, 0.0], 1.0), circle([14.0, 0.5], 1.5)];
+        let circles = [circle([1.0, 0.0], 1.0), circle([1.4, 0.05], 1.5)];
         let arc = bench.add(
             "arc",
-            json!({"points": [[10.0, 8.0], [12.0, 8.0], [10.0, 10.0]]}),
+            json!({"points": [[1.0, 0.8], [1.2, 0.8], [1.0, 1.0]]}),
         );
-        let axis = json!({"points": [[0.0, 10.0], [3.0, 10.5]], "majorRadius": "20 mm", "minorRadius": "1 mm"});
+        let axis = json!({"points": [[0.0, 1.0], [0.3, 1.05]], "majorRadius": "20 mm", "minorRadius": "1 mm"});
         let ellipse = bench.add("ellipse", axis);
         Self {
             bench,

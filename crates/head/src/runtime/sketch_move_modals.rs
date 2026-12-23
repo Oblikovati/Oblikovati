@@ -16,7 +16,7 @@ use oblikovati_api::{
         PlanSketchMoveArgs, PlanSketchMoveResult,
     },
 };
-use oblikovati_foundation::{ApplicationPrompt, Dimension, Quantity, UnitsOfMeasure};
+use oblikovati_foundation::ApplicationPrompt;
 use oblikovati_gui::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
@@ -122,14 +122,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let base = self.frame.sketch_move_base.unwrap_or([0.0, 0.0]);
         let delta_cm = [point_cm[0] - base[0], point_cm[1] - base[1]];
-        let units = self.active_part_units();
-        let delta_pref = [
-            units.to_preferred(Quantity::new(delta_cm[0], Dimension::Length)),
-            units.to_preferred(Quantity::new(delta_cm[1], Dimension::Length)),
-        ];
         let approve_geom = self.frame.sketch_move_approved_geom
             || self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
-        if let Err(err) = self.execute_sketch_move_plan_and_commit(sk, delta_pref, approve_geom) {
+        if let Err(err) = self.execute_sketch_move_plan_and_commit(sk, delta_cm, approve_geom) {
             self.status_message = err;
         }
     }
@@ -213,7 +208,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn execute_sketch_move_plan_and_commit(
         &mut self,
         sk: i64,
-        delta_pref: [f64; 2],
+        delta_cm: [f64; 2],
         approve_geom: bool,
     ) -> Result<(), String> {
         let entities = self.resolve_move_entities()?;
@@ -221,7 +216,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let plan_args = PlanSketchMoveArgs {
             sketch_index: sk,
             entities: Some(entities),
-            vector: Some(delta_pref.to_vec()),
+            vector: Some(delta_cm.to_vec()),
             dimension_policy: dim_policy,
             geometric_policy: geom_policy,
         };
@@ -261,14 +256,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiSketchMoveGeomPolicy::Always => SKETCH_MOVE_GEOMETRIC_ALWAYS,
         };
         (dim, geom)
-    }
-
-    fn active_part_units(&self) -> UnitsOfMeasure {
-        self.workspace
-            .active_document()
-            .and_then(|doc| doc.parameters())
-            .map(|params| params.units().clone())
-            .unwrap_or_default()
     }
 }
 

@@ -36,7 +36,7 @@ fn set_freq(rt: &mut DesktopRuntime<MemoryDocumentFiles>, prompt: DK, frequency:
 fn seed_constrained_line_sketch(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> u64 {
     let _ = call_wire(rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
     let _ = call_wire(rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
-    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [1.0, 0.0]]});
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [0.1, 0.0]]});
     let line_id = call_wire(rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"]
         .as_u64()
         .unwrap();

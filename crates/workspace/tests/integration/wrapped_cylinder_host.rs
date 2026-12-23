@@ -93,6 +93,7 @@ pub(crate) fn create_cylinder_part(host: &dyn Caller) -> (String, String, f64) {
 }
 
 fn draw_rect_mm(host: &dyn Caller, sk: i64, s0: f64, s1: f64, z0: f64, z1: f64) {
+    let [s0, s1, z0, z1] = [s0, s1, z0, z1].map(|value| value / 10.0);
     for [a, b] in [
         [[s0, z0], [s1, z0]],
         [[s1, z0], [s1, z1]],

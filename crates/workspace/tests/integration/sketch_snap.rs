@@ -49,7 +49,7 @@ fn free_clicks_go_to_the_snap_spacing_of_the_document() {
 #[test]
 fn point_snap_can_be_off_for_drawing_tools() {
     let mut bench = SketchBench::open();
-    bench.add("line", json!({"points": [[0.0, 0.0], [40.0, 0.0]]}));
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
     set_options(
         &mut bench,
         json!({"snapToPoints": false, "snapToGrid": false}),

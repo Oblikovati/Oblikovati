@@ -9,7 +9,7 @@ use serde_json::json;
 use std::f64::consts::PI;
 
 pub(crate) fn add_rect_body_mm(part: &mut TestPart, bounds: [f64; 4], height_mm: f64) {
-    let [x0, y0, x1, y1] = bounds;
+    let [x0, y0, x1, y1] = bounds.map(|side| side / 10.0);
     let client = part.client();
     let sk = client
         .sketch()
@@ -170,7 +170,7 @@ fn thin_extrude_open_polyline_and_closed_profiles_via_add_feature() {
                     ..Default::default()
                 })
                 .expect("sketch");
-            for (a, b) in [([0.0, 0.0], [40.0, 0.0]), ([40.0, 0.0], [40.0, 30.0])] {
+            for (a, b) in [([0.0, 0.0], [4.0, 0.0]), ([4.0, 0.0], [4.0, 3.0])] {
                 client
                     .sketch()
                     .add_entity(&AddSketchEntityArgs {
@@ -222,7 +222,7 @@ fn thin_extrude_open_polyline_and_closed_profiles_via_add_feature() {
             .add_entity(&AddSketchEntityArgs {
                 sketch_index: sk.sketch_index,
                 kind: "rectangle".into(),
-                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![30.0, 20.0])]),
+                points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![3.0, 2.0])]),
                 ..Default::default()
             })
             .expect("rect");
@@ -302,7 +302,7 @@ fn thin_feature_rejects_numeric_thin_thickness() {
         .add_entity(&AddSketchEntityArgs {
             sketch_index: sk.sketch_index,
             kind: "rectangle".into(),
-            points: Some(vec![Some(vec![5.0, 0.0]), Some(vec![10.0, 10.0])]),
+            points: Some(vec![Some(vec![0.5, 0.0]), Some(vec![1.0, 1.0])]),
             ..Default::default()
         })
         .expect("rect");

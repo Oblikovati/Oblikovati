@@ -4,8 +4,8 @@
 use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch_entity_input::{
-        apply_reference_flags, extract_points, points_to_centimetres, refers_to_parameter,
-        require_kept_parameters, resolve_sketch_id, size_cm,
+        apply_reference_flags, extract_points, refers_to_parameter, require_kept_parameters,
+        resolve_sketch_id, size_cm,
     },
     sketch_queries::{constrain_add, sketch_constraint_status, sketch_dimensions, sketch_entities},
 };
@@ -181,19 +181,16 @@ fn find_work_plane_by_id(
         })
 }
 
-/// The two methods make the same entities. Only the unit of plain point numbers is different.
+/// The two methods make the same entities; plain point numbers are centimetres in both (#4426).
 fn sketch_add_entity(
     ws: &mut WorkspaceState,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let mut args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
+    let args: AddSketchEntityArgs = decode_wire_arguments(method, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws
         .edit_part(id, "Add Sketch Entity", |doc| {
-            if method == METHOD_SKETCH_ADD_ENTITY {
-                points_to_centimetres(doc, &mut args);
-            }
             require_kept_parameters(doc, &args)?;
             add_entity_to_part(doc, &args)
         })

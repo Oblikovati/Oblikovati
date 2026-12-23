@@ -16,8 +16,8 @@ const ON_SECOND: [f64; 2] = [2.0, 1.0];
 /// Two lines, one of them not horizontal.
 fn two_lines() -> (SketchBench, [u64; 2]) {
     let mut bench = SketchBench::open();
-    let first = bench.add("line", json!({"points": [[0.0, 0.0], [40.0, 0.0]]}));
-    let second = bench.add("line", json!({"points": [[0.0, 9.0], [40.0, 11.0]]}));
+    let first = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    let second = bench.add("line", json!({"points": [[0.0, 0.9], [4.0, 1.1]]}));
     (bench, [first, second])
 }
 

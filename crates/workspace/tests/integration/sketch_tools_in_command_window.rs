@@ -57,8 +57,8 @@ fn contract_tools_change_the_selected_entities() {
 #[test]
 fn a_constraint_applies_to_the_selected_entities() {
     let mut bench = SketchBench::open();
-    let first = bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
-    let second = bench.add("line", json!({"points": [[0.0, 2.0], [4.0, 3.0]]}));
+    let first = bench.add("line", json!({"points": [[0.0, 0.0], [0.4, 0.0]]}));
+    let second = bench.add("line", json!({"points": [[0.0, 0.2], [0.4, 0.3]]}));
     bench
         .apply("GCPARALLEL", &[first, second])
         .expect("parallel");
@@ -80,7 +80,7 @@ fn a_dimension_without_a_value_keeps_the_measured_size() {
     let mut bench = SketchBench::open();
     let circle = bench.add(
         "circle",
-        json!({"points": [[1.0, 1.0]], "radius": "2.5 cm"}),
+        json!({"points": [[0.1, 0.1]], "radius": "2.5 cm"}),
     );
     bench.apply("DIM", &[circle]).expect("dimension");
     let listed = bench.ok(

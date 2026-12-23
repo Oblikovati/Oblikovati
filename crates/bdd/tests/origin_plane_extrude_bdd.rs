@@ -11,7 +11,7 @@ use oblikovati_api::{
         CreateDocumentArgs, CreateSketchArgs, featureargs,
     },
 };
-use oblikovati_bdd::{AppProcess, LaunchMode, WireCaller};
+use oblikovati_bdd::{AppProcess, LaunchMode, WireCaller, mm_point};
 
 const SKETCH_SIDE_MM: f64 = 10.0;
 const EXTRUDE_DIST_CM: f64 = 2.0;
@@ -119,7 +119,7 @@ fn add_line(
         .add_entity(&AddSketchEntityArgs {
             sketch_index,
             kind: "line".into(),
-            points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+            points: Some(vec![mm_point(p0), mm_point(p1)]),
             ..Default::default()
         })
         .expect("sketch.addEntity(line)");

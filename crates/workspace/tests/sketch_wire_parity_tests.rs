@@ -306,7 +306,7 @@ fn auto_dimension_syncs_exact_allocated_parameter_id_on_part_document() {
         &AddSketchEntityArgs {
             sketch_index: sk,
             kind: "line".into(),
-            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![25.0, 0.0])]),
+            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![2.5, 0.0])]),
             ..Default::default()
         },
     );
