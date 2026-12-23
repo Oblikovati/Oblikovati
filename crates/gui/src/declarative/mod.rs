@@ -7,6 +7,8 @@
 
 mod assembly_panel_specs;
 pub mod assembly_panels;
+pub(crate) mod browser_components;
+pub(crate) mod browser_representations;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;

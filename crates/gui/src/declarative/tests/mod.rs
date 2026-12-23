@@ -2,6 +2,7 @@
 //! Focused unit tests for declarative `oblikovati-command-core` GUI modules.
 
 mod assembly_panels_tests;
+mod browser_rows_tests;
 mod chrome_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;

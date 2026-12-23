@@ -11,6 +11,7 @@ mod panels;
 mod parameters;
 mod preferences;
 pub(in crate::runtime) mod properties;
+mod representations;
 mod requests;
 mod sketch_selection;
 mod themes;

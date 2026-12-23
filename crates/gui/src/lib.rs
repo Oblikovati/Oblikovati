@@ -21,9 +21,9 @@ mod asset_choice;
 pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, GuiMaterialData};
 mod browser;
 pub use browser::{
-    GuiAssemblySelectOther, GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern,
-    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
-    GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve,
+    GuiBrowserBlockInstance, GuiBrowserBody, GuiBrowserCircularPattern, GuiBrowserCurveOnFace,
+    GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind, GuiBrowserLayer,
+    GuiBrowserOccurrence, GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve,
     GuiBrowserRectangularPattern, GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiMaterialChoice,
     GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
 };

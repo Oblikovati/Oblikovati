@@ -5,6 +5,7 @@
 mod asset_choices;
 mod browser_rows;
 mod drawing_sheets;
+mod representations;
 
 use super::DesktopRuntime;
 use oblikovati_api::{
@@ -14,8 +15,9 @@ use oblikovati_api::{
         ListParametersResult, ListPropertiesResult, ListSketchesResult, METHOD_APPEARANCES_LIST,
         METHOD_ASSEMBLY_OCCURRENCES, METHOD_BODY_LIST, METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
         METHOD_DOCUMENTS_GET_UNITS, METHOD_DOCUMENTS_LIST_PROPERTIES, METHOD_MATERIALS_LIST,
-        METHOD_PARAMETERS_LIST, METHOD_SKETCH_LIST, METHOD_TRANSACTION_HISTORY, ParameterInfo,
-        PropertyInfo, SketchSettingsResult, TransactionHistory,
+        METHOD_MODEL_STATES_LIST, METHOD_PARAMETERS_LIST, METHOD_PART_DESIGN_VIEWS_LIST,
+        METHOD_SKETCH_LIST, METHOD_TRANSACTION_HISTORY, ModelStatesResult, ParameterInfo,
+        PartDesignViewsResult, PropertyInfo, SketchSettingsResult, TransactionHistory,
     },
 };
 use oblikovati_foundation::{DocumentId, DocumentKind};
@@ -148,6 +150,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies = bodies.and_then(|r| r.bodies).unwrap_or_default();
         browser_rows::sort_bodies(browser, bodies);
         self.read_part_assets(browser, issues);
+        self.read_representations(browser, issues);
+    }
+
+    fn read_representations(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        let states: Option<ModelStatesResult> = self.query(METHOD_MODEL_STATES_LIST, issues);
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        browser.model_states = states.zip(part).and_then(|(states, part)| {
+            let changes = part.document().model_states().suppression_table();
+            representations::model_states(states, changes)
+        });
+        let views: Option<PartDesignViewsResult> =
+            self.query(METHOD_PART_DESIGN_VIEWS_LIST, issues);
+        browser.part_design_views = views
+            .and_then(|reply| reply.views)
+            .map(representations::design_views);
     }
 
     fn read_part_assets(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
