@@ -26,6 +26,11 @@ pub(super) struct PreviewArea {
 }
 
 impl PreviewArea {
+    /// The numbers of the area, to compare it in a later step.
+    pub(super) fn numbers(&self) -> [usize; 5] {
+        [self.pixels, self.left, self.top, self.right, self.bottom]
+    }
+
     fn add_run(&mut self, y: usize, [start, end]: [usize; 2]) {
         if self.pixels == 0 {
             (self.left, self.top) = (start, y);
