@@ -33,7 +33,8 @@ pub(crate) fn preview(
     components: &ComponentSnapshotRegistry,
     drive: &Drive<'_>,
 ) -> Result<DriveResult, DomainError> {
-    let model = Model::read(doc, components);
+    let mut model = Model::read(doc, components);
+    model.release(drive.joint);
     let start = Placements::read(doc)?;
     let cluster = driven_cluster(&model, &start, drive.joint)?;
     let free = cluster.solved_bodies(None);

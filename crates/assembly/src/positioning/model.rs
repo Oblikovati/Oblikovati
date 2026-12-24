@@ -61,6 +61,20 @@ impl Model {
         model
     }
 
+    /// Let a locked joint move again. A lock stops the motion that comes from other components, but
+    /// the user can still ask for a different position of the joint itself.
+    pub(crate) fn release(&mut self, joint: u64) {
+        let Some(own) = self.joints.get_mut(&joint) else {
+            return;
+        };
+        own.release();
+        let id = RelationId::Joint(joint);
+        let mut relations = self.relations.iter_mut();
+        if let Some(relation) = relations.find(|relation| relation.id == id) {
+            *relation = own.relation();
+        }
+    }
+
     fn read_constraints(
         &mut self,
         doc: &AssemblyDocument,
