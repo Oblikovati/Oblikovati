@@ -32,6 +32,7 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
         ShellPanelKind::ModelStateTable => model_state_table_sections(),
         ShellPanelKind::CommandSearch => command_search_sections(),
         ShellPanelKind::AttachPointCloud => attach_point_cloud_sections(),
+        ShellPanelKind::ImportBodies => import_sections(),
         ShellPanelKind::WindowLayoutDocking => window_layout_docking_sections(),
     }
 }
@@ -187,6 +188,11 @@ fn attach_point_cloud_sections() -> Vec<PanelSection> {
             text("scan_name", "Name (empty: automatic)", "", false),
         ],
     )]
+}
+
+fn import_sections() -> Vec<PanelSection> {
+    let file = text("import_file", "File", "", true);
+    vec![section("import", "File", vec![file])]
 }
 
 fn command_search_sections() -> Vec<PanelSection> {

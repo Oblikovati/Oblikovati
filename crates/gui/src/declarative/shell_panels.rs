@@ -18,6 +18,7 @@ pub enum ShellPanelKind {
     WindowLayoutDocking,
     SketchOptions,
     AttachPointCloud,
+    ImportBodies,
 }
 
 const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
@@ -99,6 +100,12 @@ const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
         "Attach Point Cloud",
         "Type the path of a scan file: LAS, PLY, or text with x y z",
     ),
+    (
+        ShellPanelKind::ImportBodies,
+        "Shell.Import",
+        "Import",
+        "Type the path of a STEP or STL file; its bodies go into the active part",
+    ),
 ];
 
 const _: () = assert!(SHELL_PANEL_META.len() == ShellPanelKind::ALL.len());
@@ -119,6 +126,7 @@ impl ShellPanelKind {
         Self::WindowLayoutDocking,
         Self::SketchOptions,
         Self::AttachPointCloud,
+        Self::ImportBodies,
     ];
 
     /// Canonical command ID for this application shell panel.

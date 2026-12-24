@@ -412,7 +412,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.clear_active_sketch_for_part_feature();
         }
         if keep_open {
-            if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            if let Some(mut spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+                spec.actions.cancel_label = "Done";
                 self.shell.update_property_panel(spec);
             }
         } else {

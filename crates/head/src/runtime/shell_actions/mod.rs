@@ -9,6 +9,7 @@ pub(super) mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;
+mod part_analysis;
 pub(in crate::runtime) mod pictures;
 mod preferences;
 pub(in crate::runtime) mod properties;

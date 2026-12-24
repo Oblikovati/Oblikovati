@@ -37,6 +37,7 @@ mod native_loop_tests;
 mod navigation_tests;
 mod origin_items_tests;
 mod parameter_editor_tests;
+mod part_analysis_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
 mod point_cloud_tests;
