@@ -6,6 +6,7 @@
 
 use super::{
     base_view::BASE_VIEW,
+    items,
     pick::{self, Need, Shape, distance},
     section,
 };
@@ -31,12 +32,21 @@ const VIEW_PANELS: &[&str] = &[
     "Drawing.OverlayView",
     "Drawing.AddCenterline",
 ];
-/// The panels that make one view, at the location that the user clicks last.
-const ONE_VIEW_PANELS: &[&str] = &[
-    "Drawing.SectionView",
-    "Drawing.DetailView",
-    "Drawing.AuxiliaryView",
+/// The commands that end with their last click, and the field that this click fills.
+const LAST_CLICKS: &[(&str, &str)] = &[
+    ("Drawing.SectionView", "location"),
+    ("Drawing.DetailView", "location"),
+    ("Drawing.AuxiliaryView", "location"),
+    (items::BREAK_VIEW, "end"),
 ];
+/// The commands whose panel opens after the user selected the view that they change.
+const VIEW_FIRST: &[&str] = &[
+    items::BREAK_VIEW,
+    "Drawing.BreakOutView",
+    "Drawing.SliceView",
+    "Drawing.OverlayView",
+];
+const FIRST_VIEW: &str = "Select a view or view sketch";
 pub(super) const AUXILIARY_VIEW: &str = "Drawing.AuxiliaryView";
 /// The guide for each click of a command: the command, the field, and the text.
 const PROMPTS: &[(&str, &str, &str)] = &[
@@ -47,6 +57,20 @@ const PROMPTS: &[(&str, &str, &str)] = &[
         "Select a linear model edge for view orientation",
     ),
     (AUXILIARY_VIEW, "location", "Select the view location"),
+    (items::BREAK_VIEW, "view", FIRST_VIEW),
+    (
+        items::BREAK_VIEW,
+        "start",
+        "Select the start point of material to be removed",
+    ),
+    (
+        items::BREAK_VIEW,
+        "end",
+        "Select the end point of material to be removed",
+    ),
+    ("Drawing.BreakOutView", "view", FIRST_VIEW),
+    ("Drawing.SliceView", "view", "Select the view to slice"),
+    ("Drawing.OverlayView", "view", "Select a view"),
     (DETAIL_VIEW, "parent", "Select a view"),
     (DETAIL_VIEW, "center", "Select the fence center"),
     (DETAIL_VIEW, "rim", "Select the end point of the fence"),
@@ -154,7 +178,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match picked(&scene, &field, click.sheet_mm, reach) {
             Ok(pick) => {
                 self.give_pick_to_panel(pick);
-                self.commit_after_location(&field);
+                self.commit_after_last_click(&field);
             }
             Err(reason) => self.status_message = reason,
         }
@@ -173,8 +197,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             if !refused {
                 self.status_message = self.view_tool_prompt();
             }
-            // The panel of a section stays closed until its line is complete.
-            if !self.draws_section_line() {
+            if !self.keeps_panel_closed() {
                 self.shell.update_property_panel(spec);
             }
         }
@@ -186,21 +209,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tool.map_or_else(String::new, missing_click)
     }
 
-    /// The location is the last click of a new section, detail, or auxiliary view, thus it also
-    /// closes the panel.
-    fn commit_after_location(&mut self, field: &SheetField) {
+    /// The panel of a section stays closed until its line is complete, and that of a change of a
+    /// view until the user selected the view.
+    pub(super) fn keeps_panel_closed(&self) -> bool {
+        let tool = self.workspace.repl().active_tool();
+        let waits = tool.is_some_and(|tool| {
+            VIEW_FIRST.contains(&tool.command_id())
+                && next_field(&tool.panel_spec()).is_some_and(|it| it.is_empty && it.id == "view")
+        });
+        waits || self.draws_section_line()
+    }
+
+    /// The last click of a command that makes one thing also closes its panel.
+    fn commit_after_last_click(&mut self, field: &SheetField) {
         let tool = self.workspace.repl().active_tool();
         let ends = tool.is_some_and(|tool| {
             tool.launch_mode() == ToolLaunchMode::Create
-                && ONE_VIEW_PANELS.contains(&tool.command_id())
+                && LAST_CLICKS.contains(&(tool.command_id(), field.id.as_str()))
                 && tool.panel_spec().is_valid()
         });
-        if ends && field.id == "location" {
+        if ends {
             self.commit_panel_tool(false);
         }
     }
 
-    /// The view that is selected on the sheet is the parent of a new view.
+    /// The view that is selected on the sheet is the parent of a new view. The command takes the
+    /// selection, thus the next command asks for its own view.
     pub(in crate::runtime) fn start_from_selected_view(&mut self) {
         let tool = self.workspace.repl().active_tool();
         let tool = tool.filter(|tool| is_view_panel(tool.command_id()));
@@ -212,6 +246,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let takes_view = field.is_some_and(|field| VIEW_FIELDS.contains(&field.id.as_str()));
         if takes_view && let Some(id) = self.selected_sheet_view() {
             let role = "view".to_owned();
+            self.drawing_canvas.select(None);
             self.give_pick_to_panel(ToolPick::Entity { id, role });
         }
     }
@@ -219,7 +254,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The lines that show the selections of the open panel on the sheet.
     pub(super) fn panel_marks(&self) -> Vec<Vec<[f64; 2]>> {
         let tool = self.workspace.repl().active_tool();
-        let tool = tool.filter(|tool| is_view_panel(tool.command_id()));
+        // The lines of a break show its ends already.
+        let tool = tool.filter(|tool| {
+            is_view_panel(tool.command_id()) && tool.command_id() != items::BREAK_VIEW
+        });
         tool.map_or_else(Vec::new, |tool| marks(&tool.commit_values()))
     }
 }
@@ -339,4 +377,12 @@ fn fence(center: [f64; 2], rim: [f64; 2], is_box: bool) -> Vec<[f64; 2]> {
     (0..=FENCE_SEGMENTS)
         .map(|step| on_circle(angle(step)))
         .collect()
+}
+
+/// The view that a change belongs to, for example the view of a new break.
+pub(super) fn changed_view(tool: &dyn InteractiveTool) -> Option<String> {
+    let Some(PanelValue::Selection(tags)) = tool.commit_values().remove("view") else {
+        return None;
+    };
+    tags.first()?.strip_prefix("view:").map(str::to_owned)
 }

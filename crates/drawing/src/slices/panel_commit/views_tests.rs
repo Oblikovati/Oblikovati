@@ -14,7 +14,7 @@ use oblikovati_api::types::{
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolPick};
 
-fn drawing() -> DrawingDocument {
+pub(super) fn drawing() -> DrawingDocument {
     let mut doc = DrawingDocument::new();
     doc.set_model_reference("block.opd").unwrap();
     let mut tool = started("Drawing.BaseView", &[[100.0, 150.0]]);
@@ -23,7 +23,7 @@ fn drawing() -> DrawingDocument {
     doc
 }
 
-fn ok(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) {
+pub(super) fn ok(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) {
     DrawingCommandSlice::commit_panel(doc, tool, None).unwrap();
 }
 
@@ -33,7 +33,7 @@ fn refusal(doc: &mut DrawingDocument, tool: &dyn InteractiveTool) -> String {
 }
 
 /// A tool with a click on the view "Front" and then the clicks.
-fn on_front(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
+pub(super) fn on_front(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
     let mut tool = started(command, &[]);
     tool.on_viewport_pick(view("Front"));
     for click in clicks {
@@ -47,7 +47,7 @@ fn on_front(command: &str, clicks: &[[f64; 2]]) -> Box<dyn InteractiveTool> {
     tool
 }
 
-fn view(name: &str) -> ToolPick {
+pub(super) fn view(name: &str) -> ToolPick {
     let (id, role) = (name.to_owned(), "view".to_owned());
     ToolPick::Entity { id, role }
 }

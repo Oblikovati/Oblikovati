@@ -118,10 +118,28 @@ pub enum GuiDrawingSheetAction {
         drawing: u64,
         view: String,
     },
-    /// Open the panel of a break of a view.
-    EditBreak {
+    /// Show where a change of a view is on the sheet, for example a break.
+    SelectItem {
         drawing: u64,
         view: String,
+        item: String,
+    },
+    /// Open the panel of a change of a view.
+    EditItem {
+        drawing: u64,
+        view: String,
+        item: String,
+    },
+    DeleteItem {
+        drawing: u64,
+        view: String,
+        item: String,
+    },
+    /// Show or hide the lines of the crop of a view.
+    ShowCropLines {
+        drawing: u64,
+        view: String,
+        show: bool,
     },
 }
 

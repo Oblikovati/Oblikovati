@@ -3,7 +3,7 @@
 
 use super::{
     SheetPen, annotations::ViewBounds, draw_annotations, draw_callouts, draw_dimension,
-    draw_parts_lists, draw_sheet_sketches, draw_view, frame::draw_frame,
+    draw_parts_lists, draw_sheet_sketches, draw_view, frame::draw_frame, items,
 };
 use crate::{
     model::{DrawingAnnotationDefinition, DrawingBaseViewDefinition, DrawingDocument},
@@ -53,6 +53,7 @@ pub(in crate::slices) fn sheet_scene(
     draw_frame(&mut scene, doc, index, size);
     draw_views(&mut scene, &sheet.views, &model.projected);
     let bounds: ViewBounds = scene.views.iter().cloned().collect();
+    scene.items = items::items(&sheet.views, &bounds);
     draw_callouts(&mut scene, &sheet.views, &bounds);
     draw_sheet_sketches(&mut scene, sheet);
     draw_annotations(&mut scene, doc, index, &bounds);

@@ -4,6 +4,7 @@
 mod followed_dimensions;
 #[cfg(test)]
 mod followed_dimensions_tests;
+mod item_tools;
 mod panel_commit;
 mod panel_rules;
 mod panel_tools;

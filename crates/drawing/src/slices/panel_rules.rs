@@ -23,8 +23,19 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         "Drawing.CreateSheetFormat" => panel.set_enabled("fit", false),
         "Drawing.EditSection" => view_panel::lock_section(panel),
         "Drawing.EditDetail" => view_panel::lock_detail(panel),
+        "Drawing.BreakView" => adapt_break(panel, mode),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
+    }
+}
+
+fn adapt_break(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
+    // The jagged line of the first style has no symbols.
+    let has_symbols = view_panel::is_chosen(panel, "break_style", "Structural");
+    panel.set_enabled("symbols", has_symbols);
+    // The break of the parent is an item of its own, thus the user changes it there.
+    if mode != ToolLaunchMode::Create {
+        view_panel::remove(panel, "propagate");
     }
 }
 

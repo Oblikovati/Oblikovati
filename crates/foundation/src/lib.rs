@@ -27,6 +27,7 @@ mod planar_region;
 mod property;
 mod quantity;
 mod resource;
+mod sheet_item;
 mod sheet_scene;
 mod tolerance_format;
 #[cfg(test)]
@@ -110,6 +111,7 @@ pub use property::{
 };
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
+pub use sheet_item::{SheetItem, SheetItemKind};
 pub use sheet_scene::{SheetInk, SheetScene, SheetText};
 pub use tolerance_format::{StandardToleranceRow, ToleranceFormat};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};

@@ -13,8 +13,8 @@ pub use break_out::{
     DrawingBreakOutDepthMode, DrawingBreakOutEdit, DrawingBreakOutSpec, next_break_out_name,
 };
 pub use break_view::{
-    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakEdit,
-    DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle, next_break_name,
+    DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakOrientation,
+    DrawingBreakSpec, DrawingBreakStyle, next_break_name,
 };
 pub use centerlines::{DrawingCenterlines, drawing_view_bounds};
 pub use crop_view::{
@@ -23,10 +23,12 @@ pub use crop_view::{
 };
 mod datum_feature;
 mod detail;
+mod view_items;
 pub use detail::{
     DetailCutoutShape, DetailFenceShape, DrawingDetailPropertiesEdit, DrawingDetailSpec,
     next_detail_identifier,
 };
+pub(crate) use view_items::items_of;
 mod dimension;
 mod dimension_anchor;
 mod dimension_ops;

@@ -35,7 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let views = views.and_then(|reply| reply.views).unwrap_or_default();
             let rows = views.into_iter().map(view_row);
             sheet.views = rows.filter_map(|row| note(row, issues)).collect();
-            self.name_the_letters(&mut sheet.views);
+            self.complete_rows(&mut sheet.views);
         }
         Some(GuiDrawingDocument {
             sheets,
@@ -45,8 +45,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    /// The API does not give the letter of a section or a detail, thus it comes from the drawing.
-    fn name_the_letters(&self, rows: &mut [GuiDrawingBaseViewDefinition]) {
+    /// The API gives no letter of a section or a detail and no change of a view, thus they come
+    /// from the drawing.
+    fn complete_rows(&self, rows: &mut [GuiDrawingBaseViewDefinition]) {
+        let sheet = self.active_sheet();
+        for item in sheet.iter().flat_map(|sheet| &sheet.items) {
+            if let Some(row) = rows.iter_mut().find(|row| row.name == item.view) {
+                row.items.push(item.clone());
+            }
+        }
         for view in self.workspace.active_drawing_views().unwrap_or_default() {
             if let Some(row) = rows.iter_mut().find(|row| row.name == view.name) {
                 row.identifier = view.identifier;

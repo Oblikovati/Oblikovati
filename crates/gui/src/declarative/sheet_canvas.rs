@@ -82,6 +82,7 @@ impl<'a> SheetPainter<'a> {
                 GuiSheetMarkShape::Boundary => {
                     self.list.add_rect(min, max, MARK).thickness(1.5).build();
                 }
+                GuiSheetMarkShape::NameOnly => {}
                 GuiSheetMarkShape::Direction(towards) => {
                     let [tip, a, b] = triangle(min, max, towards);
                     self.list.add_triangle(tip, a, b, MARK).filled(true).build();

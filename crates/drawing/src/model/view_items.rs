@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The changes of a view under one set of names: breaks, break-outs, crops, slices, overlays, and
+//! sketches (#4434).
+
+use super::{DrawingBaseViewDefinition, DrawingDocument, DrawingError, break_view::view_index};
+use oblikovati_foundation::{SheetItem, SheetItemKind};
+
+/// The changes of a view in the order in which the browser shows them.
+pub(crate) fn items_of(view: &DrawingBaseViewDefinition) -> Vec<SheetItem> {
+    let item = |name: &str, kind| SheetItem::new(&view.name, name, kind);
+    let with_sketch = |name: &str, kind, sketch: &str| SheetItem {
+        sketch: sketch.to_owned(),
+        ..item(name, kind)
+    };
+    let mut items = Vec::new();
+    items.extend(
+        view.breaks
+            .iter()
+            .map(|it| item(&it.name, SheetItemKind::Break)),
+    );
+    let break_outs = view.break_outs.iter();
+    items.extend(
+        break_outs.map(|it| with_sketch(&it.name, SheetItemKind::BreakOut, &it.source_sketch)),
+    );
+    items.extend(view.crop.iter().map(|it| SheetItem {
+        shows_lines: it.display_cut_lines,
+        ..with_sketch(
+            &it.name,
+            SheetItemKind::Crop,
+            it.source_sketch.as_deref().unwrap_or(""),
+        )
+    }));
+    items.extend(
+        view.slices
+            .iter()
+            .map(|it| item(&it.name, SheetItemKind::Slice)),
+    );
+    items.extend(
+        view.overlays
+            .iter()
+            .map(|it| item(&it.name, SheetItemKind::Overlay)),
+    );
+    items.extend(
+        view.sketches
+            .iter()
+            .map(|it| item(&it.name, SheetItemKind::Sketch)),
+    );
+    items
+}
+
+impl DrawingBaseViewDefinition {
+    /// The type of the change with a name.
+    pub(crate) fn item_kind(&self, name: &str) -> Result<SheetItemKind, DrawingError> {
+        let items = items_of(self);
+        let found = items.iter().find(|item| item.name == name);
+        found.map(|item| item.kind).ok_or_else(|| {
+            let names: Vec<_> = items.iter().map(|item| item.name.as_str()).collect();
+            let view = &self.name;
+            DrawingError(format!(
+                "item {name:?} of view {view:?}: expected one of {names:?}"
+            ))
+        })
+    }
+
+    /// The change that takes its shape from a sketch of this view.
+    fn user_of_sketch(&self, sketch: &str) -> Option<String> {
+        let items = items_of(self);
+        let mut users = items.into_iter().filter(|item| item.sketch == sketch);
+        users.next().map(|item| item.name)
+    }
+}
+
+impl DrawingDocument {
+    /// Remove a change from a view, with the name that the browser shows.
+    pub(crate) fn remove_view_item(
+        &mut self,
+        sheet: usize,
+        view: &str,
+        item: &str,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, view)?;
+        match target.views[index].item_kind(item)? {
+            SheetItemKind::Break => self.remove_view_break(sheet, view, item),
+            SheetItemKind::BreakOut => self.remove_view_break_out(sheet, view, item),
+            SheetItemKind::Crop => self.remove_view_crop(sheet, view),
+            SheetItemKind::Slice => self.remove_view_slice(sheet, view, item),
+            SheetItemKind::Overlay => self.remove_view_overlay(sheet, view, item),
+            SheetItemKind::Sketch => self.remove_view_sketch(sheet, view, item),
+        }
+    }
+
+    fn remove_view_sketch(
+        &mut self,
+        sheet: usize,
+        view: &str,
+        sketch: &str,
+    ) -> Result<(), DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, view)?;
+        let slices = target.views.iter().flat_map(|it| &it.slices);
+        let mut slices = slices.filter(|it| it.source_view == view && it.source_sketch == sketch);
+        let user = target.views[index].user_of_sketch(sketch);
+        if let Some(user) = user.or_else(|| slices.next().map(|it| it.name.clone())) {
+            return Err(DrawingError(format!(
+                "sketch {sketch:?}: expected a sketch that no item uses, but {user:?} uses it"
+            )));
+        }
+        target.views[index].sketches.retain(|it| it.name != sketch);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "view_items_tests.rs"]
+mod tests;

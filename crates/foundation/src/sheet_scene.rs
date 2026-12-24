@@ -4,7 +4,7 @@
 //! The drawing crate makes the scene and the user interface paints it. They do not depend on each
 //! other, thus the types of the scene are here (#4399).
 
-use crate::{Defect, PlanarCurve};
+use crate::{Defect, PlanarCurve, SheetItem};
 
 /// The type of a line or of a text on a sheet; the reader chooses the colour and the line type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -70,6 +70,8 @@ pub struct SheetScene {
     pub curves: Vec<(usize, PlanarCurve)>,
     /// The position of the text of each dimension with its name, thus a user can open it.
     pub dimensions: Vec<(String, [f64; 2])>,
+    /// The changes of the views, for example the breaks.
+    pub items: Vec<SheetItem>,
     /// What the sheet cannot show, each with its reason.
     pub defects: Vec<Defect>,
 }
@@ -93,6 +95,7 @@ impl SheetScene {
             views: Vec::new(),
             curves: Vec::new(),
             dimensions: Vec::new(),
+            items: Vec::new(),
             defects: Vec::new(),
         }
     }

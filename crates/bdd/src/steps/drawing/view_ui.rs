@@ -111,8 +111,9 @@ pub(crate) fn view_of_kind(world: &BddWorld, kind: &str) -> DrawingViewInfo {
     found.unwrap_or_else(|| panic!("view of the kind {kind:?}: expected one, got {views:?}"))
 }
 
-/// The curves of a view on the screen: left, top, width, height. A view without curves fails.
-pub(crate) fn view_on_screen(world: &BddWorld, view: &str) -> [i16; 4] {
+/// The lower left and the upper right corner of the curves of a view, in millimetres of the sheet.
+/// A view without curves fails.
+pub(crate) fn view_corners_mm(world: &BddWorld, view: &str) -> [[f64; 2]; 2] {
     let args = ViewCurvesArgs { view: view.into() };
     let client = world.client().expect("wire client");
     let curves = client.drawing_views().curves(&args);
@@ -124,8 +125,12 @@ pub(crate) fn view_on_screen(world: &BddWorld, view: &str) -> [i16; 4] {
         let values = ends().map(|end| end[k]);
         values.reduce(pick).unwrap_or_default()
     };
-    let low = [corner(f64::min, 0), corner(f64::min, 1)];
-    let high = [corner(f64::max, 0), corner(f64::max, 1)];
+    [f64::min, f64::max].map(|pick| [0, 1].map(|k| corner(pick, k)))
+}
+
+/// The curves of a view on the screen: left, top, width, height.
+pub(crate) fn view_on_screen(world: &BddWorld, view: &str) -> [i16; 4] {
+    let [low, high] = view_corners_mm(world, view);
     let [left, bottom] = sheet_mm_to_screen(world, low);
     let [right, top] = sheet_mm_to_screen(world, high);
     [left, top, right - left, bottom - top]

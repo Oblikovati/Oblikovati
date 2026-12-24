@@ -101,7 +101,7 @@ fn add_button(panel: &mut PropertyPanelSpec, field: &str, (id, label): (&str, &s
     }
 }
 
-fn remove(panel: &mut PropertyPanelSpec, field: &str) {
+pub(super) fn remove(panel: &mut PropertyPanelSpec, field: &str) {
     for section in &mut panel.sections {
         section.controls.retain(|control| control.id() != field);
     }
@@ -114,6 +114,15 @@ pub(super) fn is_checked(panel: &PropertyPanelSpec, field: &str) -> bool {
         _ => None,
     });
     toggles.any(|(id, checked)| id == field && checked)
+}
+
+/// A list or a group of buttons shows this choice.
+pub(super) fn is_chosen(panel: &PropertyPanelSpec, field: &str, choice: &str) -> bool {
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls.any(|control| match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } => id == field && selected == choice,
+        _ => false,
+    })
 }
 
 /// A new view starts with a free identifier, and a new base view with the model in the middle of

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What OK does in the panel of a drawing command (#4399).
 
+mod breaks;
 mod detail_edit;
 #[cfg(test)]
 mod detail_edit_tests;
 mod dimension;
+mod items;
+#[cfg(test)]
+mod items_tests;
 mod notes;
 mod section_edit;
 #[cfg(test)]
@@ -26,6 +30,7 @@ mod views_tests;
 
 pub(super) use detail_edit::detail_tool;
 pub(super) use dimension::dimension_tool;
+pub(super) use items::item_tool;
 pub(super) use notes::{note_tool, turn_note};
 pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};
 pub(super) use sheet::{CORNERS, format_tool, sheet_tool};
@@ -109,6 +114,14 @@ impl PanelInput {
         }
     }
 
+    /// The name of the change that the panel opened; empty in the panel of a new one.
+    fn item_name(&self) -> &str {
+        match self.picks.get("item") {
+            Some(PanelValue::Text(name)) => name,
+            _ => "",
+        }
+    }
+
     /// The name of the view that the user clicked for a selector.
     fn view(&self, id: &str) -> Result<&str, DomainError> {
         let picked = self.picked(id);
@@ -163,6 +176,14 @@ fn sheet_position(text: &str) -> Option<[f64; 2]> {
     Some([x.parse().ok()?, y.parse().ok()?])
 }
 
+pub(super) fn break_guide(
+    tool: &dyn InteractiveTool,
+    corners: [[f64; 2]; 2],
+    at: [f64; 2],
+) -> Result<Vec<Vec<[f64; 2]>>, DomainError> {
+    breaks::guide(&PanelInput::of(tool), corners, at)
+}
+
 pub(super) fn commit_panel(
     doc: &mut DrawingDocument,
     tool: &dyn InteractiveTool,
@@ -188,7 +209,7 @@ pub(super) fn commit_panel(
         "Drawing.SectionArrowhead" => {
             section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
         }
-        "Drawing.BreakView" => view_changes::add_break(doc, &input),
+        "Drawing.BreakView" => breaks::commit(doc, &input, tool.launch_mode()),
         "Drawing.BreakOutView" => view_changes::add_break_out(doc, &input),
         "Drawing.SliceView" => view_changes::slice(doc, &input),
         "Drawing.AddCenterline" => add_centerlines(doc, &input),

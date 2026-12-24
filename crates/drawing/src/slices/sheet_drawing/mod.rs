@@ -9,11 +9,13 @@ mod callouts_tests;
 mod dimension_graphics;
 mod frame;
 mod general_table;
+mod items;
 mod scene;
 #[cfg(test)]
 mod tests;
 mod text_notes;
 
+use annotations::ViewBounds;
 pub(super) use annotations::{draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;

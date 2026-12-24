@@ -60,7 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the panel of a tool. A text has its own window, which opens after the click for the
     /// location; a panel in front of that window takes the keyboard and the mouse from it.
     pub(in crate::runtime) fn open_tool_panel(&mut self, spec: PropertyPanelSpec) {
-        if is_text_command(&spec.command_id) || self.draws_section_line() {
+        if is_text_command(&spec.command_id) || self.keeps_panel_closed() {
             self.shell.close_property_panel();
             return;
         }

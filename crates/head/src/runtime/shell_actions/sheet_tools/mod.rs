@@ -8,6 +8,7 @@ mod auxiliary;
 mod base_view;
 mod commands;
 mod dimension;
+mod items;
 mod pick;
 mod section;
 mod sheet_menu;
@@ -54,6 +55,8 @@ pub(in crate::runtime) struct SheetToolState {
     pointer: Option<[f64; 2]>,
     /// The name of the note with the grips; empty when no note is selected.
     selected_text: String,
+    /// The view and the name of the change that the user selected in the browser.
+    selected_item: Option<(String, String)>,
     /// The user picked up the view of the open panel, and the next click puts it down.
     holds_view: bool,
     /// How many times the user asked for the full sheet.
@@ -351,11 +354,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         lines.extend(self.dimension_ghost());
         lines.extend(self.panel_marks());
         lines.extend(self.leader_ghost());
+        lines.extend(self.selected_item_lines());
+        let break_guide = self.break_guide();
+        lines.extend(break_guide.iter().cloned());
         let auxiliary = self.auxiliary_preview();
         lines.extend(auxiliary.iter().map(|shown| shown.guide.clone()));
         let mut marks = self.view_marks();
-        let follows_pointer = self.runs_general_dimension() || auxiliary.is_some();
+        let follows_pointer =
+            self.runs_general_dimension() || auxiliary.is_some() || self.places_break();
         marks.extend(auxiliary.map(|shown| shown.mark));
+        marks.extend(
+            break_guide
+                .iter()
+                .map(|line| items::line_mark("Break Guide", line)),
+        );
+        let selected = self.selected_item_lines();
+        marks.extend(
+            selected
+                .iter()
+                .map(|line| items::line_mark("Selected Item", line)),
+        );
         let lines = lines.into_iter().map(|line| (SheetInk::Dimension, line));
         GuiSheetTool {
             preview: lines.collect(),

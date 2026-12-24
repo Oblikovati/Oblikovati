@@ -5,6 +5,7 @@ use crate::{
     codec::SavedDrawingLine,
     model::{DrawingBaseViewDefinition, DrawingViewSketchEntity},
     models::DrawingModels,
+    presentation::circle_line,
     projection::{ProjectedDrawingView, SheetCurve},
     tolerances::{GEOM_EPS, NORM_EPS},
 };
@@ -226,6 +227,20 @@ fn append_view_sketches(view: &DrawingBaseViewDefinition, geom: &mut ViewGeometr
             append_sketch_entity(origin, entity, geom);
         }
     }
+}
+
+/// The lines of a sketch of a view on the sheet.
+pub(super) fn sketch_lines(view: &DrawingBaseViewDefinition, name: &str) -> Vec<Vec<[f64; 2]>> {
+    let origin = [view.center_x_mm, view.center_y_mm];
+    let mut shown = ViewGeometry::default();
+    let sketch = view.sketches.iter().find(|sketch| sketch.name == name);
+    for entity in sketch.iter().flat_map(|sketch| &sketch.entities) {
+        append_sketch_entity(origin, entity, &mut shown);
+    }
+    let segments = shown.segments.iter().map(|it| vec![it.start, it.end]);
+    let circles = shown.arcs.iter();
+    let circles = circles.map(|it| circle_line(it.center_mm, it.radius_mm));
+    segments.chain(circles).collect()
 }
 
 fn append_sketch_entity(o: [f64; 2], entity: &DrawingViewSketchEntity, geom: &mut ViewGeometry) {

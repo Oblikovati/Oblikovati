@@ -15,8 +15,9 @@ mod shading_tests;
 mod tests;
 mod window;
 
+pub(crate) use breaks::{break_line, break_lines};
 pub(crate) use model_edges::ModelEdges;
-pub(crate) use window::boundary_window;
+pub(crate) use window::{boundary_ring, boundary_window, circle_line};
 
 use crate::{
     model::{DrawingBaseViewDefinition, DrawingDetailSpec},

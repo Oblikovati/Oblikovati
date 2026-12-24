@@ -343,14 +343,19 @@ pub(super) const BREAK_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
             "Orientation",
             &["Horizontal", "Vertical"],
             "Horizontal",
-        ),
+        )
+        .with_look(FieldLook::Radio),
         FieldBlueprint::choice(
             "break_style",
             "Style",
-            &["Structural", "Rectangular"],
+            &["Rectangular", "Structural"],
             "Structural",
-        ),
+        )
+        .with_look(FieldLook::Radio),
+        millimetres("display", "Display", "1"),
         millimetres("gap", "Gap (mm)", "5"),
+        FieldBlueprint::choice("symbols", "Symbols", &["1", "2", "3"], "1"),
+        FieldBlueprint::toggle("propagate", "Propagate to parent view", false),
     ],
 )];
 

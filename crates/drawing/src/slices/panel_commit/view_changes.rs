@@ -4,8 +4,8 @@
 use super::PanelInput;
 use crate::{
     model::{
-        DrawingBaseViewDefinition, DrawingBreakEdit, DrawingBreakOutDepthMode, DrawingBreakOutEdit,
-        DrawingBreakStyle, DrawingDocument, are_related_views,
+        DrawingBaseViewDefinition, DrawingBreakOutDepthMode, DrawingBreakOutEdit, DrawingDocument,
+        are_related_views,
     },
     slices::{
         DrawingCommandSlice,
@@ -13,46 +13,8 @@ use crate::{
         wire_views_ext::add_slice,
     },
 };
-use oblikovati_api::wire::{
-    AddBreakViewArgs, AddBreakoutViewArgs, METHOD_DRAWING_VIEWS_ADD_BREAK,
-    METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
-};
+use oblikovati_api::wire::{AddBreakoutViewArgs, METHOD_DRAWING_VIEWS_ADD_BREAKOUT};
 use oblikovati_foundation::DomainError;
-
-pub(super) fn add_break(
-    doc: &mut DrawingDocument,
-    input: &PanelInput,
-) -> Result<String, DomainError> {
-    let view = target(doc, input)?;
-    let is_vertical = input.shown("orientation")? == "Vertical";
-    let axis = usize::from(is_vertical);
-    let center = [view.center_x_mm, view.center_y_mm][axis];
-    let request = AddBreakViewArgs {
-        parent_view: view.name.clone(),
-        orientation: input.shown("orientation")?.to_ascii_lowercase(),
-        gap_start_mm: input.point("start")?[axis] - center,
-        gap_end_mm: input.point("end")?[axis] - center,
-        ..AddBreakViewArgs::default()
-    };
-    let request = encode_json(&request)?;
-    DrawingCommandSlice::dispatch_wire(doc, None, METHOD_DRAWING_VIEWS_ADD_BREAK, &request)?;
-    let is_structural = input.shown("break_style")? == "Structural";
-    let edit = DrawingBreakEdit {
-        style: Some(if is_structural {
-            DrawingBreakStyle::Structural
-        } else {
-            DrawingBreakStyle::Rectangular
-        }),
-        gap_mm: Some(input.length("gap")?),
-        ..DrawingBreakEdit::default()
-    };
-    let (view, sheet) = (&view.name, doc.active_sheet());
-    let added = find_view(doc, sheet, view)?.breaks.last();
-    let name = added.map(|item| item.name.clone()).unwrap_or_default();
-    doc.edit_view_break(sheet, view, &name, edit)
-        .map_err(|cause| wire_err("break", cause))?;
-    Ok(format!("Added {name} to view {view}"))
-}
 
 pub(super) fn add_break_out(
     doc: &mut DrawingDocument,
@@ -97,7 +59,7 @@ pub(super) fn slice(doc: &mut DrawingDocument, input: &PanelInput) -> Result<Str
     Ok(format!("Sliced view {}", view.name))
 }
 
-fn target(
+pub(super) fn target(
     doc: &DrawingDocument,
     input: &PanelInput,
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
