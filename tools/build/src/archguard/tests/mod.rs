@@ -326,7 +326,7 @@ fn legacy_bridge_is_retired_across_all_crates() {
     let sketch_rule = rules::crate_rule("oblikovati-sketch").expect("sketch rule");
     assert!(sketch_rule.enforces_bc_strict());
     assert!(sketch_rule.enforces_cad_precision());
-    assert_eq!(sketch_rule.max_facade_items, 36);
+    assert_eq!(sketch_rule.max_facade_items, 35);
     assert!(rules::crate_rule("oblikovati-model").is_none());
 
     // No crate may import or reference `oblikovati_*::legacy`.
