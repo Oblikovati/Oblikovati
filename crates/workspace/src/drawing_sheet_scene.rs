@@ -5,8 +5,16 @@ use crate::{
     DocumentFiles, OpenDocument, Workspace, WorkspaceDependencies, WorkspaceError,
     host::resolve_drawing_source_part, workspace_state::WorkspaceState,
 };
-use oblikovati_drawing::{DrawingCommandSlice, ProjectedDrawingView};
+use oblikovati_api::{
+    types::BOM_PARTS_ONLY,
+    wire::{BOMRowInfo, BOMViewResult, METHOD_ASSEMBLY_BOM_VIEW},
+};
+use oblikovati_assembly::AssemblyCommandSlice;
+use oblikovati_drawing::{
+    DrawingCommandSlice, DrawingPartsListRow, DrawingSheetModel, ProjectedDrawingView,
+};
 use oblikovati_foundation::{Defect, DocumentId, SheetScene};
+use serde_json::json;
 use std::collections::BTreeSet;
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -62,31 +70,83 @@ fn shown_documents(links: &WorkspaceDependencies, id: DocumentId) -> BTreeSet<Do
 fn sheet_scene(state: &mut WorkspaceState, id: DocumentId) -> Result<SheetScene, WorkspaceError> {
     let part = resolve_drawing_source_part(state, id);
     let part = part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-    let (views, defect) = shown_views(state, id);
+    let (projected, defect) = match shown_views(state, id) {
+        Ok(views) => (views, None),
+        Err(cause) => (Vec::new(), Some(views_defect(id, &cause))),
+    };
+    let model = DrawingSheetModel {
+        projected,
+        part: part.as_deref(),
+        parts: parts_list_rows(state, id),
+    };
     let drawing = state.require_drawing(id)?.document();
-    let mut scene = DrawingCommandSlice::sheet_scene(drawing, &views, part.as_deref())?;
+    let mut scene = DrawingCommandSlice::sheet_scene(drawing, &model)?;
     scene.defects.extend(defect);
     Ok(scene)
+}
+
+/// Write the sheet that the display shows. A model that cannot be shown stops the export, because
+/// a file cannot tell its reader that views are missing.
+pub(crate) fn export_sheet_dxf(
+    state: &mut WorkspaceState,
+    id: DocumentId,
+    request_json: &str,
+) -> Result<String, WorkspaceError> {
+    let part = resolve_drawing_source_part(state, id);
+    let part = part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
+    let model = DrawingSheetModel {
+        projected: shown_views(state, id)?,
+        part: part.as_deref(),
+        parts: parts_list_rows(state, id),
+    };
+    let drawing = state.require_drawing(id)?.document();
+    let reply = DrawingCommandSlice::export_dxf(drawing, &model, request_json)?;
+    Ok(reply)
+}
+
+/// The parts-only BOM of the model, or why the model has none.
+fn parts_list_rows(
+    state: &WorkspaceState,
+    drawing: DocumentId,
+) -> Result<Vec<DrawingPartsListRow>, String> {
+    let source = state.dependencies().primary_source_of(drawing);
+    let source = source.and_then(|id| state.document(id));
+    let source = source.ok_or("the model of the drawing is not open")?;
+    let assembly = source.as_assembly();
+    let assembly = assembly.ok_or("the model is a part, not an assembly")?;
+    let request = json!({ "view": BOM_PARTS_ONLY }).to_string();
+    let reply = AssemblyCommandSlice::dispatch_query(
+        assembly.document(),
+        METHOD_ASSEMBLY_BOM_VIEW,
+        &request,
+    );
+    let reply = reply.map_err(|cause| cause.to_string())?;
+    let bom: BOMViewResult = serde_json::from_str(&reply).map_err(|cause| cause.to_string())?;
+    let rows = bom.rows.unwrap_or_default().into_iter();
+    Ok(rows.map(parts_list_row).collect())
+}
+
+fn parts_list_row(row: BOMRowInfo) -> DrawingPartsListRow {
+    DrawingPartsListRow {
+        item: row.item_number,
+        part_number: row.part_number,
+        description: row.description,
+        quantity: row.quantity,
+    }
 }
 
 fn shown_views(
     state: &mut WorkspaceState,
     id: DocumentId,
-) -> (Vec<ProjectedDrawingView>, Option<Defect>) {
-    let shown = evaluate_new_assembly(state, id).and_then(|()| state.project_drawing(id));
-    match shown {
-        Ok(views) => (views, None),
-        Err(cause) => {
-            let expected = "views that show the model of the drawing";
-            let defect = Defect::new(
-                "drawing.views",
-                id.raw().to_string(),
-                cause.to_string(),
-                expected,
-            );
-            (Vec::new(), Some(defect))
-        }
-    }
+) -> Result<Vec<ProjectedDrawingView>, WorkspaceError> {
+    evaluate_new_assembly(state, id)?;
+    state.project_drawing(id)
+}
+
+fn views_defect(id: DocumentId, cause: &WorkspaceError) -> Defect {
+    let expected = "views that show the model of the drawing";
+    let at = id.raw().to_string();
+    Defect::new("drawing.views", at, cause.to_string(), expected)
 }
 
 /// The first drawing of an assembly can be older than the first evaluation of the assembly.

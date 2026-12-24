@@ -21,10 +21,12 @@ mod tolerances;
 mod view_frame;
 #[cfg(test)]
 mod view_frame_tests;
-// --- Narrow Public Bounded-Context Facade (14 items <= 30 ceiling) ---
+// --- Narrow Public Bounded-Context Facade (17 items <= 30 ceiling) ---
 pub use codec::{DrawingCodec, SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
-pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingRecipe};
+pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingPartsListRow, DrawingRecipe};
 pub use policy::{DISPLAY_MESH, modelling_policy};
 pub use projection::{DrawingProjectionService, ProjectedDrawingView};
 pub use shaded::ShadedDrawingTriangle;
-pub use slices::{DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice};
+pub use slices::{
+    DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice, DrawingSheetModel,
+};

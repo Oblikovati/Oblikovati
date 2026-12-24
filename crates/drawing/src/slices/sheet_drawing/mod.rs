@@ -13,15 +13,18 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
-pub(super) use annotations::draw_annotations;
+pub(super) use annotations::{draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;
 pub(super) use frame::draw_frame;
-pub(super) use scene::{points_of, sheet_scene};
+pub(super) use scene::sheet_scene;
 
 use super::wire_view_geom::{ViewArc, ViewGeometry, append_curve};
 use crate::{
-    model::{DrawingSheetRecipe, DrawingSheetSketchEntity},
+    model::{
+        DrawingBaseViewDefinition, DrawingSheetRecipe, DrawingSheetSketchEntity,
+        drawing_view_bounds,
+    },
     projection::SheetCurve,
 };
 use oblikovati_foundation::{SheetInk, SheetText};
@@ -29,6 +32,7 @@ use std::f64::consts::TAU;
 
 /// The height of a text that has no style.
 pub(super) const TEXT_HEIGHT_MM: f64 = 3.5;
+const LABEL_GAP_MM: f64 = 6.0;
 
 /// Puts lines and text on a sheet or in a file, in sheet millimetres.
 pub(super) trait SheetPen {
@@ -39,8 +43,12 @@ pub(super) trait SheetPen {
     fn text(&mut self, text: SheetText);
 }
 
-/// The curves and the symbols of one view.
-pub(super) fn draw_view(pen: &mut dyn SheetPen, geometry: &ViewGeometry) {
+/// The curves, the symbols, and the label of one view. The result is the corners of its curves.
+pub(super) fn draw_view(
+    pen: &mut dyn SheetPen,
+    view: &DrawingBaseViewDefinition,
+    geometry: &ViewGeometry,
+) -> Option<[[f64; 2]; 2]> {
     draw_curves(pen, geometry, SheetInk::Visible);
     let mut symbols = ViewGeometry::default();
     for curve in geometry.symbols.iter().cloned() {
@@ -48,6 +56,22 @@ pub(super) fn draw_view(pen: &mut dyn SheetPen, geometry: &ViewGeometry) {
         append_curve(SheetCurve { curve, hidden }, &mut symbols);
     }
     draw_curves(pen, &symbols, SheetInk::Symbol);
+    let bounds = drawing_view_bounds(scene::points_of(geometry))?;
+    label_view(pen, view, bounds);
+    Some(bounds)
+}
+
+fn label_view(pen: &mut dyn SheetPen, view: &DrawingBaseViewDefinition, [low, _]: [[f64; 2]; 2]) {
+    let label = view.label();
+    if label.is_empty() {
+        return;
+    }
+    // A label that the user did not move keeps [0, 0] and goes below the view.
+    let place = match view.label_position_mm() {
+        [0.0, 0.0] => [view.center_x_mm, low[1] - LABEL_GAP_MM],
+        moved => moved,
+    };
+    pen.text(centred_text(SheetInk::Annotation, place, label));
 }
 
 fn draw_curves(pen: &mut dyn SheetPen, geometry: &ViewGeometry, seen: SheetInk) {

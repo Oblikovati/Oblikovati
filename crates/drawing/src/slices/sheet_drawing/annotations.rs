@@ -4,8 +4,10 @@
 use super::{SheetPen, TEXT_HEIGHT_MM, centred_text, circle, general_table, lines, text_at};
 use crate::model::{
     DrawingAnnotationDefinition, DrawingCenterlines, DrawingDocument, DrawingMarkupAnnotation,
-    DrawingMarkupKind, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingTablePresentation,
+    DrawingMarkupKind, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingSheetRecipe,
+    DrawingTablePresentation,
 };
+use crate::slices::DrawingSheetModel;
 use oblikovati_foundation::SheetInk;
 use std::collections::BTreeMap;
 
@@ -43,6 +45,19 @@ pub(in crate::slices) fn draw_annotations(
             A::GeneralTable(table) => general_table::draw(pen, table),
             other => draw_symbol(pen, doc, sheet, other),
         }
+    }
+}
+
+/// The parts lists show the rows that the model has now; without rows only the headings.
+pub(in crate::slices) fn draw_parts_lists(
+    pen: &mut dyn SheetPen,
+    sheet: &DrawingSheetRecipe,
+    model: &DrawingSheetModel<'_>,
+) {
+    let rows = model.parts.as_deref().unwrap_or_default();
+    let tables = sheet.annotations.iter();
+    for table in tables.filter_map(|annotation| annotation.parts_list_presentation(rows)) {
+        draw_table(pen, &table);
     }
 }
 

@@ -269,6 +269,11 @@ fn dispatch_drawing(
 ) -> Result<Vec<u8>, Error> {
     let id = active_drawing_id(ws)?;
     let json = request_str(request)?;
+    if method == METHOD_DRAWING_EXPORT_DXF {
+        let reply = crate::drawing_sheet_scene::export_sheet_dxf(ws, id, json);
+        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
+        return Ok(reply.into_bytes());
+    }
     let source_part = resolve_drawing_source_part(ws, id)?;
     let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {

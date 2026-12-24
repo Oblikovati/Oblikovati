@@ -6,6 +6,7 @@ mod followed_dimensions;
 mod followed_dimensions_tests;
 mod panel_commit;
 mod sheet_drawing;
+mod sheet_model;
 mod spec;
 mod spec_table;
 mod spec_table_annotations;
@@ -32,6 +33,7 @@ mod wire_view_geom;
 mod wire_view_geom_tests;
 mod wire_views_ext;
 
+pub use sheet_model::DrawingSheetModel;
 pub use wire::DRAWING_COMMAND_METHODS;
 
 use crate::{
@@ -302,21 +304,37 @@ impl DrawingCommandSlice {
         panel_commit::view_tool(doc, ordinal)
     }
 
-    /// All that the active sheet shows now, in sheet millimetres. `projected` has the views of the
-    /// sheet in their order; `part` is the model that the dimensions follow.
+    /// All that the active sheet shows now, in sheet millimetres.
     ///
     /// # Example
     /// ```
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
-    /// let scene = DrawingCommandSlice::sheet_scene(&DrawingDocument::new(), &[], None).unwrap();
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingSheetModel};
+    /// let model = DrawingSheetModel::default();
+    /// let scene = DrawingCommandSlice::sheet_scene(&DrawingDocument::new(), &model).unwrap();
     /// assert_eq!(scene.size_mm, [420.0, 297.0]);
     /// ```
     pub fn sheet_scene(
         doc: &DrawingDocument,
-        projected: &[ProjectedDrawingView],
-        part: Option<&EvaluatedPart>,
+        model: &DrawingSheetModel<'_>,
     ) -> Result<SheetScene, DomainError> {
-        sheet_drawing::sheet_scene(doc, projected, part)
+        sheet_drawing::sheet_scene(doc, model)
+    }
+
+    /// Answer `drawing.exportDXF`: write the active sheet, as the display shows it, to a file.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingSheetModel};
+    /// let (drawing, model) = (DrawingDocument::new(), DrawingSheetModel::default());
+    /// let refused = DrawingCommandSlice::export_dxf(&drawing, &model, r#"{"path": ""}"#);
+    /// assert!(refused.is_err());
+    /// ```
+    pub fn export_dxf(
+        doc: &DrawingDocument,
+        model: &DrawingSheetModel<'_>,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire_sheet_formats::export_dxf(doc, model, request_json)
     }
 
     /// Dispatch a read-only `drawing.*` wire query without mutating the document.

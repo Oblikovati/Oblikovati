@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::DrawingSheetModel;
 use crate::model::{
     DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument,
     DrawingGeneralTableDefinition, TableAutoWrapMode,
@@ -116,7 +117,7 @@ fn sheet_drawing_wraps_a_general_table_and_does_not_show_hidden_rows() {
 
 #[test]
 fn sheet_drawing_shows_the_border_and_the_title_block_of_a_new_sheet() {
-    let scene = sheet_scene(&DrawingDocument::new(), &[], None).unwrap();
+    let scene = sheet_scene(&DrawingDocument::new(), &DrawingSheetModel::default()).unwrap();
     let border = SheetInk::Border;
     let corner = |at: [f64; 2]| {
         let mut strokes = scene.strokes.iter();
@@ -132,7 +133,7 @@ fn sheet_drawing_shows_the_border_and_the_title_block_of_a_new_sheet() {
 }
 
 #[test]
-fn sheet_drawing_names_a_parts_list_that_has_no_rows() {
+fn sheet_drawing_shows_the_rows_of_a_parts_list_or_why_there_are_none() {
     let mut doc = DrawingDocument::new();
     let mut call = |method: &str, args: &str| {
         crate::DrawingCommandSlice::dispatch_wire(&mut doc, None, method, args).unwrap()
@@ -143,6 +144,17 @@ fn sheet_drawing_names_a_parts_list_that_has_no_rows() {
     );
     let args = r#"{"name":"BOM","xmm":50,"ymm":200}"#;
     call("drawingAnnotations.addPartsList", args);
-    let scene = sheet_scene(&doc, &[], None).unwrap();
+    let mut model = DrawingSheetModel::default();
+    let scene = sheet_scene(&doc, &model).unwrap();
     assert_eq!(scene.defects[0].code, "drawing.partsList.rows");
+    let (part_number, description) = ("BLT-M6".into(), "Hex Bolt".into());
+    model.parts = Ok(vec![crate::DrawingPartsListRow {
+        item: 1,
+        part_number,
+        description,
+        quantity: 4,
+    }]);
+    let scene = sheet_scene(&doc, &model).unwrap();
+    assert!(scene.defects.is_empty());
+    let _ = place_of(&scene, "BLT-M6");
 }

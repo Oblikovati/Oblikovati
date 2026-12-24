@@ -5,12 +5,17 @@ use crate::{
     model::{
         DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument, DrawingToleranceMethod,
     },
-    slices::wire_dxf::build_active_sheet_dxf,
+    slices::{DrawingSheetModel, wire_dxf::build_active_sheet_dxf},
 };
 
 #[test]
 fn the_dxf_file_has_the_frame_and_the_title_block_of_the_sheet() {
-    let dxf = build_active_sheet_dxf(&DrawingDocument::new(), None, "R2018").unwrap();
+    let dxf = build_active_sheet_dxf(
+        &DrawingDocument::new(),
+        &DrawingSheetModel::default(),
+        "R2018",
+    )
+    .unwrap();
     assert!(dxf.content.contains("Size A3"), "{}", dxf.content);
     assert!(dxf.entity_count > 4, "the paper has only four lines");
 }
@@ -39,7 +44,8 @@ fn dxf_emit_dimension_formats_limits_stacked_diameter_and_dual_unit() {
     dim.prefix = "TYP ".into();
     dim.suffix = " mm".into();
     doc.add_drawing_dimension(0, dim).expect("add dim");
-    let dxf = build_active_sheet_dxf(&doc, None, "R2018").expect("export dxf");
+    let dxf =
+        build_active_sheet_dxf(&doc, &DrawingSheetModel::default(), "R2018").expect("export dxf");
     assert!(
         dxf.content.contains("TYP Ø25.45 / 25.38 [1.000 in] mm"),
         "expected formatted LimitsStacked + dual_unit text in DXF:\n{}",
@@ -59,7 +65,8 @@ fn dxf_emit_dimension_formats_radius_limits_linear_and_override() {
     ovr.override_displayed_value = true;
     ovr.displayed_value_override = "CUSTOM".into();
     doc.add_drawing_dimension(0, ovr).expect("add ovr");
-    let dxf = build_active_sheet_dxf(&doc, None, "R2018").expect("export dxf");
+    let dxf =
+        build_active_sheet_dxf(&doc, &DrawingSheetModel::default(), "R2018").expect("export dxf");
     assert!(dxf.content.contains("R19.98 - 20.05"), "{}", dxf.content);
     assert!(dxf.content.contains("RCUSTOM"), "{}", dxf.content);
 }
@@ -74,7 +81,8 @@ fn dxf_emit_dimension_formats_templated_angular_dimension() {
     ang.suffix = " TYP".into();
     ang.text_template = "(<<>>)".into();
     doc.add_drawing_dimension(0, ang).expect("add ang");
-    let dxf = build_active_sheet_dxf(&doc, None, "R2018").expect("export dxf");
+    let dxf =
+        build_active_sheet_dxf(&doc, &DrawingSheetModel::default(), "R2018").expect("export dxf");
     assert!(
         dxf.content.contains("CHAMFER (45.00°) TYP"),
         "expected formatted angular text in DXF:\n{}",

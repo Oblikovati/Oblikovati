@@ -2,19 +2,19 @@
 //! ASCII DXF exporter for the active sheet of a [`DrawingDocument`].
 
 use crate::{
-    model::{DrawingDocument, drawing_view_bounds},
+    model::DrawingDocument,
     slices::{
+        DrawingSheetModel,
         followed_dimensions::followed_dimensions,
         sheet_drawing::{
             SheetPen, draw_annotations, draw_callouts, draw_dimension, draw_frame,
-            draw_sheet_sketches, draw_view, points_of, rectangle,
+            draw_parts_lists, draw_sheet_sketches, draw_view, rectangle,
         },
         wire::wire_err,
-        wire_view_geom::{ViewArc, extract_view_geometry},
+        wire_view_geom::{ViewArc, view_geometry},
     },
 };
 use oblikovati_foundation::{DomainError, SheetInk, SheetText};
-use oblikovati_part::EvaluatedPart;
 use std::{collections::BTreeMap, fmt::Write as _};
 
 /// Rendered ASCII DXF document text and exact emitted entity count.
@@ -26,7 +26,7 @@ pub(super) struct ExportedDxf {
 /// Build an ASCII DXF representation of `doc`'s active sheet.
 pub(super) fn build_active_sheet_dxf(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    model: &DrawingSheetModel<'_>,
     version: &str,
 ) -> Result<ExportedDxf, DomainError> {
     let index = doc.active_sheet();
@@ -37,16 +37,16 @@ pub(super) fn build_active_sheet_dxf(
     rectangle(&mut writer, SheetInk::Border, [0.0, 0.0], size);
     draw_frame(&mut writer, doc, index, size);
     let mut bounds = BTreeMap::new();
-    for view in &sheet.views {
-        let geometry = extract_view_geometry(&sheet.views, view, source_part)?;
-        draw_view(&mut writer, &geometry);
-        let corners = drawing_view_bounds(points_of(&geometry));
+    for (index, view) in sheet.views.iter().enumerate() {
+        let geometry = view_geometry(view, model.projected.get(index));
+        let corners = draw_view(&mut writer, view, &geometry);
         bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
     }
     draw_callouts(&mut writer, &sheet.views);
     draw_sheet_sketches(&mut writer, sheet);
     draw_annotations(&mut writer, doc, index, &bounds);
-    for now in followed_dimensions(doc, index, source_part) {
+    draw_parts_lists(&mut writer, sheet, model);
+    for now in followed_dimensions(doc, index, model.part) {
         draw_dimension(&mut writer, doc, &now.dimension, SheetInk::Dimension);
     }
     Ok(writer.finish())

@@ -72,6 +72,7 @@ mod note;
 mod overlay_view;
 pub use overlay_view::DrawingOverlaySpec;
 mod parts_list;
+pub use parts_list::DrawingPartsListRow;
 mod projected_direction;
 mod recipe;
 mod revision;
