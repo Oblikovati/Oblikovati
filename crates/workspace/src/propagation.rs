@@ -289,6 +289,17 @@ impl WorkspaceDependencies {
         Ok(evaluated)
     }
 
+    /// Evaluate a changed copy of the document `id`. The kept snapshot stays the one of the document.
+    pub(crate) fn evaluate_assembly_copy(
+        &mut self,
+        id: DocumentId,
+        copy: &AssemblyDocument,
+    ) -> Result<Arc<EvaluatedAssembly>, DomainError> {
+        let registry = self.build_component_registry(id);
+        let service = self.assembly_services.entry(id).or_default();
+        service.evaluate_full(copy, &registry)
+    }
+
     /// Evaluate `doc` in Express mode from a validated [`SavedAssemblyView`] without loading children.
     ///
     /// # Example

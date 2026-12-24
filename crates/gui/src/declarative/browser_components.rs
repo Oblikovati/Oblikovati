@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The placed components of an assembly in the Model Browser (#4308).
 
+use crate::accessible_controls::AccessibleControls;
 use crate::{
     GuiBrowserChoice, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser, GuiShellAction,
 };
 use imgui::{Condition, MouseButton, StyleColor, Ui};
+
+const PROBLEM: [f32; 4] = [0.95, 0.60, 0.15, 1.0];
 
 /// One frame of the component rows.
 pub(crate) struct ComponentRows<'a> {
@@ -52,6 +55,10 @@ impl ComponentRows<'_> {
             actions.push(self.action(self.clicked(row)));
         }
         self.menu(row, actions);
+        if let Some(problem) = &row.error {
+            self.ui.same_line();
+            self.ui.colored_text(PROBLEM, problem);
+        }
         if let Some(_children) = token {
             if !row.model_state.is_empty() {
                 self.document_branches(row, actions);

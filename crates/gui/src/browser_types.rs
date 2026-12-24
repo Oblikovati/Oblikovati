@@ -129,6 +129,7 @@ pub struct GuiBrowserOccurrence {
     /// The file of its document; empty for a document that has no file.
     pub file: String,
     pub deferred: bool,
+    /// Why the picture of the component is not complete, for example a missing file.
     pub error: Option<String>,
     pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,

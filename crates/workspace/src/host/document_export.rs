@@ -59,7 +59,9 @@ fn assembly_file<F: DocumentFiles>(
         .collect();
     let exported = EvaluatedPart::export_placed(&placed, args, product);
     let (bytes, mut reply) = exported.map_err(|e| Error(e.to_string()))?;
-    let failures: Vec<String> = evaluated.failed_features().collect();
+    let missing = evaluated.unresolved_components().iter();
+    let missing = missing.map(|(_, text)| format!("component {text} is not in the file: no model"));
+    let failures: Vec<String> = evaluated.failed_features().chain(missing).collect();
     if !failures.is_empty() {
         reply.warnings.get_or_insert_default().extend(failures);
     }

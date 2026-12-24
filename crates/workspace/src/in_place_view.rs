@@ -25,7 +25,6 @@ impl WorkspaceState {
         let Some((top, levels)) = session.map(|it| (it.top, it.levels.clone())) else {
             return Ok(Triangles::new());
         };
-        self.ensure_linked_parts_evaluated(top)?;
         let evaluated = self.evaluate_assembly(top)?;
         let to_component = inverse_placement(&self.placement_of(&levels)?);
         let path: Vec<u64> = levels.iter().map(|level| level.occurrence).collect();

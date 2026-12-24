@@ -17,7 +17,6 @@ pub(super) fn evaluated(
     ws: &mut WorkspaceState,
     assembly: DocumentId,
 ) -> Result<Arc<EvaluatedAssembly>, WorkspaceError> {
-    ws.ensure_linked_parts_evaluated(assembly)?;
     let evaluated = ws.evaluate_assembly(assembly)?;
     if evaluated.load_mode() == AssemblyLoadMode::Express {
         return Err(WorkspaceError::Invalid(format!(

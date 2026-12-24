@@ -74,9 +74,29 @@ pub struct EvaluatedAssembly {
     total_volume: f64,
     total_area: f64,
     feature_failures: Failures,
+    unresolved: Vec<UnresolvedComponent>,
 }
 
+/// The path of identities of a component without a loaded document, and its name with its file.
+type UnresolvedComponent = (Vec<u64>, String);
+
 impl EvaluatedAssembly {
+    /// The components that have no evaluated document, for example because the file is missing.
+    /// Each row has the path of identities and the name with the file. All other components are in
+    /// the evaluation (#4428).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert!(evaluated.unwrap().unresolved_components().is_empty());
+    /// ```
+    pub fn unresolved_components(&self) -> &[(Vec<u64>, String)] {
+        &self.unresolved
+    }
+
     /// Why an assembly feature did not change one of its components; `None` when it is healthy.
     ///
     /// # Example
@@ -174,6 +194,7 @@ impl AssemblyEvaluationService {
             total_volume: 0.0,
             total_area: 0.0,
             feature_failures: Failures::new(),
+            unresolved: Vec::new(),
         });
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
@@ -193,10 +214,16 @@ impl AssemblyEvaluationService {
             path_ids: Vec::new(),
             path_names: Vec::new(),
             depth: 0,
+            unresolved: Vec::new(),
         };
         collect_doc_occurrences(doc, snapshots, &mut ctx, &mut stack, &mut out)?;
         let failures = self.machining.run(doc, &mut out)?;
-        let evaluated = Arc::new(finalize_full(doc.generation(), out, failures));
+        let evaluated = Arc::new(finalize_full(
+            doc.generation(),
+            out,
+            failures,
+            ctx.unresolved,
+        ));
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
     }
@@ -220,6 +247,7 @@ struct EvalCtx {
     path_ids: Vec<u64>,
     path_names: Vec<String>,
     depth: usize,
+    unresolved: Vec<UnresolvedComponent>,
 }
 
 fn collect_doc_occurrences(
@@ -258,21 +286,17 @@ fn eval_one_occurrence(
     out: &mut Vec<EvaluatedOccurrence>,
 ) -> Result<(), DomainError> {
     let world = mul_mat4(&ctx.parent_xform, &parse_transform(&row.transform)?);
-    let snap = lookup_snapshot(snapshots, &row.component)?;
+    let Some(snap) = snapshots.get(&row.component) else {
+        let path = extend_path(&ctx.path_ids, row.session_id);
+        let text = format!("{} ({})", row.name, row.component);
+        ctx.unresolved.push((path, text));
+        return Ok(());
+    };
     enter_component(stack, &row.component)?;
     let asset = doc.occurrence_asset_override(row.session_id).cloned();
     push_snapshot_occurrences(snap, row, world, asset, ctx, out)?;
     stack.remove(&row.component);
     Ok(())
-}
-
-fn lookup_snapshot<'a>(
-    snapshots: &'a ComponentSnapshotRegistry,
-    component: &str,
-) -> Result<&'a ComponentSnapshot, DomainError> {
-    snapshots
-        .get(component)
-        .ok_or_else(|| eval_err("component", format!("loaded snapshot for {component:?}")))
 }
 
 fn enter_component(stack: &mut BTreeSet<String>, component: &str) -> Result<(), DomainError> {
@@ -287,7 +311,7 @@ fn push_snapshot_occurrences(
     row: &crate::assembly::AssemblyOccurrenceRecipe,
     world: [f64; 16],
     asset: Option<OccurrenceAssetOverride>,
-    ctx: &EvalCtx,
+    ctx: &mut EvalCtx,
     out: &mut Vec<EvaluatedOccurrence>,
 ) -> Result<(), DomainError> {
     let ids = extend_path(&ctx.path_ids, row.session_id);
@@ -298,6 +322,11 @@ fn push_snapshot_occurrences(
         }
         ComponentSnapshot::SubAssembly(sub) => {
             let first = out.len();
+            let inner = sub.unresolved.iter();
+            ctx.unresolved.extend(inner.map(|(path, text)| {
+                let within = format!("{} / {text}", names.join(" / "));
+                ([ids.as_slice(), path].concat(), within)
+            }));
             append_sub_assembly(sub, &ids, &names, &world, asset, out);
             out[first..]
                 .iter_mut()
@@ -377,6 +406,7 @@ fn finalize_full(
     generation: u64,
     occurrences: Vec<EvaluatedOccurrence>,
     feature_failures: Failures,
+    unresolved: Vec<UnresolvedComponent>,
 ) -> EvaluatedAssembly {
     let total_volume = occurrences
         .iter()
@@ -396,6 +426,7 @@ fn finalize_full(
         total_volume,
         total_area,
         feature_failures,
+        unresolved,
     }
 }
 

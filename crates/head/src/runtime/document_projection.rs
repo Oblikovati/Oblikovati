@@ -24,7 +24,9 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
-use oblikovati_gui::{GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiOccurrencePath};
+use oblikovati_gui::{
+    GuiBrowserKind, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser, GuiOccurrencePath,
+};
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
 
@@ -158,6 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let structures = self.workspace.component_structures();
                 let documents = self.workspace.component_documents();
                 browser_rows::show_facts(&mut browser.occurrences, structures, documents);
+                self.show_component_problems(&mut browser.occurrences);
                 browser.assembly_relationships =
                     relationships.into_iter().map(|(row, _)| row).collect();
                 browser.features.clear();
@@ -165,6 +168,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
         Some(browser)
+    }
+
+    /// The row keeps the problem, and the status bar tells a new one (#4428).
+    fn show_component_problems(&mut self, rows: &mut [GuiBrowserOccurrence]) {
+        let problems = self.workspace.component_problems();
+        for (row, problem) in rows.iter_mut().zip(&problems) {
+            row.error = Some(problem.clone()).filter(|text| !text.is_empty());
+        }
+        let first = problems.iter().position(|text| !text.is_empty());
+        if let Some(index) = first
+            && problems != self.frame.component_problems
+        {
+            self.status_message = format!("{}: {}", rows[index].name, problems[index]);
+        }
+        self.frame.component_problems = problems;
     }
 
     /// The components that have a constraint or a joint with this one.

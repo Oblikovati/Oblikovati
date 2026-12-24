@@ -17,6 +17,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) scene_dirty: bool,
     /// The section cuts of the last scene that have no cap.
     pub(super) cap_defects: Vec<Defect>,
+    /// The last told problem of each component; the user reads the same one a single time.
+    pub(super) component_problems: Vec<String>,
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,

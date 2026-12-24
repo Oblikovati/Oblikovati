@@ -21,6 +21,7 @@ use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
 };
+use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{
     BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, RouteDecision,
     RouterContext, SketchOverlaySampler, ToolLaunchMode,
@@ -342,13 +343,22 @@ impl WorkspaceState {
         let Some(id) = self.session_scalars.active_document else {
             return Ok(None);
         };
+        let kind = self.require_document(id)?.kind();
+        let payload = self.display_data_for_kind(id, kind)?;
+        self.display_snapshot_with(id, payload).map(Some)
+    }
+
+    fn display_snapshot_with(
+        &mut self,
+        id: DocumentId,
+        (faces, sketches, browser_features): DisplaySnapshotPayload,
+    ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
         let (kind, title, generation) = {
             let doc = self.require_document(id)?;
             (doc.kind(), doc.display_name().to_owned(), doc.generation())
         };
-        let (faces, sketches, browser_features) = self.display_data_for_kind(id, kind)?;
         let surroundings = self.in_place_surroundings(display_mesh_options())?;
-        Ok(Some(WorkspaceDisplaySnapshot {
+        Ok(WorkspaceDisplaySnapshot {
             document_id: id,
             document_kind: kind,
             title,
@@ -359,7 +369,19 @@ impl WorkspaceState {
             browser_features,
             camera: self.camera().clone(),
             display_mode: self.display_mode(),
-        }))
+        })
+    }
+
+    /// The picture of an open assembly with the content of `copy`; the assembly does not change.
+    pub(crate) fn display_of_assembly_copy(
+        &mut self,
+        id: DocumentId,
+        copy: &AssemblyDocument,
+    ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
+        let evaluated = self.dependencies.evaluate_assembly_copy(id, copy)?;
+        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
+        let browser = non_part_browser_items(self.documents.get(&id));
+        self.display_snapshot_with(id, (faces, None, browser))
     }
 
     fn display_data_for_kind(
@@ -400,7 +422,6 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
-        self.ensure_linked_parts_evaluated(id)?;
         let evaluated = self.evaluate_assembly(id)?;
         let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
         let browser = non_part_browser_items(self.documents.get(&id));

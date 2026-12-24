@@ -27,7 +27,7 @@ mod system;
 pub(crate) mod vector;
 
 pub(crate) use constraint::{constraint_relation, directed_axis, mate_sense};
-pub(crate) use drive::{Drive, preview};
+pub(crate) use drive::{Drive, collides_after, preview};
 pub(crate) use health::assess;
 pub(crate) use joint::{JointModel, JointVariable, joint_freedom, joint_variables};
 pub(crate) use model::Pin;
