@@ -28,11 +28,32 @@ fn part_and_drawing() -> (Runtime, [u64; 2]) {
     (rt, [part, drawing])
 }
 
-/// The renderer chooses its device for the main window, as in the application.
-fn main_window() -> (ViewportRuntime, Viewport) {
-    let renderer = ViewportRuntime::new(ViewportOptions::default()).unwrap();
-    let main = renderer.open_window("Main", [640, 480]).unwrap();
-    (renderer, main)
+/// More devices than a computer usually has.
+const DEVICES: usize = 8;
+
+/// A renderer that can show a window on this display. The usual device comes first. On Xvfb the
+/// driver of a graphics card has no queue for a window, and then the software device does it.
+fn main_window() -> Option<(ViewportRuntime, Viewport)> {
+    let devices = std::iter::once(None).chain((0..DEVICES).map(Some));
+    let mut reasons = Vec::new();
+    for physical_device in devices {
+        match window_on(physical_device) {
+            Ok(shown) => return Some(shown),
+            Err(reason) => reasons.push(format!("{physical_device:?}: {reason}")),
+        }
+    }
+    eprintln!("SKIPPED: no Vulkan device can show a window on this display: {reasons:#?}");
+    None
+}
+
+fn window_on(physical_device: Option<usize>) -> Result<(ViewportRuntime, Viewport), String> {
+    let renderer = ViewportRuntime::new(ViewportOptions {
+        physical_device,
+        ..ViewportOptions::default()
+    })?;
+    let mut main = renderer.open_window("Main", [640, 480])?;
+    main.redraw()?;
+    Ok((renderer, main))
 }
 
 fn frames(rt: &mut Runtime, count: usize) {
@@ -115,8 +136,10 @@ fn a_sheet_is_laid_out_again_only_after_a_change() {
 #[test]
 fn a_drawing_tab_moves_into_its_own_window_and_back() {
     let _guard = lock_gui_runtime();
+    let Some((renderer, _main)) = main_window() else {
+        return;
+    };
     let (mut rt, [part, drawing]) = part_and_drawing();
-    let (renderer, _main) = main_window();
     let mut windows = DrawingWindows::default();
     windows.step(&mut rt, &renderer, FRAME);
     assert!(windows.open_windows().is_empty());
@@ -143,8 +166,10 @@ fn a_drawing_tab_moves_into_its_own_window_and_back() {
 #[test]
 fn a_closed_document_takes_its_window_with_it() {
     let _guard = lock_gui_runtime();
+    let Some((renderer, _main)) = main_window() else {
+        return;
+    };
     let (mut rt, [_, drawing]) = part_and_drawing();
-    let (renderer, _main) = main_window();
     let mut windows = DrawingWindows::default();
     drag_tab_into_the_workspace(&mut rt, "Sheets");
     windows.step(&mut rt, &renderer, FRAME);
