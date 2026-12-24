@@ -376,8 +376,10 @@ fn restore_preview_picture(
     let Some(val) = pkg.root().get("previewPicture").filter(|v| !v.is_null()) else {
         return Ok((None, None));
     };
-    if let Some(rgb) = val.get("rgb").and_then(Value::as_str) {
-        let bytes = decode_base64("previewPicture", rgb)?;
+    // The storage crate writes a small picture as `rgb` and a large one as `png`.
+    let pixels = val.get("rgb").or_else(|| val.get("png"));
+    if let Some(pixels) = pixels.and_then(Value::as_str) {
+        let bytes = decode_base64("previewPicture", pixels)?;
         return Ok((Some(bytes), Some(val.clone())));
     }
     if let Some(text) = val.as_str() {
