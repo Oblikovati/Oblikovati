@@ -15,6 +15,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 pub(in crate::runtime) mod sheet_tools;
+mod sketch_measure;
 mod sketch_selection;
 mod spatial_sketches;
 mod themes;

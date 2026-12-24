@@ -97,6 +97,8 @@ pub struct GuiCommandState {
     pub dimensions_needed: Option<usize>,
     /// The items at the place of the last click in a sketch.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The report of the running Measure command.
+    pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.

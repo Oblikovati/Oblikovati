@@ -74,6 +74,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.active_sketch_index().is_some()
             && self.frame.sketch_move.is_none()
             && self.workspace.repl().active_tool().is_none()
+            && !self.workspace.sketch_measure_runs()
     }
 
     /// Select the mark at `position`, and start the drag of a dimension label. `None` when there is

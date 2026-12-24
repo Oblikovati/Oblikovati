@@ -137,7 +137,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         GuiViewportMenuRow {
             label: label.unwrap_or(command).to_owned(),
             checked: false,
-            enabled: ready && !command_names::is_unavailable(command),
+            enabled: ready && !command_names::is_unavailable(command) && self.can_measure(command),
             action: GuiShellAction::RunCommand(command.to_owned()),
         }
     }

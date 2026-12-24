@@ -47,6 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_toggle_sketch_marks(command_id)?
             || self.try_open_priority_menu(command_id)?
             || self.try_return_command(command_id)?
+            || self.try_start_measure(command_id)?
         {
             return Ok(true);
         }

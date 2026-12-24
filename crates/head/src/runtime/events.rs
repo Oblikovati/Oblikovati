@@ -227,6 +227,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.close_viewport_menu()
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
+            || self.end_measure()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
             || self.clear_selection_without_tool()

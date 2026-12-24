@@ -4,8 +4,8 @@ use oblikovati_foundation::{
 };
 use oblikovati_gui::{
     GuiAuthoringContext, GuiCommandState, GuiConstraintGlyph, GuiDimensionEdit, GuiDimensionLabel,
-    GuiDimensionLabelRole, GuiFrameEngine, GuiFrameRequest, GuiInputEvent, GuiPickCueChoice,
-    GuiPointerButton, GuiShellAction, GuiSketchPickCue,
+    GuiDimensionLabelRole, GuiFrameEngine, GuiFrameRequest, GuiInputEvent, GuiMeasureChoice,
+    GuiMeasurePanel, GuiPickCueChoice, GuiPointerButton, GuiShellAction, GuiSketchPickCue,
 };
 
 static GUI_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -175,4 +175,29 @@ fn the_pick_cue_opens_its_list_and_gives_the_chosen_candidate() {
     assert_eq!(chosen, [action(GuiPickCueChoice::Choose(0))]);
     let closed = click(&mut engine, &mut request, "Close candidates");
     assert_eq!(closed, [action(GuiPickCueChoice::ShowList(false))]);
+}
+
+#[test]
+fn the_measure_panel_shows_its_report_and_gives_its_buttons() {
+    let _guard = GUI_CONTEXT.lock().unwrap();
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let mut request = request();
+    let mut shown = |request: &GuiFrameRequest| -> Vec<String> {
+        engine.frame(request).unwrap();
+        let widgets = engine.frame(request).unwrap().accessible_widgets;
+        widgets.into_iter().map(|widget| widget.label).collect()
+    };
+    request.commands.measure_panel = Some(GuiMeasurePanel::default());
+    assert!(shown(&request).contains(&"Select a point or a curve.".into()));
+    let rows = vec!["Selection 1: Curve".into(), "Length 8.000 mm".into()];
+    request.commands.measure_panel = Some(GuiMeasurePanel { rows });
+    let texts = shown(&request);
+    assert!(texts.contains(&"Length 8.000 mm".into()), "{texts:?}");
+    for (name, choice) in [
+        ("Clear Selections", GuiMeasureChoice::ClearSelections),
+        ("Done", GuiMeasureChoice::Done),
+    ] {
+        let given = click(&mut engine, &mut request, name);
+        assert_eq!(given, [GuiShellAction::Measure(choice)]);
+    }
 }

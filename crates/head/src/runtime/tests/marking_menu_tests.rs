@@ -129,8 +129,8 @@ fn each_command_that_the_user_can_choose_has_work_or_is_gray() {
                 rt.start_command("Sketch3D.Start").unwrap();
             }
             let refusal = rt.start_command(command).err().unwrap_or_default();
-            // A new document has nothing to do again.
-            let expected = ["not available", "stack is empty"];
+            // A new document has nothing to do again, and Measure is gray without a sketch.
+            let expected = ["not available", "stack is empty", "open 2D sketch"];
             let is_expected = expected.iter().any(|cause| refusal.contains(cause));
             assert!(refusal.is_empty() || is_expected, "{name}: {refusal}");
         }

@@ -83,6 +83,7 @@ mod widget_abi;
 pub use crate::declarative::view_models::feature::SketchPrismDirection as GuiExtrudeDirection;
 pub use application::ribbon_customization::GuiRibbonSettingsStore;
 pub use commands::*;
+pub use declarative::measure_panel::{GuiMeasureChoice, GuiMeasurePanel};
 pub use declarative::sketch_pick_cue::{GuiPickCueChoice, GuiSketchPickCue};
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

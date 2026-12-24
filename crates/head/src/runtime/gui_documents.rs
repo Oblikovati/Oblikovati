@@ -54,6 +54,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_origin_items(&mut commands);
         self.apply_sketch_annotations(&mut commands);
         self.apply_sketch_pick(&mut commands);
+        self.apply_measure(&mut commands);
         self.apply_gizmo_lines(&mut commands);
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);

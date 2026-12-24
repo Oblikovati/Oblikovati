@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The Measure command: clicks in the open sketch give a report in a panel (#4430).
+
+use crate::runtime::DesktopRuntime;
+use oblikovati_gui::{GuiCommandState, GuiMeasureChoice, GuiMeasurePanel};
+use oblikovati_workspace::DocumentFiles;
+
+const COMMAND: &str = "Inspect.Measure";
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Start Measure; false for each other command.
+    pub(in crate::runtime) fn try_start_measure(&mut self, command: &str) -> Result<bool, String> {
+        if command != COMMAND {
+            return Ok(false);
+        }
+        if self.workspace.repl().active_tool().is_some() {
+            self.escape_active_interaction();
+        }
+        let started = self.workspace.start_sketch_measure();
+        started.map_err(|cause| cause.to_string())?;
+        self.status_message = "Measure: select a point or a curve".into();
+        self.refresh_measure_report();
+        Ok(true)
+    }
+
+    /// False for Measure without an open sketch: it cannot measure the model yet.
+    pub(in crate::runtime) fn can_measure(&self, command: &str) -> bool {
+        command != COMMAND || self.active_sketch_index().is_some()
+    }
+
+    /// Give a click in the open sketch to Measure; false when it does not run.
+    pub(in crate::runtime) fn measure_click(&mut self, position: [i32; 2]) -> bool {
+        if !self.workspace.sketch_measure_runs() {
+            return false;
+        }
+        match self.sketch_position(position) {
+            Ok((point, radius)) => {
+                self.workspace.pick_for_sketch_measure(point, radius);
+                self.refresh_measure_report();
+            }
+            Err(reason) => self.status_message = reason,
+        }
+        true
+    }
+
+    /// Read the report again after a pick or after a change of the document.
+    pub(in crate::runtime) fn refresh_measure_report(&mut self) {
+        self.frame.measure_rows = match self.workspace.sketch_measure_report() {
+            Ok(rows) => rows,
+            Err(cause) => {
+                // An undo can remove a picked item. The report must not show its old sizes.
+                self.workspace.clear_sketch_measure();
+                self.status_message = format!("Measure: {cause}");
+                Vec::new()
+            }
+        };
+    }
+
+    /// Escape and the button Done end Measure; false when it does not run.
+    pub(in crate::runtime) fn end_measure(&mut self) -> bool {
+        self.frame.measure_rows.clear();
+        self.workspace.end_sketch_measure()
+    }
+
+    pub(super) fn use_measure_panel(&mut self, choice: GuiMeasureChoice) -> Result<(), String> {
+        match choice {
+            GuiMeasureChoice::ClearSelections => self.workspace.clear_sketch_measure(),
+            GuiMeasureChoice::Done => drop(self.end_measure()),
+        }
+        self.refresh_measure_report();
+        self.status_message = "Ready".into();
+        Ok(())
+    }
+
+    pub(in crate::runtime) fn apply_measure(&self, commands: &mut GuiCommandState) {
+        let runs = self.workspace.sketch_measure_runs();
+        commands.measure_panel = runs.then(|| GuiMeasurePanel {
+            rows: self.frame.measure_rows.clone(),
+        });
+    }
+}

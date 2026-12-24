@@ -27,6 +27,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_index().is_none() {
             return false;
         }
+        if self.measure_click(position) {
+            return true;
+        }
         match self.sketch_position(position) {
             Ok((point, radius)) => {
                 let near = self.workspace.sketch_entities_near(point, radius);
@@ -78,6 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
             GuiShellAction::ToggleCenterPointFormat => Some(self.toggle_center_point_format()),
             GuiShellAction::SketchPickCue(choice) => Some(self.use_sketch_pick_cue(*choice)),
+            GuiShellAction::Measure(choice) => Some(self.use_measure_panel(*choice)),
             GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_precise_point(point)),
             _ => None,
         }

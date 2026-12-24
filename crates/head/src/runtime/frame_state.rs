@@ -75,6 +75,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) waiting_files: super::document_loading::WaitingFiles,
     pub(super) marks: sketch_marks::SketchMarkState,
     pub(super) sketch_pick: Option<super::sketch_pick_cue::SketchPick>,
+    /// The report of the running Measure command.
+    pub(super) measure_rows: Vec<String>,
     pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,

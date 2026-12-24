@@ -51,6 +51,8 @@ pub enum GuiShellAction {
     HideSketchConstraint(u64),
     /// Use the cue beside the last click in a sketch.
     SketchPickCue(crate::GuiPickCueChoice),
+    /// Use a button of the Measure panel.
+    Measure(crate::GuiMeasureChoice),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
     EditDimensionValue(crate::GuiDimensionValue),

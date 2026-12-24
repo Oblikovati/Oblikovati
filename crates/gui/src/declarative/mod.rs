@@ -31,6 +31,7 @@ pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
 pub(crate) mod in_place_return;
 mod marking_commands;
+pub(crate) mod measure_panel;
 pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
