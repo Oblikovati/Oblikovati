@@ -178,12 +178,7 @@ fn equal_accepted_relation_from_search(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let lines = ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref());
     assert!(lines.len() >= 2, "need 2 lines for Equal relation");
-    world
-        .click_widget("Search Commands")
-        .expect("open Command Search for Equal");
-    world
-        .click_widget_with_role("Equal", "list item")
-        .expect("start Equal from Command Search");
+    super::command_search::start(world, "Equal", "3D Sketch > Constrain > Equal");
     aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
     aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
 }

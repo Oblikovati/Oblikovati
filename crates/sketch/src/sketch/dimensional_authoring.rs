@@ -45,6 +45,8 @@ pub enum SeededDimensionOperands {
         offset: SketchEntityId,
     },
     Angle([SketchEntityId; 2]),
+    /// The sector between the first line and the other way of the second one.
+    SupplementAngle([SketchEntityId; 2]),
     /// Direction from the first point to the second, relative to the sketch +x axis.
     PointAngle([SketchEntityId; 2]),
     /// One line's direction from the sketch +x axis.
@@ -71,6 +73,7 @@ impl SketchDimensionalConstraintCreation {
             self,
             Self::Seeded(
                 SeededDimensionOperands::Angle(_)
+                    | SeededDimensionOperands::SupplementAngle(_)
                     | SeededDimensionOperands::PointAngle(_)
                     | SeededDimensionOperands::LineAngle(_)
                     | SeededDimensionOperands::ArcSweep(_)
@@ -140,6 +143,7 @@ impl SeededDimensionOperands {
                 geometry.add_offset_spline_dimension(id, *offset, parameter)
             }
             Self::Angle(lines) => geometry.add_angle(id, *lines, parameter),
+            Self::SupplementAngle(lines) => geometry.add_sector_angle(id, *lines, true, parameter),
             Self::PointAngle(points) => geometry.add_constraint(
                 id,
                 PlanarConstraint::PointAngle {

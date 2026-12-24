@@ -5,7 +5,7 @@
 
 use crate::document_sketch::DocumentSketches;
 use crate::sketch::SketchEntityId;
-use crate::spatial_sketch::{SpatialAxis, SpatialSketch};
+use crate::spatial_sketch::{SpatialAxis, SpatialSketch, shared_ends::curves_at};
 use oblikovati_command_core::SketchAnnotation;
 use std::collections::BTreeMap;
 
@@ -61,6 +61,7 @@ fn marks_of(sketch: &SpatialSketch) -> Vec<SketchAnnotation> {
 
 fn relations_of(sketch: &SpatialSketch) -> Vec<Relation> {
     let mut relations = point_relations(sketch);
+    relations.extend(shared_end_relations(sketch));
     let axes = sketch.axis_constraints().iter();
     relations.extend(axes.map(|it| on_items(it.id, axis_text(it.axis), &[it.line])));
     let pairs = sketch.colinear_constraints().iter();
@@ -90,6 +91,19 @@ fn point_relations(sketch: &SpatialSketch) -> Vec<Relation> {
     let on_face = sketch.on_face_constraints().iter();
     let on_face = on_face.map(|it| on_items(it.id, "Face", &[it.point]));
     coincident.chain(fixed).chain(on_face).collect()
+}
+
+/// A point that two or more curves share is a Coincident relation, and it has no row of its own.
+fn shared_end_relations(sketch: &SpatialSketch) -> impl Iterator<Item = Relation> {
+    sketch.points().iter().filter_map(|point| {
+        let curves = curves_at(sketch.lines(), sketch.arcs(), point.id);
+        (curves.len() > 1).then(|| Relation {
+            id: point.id,
+            text: "C",
+            marked: vec![point.id],
+            related: [vec![point.id], curves].concat(),
+        })
+    })
 }
 
 fn on_items(id: SketchEntityId, text: &'static str, items: &[SketchEntityId]) -> Relation {

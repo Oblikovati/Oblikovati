@@ -37,14 +37,14 @@ fn measure_reads_the_selection_and_then_the_clicks() {
         "{both:?}"
     );
     assert_eq!(bench.workspace.selected_sketch_entities().len(), 2);
-    pick(&mut bench, [1.5, 1.5]);
-    assert_eq!(report(&mut bench), both, "a click on nothing");
     pick(&mut bench, [2.0, 0.0]);
     let middle = [
         "Selection 1: Middle Point",
         "Point (20.000, 0.000, 0.000) mm",
     ];
     assert_eq!(report(&mut bench), middle, "a third item starts again");
+    pick(&mut bench, [1.5, 1.5]);
+    assert_eq!(report(&mut bench), [""; 0], "a click on nothing");
     bench.workspace.clear_sketch_measure();
     assert!(bench.workspace.sketch_measure_runs());
     assert!(report(&mut bench).is_empty());

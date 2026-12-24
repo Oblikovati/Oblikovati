@@ -303,7 +303,11 @@ pub(super) fn press_shift_f10(world: &mut BddWorld) {
     pressed.expect("press Shift+F10");
 }
 
-fn press_ctrl(world: &mut BddWorld, key: char) {
+/// Press Ctrl and the letter `key`.
+///
+/// # Example
+/// `press_ctrl(world, 'a')`
+pub(super) fn press_ctrl(world: &mut BddWorld, key: char) {
     world
         .key_combo(&[KEYSYM_CONTROL_L], key as u32)
         .unwrap_or_else(|cause| panic!("press Ctrl+{key}: {cause}"));

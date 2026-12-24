@@ -89,7 +89,7 @@ fn vector(along: &Vector) -> Space {
     [along.x, along.y, along.z]
 }
 
-fn unit(value: Space, name: &str) -> Result<Space, String> {
+pub(crate) fn unit(value: Space, name: &str) -> Result<Space, String> {
     let length = dot(value, value).sqrt();
     if length > 0.0 && length.is_finite() {
         return Ok(value.map(|part| part / length));
@@ -101,11 +101,11 @@ fn minus(a: Space, b: Space) -> Space {
     std::array::from_fn(|i| a[i] - b[i])
 }
 
-fn dot(a: Space, b: Space) -> f64 {
+pub(crate) fn dot(a: Space, b: Space) -> f64 {
     a.iter().zip(b).map(|(a, b)| a * b).sum()
 }
 
-fn cross(a: Space, b: Space) -> Space {
+pub(crate) fn cross(a: Space, b: Space) -> Space {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],

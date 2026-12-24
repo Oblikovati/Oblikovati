@@ -22,7 +22,7 @@ const EDITOR: &str = "Edit Dimension";
 ///
 /// # Example
 /// `round_tool::press_d(world)`
-pub(super) fn press_d(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn press_d(world: &mut BddWorld) {
     let pressed = world.key_combo(&[KEYSYM_SHIFT_L], u32::from(b'd'));
     pressed.expect("press Shift+D");
     expect::status(world, &["Select an entity"]);
@@ -32,7 +32,7 @@ pub(super) fn press_d(world: &mut BddWorld) {
 ///
 /// # Example
 /// `round_tool::select(world, Target::ArcNearStart)`
-pub(super) fn select(world: &mut BddWorld, target: Target) {
+pub(in crate::steps::sketch) fn select(world: &mut BddWorld, target: Target) {
     press_d(world);
     pick::click(world, target);
     expect::status(world, &["Click the place of the text"]);
@@ -42,7 +42,7 @@ pub(super) fn select(world: &mut BddWorld, target: Target) {
 ///
 /// # Example
 /// `round_tool::open_types(world)`
-pub(super) fn open_types(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn open_types(world: &mut BddWorld) {
     pick::right_click(world, Target::Empty);
     expect::text_shown(world, &["Diameter"]);
 }
@@ -51,7 +51,7 @@ pub(super) fn open_types(world: &mut BddWorld) {
 ///
 /// # Example
 /// `round_tool::types_offered(world, "Radius", &["Diameter", "Arc Length"])`
-pub(super) fn types_offered(world: &BddWorld, checked: &str, others: &[&str]) {
+pub(in crate::steps::sketch) fn types_offered(world: &BddWorld, checked: &str, others: &[&str]) {
     expect::widget_checked(world, &[checked], true);
     expect::widget_checked(world, others, false);
     expect::widget_enabled(world, others, true);
@@ -61,7 +61,7 @@ pub(super) fn types_offered(world: &BddWorld, checked: &str, others: &[&str]) {
 ///
 /// # Example
 /// `round_tool::select_size(world, Target::CirclePerimeter, "Radius")`
-pub(super) fn select_size(world: &mut BddWorld, target: Target, measure: &str) {
+pub(in crate::steps::sketch) fn select_size(world: &mut BddWorld, target: Target, measure: &str) {
     select(world, target);
     open_types(world);
     annotation::choose_row(world, measure);
@@ -71,7 +71,7 @@ pub(super) fn select_size(world: &mut BddWorld, target: Target, measure: &str) {
 ///
 /// # Example
 /// `round_tool::preview_shown(world, "16.771")`
-pub(super) fn preview_shown(world: &mut BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn preview_shown(world: &mut BddWorld, text: &str) {
     let placed = fetch_active_dimensions(world).len();
     pick::hover(world, Target::Empty);
     annotation::shown(world, &[text]);
@@ -84,7 +84,7 @@ pub(super) fn preview_shown(world: &mut BddWorld, text: &str) {
 ///
 /// # Example
 /// `round_tool::place_size(world, Target::ArcNearStart, "Diameter")`
-pub(super) fn place_size(world: &mut BddWorld, target: Target, measure: &str) {
+pub(in crate::steps::sketch) fn place_size(world: &mut BddWorld, target: Target, measure: &str) {
     select_size(world, target, measure);
     annotation::place_text(world);
 }
@@ -93,7 +93,11 @@ pub(super) fn place_size(world: &mut BddWorld, target: Target, measure: &str) {
 ///
 /// # Example
 /// `round_tool::make(world, (Target::CirclePerimeter, "Diameter"), "6")`
-pub(super) fn make(world: &mut BddWorld, (target, measure): (Target, &str), value: &str) {
+pub(in crate::steps::sketch) fn make(
+    world: &mut BddWorld,
+    (target, measure): (Target, &str),
+    value: &str,
+) {
     place_size(world, target, measure);
     annotation::type_value(world, value);
     leave(world);
@@ -103,7 +107,7 @@ pub(super) fn make(world: &mut BddWorld, (target, measure): (Target, &str), valu
 ///
 /// # Example
 /// `round_tool::editor_holds(world, "d45", "6 mm")`
-pub(super) fn editor_holds(world: &BddWorld, name: &str, value: &str) {
+pub(in crate::steps::sketch) fn editor_holds(world: &BddWorld, name: &str, value: &str) {
     expect::text_shown(world, &[&format!("{EDITOR} : {name}")]);
     expect::field_value(world, "Value", value);
 }
@@ -112,7 +116,7 @@ pub(super) fn editor_holds(world: &BddWorld, name: &str, value: &str) {
 ///
 /// # Example
 /// `round_tool::reopen(world, "6")`
-pub(super) fn reopen(world: &mut BddWorld, text: &str) {
+pub(in crate::steps::sketch) fn reopen(world: &mut BddWorld, text: &str) {
     press_d(world);
     annotation::click(world, text);
     expect::text_shown(world, &[EDITOR]);
@@ -122,7 +126,7 @@ pub(super) fn reopen(world: &mut BddWorld, text: &str) {
 ///
 /// # Example
 /// `round_tool::change(world, "40", "50")`
-pub(super) fn change(world: &mut BddWorld, text: &str, value: &str) {
+pub(in crate::steps::sketch) fn change(world: &mut BddWorld, text: &str, value: &str) {
     reopen(world, text);
     annotation::type_value(world, value);
     leave(world);
@@ -132,7 +136,7 @@ pub(super) fn change(world: &mut BddWorld, text: &str, value: &str) {
 ///
 /// # Example
 /// `round_tool::type_keys(world, "/")`
-pub(super) fn type_keys(world: &mut BddWorld, keys: &str) {
+pub(in crate::steps::sketch) fn type_keys(world: &mut BddWorld, keys: &str) {
     expect::text_shown(world, &[EDITOR]);
     world.type_text(keys).expect("type into the value editor");
     expect::field_value(world, "Value", keys);
@@ -142,7 +146,7 @@ pub(super) fn type_keys(world: &mut BddWorld, keys: &str) {
 ///
 /// # Example
 /// `round_tool::editor_closed(world)`
-pub(super) fn editor_closed(world: &BddWorld) {
+pub(in crate::steps::sketch) fn editor_closed(world: &BddWorld) {
     expect::text_absent(world, &[EDITOR]);
 }
 
@@ -150,7 +154,7 @@ pub(super) fn editor_closed(world: &BddWorld) {
 ///
 /// # Example
 /// `round_tool::asks_for_geometry(world)`
-pub(super) fn asks_for_geometry(world: &BddWorld) {
+pub(in crate::steps::sketch) fn asks_for_geometry(world: &BddWorld) {
     editor_closed(world);
     expect::status(world, &["Select an entity"]);
 }
@@ -159,7 +163,7 @@ pub(super) fn asks_for_geometry(world: &BddWorld) {
 ///
 /// # Example
 /// `round_tool::leave(world)`
-pub(super) fn leave(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn leave(world: &mut BddWorld) {
     let is_ready = |world: &BddWorld| {
         let status = world.client().expect("wire client").status().text();
         status.expect("status.text").text.contains("Ready")
@@ -177,7 +181,7 @@ pub(super) fn leave(world: &mut BddWorld) {
 ///
 /// # Example
 /// `round_tool::measure(world, Target::ArcNearStart)`
-pub(super) fn measure(world: &mut BddWorld, target: Target) {
+pub(in crate::steps::sketch) fn measure(world: &mut BddWorld, target: Target) {
     leave(world);
     measure_tool::select(world, &[target]);
 }
@@ -186,7 +190,7 @@ pub(super) fn measure(world: &mut BddWorld, target: Target) {
 ///
 /// # Example
 /// `round_tool::exists_already(world, "Create Diameter Dimension")`
-pub(super) fn exists_already(world: &BddWorld, title: &str) {
+pub(in crate::steps::sketch) fn exists_already(world: &BddWorld, title: &str) {
     expect::text_shown(world, &[title, "Sketch dimension already exists", "Cancel"]);
 }
 
@@ -194,7 +198,7 @@ pub(super) fn exists_already(world: &BddWorld, title: &str) {
 ///
 /// # Example
 /// `round_tool::has_radius(world, "arc", 25.0)`
-pub(super) fn has_radius(world: &BddWorld, kind: &str, millimetres: f64) {
+pub(in crate::steps::sketch) fn has_radius(world: &BddWorld, kind: &str, millimetres: f64) {
     let radius = || {
         let rows = active_sketch_entities(world);
         let curve = rows.iter().find(|row| row.kind == kind);
@@ -213,7 +217,11 @@ pub(super) fn has_radius(world: &BddWorld, kind: &str, millimetres: f64) {
 ///
 /// # Example
 /// `round_tool::shows_size(world, "50", ("arc", 25.0))`
-pub(super) fn shows_size(world: &BddWorld, text: &str, (kind, millimetres): (&str, f64)) {
+pub(in crate::steps::sketch) fn shows_size(
+    world: &BddWorld,
+    text: &str,
+    (kind, millimetres): (&str, f64),
+) {
     annotation::shown(world, &[text]);
     has_radius(world, kind, millimetres);
 }
@@ -222,7 +230,7 @@ pub(super) fn shows_size(world: &BddWorld, text: &str, (kind, millimetres): (&st
 ///
 /// # Example
 /// `round_tool::text_gone(world, "50", "arc")`
-pub(super) fn text_gone(world: &BddWorld, text: &str, kind: &str) {
+pub(in crate::steps::sketch) fn text_gone(world: &BddWorld, text: &str, kind: &str) {
     annotation::absent(world, text);
     expect::sketch_has(world, kind, 1);
 }
@@ -231,7 +239,7 @@ pub(super) fn text_gone(world: &BddWorld, text: &str, kind: &str) {
 ///
 /// # Example
 /// `round_tool::preview_gone(world)`
-pub(super) fn preview_gone(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn preview_gone(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
     let placed = numbers_in_view(world);
     pick::hover(world, Target::Empty);
@@ -244,7 +252,7 @@ pub(super) fn preview_gone(world: &mut BddWorld) {
 ///
 /// # Example
 /// `round_tool::numbers_in_view(world)`
-pub(super) fn numbers_in_view(world: &BddWorld) -> usize {
+pub(in crate::steps::sketch) fn numbers_in_view(world: &BddWorld) -> usize {
     let nodes = world.query_widgets().expect("query widgets");
     let is_size = |name: &str| {
         let text = annotation::plain_text(name);
@@ -258,7 +266,7 @@ pub(super) fn numbers_in_view(world: &BddWorld) -> usize {
 ///
 /// # Example
 /// `round_tool::radius_preview_shown(world)`
-pub(super) fn radius_preview_shown(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn radius_preview_shown(world: &mut BddWorld) {
     let rows = active_sketch_entities(world);
     let arc = rows.iter().find(|row| row.kind == "arc").expect("an arc");
     let millimetres = (arc.radius * 10.0 * 1000.0).round() / 1000.0;
@@ -269,7 +277,7 @@ pub(super) fn radius_preview_shown(world: &mut BddWorld) {
 ///
 /// # Example
 /// `round_tool::radius_is_free(world)`
-pub(super) fn radius_is_free(world: &BddWorld) {
+pub(in crate::steps::sketch) fn radius_is_free(world: &BddWorld) {
     expect::sketch_has(world, "arc", 1);
     let sizes = fetch_active_dimensions(world);
     let radius = sizes.iter().find(|size| size.kind == "radius");
@@ -280,7 +288,7 @@ pub(super) fn radius_is_free(world: &BddWorld) {
 ///
 /// # Example
 /// `round_tool::length_is_free(world)`
-pub(super) fn length_is_free(world: &BddWorld) {
+pub(in crate::steps::sketch) fn length_is_free(world: &BddWorld) {
     expect::sketch_has(world, "arc", 1);
     let sizes = fetch_active_dimensions(world);
     let length = sizes.iter().find(|size| size.kind == "arcLength");
@@ -291,7 +299,7 @@ pub(super) fn length_is_free(world: &BddWorld) {
 ///
 /// # Example
 /// `round_tool::radius_text_shown(world)`
-pub(super) fn radius_text_shown(world: &BddWorld) {
+pub(in crate::steps::sketch) fn radius_text_shown(world: &BddWorld) {
     let sizes = fetch_active_dimensions(world);
     let radius = sizes.iter().find(|size| size.kind == "radius");
     let radius = radius.expect("a radius dimension").value * 10.0;

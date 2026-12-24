@@ -1,155 +1,150 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box 2D Sketch `rectangle-two-point` (rectangle_two_point_b) Cucumber steps (#4306).
+//! Steps of Two Point Rectangle, part 2: real clicks, real keys, and real checks (#4430).
 
-use super::common;
+use super::{
+    super::{dimensions_group::annotation, measure_tool},
+    common, rect_measure, rect_shape, rect_tool,
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[then("the MCAD Software returns to Ready without a new rectangle")]
-fn ready_without(_world: &mut BddWorld) {
-    expect::not_implemented("the MCAD Software returns to Ready without a new rectangle");
+#[then("the command returns to Select first corner without a warning dialog")]
+fn command_returns_to_select_first_corner_without(world: &mut BddWorld) {
+    rect_tool::asks_for_first(world);
+    rect_tool::no_warning(world);
 }
 
-#[when("I invoke Two Point Rectangle")]
-#[when("the user invoke Two Point Rectangle")]
-fn invoke_rectangle(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Rectangle");
+#[when("the user starts Two Point Rectangle at (-4,-6) mm relative to the sketch origin")]
+fn starts_two_point_rectangle_at_4_6(world: &mut BddWorld) {
+    rect_tool::start_at_view_place(world, [-4.0, -6.0]);
 }
 
-#[when("I click the same fixture position for both corners")]
-#[when("the user click the same fixture position for both corners")]
-fn same_corner(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
+#[when("the user enter 6, press Tab, enter 4 and press Return")]
+fn enter_6_press_tab_enter_4_and(world: &mut BddWorld) {
+    rect_tool::keys(world, &["6", "Tab", "4", "Return"]);
 }
 
-#[then("Select opposite corner remains active")]
-fn still_asks_opposite(_world: &mut BddWorld) {
-    expect::not_implemented("Select opposite corner remains active");
+#[then("the rectangle shows height 6 and width 4")]
+fn rectangle_shows_height_6_and_width_4(world: &mut BddWorld) {
+    annotation::shown(world, &["6", "4"]);
+    rect_shape::new_sides_are(world, [6.0, 4.0]);
 }
 
-#[then("both dynamic size fields display 0,000 mm")]
-fn both_zero(_world: &mut BddWorld) {
-    expect::not_implemented("both dynamic size fields display 0,000 mm");
+#[then("the rectangle extends upward and rightward in the recorded view")]
+fn rectangle_extends_upward_and_rightward_in_recorded(world: &mut BddWorld) {
+    rect_shape::extends_from(world, [-4.0, -6.0], [4.0, 6.0]);
 }
 
-#[then("no error dialog or rectangle appears")]
-fn nothing_appears(_world: &mut BddWorld) {
-    expect::not_implemented("no error dialog or rectangle appears");
+#[then("it overlaps part of the existing ellipse")]
+fn it_overlaps_part_of_existing_ellipse(world: &mut BddWorld) {
+    rect_shape::overlaps_ellipse(world);
 }
 
-#[given("an editable sketch in RIGHT view with the required fixture")]
-#[given("the recorded fixture sketch is Ready")]
-fn right_view_sketch(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
+#[then("the rectangle remains and Ready returns")]
+fn rectangle_remains_and_ready_returns(world: &mut BddWorld) {
+    rect_shape::is_drawn(world);
+    expect::status(world, &["Ready"]);
 }
 
-#[when("I press 1, 0, Tab, 6, and Enter separately")]
-#[when("the user press 1, 0, Tab, 6, and Enter separately")]
-fn typed_ten_six(world: &mut BddWorld) {
-    common::tap_key_step(world, "Tab");
+#[when("the user starts General Dimension and selects the rectangle's vertical side")]
+fn starts_general_dimension_and_selects_rectangle_s(world: &mut BddWorld) {
+    rect_tool::open_editor(world, "6");
 }
 
-#[when("I press 1 and then 0")]
-#[when("the user press 1 and then 0")]
-fn type_ten(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Rectangle");
+#[then("the height dimension editor opens with 6 mm selected")]
+fn height_dimension_editor_opens_with_6_mm(world: &mut BddWorld) {
+    expect::field_value(world, "Value", "6 mm");
 }
 
-#[when("I press Tab")]
-#[when("the user press Tab")]
-fn type_tab(world: &mut BddWorld) {
-    common::tap_key_step(world, "Tab");
+#[when("the user enter 8 and press Escape")]
+fn enter_8_and_press_escape(world: &mut BddWorld) {
+    rect_tool::type_and_escape(world, "8");
 }
 
-#[when("I press 6 and then Enter")]
-#[when("the user press 6 and then Enter")]
-fn type_six_and_enter(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Rectangle");
+#[when("the user reopen the height annotation")]
+fn reopen_height_annotation(world: &mut BddWorld) {
+    rect_tool::reopen(world);
 }
 
-#[then("a rectangle with size annotations 10 and 6 is committed")]
-#[then("the rectangle and both annotations return")]
-fn ten_six(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+#[then("the height editor still contains 6 mm")]
+fn height_editor_still_contains_6_mm(world: &mut BddWorld) {
+    expect::field_value(world, "Value", "6 mm");
 }
 
-#[then("the command returns to Select first corner")]
-fn asks_first(world: &mut BddWorld) {
-    expect::status(world, &["Select first corner"]);
+#[when("the user accepts height 8 mm and exits General Dimension")]
+fn accepts_height_8_mm_and_exits_general(world: &mut BddWorld) {
+    rect_tool::accept(world, "8");
 }
 
-#[when("I press Escape and then Ctrl+Z")]
-#[when("the user press Escape and then Ctrl+Z")]
-fn escape_and_undo(world: &mut BddWorld) {
+#[then("the height annotation shows 8 and the width annotation remains 4")]
+fn height_annotation_shows_8_and_width_annotation(world: &mut BddWorld) {
+    annotation::shown(world, &["8", "4"]);
+    rect_shape::sides_along_axes(world, [8.0, 4.0]);
+}
+
+#[when("the user opens Measure and selects the left edge")]
+fn opens_measure_and_selects_left_edge(world: &mut BddWorld) {
+    rect_measure::measure_vertical(world);
+}
+
+#[then("Measure reports the selected left edge length as 8.000 mm")]
+fn measure_reports_selected_left_edge_length_as(world: &mut BddWorld) {
+    measure_tool::reports(world, &["Selection 1: Curve", "Length 8.000 mm"]);
+}
+
+#[when("the user closes Measure and undoes the height edit")]
+fn closes_measure_and_undoes_height_edit(world: &mut BddWorld) {
+    measure_tool::close(world);
     common::undo_step(world);
 }
 
-#[then("the rectangle and its two size annotations disappear")]
-fn rectangle_gone(_world: &mut BddWorld) {
-    expect::not_implemented("the rectangle and its two size annotations disappear");
+#[then("the visible height annotation returns to 6")]
+fn visible_height_annotation_returns_to_6(world: &mut BddWorld) {
+    annotation::shown(world, &["6"]);
+    rect_shape::sides_along_axes(world, [6.0, 4.0]);
 }
 
-#[given("the recorded numeric rectangle in RIGHT view has been restored")]
-fn restored_rectangle(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
+#[when("the user redoes the height edit")]
+fn redoes_height_edit(world: &mut BddWorld) {
+    common::redo_step(world);
 }
 
-#[when("I open Measure and select its vertical edge away from endpoints")]
-#[when("the user open Measure and select its vertical edge away from endpoints")]
-fn measure_vertical(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
+#[then("the visible height annotation returns to 8")]
+fn visible_height_annotation_returns_to_8(world: &mut BddWorld) {
+    annotation::shown(world, &["8"]);
+    rect_shape::sides_along_axes(world, [8.0, 4.0]);
 }
 
-#[then("Selection 1 is a Curve with Length 10.000 mm")]
-fn ten_long(_world: &mut BddWorld) {
-    expect::not_implemented("Selection 1 is a Curve with Length 10.000 mm");
+#[then("width annotation 4 remains")]
+fn width_annotation_4_remains(world: &mut BddWorld) {
+    annotation::shown(world, &["4"]);
 }
 
-#[when("I click empty canvas and select its horizontal edge away from endpoints")]
-#[when("the user click empty canvas and select its horizontal edge away from endpoints")]
-fn then_horizontal(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
+#[when("the user enter 4, press Tab, enter 0 and press Return")]
+fn enter_4_press_tab_enter_0_and(world: &mut BddWorld) {
+    rect_tool::keys(world, &["4", "Tab", "0", "Return"]);
 }
 
-#[then("Selection 1 is a Curve with Length 6.000 mm")]
-fn six_long(_world: &mut BddWorld) {
-    expect::not_implemented("Selection 1 is a Curve with Length 6.000 mm");
+#[then("Select first corner returns without a warning or a visible new rectangle")]
+fn select_first_corner_returns_without_a_warning(world: &mut BddWorld) {
+    rect_tool::asks_for_first(world);
+    rect_shape::no_warning_and_nothing_new(world);
 }
 
-#[then("Measure closes and the rectangle remains")]
-fn measure_closed(_world: &mut BddWorld) {
-    expect::not_implemented("Measure closes and the rectangle remains");
+#[then("Ready returns and the prior rectangle remains")]
+fn ready_returns_and_prior_rectangle_remains(world: &mut BddWorld) {
+    rect_shape::ready_and_nothing_new(world);
+    rect_shape::has_four_sides(world);
 }
 
-#[given("an empty editable metric sketch is Ready")]
-fn empty_metric_sketch_ready(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
+#[given("an editable planar sketch")]
+fn an_editable_planar_sketch(world: &mut BddWorld) {
+    common::ensure_active_sketch(world);
 }
 
-#[when("the user choose Two Point Rectangle and click a clear point in the sketch canvas")]
-fn clear_first_corner(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
-}
-
-#[then("Ready returns with no new rectangle visible")]
-fn corrected_ready_without_rectangle(_world: &mut BddWorld) {
-    expect::not_implemented("Ready returns with no new rectangle visible");
-}
-
-#[given("the recorded fixture sketch is Ready with 22 dimensions needed")]
-fn fixture_twenty_two(world: &mut BddWorld) {
-    common::add_rectangle(world, "20 mm", "10 mm");
-}
-
-#[when("I enter 0 and press Tab")]
-#[when("the user enter 0 and press Tab")]
-fn lock_zero_first(world: &mut BddWorld) {
-    common::tap_key_step(world, "Tab");
-}
-
-#[then("the first size is locked at 0.000 mm and the second field is focused")]
-#[then("the first size is locked at 0.000 mm and the second field is selected")]
-fn zero_locked(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+#[given("the recorded fixture sketch is Ready")]
+fn recorded_fixture_sketch_is_ready(world: &mut BddWorld) {
+    common::open_sketch_fixture(world, "fixtures/cad/ellipse/empty-yz.opd");
+    expect::status(world, &["Ready"]);
 }

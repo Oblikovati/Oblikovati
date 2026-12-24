@@ -8,7 +8,7 @@ use super::{
     part_panel_picks_tests::{click_at, frame, runtime_over_box},
 };
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::*;
+use oblikovati_api::{types::SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, wire::*};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
@@ -114,4 +114,66 @@ fn a_relation_command_needs_an_open_3d_sketch() {
     let mut rt = runtime_over_box();
     let refused = rt.start_command("Sketch3D.Equal").unwrap_err();
     assert_eq!(refused, "Equal: expected an open 3D sketch");
+}
+
+/// The cue beside the click names the item that the command took, until the relation is complete.
+#[test]
+fn the_cue_names_the_first_curve_of_a_relation() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.Equal");
+    click_at(&mut rt, [3.0, 1.0]);
+    let cue = rt.spatial_pick_cue().expect("a cue");
+    assert_eq!(cue.candidates, ["1. Curve (3D Sketch1)"]);
+    click_at(&mut rt, [4.5, 0.5]);
+    assert!(rt.spatial_pick_cue().is_none(), "the relation is complete");
+}
+
+/// The view outlines the spline that Tangent took.
+#[test]
+fn a_picked_spline_has_an_outline() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    let points = json!([[3.2, 3.0, 0.0], [4.0, 4.0, 0.0], [4.8, 3.0, 0.0]]);
+    let shape = json!({"sketchIndex": 0, "kind": SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0, "points": points});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, shape);
+    frame(&mut rt);
+    start(&mut rt, "Sketch3D.Tangent");
+    click_at(&mut rt, [4.0, 3.5]);
+    let items = rt.relation_items().expect("the running command");
+    assert_eq!(items.len(), 1, "{items:?}: {}", rt.status_message());
+    let outline = rt.outline_of(&items[0]).expect("an outline");
+    assert!(outline.iter().flatten().count() > 8, "{outline:?}");
+}
+
+/// Escape takes away the cue first, then the command and its pick (perpendicular-02, equal-07).
+#[test]
+fn the_second_escape_ends_a_relation_with_one_pick() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.Perpendicular");
+    click_at(&mut rt, [3.0, 1.0]);
+    let prompt = rt.status_message().to_owned();
+    assert!(rt.end_spatial_relation() && rt.relation_items().is_some());
+    assert_eq!(rt.status_message(), prompt);
+    assert!(rt.end_spatial_relation() && rt.relation_items().is_none());
+    assert_eq!(rt.status_message(), "Ready");
+    assert!(rt.selected_model_items().is_empty());
+}
+
+/// Tangent ends with one Escape, and its spline stays selected (tangent-02).
+#[test]
+fn escape_from_tangent_keeps_the_picked_spline_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    let points = json!([[3.2, 3.0, 0.0], [4.0, 4.0, 0.0], [4.8, 3.0, 0.0]]);
+    let shape = json!({"sketchIndex": 0, "kind": SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0, "points": points});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, shape);
+    frame(&mut rt);
+    start(&mut rt, "Sketch3D.Tangent");
+    click_at(&mut rt, [4.0, 3.5]);
+    let picked = rt.relation_items().expect("the running command");
+    assert_eq!(picked.len(), 1);
+    assert!(rt.end_spatial_relation() && rt.relation_items().is_none());
+    assert_eq!(rt.selected_model_items(), picked);
 }

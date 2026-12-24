@@ -18,8 +18,10 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     /// Open the window that takes exact coordinates for the active sketch tool.
     OpenPreciseInput,
-    /// Give a typed position to the active sketch tool, in the text form of the Command Window.
-    EnterPrecisePoint(String),
+    /// Give a typed position to the active sketch tool.
+    EnterPrecisePoint(crate::GuiPrecisePoint),
+    /// Move the triad from which the typed positions start.
+    PreciseTriad(crate::GuiTriadStep),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
     DrawingSheet(GuiDrawingSheetAction),
     /// A click on the sheet of the active drawing.

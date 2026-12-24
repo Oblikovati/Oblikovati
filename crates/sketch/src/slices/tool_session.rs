@@ -9,6 +9,7 @@ use super::{
     tool_panel::{build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
     tool_recipe::{MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_LENGTH},
+    tool_steps::{has_typed_width, step_fields},
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -76,7 +77,11 @@ impl SketchInteractiveTool {
             return self.add_arc_end(&point);
         }
         let point = self.with_typed_length(point);
+        let first_field = step_fields(&self.recipe).map(|field| field.id).next();
         self.recipe.points.push(point);
+        if step_fields(&self.recipe).map(|field| field.id).next() != first_field {
+            self.typed_fields = 0;
+        }
         self.after_pick("Point added")
     }
 
@@ -149,7 +154,10 @@ impl SketchInteractiveTool {
         // Typed sizes replace all points after the first.
         let sizes = typed_shape(recipe.kind);
         let typed = !sizes.is_empty() && sizes.iter().all(|id| !recipe.text(id).is_empty());
-        let expected = if typed { 1 } else { picks.points };
+        let expected = match typed {
+            true => 1,
+            false => picks.points - usize::from(has_typed_width(recipe)),
+        };
         (points < expected).then(|| format!("{expected} points, got {points}"))
     }
 
@@ -183,11 +191,10 @@ impl SketchInteractiveTool {
     }
 
     fn type_value(&mut self, value: f64) -> ToolStepOutcome {
-        let fields = fields_for(self.kind());
         let numeric = |field: &&super::tool_fields::ToolField| {
             field.dimension != oblikovati_foundation::Dimension::Text
         };
-        let numbers: Vec<_> = fields.iter().filter(numeric).collect();
+        let numbers: Vec<_> = step_fields(&self.recipe).filter(numeric).collect();
         let Some(field) = numbers.get(self.typed_fields.min(numbers.len().saturating_sub(1)))
         else {
             return self.reject(format_args!("expected no number, got {value}"));
@@ -292,7 +299,10 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        if !panel_has_control(&self.panel_spec(), field_id) {
+        let is_field = fields_for(self.kind())
+            .iter()
+            .any(|field| field.id == field_id);
+        if !is_field && !panel_has_control(&self.panel_spec(), field_id) {
             return self.reject(format_args!(
                 "expected a field of this tool, got {field_id:?}"
             ));

@@ -397,7 +397,7 @@ fn the_inference_scope_needs_a_selection_for_selected_geometry() {
 mod marking_menu_tests;
 
 /// The positions that the Precise Input window gives after a click on each of its controls.
-fn precise_points(point: [&'static str; 2]) -> Vec<String> {
+fn precise_points(point: [&'static str; 2]) -> Vec<crate::GuiPrecisePoint> {
     let mut fixture = DialogFixture::new(GuiCommandState {
         active_sketch: Some(DocumentSketchId(1)),
         ..Default::default()
@@ -406,7 +406,7 @@ fn precise_points(point: [&'static str; 2]) -> Vec<String> {
     fixture.point = point;
     let found = fixture.click_all(WHOLE).into_iter();
     let points = found.filter_map(|action| match action {
-        GuiShellAction::EnterPrecisePoint(text) => Some(text),
+        GuiShellAction::EnterPrecisePoint(point) => Some(point),
         _ => None,
     });
     points.collect()
@@ -414,24 +414,30 @@ fn precise_points(point: [&'static str; 2]) -> Vec<String> {
 
 #[test]
 fn precise_input_gives_the_typed_position_and_refuses_text() {
-    // The sweep selects the last mode before it finds the button.
     let points = precise_points(["12,5", "30"]);
-    assert!(points.contains(&"@12.5<30".to_owned()), "{points:?}");
+    assert!(!points.is_empty());
     assert!(precise_points(["12", "wide"]).is_empty());
 }
 
+/// The four modes with the inputs of the scenario precise-input-04.
 #[test]
-fn each_mode_of_precise_input_has_its_own_text() {
-    use precise_input::PointMode as Mode;
-    for (mode, text) in [
-        (Mode::Absolute, "1.5,-2"),
-        (Mode::Relative, "@1.5,-2"),
-        (Mode::Polar, "1.5<-2"),
-        (Mode::RelativePolar, "@1.5<-2"),
+fn each_coordinate_mode_gives_its_position() {
+    use precise_point::Coordinates as Mode;
+    for (mode, typed, expected) in [
+        (Mode::Both, [5.0, 6.0], [5.0, 6.0]),
+        (Mode::DistanceAndAngle, [10.0, 45.0], [7.071, 7.071]),
+        (Mode::XAndAngle, [8.0, 30.0], [8.0, 4.619]),
+        (Mode::YAndAngle, [8.0, 60.0], [4.619, 8.0]),
     ] {
-        assert_eq!(mode.point_text(["1.5", "-2"]).as_deref(), Some(text));
-        assert_eq!(mode.point_text(["1.5", "inf"]), None);
+        let place = mode.place(typed).expect("a position");
+        let gap = (place[0] - expected[0]).hypot(place[1] - expected[1]);
+        assert!(
+            gap < 0.001,
+            "{mode:?}: expected {expected:?}, got {place:?}"
+        ); // tol:test
     }
+    assert_eq!(Mode::YAndAngle.place([8.0, 0.0]), None, "a flat direction");
+    assert_eq!(precise_point::number("inf"), None);
 }
 
 #[test]

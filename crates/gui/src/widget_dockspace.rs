@@ -125,6 +125,14 @@ pub(crate) fn dock_window_beside(title: &str, group: &str) -> bool {
     unsafe { oblikovati_gui_dock_window_beside(title.as_ptr().cast(), group.as_ptr().cast()) }
 }
 
+/// Put the next window at `origin` in this frame, also when the user moved it before.
+pub(crate) fn place_next_window(_: &Ui, [x, y]: [f32; 2]) {
+    use imgui::sys;
+    let zero = sys::ImVec2 { x: 0., y: 0. };
+    // The active UI frame reads this place in its next Begin.
+    unsafe { sys::igSetNextWindowPos(sys::ImVec2 { x, y }, sys::ImGuiCond_Always as i32, zero) };
+}
+
 /// Notify ImGui of a validated programmatic dock tab closure (#4073).
 pub(crate) fn close_dock_tab(_ui: &Ui, title: &std::ffi::CStr) {
     // The live Ui owns the context, and C++ checks the window and tab bar's readiness.

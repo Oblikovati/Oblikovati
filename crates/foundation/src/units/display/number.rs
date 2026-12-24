@@ -42,10 +42,23 @@ pub fn fixed(value: f64, precision: i64) -> Result<String, UnitError> {
             "display precision {precision}: expected at most {MAX_FORMAT_DIGITS} digits per formatted value"
         )));
     }
-    Ok(format!(
-        "{value:.precision$}",
-        precision = precision as usize
-    ))
+    let precision = precision as usize;
+    let value = above_tie(value, precision).unwrap_or(value);
+    Ok(format!("{value:.precision$}"))
+}
+
+/// A value whose decimal text is exactly between two results, moved a little away from zero.
+///
+/// The nearest binary value of 0.285 is below 0.285, thus a direct format gives 0.28, but the
+/// user sees 0.285 in the field and expects 0.29.
+fn above_tie(value: f64, precision: usize) -> Option<f64> {
+    let text = value.to_string();
+    let (_, decimals) = text.split_once('.')?;
+    if decimals.len() != precision + 1 {
+        return None;
+    }
+    let start = text.strip_suffix('5')?;
+    format!("{start}6").parse().ok()
 }
 
 pub fn with_unit(value: String, unit: &str) -> String {

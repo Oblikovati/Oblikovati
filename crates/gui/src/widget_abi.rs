@@ -8,7 +8,7 @@ mod dockspace;
 pub(crate) use dockspace::{
     DockSide, close_dock_tab, dock_tab_is_selected, dock_window_at, dock_window_beside,
     dock_window_identity, exchange_model_dock_tab, move_window_to, outer_dockspace,
-    prepare_dock_hit_test, workspace_dockspace,
+    place_next_window, prepare_dock_hit_test, workspace_dockspace,
 };
 #[cfg(test)]
 pub(crate) use dockspace::{dock_selected_tab_id, select_dock_tab};
@@ -21,8 +21,9 @@ pub(crate) use scroll_region::{child_region, scroll_region};
 #[path = "widget_scalars.rs"]
 mod scalars;
 pub(crate) use scalars::{
-    document_tab_underline, fill_joined_quads, filled_circle, filled_rect, frame_padding, image,
-    invisible_button, line, push_style_color, window_min_size, window_padding,
+    StyleColorGuard, document_tab_underline, fill_joined_quads, filled_circle, filled_rect,
+    frame_padding, image, invisible_button, line, push_style_color, window_min_size,
+    window_padding,
 };
 #[path = "widget_window_abi.rs"]
 mod window;

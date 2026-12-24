@@ -207,6 +207,10 @@ fn create_connected_lines_with_coincident_glyphs(world: &mut BddWorld) {
     add_line_3d(world, sid, [0.0, 0.0, 0.0], [3.0, 0.0, 0.0], false);
     add_line_3d(world, sid, [3.0, 0.0, 0.0], [3.0, 3.0, 0.0], false);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
+    // The row is in the menu of the empty view.
+    super::arc::live::right_click_viewport(world, -120, -120);
+    super::arc::live::click_control(world, "Show All Constraints");
+    super::marks::is_shown(world, "Coincident", true);
 }
 
 #[given("3D Sketch3 is active")]

@@ -2,10 +2,13 @@
 //! A view at right angles to the open sketch, as a user has after "Edit Sketch" (#4430).
 
 use super::{super::shared_asserts::active_sketch_entities, active_sketch_index};
-use crate::world::BddWorld;
+use crate::{
+    steps::camera_view::{cross, dot, unit},
+    world::BddWorld,
+};
 use oblikovati_api::{
     types::{Point, Vector},
-    wire::{SetCameraArgs, SketchCoordinateFrameArgs, SketchEntityInfo},
+    wire::{CameraView, SetCameraArgs, SketchCoordinateFrameArgs, SketchEntityInfo},
 };
 
 /// The sketch fills this many pixels, thus the panels at the left do not cover it.
@@ -14,6 +17,8 @@ const SKETCH_PIXELS: f64 = 380.0;
 const FREE_CENTER: [f64; 2] = [0.70, 0.56];
 /// The view of one round curve is this many times larger than its radius.
 const ROUND_VIEW: f64 = 6.0;
+/// Two directions with this cosine are the same for a view.
+const SAME_DIRECTION: f64 = 0.999;
 type Space = [f64; 3];
 
 /// The middle and the largest size of the entities, in centimeters; `None` for an empty sketch.
@@ -54,6 +59,14 @@ pub(in crate::steps::sketch) fn look_at_sketch(world: &BddWorld) {
     }
 }
 
+/// Look at right angles at `size` centimeters around `middle`, also in an empty sketch.
+///
+/// # Example
+/// `pick::look_at_area(world, [0.0, 0.0], 4.0)`
+pub(in crate::steps::sketch) fn look_at_area(world: &BddWorld, middle: [f64; 2], size: f64) {
+    look_at(world, (middle, size));
+}
+
 /// Look at the first curve of the wire kind `kind`, so that its center and its outline are far
 /// apart on the screen. A user turns the mouse wheel for that.
 ///
@@ -72,6 +85,26 @@ pub(super) fn look_at_round(world: &BddWorld, kind: &str) {
     }
 }
 
+/// The place on the sketch plane, in centimeters, that is `to_right` millimeters to the right and
+/// `up` millimeters above the sketch origin in the view. The sketch axes must be along the screen.
+///
+/// # Example
+/// `pick::from_view(world, [-4.0, -6.0])`
+pub(in crate::steps::sketch) fn from_view(world: &BddWorld, [to_right, up]: [f64; 2]) -> [f64; 2] {
+    let (_, view) = super::screen_sketch(world);
+    let pixel = |at| view.pixel(at).expect("the sketch origin in the view");
+    let origin = pixel([0.0, 0.0]);
+    [[1.0, 0.0], [0.0, 1.0]].map(|axis| {
+        let [x, y] = pixel(axis);
+        let (right, above) = (x - origin[0], origin[1] - y);
+        let millimeters = match right.abs() > above.abs() {
+            true => to_right * right.signum(),
+            false => up * above.signum(),
+        };
+        millimeters / 10.0
+    })
+}
+
 fn look_at(world: &BddWorld, (middle, size): ([f64; 2], f64)) {
     let client = world.client().expect("wire client");
     let args = SketchCoordinateFrameArgs {
@@ -83,8 +116,8 @@ fn look_at(world: &BddWorld, (middle, size): ([f64; 2], f64)) {
         .map(|axis| Space::try_from(axis.unwrap_or_default()).expect("three numbers"));
     let window = world.shell.os_window.as_ref().expect("live OS window");
     let window = [2, 3].map(|side| f64::from(window.bounds[side]));
-    let fov = client.view().camera().expect("view.getCamera").fov;
-    let camera = camera_for(axes, (middle, size), window, fov);
+    let camera = client.view().camera().expect("view.getCamera");
+    let camera = camera_for(axes, (middle, size), window, &camera);
     client.view().set_camera(&camera).expect("view.setCamera");
 }
 
@@ -92,28 +125,64 @@ fn camera_for(
     [origin, x, y]: [Space; 3],
     (middle, size): ([f64; 2], f64),
     [width, height]: [f64; 2],
-    fov: f64,
+    now: &CameraView,
 ) -> SetCameraArgs {
     let per_pixel = size / SKETCH_PIXELS;
-    let at = [
-        middle[0] - (FREE_CENTER[0] - 0.5) * width * per_pixel,
-        middle[1] + (FREE_CENTER[1] - 0.5) * height * per_pixel,
-    ];
-    let target: Space = std::array::from_fn(|i| origin[i] + x[i] * at[0] + y[i] * at[1]);
-    let distance = per_pixel * height * 0.5 / (fov * 0.5).tan();
-    let normal: Space =
-        std::array::from_fn(|i| x[(i + 1) % 3] * y[(i + 2) % 3] - x[(i + 2) % 3] * y[(i + 1) % 3]);
-    let eye: Space = std::array::from_fn(|i| target[i] + normal[i] * distance);
+    let to_left = (FREE_CENTER[0] - 0.5) * width * per_pixel;
+    let to_top = (FREE_CENTER[1] - 0.5) * height * per_pixel;
+    let [right, up, back] = screen_axes([x, y], now);
+    let target: Space = std::array::from_fn(|i| {
+        let middle = origin[i] + x[i] * middle[0] + y[i] * middle[1];
+        middle - right[i] * to_left + up[i] * to_top
+    });
+    let distance = per_pixel * height * 0.5 / (now.fov * 0.5).tan();
+    let eye: Space = std::array::from_fn(|i| target[i] + back[i] * distance);
     let point = |[x, y, z]: Space| Point { x, y, z };
+    let [x, y, z] = up;
     SetCameraArgs {
         eye: point(eye),
         target: point(target),
-        up: Vector {
-            x: y[0],
-            y: y[1],
-            z: y[2],
-        },
-        fov,
+        up: Vector { x, y, z },
+        fov: now.fov,
         ..Default::default()
     }
+}
+
+/// The directions to the right, up, and to the user. A view that already looks at the sketch at
+/// right angles, such as the Right view of a YZ sketch, keeps its directions.
+fn screen_axes([x, y]: [Space; 2], now: &CameraView) -> [Space; 3] {
+    let away = [
+        now.eye.x - now.target.x,
+        now.eye.y - now.target.y,
+        now.eye.z - now.target.z,
+    ];
+    let back = unit(away, "direction of the view").expect("a camera with a target");
+    let normal = cross(x, y);
+    if dot(back, normal).abs() < SAME_DIRECTION {
+        return [x, y, normal];
+    }
+    let right = unit(
+        cross([now.up.x, now.up.y, now.up.z], back),
+        "right side of the view",
+    );
+    let right = right.expect("a camera with an up direction");
+    [right, cross(back, right), back]
+}
+
+/// The distance `along` in the sketch, in centimeters, as millimeters to the right and up in the
+/// view.
+///
+/// # Example
+/// `to_view(world, [1.0, 0.0])`
+pub(in crate::steps::sketch) fn to_view(world: &BddWorld, along: [f64; 2]) -> [f64; 2] {
+    let (_, view) = super::screen_sketch(world);
+    let pixel = |at| view.pixel(at).expect("the sketch origin in the view");
+    let origin = pixel([0.0, 0.0]);
+    let axes = [[1.0, 0.0], [0.0, 1.0]].map(|axis| {
+        let [x, y] = pixel(axis);
+        let (right, up) = (x - origin[0], origin[1] - y);
+        let pixels = right.hypot(up);
+        [right / pixels, up / pixels]
+    });
+    std::array::from_fn(|i| (axes[0][i] * along[0] + axes[1][i] * along[1]) * 10.0)
 }

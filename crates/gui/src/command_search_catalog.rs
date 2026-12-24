@@ -71,6 +71,12 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         action: || GuiShellAction::Command("Sketch3D.Equal"),
     },
     SearchableCommand {
+        label: "Equal",
+        category: "Sketch > Constrain > Equal",
+        keywords: "",
+        action: || GuiShellAction::ConstrainSketch(crate::GuiSketchConstraint::Equal),
+    },
+    SearchableCommand {
         label: "Fix",
         category: "3D Sketch > Constrain > Fix",
         keywords: "",
@@ -148,4 +154,29 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         keywords: "shell hollow",
         action: || GuiShellAction::OpenShellFeature,
     },
+    SearchableCommand {
+        label: "Mirror",
+        category: "3D Model > Pattern > Mirror",
+        keywords: "mirror equal symmetric",
+        action: || GuiShellAction::Command("Pattern.Mirror"),
+    },
+    SearchableCommand {
+        label: TANGENT_PLANE,
+        category: "3D Sketch > Work Features > Tangent to Surface and Parallel to Plane",
+        keywords: "work plane tangent",
+        action: tangent_plane,
+    },
+    SearchableCommand {
+        label: TANGENT_PLANE,
+        category: "3D Model > Work Features > Tangent to Surface and Parallel to Plane",
+        keywords: "work plane tangent",
+        action: tangent_plane,
+    },
 ];
+
+const TANGENT_PLANE: &str = "Tangent to Surface and Parallel to Plane";
+
+/// The ribbons of the part and of the 3D sketch have the same command.
+fn tangent_plane() -> GuiShellAction {
+    GuiShellAction::Command("Work.Plane.TangentParallel")
+}

@@ -73,6 +73,7 @@ mod sketch_overlay_tests;
 mod sketch_pick_cue_tests;
 mod sketch_report_tests;
 pub(super) mod sketch_tool_input_tests;
+mod sketch_typed_size_tests;
 mod slow_frame_click_tests;
 mod spatial_mark_tests;
 mod spatial_relation_tests;

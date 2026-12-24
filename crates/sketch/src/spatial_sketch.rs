@@ -100,6 +100,9 @@ mod remove_relations;
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
 
+#[path = "spatial_sketch_shared_ends.rs"]
+pub(crate) mod shared_ends;
+
 #[path = "spatial_sketch_transform.rs"]
 mod transform;
 

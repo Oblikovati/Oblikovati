@@ -60,6 +60,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_environment: oblikovati_api::types::Environment,
     pub(super) shown_once_prompts:
         std::collections::BTreeSet<oblikovati_foundation::ApplicationPrompt>,
+    pub(super) precise_triad: super::precise_triad::PreciseTriad,
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,

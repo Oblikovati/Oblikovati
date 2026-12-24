@@ -12,7 +12,7 @@ use cucumber::{then, when};
 
 #[when("the same curves are selected and the supplementary annotation is placed")]
 fn select_same_and_place_supplementary(world: &mut BddWorld) {
-    angle_tool::place(world);
+    angle_tool::place(world, 145.3314419);
 }
 
 #[then("d72 opens with 22.6026594 deg selected")]
@@ -131,7 +131,7 @@ fn returns_ready_with_prior_dims(world: &mut BddWorld) {
 
 #[when("D selects the same curves and another annotation is placed")]
 fn select_same_and_place_duplicate(world: &mut BddWorld) {
-    angle_tool::place(world);
+    angle_tool::place(world, 120.0);
 }
 
 #[then("Create Angular Dimension reports Sketch dimension already exists with Cancel")]

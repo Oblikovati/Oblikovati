@@ -78,5 +78,5 @@ pub use slice::{
     WireDispatchFn, WireEndpoint, WireHandler,
 };
 pub use theme::{ThemeDefinition, ThemeLibrary, ThemePalette, theme_tokens};
-pub use tool::{InteractiveTool, ToolPick, ToolStepOutcome};
+pub use tool::{InteractiveTool, SketchPickCheck, ToolPick, ToolStepOutcome};
 pub use ui_scale::{UiScaleOptions, UiScalePreferenceAccess};
