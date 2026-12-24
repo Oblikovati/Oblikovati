@@ -114,7 +114,7 @@ fn editor_and_d_close_ready(world: &mut BddWorld) {
 #[given(
     "the user opens Application Options, selects Sketch, enables Auto scale sketch geometries on initial dimension, and applies the setting"
 )]
-fn enable_auto_scale_in_application_options(world: &mut BddWorld) {
+fn enable_auto_scale_in_application_options(_world: &mut BddWorld) {
     expect::not_implemented("the option Auto scale sketch geometries on initial dimension");
 }
 
