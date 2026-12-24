@@ -102,3 +102,30 @@ fn the_buttons_of_a_long_panel_stay_in_its_window() {
         );
     }
 }
+
+/// A caption alone does not tell a screen reader what a field holds.
+#[test]
+fn the_fields_of_a_panel_tell_their_values() {
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(full_test_panel_spec());
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    let mut widgets = Vec::new();
+    for _ in 0..2 {
+        let guard = crate::accessibility::begin_frame_capture();
+        panel.draw(ctx.frame(), None, &mut Vec::new());
+        widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+        let _ = ctx.render();
+    }
+    for (label, value) in [
+        ("Profiles", "1/4"),
+        ("Distance", "25 mm"),
+        ("Direction", "Positive"),
+    ] {
+        let widget = widgets.iter().find(|widget| widget.label == label);
+        let shown = widget.and_then(|widget| widget.value.as_deref());
+        assert_eq!(shown, Some(value), "{label}: {widgets:?}");
+    }
+}

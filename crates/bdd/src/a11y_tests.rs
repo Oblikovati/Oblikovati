@@ -162,6 +162,7 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         bounds: Some(bounds),
         enabled: true,
         checked: false,
+        value: String::new(),
     };
     let nodes = vec![
         node("frame", "Oblikovati", [10, 20, 1280, 748]),

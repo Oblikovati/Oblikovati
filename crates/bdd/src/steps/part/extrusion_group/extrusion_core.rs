@@ -46,13 +46,13 @@ fn when_finish_requested_profile(world: &mut BddWorld) {
 }
 
 #[then("the Extrusion panel shows one selected profile")]
-fn then_waiting_extrusion_shows_profile(_world: &mut BddWorld) {
-    expect::not_implemented("the Extrusion panel shows one selected profile");
+fn then_waiting_extrusion_shows_profile(world: &mut BddWorld) {
+    expect::field_value(world, "Profiles", "1");
 }
 
 #[then("a solid preview displays Distance A of 10 mm")]
-fn then_waiting_extrusion_shows_default_preview(_world: &mut BddWorld) {
-    expect::not_implemented("a solid preview displays Distance A of 10 mm");
+fn then_waiting_extrusion_shows_default_preview(world: &mut BddWorld) {
+    expect::field_value(world, "Distance", "10 mm");
 }
 
 #[given("Default direction with a selected profile")]

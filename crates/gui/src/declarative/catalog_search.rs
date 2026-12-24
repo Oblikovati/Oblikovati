@@ -127,6 +127,7 @@ impl CatalogCommandSearch {
             .hint("Type a command name, ID, or alias...")
             .enter_returns_true(true)
             .build();
+        crate::accessibility::record_input(ui, "Command name", &self.query, true);
         ui.separator();
         let rows = self.matches(catalog, router);
         draw_match_rows(ui, &rows, entered, events);

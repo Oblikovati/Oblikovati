@@ -41,6 +41,7 @@ fn gui_widgets_map_real_bounds_and_roles_without_hardcoded_constants() {
             enabled: true,
             focused: false,
             checked: None,
+            value: None,
         },
         GuiAccessibleWidget {
             role: GuiAccessibleRole::Dialog,
@@ -49,6 +50,7 @@ fn gui_widgets_map_real_bounds_and_roles_without_hardcoded_constants() {
             enabled: true,
             focused: true,
             checked: None,
+            value: None,
         },
         GuiAccessibleWidget {
             role: GuiAccessibleRole::StatusBar,
@@ -57,6 +59,7 @@ fn gui_widgets_map_real_bounds_and_roles_without_hardcoded_constants() {
             enabled: true,
             focused: false,
             checked: None,
+            value: None,
         },
     ];
     let nodes = collect_gui_widgets_ui_nodes(&widgets);
@@ -154,6 +157,7 @@ fn radio_widget(label: &str, x: f32, checked: bool) -> GuiAccessibleWidget {
         enabled: true,
         focused: false,
         checked: Some(checked),
+        value: None,
     }
 }
 

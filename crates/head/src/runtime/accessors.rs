@@ -444,6 +444,7 @@ fn append_close_prompt_text_nodes(
         bounds: [x0, y0, right, y0 + 24.0],
         enabled: true,
         checked: None,
+        value: None,
     });
     nodes.push(crate::accessibility::frame::UiAccessibleNode {
         name: frequency_label.to_owned(),
@@ -451,6 +452,7 @@ fn append_close_prompt_text_nodes(
         bounds: [x0, y0 + 24.0, right, y0 + 48.0],
         enabled: true,
         checked: None,
+        value: None,
     });
 }
 

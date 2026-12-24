@@ -181,7 +181,8 @@ fn draw_selector(
         )
     });
     let clicked = ui.button(format!("{label}: {range}##sel-{id}"));
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, true);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_value(ui, role, label, &range, true);
     if clicked {
         *active_selector = Some(id.to_owned());
         events.push(PropertyPanelEvent::SelectorActivated {
@@ -203,7 +204,7 @@ fn draw_quantity_input(
     let changed = ui
         .input_text(format!("{label}##qty-{id}"), expression)
         .build();
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TextInput, label, true);
+    crate::accessibility::record_input(ui, label, expression, true);
     if changed {
         events.push(PropertyPanelEvent::FieldChanged {
             field_id: id.to_owned(),
@@ -301,7 +302,9 @@ fn draw_combo_choice(
     let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
     let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::ListItem, label, true);
+    let shown = options.get(current).map_or("", String::as_str);
+    let role = crate::GuiAccessibleRole::ListItem;
+    crate::accessibility::record_last_value(ui, role, label, shown, true);
     if changed && let Some(chosen) = options.get(current) {
         push_choice_event(id, chosen, selected, events);
     }
@@ -322,7 +325,7 @@ fn draw_text_input(
     };
     ui.set_next_item_width(180.);
     let changed = ui.input_text(&display, value).build();
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TextInput, label, true);
+    crate::accessibility::record_input(ui, label, value, true);
     if changed {
         events.push(PropertyPanelEvent::FieldChanged {
             field_id: id.to_owned(),

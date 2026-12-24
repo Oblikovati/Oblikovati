@@ -152,13 +152,13 @@ impl PanelPen<'_> {
             .push(DeclarativeGuiEvent::ExecuteCommand(command.to_owned()));
     }
 
-    /// Tell a screen reader the caption of the field that was drawn last.
-    pub(super) fn record_field(&mut self, role: Role, control: &PanelControlSpec) {
+    /// Tell a screen reader the caption and the shown value of the field that was drawn last.
+    pub(super) fn record_field(&mut self, role: Role, control: &PanelControlSpec, shown: &str) {
         let name = match control.text.is_empty() {
             true => &control.id,
             false => &control.text,
         };
-        crate::accessibility::record_last_item(self.ui, role, name, true);
+        crate::accessibility::record_last_value(self.ui, role, name, shown, true);
         if self.ui.is_item_active() || self.ui.is_item_focused() {
             self.drafts.focused = Some(self.at(control));
         }

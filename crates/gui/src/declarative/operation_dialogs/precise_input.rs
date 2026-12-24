@@ -118,8 +118,9 @@ impl PreciseInputUi {
         let mut submitted = false;
         for (label, value) in self.mode.labels().into_iter().zip(&mut self.values) {
             ui.set_next_item_width(FIELD_WIDTH);
-            let field = ui.input_text(label, value).enter_returns_true(true);
+            let field = ui.input_text(label, &mut *value).enter_returns_true(true);
             submitted |= field.build();
+            crate::accessibility::record_input(ui, label, value, true);
         }
         submitted
     }

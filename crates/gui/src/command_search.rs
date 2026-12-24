@@ -66,7 +66,7 @@ impl CommandSearch {
             .hint("Type a command name...")
             .enter_returns_true(true)
             .build();
-        crate::accessibility::record_input(ui, "Search Commands", true);
+        crate::accessibility::record_input(ui, "Search Commands", &self.query, true);
         ui.separator();
         let needle = self.query.trim().to_ascii_lowercase();
         let mut first_action = None;

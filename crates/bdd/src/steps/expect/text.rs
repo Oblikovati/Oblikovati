@@ -82,12 +82,17 @@ pub(super) fn on_screen(nodes: &[A11yNode]) -> impl Iterator<Item = &A11yNode> {
     nodes.iter().filter(|node| node.center().is_some())
 }
 
+/// The caption and the value of a widget, as the user reads them: "Radius 5.000 mm".
+pub(super) fn shown_text(node: &A11yNode) -> String {
+    format!("{} {}", node.name, node.value)
+}
+
 /// The entries of `wanted` that no visible node has.
 ///
 /// # Example
 /// `missing(&nodes, &["OK", "Cancel"]).is_empty()`
 pub(super) fn missing<'a>(nodes: &[A11yNode], wanted: &[&'a str]) -> Vec<&'a str> {
-    let absent = |name: &&&str| !on_screen(nodes).any(|node| has_words(&node.name, name));
+    let absent = |name: &&&str| !on_screen(nodes).any(|node| has_words(&shown_text(node), name));
     wanted.iter().filter(absent).copied().collect()
 }
 
