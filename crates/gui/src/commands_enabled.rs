@@ -170,6 +170,7 @@ impl GuiShellAction {
             }
             Self::Motion(_) => state.motion_window.is_some(),
             Self::Analysis(_) => state.conflict_analysis.is_some(),
+            Self::Bill(_) => state.bill_window.is_some(),
             Self::Pattern(_) => state.pattern_window.is_some(),
             Self::Relationship(_) => state.relationship_window.is_some(),
             Self::CloseComponentProperties => state.component_properties.is_some(),

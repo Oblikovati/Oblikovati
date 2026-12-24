@@ -60,6 +60,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/relationship_window/joint.rs",
         "QUESTION",
     ),
+    // The dialogs of the Bill of Materials (its properties, sort, and files) wait for OK or Cancel.
+    (
+        "declarative/operation_dialogs/bom_window/dialogs.rs",
+        "modal:title",
+    ),
     // Edit Dimension and Modify Joint are one small prompt for the values of one relationship.
     (
         "declarative/operation_dialogs/motion_windows/mod.rs",

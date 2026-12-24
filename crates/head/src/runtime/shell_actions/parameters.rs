@@ -299,7 +299,8 @@ fn parameters_xml(sheet: &ParameterSheet, key_only: bool) -> Result<String, Stri
     Ok(xml)
 }
 
-fn escaped(raw: &str) -> String {
+/// The text of an XML element or attribute; example: `escaped("a<b")` is `"a&lt;b"`.
+pub(in crate::runtime) fn escaped(raw: &str) -> String {
     raw.replace('&', "&amp;")
         .replace('"', "&quot;")
         .replace('<', "&lt;")

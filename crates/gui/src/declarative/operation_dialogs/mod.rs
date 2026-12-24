@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dialogs of multi-step operations whose stage the host owns: Section View, sketch Move, the
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
+pub mod bom_window;
 pub mod component_creation;
 pub mod component_properties;
 pub mod conflict_analysis;
@@ -53,6 +54,7 @@ pub(crate) struct OperationDialogs {
     drive: motion_windows::DriveWindowUi,
     pattern: pattern_window::PatternWindowUi,
     analysis: conflict_analysis::ConflictAnalysisUi,
+    bill: bom_window::BomWindowUi,
 }
 
 impl OperationDialogs {
@@ -65,6 +67,7 @@ impl OperationDialogs {
         self.drive.register_dockable(registry)?;
         self.pattern.register_dockable(registry)?;
         self.analysis.register_dockable(registry)?;
+        self.bill.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -77,6 +80,7 @@ impl OperationDialogs {
         self.drive.sync_before_docking(state);
         self.pattern.sync_before_docking(state);
         self.analysis.sync_before_docking(state);
+        self.bill.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
@@ -111,6 +115,7 @@ impl OperationDialogs {
         motion_windows::draw(ui, state, actions);
         pattern_window::PatternWindowUi::draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
+        self.bill.draw(ui, state, look.icons, actions);
         self.suppression.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }

@@ -11,10 +11,10 @@ use super::{
     },
 };
 use oblikovati_api::{
-    types::{BOM_PARTS_ONLY, BOM_STRUCTURED, REMOVE_INTERNAL_PARTS},
+    types::REMOVE_INTERNAL_PARTS,
     wire::{
-        AssemblyOptionsResult, BOMViewArgs, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR,
-        METHOD_ASSEMBLY_MIRROR_INTO_PART, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+        AssemblyOptionsResult, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART,
+        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
         METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
         MirrorIntoPartArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
@@ -49,7 +49,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match kind {
             AssemblyPanelKind::Mirror => self.commit_panel_mirror(spec),
             AssemblyPanelKind::Copy => self.commit_panel_copy(spec),
-            AssemblyPanelKind::Bom => self.commit_panel_bom(spec),
             _ => self.dispatch_secondary_assembly_panel(kind, spec),
         }
     }
@@ -109,19 +108,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .copy_components(assembly, &sources, suffix, with_relationships);
         let copies = copies.map_err(|cause| cause.to_string())?;
         Ok(format!("Copied {} components", copies.len()))
-    }
-
-    fn commit_panel_bom(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let view = if spec_choice(spec, "view", "Structured") == "Parts Only" {
-            BOM_PARTS_ONLY
-        } else {
-            BOM_STRUCTURED
-        };
-        self.send_ok(
-            METHOD_ASSEMBLY_BOM_VIEW,
-            &BOMViewArgs { view },
-            "Updated Bill of Materials view",
-        )
     }
 
     fn commit_panel_free_rotate(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

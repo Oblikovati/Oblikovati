@@ -25,7 +25,6 @@ fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
         AssemblyPanelKind::Mirror => mirror_sections(),
         AssemblyPanelKind::Copy => copy_sections(),
-        AssemblyPanelKind::Bom => bom_sections(),
         AssemblyPanelKind::FreeRotate => free_rotate_sections(),
         AssemblyPanelKind::Replace => replace_sections(),
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
@@ -135,23 +134,6 @@ fn copy_sections() -> Vec<PanelSection> {
             selector("components", "Components", SelectorKind::Body, 1, None),
             text_input("suffix", "Suffix", "_CPY", false),
             toggle("copy_relationships", "Copy Relationships", true),
-        ],
-    )]
-}
-
-fn bom_sections() -> Vec<PanelSection> {
-    vec![section(
-        "bom",
-        "Bill of Materials",
-        vec![
-            choice(
-                "view",
-                "View",
-                &["Model Data", "Structured", "Parts Only"],
-                "Structured",
-            ),
-            toggle("enable_structured", "Enable Structured View", true),
-            toggle("enable_parts_only", "Enable Parts Only View", false),
         ],
     )]
 }
