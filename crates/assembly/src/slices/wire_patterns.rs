@@ -100,7 +100,15 @@ fn clone_single_pattern_element(
     Ok((occ_id, info))
 }
 
-fn store_wire_pattern(
+/// The elements with these states, in the order of the arrangement.
+pub(super) fn element_list(suppressed: &[bool]) -> Vec<PatternElementInfo> {
+    let elements = (0..).zip(suppressed);
+    elements
+        .map(|(index, suppressed)| pattern_element(index, *suppressed))
+        .collect()
+}
+
+pub(super) fn store_wire_pattern(
     doc: &mut AssemblyDocument,
     kind: String,
     elements: Vec<PatternElementInfo>,
@@ -117,11 +125,13 @@ fn push_wire_pattern(
 ) -> PatternInfo {
     let id = st.next_pattern_id;
     st.next_pattern_id = id.saturating_add(1);
-    let name = format!("Pattern{}", st.patterns.len() + 1);
+    let name = format!("Component Pattern {id}:1");
     let info = make_pattern_info(id, name, kind, elements);
     st.patterns.push(StoredWirePattern {
         info: info.clone(),
         element_occurrences: elem_occs,
+        layout: None,
+        independent: std::collections::BTreeSet::new(),
     });
     info
 }
@@ -145,7 +155,12 @@ fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<Strin
     let args: DeletePatternArgs = decode_json(METHOD_ASSEMBLY_PATTERN_DELETE, json)?;
     let occs = doc.mutate_wire_state(|st| {
         let pos = st.patterns.iter().position(|p| p.info.id == args.pattern)?;
-        Some(st.patterns.remove(pos).element_occurrences)
+        let mut stored = st.patterns.remove(pos);
+        let independent = stored.independent;
+        stored
+            .element_occurrences
+            .retain(|own| !independent.contains(own));
+        Some(stored.element_occurrences)
     });
     let elem_occs = occs.ok_or_else(|| {
         wire_err(
@@ -314,7 +329,7 @@ fn pattern_suppression_label(elements: &[PatternElementInfo]) -> &'static str {
     }
 }
 
-fn compute_pattern_transforms(
+pub(super) fn compute_pattern_transforms(
     args: &CreatePatternArgs,
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {

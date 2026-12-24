@@ -23,6 +23,12 @@ use std::collections::BTreeMap;
 pub(crate) struct StoredWirePattern {
     pub(crate) info: PatternInfo,
     pub(crate) element_occurrences: Vec<u64>,
+    /// The source of the places; a pattern of the API has none (#4433).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) layout: Option<crate::slices::PatternLayout>,
+    /// The components of elements that the pattern no longer moves.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub(crate) independent: std::collections::BTreeSet<u64>,
 }
 
 /// Stored derive or shrinkwrap link tracked for assembly derive wire endpoints (#4302).

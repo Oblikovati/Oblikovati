@@ -33,5 +33,8 @@ pub(crate) use drive::{Drive, collides_after, preview};
 pub(crate) use health::assess;
 pub(crate) use joint::{JointModel, JointVariable, joint_freedom, joint_variables};
 pub(crate) use model::Pin;
+pub(crate) use pose::{Pose, placed_point, point_in_component};
+pub(crate) use primitive::Primitive;
+pub(crate) use resolve::resolve;
 pub(crate) use settle::{Change, HEALTHY, Travel, settle};
 pub(crate) use snap::snapped_kind;
