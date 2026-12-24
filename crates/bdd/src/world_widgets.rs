@@ -8,6 +8,9 @@ use crate::{
     world::BddWorld,
 };
 
+/// The application draws at least one frame in this time.
+const FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
+
 impl BddWorld {
     /// Scroll the mouse wheel at screen coordinate `(x, y)` by `delta_y` notches via native OS input.
     ///
@@ -152,6 +155,24 @@ impl BddWorld {
         Ok(node)
     }
 
+    /// The widget when two readings give the same place. A menu that opens gets its size and its
+    /// place in its first frames, thus a click on the first reading can hit another row (#4430).
+    fn widget_at_rest(&self, query: &str, first: A11yNode) -> A11yNode {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let mut last = first;
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(FRAME_TIME);
+            let Ok(next) = self.find_widget(query) else {
+                return last;
+            };
+            if next.bounds == last.bounds {
+                return next;
+            }
+            last = next;
+        }
+        last
+    }
+
     fn perform_widget_action(
         &mut self,
         query: &str,
@@ -161,6 +182,7 @@ impl BddWorld {
             Ok(n) => n,
             Err(err) => self.maybe_expand_sketch3d_ribbon(query, err)?,
         };
+        let node = self.widget_at_rest(query, node);
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
         std::thread::sleep(std::time::Duration::from_millis(45));

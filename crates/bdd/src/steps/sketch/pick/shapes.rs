@@ -8,9 +8,9 @@ type Segment = [Pixel; 2];
 
 /// Two ends nearer than this are one corner of the sketch, in pixels.
 const SAME_PLACE: f64 = 1.5;
-/// Part of a line from its first end to the pick: away from the ends, and away from the
-/// constraint glyph at the middle.
-const PICK_PART: f64 = 0.35;
+/// Part of a line from its first end to the pick: as far from the end as from the middle, because
+/// each of them takes a click of its own, also on a short line.
+const PICK_PART: f64 = 0.25;
 /// Space between the lowest curve and a pick below it, in pixels.
 const BELOW: f64 = 60.0;
 /// Direction from the center of a circle to the pick: away from the axes of the sketch.
@@ -32,6 +32,8 @@ pub(super) struct ScreenSketch {
     pub(super) circles: Vec<Segment>,
     /// The center and the middle of the arc.
     pub(super) arcs: Vec<Segment>,
+    /// The center and a place near the start of the arc.
+    arc_starts: Vec<Segment>,
     pub(super) points: Vec<Pixel>,
 }
 
@@ -58,6 +60,8 @@ impl ScreenSketch {
             ("arc", [center, start, end]) => {
                 let middle = middle_of_arc(*center, *start, *end, entity.radius);
                 self.arcs.extend(pair(*center, middle));
+                let start = near_start(*center, *start, middle, entity.radius);
+                self.arc_starts.extend(pair(*center, start));
             }
             ("point", [at]) => self.points.extend(view.pixel(*at)),
             _ => {}
@@ -156,6 +160,11 @@ impl ScreenSketch {
         first.ok_or_else(|| self.missing("an arc"))
     }
 
+    pub(super) fn arc_near_start(&self) -> Result<Pixel, String> {
+        let first = self.arc_starts.first().map(|[_, start]| *start);
+        first.ok_or_else(|| self.missing("an arc"))
+    }
+
     /// The end of the radius leader on the arc, for a value at `text`.
     pub(super) fn leader_end(&self, text: Pixel) -> Result<Pixel, String> {
         let first = self.arcs.first().ok_or_else(|| self.missing("an arc"))?;
@@ -241,6 +250,13 @@ fn along(center: Pixel, angle: f64, radius: f64) -> Pixel {
 fn middle_of_arc(center: Pixel, start: Pixel, end: Pixel, radius: f64) -> Pixel {
     let [dx, dy] = [0, 1].map(|i| start[i] + end[i] - 2.0 * center[i]);
     along(center, dy.atan2(dx), radius)
+}
+
+/// A place on the arc between its start and its middle, nearer to the start.
+fn near_start(center: Pixel, start: Pixel, middle: Pixel, radius: f64) -> Pixel {
+    let [from, to] = [start, middle].map(|at| (at[1] - center[1]).atan2(at[0] - center[0]));
+    let turn = (to - from).sin().atan2((to - from).cos());
+    along(center, from + turn * PICK_PART, radius)
 }
 
 fn part_of([from, to]: Segment, part: f64) -> Pixel {

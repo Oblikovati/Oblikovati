@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-driven` part 1 (#4306).
 
-use super::super::pick::{self, Target};
+use super::super::{
+    measure_tool,
+    pick::{self, Target},
+};
 use super::{annotation, ops};
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -132,18 +135,17 @@ fn circle_enlarges_and_driven_updates_20(world: &mut BddWorld) {
 #[when("the user exit General Dimension, open Measure and select the circle")]
 fn exit_dimension_open_measure_select_circle(world: &mut BddWorld) {
     annotation::escape(world, 1);
-    ops::open_ribbon_tool(world, "Inspect", "Measure");
-    pick::click(world, Target::CirclePerimeter);
+    measure_tool::select(world, &[Target::CirclePerimeter]);
 }
 
 #[then("Measure reports diameter 40.000 mm and radius 20.000 mm")]
 fn measure_reports_40_and_20(world: &mut BddWorld) {
-    expect::text_shown(world, &["diameter", "40.000 mm", "radius", "20.000 mm"]);
+    measure_tool::reports(world, &["Diameter 40.000 mm", "Radius 20.000 mm"]);
 }
 
 #[when("the user close Measure and undo the diameter value edit")]
 fn close_measure_and_undo_edit(world: &mut BddWorld) {
-    annotation::escape(world, 1);
+    measure_tool::close(world);
     ops::undo(world);
 }
 

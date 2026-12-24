@@ -46,6 +46,8 @@ pub(super) enum Target {
     CircleCenter,
     CirclePerimeter,
     Arc,
+    /// On the arc near its start, away from its middle.
+    ArcNearStart,
     DimensionText,
     /// The line of a linear dimension, beside its text.
     DimensionLine,
@@ -113,6 +115,7 @@ fn locate(world: &BddWorld, target: Target) -> [i16; 2] {
         Target::CircleCenter => shapes.circle_center(),
         Target::CirclePerimeter => shapes.circle_perimeter(),
         Target::Arc => shapes.arc(),
+        Target::ArcNearStart => shapes.arc_near_start(),
         Target::BelowLine => shapes.below_line(),
         Target::Empty => Ok(shapes.empty_place(view.window(), &label_places(world))),
         _ => on_dimension(world, &shapes, target),

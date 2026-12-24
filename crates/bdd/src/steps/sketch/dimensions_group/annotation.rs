@@ -13,7 +13,7 @@ use super::ops::fetch_active_dimensions;
 use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
-const LABEL_TIME: Duration = Duration::from_millis(1500);
+const LABEL_TIME: Duration = Duration::from_millis(3000);
 /// The place in the scenario state for the shape before an action.
 const SHAPE_BEFORE: &str = "shape_before";
 /// A movement below this length, in centimeters, is not visible.

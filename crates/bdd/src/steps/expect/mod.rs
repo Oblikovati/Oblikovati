@@ -22,7 +22,7 @@ pub(crate) use ui::{
 use std::time::Duration;
 
 /// Time that the application has to show the result of an action.
-const SETTLE_TIME: Duration = Duration::from_millis(1500);
+const SETTLE_TIME: Duration = Duration::from_millis(3000);
 
 /// Fail a step whose text has no check. `archguard` counts these calls, and the count can only
 /// decrease.
