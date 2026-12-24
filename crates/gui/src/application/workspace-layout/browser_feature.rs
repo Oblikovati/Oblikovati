@@ -19,6 +19,8 @@ const FEATURE_MENU: &str = "##feature-menu";
 const BODIES_MENU: &str = "##bodies-menu";
 const BODY_MENU: &str = "##body-menu";
 const SELECTION_TOOLBAR: &str = "##selection-toolbar";
+/// The window has no title bar, thus a screen reader needs its name (#4404).
+const SELECTION_TOOLBAR_NAME: &str = "Selection toolbar";
 const TOOLBAR_RISE: f32 = 40.;
 #[cfg(test)]
 fn feature_label(feature: &GuiBrowserFeature, extended_names: bool) -> String {
@@ -150,7 +152,7 @@ fn feature_menu(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_menu) = ui.begin_popup(FEATURE_MENU) else {
+    let Some(_menu) = ui.popup_menu(FEATURE_MENU) else {
         return;
     };
     edit_sketch_row(ui, state, browser, feature, actions);
@@ -240,7 +242,7 @@ pub(crate) fn body_row<'ui>(
             },
         });
     }
-    if let Some(_menu) = ui.begin_popup(BODY_MENU) {
+    if let Some(_menu) = ui.popup_menu(BODY_MENU) {
         if browser.has_solid(body.feature) && ui.menu_row("Properties") {
             view.body_properties.request(body.feature);
         }
@@ -275,7 +277,7 @@ pub(crate) fn bodies_menu(
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         ui.open_popup(BODIES_MENU);
     }
-    let Some(_menu) = ui.begin_popup(BODIES_MENU) else {
+    let Some(_menu) = ui.popup_menu(BODIES_MENU) else {
         return;
     };
     let all_visible = browser.bodies.iter().all(|body| body.visible);
@@ -395,7 +397,11 @@ fn selection_toolbar_at(ui: &Ui, position: [f32; 2], pivot: [f32; 2], draw: impl
         .no_decoration()
         .focus_on_appearing(false)
         .save_settings(false)
-        .build(draw);
+        .build(|| {
+            let role = crate::GuiAccessibleRole::Toolbar;
+            crate::accessibility::record_current_window(ui, role, SELECTION_TOOLBAR_NAME);
+            draw();
+        });
 }
 fn edit_sketch_row_button(
     ui: &Ui,

@@ -459,25 +459,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// The events of the next frame; a press or a wheel turn that follows a pointer move waits for one frame more.
+/// The events of the next frame; a button or a wheel turn that follows a pointer move waits for one frame more.
 ///
 /// Dear ImGui refuses the press on a tab while the pointer was above another control in the frame
 /// before. A slow frame receives the move and the press together, and the click was lost (#4308).
 /// The wheel waits too: the panel that the pointer left would take it until the next frame.
+/// A release waits, because a window that the user drags would lose the last part of the move.
 ///
 /// Example: `take_frame_events(&mut pending)` with a move and a press leaves the press in `pending`.
 pub(super) fn take_frame_events(pending: &mut Vec<ViewportEvent>) -> Vec<ViewportEvent> {
     let mut moved = false;
-    let press_after_move = pending.iter().position(|event| match event {
+    let next_after_move = pending.iter().position(|event| match event {
         ViewportEvent::Input(ViewportInput::Motion { .. }) => {
             moved = true;
             false
         }
-        ViewportEvent::Input(
-            ViewportInput::Button { pressed: true, .. } | ViewportInput::Wheel { .. },
-        ) => moved,
+        ViewportEvent::Input(ViewportInput::Button { .. } | ViewportInput::Wheel { .. }) => moved,
         _ => false,
     });
-    let later = press_after_move.map(|index| pending.split_off(index));
+    let later = next_after_move.map(|index| pending.split_off(index));
     std::mem::replace(pending, later.unwrap_or_default())
 }

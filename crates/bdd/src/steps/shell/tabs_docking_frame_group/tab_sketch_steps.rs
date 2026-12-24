@@ -21,7 +21,7 @@ pub(super) fn start_xy_sketch(world: &mut BddWorld) {
     edit_sketch(world, made.sketch_index);
 }
 
-fn edit_sketch(world: &mut BddWorld, sketch_index: i64) {
+pub(crate) fn edit_sketch(world: &mut BddWorld, sketch_index: i64) {
     let client = world.client().expect("wire client");
     let done = client.sketch().edit(&SketchArgs { sketch_index });
     done.expect("sketch.edit");
@@ -36,7 +36,7 @@ fn assert_ribbon_tab(world: &BddWorld, name: &str) {
 }
 
 /// The ribbon offers the sketch commands and the way out of the sketch.
-pub(super) fn assert_sketch_environment(world: &BddWorld) {
+pub(crate) fn assert_sketch_environment(world: &BddWorld) {
     assert_ribbon_tab(world, "Sketch");
     let _ = tabs::await_control(world, "button", "Finish Sketch");
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Search of names and values in the accessible text of the application.
 
-use crate::a11y::A11yNode;
+use crate::{a11y::A11yNode, a11y_find::find_shown_widget};
 
 /// Lower case, one space between words, and a point as the decimal separator.
 ///
@@ -101,7 +101,8 @@ pub(super) fn missing<'a>(nodes: &[A11yNode], wanted: &[&'a str]) -> Vec<&'a str
 /// # Example
 /// `named(&nodes, "Options").is_some()`
 pub(super) fn named<'a>(nodes: &'a [A11yNode], label: &str) -> Option<&'a A11yNode> {
-    all_named(nodes, label).next()
+    let wanted = plain(label);
+    find_shown_widget(nodes, |name| plain(name) == wanted)
 }
 
 /// The visible control whose full name is `label`. A dialog can also show the name as a caption,
@@ -110,18 +111,13 @@ pub(super) fn named<'a>(nodes: &'a [A11yNode], label: &str) -> Option<&'a A11yNo
 /// # Example
 /// `named_control(&nodes, "File name").is_some()`
 pub(super) fn named_control<'a>(nodes: &'a [A11yNode], label: &str) -> Option<&'a A11yNode> {
-    let without =
-        |roles: &[&str]| all_named(nodes, label).find(|node| !roles.contains(&node.role.as_str()));
-    let text = all_named(nodes, label).find(|node| node.role == "text");
-    let field = text.or_else(|| without(&["label"]));
+    let wanted = plain(label);
+    let mut same_name = on_screen(nodes).filter(|node| plain(&node.name) == wanted);
+    let field = same_name.find(|node| node.role == "text");
     field.or_else(|| named(nodes, label))
 }
 
-fn all_named<'a>(nodes: &'a [A11yNode], label: &str) -> impl Iterator<Item = &'a A11yNode> {
-    let plain = |text: &str| {
-        let text = normalized(text);
-        text.trim_end_matches(['.', '…']).to_owned()
-    };
-    let wanted = plain(label);
-    on_screen(nodes).filter(move |node| plain(&node.name) == wanted)
+fn plain(text: &str) -> String {
+    let text = normalized(text);
+    text.trim_end_matches(['.', '…']).to_owned()
 }

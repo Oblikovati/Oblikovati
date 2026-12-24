@@ -135,7 +135,7 @@ fn draw_row_menu(
     if ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Right) {
         ui.open_popup(&menu);
     }
-    let Some(_menu) = ui.begin_popup(&menu) else {
+    let Some(_menu) = ui.popup_menu(&menu) else {
         return;
     };
     for action in actions {

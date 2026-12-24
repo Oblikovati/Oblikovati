@@ -24,7 +24,7 @@ impl GuiDocumentFiles {
             ui.open_popup(NEW_MENU);
         }
         crate::widget_abi::next_window_position(ui, position);
-        let Some(_menu) = ui.begin_popup(NEW_MENU) else {
+        let Some(_menu) = ui.popup_menu(NEW_MENU) else {
             return;
         };
         if pointer_on_other_file_command(ui, parent, position, new_bottom) {

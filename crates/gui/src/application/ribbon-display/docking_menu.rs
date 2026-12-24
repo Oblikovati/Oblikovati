@@ -37,7 +37,7 @@ impl RibbonDisplayState {
     }
 
     fn draw_docking_choices(&mut self, ui: &Ui) -> bool {
-        let Some(_menu) = ui.begin_popup(DOCKING_MENU) else {
+        let Some(_menu) = ui.popup_menu(DOCKING_MENU) else {
             return false;
         };
         self.capture_submenu_bounds(ui);

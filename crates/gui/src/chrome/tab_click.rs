@@ -33,3 +33,21 @@ pub(super) fn temporary_expansion_press(
         None => {}
     }
 }
+
+/// The context menu of the ribbon opens on a free part, a title, or a command of it.
+pub(super) fn request_context_menu_when_clicked(
+    ui: &Ui,
+    ribbon: &mut crate::ribbon::DocumentRibbon,
+) {
+    let mut place = imgui::WindowHoveredFlags::CHILD_WINDOWS;
+    // The right-click that closes the panel list also opens this menu.
+    if ribbon.display.selector_open {
+        place |= imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP;
+    }
+    let hovered = ui.is_window_hovered_with_flags(place);
+    if hovered && ui.is_mouse_clicked(imgui::MouseButton::Right) {
+        ribbon
+            .display
+            .request_context_menu(ribbon.panels.context_title.take());
+    }
+}

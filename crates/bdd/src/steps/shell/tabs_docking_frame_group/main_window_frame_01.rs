@@ -2,7 +2,10 @@
 //! Main window frame and accessibility black-box Cucumber steps (part 1 of 3) (#4307).
 
 use super::ops;
-use crate::steps::expect;
+use crate::steps::{
+    expect,
+    shell::live_window::{double_click_bar, expect_maximized},
+};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -158,6 +161,7 @@ fn then_steps_unsaved_part_remains_open(_world: &mut BddWorld) {
 #[given("the MCAD Software is open in a restored window")]
 fn given_steps_restored_window(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    expect_maximized(world, false);
 }
 
 #[given("Home is active with no model, drawing or presentation document open")]
@@ -165,34 +169,20 @@ fn given_steps_home_without_documents(world: &mut BddWorld) {
     ops::ensure_open_document(world, "drawing", "Drawing1");
 }
 
-#[when("the user double-clicks an empty region of the application bar")]
+#[when(regex = r"^the user double-clicks an empty region of the application bar(?: again)?$")]
 fn when_steps_double_click_bar(world: &mut BddWorld) {
-    ops::double_click_control(world, "double-clicks");
-}
-
-#[when("the user double-clicks an empty region of the application bar again")]
-fn when_steps_double_click_bar_2(world: &mut BddWorld) {
-    ops::double_click_control(world, "double-clicks");
-}
-
-#[when("the user double-clicks the application title bar to change the window state")]
-fn when_steps_double_click_bar_3(world: &mut BddWorld) {
-    ops::double_click_control(world, "Window");
+    double_click_bar(world);
 }
 
 #[then("the main window is maximized")]
-fn then_steps_maximized(_world: &mut BddWorld) {
-    expect::not_implemented("the main window is maximized");
-}
-
 #[then("the window controls show Restore")]
-fn then_steps_restore_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented("the window controls show Restore");
+fn then_steps_maximized(world: &mut BddWorld) {
+    expect_maximized(world, true);
 }
 
 #[then("the window controls show Maximize")]
-fn then_steps_maximize_tooltip(_world: &mut BddWorld) {
-    expect::not_implemented("the window controls show Maximize");
+fn then_steps_maximize_tooltip(world: &mut BddWorld) {
+    expect_maximized(world, false);
 }
 
 #[then("the main window returns to its previous size and position")]

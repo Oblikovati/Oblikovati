@@ -28,7 +28,7 @@ pub(crate) fn origin_branch_menu(ui: &Ui, view: &mut BrowserView) {
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         ui.open_popup(ORIGIN_MENU);
     }
-    let Some(_menu) = ui.begin_popup(ORIGIN_MENU) else {
+    let Some(_menu) = ui.popup_menu(ORIGIN_MENU) else {
         return;
     };
     if ui.menu_row("Expand All Children") {
@@ -83,7 +83,7 @@ pub(crate) fn origin_row(
             )
             .build();
     }
-    let Some(_menu) = ui.begin_popup(ROW_MENU) else {
+    let Some(_menu) = ui.popup_menu(ROW_MENU) else {
         return;
     };
     origin_row_commands(ui, state, view, row, label, actions);
@@ -258,9 +258,10 @@ pub(crate) fn follow_view_click(
     let scale = view.layout_scale;
     let document = state.document.unwrap_or(0);
     let pixel = [(x * scale[0]) as i32, (y * scale[1]) as i32];
-    if context_click {
+    // The right-click that closes the panel list only chooses the face, without its menu (#3856).
+    if context_click && !selector_context_gesture {
         actions.push(GuiShellAction::ContextClickModel { document, pixel });
-    } else if left_click {
+    } else {
         actions.push(GuiShellAction::ClickModel {
             document,
             pixel,

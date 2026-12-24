@@ -40,6 +40,8 @@ pub(crate) struct RibbonCustomization {
     escape: crate::application::document_saving::folder_browser::DialogEscape,
     pub(crate) escape_consumed: bool,
     pub(crate) navigation_consumed: bool,
+    /// The dialog is in front: a key selects a row and Escape closes the dialog.
+    pub(crate) has_keyboard: bool,
     list_focus: Option<ListFocus>,
     source_focused: bool,
     target_focused: bool,
@@ -100,12 +102,7 @@ impl RibbonCustomization {
         self.staged_appearance = self.appearance;
         self.reset_keyboard();
         self.close_after_apply = false;
-        self.marking_draft = None;
-        self.marking_base = None;
-        self.marking_environment = None;
-        self.marking_search.clear();
-        self.marking_conflict = false;
-        self.marking_selector_open = false;
+        self.reset_marking();
         self.escape = Default::default();
         self.list_focus = None;
         self.focus_add_after_option = false;
@@ -172,6 +169,7 @@ impl RibbonCustomization {
     ) {
         self.escape_consumed = false;
         self.navigation_consumed = false;
+        self.has_keyboard = false;
         self.source_sort_scroll_pending = false;
         self.command_error_popup(ui);
         if !self.open.is_open() {
@@ -200,6 +198,7 @@ impl RibbonCustomization {
                 let focused = ui.is_window_focused_with_flags(
                     imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS,
                 );
+                self.has_keyboard = focused;
                 if self.ribbon_tab_active {
                     self.list_keyboard(ui, focused);
                 }

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `features/assembly/occurrence-selection` (#4302).
 
 use crate::{
+    steps::shell::{active_document_type, click_free_space},
     steps::{
         assembly::helpers::{
             assert_widget_absent, capture_assembly_frame, click_widget_live,
@@ -189,7 +190,10 @@ fn undo_isolate_substitute_show_relationships_disabled(world: &mut BddWorld) {
 
 #[when("the user clicks empty viewport space")]
 fn user_clicks_empty_viewport_space(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    // Features of the ribbon and of parts have the same sentence.
+    if active_document_type(world).as_deref() != Some("assembly") {
+        return click_free_space(world);
+    }
     let pt = empty_viewport_point(world);
     world.click_at(pt).expect("click empty viewport space");
 }

@@ -6,12 +6,6 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given("a part is active in the MCAD Software with the full 3D Model ribbon visible")]
-fn part_with_feature(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[given("an extrusion is expanded in the model browser to show its child sketch")]
 fn expanded_feature(world: &mut BddWorld) {
     ensure_live_part(world);
@@ -141,17 +135,6 @@ fn tips_hidden(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
-#[given("the Tools ribbon tab is selected")]
-fn select_tools(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[when("the user presses \"Z\"")]
-fn unknown_tip(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
 #[then("the top-level key tips remain visible")]
 #[then("the top-level ribbon key tips remain visible")]
 fn tips_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
@@ -233,11 +216,6 @@ fn tabs_return(_world: &mut BddWorld) {
 #[then("the command key tips are no longer displayed")]
 fn commands_hidden(_world: &mut BddWorld) {
     expect::not_implemented("the command key tips are no longer displayed");
-}
-
-#[when("the user clicks the Tools ribbon tab")]
-fn mouse_tools(world: &mut BddWorld) {
-    click_control(world, "Customize");
 }
 
 #[then("the Tools ribbon is selected and its commands are visible")]

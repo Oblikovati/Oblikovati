@@ -260,7 +260,7 @@ impl RibbonDisplayState {
         }
         let at = [ui.item_rect_max()[0], ui.item_rect_min()[1]];
         crate::widget_abi::next_window_position(ui, at);
-        let Some(_list) = ui.begin_popup(SHOW_PANELS) else {
+        let Some(_list) = ui.popup_menu(SHOW_PANELS) else {
             return;
         };
         self.capture_submenu_bounds(ui);
@@ -269,6 +269,9 @@ impl RibbonDisplayState {
             if ui.menu_row_config(panel.label()).selected(shown).build() {
                 self.toggle_panel(tab, *panel);
                 self.finish_title_context_selection();
+                if self.mode == RibbonDisplay::Tabs {
+                    self.temporary = None;
+                }
             }
         }
     }
@@ -290,7 +293,7 @@ impl RibbonDisplayState {
         if context_opened {
             ui.open_popup(CONTEXT_MENU);
         }
-        let Some(_menu) = ui.begin_popup(CONTEXT_MENU) else {
+        let Some(_menu) = ui.popup_menu(CONTEXT_MENU) else {
             self.context_title = None;
             self.context_expansion = None;
             self.context_command = None;
@@ -360,7 +363,7 @@ impl RibbonDisplayState {
         if title_hovered && ui.is_mouse_clicked(imgui::MouseButton::Right) {
             ui.open_popup("##floating-ribbon-dock");
         }
-        let Some(_menu) = ui.begin_popup("##floating-ribbon-dock") else {
+        let Some(_menu) = ui.popup_menu("##floating-ribbon-dock") else {
             return;
         };
         for (label, position) in [

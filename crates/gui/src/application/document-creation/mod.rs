@@ -194,7 +194,7 @@ impl TemplateChooser {
         if crate::widget_abi::button(ui, "Display", [0.; 2]) {
             ui.open_popup(DISPLAY_MENU);
         }
-        let Some(_menu) = ui.begin_popup(DISPLAY_MENU) else {
+        let Some(_menu) = ui.popup_menu(DISPLAY_MENU) else {
             return;
         };
         for view in TemplateView::ALL {

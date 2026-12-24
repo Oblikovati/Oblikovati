@@ -52,11 +52,6 @@ fn work_commands(world: &mut BddWorld) {
     expect::text_shown(world, &["Plane", "Axis", "Point"]);
 }
 
-#[then("the same part remains active")]
-fn same_part(world: &mut BddWorld) {
-    expect::active_document(world, "part");
-}
-
 #[when("I select the Annotate tab on the floating ribbon")]
 fn floating_annotate(world: &mut BddWorld) {
     click_control(world, "Ribbon");

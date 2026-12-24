@@ -190,7 +190,7 @@ impl NavigationBar {
         actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Prompt(None)));
     }
     fn orbit_menu(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = ui.begin_popup(ORBIT_MENU) else {
+        let Some(_menu) = ui.popup_menu(ORBIT_MENU) else {
             return;
         };
         for (label, action) in [
@@ -249,7 +249,7 @@ impl NavigationBar {
         extent: [u32; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(_menu) = ui.begin_popup(ZOOM_MENU) else {
+        let Some(_menu) = ui.popup_menu(ZOOM_MENU) else {
             return;
         };
         for action in ZoomAction::ALL {
@@ -331,7 +331,7 @@ impl NavigationBar {
         {
             ui.open_popup(REPEAT_MENU);
         }
-        let Some(_menu) = ui.begin_popup(REPEAT_MENU) else {
+        let Some(_menu) = ui.popup_menu(REPEAT_MENU) else {
             return;
         };
         if ui.menu_row("Repeat Navigation Wheel") {
@@ -406,7 +406,7 @@ impl NavigationBar {
         self.end(actions);
     }
     fn view_menu(&mut self, ui: &Ui, mode: GuiNavigationMode, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = ui.begin_popup(VIEW_MENU) else {
+        let Some(_menu) = ui.popup_menu(VIEW_MENU) else {
             return;
         };
         if ui.menu_row("Done") || ui.menu_row("OK") {

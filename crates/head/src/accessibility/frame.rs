@@ -19,6 +19,8 @@ pub(crate) struct UiAccessibleNode {
     pub checked: Option<bool>,
     /// The content of a field or the chosen row of a list.
     pub value: Option<String>,
+    /// The widget has the keyboard focus of the window.
+    pub focused: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,11 +53,18 @@ impl FrameSemantics {
             nodes,
             tree: Some(TreeInfo::new(WINDOW)),
             tree_id: TreeId::ROOT,
-            focus: self.prompt.as_ref().map_or_else(
-                || self.focused.map_or(WINDOW, control_id),
-                super::dialog::focused_dialog_control,
-            ),
+            focus: self.focus(),
         }
+    }
+
+    /// A prompt has the focus before each other widget, and an open list before the window below it.
+    fn focus(&self) -> NodeId {
+        if let Some(prompt) = &self.prompt {
+            return super::dialog::focused_dialog_control(prompt);
+        }
+        let widget = || self.ui_nodes.iter().rposition(|it| it.focused);
+        let frame = self.focused.map(control_id);
+        frame.or_else(|| widget().map(ui_node_id)).unwrap_or(WINDOW)
     }
     fn frame_nodes(&self) -> Vec<(NodeId, Node)> {
         let mut root = Node::new(Role::Window);
@@ -235,6 +244,31 @@ mod tests {
         assert!(tree.nodes[5].1.supports_action(Action::Click));
         assert!(tree.nodes[1].1.is_disabled());
     }
+    /// A screen reader reads the widget that has the keyboard focus (#4404).
+    #[test]
+    fn a_widget_with_the_keyboard_focus_has_the_focus_of_the_tree() {
+        let row = |name: &str, focused| UiAccessibleNode {
+            name: name.into(),
+            role: Role::MenuItemCheckBox,
+            bounds: [0., 0., 80., 20.],
+            enabled: true,
+            checked: Some(true),
+            value: None,
+            focused,
+        };
+        let mut frame = FrameSemantics {
+            title: "Part1".into(),
+            maximized: false,
+            enabled: true,
+            bounds: [[1., 2., 3., 4.]; 3],
+            focused: None,
+            prompt: None,
+            ui_nodes: vec![row("Create", false), row("Modify", true)],
+        };
+        assert_eq!(frame.tree().focus, ui_node_id(1));
+        frame.ui_nodes[1].focused = false;
+        assert_eq!(frame.tree().focus, WINDOW);
+    }
     #[test]
     fn controls_have_names_bounds_actions_and_restored_state() {
         let mut frame = FrameSemantics {
@@ -281,6 +315,7 @@ mod tests {
                     enabled: true,
                     checked: None,
                     value: None,
+                    focused: false,
                 },
                 UiAccessibleNode {
                     name: "OK".into(),
@@ -289,6 +324,7 @@ mod tests {
                     enabled: false,
                     checked: None,
                     value: None,
+                    focused: false,
                 },
             ],
         };
@@ -316,6 +352,7 @@ mod tests {
             enabled: true,
             checked: None,
             value: Some(value.into()),
+            focused: false,
         };
         let distance = ui_entry_nodes(0, &field("Distance A", Role::TextInput, "8 µm"));
         assert_eq!(distance[0].1.label(), Some("Distance A"));

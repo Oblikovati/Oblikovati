@@ -185,7 +185,7 @@ pub(super) fn draw_start_sketch_split(
     if crate::ribbon_split::trigger(ui, icons, "##sketch-variants", host[1]) {
         ui.open_popup("##sketch-variant-menu");
     }
-    let Some(_popup) = ui.begin_popup("##sketch-variant-menu") else {
+    let Some(_popup) = ui.popup_menu("##sketch-variant-menu") else {
         return;
     };
     let items = [

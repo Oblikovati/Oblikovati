@@ -5,6 +5,8 @@ use crate::accessible_controls::AccessibleControls;
 #[path = "panel_selector_help.rs"]
 mod help;
 pub(crate) const PANEL_SELECTOR_WIDTH: f32 = 32.;
+/// The context menu has a row "Show Panels" with the same list.
+const SELECTOR_NAME: &str = "Ribbon panel selector";
 const SELECTOR_POPUP: &str = "##ribbon-panel-selector-list";
 impl RibbonDisplayState {
     pub(crate) fn close_temporary_from_tab(&mut self) {
@@ -84,7 +86,7 @@ impl RibbonDisplayState {
         authoring: crate::GuiAuthoringContext,
         panels: &[RibbonPanel],
     ) {
-        let Some(_list) = ui.begin_popup(SELECTOR_POPUP) else {
+        let Some(_list) = ui.popup_menu(SELECTOR_POPUP) else {
             self.selector_keyboard_started = false;
             self.selector_focused_panel = None;
             self.selector_open = false;
@@ -129,7 +131,9 @@ impl RibbonDisplayState {
 
     fn selector_button(&mut self, ui: &Ui, position: [f32; 2]) -> (bool, bool) {
         crate::widget_abi::cursor_position(ui, position);
+        let name = crate::accessibility::name_hidden_caption(SELECTOR_NAME);
         let clicked = crate::widget_abi::button(ui, "##ribbon-panel-selector", [22., 24.]);
+        drop(name);
         let [left, top] = ui.item_rect_min();
         let draw = ui.get_window_draw_list();
         let color = ui.style_color(imgui::StyleColor::Text);

@@ -89,7 +89,7 @@ fn circular_tool_choices(
     identity: &str,
     choices: &[GuiSketchTool],
 ) {
-    let Some(_popup) = ui.begin_popup(identity) else {
+    let Some(_popup) = ui.popup_menu(identity) else {
         return;
     };
     for &choice in choices {

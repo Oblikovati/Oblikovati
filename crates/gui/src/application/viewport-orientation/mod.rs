@@ -377,7 +377,7 @@ impl OrientationControl {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(_menu) = ui.begin_popup(CONTROL_MENU) else {
+        let Some(_menu) = ui.popup_menu(CONTROL_MENU) else {
             return;
         };
         if ui.menu_row("Home") {

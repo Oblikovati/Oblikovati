@@ -54,7 +54,7 @@ fn command_row(ui: &Ui, menu: &mut MarkingMenuView, id: &str, name: &str) -> boo
     if ui.choice_row(name) {
         ui.open_popup("##marking-command-location");
     }
-    let Some(_popup) = ui.begin_popup("##marking-command-location") else {
+    let Some(_popup) = ui.popup_menu("##marking-command-location") else {
         return false;
     };
     for (slot, label) in LOCATIONS.into_iter().enumerate() {
