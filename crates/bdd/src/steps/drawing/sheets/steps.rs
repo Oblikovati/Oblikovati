@@ -4,6 +4,7 @@
 use super::{
     active_sheet, confirm_edit_sheet_dialog, ensure_two_sheets_active_first,
     open_edit_sheet_for_active, open_sheet_context_menu, select_edit_sheet_size,
+    wait_for_title_text,
 };
 use crate::{
     KEYSYM_CONTROL_L,
@@ -12,10 +13,11 @@ use crate::{
         helpers::{
             activate_sheet_wire, add_sheet_wire, capture_drawing_frame, click_widget_live,
             double_click_widget_live, ensure_drawing_document, list_sheets, open_drawing_fixture,
-            refresh_drawing_state, right_click_widget_live, wait_for_widget,
+            refresh_drawing_state, wait_for_widget,
         },
         shared_ui::escape_dismiss_target_from_nodes,
     },
+    steps::expect,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -68,9 +70,9 @@ fn then_prev_next_disabled(world: &mut BddWorld) {
 
 #[then("the drawing browser contains the sheet's border and title block")]
 fn then_browser_contains_border_and_title_block(world: &mut BddWorld) {
+    expect::browser_rows(world, &["Default Border", "Title Block"], true);
     let active = active_sheet(world);
-    assert!(active.has_border, "expected active sheet border");
-    assert!(active.has_title_block, "expected active sheet title block");
+    assert!(active.has_border && active.has_title_block);
 }
 
 #[given("the user sets the first sheet to A4 portrait through Edit Sheet and confirms the change")]
@@ -117,10 +119,8 @@ fn then_new_sheet_is_a4_portrait(world: &mut BddWorld) {
 
 #[then("the title block shows sheet 2 of 2")]
 fn then_title_block_shows_2_of_2(world: &mut BddWorld) {
-    let sheets = list_sheets(world);
-    assert!(sheets.len() >= 2, "expected at least 2 sheets");
-    let active = sheets.iter().find(|s| s.active).expect("active sheet");
-    assert!(active.has_title_block, "expected active sheet title block");
+    assert!(active_sheet(world).has_title_block);
+    wait_for_title_text(world, "Sheet 2 of 2");
 }
 
 #[when("I double-click the first sheet in the browser")]
@@ -143,9 +143,8 @@ fn then_first_sheet_becomes_active(world: &mut BddWorld) {
 
 #[then("its title block shows sheet 1 of 2")]
 fn then_title_block_shows_1_of_2(world: &mut BddWorld) {
-    let sheets = list_sheets(world);
-    assert_eq!(sheets.len(), 2);
-    assert!(sheets[0].active && sheets[0].has_title_block);
+    assert!(active_sheet(world).has_title_block);
+    wait_for_title_text(world, "Sheet 1 of 2");
 }
 
 #[given("the user creates a second sheet and activates the first sheet")]
@@ -248,16 +247,9 @@ fn given_create_second_counted(world: &mut BddWorld) {
 
 #[given("the first sheet is excluded from the sheet count")]
 fn given_first_sheet_excluded(world: &mut BddWorld) {
-    ensure_drawing_document(world);
-    let first = list_sheets(world)
-        .into_iter()
-        .next()
-        .expect("first sheet")
-        .name;
-    activate_sheet_wire(world, &first);
-    open_edit_sheet_for_active(world);
-    let _ = click_widget_live(world, "Exclude from count");
-    confirm_edit_sheet_dialog(world);
+    let first = list_sheets(world).into_iter().next().expect("first sheet");
+    activate_sheet_wire(world, &first.name);
+    wait_for_title_text(world, "Sheet of 1");
 }
 
 #[given("it has a custom portrait format and a title block at the top")]
@@ -295,24 +287,21 @@ fn when_copy_first_sheet(world: &mut BddWorld) {
 
 #[when("I paste on the drawing browser root")]
 fn when_paste_on_drawing_root(world: &mut BddWorld) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| "blank-drawing.odd".into());
-    let _ = right_click_widget_live(world, &root);
+    let nodes = world.query_widgets().expect("query the browser");
+    // The first row of the browser is the drawing; a tab has the same name.
+    let root = nodes.iter().find(|node| node.role == "tree item");
+    let center = root.and_then(|node| node.center());
+    let center = center.expect("the browser row of the drawing");
+    world
+        .right_click_at(center)
+        .expect("right-click the drawing row");
     let _ = click_widget_live(world, "Paste");
     refresh_drawing_state(world);
 }
 
 #[then("a new sheet named Copy of Sheet appears in the browser")]
 fn then_copy_of_sheet_appears(world: &mut BddWorld) {
-    let sheets = list_sheets(world);
-    assert!(
-        sheets.iter().any(|s| s.name.starts_with("Copy of Sheet")),
-        "expected Copy of Sheet in drawing sheets, got {:?}",
-        sheets.iter().map(|s| &s.name).collect::<Vec<_>>()
-    );
+    expect::browser_rows(world, &["Copy of Sheet"], true);
 }
 
 #[then("the previously active sheet remains displayed")]
