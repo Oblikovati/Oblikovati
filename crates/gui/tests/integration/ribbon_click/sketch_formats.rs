@@ -28,14 +28,16 @@ fn curve_formats_dispatch_at_both_scales_and_refuse_caller_transactions() {
 fn format_capability_and_construction_point_admission_are_owner_derived() {
     let (mut engine, mut request) = format_ribbon_fixture(1.);
     let construction = ribbon_caption(&mut engine, &mut request, "Construction", false);
+    let circle = ribbon_caption(&mut engine, &mut request, "Circle", false);
+    let point = ribbon_caption(&mut engine, &mut request, "Point", false);
     request.commands.sketch_format_available = false;
     assert!(click_ribbon(&mut engine, &mut request, construction).is_empty());
     request.commands.sketch_formats.construction = true;
-    assert!(click_ribbon(&mut engine, &mut request, [300., 68.]).is_empty());
-    expect_ribbon(&mut engine, &mut request, [180., 68.], Place(Tool::Circle));
+    assert!(click_ribbon(&mut engine, &mut request, point).is_empty());
+    expect_ribbon(&mut engine, &mut request, circle, Place(Tool::Circle));
     request.commands.sketch_formats.construction = false;
     request.commands.sketch_formats.centerline = true;
-    expect_ribbon(&mut engine, &mut request, [300., 68.], Place(Tool::Point));
+    expect_ribbon(&mut engine, &mut request, point, Place(Tool::Point));
 }
 #[test]
 fn precise_input_opens_its_window_and_the_arrow_of_the_panel_shows_the_other_commands() {

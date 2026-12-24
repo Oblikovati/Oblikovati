@@ -56,7 +56,11 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
                 && state.sketch_inference_scope.is_some()
                 && !state.transaction_open
         }
-        GuiShellAction::OpenPreciseInput | GuiShellAction::EnterPrecisePoint(_) => {
+        // A typed position needs a tool that takes it (#4429).
+        GuiShellAction::OpenPreciseInput => {
+            state.active_sketch.is_some() && !state.sketch_at_ready && !state.transaction_open
+        }
+        GuiShellAction::EnterPrecisePoint(_) => {
             state.active_sketch.is_some() && !state.transaction_open
         }
         GuiShellAction::SetInferenceScope(_) => state.sketch_at_ready && !state.transaction_open,

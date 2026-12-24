@@ -391,10 +391,10 @@ pub(crate) fn panels_for(tab: RibbonTab, state: &GuiCommandState) -> Vec<RibbonP
         ],
         RibbonTab::Sketch => {
             let mut panels = vec![
-                Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
+                Sketch, Create, Constrain, Layout, Modify, Insert, Format, Parameters, Exit,
             ];
             if state.sketch_pattern_available {
-                panels.insert(4, SketchPattern);
+                panels.insert(5, SketchPattern);
             }
             panels
         }
