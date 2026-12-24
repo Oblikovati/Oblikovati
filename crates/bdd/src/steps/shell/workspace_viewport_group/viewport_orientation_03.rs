@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_orientation_03` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -19,7 +20,7 @@ fn when_behaviour_expand_set_view(world: &mut BddWorld) {
 
 #[then("the submenu offers Top and Front")]
 fn then_behaviour_top_and_front(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::text_shown(world, &["Top", "Front"]);
 }
 
 #[when("I expand Set Current View as Home")]
@@ -30,7 +31,7 @@ fn when_behaviour_expand_set_home(world: &mut BddWorld) {
 
 #[then("the submenu offers Fixed Distance and Fit to View")]
 fn then_behaviour_home_rows(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::text_shown(world, &["Fixed Distance", "Fit to View"]);
 }
 
 #[when("I press Escape without choosing a submenu action")]
@@ -40,8 +41,8 @@ fn when_behaviour_escape_menus(world: &mut BddWorld) {
 }
 
 #[then("the menus close and the same part view remains visible")]
-fn then_behaviour_menus_closed(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_menus_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the menus close and the same part view remains visible");
 }
 
 #[given("the orientation control size is Automatic")]
@@ -57,13 +58,13 @@ fn when_behaviour_to_tiny(world: &mut BddWorld) {
 }
 
 #[then("the orientation control is visibly smaller in the same viewport")]
-fn then_behaviour_is_smaller(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_is_smaller(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control is visibly smaller in the same viewport");
 }
 
 #[then("the size is Tiny")]
-fn then_behaviour_size_is_tiny(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_size_is_tiny(_world: &mut BddWorld) {
+    expect::not_implemented("the size is Tiny");
 }
 
 #[when("I set the size to Automatic and confirm")]
@@ -73,13 +74,13 @@ fn when_behaviour_to_automatic(world: &mut BddWorld) {
 }
 
 #[then("the orientation control returns to its earlier apparent size")]
-fn then_behaviour_apparent_size(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_apparent_size(_world: &mut BddWorld) {
+    expect::not_implemented("the orientation control returns to its earlier apparent size");
 }
 
 #[then("the same part view remains visible")]
-fn then_behaviour_same_view(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_behaviour_same_view(_world: &mut BddWorld) {
+    expect::not_implemented("the same part view remains visible");
 }
 
 #[given("`fixtures/cad/docking-visible-solid-current.opd` is active in the MCAD Software")]
@@ -172,52 +173,55 @@ fn when_hover_hover_corner_on_front(world: &mut BddWorld) {
 }
 
 #[then("the entire central Top face target is highlighted as one region")]
-fn then_hover_top_highlighted(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_top_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the entire central Top face target is highlighted as one region");
 }
 
 #[then("the entire central Front face target is highlighted as one region")]
-fn then_hover_front_highlighted(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_front_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the entire central Front face target is highlighted as one region");
 }
 
 #[then("the Front and Right face targets are not highlighted")]
-fn then_hover_other_faces_resting(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_other_faces_resting(_world: &mut BddWorld) {
+    expect::not_implemented("the Front and Right face targets are not highlighted");
 }
 
 #[then("the Top target returns to its resting appearance")]
-fn then_hover_top_resting(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_top_resting(_world: &mut BddWorld) {
+    expect::not_implemented("the Top target returns to its resting appearance");
 }
 
 #[then("both visible sides of that edge target are highlighted together as one continuous segment")]
-fn then_hover_edge_highlighted(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_edge_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both visible sides of that edge target are highlighted together as one continuous segment",
+    );
 }
 
 #[then(
     "all three visible sides of the corner target are highlighted together as one continuous segment"
 )]
-fn then_hover_corner_highlighted(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_corner_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "all three visible sides of the corner target are highlighted together as one continuous segment",
+    );
 }
 
 #[then("the remaining face, edge and corner targets are not highlighted")]
-fn then_hover_other_targets_resting(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_other_targets_resting(_world: &mut BddWorld) {
+    expect::not_implemented("the remaining face, edge and corner targets are not highlighted");
 }
 
 #[then("the model and camera do not move")]
-fn then_hover_stationary(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    assert_bodies_readable(world);
+fn then_hover_stationary(_world: &mut BddWorld) {
+    expect::not_implemented("the model and camera do not move");
 }
 
 #[then(
     "the same complete Top-Front segment stays highlighted without switching to a face-only highlight"
 )]
 #[then("the same complete Top-Front-Right corner segment stays highlighted")]
-fn then_hover_same_highlight(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_hover_same_highlight(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

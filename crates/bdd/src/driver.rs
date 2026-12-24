@@ -102,6 +102,7 @@ impl AppProcess {
         let config_dir = prepare_isolated_config_dir(extra_env)?;
         match mode {
             LaunchMode::LiveWindowTcp => {
+                crate::display_guard::require_usable_display()?;
                 Self::spawn_live_tcp(&bin, documents, extra_env, config_dir)
             }
             LaunchMode::WireStdio => Self::spawn_stdio(&bin, documents, extra_env, config_dir),
@@ -245,7 +246,8 @@ impl AppProcess {
         })?;
         let info =
             observed.ok_or_else(|| "native OS window info missing after pump_until".to_owned())?;
-        *self.window_id.borrow_mut() = Some(info.window_id);
+        // A Wayland window has no X11 ID, thus its process gets the signal to close.
+        *self.window_id.borrow_mut() = Some(info.window_id).filter(|id| *id != 0);
         Ok(info)
     }
 
@@ -418,7 +420,8 @@ pub(crate) fn effective_child_env(
     extra_env: &[(&str, &str)],
 ) -> Vec<(String, String)> {
     let mut pairs = vec![("OBLIKOVATI_DISABLE_AUTO_UPDATE".into(), "1".into())];
-    if let Some(dir) = config_dir {
+    let explicit = extra_env.iter().find(|(key, _)| *key == "OBK_CONFIG_DIR");
+    if let Some(dir) = config_dir.or(explicit.map(|(_, dir)| Path::new(dir))) {
         let addins = dir.join("addins").to_string_lossy().into_owned();
         pairs.push(("OBK_CONFIG_DIR".into(), dir.to_string_lossy().into_owned()));
         // The live window loads add-ins, and those of a developer must not change a scenario.

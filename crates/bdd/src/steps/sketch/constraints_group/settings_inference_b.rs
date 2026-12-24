@@ -2,17 +2,18 @@
 //! Black-box 2D Sketch `constraint-settings` (settings_inference_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Infer constraints is unchecked")]
-fn infer_constraints_is_unchecked(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn infer_constraints_is_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Infer constraints is unchecked");
 }
 
 #[then("Persist constraints is unchecked and disabled")]
-fn persist_constraints_is_disabled(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn persist_constraints_is_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Persist constraints is unchecked and disabled");
 }
 
 #[given("Infer constraints, Persist constraints and all nine inference types are checked")]
@@ -34,8 +35,10 @@ fn select_all_then_disable_inference(world: &mut BddWorld) {
 }
 
 #[then("Persist constraints, the checked inference types and bulk-selection buttons are disabled")]
-fn inference_controls_are_disabled(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn inference_controls_are_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Persist constraints, the checked inference types and bulk-selection buttons are disabled",
+    );
 }
 
 #[when("the user click Cancel and reopen Constraint Settings to Inference")]
@@ -44,8 +47,10 @@ fn cancel_then_reopen_inference(world: &mut BddWorld) {
 }
 
 #[then("Infer constraints, Persist constraints and all nine inference types are checked")]
-fn inference_types_are_restored(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn inference_types_are_restored(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Infer constraints, Persist constraints and all nine inference types are checked",
+    );
 }
 
 #[given(
@@ -115,6 +120,6 @@ fn glyph_during_creation_and_after_escape(world: &mut BddWorld) {
 }
 
 #[then("the selection popup identifies a Constraint")]
-fn selection_popup_identifies_constraint(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn selection_popup_identifies_constraint(_world: &mut BddWorld) {
+    expect::not_implemented("the selection popup identifies a Constraint");
 }

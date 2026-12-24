@@ -8,8 +8,8 @@ use super::{
     },
     state_polling::poll_state_until,
 };
-use crate::{a11y::A11yNode, world::BddWorld};
-use std::time::{Duration, Instant};
+use crate::{a11y::A11yNode, wait::wait_for, world::BddWorld};
+use std::time::Duration;
 
 const SHEET_MARGIN_PX: f32 = 12.0;
 const DEFAULT_RIBBON_H: f32 = 120.0;
@@ -181,14 +181,8 @@ pub(crate) fn click_widget_until_any_widget(
 }
 
 fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) -> Option<&'a str> {
-    let deadline = Instant::now() + wait;
-    while Instant::now() < deadline {
-        if let Some(found) = names.iter().find(|w| world.find_widget(w).is_ok()) {
-            return Some(found);
-        }
-        std::thread::sleep(POLL_INTERVAL);
-    }
-    None
+    let shown = |name: &&&str| world.find_widget(name).is_ok();
+    wait_for(wait, || names.iter().find(shown).copied())
 }
 
 /// Format up to 25 `role:name` summaries of accessible widgets for diagnostics.

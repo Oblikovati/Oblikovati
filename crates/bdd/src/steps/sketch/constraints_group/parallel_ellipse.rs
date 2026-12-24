@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `parallel` (parallel_ellipse) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,13 +32,15 @@ fn ellipse_rotates_and_paired_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the fixed line remains in place and the command requests its first selection again")]
-fn fixed_line_in_place_and_first_prompt(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn fixed_line_in_place_and_first_prompt(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the fixed line remains in place and the command requests its first selection again",
+    );
 }
 
 #[then("Ready returns with the relation retained")]
-fn ready_returns_with_relation_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_with_relation_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the relation retained");
 }
 
 #[when("the user invoke Parallel and select the fixed line followed by the ellipse boundary")]
@@ -56,8 +59,8 @@ fn undo_and_redo_ellipse_parallel_creation(world: &mut BddWorld) {
 }
 
 #[then("the preceding and accepted ellipse orientations return in turn")]
-fn preceding_and_accepted_orientations_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn preceding_and_accepted_orientations_return(_world: &mut BddWorld) {
+    expect::not_implemented("the preceding and accepted ellipse orientations return in turn");
 }
 
 #[when("the user right-click the isolated glyph beside the fixed line")]
@@ -71,8 +74,8 @@ fn fixed_line_ellipse_blue_and_glyphs_red(world: &mut BddWorld) {
 }
 
 #[then("the ellipse axis is displayed")]
-fn ellipse_axis_is_displayed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ellipse_axis_is_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the ellipse axis is displayed");
 }
 
 #[when("the user choose Delete")]

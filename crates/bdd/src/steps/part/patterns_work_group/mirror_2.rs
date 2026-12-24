@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Mirror (part 2: plane editing, mode switching) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_feature_exists, select_refs},
@@ -43,8 +44,8 @@ fn choose_xz_plane_shortcut(world: &mut BddWorld) {
 }
 
 #[then("the plane highlight and mirror preview change")]
-fn plane_highlight_and_preview_change(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mirror");
+fn plane_highlight_and_preview_change(_world: &mut BddWorld) {
+    expect::not_implemented("the plane highlight and mirror preview change");
 }
 
 #[when("the user accepts and reopens Mirror1")]

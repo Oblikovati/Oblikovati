@@ -6,6 +6,7 @@ use super::constraint_ops::{
     assert_tooltip_any, constraints3d, create_named_sketch3d, has_constraint, ids_of_kind,
     search_commands, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_PARALLEL, SKETCH3_D_ENTITY_LINE};
@@ -34,8 +35,8 @@ fn click_parallel_in_constrain_panel(world: &mut BddWorld) {
 
 #[then("the first segment is highlighted blue")]
 #[then("both related lines are highlighted")]
-fn parallel_lines_highlighted(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "parallel-lines-highlighted");
+fn parallel_lines_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the line directions change until the segments appear parallel")]

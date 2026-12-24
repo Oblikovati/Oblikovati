@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 2) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn finish_sketch_and_ctrl_s(world: &mut BddWorld) {
 
 #[then("the part workspace returns without a save warning")]
 #[then("the part workspace returns without a warning")]
-fn part_workspace_returns_no_warning(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn part_workspace_returns_no_warning(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -45,17 +46,17 @@ fn edit_saved_sketch_and_pattern2(world: &mut BddWorld) {
 
 #[then("count is 6 ul and angle is 360,00 deg")]
 fn count_6_angle_360_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "6 ul", "angle", "360.00"]);
 }
 
 #[then("Include Centroids and the shaded rectangle remain")]
-fn centroids_and_shaded_rectangle_remain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn centroids_and_shaded_rectangle_remain(_world: &mut BddWorld) {
+    expect::not_implemented("Include Centroids and the shaded rectangle remain");
 }
 
 #[then("six green center markers appear")]
-fn six_center_markers_appear(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn six_center_markers_appear(_world: &mut BddWorld) {
+    expect::not_implemented("six green center markers appear");
 }
 
 #[given(
@@ -76,18 +77,18 @@ fn select_include_geometry_and_accept(world: &mut BddWorld) {
 }
 
 #[then("both side-crossing occurrences appear red and dashed")]
-fn both_side_crossing_red_dashed(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_side_crossing_red_dashed(_world: &mut BddWorld) {
+    expect::not_implemented("both side-crossing occurrences appear red and dashed");
 }
 
 #[then("both side circles appear continuous")]
-fn both_side_circles_continuous(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_side_circles_continuous(_world: &mut BddWorld) {
+    expect::not_implemented("both side circles appear continuous");
 }
 
 #[then("their red dashed appearances return")]
-fn red_dashed_appearances_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn red_dashed_appearances_return(_world: &mut BddWorld) {
+    expect::not_implemented("their red dashed appearances return");
 }
 
 #[given(
@@ -109,8 +110,8 @@ fn select_occurrence_base_point(world: &mut BddWorld) {
 }
 
 #[then("a reference is required and OK is disabled")]
-fn reference_required_ok_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reference_required_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("a reference is required and OK is disabled");
 }
 
 #[when("the original line left endpoint is selected")]
@@ -124,8 +125,8 @@ fn ok_and_reopen_editor(world: &mut BddWorld) {
 }
 
 #[then("the selected base-point inclusion mode and boundary are retained")]
-fn base_point_mode_and_boundary_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn base_point_mode_and_boundary_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the selected base-point inclusion mode and boundary are retained");
 }
 
 #[when("the editor is cancelled unchanged and Undo then Redo are pressed")]

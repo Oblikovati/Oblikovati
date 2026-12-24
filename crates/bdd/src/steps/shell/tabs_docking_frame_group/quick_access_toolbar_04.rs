@@ -2,6 +2,7 @@
 //! Quick Access Toolbar black-box Cucumber steps (part 4 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -31,21 +32,13 @@ fn when_steps_select_print_on_part_3(world: &mut BddWorld) {
 }
 
 #[then("Print appears on the part's quick access toolbar")]
-fn then_steps_print_on_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Quick Access Toolbar", "Print", "Part"],
-        "then_steps_print_on_part",
-    );
+fn then_steps_print_on_part(_world: &mut BddWorld) {
+    expect::not_implemented("Print appears on the part's quick access toolbar");
 }
 
 #[then("Print is visible on the part's quick access toolbar")]
-fn then_steps_print_on_part_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Quick Access Toolbar", "Print", "Part"],
-        "then_steps_print_on_part_2",
-    );
+fn then_steps_print_on_part_2(_world: &mut BddWorld) {
+    expect::not_implemented("Print is visible on the part's quick access toolbar");
 }
 
 #[then("Print is absent from the assembly's quick access toolbar")]
@@ -112,8 +105,12 @@ fn when_wireframe_hover_icon(world: &mut BddWorld, command: String) {
 #[then(
     regex = r"^the tooltip identifies the command as (New|Open|Save|Undo|Redo|Home|Projects|Update|Select|Material Browser|Materials|Appearance Browser|Parameters)$"
 )]
-fn then_wireframe_tooltip_identifies(world: &mut BddWorld, command: String) {
-    ops::assert_ui_contains_any(world, &[command.as_str()], "tooltip_identifies");
+fn then_wireframe_tooltip_identifies(
+    _world: &mut BddWorld,
+    _command: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the part remains active without a command dialog")]

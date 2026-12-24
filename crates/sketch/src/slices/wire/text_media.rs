@@ -2,13 +2,13 @@
 //! Sketch text, font, placed image, and fill region wire handlers.
 
 use super::{
-    FillRegionRecord, SketchWireContext, alloc_entity, clone_geom, decode_args, encode_reply,
-    extract_vec2_or_origin, get_sketch, parse_angle_rad, parse_length_cm, resolve_sketch_id,
-    text_content,
+    SketchWireContext, alloc_entity, clone_geom, decode_args, encode_reply, extract_vec2_or_origin,
+    get_sketch, parse_angle_rad, parse_length_cm, resolve_sketch_id, text_content,
 };
 use crate::{
-    document_sketch::{DocumentSketchId, SketchImage},
-    sketch::{SketchEntityId, SketchText2D},
+    document_sketch::{DocumentSketchId, SketchFillRegion, SketchImage},
+    kernel::planar_curve::sketch::read_font_file,
+    sketch::{Sketch2D, SketchEntityId, SketchError, SketchText2D},
 };
 use oblikovati_api::{Error, types::SketchTextStyle, wire::*};
 
@@ -57,11 +57,8 @@ fn insert_text_entity(
     geom.add_defining_point(anchor_id, pos)
         .map_err(|e| Error(e.to_string()))?;
     geom.add_text(SketchText2D {
-        id: text_id,
-        anchor: anchor_id,
-        style,
         parameter_bindings,
-        geometry_path: None,
+        ..SketchText2D::new(text_id, anchor_id, style)
     })
     .map_err(|e| Error(e.to_string()))?;
     ctx.sketches
@@ -93,54 +90,53 @@ fn edit_text(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>,
     })
 }
 
-fn mutate_text_style(
-    ctx: &mut SketchWireContext<'_>,
-    sk_id: DocumentSketchId,
-    entity_id: SketchEntityId,
-    edit: impl FnOnce(&mut SketchTextStyle) -> Result<(), Error>,
-) -> Result<SketchTextStyle, Error> {
-    let mut geom = clone_geom(ctx, sk_id)?;
-    let mut style = geom
-        .text(entity_id)
-        .map_err(|e| Error(e.to_string()))?
-        .style
-        .clone();
-    edit(&mut style)?;
-    geom.set_text_style(entity_id, style.clone())
-        .map_err(|e| Error(e.to_string()))?;
-    ctx.sketches
-        .replace_geometry(sk_id, geom)
-        .map_err(|e| Error(e.to_string()))?;
-    Ok(style)
-}
-
+/// A file comes into the document; a family name stays a name that each computer resolves.
 fn set_text_font(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetTextFontArgs = decode_args(METHOD_SKETCH_SET_TEXT_FONT, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let family = non_empty_or(&args.family, "Sans");
-    let resource = if args.path.trim().is_empty() {
-        format!("font://{family}")
-    } else {
-        args.path.trim().to_owned()
-    };
-    mutate_text_style(ctx, sk_id, SketchEntityId(args.entity_id), |s| {
-        s.family = family.clone();
-        Ok(())
-    })?;
-    ctx.session.text_fonts.insert(
-        (sk_id.0, args.entity_id),
-        (family.clone(), resource.clone()),
-    );
-    encode_reply(&SetTextFontResult { resource, family })
+    let text = SketchEntityId(args.entity_id);
+    let mut geom = clone_geom(ctx, sk_id)?;
+    let reply = match (args.path.trim(), args.family.trim()) {
+        ("", "") => Err(Error(
+            "path \"\" and family \"\": expected a font file or the name of a font family".into(),
+        )),
+        ("", family) => name_text_font(&mut geom, text, family),
+        (path, _) => keep_text_font(&mut geom, text, path),
+    }?;
+    let stored = ctx.sketches.replace_geometry(sk_id, geom);
+    stored.map_err(|cause| Error(cause.to_string()))?;
+    encode_reply(&reply)
 }
 
-fn non_empty_or(raw: &str, fallback: &str) -> String {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        fallback.to_owned()
-    } else {
-        trimmed.to_owned()
-    }
+fn name_text_font(
+    geom: &mut Sketch2D,
+    text: SketchEntityId,
+    family: &str,
+) -> Result<SetTextFontResult, Error> {
+    let refused = |cause: SketchError| Error(cause.to_string());
+    let mut style = geom.text(text).map_err(refused)?.style.clone();
+    style.family = family.to_owned();
+    geom.set_text_style(text, style).map_err(refused)?;
+    geom.set_text_font(text, None).map_err(refused)?;
+    Ok(SetTextFontResult {
+        resource: format!("font://{family}"),
+        family: family.to_owned(),
+    })
+}
+
+fn keep_text_font(
+    geom: &mut Sketch2D,
+    text: SketchEntityId,
+    path: &str,
+) -> Result<SetTextFontResult, Error> {
+    let font = read_font_file(path).map_err(Error)?;
+    let reply = SetTextFontResult {
+        resource: font.id().to_owned(),
+        family: font.family().to_owned(),
+    };
+    let kept = geom.set_text_font(text, Some(font));
+    kept.map_err(|cause| Error(cause.to_string()))?;
+    Ok(reply)
 }
 
 fn add_image(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -184,14 +180,13 @@ fn add_fill_region(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Ve
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let id = alloc_entity(ctx.allocator)?;
     let seed = extract_vec2_or_origin(args.seed.as_deref());
-    ctx.session
-        .fill_regions
-        .entry(sk_id.0)
-        .or_default()
-        .push(FillRegionRecord {
-            entity_id: id.0,
-            seed,
-            style: args.style,
-        });
+    let region = SketchFillRegion {
+        id,
+        seed,
+        style: args.style,
+    };
+    ctx.sketches
+        .add_fill_region(sk_id, region)
+        .map_err(|cause| Error(cause.to_string()))?;
     encode_reply(&AddEntityIDResult { entity_id: id.0 })
 }

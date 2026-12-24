@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `arc-three-point` (arc_three_point_d) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,17 +13,17 @@ fn exit_measure(world: &mut BddWorld) {
 
 #[then("radius is 4.294 mm and diameter is 8.588 mm")]
 fn minor_radius(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "4.294 mm", "diameter", "8.588 mm"]);
 }
 
 #[then("length is 12.559 mm and angle is 167.57 degrees")]
 fn minor_length(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "12.559 mm", "angle", "167.57"]);
 }
 
 #[then("center is (0.000, -9.513, 36.783) mm")]
 fn minor_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-9.513", "36.783"]);
 }
 
 #[given("the new arc radius dimension d3 shows 4.2941329 mm")]
@@ -36,8 +37,8 @@ fn six_escape(world: &mut BddWorld) {
 }
 
 #[then("the placed radius dimension remains with annotation 4.294")]
-fn dimension_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn dimension_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the placed radius dimension remains with annotation 4.294");
 }
 
 #[when("the user reopen d3")]
@@ -47,7 +48,7 @@ fn reopen(world: &mut BddWorld) {
 
 #[then("the stored expression is 4.2941329 mm")]
 fn stored(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["4.2941329 mm"]);
 }
 
 #[given("d3 retains the original arc radius")]
@@ -70,17 +71,17 @@ fn exit_dimension_measure(world: &mut BddWorld) {
 
 #[then("radius is 6.000 mm and diameter is 12.000 mm")]
 fn six_radius(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "6.000 mm", "diameter", "12.000 mm"]);
 }
 
 #[then("length is 17.548 mm and angle is 167.57 degrees")]
 fn six_length(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "17.548 mm", "angle", "167.57"]);
 }
 
 #[then("the displayed center remains (0.000, -9.513, 36.783) mm")]
 fn center_stays(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0.000", "-9.513", "36.783"]);
 }
 
 #[when("the user close Measure and Undo")]
@@ -89,8 +90,8 @@ fn close_and_undo(world: &mut BddWorld) {
 }
 
 #[then("annotation 4.294 and the smaller arc return")]
-fn smaller(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn smaller(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 4.294 and the smaller arc return");
 }
 
 #[when("the user Redo")]
@@ -99,8 +100,8 @@ fn redo(world: &mut BddWorld) {
 }
 
 #[then("annotation 6 and the enlarged arc return")]
-fn enlarged(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn enlarged(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 6 and the enlarged arc return");
 }
 
 #[given("an editable sketch with 9 dimensions needed")]
@@ -121,13 +122,13 @@ fn four_return(world: &mut BddWorld) {
 }
 
 #[then("Select end of arc is shown and no new arc is visible")]
-fn end_again(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn end_again(_world: &mut BddWorld) {
+    expect::not_implemented("Select end of arc is shown and no new arc is visible");
 }
 
 #[then("Ready returns with 9 dimensions needed and earlier geometry retained")]
-fn ready_nine(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn ready_nine(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with 9 dimensions needed and earlier geometry retained");
 }
 
 #[given("distinct mouse-selected endpoints")]
@@ -141,8 +142,8 @@ fn radius_tab(world: &mut BddWorld) {
 }
 
 #[then("the field shows 6.000 mm with a lock icon")]
-fn field_locked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn field_locked(_world: &mut BddWorld) {
+    expect::not_implemented("the field shows 6.000 mm with a lock icon");
 }
 
 #[when("the user click a suitable canvas location and exit repetition")]
@@ -151,6 +152,6 @@ fn click_and_exit(world: &mut BddWorld) {
 }
 
 #[then("an upper-bowed arc and radial dimension 6 are retained")]
-fn upper_bowed(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn upper_bowed(_world: &mut BddWorld) {
+    expect::not_implemented("an upper-bowed arc and radial dimension 6 are retained");
 }

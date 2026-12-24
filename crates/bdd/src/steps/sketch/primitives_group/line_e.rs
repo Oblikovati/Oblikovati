@@ -2,17 +2,18 @@
 //! Black-box 2D Sketch `line` (line_e) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Selection 1 is Curve with Length 5.000 mm")]
-fn selection_five(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn selection_five(_world: &mut BddWorld) {
+    expect::not_implemented("Selection 1 is Curve with Length 5.000 mm");
 }
 
 #[then("the measurement panel closes")]
-fn measurement_closed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn measurement_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the measurement panel closes");
 }
 
 #[given("the length dimension was changed to 5 mm and Measure is closed")]
@@ -27,13 +28,13 @@ fn ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("annotation 4 and the shorter segment return")]
-fn four_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn four_back(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 4 and the shorter segment return");
 }
 
 #[then("annotation 5 and the longer segment return")]
-fn five_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn five_back(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 5 and the longer segment return");
 }
 
 #[when("I leave Line and select the triangle interior in Region Properties")]
@@ -43,8 +44,10 @@ fn select_triangle(world: &mut BddWorld) {
 }
 
 #[then("Sketch Loop1 is accepted and Calculate reports area 8.113 square millimetres")]
-fn loop_area(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn loop_area(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Sketch Loop1 is accepted and Calculate reports area 8.113 square millimetres",
+    );
 }
 
 #[given(
@@ -55,13 +58,13 @@ fn open_viewport_source_live(world: &mut BddWorld) {
 }
 
 #[then("the new segment appears in the sketch")]
-fn new_segment_appears(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn new_segment_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the new segment appears in the sketch");
 }
 
 #[then("Line continues from the accepted endpoint")]
-fn line_continues_from_endpoint(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn line_continues_from_endpoint(_world: &mut BddWorld) {
+    expect::not_implemented("Line continues from the accepted endpoint");
 }
 
 #[given("the existing branch starts at an interior point of the rectangle edge")]
@@ -70,8 +73,10 @@ fn existing_branch_at_interior(world: &mut BddWorld) {
 }
 
 #[then("the pending line starts at the junction and dynamic length and angle inputs are visible")]
-fn pending_line_at_junction_with_hud(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn pending_line_at_junction_with_hud(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the pending line starts at the junction and dynamic length and angle inputs are visible",
+    );
 }
 
 #[when("the user clicks a distinct second point and presses Escape")]
@@ -80,18 +85,18 @@ fn click_distinct_second_point_and_escape(world: &mut BddWorld) {
 }
 
 #[then("a second accepted branch line extends from the junction")]
-fn second_branch_extends_from_junction(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn second_branch_extends_from_junction(_world: &mut BddWorld) {
+    expect::not_implemented("a second accepted branch line extends from the junction");
 }
 
 #[then("both branch lines share the same junction sketch point")]
-fn both_branches_share_junction(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn both_branches_share_junction(_world: &mut BddWorld) {
+    expect::not_implemented("both branch lines share the same junction sketch point");
 }
 
 #[then("the existing geometry remains in place")]
-fn existing_geometry_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn existing_geometry_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the existing geometry remains in place");
 }
 
 #[when("type 0 in its length HUD and press Enter")]
@@ -100,18 +105,18 @@ fn type_zero(world: &mut BddWorld) {
 }
 
 #[then("the length expression remains red")]
-fn length_red(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn length_red(_world: &mut BddWorld) {
+    expect::not_implemented("the length expression remains red");
 }
 
 #[then("the endpoint-selection prompt remains without a modal dialog")]
-fn prompt_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the endpoint-selection prompt remains without a modal dialog");
 }
 
 #[then("no accepted new segment is visible")]
-fn no_accepted(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn no_accepted(_world: &mut BddWorld) {
+    expect::not_implemented("no accepted new segment is visible");
 }
 
 #[given("Line is active and its length input contains a rejected zero")]
@@ -125,8 +130,8 @@ fn select_all_four(world: &mut BddWorld) {
 }
 
 #[then("length 4.000 mm is locked and the angle field is selected")]
-fn four_locked_angle_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn four_locked_angle_selected(_world: &mut BddWorld) {
+    expect::not_implemented("length 4.000 mm is locked and the angle field is selected");
 }
 
 #[when("the user type 3 and 0 separately and press Enter")]
@@ -140,11 +145,11 @@ fn tab_three_zero(world: &mut BddWorld) {
 }
 
 #[then("the segment is accepted and Line continues endpoint selection")]
-fn accepted_continues(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn accepted_continues(_world: &mut BddWorld) {
+    expect::not_implemented("the segment is accepted and Line continues endpoint selection");
 }
 
 #[then("Ready appears with annotations 4 and 30.00")]
-fn ready_annotations(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_annotations(_world: &mut BddWorld) {
+    expect::not_implemented("Ready appears with annotations 4 and 30.00");
 }

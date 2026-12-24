@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `degrees-of-freedom` (degrees_of_freedom) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -72,8 +73,8 @@ fn hidden_rectangle_remains(world: &mut BddWorld) {
 }
 
 #[then("red translation and rotation indicators are visible")]
-fn red_translation_and_rotation_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn red_translation_and_rotation_visible(_world: &mut BddWorld) {
+    expect::not_implemented("red translation and rotation indicators are visible");
 }
 
 #[then("the red indicators disappear while geometry and constraint glyphs remain visible")]
@@ -82,14 +83,14 @@ fn hidden_geometry_and_glyphs_remain(world: &mut BddWorld) {
 }
 
 #[then("the red indicators return")]
-fn red_indicators_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn red_indicators_return(_world: &mut BddWorld) {
+    expect::not_implemented("the red indicators return");
 }
 
 #[then("the status remains 13 dimensions needed")]
 #[then("the status reports 13 dimensions needed")]
 fn status_13(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+    expect::dimensions_needed(world, 13);
 }
 
 #[when("the user click Finish Sketch")]
@@ -113,6 +114,8 @@ fn sketch_returns_right_with_freedom(world: &mut BddWorld) {
 }
 
 #[then("the red indicators disappear and Ready still reports 13 dimensions needed")]
-fn hidden_and_ready_13(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn hidden_and_ready_13(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the red indicators disappear and Ready still reports 13 dimensions needed",
+    );
 }

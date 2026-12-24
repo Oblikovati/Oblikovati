@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Construction (`features/sketch3d/construction`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -190,19 +191,19 @@ fn entity_is_solid(world: &mut BddWorld) {
 }
 
 #[then("the selected segment appears blue")]
+#[then("the control vertex is the only selected sketch object")]
+#[then("the vertex remains selected")]
+fn entity_is_selected_in_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
 #[then("the arc is the selected sketch object")]
 #[then("the spline is the selected sketch object")]
 #[then("the spline is the only selected sketch object")]
 #[then("the spline remains selected")]
-#[then("the control vertex is the only selected sketch object")]
-#[then("the vertex remains selected")]
 #[then("the line is the only selected object")]
-fn entity_is_selected_in_sketch(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected entity present in active 3D sketch"
-    );
+fn entity_is_selected_in_sketch_2(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[given("the active 3D sketch contains an accepted three-point arc that appears solid purple")]

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Toolbar, coordinate-system, and expression steps for 3D Sketch Equation Curve (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         assert_a11y_absent, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
         click_control, count_kind, create_named_sketch3d, ensure_active_sketch3d,
-        record_entity_baseline, tap_key_checked, type_text_checked, verify_frame,
+        record_entity_baseline, tap_key_checked, type_text_checked,
     },
     world::BddWorld,
 };
@@ -95,8 +96,8 @@ fn click_equation_curve_in_draw_panel(world: &mut BddWorld) {
 }
 
 #[then("a floating Equation Curve toolbar appears")]
-fn floating_equation_curve_toolbar_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Equation Curve");
+fn floating_equation_curve_toolbar_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a floating Equation Curve toolbar appears");
 }
 
 #[then("the coordinate system is Cartesian")]
@@ -199,8 +200,8 @@ pub(super) fn click_field_and_type(world: &mut BddWorld, field: String, value: S
 }
 
 #[then("an Equation Curve preview appears in the viewport")]
-fn equation_curve_preview_appears(world: &mut BddWorld) {
-    verify_frame(world, "equation-curve-preview");
+fn equation_curve_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("an Equation Curve preview appears in the viewport");
 }
 
 #[then("the accept control becomes enabled")]
@@ -209,8 +210,8 @@ fn accept_control_becomes_enabled(world: &mut BddWorld) {
 }
 
 #[then("the preview disappears")]
-fn preview_disappears(world: &mut BddWorld) {
-    verify_frame(world, "equation-curve-preview-cleared");
+fn preview_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the preview disappears");
 }
 
 #[when("the user clicks the toolbar options control")]
@@ -250,8 +251,8 @@ fn xt_input_field_has_keyboard_focus(world: &mut BddWorld) {
 }
 
 #[then("the floating Equation Curve toolbar remains open")]
-fn floating_equation_curve_toolbar_remains_open(world: &mut BddWorld) {
-    assert_widget_visible(world, "tmin");
+fn floating_equation_curve_toolbar_remains_open(_world: &mut BddWorld) {
+    expect::not_implemented("the floating Equation Curve toolbar remains open");
 }
 
 #[when("the user clicks the red cancel control on the toolbar")]

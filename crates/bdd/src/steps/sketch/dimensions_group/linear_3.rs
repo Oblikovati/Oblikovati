@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-linear` part 3 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the annotation returns")]
-fn annotation_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation returns");
 }
 
 #[given(
@@ -57,7 +58,7 @@ fn type_two_digits_and_return(world: &mut BddWorld, a: String, b: String) {
 
 #[then("the annotation becomes 20")]
 fn annotation_becomes_20(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "20");
 }
 
 #[when("both endpoints are measured")]
@@ -67,13 +68,13 @@ fn measure_both_endpoints(world: &mut BddWorld) {
 }
 
 #[then("both selections are Point and global Delta Y is 20.000 mm")]
-fn both_point_delta_y_20(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn both_point_delta_y_20(_world: &mut BddWorld) {
+    expect::not_implemented("both selections are Point and global Delta Y is 20.000 mm");
 }
 
 #[then("global Delta Z is 57.143 mm and separation is 60.542 mm")]
-fn delta_z_57_separation_60(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn delta_z_57_separation_60(_world: &mut BddWorld) {
+    expect::not_implemented("global Delta Z is 57.143 mm and separation is 60.542 mm");
 }
 
 #[given(
@@ -99,13 +100,15 @@ fn perform_redo(world: &mut BddWorld) {
 }
 
 #[then("the retained annotation reads 15.415 and the preceding visible form returns")]
-fn annotation_15_415_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_15_415_returns(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the retained annotation reads 15.415 and the preceding visible form returns",
+    );
 }
 
 #[then("the annotation reads 20 and its changed form returns")]
-fn annotation_20_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_20_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation reads 20 and its changed form returns");
 }
 
 #[given("the line already carries d63 equal to 20 in RIGHT view")]
@@ -119,18 +122,18 @@ fn select_line_click_vertical(world: &mut BddWorld) {
 }
 
 #[then("d64 reads 50 and d63 remains 20")]
-fn d64_50_d63_20(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn d64_50_d63_20(_world: &mut BddWorld) {
+    expect::not_implemented("d64 reads 50 and d63 remains 20");
 }
 
 #[then("Delta Y is 20.000 mm and Delta Z is 50.000 mm")]
 fn delta_y_20_z_50(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Delta Y", "20.000 mm", "Delta Z", "50.000 mm"]);
 }
 
 #[then("Delta X is 0.000 mm and separation is 53.852 mm")]
-fn delta_x_0_sep_53_852(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn delta_x_0_sep_53_852(_world: &mut BddWorld) {
+    expect::not_implemented("Delta X is 0.000 mm and separation is 53.852 mm");
 }
 
 #[given(
@@ -151,11 +154,11 @@ fn done_closes_measure_and_undo(world: &mut BddWorld) {
 }
 
 #[then("d64 reads 57.143 and d63 remains 20")]
-fn d64_57_143_d63_20(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn d64_57_143_d63_20(_world: &mut BddWorld) {
+    expect::not_implemented("d64 reads 57.143 and d63 remains 20");
 }
 
 #[then("the accepted endpoint position returns")]
-fn accepted_endpoint_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn accepted_endpoint_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted endpoint position returns");
 }

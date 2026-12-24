@@ -14,7 +14,7 @@ mod silhouette;
 mod surface_curves;
 mod transform;
 
-use host_context::SpatialHostContext;
+use host_context::{RawHostSlices, SpatialHostContext};
 use lifecycle::{eval_angle_rad, eval_length_cm, parse_finite_vec3, point3_at, vec3_opt};
 
 use crate::{
@@ -173,23 +173,15 @@ impl SpatialSketch {
     ///     &mut sketches, &params, &mut ids, (&[], &[], &[], &[], &[]), METHOD_SKETCH3_D_CREATE, b"{}"
     /// );
     /// ```
-    #[allow(clippy::type_complexity)]
     pub fn dispatch_wire_command_with_host(
         sketches: &mut DocumentSketches,
         params: &ParameterSheet,
         ids: &mut RecipeIdAllocator,
-        context: (
-            &[(String, Vec<(Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>)>)],
-            &[(Vec<String>, usize, [[f64; 3]; 4])],
-            &[(Vec<String>, [f64; 3])],
-            &[(Vec<String>, [[f64; 3]; 2])],
-            &[(Vec<String>, Option<[[f64; 3]; 2]>, Vec<[f64; 3]>)],
-        ),
+        context: RawHostSlices<'_>,
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let host =
-            SpatialHostContext::from_slices(context.0, context.1, context.2, context.3, context.4);
+        let host = SpatialHostContext::from_slices(context);
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 }

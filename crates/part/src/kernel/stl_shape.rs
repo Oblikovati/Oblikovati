@@ -1,20 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One planar face per STL triangle, in the model unit, with the triangle as its display mesh.
+//! Closed shells are solids; a mesh with an open shell stays a surface of loose facets.
 //!
 //! A dense mesh makes a face for each triangle, so each step that copies or meshes the whole
 //! shape again costs seconds (#4410).
-use super::{import::scale_exchange_shape, named_bytes::with_named_bytes};
+use super::{
+    import::scale_exchange_shape,
+    mesh_shells::{Corners, closed_shells},
+    named_bytes::with_named_bytes,
+    transient_brep::nest_solids,
+};
 use crate::tolerances::CONFUSION_TOL;
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
     topexp::{self, Explorer},
-    topods::{self, Shape},
+    topods::{self, Compound, Shape, Shell, Solid},
 };
 use martensite_tkdestl::rw_stl::RwStl;
 use martensite_tkernel::{
-    message::ProgressRange, osd::CadPath, standard::Handle, tcollection::AsciiString,
+    message::ProgressRange,
+    osd::CadPath,
+    standard::{Failure, Handle},
+    tcollection::AsciiString,
 };
-use martensite_tkg3d::top_abs::ShapeEnum;
+use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 use martensite_tkmath::{
     gp::Point3,
     poly::{Triangle, Triangulation},
@@ -64,7 +73,7 @@ fn has_binary_length(bytes: &[u8]) -> bool {
 fn scaled_mesh_shape(mesh: &Handle<Triangulation>, scale: f64) -> Result<Shape, String> {
     let source = mesh.get().ok_or("expected a mesh with triangles")?;
     if shortest_side(source)? * scale <= CONFUSION_TOL {
-        return scale_exchange_shape(&facet_shape(mesh)?, scale);
+        return scale_exchange_shape(&body_shape(mesh)?, scale);
     }
     let scaled = source.copy();
     let nodes = scaled.get().ok_or("expected a copied mesh")?;
@@ -75,7 +84,7 @@ fn scaled_mesh_shape(mesh: &Handle<Triangulation>, scale: f64) -> Result<Shape, 
             .set_node(index, moved)
             .map_err(|cause| cause.to_string())?;
     }
-    facet_shape(&scaled)
+    body_shape(&scaled)
 }
 
 /// The shortest side with a length; the kernel leaves out triangles with a side of zero.
@@ -97,6 +106,83 @@ fn shortest_side(mesh: &Triangulation) -> Result<f64, String> {
     Ok(shortest)
 }
 
+/// Solids when each shell is closed, else the loose facets. A shell in another one is its void.
+fn body_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
+    let source = mesh.get().ok_or("expected a mesh with triangles")?;
+    let Some(shells) = closed_shells(source)? else {
+        return facet_shape(mesh);
+    };
+    let mut solids = Vec::with_capacity(shells.len());
+    for shell in &shells {
+        // The kernel leaves out a facet without area, thus the shell is open there.
+        let Some(solid) = shell_solid(source, shell)? else {
+            return facet_shape(mesh);
+        };
+        solids.push(solid);
+    }
+    let mut bodies = nest_solids(solids)?;
+    if bodies.len() == 1 {
+        return Ok(bodies.remove(0));
+    }
+    let builder = BRepBuilder::default();
+    let mut compound = Compound::default();
+    builder.make_compound(&mut compound);
+    for body in &bodies {
+        builder
+            .add(&mut compound, body)
+            .map_err(|cause| cause.to_string())?;
+    }
+    Ok(compound.into())
+}
+
+fn shell_solid(mesh: &Triangulation, corners: &[Corners]) -> Result<Option<Solid>, String> {
+    let text = |cause: Failure| cause.to_string();
+    let facets = facet_shape(&Handle::new(part_mesh(mesh, corners)?))?;
+    let builder = BRepBuilder::default();
+    let mut shell = Shell::default();
+    builder.make_shell(&mut shell);
+    let faces = Explorer::new(&facets, ShapeEnum::Face, ShapeEnum::Shape).map_err(text)?;
+    let mut count = 0;
+    for face in faces {
+        builder.add(&mut shell, &face).map_err(text)?;
+        count += 1;
+    }
+    if count != corners.len() {
+        return Ok(None);
+    }
+    shell.set_closed(true).map_err(text)?;
+    let mut solid = Solid::default();
+    builder.make_solid(&mut solid);
+    builder.add(&mut solid, &shell).map_err(text)?;
+    Ok(Some(solid))
+}
+
+/// The triangles `corners` with their own nodes only.
+fn part_mesh(mesh: &Triangulation, corners: &[Corners]) -> Result<Triangulation, String> {
+    let text = |cause: Failure| cause.to_string();
+    let mut used: Vec<i32> = corners.iter().flatten().copied().collect();
+    used.sort_unstable();
+    used.dedup();
+    let part = Triangulation::with_sizes(size(used.len())?, size(corners.len())?, false, false)
+        .map_err(text)?;
+    for (index, node) in (1..).zip(&used) {
+        part.set_node(index, mesh.node(*node).map_err(text)?)
+            .map_err(text)?;
+    }
+    let place = |node: i32| used.partition_point(|known| *known < node) as i32 + 1;
+    for (index, corners) in (1..).zip(corners) {
+        let [a, b, c] = corners.map(place);
+        part.set_triangle(index, Triangle::new(a, b, c))
+            .map_err(text)?;
+    }
+    Ok(part)
+}
+
+fn size(count: usize) -> Result<i32, String> {
+    i32::try_from(count)
+        .map_err(|_| format!("mesh of {count} items: expected at most {}", i32::MAX))
+}
+
 fn facet_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
     let mut maker = BRepBuilderAPIMakeShapeOnMesh::new(mesh);
     maker
@@ -115,7 +201,9 @@ fn attach_facet_meshes(shape: &Shape) -> Result<(), String> {
         .map_err(|cause| cause.to_string())?;
     while faces.more() {
         let face = topods::face(faces.current()).map_err(|cause| cause.to_string())?;
-        let mesh = Handle::new(facet_mesh(faces.current())?);
+        // The mesh belongs to the face itself; the shell of a void uses the face reversed.
+        let own = faces.current().oriented(Orientation::Forward);
+        let mesh = Handle::new(facet_mesh(&own)?);
         builder
             .update_face_triangulation(&face, &mesh, true)
             .map_err(|cause| cause.to_string())?;

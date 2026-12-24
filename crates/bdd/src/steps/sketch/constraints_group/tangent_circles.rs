@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `tangent` (tangent_circles) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,26 +25,47 @@ fn select_both_circles_in_measure(world: &mut BddWorld) {
 
 #[then("their diameters are 4.095 mm and 4.413 mm")]
 #[then("their diameters remain 4.095 mm and 4.413 mm")]
-#[then("both states retain diameters 4.095 mm and 4.413 mm")]
 fn diameters_are_4095_and_4413(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["4.095 mm", "4.413 mm"]);
+}
+
+#[then("both states retain diameters 4.095 mm and 4.413 mm")]
+fn diameters_are_4095_and_4413_2(_world: &mut BddWorld) {
+    expect::not_implemented("both states retain diameters 4.095 mm and 4.413 mm");
 }
 
 #[then("Center Distance is 4.254 mm and Minimum Distance is 0.000 mm")]
-#[then("the center distance is 4.254 mm and minimum distance is 0.000 mm")]
 fn center_4254_min_0000(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "Center Distance",
+            "4.254 mm",
+            "Minimum Distance",
+            "0.000 mm",
+        ],
+    );
+}
+
+#[then("the center distance is 4.254 mm and minimum distance is 0.000 mm")]
+fn center_4254_min_0000_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["4.254 mm"]);
+    expect::text_shown(world, &["distance", "0.000 mm"]);
 }
 
 #[then("Maximum Distance is 8.508 mm")]
-#[then("the maximum distance is 8.508 mm")]
 fn maximum_distance_8508(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Maximum Distance", "8.508 mm"]);
+}
+
+#[then("the maximum distance is 8.508 mm")]
+fn maximum_distance_8508_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["8.508 mm"]);
 }
 
 #[then("the smaller center is (0.000, -36.678, -14.513) mm")]
 fn smaller_center_measured(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-36.678", "-14.513"]);
 }
 
 #[given(
@@ -69,13 +91,13 @@ fn tangent_select_only_small_circle(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the second curve")]
-fn prompt_requests_second_curve(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_requests_second_curve(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the second curve");
 }
 
 #[then("both circles retain their separated geometry")]
-fn both_circles_retain_separated_geometry(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn both_circles_retain_separated_geometry(_world: &mut BddWorld) {
+    expect::not_implemented("both circles retain their separated geometry");
 }
 
 #[when("the user invokes Tangent again and select the small circle then the large circle")]
@@ -95,13 +117,13 @@ fn escape_and_measure_both_circles(world: &mut BddWorld) {
 }
 
 #[then("the center distance is 4.254 mm at displayed precision")]
-fn center_distance_4254(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn center_distance_4254(_world: &mut BddWorld) {
+    expect::not_implemented("the center distance is 4.254 mm at displayed precision");
 }
 
 #[then("the minimum distance is 0.000 mm")]
 fn minimum_distance_0000(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000 mm"]);
 }
 
 #[given(
@@ -125,12 +147,13 @@ fn measure_the_two_circles(world: &mut BddWorld) {
 
 #[then("the center distance is 15.198 mm and minimum distance is 10.944 mm")]
 fn center_15198_min_10944(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["15.198 mm"]);
+    expect::text_shown(world, &["distance", "10.944 mm"]);
 }
 
 #[then("the maximum distance is 19.452 mm")]
 fn maximum_distance_19452(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["19.452 mm"]);
 }
 
 #[when("the user closes Measure and press Ctrl+Y")]
@@ -145,12 +168,12 @@ fn verify_unequal_circles_have_tangent(world: &mut BddWorld) {
 
 #[then("Create Constraint reports \"Sketch constraint already exists.\"")]
 fn create_constraint_reports_duplicate(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Sketch constraint already exists."]);
 }
 
 #[then("the sketch returns to Ready with the previous contact retained")]
-fn ready_with_previous_contact(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_with_previous_contact(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns to Ready with the previous contact retained");
 }
 
 #[given(
@@ -178,13 +201,15 @@ fn tangent_select_small_then_outer(world: &mut BddWorld) {
 }
 
 #[then("the small circle moves toward the outer boundary while remaining inside")]
-fn small_circle_moves_internally(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn small_circle_moves_internally(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the small circle moves toward the outer boundary while remaining inside",
+    );
 }
 
 #[then("the fixed outer circle stays visibly in place")]
-fn outer_circle_stays_in_place(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn outer_circle_stays_in_place(_world: &mut BddWorld) {
+    expect::not_implemented("the fixed outer circle stays visibly in place");
 }
 
 #[then("a Tangent glyph appears and the command requests its first curve again")]
@@ -199,25 +224,35 @@ fn exit_and_measure_both_circle_edges(world: &mut BddWorld) {
 
 #[then("the radii are 0.582 mm and 3.600 mm")]
 fn radii_are_0582_and_3600(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.582 mm", "3.600 mm"]);
 }
 
 #[then("Center Distance is 3.018 mm and Minimum Distance is 0.000 mm")]
 fn center_3018_min_0000(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "Center Distance",
+            "3.018 mm",
+            "Minimum Distance",
+            "0.000 mm",
+        ],
+    );
 }
 
 #[then("Maximum Distance is 7.200 mm")]
 fn maximum_distance_7200(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Maximum Distance", "7.200 mm"]);
 }
 
 #[then("the displayed centers are (0.000, 17.762, 15.518) and (0.000, 16.749, 18.360) mm")]
-fn displayed_internal_centers(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn displayed_internal_centers(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the displayed centers are (0.000, 17.762, 15.518) and (0.000, 16.749, 18.360) mm",
+    );
 }
 
 #[then("the radius difference matches center distance at displayed precision")]
-fn radius_difference_matches_center_distance(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn radius_difference_matches_center_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the radius difference matches center distance at displayed precision");
 }

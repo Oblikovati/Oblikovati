@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Dimension (`sketch3d/dimension`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -169,12 +170,8 @@ fn click_arc(world: &mut BddWorld) {
 }
 
 #[then("the segment is highlighted")]
-fn segment_is_highlighted(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected segment entity in active 3D sketch"
-    );
+fn segment_is_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the segment is highlighted");
 }
 
 #[when("The MCAD Software clicks a location for the dimension annotation")]
@@ -286,12 +283,8 @@ fn radius_dimension_is_5_mm(world: &mut BddWorld) {
 
 #[then("the segment remains unchanged")]
 #[then("the segment remains visibly unchanged")]
-fn segment_remains_unchanged(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected segment still present in active 3D sketch"
-    );
+fn segment_remains_unchanged(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a green parenthesized dimension annotation appears on the segment")]

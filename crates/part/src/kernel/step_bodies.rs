@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The solids and the free shells of a STEP file, with the names that the file gives them.
-use super::import::read_source;
+use super::{import::read_source, kernel_messages::report_only_warnings};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkdestep::{
     StepEntityBase, step_control::StepControlReader, step_data::StepDataStepModel,
@@ -53,6 +53,7 @@ pub(crate) fn read_step_shape(name: &str, bytes: &[u8]) -> Result<Shape, String>
 }
 
 fn read_step(name: &str, mut bytes: &[u8]) -> Result<(StepControlReader, Shape), String> {
+    report_only_warnings();
     let mut reader =
         StepControlReader::new().map_err(|cause| format!("STEP reader init: {cause}"))?;
     let status = reader

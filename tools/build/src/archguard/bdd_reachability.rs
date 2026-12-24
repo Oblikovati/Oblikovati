@@ -5,6 +5,7 @@
 //! `tests/*.rs`, or explicit `[[test]]` entries in `Cargo.toml`) via `mod foo;`,
 //! `#[path = "..."] mod foo;`, and `include!("...")`. Dead orphan files on disk are never counted.
 
+use super::step_checks::{StepCounts, count_steps};
 use crate::{process::BuildResult, tree::read_text};
 use std::{
     collections::BTreeSet,
@@ -19,14 +20,11 @@ use syn::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CompiledBddMetrics {
     pub(crate) files: usize,
-    pub(crate) bindings: usize,
+    pub(crate) steps: StepCounts,
 }
 
 /// Count compiled `.rs` files and `#[given]`/`#[when]`/`#[then]` bindings for `crate_dir`.
-pub(crate) fn count_compiled_crate(
-    crate_dir: &Path,
-    count_source: fn(&str) -> BuildResult<usize>,
-) -> BuildResult<CompiledBddMetrics> {
+pub(crate) fn count_compiled_crate(crate_dir: &Path) -> BuildResult<CompiledBddMetrics> {
     let manifest_path = crate_dir.join("Cargo.toml");
     if !manifest_path.is_file() {
         return Ok(CompiledBddMetrics::default());
@@ -35,7 +33,7 @@ pub(crate) fn count_compiled_crate(
     let mut visited = BTreeSet::new();
     let mut metrics = CompiledBddMetrics::default();
     for entry in roots {
-        walk_compiled_file(&entry, true, &mut visited, &mut metrics, count_source)?;
+        walk_compiled_file(&entry, true, &mut visited, &mut metrics)?;
     }
     Ok(metrics)
 }
@@ -107,7 +105,6 @@ fn walk_compiled_file(
     flat_root: bool,
     visited: &mut BTreeSet<PathBuf>,
     metrics: &mut CompiledBddMetrics,
-    count_source: fn(&str) -> BuildResult<usize>,
 ) -> BuildResult<()> {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     if !canonical.is_file() || !visited.insert(canonical.clone()) {
@@ -115,27 +112,23 @@ fn walk_compiled_file(
     }
     let source = read_text(&canonical)?;
     metrics.files += 1;
-    metrics.bindings += count_source(&source)?;
-    for (child, child_explicit) in parse_child_modules(&canonical, &source, flat_root)? {
-        walk_compiled_file(&child, child_explicit, visited, metrics, count_source)?;
+    let parsed =
+        syn::parse_file(&source).map_err(|e| format!("syn parse {}: {e}", canonical.display()))?;
+    metrics.steps += count_steps(&parsed);
+    for (child, child_explicit) in child_modules(&canonical, &parsed, flat_root) {
+        walk_compiled_file(&child, child_explicit, visited, metrics)?;
     }
     Ok(())
 }
 
-fn parse_child_modules(
-    canonical: &Path,
-    source: &str,
-    flat_root: bool,
-) -> BuildResult<Vec<(PathBuf, bool)>> {
-    let parsed =
-        syn::parse_file(source).map_err(|e| format!("syn parse {}: {e}", canonical.display()))?;
+fn child_modules(canonical: &Path, parsed: &syn::File, flat_root: bool) -> Vec<(PathBuf, bool)> {
     let mut collector = ChildCollector {
         base_dir: module_search_dir(canonical, flat_root),
         file_dir: canonical.parent().unwrap_or(Path::new(".")).to_path_buf(),
         children: Vec::new(),
     };
-    collector.visit_file(&parsed);
-    Ok(collector.children)
+    collector.visit_file(parsed);
+    collector.children
 }
 
 fn module_search_dir(file: &Path, is_crate_root: bool) -> PathBuf {

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `vertical` (vertical_fixtures) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,13 +24,13 @@ fn vertical_select_rectangle_edge(world: &mut BddWorld) {
 }
 
 #[then("the rectangle visibly reorients")]
-fn rectangle_reorients_vertical(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn rectangle_reorients_vertical(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle visibly reorients");
 }
 
 #[then("the result remains")]
-fn rectangle_result_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn rectangle_result_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the result remains");
 }
 
 #[given("the independent oblique line is fixed")]
@@ -45,18 +46,22 @@ fn vertical_select_target_interior(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports Cannot constrain or dimension reference or fixed geometry")]
-fn vertical_fixed_geometry_dialog(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn vertical_fixed_geometry_dialog(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Create Constraint reports Cannot constrain or dimension reference or fixed geometry",
+    );
 }
 
 #[then("the first-selection prompt precedes Ready and the fixed line remains visibly in place")]
-fn first_prompt_precedes_ready_fixed_line(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_prompt_precedes_ready_fixed_line(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the first-selection prompt precedes Ready and the fixed line remains visibly in place",
+    );
 }
 
 #[then("the first-selection prompt returns")]
-fn vertical_first_prompt_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn vertical_first_prompt_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the first-selection prompt returns");
 }
 
 #[then("Ready returns with the oblique line and lock glyph visibly retained")]

@@ -103,27 +103,3 @@ fn first_entity_id(world: &BddWorld, idx: i64) -> u64 {
         .and_then(|s| s.first())
         .map_or(1, |e| e.id)
 }
-
-pub(super) fn assert_format_modes_readable(world: &BddWorld) {
-    let m = query_format_modes(world);
-    assert!(
-        !(m.construction && m.centerline),
-        "conflicting format modes: {m:?}"
-    );
-    let e = query_format_modes(world);
-    assert_eq!(
-        (e.construction, e.centerline, e.driven_dimension),
-        (m.construction, m.centerline, m.driven_dimension),
-        "expected formatModes {m:?} to round-trip stably"
-    );
-}
-
-fn query_format_modes(world: &BddWorld) -> SketchFormatModes {
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .format_modes()
-        .expect("sketch.formatModes")
-        .modes
-}

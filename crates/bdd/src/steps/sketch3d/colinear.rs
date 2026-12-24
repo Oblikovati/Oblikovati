@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, add_line3d, assert_command_active, assert_status_contains,
     create_named_sketch3d, has_constraint, ids_of_kind, search_commands, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -110,8 +111,8 @@ fn click_colinear_second_line(world: &mut BddWorld) {
 }
 
 #[then("the first line appears blue")]
-fn first_line_appears_blue(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "colinear-first-line-blue");
+fn first_line_appears_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the first line appears blue");
 }
 
 #[then("the status prompt reads \"Select line, plane or axis\"")]

@@ -2,6 +2,7 @@
 //! Document tabs black-box Cucumber steps (part 3 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,23 +27,23 @@ fn when_detached_click_detached_sheet_2(world: &mut BddWorld) {
 }
 
 #[then("the main application browser displays the drawing tree")]
-fn then_detached_main_drawing_tree(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "then_detached_main_drawing_tree");
+fn then_detached_main_drawing_tree(_world: &mut BddWorld) {
+    expect::not_implemented("the main application browser displays the drawing tree");
 }
 
 #[then("the main application ribbon displays drawing-context tabs")]
-fn then_detached_main_drawing_tabs(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "then_detached_main_drawing_tabs");
+fn then_detached_main_drawing_tabs(_world: &mut BddWorld) {
+    expect::not_implemented("the main application ribbon displays drawing-context tabs");
 }
 
 #[then("the main application browser displays the part tree")]
-fn then_detached_main_part_tree(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_detached_main_part_tree");
+fn then_detached_main_part_tree(_world: &mut BddWorld) {
+    expect::not_implemented("the main application browser displays the part tree");
 }
 
 #[then("the main application ribbon displays part-context tabs")]
-fn then_detached_main_part_tabs(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "then_detached_main_part_tabs");
+fn then_detached_main_part_tabs(_world: &mut BddWorld) {
+    expect::not_implemented("the main application ribbon displays part-context tabs");
 }
 
 #[given("several documents are open in the MCAD Software")]
@@ -91,6 +92,6 @@ fn when_home_and_previews_home_from_switch_3(world: &mut BddWorld) {
 }
 
 #[then("the part document remains available as an open tab")]
-fn then_home_and_previews_part_in_strip_2(world: &mut BddWorld) {
-    ops::assert_tab_count_at_least(world, 1, "then_home_and_previews_part_in_strip_2");
+fn then_home_and_previews_part_in_strip_2(_world: &mut BddWorld) {
+    expect::not_implemented("the part document remains available as an open tab");
 }

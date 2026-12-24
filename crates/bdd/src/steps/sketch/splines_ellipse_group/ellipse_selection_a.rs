@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Ellipse steps (selection part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,13 +25,15 @@ fn right_click_empty_space(world: &mut BddWorld) {
 #[then(
     "the entire ellipse perimeter has the selection color and its center marker is not selected"
 )]
-fn perimeter_selected_not_center(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn perimeter_selected_not_center(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the entire ellipse perimeter has the selection color and its center marker is not selected",
+    );
 }
 
 #[then("the context controls include Display Curvature and Construction")]
-fn context_includes_curvature_and_construction(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn context_includes_curvature_and_construction(_world: &mut BddWorld) {
+    expect::not_implemented("the context controls include Display Curvature and Construction");
 }
 
 #[when("the user dismisses the context menu and clicks the ellipse center marker")]
@@ -47,13 +50,17 @@ fn select_ellipse_center(world: &mut BddWorld) {
 #[then(
     "the center marker has the selection color and the perimeter has its ordinary unselected color"
 )]
-fn center_selected_not_perimeter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn center_selected_not_perimeter(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the center marker has the selection color and the perimeter has its ordinary unselected color",
+    );
 }
 
 #[then("the context controls include Center Point and the Delete control is disabled")]
-fn context_includes_center_point_and_delete_disabled(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn context_includes_center_point_and_delete_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the context controls include Center Point and the Delete control is disabled",
+    );
 }
 
 #[when("the user clicks inside the ellipse away from its center and perimeter")]
@@ -62,13 +69,15 @@ fn click_inside_ellipse_empty(world: &mut BddWorld) {
 }
 
 #[then("neither the ellipse perimeter nor its center marker has the selection color")]
-fn nothing_selected_on_ellipse(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn nothing_selected_on_ellipse(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "neither the ellipse perimeter nor its center marker has the selection color",
+    );
 }
 
 #[then("the general sketch context controls are shown")]
-fn general_sketch_context_shown(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn general_sketch_context_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the general sketch context controls are shown");
 }
 
 #[given("the horizontal ellipse major-axis constraint glyph is visible near its center")]
@@ -85,29 +94,33 @@ fn click_horizontal_glyph(world: &mut BddWorld) {
 
 #[then("the constraint glyph is highlighted red")]
 #[then("the relation glyph is highlighted red")]
-fn glyph_highlighted_red(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn glyph_highlighted_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(
     "the ellipse perimeter and a segment from its center to one end of its major axis are highlighted blue"
 )]
 #[then("the ellipse perimeter and a segment along its major axis are highlighted blue")]
-fn ellipse_and_major_axis_highlighted(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn ellipse_and_major_axis_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the glyph is red and the ellipse and its center-to-perimeter indicator are blue")]
-fn glyph_red_and_ellipse_blue(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn glyph_red_and_ellipse_blue(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the glyph is red and the ellipse and its center-to-perimeter indicator are blue",
+    );
 }
 
 #[then("the center marker is selected and the ellipse perimeter returns to its unselected color")]
-fn center_selected_and_perimeter_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn center_selected_and_perimeter_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the center marker is selected and the ellipse perimeter returns to its unselected color",
+    );
 }
 
 #[then("the temporary center-to-perimeter segment is no longer visible")]
-fn temporary_segment_gone(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn temporary_segment_gone(_world: &mut BddWorld) {
+    expect::not_implemented("the temporary center-to-perimeter segment is no longer visible");
 }

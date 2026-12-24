@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Interpolation spline steps (handles part a, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -37,9 +38,13 @@ fn middle_has_handle_and_flat(world: &mut BddWorld) {
 }
 
 #[given("Flat is unchecked")]
-#[then("Flat is unchecked")]
 fn flat_is_unchecked(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);
+}
+
+#[then("Flat is unchecked")]
+fn flat_is_unchecked_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Flat"], false);
 }
 
 #[given("Curvature is unchecked and the curve has a visibly flattened middle region")]
@@ -48,13 +53,13 @@ fn curvature_unchecked_flattened(world: &mut BddWorld) {
 }
 
 #[then("the menu closes and a circular glyph appears near that point")]
-fn menu_closes_circular_glyph(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn menu_closes_circular_glyph(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes and a circular glyph appears near that point");
 }
 
 #[then("the added glyph disappears")]
-fn added_glyph_disappears(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn added_glyph_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the added glyph disappears");
 }
 
 #[when("the user presses Ctrl+Y and reopen the middle-point context menu")]
@@ -64,7 +69,8 @@ fn redo_and_reopen_middle_menu(world: &mut BddWorld) {
 
 #[then("Activate Handle is checked and Reset Handle is available")]
 fn activate_checked_reset_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Activate Handle"], true);
+    expect::widget_enabled(world, &["Reset Handle"], true);
 }
 
 #[when("the user hides overlapping constraint glyphs and open the point context menu")]
@@ -80,7 +86,7 @@ fn choose_curvature(world: &mut BddWorld) {
 
 #[then("Activate Handle and Curvature are checked")]
 fn activate_and_curvature_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Activate Handle", "Curvature"], true);
 }
 
 #[when("the user chooses Flat from that point context menu")]
@@ -89,8 +95,8 @@ fn choose_flat_from_point_menu(world: &mut BddWorld) {
 }
 
 #[then("the curve becomes visibly flatter around the middle point")]
-fn curve_visibly_flatter(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn curve_visibly_flatter(_world: &mut BddWorld) {
+    expect::not_implemented("the curve becomes visibly flatter around the middle point");
 }
 
 #[when("the user reopens the point menu")]
@@ -101,7 +107,8 @@ fn reopen_point_menu(world: &mut BddWorld) {
 
 #[then("Flat and Activate Handle are checked and Curvature is unchecked")]
 fn flat_and_activate_checked_curvature_unchecked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Flat", "Activate Handle"], true);
+    expect::widget_checked(world, &["Curvature"], false);
 }
 
 #[when("the user dismisses the menu and press Ctrl+Z")]
@@ -112,13 +119,13 @@ fn dismiss_menu_and_undo(world: &mut BddWorld) {
 #[then("the prior rounded profile returns")]
 #[then("the rounded middle profile returns")]
 #[then("the rounded profile returns")]
-fn rounded_profile_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn rounded_profile_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the flattened profile returns")]
-fn flattened_profile_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn flattened_profile_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the flattened profile returns");
 }
 
 #[when("the user chooses Reset Handle")]
@@ -128,7 +135,8 @@ fn choose_reset_handle(world: &mut BddWorld) {
 
 #[then("Activate Handle and Curvature are checked and Flat is unchecked")]
 fn activate_curvature_checked_flat_unchecked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Activate Handle", "Curvature"], true);
+    expect::widget_checked(world, &["Flat"], false);
 }
 
 #[when("the user chooses Insert Point from its context menu")]

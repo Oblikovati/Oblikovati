@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,18 +18,18 @@ fn lists_open_display(world: &mut BddWorld) {
 }
 
 #[then("the menu offers extra large, large, medium and small icon sizes")]
-fn lists_icon_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["menu", "offers", "extra"], "lists_icon_rows");
+fn lists_icon_rows(_world: &mut BddWorld) {
+    expect::not_implemented("the menu offers extra large, large, medium and small icon sizes");
 }
 
 #[then("it offers List, Details, Tiles and Content views")]
-fn lists_view_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details"], "lists_view_rows");
+fn lists_view_rows(_world: &mut BddWorld) {
+    expect::not_implemented("it offers List, Details, Tiles and Content views");
 }
 
 #[then("Details is indicated as the current view")]
-fn lists_details_marked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Details"], "lists_details_marked");
+fn lists_details_marked(_world: &mut BddWorld) {
+    expect::not_implemented("Details is indicated as the current view");
 }
 
 #[when("I dismiss the menu without choosing another view")]
@@ -38,8 +39,8 @@ fn lists_dismiss_display(world: &mut BddWorld) {
 }
 
 #[then("the file list remains in Details view")]
-fn lists_stays_details(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Details"], "lists_stays_details");
+fn lists_stays_details(_world: &mut BddWorld) {
+    expect::not_implemented("the file list remains in Details view");
 }
 
 #[given("two saved drawings are already open in separate tabs in the MCAD Software")]
@@ -97,13 +98,13 @@ fn multi_reopen_no_duplicate(world: &mut BddWorld) {
 }
 
 #[then("the second drawing opens in a new tab")]
-fn multi_reopen_second_new_tab(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "New"], "multi_reopen_second_new_tab");
+fn multi_reopen_second_new_tab(_world: &mut BddWorld) {
+    expect::not_implemented("the second drawing opens in a new tab");
 }
 
 #[then("the second drawing is active with its sheet displayed")]
-fn multi_reopen_second_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "Sheet"], "multi_reopen_second_active");
+fn multi_reopen_second_active(_world: &mut BddWorld) {
+    expect::not_implemented("the second drawing is active with its sheet displayed");
 }
 
 #[given(
@@ -189,13 +190,13 @@ fn published_entry_assembly_tab_active(world: &mut BddWorld) {
 }
 
 #[then("its document workspace is displayed")]
-fn published_entry_assembly_workspace(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Workspace"], "published_entry_assembly_workspace");
+fn published_entry_assembly_workspace(_world: &mut BddWorld) {
+    expect::not_implemented("its document workspace is displayed");
 }
 
 #[then("Home remains available")]
 fn published_entry_home_remains_available(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Home"], "published_entry_home_remains_available");
+    expect::widget_enabled(world, &["Home"], true);
 }
 
 #[given("a model document is active in the MCAD Software")]
@@ -214,10 +215,6 @@ fn published_entry_open_while_model_active(world: &mut BddWorld) {
 }
 
 #[then("the same model document remains active")]
-fn published_entry_original_model_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["same", "model", "document"],
-        "published_entry_original_model_active",
-    );
+fn published_entry_original_model_active(_world: &mut BddWorld) {
+    expect::not_implemented("the same model document remains active");
 }

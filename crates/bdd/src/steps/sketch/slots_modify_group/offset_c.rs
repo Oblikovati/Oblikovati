@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch `offset` (offset_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the preview disappears without a committed offset")]
-fn preview_disappears_no_commit(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn preview_disappears_no_commit(_world: &mut BddWorld) {
+    expect::not_implemented("the preview disappears without a committed offset");
 }
 
 #[given(
@@ -57,8 +58,8 @@ fn enter_offset_2mm_and_confirm(world: &mut BddWorld) {
 }
 
 #[then("a 2 mm annotation appears and Offset requests another source curve")]
-fn two_mm_annotation_and_requests_curve(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn two_mm_annotation_and_requests_curve(_world: &mut BddWorld) {
+    expect::not_implemented("a 2 mm annotation appears and Offset requests another source curve");
 }
 
 #[when("the user press Escape and hide the solid body")]
@@ -67,8 +68,8 @@ fn escape_and_hide_solid_body(world: &mut BddWorld) {
 }
 
 #[then("the inner circle is visible and remains in the sketch")]
-fn inner_circle_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn inner_circle_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the inner circle is visible and remains in the sketch");
 }
 
 #[given(
@@ -90,24 +91,28 @@ fn select_circle_open_menu_outside(world: &mut BddWorld) {
 }
 
 #[then("an outward circle preview and the context menu are visible")]
-fn outward_preview_and_menu_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn outward_preview_and_menu_visible(_world: &mut BddWorld) {
+    expect::not_implemented("an outward circle preview and the context menu are visible");
 }
 
 #[then("Loop Select and Constrain Offset are checked")]
-#[then("Constrain Offset and Loop Select are checked")]
 fn both_offset_options_checked(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::widget_checked(world, &["Loop Select", "Constrain Offset"], true);
+}
+
+#[then("Constrain Offset and Loop Select are checked")]
+fn both_offset_options_checked_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Constrain Offset", "Loop Select"], true);
 }
 
 #[then("the menu closes and the preview remains")]
-fn menu_closes_preview_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn menu_closes_preview_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes and the preview remains");
 }
 
 #[then("Offset ends, the preview disappears and the source circle remains")]
-fn offset_ends_preview_gone_source_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn offset_ends_preview_gone_source_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Offset ends, the preview disappears and the source circle remains");
 }
 
 #[given("the source circle has center (-20, 0) mm and radius 6 mm")]
@@ -127,8 +132,8 @@ fn invoke_offset_select_circle_place_target(world: &mut BddWorld) {
 
 #[then("a larger circle appears and Offset requests another source curve")]
 #[then("a circle is committed and Offset requests another source curve")]
-fn larger_circle_appears_requests_curve(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn larger_circle_appears_requests_curve(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user press Escape and measure the new circle")]
@@ -139,22 +144,22 @@ fn exit_offset_and_measure_new_circle(world: &mut BddWorld) {
 
 #[then("its displayed radius is 9.957 mm and its diameter is 19.913 mm")]
 fn measure_outer_radius_diameter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "9.957 mm", "diameter", "19.913 mm"]);
 }
 
 #[then("its length is 62.560 mm and its sweep is 360.00 degrees")]
 fn measure_outer_length_sweep(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "62.560 mm", "sweep", "360.00"]);
 }
 
 #[then("the outer circle disappears")]
-fn outer_circle_disappears(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn outer_circle_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the outer circle disappears");
 }
 
 #[then("the outer circle returns")]
-fn outer_circle_returns(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn outer_circle_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the outer circle returns");
 }
 
 #[when("the user undo and measure the source circle")]
@@ -164,12 +169,12 @@ fn undo_and_measure_source_circle(world: &mut BddWorld) {
 
 #[then("its displayed radius is 6.000 mm and its diameter is 12.000 mm")]
 fn measure_source_radius_diameter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "6.000 mm", "diameter", "12.000 mm"]);
 }
 
 #[then("its displayed center matches the outer circle's center")]
-fn source_center_matches_outer(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn source_center_matches_outer(_world: &mut BddWorld) {
+    expect::not_implemented("its displayed center matches the outer circle's center");
 }
 
 #[when("the user selects the circle and turns Constrain Offset off in the context menu")]
@@ -184,7 +189,8 @@ fn reopen_offset_context_menu(world: &mut BddWorld) {
 
 #[then("Constrain Offset is unchecked and Loop Select is checked")]
 fn constrain_off_loop_on(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::widget_checked(world, &["Constrain Offset"], false);
+    expect::widget_checked(world, &["Loop Select"], true);
 }
 
 #[when("the user dismisses the menu and places an outward offset at the target point")]
@@ -199,7 +205,7 @@ fn close_measure_undo_reopen_offset_menu(world: &mut BddWorld) {
 
 #[then("Constrain Offset remains unchecked")]
 fn constrain_remains_unchecked(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::widget_checked(world, &["Constrain Offset"], false);
 }
 
 #[when("the user enable Constrain Offset and reopen the context menu")]

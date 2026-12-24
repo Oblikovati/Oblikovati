@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, add_constraint3d, add_line3d, assert_command_active, assert_status_contains,
     constraints3d, create_named_sketch3d, has_constraint, ids_of_kind, search_commands, start_tool,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -69,8 +70,8 @@ fn constrain_gallery_remains_open(world: &mut BddWorld) {
 #[then("the segment appears blue")]
 #[then("the first segment appears blue")]
 #[then("both related lines are highlighted green")]
-fn perpendicular_highlight_frame(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "perpendicular-highlight");
+fn perpendicular_highlight_frame(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the status prompt still reads \"Select line, plane or axis\"")]

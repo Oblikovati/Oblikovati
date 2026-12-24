@@ -41,6 +41,7 @@ mod spatial_item;
 mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
+mod text_item;
 mod view_cut_curves;
 #[cfg(test)]
 mod view_edges_tests;

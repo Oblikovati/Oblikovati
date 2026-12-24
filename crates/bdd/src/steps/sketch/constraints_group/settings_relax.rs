@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `constraint-settings` (settings_relax) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,10 @@ fn enable_relax(world: &mut BddWorld) {
 #[then(
     "the removal choices and bulk-selection buttons and equation-preservation option become available"
 )]
-fn options_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn options_available(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the removal choices and bulk-selection buttons and equation-preservation option become available",
+    );
 }
 
 #[when("the user click Clear All and wait for settled painting")]
@@ -33,8 +36,8 @@ fn clear_all(world: &mut BddWorld) {
 }
 
 #[then("all twelve removal choices are unchecked")]
-fn none_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn none_selected(_world: &mut BddWorld) {
+    expect::not_implemented("all twelve removal choices are unchecked");
 }
 
 #[when("the user click Select All")]
@@ -44,8 +47,8 @@ fn select_all(world: &mut BddWorld) {
 
 #[then("all twelve removal choices are checked")]
 #[then("the twelve removal choices remain checked")]
-fn all_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn all_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clear Preserve dimensions with equation")]
@@ -59,13 +62,13 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("Relax Mode is disabled and the original removal choices are restored")]
-fn initial_choices(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn initial_choices(_world: &mut BddWorld) {
+    expect::not_implemented("Relax Mode is disabled and the original removal choices are restored");
 }
 
 #[then("Preserve dimensions with equation is checked and disabled")]
-fn preserve_restored(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn preserve_restored(_world: &mut BddWorld) {
+    expect::not_implemented("Preserve dimensions with equation is checked and disabled");
 }
 
 #[given("Relax Mode is initially disabled")]
@@ -75,19 +78,36 @@ fn initially_disabled(world: &mut BddWorld) {
 
 #[then("Coincident, Tangent, Smooth(G2) and Symmetric are unchecked")]
 fn initial_unchecked(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+    expect::widget_checked(
+        world,
+        &["Coincident", "Tangent", "Smooth(G2)", "Symmetric"],
+        false,
+    );
 }
 
 #[then(
     "Collinear, Concentric, Horizontal, Vertical, Parallel, Perpendicular, Equal and Fix are checked"
 )]
 fn initial_checked(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+    expect::widget_checked(
+        world,
+        &[
+            "Collinear",
+            "Concentric",
+            "Horizontal",
+            "Vertical",
+            "Parallel",
+            "Perpendicular",
+            "Equal",
+            "Fix",
+        ],
+        true,
+    );
 }
 
 #[then("Preserve dimensions with equation is checked")]
-fn preserve_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn preserve_checked(_world: &mut BddWorld) {
+    expect::not_implemented("Preserve dimensions with equation is checked");
 }
 
 #[when("the user open Constraint Settings to Relax Mode and enable Relax Mode")]
@@ -98,8 +118,10 @@ fn open_and_enable_relax(world: &mut BddWorld) {
 #[then(
     "the removal choices, bulk-selection buttons and equation-preservation option become available"
 )]
-fn relax_controls_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn relax_controls_available(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the removal choices, bulk-selection buttons and equation-preservation option become available",
+    );
 }
 
 #[when("the user click Cancel and reopen Constraint Settings to Relax Mode")]
@@ -147,7 +169,7 @@ fn reopen_relax(world: &mut BddWorld) {
 
 #[then("Enable Relax Mode remains checked")]
 fn relax_remains_enabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Enable Relax Mode"], true);
 }
 
 #[when("the user clear Enable Relax Mode and accept")]
@@ -156,6 +178,6 @@ fn accept_disabled_relax(world: &mut BddWorld) {
 }
 
 #[then("the original disabled preference is restored")]
-fn disabled_relax_restored(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn disabled_relax_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the original disabled preference is restored");
 }

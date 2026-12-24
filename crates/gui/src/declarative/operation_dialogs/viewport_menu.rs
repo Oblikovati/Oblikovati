@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The menu of the right mouse button in the viewport. The host owns its commands (#4308, #4422).
 
+use super::marking_flick::MarkingFlick;
 use crate::accessible_controls::AccessibleControls;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
@@ -55,6 +56,7 @@ pub(crate) struct ViewportMenuLook<'a> {
 pub(crate) struct ViewportMenuUi {
     opened: Option<u64>,
     anchor: [f32; 2],
+    flick: MarkingFlick,
 }
 
 impl ViewportMenuUi {
@@ -65,44 +67,48 @@ impl ViewportMenuUi {
         look: &ViewportMenuLook<'_>,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.flick.follow(ui);
         let menu = state.viewport_menu.as_ref();
         let menu = menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty());
         let token = menu.map(|menu| menu.token);
-        if token.is_some() && token != self.opened {
-            self.anchor = ui.io().mouse_pos;
-            ui.open_popup(POPUP);
-        }
+        let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
         if self.opened.is_none() && token.is_none() {
             return;
         }
+        let is_new = token.is_some() && token != self.opened;
         self.opened = token;
-        self.place(ui, state, menu, look);
-        let Some(_popup) = ui.begin_popup(POPUP) else {
-            return;
-        };
-        let Some(menu) = menu else {
-            // The sketch closed or a tool started, thus the rows are not valid now.
-            ui.close_current_popup();
-            return;
-        };
-        if shows_sectors(menu, look) {
-            draw_sectors(ui, state, menu, look, actions);
+        self.place(
+            ui,
+            is_new,
+            menu.filter(|menu| shows_directions(state, menu, look)),
+        );
+        if is_new && flicked.is_none() {
+            ui.open_popup(POPUP);
         }
-        for row in &menu.rows {
-            draw_row(ui, state, row, actions);
-        }
+        // A flick or a tool started, or the sketch closed, thus the rows are not valid now.
+        let menu = menu.filter(|_| flicked.is_none());
+        actions.extend(flicked);
+        draw_popup(ui, state, menu, look, actions);
     }
 
-    /// Put the center of the sectors at the cursor.
-    fn place(
-        &self,
-        ui: &Ui,
+    /// The command that a drag of the right button starts. The classic menu has no directions.
+    fn flicked_action(
+        &mut self,
         state: &GuiCommandState,
-        menu: Option<&GuiViewportMenu>,
+        menu: &GuiViewportMenu,
         look: &ViewportMenuLook<'_>,
-    ) {
-        let radial = menu.is_some_and(|menu| shows_sectors(menu, look));
-        if !radial || state.sketch_classic_menu {
+    ) -> Option<GuiShellAction> {
+        let row = self.flick.take_row(menu, ROW_HEIGHT)?;
+        let starts = shows_directions(state, menu, look) && is_enabled(row, state);
+        starts.then(|| row.action.clone())
+    }
+
+    /// Keep the cursor of a new menu, and put the center of the sectors there.
+    fn place(&mut self, ui: &Ui, is_new: bool, radial: Option<&GuiViewportMenu>) {
+        if is_new {
+            self.anchor = ui.io().mouse_pos;
+        }
+        if radial.is_none() {
             return;
         }
         let row = ROW_HEIGHT + ui.clone_style().item_spacing[1];
@@ -110,6 +116,37 @@ impl ViewportMenuUi {
         let at = [self.anchor[0], top.max(0.)];
         crate::widget_abi::window_position_with_pivot(ui, at, [0.5, 0.], Condition::Appearing);
     }
+}
+
+fn draw_popup(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: Option<&GuiViewportMenu>,
+    look: &ViewportMenuLook<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(_popup) = ui.begin_popup(POPUP) else {
+        return;
+    };
+    let Some(menu) = menu else {
+        ui.close_current_popup();
+        return;
+    };
+    if shows_sectors(menu, look) {
+        draw_sectors(ui, state, menu, look, actions);
+    }
+    for row in &menu.rows {
+        draw_row(ui, state, row, actions);
+    }
+}
+
+/// The classic menu is a list, thus it has no directions.
+fn shows_directions(
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    look: &ViewportMenuLook<'_>,
+) -> bool {
+    shows_sectors(menu, look) && !state.sketch_classic_menu
 }
 
 fn shows_sectors(menu: &GuiViewportMenu, look: &ViewportMenuLook<'_>) -> bool {

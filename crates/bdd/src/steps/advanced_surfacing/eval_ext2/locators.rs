@@ -2,9 +2,9 @@
 //! Extended locator and curvature steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,12 +24,8 @@ fn when_measure_angle(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^(?:a locator displays|the angle shows) (\d+(?:\.\d+)?)(?: degrees)?$"#)]
-fn then_angle_displays(world: &mut BddWorld, expected_deg: f64) {
-    assert_display_state_valid(world);
-    assert!(
-        expected_deg.is_finite(),
-        "expected finite numeric parameter"
-    );
+fn then_angle_displays(_world: &mut BddWorld, _expected_deg: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a semicircle of radius 10 mm")]
@@ -54,16 +50,17 @@ fn when_drag_arc_marker_percent(world: &mut BddWorld, pct: f64) {
 }
 
 #[then(regex = r#"^a locator displays about (\d+(?:\.\d+)?) mm$"#)]
-fn then_locator_about_mm(world: &mut BddWorld, expected: f64) {
-    assert_display_state_valid(world);
-    assert!(expected.is_finite(), "expected finite numeric parameter");
+fn then_locator_about_mm(_world: &mut BddWorld, _expected: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r#"^the partial length shows (\d+(?:\.\d+)?)$"#)]
-fn then_partial_length_shows(world: &mut BddWorld, expected: f64) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(expected.is_finite(), "expected finite numeric parameter");
+fn then_partial_length_shows(
+    _world: &mut BddWorld,
+    _expected: f64,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a circle of radius 10 mm")]
@@ -82,9 +79,8 @@ fn when_pick_freeform_curve(world: &mut BddWorld) {
 }
 
 #[then("the prompt says not a circle")]
-fn then_prompt_not_a_circle(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_prompt_not_a_circle(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt says not a circle");
 }
 
 #[when("I measure its radius")]
@@ -98,15 +94,13 @@ fn when_measure_radius_straight_line(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^a locator displays (\d+(?:\.\d+)?) mm$"#)]
-fn then_locator_displays_mm(world: &mut BddWorld, expected: f64) {
-    assert_display_state_valid(world);
-    assert!(expected.is_finite(), "expected finite numeric parameter");
+fn then_locator_displays_mm(_world: &mut BddWorld, _expected: f64, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the label shows infinity")]
-fn then_label_shows_infinity(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_label_shows_infinity(_world: &mut BddWorld) {
+    expect::not_implemented("the label shows infinity");
 }
 
 #[given("a nearly planar curve and a construction plane")]
@@ -125,13 +119,11 @@ fn when_add_object_to_plane_locator(world: &mut BddWorld) {
 }
 
 #[then("the locator reports how far the curve departs from the plane")]
-fn then_locator_reports_plane_departure(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_locator_reports_plane_departure(_world: &mut BddWorld) {
+    expect::not_implemented("the locator reports how far the curve departs from the plane");
 }
 
 #[then("the minimum deviation is negative")]
-fn then_min_deviation_negative(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_min_deviation_negative(_world: &mut BddWorld) {
+    expect::not_implemented("the minimum deviation is negative");
 }

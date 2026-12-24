@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion priority profile, feature history, and edit latency steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
     },
     world::BddWorld,
 };
@@ -28,14 +28,15 @@ fn when_extrude_tangent_loop_32mm_join(world: &mut BddWorld) {
 }
 
 #[then("the extrusion is accepted and the model reports healthy")]
-fn then_assert_extrusion_accepted_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_extrusion_accepted_healthy(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion is accepted and the model reports healthy");
 }
 
 #[then("the added volume equals the profile area times 32 mm within 0.01 percent")]
-fn then_assert_added_volume_within_0_01_percent(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_assert_added_volume_within_0_01_percent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the added volume equals the profile area times 32 mm within 0.01 percent",
+    );
 }
 
 #[given("a sketch closes a loop from an ellipse arc, two spline segments and two lines")]
@@ -49,8 +50,8 @@ fn when_extrude_ellipse_spline_4mm_join(world: &mut BddWorld) {
 }
 
 #[then("the region selector lists the loop as one closed profile")]
-fn then_assert_one_closed_profile(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_assert_one_closed_profile(_world: &mut BddWorld) {
+    expect::not_implemented("the region selector lists the loop as one closed profile");
 }
 
 #[given("a new part document is open for long feature history regression")]
@@ -65,18 +66,20 @@ fn when_when_build_cylinder_and_fifty_cuts(world: &mut BddWorld) {
 }
 
 #[then("every feature in the long history is healthy")]
-fn then_then_every_feature_healthy(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_then_every_feature_healthy(_world: &mut BddWorld) {
+    expect::not_implemented("every feature in the long history is healthy");
 }
 
 #[then("the modified base face keeps the same reference key across all fifty cuts")]
-fn then_then_base_face_key_stable(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_then_base_face_key_stable(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the modified base face keeps the same reference key across all fifty cuts",
+    );
 }
 
 #[then("every reference key remains below the derived reference byte limit")]
-fn then_then_keys_below_byte_limit(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_then_keys_below_byte_limit(_world: &mut BddWorld) {
+    expect::not_implemented("every reference key remains below the derived reference byte limit");
 }
 
 #[given("a new part document is open for sketch-edit latency regression")]
@@ -96,12 +99,13 @@ fn when_when_adds_four_lines(world: &mut BddWorld) {
 }
 
 #[then("every unrelated sketch edit avoids rebuilding or remeshing existing solids")]
-fn then_then_no_remeshing(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_then_no_remeshing(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every unrelated sketch edit avoids rebuilding or remeshing existing solids",
+    );
 }
 
 #[then("every unrelated sketch edit stays within the latency budget")]
-fn then_then_within_latency_budget(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_then_within_latency_budget(_world: &mut BddWorld) {
+    expect::not_implemented("every unrelated sketch edit stays within the latency budget");
 }

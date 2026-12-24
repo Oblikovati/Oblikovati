@@ -2,8 +2,11 @@
 //! Black-box 2D Sketch Cucumber step modules covering all 94 `sketch/*` suites (#4306).
 
 mod live_dof;
+mod pick;
 mod shared;
 mod shared_asserts;
+
+pub(crate) use shared::active_sketch_index;
 
 mod blocks_proj_group;
 mod constraints_group;

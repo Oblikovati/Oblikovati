@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,8 +37,8 @@ fn hide_solid1(world: &mut BddWorld) {
 }
 
 #[then("a yellow vertical line and the separate selected vertex remain")]
-fn yellow_vertical_line_and_vertex_remain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn yellow_vertical_line_and_vertex_remain(_world: &mut BddWorld) {
+    expect::not_implemented("a yellow vertical line and the separate selected vertex remain");
 }
 
 #[given(
@@ -58,6 +59,6 @@ fn finish_sketch1_and_save(world: &mut BddWorld) {
 }
 
 #[then("the saved document retains the isolated reference display")]
-fn saved_document_retains_isolated_reference_display(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn saved_document_retains_isolated_reference_display(_world: &mut BddWorld) {
+    expect::not_implemented("the saved document retains the isolated reference display");
 }

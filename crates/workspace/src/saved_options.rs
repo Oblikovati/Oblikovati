@@ -75,6 +75,8 @@ impl SavedOptions {
         put(&mut shell.display_mode_options, self.new_windows);
         put(&mut shell.sketch_options, self.sketch);
         put(&mut shell.part_options, self.part);
+        // Options files of 0.171 and before hold `false`, which no chamfer obeyed (#4394).
+        shell.part_options.chamfer_flat_corners = true;
         put(&mut shell.save_options, self.save);
         let Some(display) = self.display else {
             return Ok(());

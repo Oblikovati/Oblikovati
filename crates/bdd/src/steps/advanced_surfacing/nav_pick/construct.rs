@@ -2,10 +2,10 @@
 //! Construction aids, grid presets, and camera black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_accessible_text_contains, assert_camera_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
+    assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
+    ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -31,15 +31,13 @@ fn when_delete_curve(world: &mut BddWorld) {
 }
 
 #[then("a reference point is placed on the curve and stays attached to it")]
-fn then_reference_point_placed_on_curve(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_reference_point_placed_on_curve(_world: &mut BddWorld) {
+    expect::not_implemented("a reference point is placed on the curve and stays attached to it");
 }
 
 #[then("the point remains as a free point at the same position")]
-fn then_point_remains_free_at_same_position(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_point_remains_free_at_same_position(_world: &mut BddWorld) {
+    expect::not_implemented("the point remains as a free point at the same position");
 }
 
 #[when("I create a vector from 0 0 0 toward 0 0 1")]
@@ -89,20 +87,18 @@ fn when_toggle_construction_plane(world: &mut BddWorld) {
 }
 
 #[then("new geometry is drawn in that plane's coordinate system")]
-fn then_geometry_drawn_in_plane_coords(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_geometry_drawn_in_plane_coords(_world: &mut BddWorld) {
+    expect::not_implemented("new geometry is drawn in that plane's coordinate system");
 }
 
 #[then("the working frame is world axes")]
-fn then_working_frame_is_world_axes(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_working_frame_is_world_axes(_world: &mut BddWorld) {
+    expect::not_implemented("the working frame is world axes");
 }
 
 #[then("world axes become active; toggling again restores the plane")]
-fn then_world_axes_active_toggle_restores(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_world_axes_active_toggle_restores(_world: &mut BddWorld) {
+    expect::not_implemented("world axes become active; toggling again restores the plane");
 }
 
 #[given("the default grid is displayed")]
@@ -121,15 +117,13 @@ fn when_set_grid_100_subdiv_1(world: &mut BddWorld) {
 }
 
 #[then("the grid lines are drawn every 10 mm")]
-fn then_grid_lines_every_10(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_grid_lines_every_10(_world: &mut BddWorld) {
+    expect::not_implemented("the grid lines are drawn every 10 mm");
 }
 
 #[then("the grid shows only major lines 100 mm apart")]
-fn then_grid_major_lines_100(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_grid_major_lines_100(_world: &mut BddWorld) {
+    expect::not_implemented("the grid shows only major lines 100 mm apart");
 }
 
 #[given(regex = r#"^cameras "([^"]+)" and "([^"]+)" exist$"#)]
@@ -145,16 +139,17 @@ fn when_create_new_camera(world: &mut BddWorld) {
 }
 
 #[then("a camera object is added and moving it does not change the original view")]
-fn then_camera_added_independent(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_camera_added_independent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a camera object is added and moving it does not change the original view",
+    );
 }
 
 #[then(regex = r#"^it is named "([^"]+)"$"#)]
-fn then_camera_named(world: &mut BddWorld, expected_name: String) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
-    assert!(
-        !expected_name.is_empty(),
-        "expected non-empty step parameter"
-    );
+fn then_camera_named(
+    _world: &mut BddWorld,
+    _expected_name: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }

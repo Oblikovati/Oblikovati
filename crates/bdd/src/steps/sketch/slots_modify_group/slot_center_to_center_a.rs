@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-center-to-center` (slot_center_to_center_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,13 +41,15 @@ fn enter_width_4_and_escape(world: &mut BddWorld) {
 }
 
 #[then("the committed profile is visible and the status reads Fully Constrained")]
-fn committed_and_fully_constrained(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn committed_and_fully_constrained(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the committed profile is visible and the status reads Fully Constrained",
+    );
 }
 
 #[then("the slot is vertical in the recorded Right view")]
-fn slot_vertical_in_right_view(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn slot_vertical_in_right_view(_world: &mut BddWorld) {
+    expect::not_implemented("the slot is vertical in the recorded Right view");
 }
 
 #[when("the user measures both cap curves away from their midpoint snaps")]
@@ -55,18 +58,22 @@ fn measure_both_caps_away_from_midpoints(world: &mut BddWorld) {
 }
 
 #[then("both curves report radius 2 mm, diameter 4 mm, length 6.283 mm, and angle 180 degrees")]
-fn verify_both_caps_2_4_6283_180(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_both_caps_2_4_6283_180(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both curves report radius 2 mm, diameter 4 mm, length 6.283 mm, and angle 180 degrees",
+    );
 }
 
 #[then("their centers are (0, 0, 0) mm and (0, 10, 0) mm")]
-fn verify_cap_centers_0_and_10(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_cap_centers_0_and_10(_world: &mut BddWorld) {
+    expect::not_implemented("their centers are (0, 0, 0) mm and (0, 10, 0) mm");
 }
 
 #[then("Center Distance and Minimum Distance are 10 mm and Maximum Distance is 14 mm")]
-fn verify_distances_10_10_14(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn verify_distances_10_10_14(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Center Distance and Minimum Distance are 10 mm and Maximum Distance is 14 mm",
+    );
 }
 
 #[given(
@@ -87,8 +94,8 @@ fn click_lower_cap_midpoint(world: &mut BddWorld) {
 }
 
 #[then("Selection 1 is Middle Point with position (0, -2, 0) mm")]
-fn verify_middle_point_0_neg2_0(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_middle_point_0_neg2_0(_world: &mut BddWorld) {
+    expect::not_implemented("Selection 1 is Middle Point with position (0, -2, 0) mm");
 }
 
 #[when("the user clicks empty canvas and then select the cap away from its middle point")]
@@ -98,8 +105,8 @@ fn click_empty_then_cap_curve(world: &mut BddWorld) {
 }
 
 #[then("Selection 1 is Curve and its radius and diameter are displayed")]
-fn verify_curve_radius_diameter(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn verify_curve_radius_diameter(_world: &mut BddWorld) {
+    expect::not_implemented("Selection 1 is Curve and its radius and diameter are displayed");
 }
 
 #[when("the user enters 0 and press Return")]
@@ -108,18 +115,22 @@ fn enter_zero_and_return(world: &mut BddWorld) {
 }
 
 #[then("the zero expression appears red and Select end center point remains active")]
-fn zero_spacing_red_and_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn zero_spacing_red_and_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the zero expression appears red and Select end center point remains active",
+    );
 }
 
 #[then("no completed slot or modal warning appears")]
-fn no_slot_or_warning(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_slot_or_warning(_world: &mut BddWorld) {
+    expect::not_implemented("no completed slot or modal warning appears");
 }
 
 #[then("the pointer preview returns while end-center selection remains active")]
-fn pointer_preview_returns_end_center_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn pointer_preview_returns_end_center_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the pointer preview returns while end-center selection remains active",
+    );
 }
 
 #[given(
@@ -135,16 +146,18 @@ fn verify_advanced_to_point_on_slot(world: &mut BddWorld) {
 }
 
 #[then("the width expression remains red and Select point on slot remains active")]
-fn zero_width_red_and_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn zero_width_red_and_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the width expression remains red and Select point on slot remains active",
+    );
 }
 
 #[then("the numeric entry clears while the width stage remains active")]
-fn numeric_entry_clears_width_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn numeric_entry_clears_width_active(_world: &mut BddWorld) {
+    expect::not_implemented("the numeric entry clears while the width stage remains active");
 }
 
 #[then("Ready returns with 34 dimensions needed and no new visible slot")]
-fn ready_with_34_no_slot(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn ready_with_34_no_slot(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with 34 dimensions needed and no new visible slot");
 }

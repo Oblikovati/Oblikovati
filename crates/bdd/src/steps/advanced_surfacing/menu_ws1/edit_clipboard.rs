@@ -2,10 +2,10 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_clipboard.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_display_state_valid, assert_live_symmetry, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_live_symmetry,
+    assert_live_symmetry, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
+    ensure_surface_patch, set_live_symmetry,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -15,9 +15,8 @@ fn when_copy_it(world: &mut BddWorld) {
 }
 
 #[then("the surface stays in the scene and a copy is held for pasting")]
-fn then_surface_stays_and_copied(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surface_stays_and_copied(_world: &mut BddWorld) {
+    expect::not_implemented("the surface stays in the scene and a copy is held for pasting");
 }
 
 #[given("the clipboard holds a curve and nothing is picked")]
@@ -31,9 +30,8 @@ fn when_open_edit_menu(world: &mut BddWorld) {
 }
 
 #[then("Copy is disabled and the clipboard still holds the curve")]
-fn then_copy_disabled_clipboard_kept(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_copy_disabled_clipboard_kept(_world: &mut BddWorld) {
+    expect::not_implemented("Copy is disabled and the clipboard still holds the curve");
 }
 
 #[given("three picked surfaces")]
@@ -60,9 +58,8 @@ fn given_set_named_exists(world: &mut BddWorld, name: String) {
 }
 
 #[then("the name is refused and the prompt asks again")]
-fn then_name_refused_prompt_asks_again(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_name_refused_prompt_asks_again(_world: &mut BddWorld) {
+    expect::not_implemented("the name is refused and the prompt asks again");
 }
 
 #[when("I cut it")]
@@ -71,9 +68,8 @@ fn when_cut_it(world: &mut BddWorld) {
 }
 
 #[then("the surface is removed from the scene and can be pasted")]
-fn then_surface_removed_and_can_paste(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surface_removed_and_can_paste(_world: &mut BddWorld) {
+    expect::not_implemented("the surface is removed from the scene and can be pasted");
 }
 
 #[given("I cut a surface")]
@@ -82,9 +78,8 @@ fn given_i_cut_a_surface(world: &mut BddWorld) {
 }
 
 #[then("the surface is back in the scene and the clipboard still holds it")]
-fn then_surface_back_and_clipboard_holds_it(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_surface_back_and_clipboard_holds_it(_world: &mut BddWorld) {
+    expect::not_implemented("the surface is back in the scene and the clipboard still holds it");
 }
 
 #[given("a half-hood surface on the positive Y side")]
@@ -113,8 +108,10 @@ fn when_mirror_keep_normals(world: &mut BddWorld) {
 }
 
 #[then("the copy's normals face -Y relative to the world, outward like the original")]
-fn then_copy_normals_face_neg_y(world: &mut BddWorld) {
-    assert_display_state_valid(world);
+fn then_copy_normals_face_neg_y(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the copy's normals face -Y relative to the world, outward like the original",
+    );
 }
 
 #[given(regex = r#"^(?:a picked bead surface|a surface at the origin)$"#)]
@@ -146,7 +143,6 @@ fn when_duplicate_cumulative(
 #[then(
     regex = r#"^(?:three copies are placed at 10, 20 and 30 mm along X|copies exist at X 10, 20 and 30)$"#
 )]
-fn then_copies_at_10_20_30(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_copies_at_10_20_30(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

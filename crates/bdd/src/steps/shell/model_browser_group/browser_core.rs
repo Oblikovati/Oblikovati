@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `browser_core` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -73,10 +74,6 @@ fn block_part(world: &mut BddWorld) {
 
 #[given("the Origin branch is expanded")]
 #[given("the Origin folder is expanded with its planes, axes and center point visible as rows")]
-#[then("the branch shows three origin planes, three origin axes and a center point")]
-#[then("the origin planes, axes and center point are visible again")]
-#[then("the reference rows are visible again")]
-#[then("the Origin folder remains expanded with its direct reference rows visible")]
 fn origin_rows_shown(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
     ops::assert_ui_contains_any(
@@ -84,6 +81,14 @@ fn origin_rows_shown(world: &mut BddWorld) {
         &["Origin", "XY Plane", "Center Point"],
         "origin_rows_shown",
     );
+}
+
+#[then("the branch shows three origin planes, three origin axes and a center point")]
+#[then("the origin planes, axes and center point are visible again")]
+#[then("the reference rows are visible again")]
+#[then("the Origin folder remains expanded with its direct reference rows visible")]
+fn origin_rows_shown_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("its browser has expanded representation, origin and extrusion branches")]
@@ -110,7 +115,7 @@ fn origin_folded(world: &mut BddWorld) {
 
 #[then("the Origin branch remains visible")]
 fn origin_row_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Origin"], "origin_row_stays");
+    expect::text_shown(world, &["Origin"]);
 }
 
 #[then("the reference rows are hidden and the Origin folder remains visible")]
@@ -137,11 +142,15 @@ fn named_extrusion(world: &mut BddWorld) {
 }
 
 #[given("the model browser shows its normal hierarchy")]
-#[then("the normal model hierarchy returns")]
-#[then("the normal hierarchy remains visible")]
 fn normal_tree(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
     ops::assert_ui_contains_any(world, &["Model", "Origin", "Extrusion"], "normal_tree");
+}
+
+#[then("the normal model hierarchy returns")]
+#[then("the normal hierarchy remains visible")]
+fn normal_tree_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I open browser search and enter \"Extrusion\"")]
@@ -151,8 +160,10 @@ fn search_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the browser shows matching extrusion rows and their ancestor hierarchy")]
-fn matches_and_ancestors(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Browser"], "matches_and_ancestors");
+fn matches_and_ancestors(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the browser shows matching extrusion rows and their ancestor hierarchy",
+    );
 }
 
 #[then("unrelated origin rows are absent from the filtered tree")]
@@ -202,13 +213,15 @@ fn names_again(world: &mut BddWorld) {
 }
 
 #[then("the extrusion row includes its new-solid operation and 20 mm extent after its name")]
-fn names_long(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion", "Solid", "New"], "names_long");
+fn names_long(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the extrusion row includes its new-solid operation and 20 mm extent after its name",
+    );
 }
 
 #[then("the extrusion row returns to its shorter name")]
-fn names_shorter(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "names_shorter");
+fn names_shorter(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion row returns to its shorter name");
 }
 
 #[when("I open the model browser menu and choose Collapse All")]
@@ -234,8 +247,8 @@ fn branches_folded(world: &mut BddWorld) {
 }
 
 #[then("the origin planes and the nested extrusion sketch are visible")]
-fn branches_open(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Origin", "Extrusion", "Sketch"], "branches_open");
+fn branches_open(_world: &mut BddWorld) {
+    expect::not_implemented("the origin planes and the nested extrusion sketch are visible");
 }
 
 #[given("the Hide Work Features display preference is disabled")]
@@ -265,8 +278,8 @@ fn open_preferences(world: &mut BddWorld) {
 }
 
 #[then("the Origin branch returns to the model browser collapsed")]
-fn origin_back_folded(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Origin", "Browser"], "origin_back_folded");
+fn origin_back_folded(_world: &mut BddWorld) {
+    expect::not_implemented("the Origin branch returns to the model browser collapsed");
 }
 
 #[given("Design View Expansion is unchecked in the browser Display Preferences menu")]
@@ -290,12 +303,12 @@ fn reopen_display_menu(world: &mut BddWorld) {
 
 #[then("Design View Expansion is checked")]
 fn expansion_on(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "expansion_on");
+    expect::widget_checked(world, &["Design View Expansion"], true);
 }
 
 #[then("Design View Expansion is unchecked")]
 fn expansion_clear(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "expansion_clear");
+    expect::widget_checked(world, &["Design View Expansion"], false);
 }
 
 #[given("the user opens a Part, an Assembly, and a Drawing document in the MCAD Software")]
@@ -306,28 +319,26 @@ fn open_part_assembly_and_drawing(world: &mut BddWorld) {
 #[then(
     "every browser tree renders rows at a consistent 24px scan height with 16px nesting indentation and subtle 1px vertical guide lines"
 )]
-fn consistent_tree_rhythm_across_workspaces(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Browser"],
-        "consistent_tree_rhythm_across_workspaces",
+fn consistent_tree_rhythm_across_workspaces(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every browser tree renders rows at a consistent 24px scan height with 16px nesting indentation and subtle 1px vertical guide lines",
     );
 }
 
 #[then(
     "Assembly Representations and Relationships branches display matching disclosure chevrons and entity icons"
 )]
-fn assembly_branches_present(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Representations", "Relationships"],
-        "assembly_branches_present",
+fn assembly_branches_present(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Assembly Representations and Relationships branches display matching disclosure chevrons and entity icons",
     );
 }
 
 #[then(
     "Drawing Resources, Sheet, Border, Title Block, and Field Text rows display crisp 16px entity icons matching the Part Model Browser grammar"
 )]
-fn drawing_browser_rows_present(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Browser"], "drawing_browser_rows_present");
+fn drawing_browser_rows_present(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Drawing Resources, Sheet, Border, Title Block, and Field Text rows display crisp 16px entity icons matching the Part Model Browser grammar",
+    );
 }

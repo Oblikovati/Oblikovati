@@ -3,7 +3,9 @@
 //! delegating shared assertions to `shared.rs`.
 
 use crate::{steps::advanced_surfacing::shared, world::BddWorld};
-use oblikovati_api::wire::{FeatureInfo, ListViewsArgs, ModelHealthArgs, SymmetryGetArgs};
+use oblikovati_api::wire::{FeatureInfo, ListViewsArgs, SymmetryGetArgs};
+
+pub(crate) use crate::steps::live_checks::{assert_camera_valid, assert_model_healthy};
 
 /// Assert live symmetry state via `symmetry.get`.
 pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
@@ -32,17 +34,6 @@ pub(crate) fn assert_model_has_features(world: &BddWorld, min_features: usize) {
     shared::assert_min_features(world, min_features);
 }
 
-/// Assert that live `analysis.modelHealth` succeeds with zero sick features.
-pub(crate) fn assert_model_healthy(world: &BddWorld) {
-    let health = world
-        .client()
-        .expect("wire client")
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.modelHealth");
-    assert_eq!(health.sick_count, 0, "unexpected sick features: {health:?}");
-}
-
 /// Assert that live `body.list` returns at least `min_bodies` bodies.
 pub(crate) fn assert_bodies_present(world: &BddWorld, min_bodies: usize) {
     shared::assert_min_bodies(world, min_bodies);
@@ -51,55 +42,6 @@ pub(crate) fn assert_bodies_present(world: &BddWorld, min_bodies: usize) {
 /// Assert that the live AccessKit tree or status bar contains `needle` (case-insensitive).
 pub(crate) fn assert_accessible_text_contains(world: &BddWorld, needle: &str) {
     shared::assert_live_ui_text(world, needle);
-}
-
-/// Assert that the live viewport camera has valid finite pose and positive FOV.
-pub(crate) fn assert_camera_valid(world: &BddWorld) {
-    let cam = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.camera");
-    assert!(cam.fov > 0.0 && cam.fov.is_finite());
-}
-
-/// Assert that live display mode and display options are queryable and valid.
-pub(crate) fn assert_display_state_valid(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let mode = client.view().display_mode().expect("view.displayMode");
-    let opts = client.display().options().expect("display.options");
-    assert!(!mode.name.is_empty());
-    assert!(opts.minimum_frame_rate >= 0.0);
-}
-
-/// Assert that live lighting, environment, and appearance lists are populated.
-pub(crate) fn assert_studio_visualization_ready(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let _lights = client.lighting().lights().expect("lighting.lights");
-    let env = client.environment().get().expect("environment.get");
-    let _apps = client.appearances().list().expect("appearances.list");
-    assert!(env.intensity.is_finite());
-}
-
-/// Assert that live dockable windows and workspace layout are active.
-pub(crate) fn assert_workspace_panels_ready(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let layout = client.ui().workspace_layout().expect("ui.workspaceLayout");
-    let _wins = client
-        .dockable_windows()
-        .list()
-        .expect("dockableWindows.list");
-    assert!(!layout.environment_id.is_empty());
-}
-
-/// Assert that live option groups and ribbon registries are populated.
-pub(crate) fn assert_preferences_and_ui_registries(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let groups = client.options().groups().expect("options.groups");
-    let ribbon = client.ribbon().list().expect("ribbon.list");
-    assert!(!groups.groups.unwrap_or_default().is_empty());
-    assert!(!ribbon.tabs.unwrap_or_default().is_empty());
 }
 
 /// Assert that live document list has at least `min_docs` open documents.

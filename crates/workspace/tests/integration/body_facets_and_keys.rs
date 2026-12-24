@@ -220,6 +220,29 @@ fn circular_edge(part: &mut TestPart, keys: &[String]) -> String {
         .clone()
 }
 
+/// The part option `chamferFlatCorners` tells what the kernel does at such a corner (#4394).
+#[test]
+fn three_chamfers_that_meet_leave_a_flat_corner() {
+    let mut part = part_mm();
+    add_rect_body_mm(&mut part, [0.0, 0.0, 10.0, 10.0], 5.0);
+    let keys = only_body(&mut part).edge_keys.expect("edgeKeys");
+    let host = part.host();
+    let at_corner = |key: &&String| {
+        let args = json!({"bodyIndex": 0, "edgeKey": key});
+        let read = call(&host, "body.edgeGeometry", args);
+        let ends: Vec<f64> = serde_json::from_value(read["curve"]["points"].clone()).unwrap();
+        ends.chunks(3)
+            .any(|end| end.iter().all(|value| value.abs() < 1.0e-9))
+    };
+    let edges: Vec<_> = keys.iter().filter(at_corner).collect();
+    assert_eq!(edges.len(), 3);
+    let args = json!({"distance": "1 mm", "edgeRefs": edges});
+    add_feature(&mut part, "chamfer", args);
+    let body = only_body(&mut part);
+    // Six sides, three chamfers, and the flat corner.
+    assert_eq!((body.solid, body.faces), (true, 10));
+}
+
 /// The desktop reads the rows after each call, so they do not carry a key for each entity (#4410).
 #[test]
 fn the_desktop_rows_are_the_listed_bodies_without_entity_keys() {

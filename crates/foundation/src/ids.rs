@@ -50,9 +50,7 @@ macro_rules! define_typed_id {
 
 define_typed_id!(DocumentId, "DocumentId");
 define_typed_id!(FeatureId, "FeatureId");
-define_typed_id!(SketchId, "SketchId");
 define_typed_id!(SketchEntityId, "SketchEntityId");
-define_typed_id!(OccurrenceId, "OccurrenceId");
 define_typed_id!(ParameterId, "ParameterId");
 
 macro_rules! define_topology_key {
@@ -91,8 +89,6 @@ macro_rules! define_topology_key {
 
 define_topology_key!(BodyKey, "BodyKey");
 define_topology_key!(FaceKey, "FaceKey");
-define_topology_key!(EdgeKey, "EdgeKey");
-define_topology_key!(VertexKey, "VertexKey");
 define_topology_key!(ReferenceKey, "ReferenceKey");
 
 /// Provenance record linking an evaluated topology entity back to its producing recipe.

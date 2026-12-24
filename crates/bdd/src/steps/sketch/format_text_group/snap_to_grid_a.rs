@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `snap-to-grid` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -37,8 +38,8 @@ fn check_grid_lines_and_apply(world: &mut BddWorld) {
 }
 
 #[then("a dense rectangular grid is visible behind the dialog")]
-fn dense_grid_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn dense_grid_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a dense rectangular grid is visible behind the dialog");
 }
 
 #[when("Minor grid lines is cleared and Apply clicked")]
@@ -47,8 +48,8 @@ fn clear_minor_grid_and_apply(world: &mut BddWorld) {
 }
 
 #[then("fine lines disappear and a coarse rectangular grid remains")]
-fn coarse_grid_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn coarse_grid_visible(_world: &mut BddWorld) {
+    expect::not_implemented("fine lines disappear and a coarse rectangular grid remains");
 }
 
 #[given("Grid lines on and Minor grid lines off have been applied")]
@@ -62,8 +63,8 @@ fn clear_grid_lines_and_cancel(world: &mut BddWorld) {
 }
 
 #[then("the applied coarse grid remains visible")]
-fn applied_coarse_grid_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn applied_coarse_grid_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the applied coarse grid remains visible");
 }
 
 #[when("Application Options is reopened")]
@@ -72,8 +73,8 @@ fn reopen_application_options(world: &mut BddWorld) {
 }
 
 #[then("Grid lines is checked and Minor grid lines is unchecked")]
-fn grid_checked_minor_unchecked(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn grid_checked_minor_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Grid lines is checked and Minor grid lines is unchecked");
 }
 
 #[when("Minor grid lines is checked and Grid lines cleared and Apply clicked")]
@@ -82,13 +83,13 @@ fn check_minor_clear_grid_and_apply(world: &mut BddWorld) {
 }
 
 #[then("the grid disappears while axes and geometry remain visible")]
-fn grid_disappears_axes_and_geometry_remain(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn grid_disappears_axes_and_geometry_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the grid disappears while axes and geometry remain visible");
 }
 
 #[then("the sketch returns with 71 dimensions needed and snapping off")]
-fn returns_with_71_dof_snapping_off(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn returns_with_71_dof_snapping_off(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns with 71 dimensions needed and snapping off");
 }
 
 #[given("an active sketch with 1.000 mm X and Y snap spacing")]
@@ -170,6 +171,6 @@ fn exit_point_open_measure_select(world: &mut BddWorld) {
 }
 
 #[then("Measure reports global position -85.590,0.500,18.673 millimetres")]
-fn measure_reports_scenario04_unsnapped(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn measure_reports_scenario04_unsnapped(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports global position -85.590,0.500,18.673 millimetres");
 }

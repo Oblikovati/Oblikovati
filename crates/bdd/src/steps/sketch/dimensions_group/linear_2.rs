@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-linear` part 2 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,13 +27,13 @@ fn place_dimension_below_second_line(world: &mut BddWorld) {
 }
 
 #[then("the annotation reads 30 and the second endpoint visibly shifts left")]
-fn annotation_30_shifts(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_30_shifts(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation reads 30 and the second endpoint visibly shifts left");
 }
 
 #[then("Ready is displayed")]
 fn ready_displayed(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[given("d66 is accepted as 30")]
@@ -46,18 +47,18 @@ fn measure_second_line_endpoints(world: &mut BddWorld) {
 }
 
 #[then("both selections are Point")]
-fn both_selections_point(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn both_selections_point(_world: &mut BddWorld) {
+    expect::not_implemented("both selections are Point");
 }
 
 #[then("Delta Z is 30.000 mm and Delta Y is 16.870 mm")]
 fn delta_z_30_y_16_870(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Delta Z", "30.000 mm", "Delta Y", "16.870 mm"]);
 }
 
 #[then("Delta X is 0.000 mm and separation is 34.418 mm")]
-fn delta_x_0_sep_34_418(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn delta_x_0_sep_34_418(_world: &mut BddWorld) {
+    expect::not_implemented("Delta X is 0.000 mm and separation is 34.418 mm");
 }
 
 #[given("the sketch contains an undimensioned 9 mm line")]
@@ -87,7 +88,7 @@ fn click_lands_on_midpoint(world: &mut BddWorld) {
 
 #[then("Middle Point Sketch3 is displayed")]
 fn middle_point_sketch3_displayed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Middle Point Sketch3"]);
 }
 
 #[when("the user restart General Dimension and select the line interior")]
@@ -106,8 +107,8 @@ fn enter_slash_dismiss_warning(world: &mut BddWorld) {
 }
 
 #[then("the placed 33.739 annotation remains")]
-fn placed_33_739_remains(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn placed_33_739_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the placed 33.739 annotation remains");
 }
 
 #[then("the editor remains closed and the geometry-selection prompt is still visible")]
@@ -133,8 +134,8 @@ fn undo_placement(world: &mut BddWorld) {
 }
 
 #[then("the annotation disappears")]
-fn annotation_disappears(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation disappears");
 }
 
 #[when("the user redo the placement")]

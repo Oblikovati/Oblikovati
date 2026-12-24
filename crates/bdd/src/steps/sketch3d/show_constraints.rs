@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Show Constraints (`features/sketch3d/show-constraints`) (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
@@ -273,8 +274,8 @@ fn click_constraint_visibility_search_result(world: &mut BddWorld) {
 }
 
 #[then("a modal dialog shows constraint-type filters in two columns")]
-fn modal_dialog_shows_two_columns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Constraint Visibility");
+fn modal_dialog_shows_two_columns(_world: &mut BddWorld) {
+    expect::not_implemented("a modal dialog shows constraint-type filters in two columns");
 }
 
 #[then(
@@ -343,15 +344,15 @@ fn only_specified_filter_checked(world: &mut BddWorld, name: String) {
 #[then("the displayed constraint glyphs disappear from the curve")]
 #[then("the coincident glyphs disappear from the connected line pair")]
 #[then("constraint glyphs reappear along the curve")]
-#[then("the constraint glyphs are visible again")]
 #[then("the coincident glyphs reappear")]
 #[then("the original glyph markers are visible again")]
-fn constraint_glyphs_visibility_updated(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected constrained geometry in active 3D sketch"
-    );
+fn constraint_glyphs_visibility_updated(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the constraint glyphs are visible again")]
+fn constraint_glyphs_visibility_updated_2(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, true);
 }
 
 #[given(

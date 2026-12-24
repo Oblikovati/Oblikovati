@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `section-view` part A (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -15,9 +16,8 @@ fn more_steps_solid_part_no_section(world: &mut BddWorld) {
 
 #[then("a plane preview and a toolbar with a Next arrow appear")]
 #[then("a translucent plane, a section preview and a toolbar with Next appear")]
-fn more_steps_plane_preview_and_next_appear(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_plane_preview_and_next_appear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I activate Next")]
@@ -26,8 +26,8 @@ fn more_steps_step_activate_next(world: &mut BddWorld) {
 }
 
 #[then("the status prompt requests another work plane or face for sectioning")]
-fn more_steps_status_requests_second_plane(world: &mut BddWorld) {
-    assert_status_readable(world);
+fn more_steps_status_requests_second_plane(_world: &mut BddWorld) {
+    expect::not_implemented("the status prompt requests another work plane or face for sectioning");
 }
 
 #[when("I select a second perpendicular planar face")]
@@ -37,27 +37,26 @@ fn more_steps_select_second_perpendicular_face(world: &mut BddWorld) {
 
 #[then("the toolbar offers Section Plane 1 and Section Plane 2 controls")]
 fn more_steps_toolbar_offers_plane1_plane2(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+    expect::text_shown(world, &["Section Plane 1", "Section Plane 2"]);
 }
 
 #[then("the second plane and its section preview are displayed")]
 #[then("the model preview shows section surfaces at the two planes")]
-fn more_steps_two_planes_and_preview_displayed(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_two_planes_and_preview_displayed(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the toolbar disappears and the quarter section remains displayed")]
-fn more_steps_toolbar_disappears_quarter_remains(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_toolbar_disappears_quarter_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar disappears and the quarter section remains displayed");
 }
 
 #[then("both section faces have a distinct cut-surface appearance")]
-fn more_steps_both_section_faces_distinct(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_both_section_faces_distinct(_world: &mut BddWorld) {
+    expect::not_implemented("both section faces have a distinct cut-surface appearance");
 }
 
 #[given("the user creates and accepts a Quarter Section View using two perpendicular planar faces")]
@@ -86,21 +85,18 @@ fn more_steps_select_three_quarter_in_toolbar(world: &mut BddWorld) {
 }
 
 #[then("the preview changes to the three-quarter section mode")]
-fn more_steps_preview_changes_to_three_quarter(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_preview_changes_to_three_quarter(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes to the three-quarter section mode");
 }
 
 #[then("the section plane and toolbar remain available")]
-fn more_steps_section_plane_and_toolbar_available(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_section_plane_and_toolbar_available(_world: &mut BddWorld) {
+    expect::not_implemented("the section plane and toolbar remain available");
 }
 
 #[then("the previously accepted quarter section is restored")]
-fn more_steps_previously_accepted_quarter_restored(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_previously_accepted_quarter_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the previously accepted quarter section is restored");
 }
 
 #[given("the user expands the assembly-independent part Origin branch in the model browser")]
@@ -121,9 +117,8 @@ fn more_steps_activate_next_and_select_xz(world: &mut BddWorld) {
 }
 
 #[then("the toolbar closes and the three-quarter section remains displayed")]
-fn more_steps_toolbar_closes_three_quarter_remains(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_toolbar_closes_three_quarter_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the toolbar closes and the three-quarter section remains displayed");
 }
 
 #[when("I choose Three Quarter Section View and select the YZ origin work plane in the browser")]
@@ -132,13 +127,13 @@ fn more_steps_choose_three_quarter_and_yz(world: &mut BddWorld) {
 }
 
 #[then("the selected work plane is highlighted")]
-fn more_steps_selected_work_plane_highlighted(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn more_steps_selected_work_plane_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the selected work plane is highlighted");
 }
 
 #[then("the first-plane editing toolbar appears")]
-fn more_steps_first_plane_toolbar_appears(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn more_steps_first_plane_toolbar_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the first-plane editing toolbar appears");
 }
 
 #[given("a section view is active")]
@@ -153,9 +148,8 @@ fn more_steps_request_another_and_cancel_prompt(world: &mut BddWorld) {
 }
 
 #[then("the existing section view remains displayed")]
-fn more_steps_existing_section_remains_displayed(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_existing_section_remains_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the existing section view remains displayed");
 }
 
 #[when("I request another section view and choose No in the existing-section prompt")]
@@ -164,9 +158,8 @@ fn more_steps_request_another_and_choose_no(world: &mut BddWorld) {
 }
 
 #[then("the existing section is removed and setup for a new section begins")]
-fn more_steps_existing_removed_setup_begins(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_existing_removed_setup_begins(_world: &mut BddWorld) {
+    expect::not_implemented("the existing section is removed and setup for a new section begins");
 }
 
 #[when("I choose Delete Section View")]
@@ -175,9 +168,8 @@ fn more_steps_step_choose_delete_section(world: &mut BddWorld) {
 }
 
 #[then("the complete unsectioned model is displayed")]
-fn more_steps_complete_unsectioned_displayed(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_complete_unsectioned_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the complete unsectioned model is displayed");
 }
 
 #[when("I create and accept a half section through a planar face of the solid")]
@@ -196,9 +188,8 @@ fn more_steps_reopen_saved_part(world: &mut BddWorld) {
 }
 
 #[then("the section view state follows the saved design view")]
-fn more_steps_section_follows_saved_design_view(world: &mut BddWorld) {
-    assert_camera_valid(world);
-    capture_viewport_frame(world, "section-view");
+fn more_steps_section_follows_saved_design_view(_world: &mut BddWorld) {
+    expect::not_implemented("the section view state follows the saved design view");
 }
 
 #[given("the user creates a visible work plane offset 5 mm from a planar face")]

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-linear` part 4 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +19,8 @@ fn select_line_horizontal_20(world: &mut BddWorld) {
 }
 
 #[then("d63 is accepted as 20")]
-fn d63_accepted_20(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn d63_accepted_20(_world: &mut BddWorld) {
+    expect::not_implemented("d63 is accepted as 20");
 }
 
 #[when("the user select the line, choose Vertical and accept 50")]
@@ -28,8 +29,8 @@ fn select_line_vertical_50(world: &mut BddWorld) {
 }
 
 #[then("d64 is accepted as 50 while d63 remains 20")]
-fn d64_50_d63_20_created(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn d64_50_d63_20_created(_world: &mut BddWorld) {
+    expect::not_implemented("d64 is accepted as 50 while d63 remains 20");
 }
 
 #[given("the oblique line carrying aligned dimension 10")]
@@ -50,7 +51,7 @@ fn command_exits(world: &mut BddWorld) {
 #[then("its component annotation is 4")]
 #[then("the component annotation returns to 4")]
 fn component_annotation_is_4(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "4");
 }
 
 #[when("the user open Measure and select the line curve")]
@@ -60,7 +61,7 @@ fn measure_line_curve(world: &mut BddWorld) {
 
 #[then("Measure reports Curve Length 10.000 mm")]
 fn measure_curve_length_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Curve Length", "10.000 mm"]);
 }
 
 #[when("the user select its two endpoints in Measure")]
@@ -70,12 +71,12 @@ fn measure_two_endpoints_in_measure(world: &mut BddWorld) {
 
 #[then("distance is 10.000 mm and Delta Y is 4.000 mm")]
 fn distance_10_delta_y_4(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["distance", "10.000 mm", "Delta Y", "4.000 mm"]);
 }
 
 #[then("Delta Z is 9.165 mm and Delta X is 0.000 mm")]
 fn delta_z_9165_x_0(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Delta Z", "9.165 mm", "Delta X", "0.000 mm"]);
 }
 
 #[when("the user close Measure and undo the component edit")]
@@ -85,7 +86,7 @@ fn close_measure_and_undo_edit(world: &mut BddWorld) {
 
 #[then("the component annotation returns to 3.634")]
 fn component_returns_3634(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "3.634");
 }
 
 #[given("the earlier oblique fixture carries aligned 10 and component 4")]
@@ -99,8 +100,8 @@ fn duplicate_component_attempt(world: &mut BddWorld) {
 }
 
 #[then("Create Linear Dimension reports Sketch dimension already exists")]
-fn duplicate_warning_shown(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn duplicate_warning_shown(_world: &mut BddWorld) {
+    expect::not_implemented("Create Linear Dimension reports Sketch dimension already exists");
 }
 
 #[then("the warning closes and the existing annotations remain")]
@@ -114,8 +115,8 @@ fn escape_unresolved_preview(world: &mut BddWorld) {
 }
 
 #[then("the existing 10 and 4 annotations remain")]
-fn existing_10_and_4_remain(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn existing_10_and_4_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the existing 10 and 4 annotations remain");
 }
 
 #[given(
@@ -136,8 +137,8 @@ fn click_upper_reference_line(world: &mut BddWorld) {
 }
 
 #[then("an angular preview appears and both lines are blue")]
-fn angular_preview_both_lines_blue(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn angular_preview_both_lines_blue(_world: &mut BddWorld) {
+    expect::not_implemented("an angular preview appears and both lines are blue");
 }
 
 #[given("the standalone point and separate reference line are present")]

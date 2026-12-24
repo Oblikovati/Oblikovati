@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `origin_rows` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,14 +37,14 @@ fn yz_selected(world: &mut BddWorld) {
 }
 
 #[then("the row is highlighted")]
-fn row_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["highlighted"], "row_lit");
+fn row_lit(_world: &mut BddWorld) {
+    expect::not_implemented("the row is highlighted");
 }
 
 #[then("the plane appears as a translucent blue rectangle in the viewport")]
 #[then("the YZ plane is highlighted in the viewport")]
-fn yz_tinted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["YZ Plane"], "yz_tinted");
+fn yz_tinted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the temporary plane highlight disappears")]
@@ -65,7 +66,7 @@ fn right_click_yz(world: &mut BddWorld) {
 
 #[then("the context menu offers Visibility and New Sketch")]
 fn plane_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Sketch", "New", "Visibility"], "plane_menu");
+    expect::text_shown(world, &["Visibility", "New Sketch"]);
 }
 
 #[when("I choose Visibility and click empty viewport space")]
@@ -98,13 +99,16 @@ fn right_click_axis(world: &mut BddWorld) {
 }
 
 #[then("the row is highlighted and the axis is highlighted in blue in the viewport")]
-fn axis_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Axis"], "axis_lit");
+fn axis_lit(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the row is highlighted and the axis is highlighted in blue in the viewport",
+    );
 }
 
 #[then("Visibility is unchecked and Auto Resize is checked in the context menu")]
 fn axis_menu_marks(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Visibility"], "axis_menu_marks");
+    expect::widget_checked(world, &["Visibility"], false);
+    expect::widget_checked(world, &["Auto Resize"], true);
 }
 
 #[then("the axis remains visible as a line beside the block")]
@@ -119,12 +123,12 @@ fn axis_hidden(world: &mut BddWorld) {
 
 #[then("its context menu offers Copy, Measure, Create Note and Visibility")]
 fn point_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Copy", "Visibility"], "point_rows");
+    expect::text_shown(world, &["Copy", "Measure", "Create Note", "Visibility"]);
 }
 
 #[then("the menu offers Relationships")]
 fn relationships_row(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Relationships"], "relationships_row");
+    expect::text_shown(world, &["Relationships"]);
 }
 
 #[when("I press Down Arrow")]
@@ -163,8 +167,8 @@ fn press_shift_down(world: &mut BddWorld) {
 
 #[then("the XZ Plane row is selected and the XZ plane is highlighted")]
 #[then("the XZ Plane row is selected and its plane is highlighted")]
-fn xz_chosen(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["XZ Plane"], "xz_chosen");
+fn xz_chosen(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the YZ plane highlight is removed")]
@@ -175,13 +179,13 @@ fn yz_gone(world: &mut BddWorld) {
 
 #[then("the YZ Plane row is selected and the YZ plane is highlighted again")]
 #[then("the YZ Plane row is selected and the YZ plane is highlighted")]
-fn yz_chosen(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["YZ Plane"], "yz_chosen");
+fn yz_chosen(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the XY Plane row is selected and its plane is highlighted")]
-fn xy_chosen(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["XY Plane"], "xy_chosen");
+fn xy_chosen(_world: &mut BddWorld) {
+    expect::not_implemented("the XY Plane row is selected and its plane is highlighted");
 }
 
 #[then("the XZ plane is no longer highlighted")]
@@ -190,8 +194,8 @@ fn xz_gone(world: &mut BddWorld) {
 }
 
 #[then("the Origin parent row is selected and the plane highlight is removed")]
-fn parent_chosen(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Origin"], "parent_chosen");
+fn parent_chosen(_world: &mut BddWorld) {
+    expect::not_implemented("the Origin parent row is selected and the plane highlight is removed");
 }
 
 #[then("the Origin branch collapses and its children are hidden")]
@@ -200,8 +204,8 @@ fn branch_folds(world: &mut BddWorld) {
 }
 
 #[then("the Origin branch expands and its children are visible")]
-fn branch_opens(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Origin"], "branch_opens");
+fn branch_opens(_world: &mut BddWorld) {
+    expect::not_implemented("the Origin branch expands and its children are visible");
 }
 
 #[when("I right-click the Origin folder")]
@@ -223,11 +227,11 @@ fn show_input(world: &mut BddWorld) {
 }
 
 #[then("the XY plane row is selected in the model browser")]
-fn xy_row_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["XY Plane", "Browser"], "xy_row_lit");
+fn xy_row_lit(_world: &mut BddWorld) {
+    expect::not_implemented("the XY plane row is selected in the model browser");
 }
 
 #[then("the XY plane is highlighted in blue in the viewport")]
-fn xy_tinted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["XY Plane"], "xy_tinted");
+fn xy_tinted(_world: &mut BddWorld) {
+    expect::not_implemented("the XY plane is highlighted in blue in the viewport");
 }

@@ -71,6 +71,7 @@ fn same_placed_evaluated_state(first: &PlacedSketch, second: &PlacedSketch) -> b
         && first.geometry_projections == second.geometry_projections
         && block_instances::same_instances(&first.block_instances, &second.block_instances)
         && first.images == second.images
+        && first.drafting == second.drafting
         && first.geometry.same_recipe(&second.geometry)
         && first.evaluation == second.evaluation
 }

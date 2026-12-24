@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (hourglass_steps) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +22,8 @@ fn select_two_hourglass_sources(world: &mut BddWorld) {
 }
 
 #[then("both are highlighted and selects remains active")]
-fn both_selected_and_active(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn both_selected_and_active(_world: &mut BddWorld) {
+    expect::not_implemented("both are highlighted and selects remains active");
 }
 
 #[when("Base Point and the canvas base and endpoint are supplied")]
@@ -32,8 +33,8 @@ fn supply_multi_base_and_end(world: &mut BddWorld) {
 
 #[then("both selected lines move up while connected hourglass diagonals deform")]
 #[then("the displaced pair and deformed hourglass return")]
-fn assert_hourglass_moved(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn assert_hourglass_moved(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -55,8 +56,8 @@ fn press_undo(world: &mut BddWorld) {
 
 #[then("both selected lines and the hourglass return to their original positions")]
 #[then("the original fixture is restored")]
-fn assert_hourglass_restored(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn assert_hourglass_restored(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -77,8 +78,10 @@ fn type_invalid_q(world: &mut BddWorld) {
 }
 
 #[then("the red invalid input remains at endpoint selection without an accepted placement")]
-fn assert_invalid_rejected(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn assert_invalid_rejected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the red invalid input remains at endpoint selection without an accepted placement",
+    );
 }
 
 #[when("separate keys replace X with -5 and Y with 0")]
@@ -87,11 +90,11 @@ fn replace_with_signed_numeric(world: &mut BddWorld) {
 }
 
 #[then("Move returns to geometry selection with the displaced line")]
-fn assert_upper_line_displaced(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn assert_upper_line_displaced(_world: &mut BddWorld) {
+    expect::not_implemented("Move returns to geometry selection with the displaced line");
 }
 
 #[then("the upper line returns to its original position")]
-fn assert_upper_line_restored(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn assert_upper_line_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the upper line returns to its original position");
 }

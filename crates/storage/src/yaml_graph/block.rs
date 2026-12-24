@@ -423,17 +423,15 @@ impl Parser<'_> {
     }
 
     fn scan_plain_key_colon(&self, start: usize) -> bool {
-        let bytes = self.bytes();
-        let mut i = start;
-        while i < bytes.len() && bytes[i] != b'\n' {
-            if self.is_block_colon_at(i) {
-                return true;
-            }
-            if bytes[i] == b'#' && i > start && matches!(bytes[i - 1], b' ' | b'\t') {
-                return false;
-            }
-            i += 1;
-        }
-        false
+        // A saved scan is one line of many megabytes, thus the search uses the fast text functions.
+        let rest = self.src.get(start..).unwrap_or_default();
+        let line = &rest[..rest.find('\n').unwrap_or(rest.len())];
+        let mut colons = line.match_indices(':').map(|(place, _)| place);
+        let Some(colon) = colons.find(|place| self.is_block_colon_at(start + place)) else {
+            return false;
+        };
+        let key = &line[..colon];
+        let mut hashes = key.match_indices('#').map(|(place, _)| &key[..place]);
+        !hashes.any(|before| before.ends_with([' ', '\t']))
     }
 }

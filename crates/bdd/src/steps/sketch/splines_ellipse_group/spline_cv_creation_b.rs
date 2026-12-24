@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Control-vertex spline steps (creation part b, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -13,8 +14,8 @@ fn sc15_curved_clicks(world: &mut BddWorld) {
 }
 
 #[then("the two lower-edge clicks show no additional preview")]
-fn sc15_no_additional_preview(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn sc15_no_additional_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the two lower-edge clicks show no additional preview");
 }
 
 #[then("a curve and control polygon appear with interior vertices off the curve")]
@@ -23,58 +24,63 @@ fn sc15_no_additional_preview(world: &mut BddWorld) {
 #[then("a curved preview and dotted control polygon appear")]
 #[then("the interior polygon vertices visibly sit below the curve")]
 #[then("the preview is a small loop-shaped curve")]
-fn preview_curve_and_polygon_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn preview_curve_and_polygon_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the next-point prompt and mini-toolbar are visible")]
-fn next_point_and_mini_toolbar(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn next_point_and_mini_toolbar(_world: &mut BddWorld) {
+    expect::not_implemented("the next-point prompt and mini-toolbar are visible");
 }
 
 #[then("Ready returns with the curve retained")]
 #[then("the bowed open spline and its off-curve control polygon remain")]
 #[then("a pointed loop-shaped spline remains with its control polygon visible")]
-fn ready_with_cv_curve_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_with_cv_curve_retained(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the first-point prompt returns and the pending input is cleared")]
-fn first_point_prompt_cleared(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_point_prompt_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("the first-point prompt returns and the pending input is cleared");
 }
 
 #[then("no accepted spline remains at the preview location")]
 #[then("the preview disappears and Ready is restored")]
 #[then("Ready returns without placing a new spline")]
-fn no_spline_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_spline_and_ready(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the curve disappears")]
 #[then("the new curve and control polygon disappear")]
-fn curve_disappears(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn curve_disappears(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the curve and polygon return")]
 #[then("they return")]
-fn curve_and_polygon_return(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn curve_and_polygon_return(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Select first point is displayed")]
 #[then("Select first point remains")]
-#[then("the menu closes while Select first point remains")]
 fn select_first_point_shown(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select first point"]);
+}
+
+#[then("the menu closes while Select first point remains")]
+fn select_first_point_shown_2(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    expect::status(world, &["Select first point"]);
 }
 
 #[then("the result is accepted and Select first point returns")]
 #[then("Select first point returns with the curve accepted")]
 #[then("the curve is accepted and Select first point returns")]
-fn accepted_and_select_first_point(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn accepted_and_select_first_point(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r"^Ready returns with the new curve retained and (\d+) dimensions needed$")]
@@ -94,16 +100,16 @@ fn new_curve_returns_dof(world: &mut BddWorld, dof: usize) {
 }
 
 #[then("the creation menu includes Point Snaps and checked Autoproject")]
-fn creation_menu_point_snaps_autoproject(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn creation_menu_point_snaps_autoproject(_world: &mut BddWorld) {
+    expect::not_implemented("the creation menu includes Point Snaps and checked Autoproject");
 }
 
 #[then("no degree selector is visible in that menu")]
-fn no_degree_selector_in_menu(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_degree_selector_in_menu(_world: &mut BddWorld) {
+    expect::not_implemented("no degree selector is visible in that menu");
 }
 
 #[then("Ready returns with 92 dimensions needed and no new spline is placed")]
-fn ready_92_no_new_spline(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn ready_92_no_new_spline(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with 92 dimensions needed and no new spline is placed");
 }

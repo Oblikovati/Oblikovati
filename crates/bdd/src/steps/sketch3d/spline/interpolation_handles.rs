@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interpolation spline handle and handle-constraint selection steps for `sketch3d/spline` (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_spline_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-        click_control, click_viewport, count_kind, ensure_active_sketch3d, record_entity_baseline,
-        right_click_viewport, sketch_index, tap_key_checked, verify_frame,
+        add_spline_mm, assert_a11y_absent, assert_a11y_contains, click_control, click_viewport,
+        count_kind, ensure_active_sketch3d, record_entity_baseline, right_click_viewport,
+        sketch_index, tap_key_checked, verify_frame,
     },
     world::BddWorld,
 };
@@ -130,8 +131,8 @@ pub(crate) fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: 
 }
 
 #[then("the spline curve is not selected")]
-fn then_spline_curve_not_selected(world: &mut BddWorld) {
-    verify_frame(world, "spline-curve-unselected");
+fn then_spline_curve_not_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the spline curve is not selected");
 }
 
 #[then("the Construction control is checked")]
@@ -152,7 +153,7 @@ fn when_right_click_handle_constraint_glyph(world: &mut BddWorld) {
 
 #[then("the spline remains the only selected object")]
 fn then_interp_spline_remains_sole_selected(world: &mut BddWorld) {
-    verify_frame(world, "spline-remains-sole-selected");
+    expect::selected(world, 1);
 }
 
 #[then(
@@ -166,28 +167,32 @@ fn then_interp_spline_context_actions(world: &mut BddWorld) {
 }
 
 #[then("the handle and its reference direction appear in the hover color")]
-fn then_handle_and_ref_in_hover_color(world: &mut BddWorld) {
-    verify_frame(world, "spline-handle-hovered");
+fn then_handle_and_ref_in_hover_color(_world: &mut BddWorld) {
+    expect::not_implemented("the handle and its reference direction appear in the hover color");
 }
 
 #[then("the handle constraint remains the only selected object")]
-fn then_handle_constraint_remains_sole_selected(world: &mut BddWorld) {
-    verify_frame(world, "spline-handle-constraint-sole-selected");
+fn then_handle_constraint_remains_sole_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the handle constraint remains the only selected object");
 }
 
 #[then("the handle remains the only selected object")]
-fn then_handle_remains_sole_selected(world: &mut BddWorld) {
-    verify_frame(world, "spline-handle-sole-selected");
+fn then_handle_remains_sole_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the handle remains the only selected object");
 }
 
 #[then("the context menu offers Hide")]
 fn then_context_menu_offers_hide(world: &mut BddWorld) {
-    assert_widget_visible(world, "Hide");
+    expect::text_shown(world, &["Hide"]);
 }
 
 #[then(regex = r"^its constraint glyph is (visible|hidden)$")]
-fn then_handle_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
-    verify_frame(world, &format!("spline-handle-glyph-{vis}"));
+fn then_handle_constraint_glyph_visibility(
+    _world: &mut BddWorld,
+    _vis: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user right-clicks empty viewport space to open the handle context")]

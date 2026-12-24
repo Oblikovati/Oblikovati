@@ -103,3 +103,41 @@ fn the_classic_menu_is_one_list_and_a_disabled_marking_menu_shows_only_the_rows(
     fixture.open();
     assert_eq!(fixture.choose([20., 16.]), run("Modify.Chamfer"));
 }
+
+impl DialogFixture {
+    fn right_button(&mut self, pressed: bool, at: [f32; 2]) -> Vec<GuiShellAction> {
+        let mut found = Vec::new();
+        let button = GuiPointerButton::Right;
+        let events = [
+            GuiInputEvent::PointerMoved(at),
+            GuiInputEvent::PointerButton { button, pressed },
+        ];
+        self.frame(&events, &mut found);
+        self.frame(&[], &mut found);
+        found
+    }
+}
+
+/// The menu of a part is open while the button is down; the menu of a sketch opens after it.
+#[test]
+fn a_drag_with_the_right_button_starts_the_command_in_its_direction() {
+    let east = [CURSOR[0] + 60., CURSOR[1] + 5.];
+    for opens_at_press in [true, false] {
+        let mut fixture = opened(MarkingMenuStyle::IconAndText);
+        let menu = fixture.request.commands.viewport_menu.take();
+        fixture.dialogs = OperationDialogs::default();
+        let shown = |token| menu.clone().map(|menu| GuiViewportMenu { token, ..menu });
+        let mut none = Vec::new();
+        fixture.frame(&[], &mut none);
+        assert_eq!(fixture.right_button(true, CURSOR), []);
+        if opens_at_press {
+            fixture.request.commands.viewport_menu = shown(7);
+            fixture.frame(&[], &mut none);
+        }
+        let mut found = fixture.right_button(false, east);
+        fixture.request.commands.viewport_menu = shown(7);
+        fixture.frame(&[], &mut found);
+        fixture.frame(&[], &mut found);
+        assert_eq!(found, run("Create.Revolve"), "at press: {opens_at_press}");
+    }
+}

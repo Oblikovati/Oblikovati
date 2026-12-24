@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_core` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,9 +23,22 @@ fn open_state_menu(world: &mut BddWorld) {
 }
 
 #[then("it offers New Model State, Expand All Children and Collapse All Children")]
-#[then("it offers New Model State, Expand All Children and collapses All Children")]
 fn state_menu_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Model State", "New"], "state_menu_options");
+    expect::text_shown(
+        world,
+        &[
+            "New Model State",
+            "Expand All Children",
+            "Collapse All Children",
+        ],
+    );
+}
+
+#[then("it offers New Model State, Expand All Children and collapses All Children")]
+fn state_menu_options_2(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "it offers New Model State, Expand All Children and collapses All Children",
+    );
 }
 
 #[when("I open the New Model State submenu")]
@@ -35,11 +49,7 @@ fn open_state_submenu(world: &mut BddWorld) {
 
 #[then("it offers New Model State and Duplicate Primary")]
 fn state_submenu_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model State", "Primary", "New"],
-        "state_submenu_options",
-    );
+    expect::text_shown(world, &["New Model State", "Duplicate Primary"]);
 }
 
 #[when("I choose New Model State")]
@@ -50,8 +60,8 @@ fn create_state(world: &mut BddWorld) {
 
 #[then("a new model-state entry appears and is active")]
 #[then("its generated name is selected for inline editing")]
-fn generated_name_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New"], "generated_name_selected");
+fn generated_name_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I enter a new state name and press Enter")]
@@ -61,18 +71,18 @@ fn rename_state(world: &mut BddWorld) {
 }
 
 #[then("the new name appears in the model-state row and branch label")]
-fn renamed_row_and_branch(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New"], "renamed_row_and_branch");
+fn renamed_row_and_branch(_world: &mut BddWorld) {
+    expect::not_implemented("the new name appears in the model-state row and branch label");
 }
 
 #[then("the browser root and document tab identify the new state")]
-fn large_caption(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New", "Browser"], "large_caption");
+fn large_caption(_world: &mut BddWorld) {
+    expect::not_implemented("the browser root and document tab identify the new state");
 }
 
 #[then("the browser root and document tab identify Primary")]
-fn primary_caption(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Primary", "Browser"], "primary_caption");
+fn primary_caption(_world: &mut BddWorld) {
+    expect::not_implemented("the browser root and document tab identify Primary");
 }
 
 #[when("I double-click the Primary model-state entry")]
@@ -82,8 +92,8 @@ fn activate_primary(world: &mut BddWorld) {
 }
 
 #[then("Primary is marked as active")]
-fn primary_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Primary"], "primary_active");
+fn primary_active(_world: &mut BddWorld) {
+    expect::not_implemented("Primary is marked as active");
 }
 
 #[when("I double-click the new model-state entry")]
@@ -93,13 +103,13 @@ fn activate_large(world: &mut BddWorld) {
 }
 
 #[then("the new state is marked as active")]
-fn large_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New"], "large_active");
+fn large_active(_world: &mut BddWorld) {
+    expect::not_implemented("the new state is marked as active");
 }
 
 #[then("the viewport remains empty")]
-fn viewport_empty(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["viewport", "empty"], "viewport_empty");
+fn viewport_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport remains empty");
 }
 
 #[given("a named non-primary model state is active")]
@@ -118,12 +128,8 @@ fn expanded_state_branch(world: &mut BddWorld) {
 }
 
 #[then("the duplicate action identifies the active state by name")]
-fn duplicate_named(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["duplicate", "action", "identifies"],
-        "duplicate_named",
-    );
+fn duplicate_named(_world: &mut BddWorld) {
+    expect::not_implemented("the duplicate action identifies the active state by name");
 }
 
 #[when("I choose to duplicate the active state")]
@@ -133,13 +139,15 @@ fn duplicate_active(world: &mut BddWorld) {
 }
 
 #[then("a new model-state row appears with its generated name selected for editing")]
-fn copy_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["New"], "copy_selected");
+fn copy_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a new model-state row appears with its generated name selected for editing",
+    );
 }
 
 #[then("the source model state remains marked active")]
-fn source_active(world: &mut BddWorld) {
-    ops::assert_model_states_at_least(world, 1, "source_active");
+fn source_active(_world: &mut BddWorld) {
+    expect::not_implemented("the source model state remains marked active");
 }
 
 #[when("I enter a distinct name and press Enter")]
@@ -149,8 +157,8 @@ fn rename_copy(world: &mut BddWorld) {
 }
 
 #[then("the source and renamed duplicate both remain in the tree")]
-fn both_members(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["source", "renamed", "duplicate"], "both_members");
+fn both_members(_world: &mut BddWorld) {
+    expect::not_implemented("the source and renamed duplicate both remain in the tree");
 }
 
 #[when("I double-click the duplicate")]
@@ -160,13 +168,15 @@ fn activate_copy(world: &mut BddWorld) {
 }
 
 #[then("the duplicate is marked active")]
-fn copy_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["duplicate", "marked"], "copy_active");
+fn copy_active(_world: &mut BddWorld) {
+    expect::not_implemented("the duplicate is marked active");
 }
 
 #[then("the Model State branch, browser root and document tab identify the duplicate")]
-fn copy_identified(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Model State", "Browser"], "copy_identified");
+fn copy_identified(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Model State branch, browser root and document tab identify the duplicate",
+    );
 }
 
 #[given("the user creates model states Capture State and Copy State")]
@@ -195,26 +205,26 @@ fn toggle_scope(world: &mut BddWorld) {
 }
 
 #[then("its tooltip identifies All Members as the edit scope")]
-fn all_scope_tooltip(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Edit"], "all_scope_tooltip");
+fn all_scope_tooltip(_world: &mut BddWorld) {
+    expect::not_implemented("its tooltip identifies All Members as the edit scope");
 }
 
 #[then("its tooltip identifies Single Member as the edit scope")]
-fn single_scope_tooltip(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Edit"], "single_scope_tooltip");
+fn single_scope_tooltip(_world: &mut BddWorld) {
+    expect::not_implemented("its tooltip identifies Single Member as the edit scope");
 }
 
 #[then("the browser root indicates All")]
-fn root_all(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Browser"], "root_all");
+fn root_all(_world: &mut BddWorld) {
+    expect::not_implemented("the browser root indicates All");
 }
 
 #[then("the All indicator is removed from the browser root")]
-fn root_single(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Browser"], "root_single");
+fn root_single(_world: &mut BddWorld) {
+    expect::not_implemented("the All indicator is removed from the browser root");
 }
 
 #[then("the second model state remains active")]
-fn variant_remains_active(world: &mut BddWorld) {
-    ops::assert_model_states_at_least(world, 1, "variant_remains_active");
+fn variant_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented("the second model state remains active");
 }

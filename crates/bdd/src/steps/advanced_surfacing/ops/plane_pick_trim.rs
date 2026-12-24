@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surfacing operations steps for construction planes, pick CV/hull, and trim/untrim (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive, exec_cmd,
@@ -165,8 +166,8 @@ fn when_trim_discarding_inside(world: &mut BddWorld) {
 }
 
 #[then("the patch shows a hole bounded by the curve")]
-fn then_patch_shows_hole(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_patch_shows_hole(_world: &mut BddWorld) {
+    expect::not_implemented("the patch shows a hole bounded by the curve");
 }
 
 #[then("the hidden region can be recovered later")]
@@ -202,8 +203,8 @@ fn when_place_region_pin(world: &mut BddWorld) {
 }
 
 #[then("no trim is performed")]
-fn then_no_trim_performed(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_no_trim_performed(_world: &mut BddWorld) {
+    expect::not_implemented("no trim is performed");
 }
 
 #[given("a patch trimmed with a hole")]
@@ -218,8 +219,8 @@ fn when_untrim_it(world: &mut BddWorld) {
 }
 
 #[then("the full untrimmed patch is restored")]
-fn then_full_untrimmed_patch_restored(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_full_untrimmed_patch_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the full untrimmed patch is restored");
 }
 
 #[given("a surface trimmed twice in sequence")]
@@ -235,6 +236,6 @@ fn when_untrim_with_stages_last(world: &mut BddWorld) {
 }
 
 #[then("only the second trim is removed")]
-fn then_only_second_trim_removed(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_only_second_trim_removed(_world: &mut BddWorld) {
+    expect::not_implemented("only the second trim is removed");
 }

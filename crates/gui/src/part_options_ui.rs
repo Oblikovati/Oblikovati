@@ -62,6 +62,7 @@ impl PartOptionsDraft {
         }
         ui.check_row("Look at sketch plane", &mut edited.look_at_sketch_plane);
         draw_startup_plane(ui, &mut edited.startup_sketch_plane);
+        draw_flat_corners(ui, edited.chamfer_flat_corners);
         if self.original != Some(accepted) {
             ui.text_colored(
                 crate::theme::error_accent(ui),
@@ -69,6 +70,17 @@ impl PartOptionsDraft {
             );
         }
     }
+}
+
+/// The option is visible but fixed, because the kernel has no pointed corner (#4394).
+fn draw_flat_corners(ui: &Ui, mut flat: bool) {
+    let disabled = ui.begin_disabled(true);
+    ui.check_row("Flat corner where three chamfers meet", &mut flat);
+    drop(disabled);
+    crate::declarative::disabled_reason::show(
+        ui,
+        "Not available: this version always makes a flat corner.",
+    );
 }
 
 fn draw_startup_plane(ui: &Ui, plane: &mut Option<WorkPlaneOrigin>) {

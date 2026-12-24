@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -62,8 +63,8 @@ fn published_preview_named_views_saved(world: &mut BddWorld) {
 
 #[then("Last Active and the part's named design views are displayed")]
 #[then("Last Active, the primary view, and the part's named design views are displayed")]
-fn published_preview_view_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "published_preview_view_rows");
+fn published_preview_view_rows(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Design View list closes")]
@@ -147,13 +148,13 @@ fn selections_select_part_tile(world: &mut BddWorld) {
 }
 
 #[then("the part thumbnail is highlighted")]
-fn selections_part_tile_lit(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part"], "selections_part_tile_lit");
+fn selections_part_tile_lit(_world: &mut BddWorld) {
+    expect::not_implemented("the part thumbnail is highlighted");
 }
 
 #[then("the file name field identifies the part")]
-fn selections_name_is_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "File", "Name"], "selections_name_is_part");
+fn selections_name_is_part(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field identifies the part");
 }
 
 #[given("the working folder contains `OpenDrawingA.odd` and `OpenPart.opd` as thumbnails")]
@@ -162,8 +163,8 @@ fn selections_staged_part_and_drawing_tiles(world: &mut BddWorld) {
 }
 
 #[then("the separate preview displays the part geometry")]
-fn selections_separate_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Part", "Preview"], "selections_separate_preview");
+fn selections_separate_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the separate preview displays the part geometry");
 }
 
 #[given("the Open dialog in the MCAD Software displays a saved part as a thumbnail")]

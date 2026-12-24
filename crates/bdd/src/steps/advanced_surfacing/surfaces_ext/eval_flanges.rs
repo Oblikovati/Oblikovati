@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extended surfacing steps for evaluation, SubD conversion, flanges, and seams (#4304).
 
+use crate::steps::expect;
 use crate::{
     steps::advanced_surfacing::shared::{
         add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
@@ -83,8 +84,8 @@ fn when_convert_subdiv_keep_originals(world: &mut BddWorld) {
 
 #[then("NURBS surfaces with the body's name and shader are created")]
 #[then("the subdivision body remains in the scene")]
-fn then_nurbs_from_subdiv_created(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_nurbs_from_subdiv_created(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("only a NURBS surface is selected")]
@@ -130,8 +131,8 @@ fn when_select_panel_boundary_r3(world: &mut BddWorld) {
 #[then("a rolled fillet is built inside the boundary")]
 #[then("the outline seen along the draft vector is unchanged")]
 #[then("a flange surface continues from the fillet's free edge")]
-fn then_rolled_fillet_built(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_rolled_fillet_built(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I enable the flange with length 10 mm")]
@@ -163,8 +164,8 @@ fn when_select_panel_outer_boundary(world: &mut BddWorld) {
 #[then("a flange 15 mm long is extruded along -Z tilted outward by 3 degrees")]
 #[then("the flange extends until its offset from the input curve equals the length value")]
 #[then("only that curve's draft uses 10 degrees")]
-fn then_drafted_flange_15mm(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_drafted_flange_15mm(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I set Length Mode to Projected")]
@@ -215,8 +216,8 @@ fn when_select_split_cos(world: &mut BddWorld) {
 
 #[then("rolled edges are built on both sides with a 4 mm minimum gap centred on the curve")]
 #[then("a ruled surface joins the bottom edges of the two flanges")]
-fn then_rolled_edges_4mm_gap(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_rolled_edges_4mm_gap(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I enable Closeout Flanges")]
@@ -246,8 +247,10 @@ fn when_create_seam_and_stitches(world: &mut BddWorld) {
 }
 
 #[then("a recessed seam follows the curve and stitch geometry is placed along it")]
-fn then_seam_and_stitches_created(world: &mut BddWorld) {
-    assert_min_bodies(world, 1);
+fn then_seam_and_stitches_created(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a recessed seam follows the curve and stitch geometry is placed along it",
+    );
 }
 
 #[given("a free 3D curve not on any surface")]

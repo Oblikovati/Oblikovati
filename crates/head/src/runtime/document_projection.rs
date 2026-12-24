@@ -195,6 +195,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies = self.active_body_rows();
         let bodies = bodies.map_err(|issue| issues.push(issue)).ok();
         browser_rows::sort_bodies(browser, bodies.unwrap_or_default());
+        browser.scans = self.scan_rows(issues);
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
     }

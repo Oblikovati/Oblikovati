@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_tooltip_any, assert_ui_absent,
     assert_ui_contains, bodies_list, create_named_sketch3d, ids_of_kind, start_tool, status_text,
 };
+use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_ON_FACE, wire::AddSketch3DSurfaceCurveArgs};
@@ -48,8 +49,8 @@ fn when_click_on_face_viewport(world: &mut BddWorld) {
 #[then("a spline preview follows the selected points on the face")]
 #[then("cyan point markers appear at the selected points")]
 #[then("the second point is the current spline endpoint")]
-fn then_curve_on_face_visual_feedback(world: &mut BddWorld) {
-    capture_and_verify_vulkan_frame(world, "curve-on-face-feedback");
+fn then_curve_on_face_visual_feedback(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(

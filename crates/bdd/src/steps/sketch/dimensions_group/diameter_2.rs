@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-diameter` part 2 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,13 +13,16 @@ fn restored_annotation_menu_open(world: &mut BddWorld) {
 
 #[then("annotation and diameter line disappear while the purple arc remains visible")]
 #[then("annotation and line disappear with the arc retained")]
-fn annotation_and_line_disappear_arc_retained(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_and_line_disappear_arc_retained(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("annotation 50 and its line return")]
-fn annotation_50_and_line_return(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_50_and_line_return(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 50 and its line return");
 }
 
 #[when("Diameter is explicitly chosen and placed")]
@@ -48,8 +52,8 @@ fn six_then_return(world: &mut BddWorld) {
 
 #[then("annotation 6 remains and the circle shrinks")]
 #[then("the circle visibly shrinks and its annotation shows 6")]
-fn annotation_6_and_circle_shrinks(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_6_and_circle_shrinks(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Measure selects the circle")]
@@ -59,9 +63,13 @@ fn measure_selects_circle(world: &mut BddWorld) {
 }
 
 #[then("Diameter is 6.000 mm and Radius is 3.000 mm")]
-#[then("its diameter is 6.000 mm and its radius is 3.000 mm")]
 fn measure_diameter_6_radius_3(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Diameter", "6.000 mm", "Radius", "3.000 mm"]);
+}
+
+#[then("its diameter is 6.000 mm and its radius is 3.000 mm")]
+fn measure_diameter_6_radius_3_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["diameter", "6.000 mm", "radius", "3.000 mm"]);
 }
 
 #[given("the circle already has a driving diameter")]
@@ -77,14 +85,16 @@ fn another_diameter_attempted(world: &mut BddWorld) {
 }
 
 #[then("Create Diameter Dimension reports Sketch dimension already exists with Cancel")]
-fn create_diameter_reports_duplicate_with_cancel(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn create_diameter_reports_duplicate_with_cancel(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Create Diameter Dimension reports Sketch dimension already exists with Cancel",
+    );
 }
 
 #[then("Ready is displayed with the original annotation retained")]
 #[then("the MCAD Software returns to Ready with the original annotation retained")]
-fn ready_with_original_annotation(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn ready_with_original_annotation(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("d45 is reopened with 6 mm selected")]
@@ -109,8 +119,8 @@ fn d45_reopened(world: &mut BddWorld) {
 }
 
 #[then("6 mm is selected")]
-fn six_mm_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn six_mm_selected(_world: &mut BddWorld) {
+    expect::not_implemented("6 mm is selected");
 }
 
 #[when("Escape twice is performed")]
@@ -127,23 +137,23 @@ fn place_d45_initial_then_edit_6(world: &mut BddWorld) {
 
 #[then("annotation 7.908 and the larger circle return")]
 #[then("the circle enlarges and the annotation reads 7.908")]
-fn annotation_7908_and_larger_circle(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_7908_and_larger_circle(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the annotation disappears while the circle remains")]
 #[then("the annotation disappears while the larger circle remains")]
-fn annotation_disappears_circle_remains(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_disappears_circle_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("annotation 7.908 returns")]
 fn annotation_7908_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "7.908");
 }
 
 #[then("annotation 6 and the smaller circle return")]
 #[then("the smaller circle and annotation 6 return")]
-fn annotation_6_and_smaller_circle(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_6_and_smaller_circle(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

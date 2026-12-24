@@ -2,17 +2,18 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (dimension_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Stretch reaches endpoint entry without a dimensional question")]
-fn reaches_endpoint_no_dim_q(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reaches_endpoint_no_dim_q(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch reaches endpoint entry without a dimensional question");
 }
 
 #[then("Stretch closes and the original visible diagonal and d150 remain")]
-fn stretch_closes_diag_d150_remain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn stretch_closes_diag_d150_remain(_world: &mut BddWorld) {
+    expect::not_implemented("Stretch closes and the original visible diagonal and d150 remain");
 }
 
 #[given(
@@ -44,8 +45,8 @@ fn invoke_dim_d151(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension instead shows d151 as 4.9348926 mm near the rectangle")]
-fn edit_dim_d151_shown(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn edit_dim_d151_shown(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension instead shows d151 as 4.9348926 mm near the rectangle");
 }
 
 #[when("its existing value is accepted and the command exited")]
@@ -59,15 +60,19 @@ fn four_undos(world: &mut BddWorld) {
 }
 
 #[then("d151 and d150 annotations disappear on the second and fourth Undo respectively")]
-fn d151_d150_disappear(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn d151_d150_disappear(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "d151 and d150 annotations disappear on the second and fourth Undo respectively",
+    );
 }
 
 #[then(
     "the original visible fixture returns to its pre-dimension state with 122 dimensions needed"
 )]
-fn original_fixture_pre_dim(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn original_fixture_pre_dim(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the original visible fixture returns to its pre-dimension state with 122 dimensions needed",
+    );
 }
 
 #[given("two separate horizontal fixture lines are visible")]
@@ -81,11 +86,11 @@ fn dim_selects_spacing_pair(world: &mut BddWorld) {
 }
 
 #[then("the extension lines span the two fixture rows")]
-fn extension_lines_span_rows(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn extension_lines_span_rows(_world: &mut BddWorld) {
+    expect::not_implemented("the extension lines span the two fixture rows");
 }
 
 #[then("Edit Dimension shows reused d150 as 98.7655386 mm")]
-fn edit_dim_spacing_98(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn edit_dim_spacing_98(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension shows reused d150 as 98.7655386 mm");
 }
