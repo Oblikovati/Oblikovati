@@ -78,7 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_free = self.workspace.repl().active_tool().is_none()
             && !self.shell.property_panel().is_open()
             && self.sketch3d_panels.active_panel().is_none()
-            && self.active_sketch_index().is_none();
+            && self.active_sketch().is_none();
         let environment = self.workspace.active_environment();
         let has_menu = [BASE_ENVIRONMENT, SKETCH3_D_ENVIRONMENT].contains(&environment);
         (is_free && has_menu && self.is_active_part()).then_some(environment)

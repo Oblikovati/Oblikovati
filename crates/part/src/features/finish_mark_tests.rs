@@ -12,6 +12,7 @@ use crate::{
     kernel::{NamedFaceMesh, PrismMeshOptions, finish_appearance_rgba},
 };
 use oblikovati_command_core::PanelValue;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -114,7 +115,8 @@ fn mark_triangles(part: &mut Fixture) -> usize {
 fn marked(args: Value) -> Fixture {
     let (mut part, _) = block();
     let mut args = args;
-    args["sketchIndex"] = json!(add_lines(&mut part, 100, 2.5, &CROSS));
+    let cross = add_lines(&mut part, 100, 2.5, &CROSS);
+    args["sketchIndex"] = json!(part.position(cross));
     assert_eq!(part.add("mark", args)["name"], "Mark1");
     part.assert_volume(2.0);
     part
@@ -133,7 +135,7 @@ fn a_mark_shows_its_curves_and_goes_through_the_body() {
 fn a_mark_names_the_arguments_that_it_cannot_do() {
     let (mut part, top) = block();
     let sketch = add_lines(&mut part, 100, 2.5, &CROSS);
-    let base = json!({ "sketchIndex": sketch });
+    let base = json!({ "sketchIndex": part.position(sketch) });
     for (key, value) in [
         ("entities", json!([])),
         ("entities", json!([100])),
@@ -151,7 +153,7 @@ fn a_mark_does_not_wrap_on_a_round_face() {
     let mut part = rod();
     let sketch = add_lines(&mut part, 200, 1.0, &[[[0.6, 0.0], [0.7, 0.1]]]);
     let args = json!({
-        "sketchIndex": sketch, "method": "wrap", "faceRefs": [part.round_face()],
+        "sketchIndex": part.position(sketch), "method": "wrap", "faceRefs": [part.round_face()],
     });
     let error = part.try_add("mark", args).unwrap_err();
     assert!(
@@ -194,7 +196,7 @@ fn a_body_keeps_its_threads_its_marks_and_its_colors() {
         })
     };
     part.add("finish", json!({ "faceRefs": [top], "appearance": "Gold" }));
-    part.add("mark", json!({ "sketchIndex": line }));
+    part.add("mark", json!({ "sketchIndex": part.position(line) }));
     part.add("thread", thread("0 mm"));
     let one = shown(&mut part);
     part.add("thread", thread("20 mm"));
@@ -218,6 +220,35 @@ fn a_fillet_keeps_the_color_of_the_other_faces() {
     let edge = edge.trim_start_matches("edge:");
     part.add("fillet", json!({ "edgeRefs": [edge], "radius": "1 mm" }));
     assert_eq!(shown(&mut part)[0], 1);
+}
+
+/// A feature that changes the shape keeps the lines, but not where it removed the face.
+#[test]
+fn a_later_cut_keeps_the_thread_and_the_mark_beside_it() {
+    let mut part = rod();
+    let side = part.round_face();
+    let line = add_lines(&mut part, 200, 3.0, &[[[-0.2, 0.0], [0.2, 0.0]]]);
+    part.add("mark", json!({ "sketchIndex": part.position(line) }));
+    part.add(
+        "thread",
+        json!({ "faceRef": side, "designation": "M10x1.5", "length": "30 mm", "offset": "0 mm" }),
+    );
+    let before = shown(&mut part);
+    let mut outline = Sketch2D::default();
+    let center = SketchEntityId(301);
+    outline.add_point(center, [0.0, 0.0]).unwrap();
+    outline
+        .add_circle(SketchEntityId(302), center, 1.0)
+        .unwrap();
+    let outline = part.doc.add_sketch("Cut", SketchPlane::xy(), outline);
+    let cut = json!({
+        "sketchIndex": part.position(outline.unwrap().0), "distance": "10 mm", "operation": "cut",
+    });
+    part.add("extrude", cut);
+    let after = shown(&mut part);
+    assert_eq!(after[2], before[2], "the mark is on the other end");
+    let kept = after[1] as f64 / before[1] as f64;
+    assert!((0.55..0.75).contains(&kept), "{before:?} {after:?}");
 }
 
 /// The number of colored faces, of thread triangles, and of mark triangles of the only body.

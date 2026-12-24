@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Stateless ImGui control, diagnostic, and lifecycle action renderers for [`PropertyPanelSpec`].
 
-use super::{CustomViewDrawer, PropertyPanelEvent, values::control_id};
+use super::{CustomViewDrawer, PropertyPanelEvent};
 use crate::accessible_controls::AccessibleControls;
 use imgui::{CollapsingHeader, StyleColor, Ui};
 use oblikovati_command_core::{
@@ -66,10 +66,17 @@ pub(super) fn draw_section(
     crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
     section.collapsed = !opened;
     if !opened {
+        // The text of an open section can be the same as the label of a control in it.
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::Button,
+            &section.title,
+            true,
+        );
         return;
     }
     for control in &mut section.controls {
-        let is_disabled = control_id(control).is_some_and(|id| disabled.contains(id));
+        let is_disabled = disabled.contains(control.id());
         let _state = ui.begin_disabled(is_disabled);
         draw_control(ui, control, active_selector, custom_drawer, events);
     }
@@ -147,7 +154,7 @@ fn draw_simple_control(
         PanelControlSpec::CustomView { label, view_id, .. } => {
             draw_custom_view(ui, label, view_id, custom_drawer);
         }
-        _ => {}
+        other => super::table::draw_button_or_table(ui, other, events),
     }
 }
 
@@ -259,7 +266,19 @@ fn draw_radio_choice(
     ui.plain_text(label);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, label, true);
     for (idx, opt) in options.iter().enumerate() {
+        if idx > 0 {
+            continue_line(ui, opt);
+        }
         draw_radio_option(ui, id, idx, opt, selected, events);
+    }
+}
+
+/// Stay on this line while the next option fits in the panel.
+fn continue_line(ui: &Ui, option: &str) {
+    ui.same_line();
+    let mark = ui.frame_height() + ui.clone_style().item_inner_spacing[0];
+    if ui.content_region_avail()[0] < mark + ui.calc_text_size(option)[0] {
+        ui.new_line();
     }
 }
 
@@ -284,9 +303,6 @@ fn draw_radio_option(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    if idx > 0 {
-        ui.same_line();
-    }
     let is_selected = selected == opt;
     let clicked = ui.radio_row(format!("{opt}##rad-{id}-{idx}"), is_selected);
     let checked = Some(is_selected || clicked);

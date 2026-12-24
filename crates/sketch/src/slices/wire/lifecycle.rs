@@ -46,7 +46,8 @@ fn list_sketches(ctx: &SketchWireContext<'_>) -> Result<Vec<u8>, Error> {
         .sketches
         .sketches()
         .iter()
-        .map(|sk| sketch_info(ctx, sk))
+        .zip(0..)
+        .map(|(sketch, index)| sketch_info(ctx, index, sketch))
         .collect();
     encode_reply(&ListSketchesResult {
         sketches: Some(sketches),
@@ -56,7 +57,7 @@ fn list_sketches(ctx: &SketchWireContext<'_>) -> Result<Vec<u8>, Error> {
 fn get_sketch_info(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_args(METHOD_SKETCH_GET, request)?;
     let placed = get_sketch(ctx.sketches, args.sketch_index)?;
-    encode_reply(&sketch_info(ctx, placed))
+    encode_reply(&sketch_info(ctx, args.sketch_index, placed))
 }
 
 fn delete_sketch(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -76,7 +77,7 @@ fn edit_sketch(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     ctx.session.editing_sketch = Some(id.0);
     encode_reply(&EditSketchResult {
-        sketch_index: id.0 as i64,
+        sketch_index: args.sketch_index,
         editing: true,
     })
 }
@@ -88,7 +89,7 @@ fn exit_edit_sketch(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<V
         ctx.session.editing_sketch = None;
     }
     encode_reply(&EditSketchResult {
-        sketch_index: id.0 as i64,
+        sketch_index: args.sketch_index,
         editing: false,
     })
 }
@@ -98,7 +99,7 @@ fn set_property(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     apply_sketch_property(ctx, id, args.property.trim(), args.value.trim())?;
     let placed = get_sketch(ctx.sketches, args.sketch_index)?;
-    encode_reply(&sketch_info(ctx, placed))
+    encode_reply(&sketch_info(ctx, args.sketch_index, placed))
 }
 
 fn apply_sketch_property(
@@ -177,13 +178,14 @@ fn apply_style_field(style: &mut SketchLineStyle, prop: &str, val: &str) -> Resu
 fn solve_sketch(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_args(METHOD_SKETCH_SOLVE, request)?;
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let reply = run_sketch_solver(ctx, id)?;
+    let reply = run_sketch_solver(ctx, id, args.sketch_index)?;
     encode_reply(&reply)
 }
 
 fn run_sketch_solver(
     ctx: &mut SketchWireContext<'_>,
     id: DocumentSketchId,
+    sketch_index: i64,
 ) -> Result<SolveSketchResult, Error> {
     let out = clone_sketch_geom(ctx, id)?
         .solve(&ctx.host.parameters, SolveOptions::default(), || false)
@@ -193,7 +195,7 @@ fn run_sketch_solver(
     ctx.sketches
         .replace_geometry(id, out.into_candidate())
         .map_err(|e| Error(e.to_string()))?;
-    Ok(build_solve_reply(id, dof, status, conv))
+    Ok(build_solve_reply(sketch_index, dof, status, conv))
 }
 
 fn analyze_solved_candidate(
@@ -207,13 +209,13 @@ fn analyze_solved_candidate(
 }
 
 fn build_solve_reply(
-    id: DocumentSketchId,
+    sketch_index: i64,
     dof: i64,
     status: ConstraintStatus,
     converged: bool,
 ) -> SolveSketchResult {
     SolveSketchResult {
-        sketch_index: id.0 as i64,
+        sketch_index,
         dof,
         status: crate::Sketch2D::constraint_status_name(status),
         converged,
@@ -323,9 +325,10 @@ fn resolve_copy_selection(
     }
 }
 
-fn sketch_info(ctx: &SketchWireContext<'_>, placed: &PlacedSketch) -> SketchInfo {
+fn sketch_info(ctx: &SketchWireContext<'_>, index: i64, placed: &PlacedSketch) -> SketchInfo {
     let (dof, healthy) = sketch_dof_and_health(ctx, placed);
     let mut info = base_sketch_info(placed, dof, healthy);
+    info.index = index;
     info.editing = ctx.session.editing_sketch == Some(placed.id().0);
     info.shared = ctx.session.shared_sketches.contains(&placed.id().0);
     info.defer_updates = ctx.session.deferred_sketches.contains(&placed.id().0);
@@ -347,7 +350,6 @@ fn first_dependent<'a>(ctx: &'a SketchWireContext<'_>, sketch: u64) -> Option<&'
 
 fn base_sketch_info(p: &PlacedSketch, dof: i64, healthy: bool) -> SketchInfo {
     SketchInfo {
-        index: p.id().0 as i64,
         name: p.name().to_owned(),
         plane: placement_plane_name(p.placement()),
         visible: p.visible(),

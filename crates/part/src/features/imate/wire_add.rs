@@ -114,7 +114,8 @@ pub(crate) fn wire_add(
     let imate =
         IMateDefinition::from_recipe(recipe).map_err(|cause| wire_err(KIND_IMATE, cause))?;
     let definition = PartFeatureDefinition::IMate(Box::new(imate));
-    Ok((json_name(v, "iMate"), definition))
+    // The next number follows: "iMate:1", as an assembly shows and matches the names.
+    Ok((json_name(v, "iMate:"), definition))
 }
 
 fn empty_recipe(relation: Relation) -> IMateRecipe {

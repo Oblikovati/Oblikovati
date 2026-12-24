@@ -100,6 +100,7 @@ impl ExtentRequest<'_> {
         &mut self,
         profile: ExtrudedProfile,
     ) -> Result<SketchPrismDefinition, DomainError> {
+        self.require_text(&["extent", "direction", SECOND.extent])?;
         let extent = self.word("extent");
         if self.is_directional(&extent) {
             return self.directional(profile);
@@ -117,6 +118,19 @@ impl ExtentRequest<'_> {
     fn word(&self, key: &str) -> String {
         let text = self.args.get(key).and_then(Value::as_str);
         text.unwrap_or_default().trim().to_ascii_lowercase()
+    }
+
+    /// Without this check a number would count as an argument that is absent.
+    fn require_text(&self, keys: &[&str]) -> Result<(), DomainError> {
+        let given = |key: &&&str| self.args.get(**key).is_some_and(|raw| !raw.is_null());
+        let wrong = keys
+            .iter()
+            .filter(given)
+            .find(|key| !self.args[**key].is_string());
+        wrong.map_or(Ok(()), |key| {
+            let got = format!("{SUBJECT} {key} {}", self.args[*key]);
+            Err(wire_err(got, "a text"))
+        })
     }
 
     fn has(&self, key: &str) -> bool {

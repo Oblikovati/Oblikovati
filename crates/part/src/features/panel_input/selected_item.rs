@@ -53,7 +53,7 @@ pub(crate) fn selected_item(
 
 fn sketch_item(input: &PanelInput<'_>, item: &str) -> Result<SelectedItem, DomainError> {
     let SketchPick { sketch, item } = input.sketch_pick(FIELD, item)?;
-    let sketch = DocumentSketchId(sketch);
+    let sketch = sketch.id;
     match item {
         Some((kind, number)) if kind == "entity" => {
             Ok(SelectedItem::Curve(sketch, SketchEntityId(number)))

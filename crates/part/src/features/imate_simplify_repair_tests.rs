@@ -38,7 +38,7 @@ fn an_imate_has_the_first_solution_of_its_type() {
             _ => "3 mm",
         };
         let args = json!({ "faceRef": top, "type": kind, size: value, "maximum": value });
-        assert_eq!(part.add("iMate", args)["name"], "iMate1");
+        assert_eq!(part.add("iMate", args)["name"], "iMate:1");
         let imate = imate(&part);
         assert_eq!(
             (imate.solution, imate.max_limit.as_str()),
@@ -104,7 +104,7 @@ fn two_bodies() -> (Fixture, [String; 2]) {
     let sketch = sketch.unwrap().0;
     part.add(
         "extrude",
-        json!({ "sketchIndex": sketch, "distance": "2 mm" }),
+        json!({ "sketchIndex": part.position(sketch), "distance": "2 mm" }),
     );
     let [big, small] = body_keys(&mut part).try_into().unwrap();
     (part, [big, small])

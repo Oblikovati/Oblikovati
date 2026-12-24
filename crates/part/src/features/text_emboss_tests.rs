@@ -64,7 +64,7 @@ impl TextSketch {
 
     fn write(&mut self, text: &str, at: [f64; 2]) -> u64 {
         let args = AddTextArgs {
-            sketch_index: 900,
+            sketch_index: 0,
             anchor: Some(at.to_vec()),
             text: text.into(),
             height: "5 mm".into(),
@@ -72,7 +72,7 @@ impl TextSketch {
         };
         let text: AddEntityIDResult = self.call(METHOD_SKETCH_ADD_TEXT, &args);
         let args = SetTextFontArgs {
-            sketch_index: 900,
+            sketch_index: 0,
             entity_id: text.entity_id,
             family: String::new(),
             path: FONT.into(),
@@ -104,8 +104,14 @@ impl TextPart {
         Self { part, sketch, text }
     }
 
+    /// The API index of the sketch; the item texts have its identity.
+    fn index(&self) -> i64 {
+        let sketches = self.part.doc.sketches();
+        sketches.path_index(DocumentSketchId(self.sketch)).unwrap()
+    }
+
     fn args(&self) -> Value {
-        json!({ "sketchIndex": self.sketch, "textEntity": self.text, "depth": "1 mm" })
+        json!({ "sketchIndex": self.index(), "textEntity": self.text, "depth": "1 mm" })
     }
 }
 
@@ -158,7 +164,7 @@ fn a_text_does_not_stop_the_profiles_of_its_sketch() {
         square.add_line(SketchEntityId(id), ends).unwrap();
     }
     let mut label = TextPart::new(square, "I");
-    let args = json!({ "sketchIndex": label.sketch, "profileIndex": 0, "depth": "1 mm" });
+    let args = json!({ "sketchIndex": label.index(), "profileIndex": 0, "depth": "1 mm" });
     label.part.add("emboss", args);
     assert_volume(&mut label.part, 2.001);
 }

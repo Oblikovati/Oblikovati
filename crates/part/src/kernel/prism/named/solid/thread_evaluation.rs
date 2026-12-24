@@ -7,6 +7,7 @@ use super::blend::thread::{
 use super::display_marks::inherit_display;
 use super::*;
 use crate::feature::thread::ResolvedThread;
+use crate::kernel::prism::FaceLines;
 
 impl NamedSolid {
     /// Inspect one named face and return its cylindrical/conical thread geometry if eligible.
@@ -38,12 +39,18 @@ impl NamedSolid {
         })
     }
 
-    /// Borrow cosmetic thread overlay triangles attached to this solid by Thread features.
-    pub fn thread_overlay_triangles(&self) -> &[crate::kernel::DisplayTriangle] {
+    /// The thread lines on the faces of this solid.
+    pub(crate) fn thread_overlays(&self) -> &[FaceLines] {
         match self {
             Self::Prism(_) => &[],
-            Self::Derived(body) => body.thread_overlay_triangles(),
+            Self::Derived(body) => body.thread_overlays(),
         }
+    }
+
+    /// The triangles of all thread lines that this solid shows.
+    pub fn thread_overlay_triangles(&self) -> Vec<crate::kernel::DisplayTriangle> {
+        let lines = self.thread_overlays().iter();
+        lines.flat_map(|face| &face.triangles).copied().collect()
     }
 
     /// Compute cosmetic thread overlay triangles for a live preview before committing.
@@ -98,8 +105,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .name_topology(self.history, self.document, feature)
             .map_err(|message| thread_failure(feature, message))?;
         inherit_display(&mut named, body);
-        let mut threads = body.thread_overlay_triangles().to_vec();
-        threads.extend(overlays);
+        let mut threads = body.thread_overlays().to_vec();
+        threads.push(FaceLines {
+            face: input.face,
+            triangles: overlays,
+        });
         named.set_thread_overlays(threads);
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }

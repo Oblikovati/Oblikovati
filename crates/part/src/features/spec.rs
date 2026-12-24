@@ -352,8 +352,8 @@ pub(crate) mod prelude {
                 eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
                 resolve_solid_target_body,
             },
-            first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
-            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, wire_err,
+            first_scalar_f64, json_bool, json_name, plane_at_index, resolve_origin_or_work_plane,
+            scalar, scalar_f64_at, scalar_int, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{

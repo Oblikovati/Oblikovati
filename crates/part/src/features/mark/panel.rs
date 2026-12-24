@@ -48,7 +48,7 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         ("Wrap to Face", "wrap"),
     ];
     let mut args = json!({
-        "sketchIndex": sketch,
+        "sketchIndex": sketch.index,
         "entities": entities(input, &curves)?,
         "type": input.choice_as("type", &types)?,
         "method": input.choice_as("method", &methods)?,

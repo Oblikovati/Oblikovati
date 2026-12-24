@@ -85,7 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.
     fn preview_key(&self) -> Option<PreviewKey> {
-        self.active_sketch_index()?;
+        self.active_sketch()?;
         let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {

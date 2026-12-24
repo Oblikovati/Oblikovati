@@ -73,7 +73,7 @@ pub fn add_empty_test_sketch(h: &mut Harness, name: &str, plane: SketchPlane) ->
     h.sketches
         .add(id, name, plane, Sketch2D::default())
         .expect("add sketch");
-    id.0 as i64
+    h.sketches.wire_index(id).expect("position")
 }
 
 /// Draw in a sketch with four new identities; the reply is the identity of the curve.
@@ -83,8 +83,8 @@ pub fn draw(
     build: impl FnOnce(&mut Sketch2D, [SketchEntityId; 4]) -> SketchEntityId,
 ) -> u64 {
     let ids = std::array::from_fn(|_| SketchEntityId(h.alloc.allocate().expect("id")));
-    let sketch = DocumentSketchId(sk as u64);
-    let mut geometry = h.sketches.get(sketch).expect("sketch").geometry().clone();
+    let placed = h.sketches.at_wire_index(sk).expect("sketch");
+    let (sketch, mut geometry) = (placed.id(), placed.geometry().clone());
     let curve = build(&mut geometry, ids);
     h.sketches
         .replace_geometry(sketch, geometry)

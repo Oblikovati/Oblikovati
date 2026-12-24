@@ -9,9 +9,26 @@ use oblikovati_api::{
     wire::{EditFeatureArgs, ScalarEdit, featureargs},
 };
 use oblikovati_part::PartFeatureKind;
+use oblikovati_sketch::DocumentSketchId;
 use serde_json::json;
 
 impl PartFixture {
+    pub(crate) fn create_loft(&mut self) -> u64 {
+        let (s1, _) = circle_sketch_2d(1.5);
+        let (s2, _) = circle_sketch_2d(0.8);
+        let sk1 = self.doc.add_sketch("Loft1", xy_plane(0.0), s1).unwrap();
+        let sk2 = self.doc.add_sketch("Loft2", xy_plane(3.0), s2).unwrap();
+        self.add_feature(
+            featureargs::KIND_LOFT,
+            json!({ "sections": [{ "sketchIndex": self.position(sk1) }, { "sketchIndex": self.position(sk2) }] }),
+        )
+    }
+
+    /// The API index of a sketch.
+    pub(crate) fn position(&self, sketch: DocumentSketchId) -> i64 {
+        self.doc.sketches().wire_index(sketch).unwrap()
+    }
+
     /// Make one feature of this file, or give the kind to the surfacing fixture.
     pub(crate) fn modify_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
         match kind {
@@ -28,7 +45,7 @@ impl PartFixture {
             PartFeatureKind::Mark => {
                 self.keep_only_the_base_box();
                 let sketch = self.add_line(4.0, [1.0, 1.0], [2.0, 2.0]);
-                self.add_feature("mark", json!({ "sketchIndex": sketch }))
+                self.add_feature("mark", json!({ "sketchIndex": self.position(sketch) }))
             }
             PartFeatureKind::Ucs => self.add_feature("ucs", json!({})),
             PartFeatureKind::BendPart => self.create_bend(),
@@ -70,9 +87,9 @@ impl PartFixture {
         }]);
     }
 
-    fn add_line(&mut self, z: f64, start: [f64; 2], end: [f64; 2]) -> u64 {
+    fn add_line(&mut self, z: f64, start: [f64; 2], end: [f64; 2]) -> DocumentSketchId {
         let line = line_sketch_2d(start, end);
-        self.doc.add_sketch("Line", xy_plane(z), line).unwrap().0
+        self.doc.add_sketch("Line", xy_plane(z), line).unwrap()
     }
 
     fn create_bend(&mut self) -> u64 {
@@ -81,7 +98,7 @@ impl PartFixture {
         self.add_feature(
             featureargs::KIND_BEND_PART,
             json!({
-                "sketchIndex": sketch, "bendType": "radiusAndAngle",
+                "sketchIndex": self.position(sketch), "bendType": "radiusAndAngle",
                 "radius": "50 mm", "angle": "10 deg",
             }),
         )
@@ -92,7 +109,8 @@ impl PartFixture {
         self.keep_only_the_base_box();
         let pin = rect_sketch_2d(0.5, 0.5, 0.5, 0.5);
         let pin = self.doc.add_sketch("Pin", xy_plane(0.0), pin).unwrap();
-        let pin = json!({ "sketchIndex": pin.0, "distance": "50 mm", "operation": "join" });
+        let pin =
+            json!({ "sketchIndex": self.position(pin), "distance": "50 mm", "operation": "join" });
         let source = self.add_feature(featureargs::KIND_EXTRUDE, pin);
         self.add_line(0.0, [2.0, 2.0], [3.0, 3.0]);
         let points = [[2.0, 2.0, 0.0], [3.0, 3.0, 0.0]];
@@ -105,7 +123,7 @@ impl PartFixture {
     fn create_thread(&mut self) -> u64 {
         let (circle, _) = circle_sketch_2d(0.5);
         let sketch = self.doc.add_sketch("Rod", xy_plane(20.0), circle).unwrap();
-        let rod = json!({ "sketchIndex": sketch.0, "distance": "30 mm" });
+        let rod = json!({ "sketchIndex": self.position(sketch), "distance": "30 mm" });
         self.add_feature(featureargs::KIND_EXTRUDE, rod);
         let part = self.eval.evaluate(&mut self.doc).unwrap();
         let side = part.pick_face([5.0, 0.0, 21.0], [-1.0, 0.0, 0.0]).unwrap();

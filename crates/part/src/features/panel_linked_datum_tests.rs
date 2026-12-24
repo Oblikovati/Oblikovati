@@ -2,7 +2,7 @@
 //! Work planes, axes, and points that follow the geometry of the part (#4425).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
-    args_fixture::{Fixture, fixture, selected, typed},
+    args_fixture::{Fixture, fixture, identity_in, selected, typed},
 };
 use crate::{feature::FeatureId, tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3};
 use oblikovati_api::wire::{
@@ -284,12 +284,12 @@ fn a_selection_that_gives_no_datum_is_refused() {
 fn the_api_makes_lists_and_changes_a_linked_datum() {
     let mut part = fixture();
     let axis = json!({ "kind": "plane-intersection", "refs": [XY, YZ] });
-    let index = part.request(METHOD_WORK_AXES_CREATE, &axis).unwrap()["index"].clone();
+    let axis = identity_in(&part.request(METHOD_WORK_AXES_CREATE, &axis).unwrap());
     part.assert_axis([0.0; 3], [0.0, 1.0, 0.0]);
     let list = part.request(METHOD_WORK_AXES_LIST, &json!({})).unwrap();
     let axes = list["axes"].as_array().unwrap();
     assert_eq!(axes.last().unwrap()["kind"], "plane-intersection");
-    let change = json!({ "id": index, "args": { "refs": [XY, "origin/plane/xz"] } });
+    let change = json!({ "id": axis, "args": { "refs": [XY, "origin/plane/xz"] } });
     part.request(METHOD_FEATURES_EDIT, &change).unwrap();
     part.assert_axis([0.0; 3], [1.0, 0.0, 0.0]);
 }

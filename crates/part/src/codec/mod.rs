@@ -144,6 +144,7 @@ fn encode_optional_sections(
     if let Some(study) = doc.shape_generator_study() {
         part_pkg = part_pkg.with_shape_generator(Some(study))?;
     }
+    part_pkg = part_pkg.with_export_objects(doc.export_objects())?;
     if !doc.body_names().is_empty() {
         part_pkg = part_pkg.with_body_names(doc.body_names())?;
     }
@@ -222,6 +223,7 @@ fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), 
     extras.model_states = pkg.restore_model_states()?.unwrap_or_default();
     extras.origin_visibility = pkg.restore_origin_visibility()?;
     extras.ipart_factory = pkg.restore_ipart_factory()?;
+    extras.export_objects = pkg.restore_export_objects()?;
     extras.shape_generator = pkg.restore_shape_generator()?;
     extras.body_names = pkg.restore_body_names()?;
     extras.sketch_settings = SketchCodec::restore_sketch_settings(&pkg.raw)?;

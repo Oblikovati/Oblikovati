@@ -43,7 +43,7 @@ impl EvaluatedPart {
             (body.thread_overlay_triangles(), THREAD_COLOR),
             (body.mark_overlay_triangles(), MARK_COLOR),
         ] {
-            shown.extend((!lines.is_empty()).then(|| (Some(color), overlay_mesh(lines))));
+            shown.extend((!lines.is_empty()).then(|| (Some(color), overlay_mesh(&lines))));
         }
         Ok(shown
             .into_iter()

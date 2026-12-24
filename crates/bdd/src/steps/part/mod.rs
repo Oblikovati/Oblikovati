@@ -5,6 +5,7 @@ mod live_extrude;
 mod part_viewport;
 mod shared;
 mod shared_fixtures;
+mod widget_wait;
 
 mod dressup_group;
 mod extrusion_group;

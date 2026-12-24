@@ -70,6 +70,7 @@ mod wire_documents;
 pub(crate) mod wire_ext;
 pub(crate) mod wire_freeform;
 pub(crate) mod wire_helpers;
+mod wire_index;
 mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;
@@ -116,11 +117,15 @@ mod dressup_args_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod export_objects_tests;
+#[cfg(test)]
 mod finish_mark_tests;
 #[cfg(test)]
 mod fit_mesh_face_tests;
 #[cfg(test)]
 mod imate_simplify_repair_tests;
+#[cfg(test)]
+mod ipart_author_tests;
 #[cfg(test)]
 mod item_outline_tests;
 #[cfg(test)]
