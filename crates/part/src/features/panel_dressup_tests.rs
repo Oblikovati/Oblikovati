@@ -126,6 +126,42 @@ fn the_shell_panel_uses_the_faces_the_thickness_and_the_side() {
     assert!(part.volume() > 1.0, "{}", part.volume());
 }
 
+/// The walls are on both sides of the faces, but the wall of one face has its own thickness.
+#[test]
+fn the_shell_panel_gives_one_face_its_own_wall_on_both_sides() {
+    let mut part = box_part();
+    let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+    let side = part.face([1.5, 0.0, 1.0], [0.0, -1.0, 0.0]);
+    let values = [
+        ("remove_faces", selected([&top])),
+        ("thickness", typed("2 mm")),
+        ("direction", chosen("Both")),
+        ("override_faces", selected([&side])),
+        ("override_thickness", typed("1 mm")),
+    ];
+    part.panel(Kind::Shell, &values);
+    let outside = 1.2 * 1.15 * 2.1;
+    let hollow = 0.8 * 0.85 * 1.9;
+    part.assert_volume(outside - hollow);
+}
+
+#[test]
+fn the_shell_panel_rounds_the_outer_corners() {
+    let volume = |form: &str| {
+        let mut part = box_part();
+        let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+        let values = [
+            ("remove_faces", selected([&top])),
+            ("thickness", typed("1 mm")),
+            ("direction", chosen("Outside")),
+            ("shell_type", chosen(form)),
+        ];
+        part.panel(Kind::Shell, &values);
+        part.volume()
+    };
+    assert!(volume("Rounded") < volume("Sharp"));
+}
+
 #[test]
 fn delete_face_and_replace_face_refuse_options_without_an_engine() {
     let mut part = box_part();
