@@ -37,7 +37,7 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     let is_base = panel.command_id == "Drawing.BaseView";
     // Only a new base view selects a model, and only it makes more views at the same time.
     match (is_new, is_base) {
-        (true, true) => {}
+        (true, true) => add_browse_button(panel),
         (true, false) => remove(panel, "model"),
         (false, _) => {
             remove(panel, "projected");
@@ -50,6 +50,22 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     for (link, field) in [("scale_link", "scale"), ("style_link", "style")] {
         let is_linked = is_checked(panel, link);
         panel.set_enabled(field, !is_linked);
+    }
+}
+
+/// The user finds the file of the model in a dialog, or types its name in the field above.
+fn add_browse_button(panel: &mut PropertyPanelSpec) {
+    for section in &mut panel.sections {
+        let file = section.controls.iter().position(|it| it.id() == "model");
+        let Some(file) = file else {
+            continue;
+        };
+        let button = PanelControlSpec::Button {
+            id: "browse".into(),
+            label: "Browse".into(),
+            enabled: true,
+        };
+        section.controls.insert(file + 1, button);
     }
 }
 

@@ -8,6 +8,9 @@ mod breaks;
 mod hatch;
 mod model_curves;
 mod model_edges;
+mod shading;
+#[cfg(test)]
+mod shading_tests;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -17,9 +20,9 @@ pub(crate) use window::boundary_window;
 
 use crate::{
     model::{DrawingBaseViewDefinition, DrawingDetailSpec},
-    projection::{ProjectedDrawingView, SheetCurve, display_line, proj_err, style_includes_hidden},
+    projection::{ProjectedDrawingView, SheetCurve, display_line, proj_err},
 };
-use oblikovati_api::types::FROM_BASE_VIEW_STYLE;
+use oblikovati_api::types::DrawingViewStyle;
 use oblikovati_foundation::{Defect, DomainError, PlanarCurve, PlanarWindow};
 use oblikovati_part::EvaluatedPart;
 
@@ -28,9 +31,20 @@ pub(crate) struct ViewCurves {
     pub curves: Vec<SheetCurve>,
     /// The curves that are not an image of the model: hatching, outlines, and break symbols.
     pub symbols: Vec<PlanarCurve>,
+    /// The surfaces of a shaded view, the farthest first.
+    pub fills: Vec<shading::Fill>,
     pub defects: Vec<Defect>,
     /// The visible and the hidden curves that the model has, also when the style hides them.
     pub counts: [usize; 2],
+}
+
+/// What a view needs from the curves of its parent.
+#[derive(Clone, Copy)]
+struct Look {
+    /// The enlargement that a detail view applies to the result.
+    magnification: f64,
+    /// The style, after `FROM_BASE` got the style of the parent.
+    style: DrawingViewStyle,
 }
 
 /// The views of one sheet and the placed parts that they show.
@@ -44,7 +58,11 @@ impl SheetPresenter<'_> {
         &self,
         view: &DrawingBaseViewDefinition,
     ) -> Result<ProjectedDrawingView, DomainError> {
-        let shown = self.curves_of(view, 1.0, self.views.len())?;
+        let look = Look {
+            magnification: 1.0,
+            style: self.style_of(view),
+        };
+        let shown = self.curves_of(view, look, self.views.len())?;
         let [visible_count, hidden_count] = shown.counts;
         let symbols = shown.symbols.iter().map(|curve| SheetCurve {
             curve: curve.clone(),
@@ -58,22 +76,22 @@ impl SheetPresenter<'_> {
             lines: lines.chain(symbol_lines).collect(),
             curves: shown.curves,
             symbols: shown.symbols,
+            fills: shown.fills,
             defects: shown.defects,
         })
     }
 
-    /// `magnification` is the enlargement that a detail view applies to this result, and
     /// `depth` limits a chain of details of details.
     fn curves_of(
         &self,
         view: &DrawingBaseViewDefinition,
-        magnification: f64,
+        look: Look,
         depth: usize,
     ) -> Result<ViewCurves, DomainError> {
         let mut shown = match (&view.detail, view.draft_size_mm) {
-            (Some(spec), _) => self.detail_curves(view, spec, magnification, depth)?,
+            (Some(spec), _) => self.detail_curves(view, spec, look, depth)?,
             (None, Some(size)) => draft_curves(view, size),
-            (None, None) => self.model_curves(view, magnification)?,
+            (None, None) => self.model_curves(view, look)?,
         };
         if let Some(crop) = &view.crop {
             let window = boundary_window(&crop.boundary).scaled(1.0, center(view));
@@ -88,7 +106,7 @@ impl SheetPresenter<'_> {
         &self,
         view: &DrawingBaseViewDefinition,
         spec: &DrawingDetailSpec,
-        magnification: f64,
+        look: Look,
         depth: usize,
     ) -> Result<ViewCurves, DomainError> {
         let parent = self.parent_of(view)?;
@@ -97,12 +115,13 @@ impl SheetPresenter<'_> {
             return Err(proj_err("detail", cause));
         }
         let ratio = view.scale / parent.scale;
-        let mut shown = self.curves_of(parent, magnification * ratio, depth - 1)?;
+        let nearer = Look {
+            magnification: look.magnification * ratio,
+            ..look
+        };
+        let mut shown = self.curves_of(parent, nearer, depth - 1)?;
         let (to, from, fence) = (center(view), center(parent), spec.fence_center_mm);
         shown.map(|p| [0, 1].map(|k| to[k] + (p[k] - from[k] - fence[k]) * ratio));
-        if view.style != FROM_BASE_VIEW_STYLE && !style_includes_hidden(view.style)? {
-            shown.curves.retain(|placed| !placed.hidden);
-        }
         let fence = window::fence_window(spec).scaled(ratio, to);
         shown.clip(fence, spec.full_boundary);
         let hidden = shown.curves.iter().filter(|placed| placed.hidden).count();
@@ -132,6 +151,7 @@ impl ViewCurves {
             counts,
             curves,
             symbols: Vec::new(),
+            fills: Vec::new(),
             defects: Vec::new(),
         }
     }
@@ -143,11 +163,18 @@ impl ViewCurves {
         for symbol in &mut self.symbols {
             *symbol = symbol.map_similar(&place);
         }
+        for corner in self.fills.iter_mut().flat_map(|(_, points)| points) {
+            *corner = place(*corner);
+        }
     }
 
     fn clip(&mut self, window: PlanarWindow, with_outline: bool) {
         let borders = window.borders();
         self.replace_each(|curve| curve.clip(&borders, crate::tolerances::GEOM_EPS));
+        let fills = self.fills.iter();
+        self.fills = fills
+            .filter_map(|fill| shading::clip_to_window(fill, window))
+            .collect();
         if with_outline {
             self.symbols.extend(window.outline());
         }

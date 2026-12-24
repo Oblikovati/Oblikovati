@@ -45,14 +45,21 @@ pub fn sample_shaded_triangles_from_meshes(
     let origin = bounds_center(raw_triangles);
     let frame = ViewFrame::of_view(view)?;
     let sheet = SheetPlacement::of_view(view);
-    let mut depth_sorted = Vec::with_capacity(raw_triangles.len());
-    for tri in raw_triangles {
-        if let Some(entry) = project_shaded_triangle(*tri, origin, &frame, &sheet) {
-            depth_sorted.push(entry);
-        }
-    }
-    depth_sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
-    Ok(depth_sorted.into_iter().map(|(_, tri)| tri).collect())
+    Ok(place_facets(raw_triangles, origin, &frame, &sheet))
+}
+
+/// The facets that the viewer sees, the farthest first. `origin` is the model point at the centre
+/// of the view.
+pub(crate) fn place_facets(
+    triangles: &[[[f64; 3]; 3]],
+    origin: [f64; 3],
+    frame: &ViewFrame,
+    sheet: &SheetPlacement,
+) -> Vec<ShadedDrawingTriangle> {
+    let place = |facet: &[[f64; 3]; 3]| project_shaded_triangle(*facet, origin, frame, sheet);
+    let mut facets: Vec<_> = triangles.iter().filter_map(place).collect();
+    facets.sort_by(|a, b| a.0.total_cmp(&b.0));
+    facets.into_iter().map(|(_, facet)| facet).collect()
 }
 
 pub(crate) fn collect_evaluated_part_triangles(

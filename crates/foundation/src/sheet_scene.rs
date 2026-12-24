@@ -47,6 +47,9 @@ pub struct SheetScene {
     pub size_mm: [f64; 2],
     /// The revision of the sheet; empty for a sheet without one.
     pub revision: String,
+    /// The surfaces of the shaded views, the farthest first: a brightness from 0 to 1, and the
+    /// corners of a convex polygon. The lines are in front of them.
+    pub fills: Vec<(f32, Vec<[f64; 2]>)>,
     /// Lines through points.
     pub strokes: Vec<(SheetInk, Vec<[f64; 2]>)>,
     pub texts: Vec<SheetText>,
@@ -73,6 +76,7 @@ impl SheetScene {
             sheet: sheet.into(),
             size_mm,
             revision: String::new(),
+            fills: Vec::new(),
             strokes: Vec::new(),
             texts: Vec::new(),
             views: Vec::new(),

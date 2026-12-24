@@ -97,6 +97,7 @@ fn draw_views(
         let geometry = view_geometry(view, shown);
         if let Some(shown) = shown {
             scene.defects.extend(shown.defects.iter().cloned());
+            scene.fills.extend(shown.fills.iter().cloned());
         }
         if let Some(bounds) = draw_view(scene, view, &geometry) {
             let index = scene.views.len();

@@ -62,7 +62,8 @@ pub(super) fn add_box(
     });
     let sk_2d = Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap();
     let sk = p.add_sketch(&format!("S{id}"), plane, sk_2d).unwrap();
-    let ext = json!({"sketchIndex": sk.0, "distance": d});
+    let sketch_index = p.sketches().wire_index(sk).unwrap();
+    let ext = json!({"sketchIndex": sketch_index, "distance": d});
     add_feat(p, ev, featureargs::KIND_EXTRUDE, ext)
 }
 fn build_two_box_part() -> EvaluatedPart {

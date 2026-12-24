@@ -17,6 +17,9 @@ const NAME: &str = "Drawing Sheet Canvas";
 /// Marks are not a part of the drawing, thus they have a colour that no line of it has.
 const MARK: [f32; 4] = [0.95, 0.45, 0.05, 1.0];
 
+/// The colour of a surface with the brightness 1.
+const SURFACE: [f32; 3] = [0.80, 0.84, 0.90];
+
 type Line = (SheetInk, Vec<[f64; 2]>);
 
 pub(super) struct SheetPainter<'a> {
@@ -32,6 +35,9 @@ impl<'a> SheetPainter<'a> {
 
     pub(super) fn paint(&self, scene: &SheetScene, preview: &[Line]) {
         self.paper(scene.size_mm);
+        for (shade, points) in &scene.fills {
+            self.fill(*shade, points);
+        }
         for (ink, points) in scene.strokes.iter().chain(preview) {
             self.stroke(*ink, points);
         }
@@ -62,6 +68,15 @@ impl<'a> SheetPainter<'a> {
         let [min, max] = [[0.0, height], [width, 0.0]].map(|corner| self.place.to_window(corner));
         self.list.add_rect(min, max, PAPER).filled(true).build();
         record(NAME, min, max);
+    }
+
+    fn fill(&self, shade: f32, points: &[[f64; 2]]) {
+        let corners: Vec<_> = points.iter().map(|at| self.place.to_window(*at)).collect();
+        let colour = SURFACE.map(|part| part * shade);
+        let polygon = self
+            .list
+            .add_polyline(corners, [colour[0], colour[1], colour[2], 1.]);
+        polygon.filled(true).build();
     }
 
     fn stroke(&self, ink: SheetInk, points: &[[f64; 2]]) {

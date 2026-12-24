@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The curves of the model in a view: a projection, a section, break-outs, or slices.
 
-use super::{SheetPresenter, ViewCurves, boundary_window, hatch::hatch};
+use super::{Look, SheetPresenter, ViewCurves, boundary_window, hatch::hatch, shading::is_shaded};
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingBreakOutDepthMode, DrawingBreakOutSpec,
@@ -11,9 +11,7 @@ use crate::{
     tolerances::MIN_SECTION_DEPTH_CM,
     view_frame::{SheetPlacement, ViewFrame, cross, dot, normalize},
 };
-use oblikovati_api::types::{
-    SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
-};
+use oblikovati_api::types::{DrawingViewStyle, WIREFRAME_VIEW_STYLE};
 use oblikovati_foundation::{Defect, DomainError, PlanarCurve, PlanarWindow};
 use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
 
@@ -28,15 +26,16 @@ struct ModelView<'a> {
     origin: [f64; 3],
     sheet: SheetPlacement,
     deflection: f64,
+    style: DrawingViewStyle,
 }
 
 impl SheetPresenter<'_> {
     pub(super) fn model_curves(
         &self,
         view: &DrawingBaseViewDefinition,
-        magnification: f64,
+        look: Look,
     ) -> Result<ViewCurves, DomainError> {
-        let shown = self.model_view(view, magnification)?;
+        let shown = self.model_view(view, look)?;
         let mut defects = not_shown(view);
         let line = match &view.section {
             Some(spec) => Some(self.section_line(&shown, spec, &mut defects)?),
@@ -49,20 +48,24 @@ impl SheetPresenter<'_> {
             shown.slices(&slices)
         };
         curves.defects = defects;
+        if is_shaded(look.style) {
+            self.shade(view, shown.origin, &shown.frame, &mut curves)?;
+        }
         Ok(curves)
     }
 
     fn model_view<'v>(
         &self,
         view: &'v DrawingBaseViewDefinition,
-        magnification: f64,
+        look: Look,
     ) -> Result<ModelView<'v>, DomainError> {
         Ok(ModelView {
             view,
             frame: frame_of(view)?,
             origin: EvaluatedPart::transformed_bounds_center(&self.instances)?,
             sheet: SheetPlacement::of_view(view),
-            deflection: crate::DISPLAY_MESH.chord_error / (view.scale * magnification) / 10.0,
+            deflection: crate::DISPLAY_MESH.chord_error / (view.scale * look.magnification) / 10.0,
+            style: look.style,
         })
     }
 
@@ -221,7 +224,7 @@ impl ModelView<'_> {
         visible: &[PlanarCurve],
         hidden: &[PlanarCurve],
     ) -> Result<Vec<SheetCurve>, DomainError> {
-        let style = self.view.style;
+        let style = self.style;
         let placed = |curves: &[PlanarCurve], hidden: bool| {
             let curves = self.on_sheet(curves).into_iter();
             curves.map(move |curve| SheetCurve { curve, hidden })
@@ -275,26 +278,17 @@ fn middle(window: PlanarWindow) -> [f64; 2] {
 
 /// What the drawing asks for and the view cannot show. The view shows the rest.
 fn not_shown(view: &DrawingBaseViewDefinition) -> Vec<Defect> {
-    let mut defects = Vec::new();
-    if [SHADED_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE].contains(&view.style) {
-        defects.push(Defect::new(
-            "drawing.view.shading",
-            view.name.as_str(),
-            "a shaded style",
-            "a style of lines; the view shows its lines without the shading",
-        ));
-    }
     let limited = view.break_outs.iter();
     let limited = limited.filter_map(|spec| Some((&spec.name, spec.target_part.as_deref()?)));
-    defects.extend(limited.map(|(name, part)| {
+    let refused = limited.map(|(name, part)| {
         Defect::new(
             "drawing.breakOut.targetPart",
             format!("{}/{name}", view.name),
             part,
             "no target part; the break-out cuts all the parts of the view",
         )
-    }));
-    defects
+    });
+    refused.collect()
 }
 
 fn unsupported_line(view: &DrawingBaseViewDefinition, cause: String) -> Defect {
