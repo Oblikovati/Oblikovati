@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The menu of a face and the additional commands of a panel close with one Escape (#4429).
+//! The additional commands of a panel close with a click beside them, and with the one Escape that
+//! closes the menu of a face (#4429).
 
 use super::command_menu::{part_ribbon, press, widget};
 use super::*;
@@ -53,4 +54,27 @@ fn escape_without_a_menu_leaves_the_area_open() {
     press(&mut engine, &mut request, more, GuiPointerButton::Left);
     press_escape(&mut engine, &mut request);
     assert!(widget(&mut engine, &mut request, AREA).is_some());
+}
+
+/// The window was off in the state, but it stayed on the screen until the next event.
+#[test]
+fn a_click_beside_the_area_asks_for_the_frame_without_it() {
+    let (mut engine, mut request) = part_ribbon();
+    let more = "More Modify commands";
+    press(&mut engine, &mut request, more, GuiPointerButton::Left);
+    assert!(widget(&mut engine, &mut request, AREA).is_some());
+    request.events = vec![GuiInputEvent::PointerMoved([1900., 900.])];
+    engine.frame(&request).unwrap();
+    let button = GuiPointerButton::Left;
+    request.events = vec![GuiInputEvent::PointerButton {
+        button,
+        pressed: true,
+    }];
+    let frame = engine.frame(&request).unwrap();
+    let mut widgets = frame.accessible_widgets.iter();
+    assert!(widgets.any(|it| it.label == AREA));
+    assert!(frame.activity.pending_layout);
+    request.events.clear();
+    assert!(widget(&mut engine, &mut request, AREA).is_none());
+    assert!(!engine.frame(&request).unwrap().activity.pending_layout);
 }

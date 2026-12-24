@@ -191,6 +191,8 @@ pub(super) fn draw(
             closed = true;
         }
     }
+    // This frame still shows the closed window, and no other event asks for the next frame.
+    layout.pending_layout |= closed;
     closed
 }
 fn draw_window(
