@@ -2,10 +2,10 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with Z Axis (`features/sketch3d/parallel-z`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_constraint3d, assert_command_active, assert_search_hit,
-    assert_status_contains, assert_ui_contains, command_tooltip, constraints3d,
-    create_sketch_with_entity, first_entity_of_kind, first_line_endpoints, has_constraint,
-    set_camera_view, start_tool, tap_key_live,
+    active_sketch3d, add_constraint3d, assert_command_active, assert_status_contains,
+    assert_ui_contains, command_tooltip, constraints3d, create_sketch_with_entity,
+    first_entity_of_kind, first_line_endpoints, has_constraint, set_camera_view, start_tool,
+    tap_key_live,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -18,18 +18,18 @@ use oblikovati_api::{
 };
 
 #[then("the first command result appears under \"3D Sketch > Constrain > Z Parallel\"")]
-fn first_result_z_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "Z Parallel");
+fn first_result_z_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the next command result appears under \"3D Sketch > Constrain > XZ Parallel\"")]
-fn second_result_xz_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "XZ Parallel");
+fn second_result_xz_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user hovers over Z Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_z_parallel_in_ribbon(world: &mut BddWorld) {
-    let _ = world.find_widget("Z Parallel").expect("find Z Parallel");
+    let _ = world.hover_widget("Z Parallel").expect("find Z Parallel");
 }
 
 #[then("the tooltip says selected linear geometry is constrained parallel to the Z axis")]

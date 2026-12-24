@@ -6,7 +6,6 @@ use super::constraint_ops::{
     search_commands, start_tool, tap_key_live,
 };
 use super::shared_live::add_entity_3d;
-use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -64,17 +63,16 @@ fn click_command_search_and_type_tangent(world: &mut BddWorld) {
 }
 
 #[then("the first visible result is \"Tangent\" under \"3D Sketch > Constrain > Tangent\"")]
-#[then("two further visible results are named \"Tangent to Surface and Parallel to Plane\"")]
 #[then("one further result path begins with \"3D Sketch > Work Features\"")]
 #[then("another further result path begins with \"3D Model > Work Features\"")]
-fn tangent_search_results(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Tangent"))
-    );
+fn tangent_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
+}
+
+#[then("two further visible results are named \"Tangent to Surface and Parallel to Plane\"")]
+fn two_tangent_plane_results(world: &mut BddWorld) {
+    let name = "Tangent to Surface and Parallel to Plane";
+    super::command_search::rows_with_name(world, name, 2);
 }
 
 #[given("3D Sketch1 is active and the control-vertex spline is connected to the line")]
@@ -107,8 +105,8 @@ fn click_tangent_viewport_curve(world: &mut BddWorld) {
 
 #[then("the spline is highlighted blue")]
 #[then("the selected spline remains highlighted green")]
-fn tangent_spline_highlight_frame(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn tangent_spline_highlight_frame(world: &mut BddWorld) {
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the status prompt reads \"Select connected curve\"")]

@@ -5,7 +5,6 @@ use super::constraint_ops::{
     active_sketch3d, add_constraint3d, add_line3d, assert_command_active, assert_status_contains,
     constraints3d, create_named_sketch3d, has_constraint, ids_of_kind, search_commands, start_tool,
 };
-use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -36,14 +35,19 @@ fn click_command_search_and_type_perpendicular(world: &mut BddWorld) {
 #[then("the first command result is Perpendicular under 3D Sketch > Constrain")]
 #[then("another result is Perpendicular under Route > Constrain")]
 #[then("another result is Perpendicular under Sketch > Constrain")]
-fn search_results_perpendicular(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Perpendicular"))
-    );
+fn search_results_perpendicular(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    let place = step
+        .value
+        .split(" under ")
+        .nth(1)
+        .expect("place of the command");
+    let first = if step.value.starts_with("the first") {
+        "the first "
+    } else {
+        ""
+    };
+    let row = format!("{first}{:?}", format!("{place} > Perpendicular"));
+    super::command_search::step_names_a_row(world, &row);
 }
 
 #[when("the user clicks the 3D Sketch result")]
@@ -70,8 +74,8 @@ fn constrain_gallery_remains_open(world: &mut BddWorld) {
 #[then("the segment appears blue")]
 #[then("the first segment appears blue")]
 #[then("both related lines are highlighted green")]
-fn perpendicular_highlight_frame(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn perpendicular_highlight_frame(world: &mut BddWorld) {
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the status prompt still reads \"Select line, plane or axis\"")]

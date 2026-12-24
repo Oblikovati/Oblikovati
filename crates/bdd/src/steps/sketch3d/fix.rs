@@ -6,7 +6,6 @@ use super::constraint_ops::{
     assert_ui_contains, constraints3d, drag_viewport, entities3d, first_entity_of_kind,
     search_commands, start_tool,
 };
-use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -153,8 +152,8 @@ fn drag_fixed_entity(world: &mut BddWorld) {
 
 #[then("the segment is highlighted blue while under the pointer")]
 #[then("the arc is highlighted blue while under the pointer")]
-fn fixed_entity_blue_under_pointer(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn fixed_entity_blue_under_pointer(world: &mut BddWorld) {
+    super::pick_colour::is_highlighted(world);
 }
 
 #[given("the active 3D sketch contains a free arc")]
@@ -191,14 +190,8 @@ fn click_command_search_and_type_fix(world: &mut BddWorld) {
 }
 
 #[then("a command result appears under \"3D Sketch > Constrain > Fix\"")]
-fn command_result_3d_fix(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Fix"))
-    );
+fn command_result_3d_fix(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user right-clicks the fixed segment")]

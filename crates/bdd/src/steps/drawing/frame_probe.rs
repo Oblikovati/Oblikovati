@@ -193,7 +193,7 @@ pub(crate) fn red_pixels_of_widget(world: &mut BddWorld, name: &str) -> usize {
     red_pixels(&img, rect)
 }
 
-fn capture_framebuffer(world: &mut BddWorld) -> RgbaImage {
+pub(crate) fn capture_framebuffer(world: &mut BddWorld) -> RgbaImage {
     let dir = tempfile::tempdir().expect("frame probe tempdir");
     let path = dir.path().join("basic-frame-probe.png");
     world

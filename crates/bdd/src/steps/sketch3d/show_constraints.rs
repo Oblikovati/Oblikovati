@@ -6,7 +6,7 @@ use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
         click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
-        status_text, type_command_search,
+        status_text,
     },
     world::BddWorld,
 };
@@ -64,24 +64,12 @@ fn create_and_edit_three_spatial_sketches(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Constraint Visibility\"")]
 fn click_command_search_constraint_visibility(world: &mut BddWorld) {
-    world
-        .click_widget("Search Commands")
-        .expect("click Command Search");
-    type_command_search(world, "Constraint Visibility");
+    super::command_search::search(world, "Constraint Visibility");
 }
 
 #[then("one command result appears under \"3D Sketch > Constrain > Constraint Visibility\"")]
-fn one_constraint_visibility_search_result(world: &mut BddWorld) {
-    let hits = &world.shell.last_search_hits;
-    let matching = hits
-        .iter()
-        .filter(|h| h.eq_ignore_ascii_case("Constraint Visibility"))
-        .count();
-    assert_eq!(
-        matching, 1,
-        "expected exactly one \"Constraint Visibility\" command result, got {hits:?}"
-    );
-    assert_accessible_contains(world, "Constraint Visibility");
+fn one_constraint_visibility_search_result(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given("no sketch geometry is selected")]

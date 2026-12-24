@@ -29,14 +29,8 @@ fn click_command_search_and_type_coincident(world: &mut BddWorld) {
 #[then("the first command result appears under \"3D Sketch > Constrain > Coincident\"")]
 #[then("the next command result appears under \"Route > Constrain > Coincident\"")]
 #[then("the \"3D Sketch > Constrain > Coincident\" result appears")]
-fn search_shows_3d_coincident(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Coincident"))
-    );
+fn search_shows_3d_coincident(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the \"Sketch > Constrain > Coincident\" result is disabled")]
@@ -147,7 +141,7 @@ fn assert_no_coincident_constraint(world: &mut BddWorld) {
 #[when("the user hovers over Coincident in the 3D Sketch ribbon's Constrain panel")]
 fn hover_coincident_button(world: &mut BddWorld) {
     let _ = world
-        .find_widget("Coincident")
+        .hover_widget("Coincident")
         .expect("find Coincident button");
 }
 

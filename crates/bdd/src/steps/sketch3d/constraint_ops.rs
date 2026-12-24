@@ -174,16 +174,7 @@ fn search_command_infos(world: &BddWorld, query: &str) -> Vec<oblikovati_api::wi
 }
 
 pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
-    let hits = search_command_infos(world, query);
-    world.shell.last_search_hits = hits.into_iter().map(|c| c.display_name).collect();
-}
-
-pub(super) fn assert_search_hit(world: &BddWorld, query: &str) {
-    let hits = search_command_infos(world, query);
-    assert!(
-        hits.iter().any(|c| c.display_name.contains(query)),
-        "expected {query:?} in command search hits, got {hits:?}"
-    );
+    super::command_search::search(world, query);
 }
 
 pub(super) fn command_tooltip(world: &BddWorld, query: &str) -> String {
@@ -252,6 +243,7 @@ pub(super) fn set_camera_view(world: &mut BddWorld, eye: [f64; 3], target: [f64;
 pub(super) fn aim_and_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
     let eye = [target[0], target[1], target[2] + 15.0];
     set_camera_view(world, eye, target, "aim-3d-target");
+    super::pick_colour::note(world);
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 

@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with XZ Plane (`features/sketch3d/parallel-xz-plane`) (#4303).
 
 use super::constraint_ops::{
-    add_constraint3d, assert_command_active, assert_search_hit, assert_status_contains,
-    assert_ui_contains, current_sketch3d, first_entity_of_kind, has_constraint, start_tool,
+    add_constraint3d, assert_command_active, assert_status_contains, assert_ui_contains,
+    current_sketch3d, first_entity_of_kind, has_constraint, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
@@ -47,8 +47,8 @@ fn line_visible_projection_remains_unchanged(world: &mut BddWorld) {
 }
 
 #[then("one command result appears under \"3D Sketch > Constrain > XZ Parallel\"")]
-fn one_result_xz_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "XZ Parallel");
+fn one_result_xz_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[given("the user applies XZ Parallel to the line and exits the command")]

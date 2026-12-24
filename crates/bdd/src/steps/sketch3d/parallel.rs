@@ -6,7 +6,6 @@ use super::constraint_ops::{
     assert_tooltip_any, constraints3d, create_named_sketch3d, has_constraint, ids_of_kind,
     search_commands, start_tool,
 };
-use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{GEO3_D_PARALLEL, SKETCH3_D_ENTITY_LINE};
@@ -35,8 +34,8 @@ fn click_parallel_in_constrain_panel(world: &mut BddWorld) {
 
 #[then("the first segment is highlighted blue")]
 #[then("both related lines are highlighted")]
-fn parallel_lines_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn parallel_lines_highlighted(world: &mut BddWorld) {
+    super::pick_colour::is_highlighted(world);
 }
 
 #[then("the line directions change until the segments appear parallel")]
@@ -96,29 +95,13 @@ fn click_command_search_and_type_parallel(world: &mut BddWorld) {
 #[then("the first \"Parallel\" command result appears under \"3D Sketch > Constrain > Parallel\"")]
 #[then("one additional result path begins with \"3D Model > Work Features > Axis\"")]
 #[then("the other additional result path begins with \"3D Sketch > Work Features > Axis\"")]
-fn parallel_command_search_results(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Parallel"))
-    );
+fn parallel_command_search_results(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("two additional command results are named \"Parallel to Line through Point\"")]
 fn two_additional_parallel_axis_results(world: &mut BddWorld) {
-    let count = world
-        .shell
-        .last_search_hits
-        .iter()
-        .filter(|h| h.contains("Parallel"))
-        .count();
-    assert!(
-        count >= 2,
-        "expected >= 2 Parallel hits, got {:?}",
-        world.shell.last_search_hits
-    );
+    super::command_search::rows_with_name(world, "Parallel to Line through Point", 2);
 }
 
 #[given("the user creates and edits 3D Sketch1 with the 3D Sketch ribbon visible")]
@@ -129,7 +112,7 @@ fn create_and_edit_3d_sketch1_with_ribbon(world: &mut BddWorld) {
 
 #[when("the user hovers over Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_parallel_in_constrain_panel(world: &mut BddWorld) {
-    let _ = world.find_widget("Parallel").expect("find Parallel");
+    let _ = world.hover_widget("Parallel").expect("find Parallel");
 }
 
 #[then("the tooltip says Parallel constrains selected linear geometry to lie parallel")]

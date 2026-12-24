@@ -14,7 +14,7 @@ use oblikovati_api::{
     types::{
         GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
     },
-    wire::{AddSketch3DConstraintArgs, AddSketch3DEntityArgs, SearchCommandsArgs, Sketch3DArgs},
+    wire::{AddSketch3DConstraintArgs, AddSketch3DEntityArgs, Sketch3DArgs},
 };
 
 fn add_arc_3d(world: &BddWorld, sid: i64, construction: bool) -> u64 {
@@ -73,51 +73,19 @@ fn sketch3d_ribbon_active(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Construction\"")]
 fn click_command_search_and_type_construction(world: &mut BddWorld) {
-    world
-        .click_widget("Search Commands")
-        .expect("click Command Search");
-    let reply = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs {
-            query: "Construction".into(),
-        })
-        .expect("ui.search(Construction)");
-    world.shell.last_search_hits = reply
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|h| h.display_name)
-        .collect();
+    super::command_search::search(world, "Construction");
 }
 
 #[then("the first visible result is \"Construction\" under \"3D Sketch > Format > Construction\"")]
-fn first_search_result_is_3d_construction(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Construction")),
-        "expected Construction in {:?}",
-        world.shell.last_search_hits
-    );
+fn first_search_result_is_3d_construction(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then(
     "another visible result is \"Construction Surfaces\" under a path beginning \"View > Visibility > Object Visibility\""
 )]
-fn search_shows_construction_surfaces(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Construction")),
-        "expected Construction Surfaces hit in {:?}",
-        world.shell.last_search_hits
-    );
+fn search_shows_construction_surfaces(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the \"Sketch > Format > Construction\" result appears disabled")]
