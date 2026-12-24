@@ -3,6 +3,7 @@
 
 mod live_extrude;
 mod part_viewport;
+pub(crate) use part_viewport::click_part_viewport_center;
 mod shared;
 mod shared_fixtures;
 

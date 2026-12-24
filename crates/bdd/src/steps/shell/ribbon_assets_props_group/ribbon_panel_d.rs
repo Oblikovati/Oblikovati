@@ -33,11 +33,6 @@ fn create_dialog_fields(_world: &mut BddWorld) {
     expect::not_implemented("the block name and description fields are visible");
 }
 
-#[then("the dialog closes without creating a block")]
-fn create_dialog_closed(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes without creating a block");
-}
-
 #[then("the sketch remains active and unchanged")]
 fn sketch_remains_active(_world: &mut BddWorld) {
     expect::not_implemented("the sketch remains active and unchanged");

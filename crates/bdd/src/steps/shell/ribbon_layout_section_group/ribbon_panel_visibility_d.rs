@@ -118,16 +118,6 @@ fn selector_keyboard_create_focused(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user presses Home")]
-fn selector_keyboard_press_home(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
-#[when("the user presses End")]
-fn selector_keyboard_press_end(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
 #[then("Create remains focused and checked")]
 fn selector_keyboard_create_still_focused(_world: &mut BddWorld) {
     expect::not_implemented("Create remains focused and checked");
@@ -201,7 +191,6 @@ fn shell_selector_modify_panel_shown(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user starts Shell from Modify")]
 #[when("the user clicks Shell in the main Modify panel")]
 fn shell_selector_start_shell(world: &mut BddWorld) {
     click_control(world, "Ribbon");

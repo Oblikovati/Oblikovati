@@ -134,9 +134,6 @@ fn expansion_reflow_modify_shifts_right(_world: &mut BddWorld) {
 #[given(
     "`fixtures/cad/docking-visible-solid-current.opd` is open with a visible solid in the MCAD Software"
 )]
-#[given(
-    "`fixtures/cad/docking-visible-solid-current.opd` is open with its solid block in the MCAD Software"
-)]
 fn face_selector_visible_named_solid(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
 }

@@ -125,8 +125,3 @@ fn tools_panel_choices(_world: &mut BddWorld) {
 fn parent_menu_open(_world: &mut BddWorld) {
     expect::not_implemented("the panel context menu remains open");
 }
-
-#[then("the Tools ribbon remains visible")]
-fn tools_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the Tools ribbon remains visible");
-}

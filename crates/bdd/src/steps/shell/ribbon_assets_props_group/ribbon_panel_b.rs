@@ -4,7 +4,7 @@
 use super::common::*;
 use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
+use cucumber::{then, when};
 
 #[then("the Modify additional command area remains visible with keyboard tips displayed")]
 fn expansion_with_key_tips(_world: &mut BddWorld) {
@@ -68,119 +68,6 @@ fn temporary_footer(_world: &mut BddWorld) {
 #[then("the additional area and the temporary ribbon close")]
 fn temporary_areas_close(_world: &mut BddWorld) {
     expect::not_implemented("the additional area and the temporary ribbon close");
-}
-
-#[given("the grouped \"Plane\" control is in the 3D Model Work Features main panel")]
-fn plane_in_main_panel(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the 3D Model Work Features panel contains a grouped \"Plane\" command")]
-fn grouped_plane_on_a_visible_part(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[when("the user right-clicks \"Plane\" and selects \"Ungroup Commands from Drop-Down Menu\"")]
-fn ungroup_plane_choices(world: &mut BddWorld) {
-    right_click_control(world, "Plane");
-}
-
-#[when("the user opens the compact Work Features panel")]
-#[when("the user opens the Work Features panel again")]
-fn show_compact_work_features(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
-#[then(
-    "separate plane command buttons are visible including \"Offset from Plane\" and \"Three Points\""
-)]
-fn individual_plane_choices(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "separate plane command buttons are visible including \"Offset from Plane\" and \"Three Points\"",
-    );
-}
-
-#[when("the user right-clicks \"Plane\" and selects \"Group Commands into Drop-Down Menu\"")]
-fn regroup_plane_choices(world: &mut BddWorld) {
-    right_click_control(world, "Plane");
-}
-
-#[then("the plane choices are represented by a grouped \"Plane\" control")]
-fn grouped_plane_choices(_world: &mut BddWorld) {
-    expect::not_implemented("the plane choices are represented by a grouped \"Plane\" control");
-}
-
-#[given("the 3D Model ribbon is compact after regrouping the Plane choices")]
-fn compact_after_regrouping(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[then("the ribbon reflows to show more command labels and panels")]
-fn expanded_after_maximize(_world: &mut BddWorld) {
-    expect::not_implemented("the ribbon reflows to show more command labels and panels");
-}
-
-#[then("the Plane choices remain grouped")]
-fn grouped_after_reflow(_world: &mut BddWorld) {
-    expect::not_implemented("the Plane choices remain grouped");
-}
-
-#[when("the user clicks the Plane drop-down arrow")]
-fn open_plane_variants(world: &mut BddWorld) {
-    tap_live_key(world, "Down");
-}
-
-#[then("a vertical menu opens beneath the control")]
-fn menu_beneath_plane(_world: &mut BddWorld) {
-    expect::not_implemented("a vertical menu opens beneath the control");
-}
-
-#[then("the menu contains \"Plane\", \"Offset from Plane\", and \"Three Points\"")]
-fn menu_contains_plane_choices(world: &mut BddWorld) {
-    expect::text_shown(world, &["Plane", "Offset from Plane", "Three Points"]);
-}
-
-#[then("the menu presents icons and dividers between groups of choices")]
-fn icons_and_rules(_world: &mut BddWorld) {
-    expect::not_implemented("the menu presents icons and dividers between groups of choices");
-}
-
-#[then("the part remains visible without a plane command being started")]
-fn dismissed_without_action(_world: &mut BddWorld) {
-    expect::not_implemented("the part remains visible without a plane command being started");
-}
-
-#[when("the user opens the Plane drop-down and selects \"Offset from Plane\"")]
-fn select_offset_from_plane(world: &mut BddWorld) {
-    click_control(world, "Offset from Plane");
-}
-
-#[then("the software prompts the user to select a planar face")]
-fn offset_waits_for_face(_world: &mut BddWorld) {
-    expect::not_implemented("the software prompts the user to select a planar face");
-}
-
-#[when("the user presses Escape without selecting a face")]
-fn cancel_offset_before_pick(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
-#[then("the software returns to the ready state")]
-fn offset_command_closes(_world: &mut BddWorld) {
-    expect::not_implemented("the software returns to the ready state");
-}
-
-#[then("the grouped Plane control and the part remain visible")]
-fn plane_and_part_remain_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the grouped Plane control and the part remain visible");
-}
-
-#[then("no new work plane is created")]
-fn no_work_plane_created(_world: &mut BddWorld) {
-    expect::not_implemented("no new work plane is created");
 }
 
 #[when("the user right-clicks \"Plane\" and selects \"Move to Expanded Panel\"")]

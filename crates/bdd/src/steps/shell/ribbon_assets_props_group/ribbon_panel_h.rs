@@ -11,11 +11,6 @@ fn context_offers_customization(world: &mut BddWorld) {
     expect::text_shown(world, &["Customize User Commands"]);
 }
 
-#[then("the dialog closes and the full 3D Model ribbon remains visible")]
-fn customization_closed_with_model_ribbon(_world: &mut BddWorld) {
-    expect::not_implemented("the dialog closes and the full 3D Model ribbon remains visible");
-}
-
 #[given("the 3D Model tab is selected")]
 fn model_tab_selected(world: &mut BddWorld) {
     ensure_live_part(world);

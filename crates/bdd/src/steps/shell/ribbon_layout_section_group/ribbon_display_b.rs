@@ -34,11 +34,6 @@ fn document_settings_standard_tab_selected(_world: &mut BddWorld) {
     expect::not_implemented("Standard is the selected tab");
 }
 
-#[when("the user closes the dialog without changing settings")]
-fn document_settings_close_settings(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
 #[then("the dialog and temporary Options panel are closed")]
 fn document_settings_settings_and_options_closed(_world: &mut BddWorld) {
     expect::not_implemented("the dialog and temporary Options panel are closed");

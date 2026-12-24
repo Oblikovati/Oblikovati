@@ -85,21 +85,6 @@ fn tools_selector_click_customize(world: &mut BddWorld) {
     click_control(world, "Ribbon");
 }
 
-#[then("the customization dialog opens on the Ribbon tab")]
-fn tools_selector_customize_ribbon_tab(_world: &mut BddWorld) {
-    expect::not_implemented("the customization dialog opens on the Ribbon tab");
-}
-
-#[then("the selected target is Part Tools")]
-fn tools_selector_customize_tools_target(_world: &mut BddWorld) {
-    expect::not_implemented("the selected target is Part Tools");
-}
-
-#[when("the user closes customization without making changes")]
-fn tools_selector_close_customization(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
 #[then("the display policy menu opens with Minimize to Tabs selected")]
 fn tools_selector_tabs_policy_checked(_world: &mut BddWorld) {
     expect::not_implemented("the display policy menu opens with Minimize to Tabs selected");

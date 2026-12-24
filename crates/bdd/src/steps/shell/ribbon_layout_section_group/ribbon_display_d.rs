@@ -18,7 +18,6 @@ fn measure_select_view(world: &mut BddWorld) {
 }
 
 #[then("the View ribbon command groups are displayed")]
-#[then("the View ribbon remains visible")]
 fn measure_view_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
@@ -26,11 +25,6 @@ fn measure_view_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 #[when("the user selects Done in the Measure panel")]
 fn measure_finish_measure(world: &mut BddWorld) {
     click_control(world, "Ribbon");
-}
-
-#[then("the Measure panel closes")]
-fn measure_measure_closed(_world: &mut BddWorld) {
-    expect::not_implemented("the Measure panel closes");
 }
 
 #[given("the Tools ribbon is expanded")]

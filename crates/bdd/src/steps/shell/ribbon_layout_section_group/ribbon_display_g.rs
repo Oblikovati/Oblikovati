@@ -34,12 +34,6 @@ fn groups_gone(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
-#[given("the full 3D Model ribbon is visible")]
-fn model_groups_visible(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[then("the full 3D Model ribbon is displayed")]
 #[then("the full 3D Model command groups are visible")]
 #[then("the full 3D Model ribbon is visible")]

@@ -7,7 +7,6 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the part remains visible without applying the preview")]
-#[then("the dialog closes without applying the move")]
 fn motion_cancelled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }

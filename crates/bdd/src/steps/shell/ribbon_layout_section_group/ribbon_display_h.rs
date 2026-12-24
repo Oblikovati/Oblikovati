@@ -11,7 +11,6 @@ fn wheel_tools_current_groups_remain(_world: &mut BddWorld) {
     expect::not_implemented("its command groups remain visible");
 }
 
-#[given("the full Tools ribbon is visible")]
 #[given("the full Tools ribbon is displayed")]
 fn wheel_tools_full_tools(world: &mut BddWorld) {
     ensure_live_part(world);

@@ -28,7 +28,7 @@ const PART_RIBBON_PX: i16 = 180;
 const PART_STATUS_BAR_PX: i16 = 36;
 
 /// Click the live Part viewport centre, where the Home view centres the solid.
-pub(in crate::steps::part) fn click_part_viewport_center(world: &mut BddWorld) {
+pub(crate) fn click_part_viewport_center(world: &mut BddWorld) {
     let pt = part_viewport_center(world);
     world
         .click_at(pt)

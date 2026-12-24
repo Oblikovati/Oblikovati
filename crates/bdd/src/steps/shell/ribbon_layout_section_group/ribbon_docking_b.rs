@@ -149,9 +149,6 @@ fn expanded_title_top_without_modify(_world: &mut BddWorld) {
 #[given(
     "`fixtures/cad/planar-sketch-empty-xy.opd` is open with Sketch1 being edited in the MCAD Software"
 )]
-#[given(
-    "`fixtures/cad/planar-sketch-empty-xy.opd` is open and active in the MCAD Software with Sketch1 being edited"
-)]
 fn finish_sketch_open_top_docked_sketch(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
 }

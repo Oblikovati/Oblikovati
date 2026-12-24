@@ -12,8 +12,9 @@ fn right_docked_model_top(_world: &mut BddWorld) {
 }
 
 #[then("the part remains visible")]
-fn right_docked_part_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the part remains visible");
+fn right_docked_part_remains(world: &mut BddWorld) {
+    expect::active_document(world, "part");
+    crate::steps::shell::capture_and_verify_vulkan_frame(world, "part-remains");
 }
 
 #[given("a part is active in the MCAD Software")]

@@ -138,11 +138,6 @@ fn panel_inventory_direct_selector_excludes_custom_panel(world: &mut BddWorld) {
     expect::text_absent(world, &["User Commands"]);
 }
 
-#[then("the User Commands panel remains visible on the ribbon")]
-fn panel_inventory_custom_panel_remains_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the User Commands panel remains visible on the ribbon");
-}
-
 #[when("the user clicks the panel selector at the right end of the ribbon")]
 #[when("the user clicks the ribbon panel selector")]
 #[when("the user clicks the ribbon panel selector again")]

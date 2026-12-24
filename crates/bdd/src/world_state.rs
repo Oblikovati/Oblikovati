@@ -24,6 +24,12 @@ pub struct ShellBddState {
     /// Live cameras captured right before each viewport navigation input, oldest first, so
     /// zoom/home/previous-view steps compare against the real pre-input view.
     pub cameras_before_navigation: Vec<oblikovati_api::wire::CameraView>,
+    /// The interface settings file that the scenario exports or imports.
+    pub settings_file: Option<PathBuf>,
+    /// Places and sizes of windows and controls before the action that changes them, by name.
+    pub places_before: BTreeMap<String, [i16; 4]>,
+    /// The staged commands that the last step changed; "its" and "both" in a step mean them.
+    pub rows_in_hand: Vec<String>,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.
