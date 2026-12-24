@@ -8,7 +8,7 @@ use super::{
     viewport_menu_tests::{choose, right_click, rows},
 };
 use oblikovati_api::wire::*;
-use oblikovati_gui::GuiSketchConstraint;
+use oblikovati_gui::{GuiConstraintDialogKind, GuiSketchConstraint};
 use oblikovati_viewport::{ViewportButton, ViewportPhysicalKey};
 use serde_json::{Value, json};
 
@@ -83,6 +83,31 @@ fn the_menu_of_a_label_makes_the_dimension_driven_and_driving_again() {
             .iter()
             .all(|(name, _)| name != "Driven Dimension")
     );
+}
+
+#[test]
+fn a_driven_dimension_of_a_fixed_line_stays_driven_with_a_notice() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = marked_line();
+    let label = center(mark(&rt, "label"));
+    right_click(&mut rt, label);
+    choose(&mut rt, "Driven Dimension");
+    let listed = call_wire(&mut rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
+    let mut rows = listed["entities"].as_array().expect("entities").iter();
+    let line = rows.find(|row| row["kind"] == "line").expect("line")["id"].clone();
+    let ground = json!({"sketchIndex": 0, "kind": "ground", "entities": [line]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, ground);
+    frame(&mut rt);
+    let label = center(mark(&rt, "label"));
+    right_click(&mut rt, label);
+    choose(&mut rt, "Driven Dimension");
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::DimensionStaysDriven),
+        "{}",
+        rt.status_message()
+    );
+    assert_eq!(dimensions(&mut rt)[0]["driven"], true);
 }
 
 /// The dimension of the line, with a second line through the center of its label.

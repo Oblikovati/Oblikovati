@@ -25,6 +25,21 @@ impl Sketch2D {
         let category = dimension_category(&row.relation);
         Ok((parameter, category))
     }
+    /// True when another dimension measures the same geometry in the same way as dimension `id`.
+    ///
+    /// # Example
+    /// ```
+    /// assert!(!oblikovati_sketch::Sketch2D::default().has_equal_dimension(1));
+    /// ```
+    pub fn has_equal_dimension(&self, id: u64) -> bool {
+        let mut rows = self.dimensional_constraints();
+        let Some((own, _)) = rows.find(|(row, _)| row.id.0 == id) else {
+            return false;
+        };
+        let own = measured_relation(&own.relation);
+        self.dimensional_constraints()
+            .any(|(row, _)| row.id.0 != id && measured_relation(&row.relation) == own)
+    }
     /// Remove a dimensional relation while retaining its parameter for the document owner cascade.
     /// Example: `sketch.remove_dimensional_constraint(selected.id)?;` on an isolated candidate.
     pub fn remove_dimensional_constraint(
@@ -63,6 +78,37 @@ impl Sketch2D {
 }
 pub(super) fn dimension_parameter(relation: &PlanarConstraint) -> Option<u64> {
     match *relation {
+        PlanarConstraint::OffsetSplineDistance { parameter, .. }
+        | PlanarConstraint::CircleOffset { parameter, .. }
+        | PlanarConstraint::CornerSetback { parameter, .. }
+        | PlanarConstraint::Distance { parameter, .. }
+        | PlanarConstraint::Radius { parameter, .. }
+        | PlanarConstraint::EllipseRadius { parameter, .. }
+        | PlanarConstraint::EllipseMinorRadius { parameter, .. }
+        | PlanarConstraint::Diameter { parameter, .. }
+        | PlanarConstraint::Offset { parameter, .. }
+        | PlanarConstraint::TangentDistance { parameter, .. }
+        | PlanarConstraint::ArcLength { parameter, .. }
+        | PlanarConstraint::ArcSweep { parameter, .. }
+        | PlanarConstraint::Angle { parameter, .. }
+        | PlanarConstraint::PointAngle { parameter, .. }
+        | PlanarConstraint::LineAngle { parameter, .. }
+        | PlanarConstraint::ThreePointAngle { parameter, .. } => Some(parameter),
+        _ => None,
+    }
+}
+
+/// The relation without its parameter, so that two dimensions of the same geometry are equal.
+fn measured_relation(relation: &PlanarConstraint) -> PlanarConstraint {
+    let mut measured = relation.clone();
+    if let Some(parameter) = dimension_parameter_mut(&mut measured) {
+        *parameter = 0;
+    }
+    measured
+}
+
+fn dimension_parameter_mut(relation: &mut PlanarConstraint) -> Option<&mut u64> {
+    match relation {
         PlanarConstraint::OffsetSplineDistance { parameter, .. }
         | PlanarConstraint::CircleOffset { parameter, .. }
         | PlanarConstraint::CornerSetback { parameter, .. }

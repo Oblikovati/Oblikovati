@@ -7,6 +7,27 @@ use imgui::Ui;
 use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 const TITLE: &str = "Create Constraint";
+const STYLE_TITLE: &str = "Change Style of Multiple Sketch Objects";
+
+/// The kind of dimension that a notice is about; it is in the title of the notice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiNoticedDimension {
+    Linear,
+    Radial,
+    Diameter,
+    Angular,
+}
+
+impl GuiNoticedDimension {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Linear => "Create Linear Dimension",
+            Self::Radial => "Create Radial Dimension",
+            Self::Diameter => "Create Diameter Dimension",
+            Self::Angular => "Create Angular Dimension",
+        }
+    }
+}
 
 /// Which Create Constraint notice is currently open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,8 +36,38 @@ pub enum GuiConstraintDialogKind {
     AlreadyExists,
     OverConstrained,
     /// The document setting asks the user about a dimension that over-constrains the sketch.
-    OverConstrainedDimension,
+    OverConstrainedDimension(GuiNoticedDimension),
+    DimensionExists(GuiNoticedDimension),
+    /// A driven dimension cannot set its size again.
+    DimensionStaysDriven,
     FailedToCreate,
+}
+
+impl GuiConstraintDialogKind {
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::OverConstrainedDimension(size) | Self::DimensionExists(size) => size.title(),
+            Self::DimensionStaysDriven => STYLE_TITLE,
+            _ => TITLE,
+        }
+    }
+
+    fn text(self) -> &'static [&'static str] {
+        match self {
+            Self::FixedOrReference => {
+                &["Cannot constrain or dimension reference or fixed geometry"]
+            }
+            Self::OverConstrained => &["Adding this constraint will over-constrain the sketch"],
+            Self::OverConstrainedDimension(_) => &[
+                "Adding this dimension will over-constrain the sketch.",
+                "Click Accept to create a Driven Dimension.",
+            ],
+            Self::AlreadyExists => &["Sketch constraint already exists"],
+            Self::DimensionExists(_) => &["Sketch dimension already exists"],
+            Self::DimensionStaysDriven => &[],
+            Self::FailedToCreate => &["Failed to create constraint"],
+        }
+    }
 }
 
 /// Owner-published state for the Create Constraint modal dialog.
@@ -78,33 +129,21 @@ pub(crate) fn draw_dialog(
             .map(|item| state.prompts.frequency(item))
             .unwrap_or(PromptFrequency::AlwaysShow);
         *prompts_open = false;
-        ui.open_popup(TITLE);
+        ui.open_popup(dialog.kind.title());
         *open = true;
     }
     let Some(_modal) = ui
-        .modal_popup_config(TITLE)
+        .modal_popup_config(dialog.kind.title())
         .always_auto_resize(true)
         .begin_popup()
     else {
         return;
     };
-    match dialog.kind {
-        GuiConstraintDialogKind::FixedOrReference => {
-            ui.plain_text("Cannot constrain or dimension reference or fixed geometry");
-        }
-        GuiConstraintDialogKind::OverConstrained => {
-            ui.plain_text("Adding this constraint will over-constrain the sketch");
-        }
-        GuiConstraintDialogKind::OverConstrainedDimension => {
-            ui.plain_text("Adding this dimension will over-constrain the sketch.");
-            ui.plain_text("Create a driven dimension?");
-        }
-        GuiConstraintDialogKind::AlreadyExists => {
-            ui.plain_text("Sketch constraint already exists");
-        }
-        GuiConstraintDialogKind::FailedToCreate => {
-            ui.plain_text("Failed to create constraint");
-        }
+    for line in dialog.kind.text() {
+        ui.plain_text(line);
+    }
+    if dialog.kind == GuiConstraintDialogKind::DimensionStaysDriven {
+        draw_style_errors(ui);
     }
     if prompt.is_some() {
         ui.spacing();
@@ -137,8 +176,11 @@ pub(crate) fn draw_dialog(
         }
         ui.same_line();
     }
-    if dialog.kind == GuiConstraintDialogKind::OverConstrainedDimension {
-        if crate::widget_abi::button(ui, "Create Driven Dimension", [0.; 2]) {
+    if matches!(
+        dialog.kind,
+        GuiConstraintDialogKind::OverConstrainedDimension(_)
+    ) {
+        if crate::widget_abi::button(ui, "Accept", [0.; 2]) {
             ui.close_current_popup();
             actions.push(GuiShellAction::MakeRefusedDimensionDriven);
         }
@@ -150,10 +192,22 @@ pub(crate) fn draw_dialog(
     }
 }
 
+/// The reason is in a tree, because one change of style can fail for more than one object.
+fn draw_style_errors(ui: &Ui) {
+    let label = "Errors occurred while the style was changed";
+    let node = ui.tree_node(label);
+    crate::accessibility::record_tree_item(ui, label, true);
+    if let Some(_node) = node {
+        ui.plain_text("Changing this dimension to Normal would over-constrain the sketch");
+    }
+}
+
 fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
     match kind {
         GuiConstraintDialogKind::FixedOrReference
-        | GuiConstraintDialogKind::OverConstrainedDimension
+        | GuiConstraintDialogKind::OverConstrainedDimension(_)
+        | GuiConstraintDialogKind::DimensionExists(_)
+        | GuiConstraintDialogKind::DimensionStaysDriven
         | GuiConstraintDialogKind::FailedToCreate => None,
         GuiConstraintDialogKind::AlreadyExists => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)

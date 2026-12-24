@@ -8,7 +8,8 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use oblikovati_gui::{
-    GuiConstraintDialogKind, GuiConstraintDialogState, GuiShellAction, GuiSketchConstraint,
+    GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension, GuiShellAction,
+    GuiSketchConstraint,
 };
 use oblikovati_viewport::ViewportCapture;
 use oblikovati_workspace::DocumentFiles;
@@ -112,7 +113,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(GuiConstraintDialogKind::OverConstrained)
                 if self.workspace.has_refused_dimension() =>
             {
-                GuiConstraintDialogKind::OverConstrainedDimension
+                GuiConstraintDialogKind::OverConstrainedDimension(noticed_dimension(message))
+            }
+            Some(GuiConstraintDialogKind::AlreadyExists)
+                if message.contains("sketch dimension") =>
+            {
+                GuiConstraintDialogKind::DimensionExists(noticed_dimension(message))
             }
             Some(kind) => kind,
             None => return,
@@ -139,7 +145,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.should_suppress_prompt(ApplicationPrompt::OverConstrainedSketch)
             }
             GuiConstraintDialogKind::FixedOrReference
-            | GuiConstraintDialogKind::OverConstrainedDimension
+            | GuiConstraintDialogKind::OverConstrainedDimension(_)
+            | GuiConstraintDialogKind::DimensionExists(_)
+            | GuiConstraintDialogKind::DimensionStaysDriven
             | GuiConstraintDialogKind::FailedToCreate => false,
         };
         if !suppressed {
@@ -255,7 +263,26 @@ pub(super) fn constraint_at_cursor(command: &str) -> Option<GuiSketchConstraint>
     }
 }
 
-fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
+/// The refusal names the wire kind of the dimension, for example `sketch dimension "radius"`.
+fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
+    let kind = refusal
+        .split("sketch dimension \"")
+        .nth(1)
+        .unwrap_or_default();
+    match kind
+        .split('"')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+    {
+        kind if kind.contains("radius") => GuiNoticedDimension::Radial,
+        kind if kind.contains("diameter") => GuiNoticedDimension::Diameter,
+        kind if kind.contains("angle") => GuiNoticedDimension::Angular,
+        _ => GuiNoticedDimension::Linear,
+    }
+}
+
+pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
     let lower = message.to_ascii_lowercase();
     if lower.contains("already exists")
         || (lower.contains("duplicate") && lower.contains("constraint"))

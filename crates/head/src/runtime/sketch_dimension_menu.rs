@@ -3,10 +3,13 @@
 //! The menus of the sketch dimensions: what the active Dimension tool measures, the switch
 //! between a driving and a driven dimension, and the selection priority (#4439).
 
-use super::{DesktopRuntime, marking_menu::OpenMenu};
+use super::{
+    DesktopRuntime, marking_menu::OpenMenu, prompt_modals::constraint_dialog_kind_for_error,
+};
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
-    GuiDimensionAction, GuiShellAction, GuiSketchSelectionPriority, GuiViewportMenuRow,
+    GuiConstraintDialogKind, GuiDimensionAction, GuiShellAction, GuiSketchSelectionPriority,
+    GuiViewportMenuRow,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -84,7 +87,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn toggle_driven_dimensions(&mut self) -> Result<(), String> {
         let driven = self.workspace.toggle_driven_dimensions().map_err(|cause| {
             let reason = cause.to_string();
-            self.maybe_open_constraint_dialog_for_error(&reason);
+            let kind = constraint_dialog_kind_for_error(&reason);
+            if kind == Some(GuiConstraintDialogKind::OverConstrained) {
+                self.open_constraint_dialog(GuiConstraintDialogKind::DimensionStaysDriven);
+            }
             reason
         })?;
         self.sync_display_from_workspace()?;
