@@ -1,29 +1,46 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The sketch requests on an assembly (#4428). They run on the part that borrows the sketches of
-//! the assembly. A new sketch can also use a planar face of a component.
+//! The requests for the sketches and the work features of an assembly (#4428). They run on the part
+//! that borrows them. A new sketch can also use a planar face of a component.
 
 use super::{
-    decode_wire_arguments, encode_wire_reply, sketch, sketch_extra, sketch_regions, sketch3d,
+    decode_wire_arguments, encode_wire_reply, part_body, sketch, sketch_extra, sketch_regions,
+    sketch3d,
 };
 use crate::{
     types::WorkspaceError, workspace_component_pick::component_face_axes,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::{
-    Error,
-    wire::{CreateSketchArgs, CreateSketchResult, METHOD_SKETCH_CREATE},
-};
+use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
 
 type Reply = Result<Vec<u8>, Error>;
 
-/// `None` when the document in front is not an assembly, or when the method is not for a sketch.
+const WORK_METHODS: [&str; 10] = [
+    METHOD_WORK_PLANES_CREATE,
+    METHOD_WORK_PLANES_REDEFINE,
+    METHOD_WORK_PLANES_FLIP_NORMAL,
+    METHOD_WORK_PLANES_LIST,
+    METHOD_WORK_AXES_CREATE,
+    METHOD_WORK_AXES_LIST,
+    METHOD_WORK_POINTS_CREATE,
+    METHOD_WORK_POINTS_LIST,
+    METHOD_WORK_FEATURES_DELETE,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
+];
+/// The assembly has no place for the visibility of its origin items.
+const ORIGIN: &str = "origin/";
+
+/// `None` when the document in front is not an assembly, or when the method is not for a
+/// sketch or a work feature.
 pub(super) fn try_dispatch(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Option<Reply> {
     let front = ws.active_document_id()?;
     ws.document(front)?.as_assembly()?;
-    if !is_sketch_method(method) {
+    if !is_sketch_method(method) && !WORK_METHODS.contains(&method) {
         return None;
+    }
+    if let Err(cause) = refuse_origin(method, request) {
+        return Some(Err(cause));
     }
     if method == METHOD_SKETCH_CREATE
         && let Some(reply) = sketch_on_component(ws, front, request)
@@ -39,6 +56,18 @@ fn is_sketch_method(method: &str) -> bool {
         .iter()
         .any(|methods| methods.contains(&method))
         || oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS.contains(&method)
+}
+
+fn refuse_origin(method: &str, request: &[u8]) -> Result<(), Error> {
+    if method != METHOD_WORK_FEATURES_SET_VISIBLE {
+        return Ok(());
+    }
+    let args: SetWorkFeatureVisibleArgs = decode_wire_arguments(method, request)?;
+    if !args.ref_.starts_with(ORIGIN) {
+        return Ok(());
+    }
+    let expected = "expected a work feature of the assembly; an assembly does not draw its origin";
+    Err(Error(format!("{method} {:?}: {expected}", args.ref_)))
 }
 
 /// `None` when the plane of the request is not on a component.
@@ -80,5 +109,10 @@ fn dispatch(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Reply {
         .or_else(|| sketch_regions::try_dispatch(ws, method, request))
         .or_else(|| sketch_extra::try_dispatch(ws, method, request))
         .or_else(|| sketch3d::try_dispatch(ws, method, request))
-        .unwrap_or_else(|| Err(Error(format!("{method}: expected a method for a sketch"))))
+        .or_else(|| part_body::try_dispatch(ws, method, request))
+        .unwrap_or_else(|| {
+            Err(Error(format!(
+                "{method}: expected a sketch or a work feature"
+            )))
+        })
 }

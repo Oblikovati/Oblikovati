@@ -17,7 +17,8 @@ type DatumShape = (String, Vec<[f64; 3]>);
 
 impl<F: DocumentFiles> Workspace<F> {
     /// The visible work planes (four corners), axes (two ends), and points (one position) of the
-    /// active part, each with its reference. Another document kind has none.
+    /// active part, or of the active assembly without its origin, each with its reference. Another
+    /// document kind has none.
     ///
     /// # Example
     /// ```
@@ -26,6 +27,13 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.shown_datums().unwrap().is_empty());
     /// ```
     pub fn shown_datums(&mut self) -> Result<Vec<DatumShape>, WorkspaceError> {
+        if let Some(id) = self.active_assembly() {
+            let own = self
+                .state
+                .read_sketch_owner(id, |own, part| Ok(own.shown_datums(part)))?;
+            let is_work = |(name, _): &DatumShape| !name.starts_with("origin/");
+            return Ok(own.into_iter().filter(is_work).collect());
+        }
         let Ok(id) = self.picked_part() else {
             return Ok(Vec::new());
         };

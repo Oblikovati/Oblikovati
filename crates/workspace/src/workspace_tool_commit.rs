@@ -236,7 +236,15 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
             let drawn = crate::workspace_sketch_commit::try_commit_in_assembly(
                 state, doc_id, command, &values,
             );
-            drawn.unwrap_or_else(|| commit_assembly_tool(ws, doc_id, command, &values))
+            if let Some(done) = drawn {
+                return done;
+            }
+            if is_work_feature(command) {
+                return ws.state.on_sketch_owner(doc_id, |state| {
+                    commit_part_tool(state, doc_id, tool, (&spec, &values), None)
+                })?;
+            }
+            commit_assembly_tool(ws, doc_id, command, &values)
         }
         DocumentKind::Drawing => {
             crate::workspace_drawing_commit::commit_drawing_tool(ws, doc_id, tool, &values)
@@ -246,6 +254,13 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
             tool.command_id()
         ))),
     }
+}
+
+/// An assembly can have its own work planes, axes, and points, and no other part feature (#4428).
+fn is_work_feature(command: &str) -> bool {
+    ["WorkPlane.", "WorkAxis.", "WorkPoint."]
+        .iter()
+        .any(|kind| command.starts_with(kind))
 }
 
 fn commit_part_tool(

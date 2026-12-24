@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature-graph, model-state, visibility, and metadata mutations on [`PartDocument`].
 
-use super::{PartDocument, invariants, model_states, validation_err};
+use super::{PartDocument, PartFeatureGraph, invariants, model_states, validation_err};
 use crate::{
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     ipart_factory::IpartFactory,
@@ -10,6 +10,26 @@ use crate::{
 use oblikovati_foundation::{DomainError, NamedViewCamera};
 
 impl PartDocument {
+    /// Take the features of another document, with their identities. An assembly lends its work
+    /// features to a part this way (#4428).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartFeatureGraph};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// part.adopt_features(PartFeatureGraph::default());
+    /// assert!(part.features().features().is_empty());
+    /// ```
+    pub fn adopt_features(&mut self, features: PartFeatureGraph) {
+        for feature in features.features() {
+            self.base.reservations_mut().reserve_through(feature.id().0);
+            self.extras.model_states.register_feature(feature.id().0);
+        }
+        self.features = features;
+        self.bump_generation();
+    }
+
     /// Append a validated feature to the real `PartFeatureGraph` and register with model states.
     ///
     /// # Example

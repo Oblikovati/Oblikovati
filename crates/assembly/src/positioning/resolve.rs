@@ -38,11 +38,10 @@ pub(crate) fn resolve(
         return Ok(Anchor { body, primitive });
     }
     if body == 0 {
-        return Err(unknown(
-            body,
-            entity,
-            "the assembly has only origin geometry",
-        ));
+        let shape = doc.work_shape(entity);
+        let shape = shape.map_err(|cause| unknown(body, entity, &cause.to_string()))?;
+        let primitive = Primitive::from_shape(shape);
+        return Ok(Anchor { body, primitive });
     }
     let row = doc.find_occurrence(body)?;
     let component = row

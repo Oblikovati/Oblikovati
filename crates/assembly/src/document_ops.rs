@@ -131,6 +131,9 @@ pub(crate) struct AssemblyWireState {
     pub(crate) features: Vec<AssemblyFeatureInfo>,
     pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
     pub(crate) end_of_features: Option<usize>,
+    /// The work planes, axes, and points that belong to the assembly itself (#4428).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) work_features: Option<oblikovati_part::PartFeatureProgramRecipe>,
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
@@ -159,6 +162,7 @@ impl Default for AssemblyWireState {
             features: Vec::new(),
             feature_ops: BTreeMap::new(),
             end_of_features: None,
+            work_features: None,
             reps: crate::slices::wire_reps::AssemblyRepsState::default(),
             next_derive_id: 1,
             derives: Vec::new(),

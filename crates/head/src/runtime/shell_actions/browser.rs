@@ -88,6 +88,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn show_datum(&mut self, feature: DatumFeatureId, visible: bool) -> Result<(), String> {
+        let ref_ = self.datum_reference(feature)?;
+        let args = SetWorkFeatureVisibleArgs { ref_, visible };
+        self.run_request(&WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args)?)
+    }
+
+    /// The API text of a work feature, such as `plane/4`.
+    fn datum_reference(&self, feature: DatumFeatureId) -> Result<String, String> {
         let rows = self.frame.projection.browser_features();
         let row = rows.iter().find(|row| row.id == feature);
         let kind = row.map(|row| row.kind);
@@ -102,9 +109,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ));
             }
         };
-        let ref_ = format!("{prefix}/{}", feature.0);
-        let args = SetWorkFeatureVisibleArgs { ref_, visible };
-        self.run_request(&WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args)?)
+        Ok(format!("{prefix}/{}", feature.0))
+    }
+
+    /// An assembly has only work features in the rows that can be deleted (#4428).
+    fn feature_deletion(&self, feature: DatumFeatureId) -> Request {
+        if self.is_active_part() {
+            let args = FeatureRefArgs { id: feature.0 };
+            return WireRequest::new(METHOD_FEATURES_DELETE, &args);
+        }
+        let args = DeleteWorkFeatureArgs {
+            ref_: self.datum_reference(feature)?,
+            retain_dependents: false,
+        };
+        WireRequest::new(METHOD_WORK_FEATURES_DELETE, &args)
     }
 
     /// Panels and the selection know a body by its number.
@@ -157,12 +175,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sketches: &[DocumentSketchId],
         features: &[DatumFeatureId],
     ) -> Result<(), String> {
-        let features = features
+        let features: Vec<Request> = features
             .iter()
-            .map(|id| WireRequest::new(METHOD_FEATURES_DELETE, &FeatureRefArgs { id: id.0 }));
+            .map(|id| self.feature_deletion(*id))
+            .collect();
         let sketches = self.sketch_deletions(sketches);
         // A sketch can be deleted only after the features that use it.
-        let requests = features.chain(sketches).collect::<Result<Vec<_>, _>>()?;
+        let requests = features
+            .into_iter()
+            .chain(sketches)
+            .collect::<Result<Vec<_>, _>>()?;
         self.run_as_one_step("Delete", &requests)
     }
 }

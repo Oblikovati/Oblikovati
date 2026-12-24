@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Encapsulated `AssemblyDocument` aggregate root implementing `oblikovati_foundation::Document`.
 
+mod lent_part;
 mod mutations;
 mod shown_view;
 

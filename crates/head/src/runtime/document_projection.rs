@@ -7,6 +7,7 @@ mod asset_choices;
 pub(super) mod browser_rows;
 mod drawing_sheets;
 mod representations;
+mod work_features;
 
 use super::{DesktopRuntime, relationships::browser_row};
 use oblikovati_api::{
@@ -164,7 +165,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.show_component_problems(&mut browser.occurrences);
                 browser.assembly_relationships =
                     relationships.into_iter().map(|(row, _)| row).collect();
-                browser.features.clear();
+                browser.features = self.read_work_features(issues);
                 browser.sketches = self.read_sketch_rows(&[], issues);
                 let features = self.assembly_feature_rows();
                 browser.assembly_features = features

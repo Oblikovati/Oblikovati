@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The part that has the sketches of a document (#4428). A sketch of an assembly is the same
-//! thing as a sketch of a part, thus a part borrows the sketches and the parameters of the
-//! assembly, the work runs on that part, and the assembly takes them back as one change.
+//! The part that has the sketches of a document (#4428). A sketch or a work plane of an assembly
+//! is the same thing as in a part, thus a part borrows them and the parameters of the assembly,
+//! the work runs on that part, and the assembly takes them back as one change.
 //!
-//! The part has no body and no work plane. Work that needs one is refused as in a part that does
-//! not have it.
+//! The part has no body. Work that needs one is refused as in a part that does not have it.
 
 use crate::{
     events::DomainEventBus,
@@ -14,8 +13,8 @@ use crate::{
     types::WorkspaceError,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::types::SketchSettings;
-use oblikovati_assembly::AssemblyDocument;
+use oblikovati_api::{types::SketchSettings, wire::METHOD_ASSEMBLY_CONSTRAINTS_SOLVE};
+use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
 use oblikovati_foundation::{Document, DocumentId, DomainError};
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_part::{EvaluatedPart, PartDocument};
@@ -37,7 +36,7 @@ impl WorkspaceState {
         let Some(assembly) = open.as_assembly() else {
             return Ok(work(self));
         };
-        let part = borrower(document, assembly)?;
+        let part = borrower(assembly)?;
         let mut aside = SetAside {
             documents: BTreeMap::from([(document, part)]),
             dependencies: WorkspaceDependencies::new(),
@@ -102,19 +101,8 @@ impl WorkspaceState {
 
 /// The part that borrows the sketches. It has the identity of the assembly, thus the options and
 /// the open sketch session of that document apply to the work.
-fn borrower(
-    id: DocumentId,
-    assembly: &DocumentSession<AssemblyDocument>,
-) -> Result<OpenDocument, DomainError> {
-    let (sketches, parameters, last_id) = assembly.document().lend_sketches();
-    let mut part = PartDocument::new(id, "Assembly Sketches");
-    part.edit_spatial_sketches(|own, _, ids| {
-        *own = sketches;
-        ids.reserve_through(last_id);
-        Ok(())
-    })?;
-    // This also solves the sketches for the present values of the parameters.
-    part.replace_parameters(parameters)?;
+fn borrower(assembly: &DocumentSession<AssemblyDocument>) -> Result<OpenDocument, DomainError> {
+    let part = assembly.document().lend_part()?;
     let identity = assembly.identity().clone();
     let session = DocumentSession::new(part, None, identity, UNDO_DEPTH, false);
     Ok(OpenDocument::Part(Box::new(session)))
@@ -136,16 +124,21 @@ impl SetAside {
     }
 }
 
+/// A relationship can hold a component on a work plane, thus the components follow the change.
 fn give_back(
     ws: &mut WorkspaceState,
     part: &PartDocument,
     label: &HistoryLabel,
 ) -> Result<(), WorkspaceError> {
-    let sketches = part.sketches().clone();
-    let last_id = part.base().reservations().high_water();
-    let returned = (sketches, part.parameters().clone(), last_id);
-    let edited = ws.edit_assembly(part.base().id(), label.name.clone(), |doc| {
-        doc.return_sketches(returned);
+    let id = part.base().id();
+    let sources = ws.assembly_sources(id);
+    let edited = ws.edit_assembly(id, label.name.clone(), |doc| {
+        let followers = doc.uses_work_features();
+        doc.take_back(part)?;
+        if followers {
+            let solve = METHOD_ASSEMBLY_CONSTRAINTS_SOLVE;
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, solve, "{}")?;
+        }
         Ok(())
     });
     edited.map(drop)

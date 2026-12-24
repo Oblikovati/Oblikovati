@@ -20,6 +20,7 @@ mod assembly_replace_commit;
 mod assembly_sketches_4428;
 mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
+mod assembly_work_planes_4428;
 mod base_feature_from_handle;
 mod body_facets_and_keys;
 mod client_graphics;

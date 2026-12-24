@@ -231,7 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(
                 GuiConstraintKind::Mate | GuiConstraintKind::Angle | GuiConstraintKind::Joint(_),
             ) => &[SelectorKind::Edge, SelectorKind::Face],
-            _ => &[SelectorKind::Face],
+            _ => &[SelectorKind::Face, SelectorKind::WorkPlane],
         }
     }
 
