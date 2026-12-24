@@ -264,25 +264,6 @@ impl BddWorld {
         Ok(Some(old_pid))
     }
 
-    /// The widget when it has the same place in two reads: a new popup changes its place in its
-    /// first frames, and a click there would miss.
-    fn find_settled_widget(&self, query: &str) -> Result<A11yNode, String> {
-        let mut last = self.find_widget(query)?;
-        let mut patience = Patience::new(FIND_TIME);
-        while !patience.is_over() {
-            std::thread::sleep(std::time::Duration::from_millis(60));
-            let next = self.find_widget(query)?;
-            if next.bounds.is_some() && next.bounds == last.bounds {
-                return Ok(next);
-            }
-            last = next;
-        }
-        Err(format!(
-            "accessible widget {query:?}: expected a stable place, got {:?}",
-            last.bounds
-        ))
-    }
-
     fn maybe_expand_sketch3d_ribbon(
         &mut self,
         query: &str,
@@ -300,7 +281,13 @@ impl BddWorld {
         {
             dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
         }
-        self.find_settled_widget(query)
+        // A new popup shows its buttons without a place in its first frames.
+        let placed = crate::wait::wait_for(FIND_TIME, || {
+            self.find_widget(query)
+                .ok()
+                .filter(|node| node.bounds.is_some())
+        });
+        placed.ok_or(original_err)
     }
 }
 

@@ -194,6 +194,13 @@ pub(super) fn assert_tooltip_any(world: &BddWorld, query: &str, needles: &[&str]
     );
 }
 
+#[cucumber::then(regex = r#"^the tooltip is titled "(Parallel with [XYZ]+ (?:Axis|Plane))"$"#)]
+fn the_help_has_the_title(world: &mut BddWorld, title: String) {
+    let help = command_tooltip(world, &title);
+    let shown = help.lines().next().unwrap_or_default().to_owned();
+    assert_eq!(shown, title.to_ascii_lowercase(), "title of the help");
+}
+
 pub(super) fn assert_ui_contains(world: &BddWorld, needles: &[&str]) {
     for needle in needles {
         assert_accessible_contains(world, needle);

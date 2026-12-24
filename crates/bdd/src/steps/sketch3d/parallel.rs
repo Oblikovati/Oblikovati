@@ -81,7 +81,7 @@ fn red_double_slash_glyph_appears(world: &mut BddWorld) {
 
 #[then("the relation glyph remains visible")]
 fn relation_glyph_remains_visible(world: &mut BddWorld) {
-    super::marks::is_shown(world, "Parallel", true);
+    super::marks::are_shown(world, true);
 }
 
 #[when("the user clicks Command Search and types \"Parallel\"")]

@@ -97,10 +97,16 @@ fn status_prompt_select_spline(world: &mut BddWorld) {
     assert_status_contains(world, "Select spline");
 }
 
+/// The middle of the curve: three control points give a curve of degree 2, and its middle is
+/// (P0 + 2 P1 + P2) / 4.
 #[when("the user clicks the spline")]
+fn click_the_spline(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_3d_point(world, [-4.0, 0.75, 0.25]);
+}
+
 #[when("the user clicks the connected line")]
-fn click_tangent_viewport_curve(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+fn click_the_connected_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[then("the spline is highlighted blue")]
