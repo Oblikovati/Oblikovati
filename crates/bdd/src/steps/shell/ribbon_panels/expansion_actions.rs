@@ -16,7 +16,7 @@ use crate::{
     },
     world::BddWorld,
 };
-use cucumber::{gherkin::Step, when};
+use cucumber::{gherkin::Step, given, when};
 
 const TO_AREA: &str = "Move to Expanded Panel";
 const TO_MAIN: &str = "Move to Main Panel";
@@ -84,6 +84,41 @@ fn open_area(world: &mut BddWorld, step: &Step) {
 fn open_and_pin(world: &mut BddWorld, step: &Step) {
     drive::open_area(world, panel_in(step));
     set_pin(world, true);
+}
+
+#[given("the 3D Model Modify panel is expanded with its pin control unselected")]
+#[given("the full 3D Model ribbon has the Modify additional-command area open and unpinned")]
+#[given("the full 3D Model ribbon has the Modify additional-command area open and pinned")]
+#[given(
+    "the Modify additional command area is pinned and remains open after a click in empty viewport space"
+)]
+fn modify_area_is_open(world: &mut BddWorld, step: &Step) {
+    let pinned = [" and pinned", " is pinned"];
+    drive::show_tab(world, "3D Model");
+    drive::set_display(world, Display::Full);
+    drive::open_area(world, "Modify");
+    check(world, &[Claim::Area(Some("Modify"), true)]);
+    set_pin(world, pinned.iter().any(|it| step.value.contains(it)));
+    if step.value.contains("after a click") {
+        drive::click_free_space(world);
+        check(world, &[Claim::Area(Some("Modify"), true)]);
+    }
+}
+
+#[given("the full Tools ribbon shows an unavailable Copy command in the Clipboard main panel")]
+fn copy_is_on_ribbon(world: &mut BddWorld) {
+    drive::show_tab(world, "Tools");
+    drive::set_display(world, Display::Full);
+    let copy = eventually("Copy on the ribbon", || control(world, "button", "Copy"));
+    assert!(
+        !copy.enabled,
+        "expected Copy without a function, got {copy:?}"
+    );
+}
+
+#[when("the user opens the Work Features expansion")]
+fn open_work_features(world: &mut BddWorld) {
+    drive::open_area(world, "Work Features");
 }
 
 #[when("the user selects the pin control")]

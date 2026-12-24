@@ -3,6 +3,7 @@
 
 use super::common::*;
 use crate::steps::expect;
+use crate::steps::shell::tabs_docking_frame_group::{assert_sketch_environment, edit_sketch};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -145,6 +146,8 @@ fn expanded_title_top_without_modify(_world: &mut BddWorld) {
 )]
 fn finish_sketch_open_top_docked_sketch(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/planar-sketch-empty-xy.opd");
+    edit_sketch(world, 0);
+    assert_sketch_environment(world);
 }
 
 #[given("an existing sketch is being edited with the ribbon docked at the top")]

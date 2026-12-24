@@ -180,15 +180,27 @@ pub(super) fn set_display(world: &mut BddWorld, display: Display) {
         Display::Full => return show_full(world),
     };
     click(world, "button", "Ribbon Display Options");
+    let cycles = eventually("display menu", || {
+        control(world, "list item", "Cycle through All")
+    });
+    if cycles.checked {
+        ops::tap_live_key(world, "Escape");
+        return cycle_to(world, display);
+    }
     click(world, "list item", row);
     check(world, &[Claim::Display(display)]);
 }
 
 /// The control goes to the next form of the ribbon, and each form has the full one behind it.
 fn show_full(world: &mut BddWorld) {
+    cycle_to(world, Display::Full);
+}
+
+/// A row of the menu ends the cycle through all forms, thus only the control keeps it.
+fn cycle_to(world: &mut BddWorld, wanted: Display) {
     for _ in 0..4 {
         let form = view(world).display();
-        if form == Display::Full {
+        if form == wanted {
             return;
         }
         click(world, "button", "Ribbon Display");
@@ -198,7 +210,7 @@ fn show_full(world: &mut BddWorld) {
             changed.ok_or_else(|| format!("display of the ribbon: expected no longer {now:?}"))
         });
     }
-    check(world, &[Claim::Display(Display::Full)]);
+    check(world, &[Claim::Display(wanted)]);
 }
 
 /// A click in the free part of the view, away from the model and from each open list.

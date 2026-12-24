@@ -13,6 +13,8 @@ use crate::{
 };
 use cucumber::gherkin::Step;
 
+const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(700);
+
 /// Do what is missing for each claim of the step, then check the complete step.
 pub(super) fn establish_step(world: &mut BddWorld, step: &Step) {
     let mut claims = read(&step.value).unwrap_or_else(|cause| panic!("{cause}"));
@@ -51,6 +53,8 @@ pub(super) fn establish_step(world: &mut BddWorld, step: &Step) {
 
 /// A click on the tab in front, or on a small panel, shows the commands for a short time.
 fn open_temporary(world: &mut BddWorld, claims: &[Claim]) {
+    // A second click on the tab in this time is a double-click, which restores the full ribbon.
+    std::thread::sleep(DOUBLE_CLICK);
     let view = RibbonView::read(world).expect("accessible widgets");
     if view.named("Temporary ribbon panel").is_some() {
         return;

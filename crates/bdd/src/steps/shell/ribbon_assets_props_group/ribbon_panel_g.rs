@@ -6,28 +6,8 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given(
-    "the Modify additional command area is pinned and remains open after a click in empty viewport space"
-)]
-fn pinned_before_home(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[given("a part containing an extrusion is active in the MCAD Software")]
 fn extrusion_part(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the full 3D Model ribbon has the Modify additional-command area open and unpinned")]
-fn browser_unpinned(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
-#[given("the full 3D Model ribbon has the Modify additional-command area open and pinned")]
-fn browser_pinned(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
 }

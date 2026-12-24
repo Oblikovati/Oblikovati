@@ -3,6 +3,7 @@
 
 use super::common::*;
 use crate::steps::expect;
+use crate::steps::shell::live_controls::click;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -108,6 +109,7 @@ fn document_settings_part_with_tools(world: &mut BddWorld) {
 )]
 fn document_settings_named_part_with_tools(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/blank-metric-part.opd");
+    click(world, "tab", "Tools");
 }
 
 #[given("the narrow window shows Options as a compact panel button")]

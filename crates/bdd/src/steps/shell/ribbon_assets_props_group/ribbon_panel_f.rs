@@ -16,12 +16,6 @@ fn solid_and_browser(_world: &mut BddWorld) {
     expect::not_implemented("the solid bodies and model browser remain visible");
 }
 
-#[given("the 3D Model Modify panel is expanded with its pin control unselected")]
-fn opened_unpinned(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[when("I select the pin control")]
 #[when("I select the pin control again")]
 fn toggle_pin(world: &mut BddWorld) {

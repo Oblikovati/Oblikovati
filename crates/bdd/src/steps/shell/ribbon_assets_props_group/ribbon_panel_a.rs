@@ -44,12 +44,6 @@ fn no_bend_feature(_world: &mut BddWorld) {
     expect::not_implemented("no bend feature has been created");
 }
 
-#[given("the full Tools ribbon shows an unavailable Copy command in the Clipboard main panel")]
-fn clipboard_main(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[when("the user right-clicks that icon")]
 fn right_click_main_icon(world: &mut BddWorld) {
     right_click_control(world, "Ribbon");

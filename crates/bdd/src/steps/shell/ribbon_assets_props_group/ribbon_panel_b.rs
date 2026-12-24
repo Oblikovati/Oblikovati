@@ -23,11 +23,6 @@ fn selected_face_is_visible(world: &mut BddWorld) {
     expect::selected(world, 1);
 }
 
-#[when("the user opens the Work Features expansion")]
-fn open_work_features(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
 #[when("the user presses Alt, then M, then Y")]
 fn open_modify_by_keys(world: &mut BddWorld) {
     tap_live_key(world, "Alt");
