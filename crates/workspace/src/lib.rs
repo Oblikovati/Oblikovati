@@ -4,6 +4,7 @@
 //! thread-safe `dispatch`, and the single complete `WorkspaceHost`.
 
 mod addin_events;
+mod appearance_editing;
 mod body_rows;
 mod client_graphics;
 mod derived_sources;

@@ -4,6 +4,7 @@
 mod assignment_request;
 mod color_schemes;
 mod prepare;
+pub(crate) use prepare::asset_slug;
 mod queries;
 
 use crate::assets::{

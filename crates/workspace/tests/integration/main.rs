@@ -10,6 +10,7 @@ mod addin_events;
 mod addin_notices;
 mod addin_panels;
 mod advanced_sketch_shapes;
+mod appearance_editing_4429;
 mod application_options;
 mod assembly_export_host;
 mod assembly_features_host;

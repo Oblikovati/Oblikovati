@@ -4,6 +4,7 @@ mod decode;
 pub(crate) use decode::stored_asset_record;
 mod embedded;
 mod legacy;
+pub(crate) use legacy::{display_channel, linear_channel};
 mod project;
 mod project_write;
 use crate::assets::{AppearanceAsset, AssetIdentity, BuiltinAssetCatalog, MaterialAsset};

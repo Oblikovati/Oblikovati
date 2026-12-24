@@ -52,6 +52,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
     pub(crate) addin_events: crate::addin_events::AddInEventQueue,
     pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
+    pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
     /// The drawing as it was at Copy Sheet, with the index of the sheet.
     pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
 }
@@ -83,6 +84,7 @@ impl WorkspaceState {
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
             addin_events: Default::default(),
             client_graphics: Default::default(),
+            appearance_edit: None,
             copied_sheet: None,
         };
         state.sync_catalog_state();

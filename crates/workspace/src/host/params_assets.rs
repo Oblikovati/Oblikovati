@@ -317,7 +317,7 @@ fn dispatch_asset_assignment(
     ok_reply()
 }
 
-fn commit_document_assets(
+pub(crate) fn commit_document_assets(
     ws: &mut WorkspaceState,
     id: DocumentId,
     assets: DocumentAssets,
