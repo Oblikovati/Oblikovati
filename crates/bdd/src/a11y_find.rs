@@ -23,6 +23,14 @@ pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a
     best(nodes, |name| name == needle).or_else(|| best(nodes, |name| starts_word(name, &needle)))
 }
 
+/// The widget on the screen that the user means, when `matches` accepts its complete name.
+pub(crate) fn find_shown_widget(
+    nodes: &[A11yNode],
+    matches: impl Fn(&str) -> bool,
+) -> Option<&A11yNode> {
+    best(nodes, matches).filter(|node| node.bounds.is_some())
+}
+
 /// Lower case, without the ellipsis that says that a command opens a dialog.
 fn plain(name: &str) -> String {
     let lower = name.trim().to_lowercase();
@@ -37,9 +45,9 @@ fn starts_word(name: &str, needle: &str) -> bool {
 
 fn best(nodes: &[A11yNode], matches: impl Fn(&str) -> bool) -> Option<&A11yNode> {
     let mut found: Option<(Rank, &A11yNode)> = None;
-    let mut dialogs = Dialogs::default();
+    let mut layers = Layers::default();
     for node in nodes {
-        let layer = dialogs.enter(node);
+        let layer = layers.enter(node);
         let rank = Rank::of(node, layer);
         if matches(&plain(&node.name)) && found.as_ref().is_none_or(|(best, _)| rank > *best) {
             found = Some((rank, node));
@@ -52,43 +60,48 @@ fn best(nodes: &[A11yNode], matches: impl Fn(&str) -> bool) -> Option<&A11yNode>
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
     on_screen: bool,
-    menu: bool,
     layer: usize,
     control: bool,
 }
 
 impl Rank {
     fn of(node: &A11yNode, layer: usize) -> Self {
-        let passive = ["label", "dialog", "frame", "application", "panel"];
+        let passive = ["label", "dialog", "frame", "application", "panel", "menu"];
         Self {
             on_screen: node.bounds.is_some(),
-            menu: node.role.contains("menu item"),
             layer,
             control: !passive.contains(&node.role.as_str()),
         }
     }
 }
 
-/// The dialogs that the tree walk has found, with the number of the one that has a node.
+/// A menu is above each dialog, also when a dialog comes later in the tree.
+const MENU_LAYER: usize = 1_000;
+
+/// The areas of the dialogs and the open menus that the tree walk has found, in draw order.
 #[derive(Default)]
-struct Dialogs {
-    count: usize,
-    area: Option<[i16; 4]>,
+struct Layers {
+    dialogs: Vec<[i16; 4]>,
+    menus: Vec<[i16; 4]>,
 }
 
-impl Dialogs {
-    /// The layer of `node`: 0 is the window, a higher number is a dialog nearer to the user.
+impl Layers {
+    /// The layer of `node`: 0 is the window, a higher number is nearer to the user.
     fn enter(&mut self, node: &A11yNode) -> usize {
-        if node.role == "dialog" && node.bounds.is_some() {
-            self.count += 1;
-            self.area = node.bounds;
-            return self.count;
+        match (&*node.role, node.bounds) {
+            ("dialog", Some(area)) => self.dialogs.push(area),
+            ("menu", Some(area)) => self.menus.push(area),
+            _ => {}
         }
-        let inside = self
-            .area
-            .zip(node.center())
-            .is_some_and(|(area, at)| contains(area, at));
-        if inside { self.count } else { 0 }
+        let Some(at) = node.center() else { return 0 };
+        let covers = |area: &[i16; 4]| contains(*area, at);
+        if let Some(index) = self.menus.iter().rposition(covers) {
+            return MENU_LAYER + index;
+        }
+        self.dialogs
+            .iter()
+            .rposition(covers)
+            .map_or(0, |index| index + 1)
     }
 }
 

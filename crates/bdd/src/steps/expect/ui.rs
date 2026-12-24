@@ -68,12 +68,20 @@ pub(crate) fn field_value(world: &BddWorld, label: &str, value: &str) {
         None => Some(format!(
             "field {label:?}: expected on the screen, found none"
         )),
-        Some(node) if !has_words(&node.value, value) => Some(format!(
+        Some(node) if !holds(&node.value, value) => Some(format!(
             "field {label:?}: expected {value:?}, got {:?}",
             node.value
         )),
         Some(_) => None,
     });
+}
+
+/// An empty value has no words, thus only an empty field holds it.
+fn holds(shown: &str, value: &str) -> bool {
+    if value.is_empty() {
+        return shown.is_empty();
+    }
+    has_words(shown, value)
 }
 
 /// Each widget of `labels` has the check state `checked`.
@@ -190,7 +198,7 @@ pub(crate) fn dialog_open(world: &BddWorld, open: bool) {
 /// # Example
 /// `expect::menu_open(world, false)`
 pub(crate) fn menu_open(world: &BddWorld, open: bool) {
-    any_of_kind(world, |n| n.role.contains("menu item"), "menu", open);
+    any_of_kind(world, |n| n.role == "menu", "menu", open);
 }
 
 fn any_of_kind(world: &BddWorld, of_kind: impl Fn(&A11yNode) -> bool, kind: &str, open: bool) {

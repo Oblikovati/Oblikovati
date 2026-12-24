@@ -44,10 +44,12 @@ fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode) -> Option<WheelTurn> {
             .center()
             .filter(|_| nodes[index].role == wanted.role)
     };
-    let before = (0..position)
-        .rev()
-        .find_map(|at| Some((position - at, place(at)?)));
-    let after = (position + 1..nodes.len()).find_map(|at| Some((at - position, place(at)?)));
+    // A list stands between other controls, and a closed list above it has the same role.
+    let in_list = |at: &usize| !["button", "dialog", "tab", "menu"].contains(&&*nodes[*at].role);
+    let mut above = (0..position).rev().take_while(in_list);
+    let mut below = (position + 1..nodes.len()).take_while(in_list);
+    let before = above.find_map(|at| Some((position - at, place(at)?)));
+    let after = below.find_map(|at| Some((at - position, place(at)?)));
     let above_is_near = match (before, after) {
         (Some((above, _)), Some((below, _))) => above <= below,
         (above, _) => above.is_some(),

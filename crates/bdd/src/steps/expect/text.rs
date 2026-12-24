@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Search of names and values in the accessible text of the application.
 
-use crate::a11y::A11yNode;
+use crate::{a11y::A11yNode, a11y_find::find_shown_widget};
 
 /// Lower case, one space between words, and a point as the decimal separator.
 ///
@@ -106,5 +106,5 @@ pub(super) fn named<'a>(nodes: &'a [A11yNode], label: &str) -> Option<&'a A11yNo
         text.trim_end_matches(['.', '…']).to_owned()
     };
     let wanted = plain(label);
-    on_screen(nodes).find(|node| plain(&node.name) == wanted)
+    find_shown_widget(nodes, |name| plain(name) == wanted)
 }

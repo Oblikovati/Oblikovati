@@ -41,3 +41,21 @@ fn a_list_that_shows_no_row_gives_no_place_for_the_wheel() {
     let nodes = list(0..0);
     assert_eq!(wheel_turn(&nodes, &nodes[1]), None);
 }
+
+#[test]
+fn a_closed_list_above_the_rows_does_not_give_the_direction() {
+    let mut nodes = list(6..10);
+    let above = |role: &str, name: &str| A11yNode {
+        name: name.into(),
+        role: role.into(),
+        bounds: Some([10, 40, 80, 20]),
+        ..nodes[0].clone()
+    };
+    let controls = [
+        above("list item", "Available commands"),
+        above("button", "Name"),
+    ];
+    nodes.splice(0..0, controls);
+    let turn = wheel_turn(&nodes, &nodes[2]).unwrap();
+    assert_eq!(turn.notches, 1);
+}
