@@ -113,6 +113,11 @@ pub enum GuiDrawingSheetAction {
         view: String,
         is_first: bool,
     },
+    /// Open the window for the shapes and the lines of a detail.
+    EditDetail {
+        drawing: u64,
+        view: String,
+    },
     /// Open the panel of a break of a view.
     EditBreak {
         drawing: u64,

@@ -58,7 +58,10 @@ pub(super) fn draw_view(
         append_curve(SheetCurve { curve, hidden }, &mut symbols);
     }
     draw_curves(pen, &symbols, SheetInk::Symbol);
-    let bounds = drawing_view_bounds(scene::points_of(geometry))?;
+    // A view without curves of its model is empty, also when it has an outline.
+    drawing_view_bounds(scene::points_of(geometry))?;
+    let shown = [geometry, &symbols].map(scene::points_of).concat();
+    let bounds = drawing_view_bounds(shown)?;
     label_view(pen, view, bounds);
     Some(bounds)
 }

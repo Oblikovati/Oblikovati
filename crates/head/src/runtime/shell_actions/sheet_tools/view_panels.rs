@@ -38,11 +38,21 @@ const ONE_VIEW_PANELS: &[&str] = &[
     "Drawing.AuxiliaryView",
 ];
 pub(super) const AUXILIARY_VIEW: &str = "Drawing.AuxiliaryView";
-const AUXILIARY_PROMPTS: [(&str, &str); 3] = [
-    ("parent", "Select a parent view"),
-    ("edge", "Select a linear model edge for view orientation"),
-    ("location", "Select the view location"),
+/// The guide for each click of a command: the command, the field, and the text.
+const PROMPTS: &[(&str, &str, &str)] = &[
+    (AUXILIARY_VIEW, "parent", "Select a parent view"),
+    (
+        AUXILIARY_VIEW,
+        "edge",
+        "Select a linear model edge for view orientation",
+    ),
+    (AUXILIARY_VIEW, "location", "Select the view location"),
+    (DETAIL_VIEW, "parent", "Select a view"),
+    (DETAIL_VIEW, "center", "Select the fence center"),
+    (DETAIL_VIEW, "rim", "Select the end point of the fence"),
+    (DETAIL_VIEW, "location", "Select the view location"),
 ];
+const DETAIL_VIEW: &str = "Drawing.DetailView";
 const PROJECTED_VIEW: &str = "Drawing.ProjectedView";
 const ANOTHER_LOCATION: &str = "Select another view location or right-click and choose Create";
 /// The fields that take a view of the sheet.
@@ -236,11 +246,16 @@ fn panel_prompt(panel: &PropertyPanelSpec) -> String {
             let next = ["Select view location", ANOTHER_LOCATION];
             next[usize::from(!field.is_empty)].to_owned()
         }
-        Some(field) if panel.command_id == AUXILIARY_VIEW && field.is_empty => {
-            let known = AUXILIARY_PROMPTS.iter().find(|(id, _)| *id == field.id);
-            known.map_or(field.label, |(_, prompt)| (*prompt).to_owned())
+        Some(field) if field.is_empty => {
+            let is_known = |(command, id, _): &&(&str, &str, &str)| {
+                *command == panel.command_id && *id == field.id
+            };
+            let guide = PROMPTS.iter().find(is_known);
+            guide.map_or_else(
+                || format!("{}: click the {}", panel.title, field.label),
+                |(_, _, prompt)| (*prompt).to_owned(),
+            )
         }
-        Some(field) if field.is_empty => format!("{}: click the {}", panel.title, field.label),
         _ => format!("{}: press OK, or click a different location", panel.title),
     }
 }

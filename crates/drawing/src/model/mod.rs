@@ -60,6 +60,7 @@ pub use ordinate_dimension::{
 pub(crate) use text_note::sync_runs_with_text;
 pub use text_note::{DrawingTextNoteDefinition, DrawingTextStyleRun};
 mod cutting_line;
+mod detail_fence;
 mod section;
 mod section_legs;
 #[cfg(test)]

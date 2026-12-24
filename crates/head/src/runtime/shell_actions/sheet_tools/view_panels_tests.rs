@@ -251,3 +251,30 @@ fn the_menu_of_a_cutting_line_changes_the_section() {
     ok(&mut rt);
     assert_eq!(views(&mut rt)[1]["sectionDepthMm"], 10.0);
 }
+
+#[test]
+fn the_menu_of_a_fence_opens_the_window_of_its_detail() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.DetailView").unwrap();
+    assert_eq!(rt.status_message(), "Select a view");
+    let clicks = [[90.0, 143.0], [101.0, 151.0], [109.0, 151.0]];
+    let guides = ["fence center", "end point", "view location"];
+    for (at, guide) in clicks.into_iter().zip(guides) {
+        click_sheet(&mut rt, at);
+        let status = rt.status_message();
+        assert!(status.contains(guide), "{guide}: {status}");
+    }
+    click_sheet(&mut rt, [250.0, 150.0]);
+    let all = views(&mut rt);
+    let view = all[1]["name"].as_str().unwrap().to_owned();
+    let found = rt.workspace.detail_fence_near([93.0, 151.0], 1.0);
+    assert_eq!(found, Some(view.as_str()));
+    let drawing = rt.active_drawing().unwrap();
+    let edit = GuiDrawingSheetAction::EditDetail { drawing, view };
+    rt.run_section_action(&edit).unwrap();
+    show(&mut rt);
+    set_field(&mut rt, "connection_line", PanelValue::Toggle(true));
+    ok(&mut rt);
+    assert!(!is_open(&rt) && rt.status_message().starts_with("Changed detail"));
+}

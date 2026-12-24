@@ -4,7 +4,7 @@
 use super::{PanelInput, notes, sheet_position, view_values::view_at};
 use crate::{
     model::{
-        DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
+        DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
         DrawingDetailPropertiesEdit, DrawingDocument, DrawingSectionPropertiesEdit,
         ProjectedDirection, SectionDepthMode, stepped_line,
     },
@@ -402,19 +402,38 @@ fn change_fence(
 ) -> Result<(), DomainError> {
     let [center, rim] = [input.point("center")?, input.point("rim")?];
     let [dx, dy] = [0, 1].map(|k| (rim[k] - center[k]).abs());
-    let is_circle = input.shown("fence")? == "Circular";
-    let (shape, extents) = if is_circle {
-        (DetailFenceShape::Circular, [dx.hypot(dy); 2])
-    } else {
-        (DetailFenceShape::Rectangular, [dx, dy])
+    let edit = detail_values(input)?;
+    let extents = match edit.fence_shape {
+        Some(DetailFenceShape::Rectangular) => [dx, dy],
+        _ => [dx.hypot(dy); 2],
     };
     let edit = DrawingDetailPropertiesEdit {
-        fence_shape: Some(shape),
         fence_extents_mm: Some(extents),
-        ..DrawingDetailPropertiesEdit::default()
+        ..edit
     };
     doc.edit_detail_properties(sheet, &view.name, edit)
         .map_err(|cause| wire_err("detail", cause))
+}
+
+/// The shapes and the lines of a detail. The size of its fence does not change.
+pub(super) fn detail_values(
+    input: &PanelInput,
+) -> Result<DrawingDetailPropertiesEdit, DomainError> {
+    let fence = match input.shown("fence")? {
+        "Circular" => DetailFenceShape::Circular,
+        _ => DetailFenceShape::Rectangular,
+    };
+    let cutout = match input.shown("cutout")? {
+        "Irregular" => DetailCutoutShape::Irregular,
+        _ => DetailCutoutShape::Smooth,
+    };
+    Ok(DrawingDetailPropertiesEdit {
+        fence_shape: Some(fence),
+        cutout_shape: Some(cutout),
+        full_boundary: Some(input.is_checked("full_boundary")?),
+        connection_line: Some(input.is_checked("connection_line")?),
+        ..DrawingDetailPropertiesEdit::default()
+    })
 }
 
 /// The points of a new cutting line after its first two.

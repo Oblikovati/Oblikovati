@@ -51,6 +51,20 @@ impl DrawingCommandSlice {
         panel_commit::section_tool(doc, name)
     }
 
+    /// The window for the shapes and the lines of a detail of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::detail_tool(&DrawingDocument::new(), "A").is_err());
+    /// ```
+    pub fn detail_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::detail_tool(doc, name)
+    }
+
     /// Let a section of the active sheet look to the other side of its cutting line.
     ///
     /// # Example

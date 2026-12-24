@@ -4,8 +4,8 @@
 use super::notes;
 use crate::{
     model::{
-        DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingDocument,
-        DrawingSectionSpec, HALF_SECTION, SectionDepthMode,
+        DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec,
+        DrawingDocument, DrawingSectionSpec, HALF_SECTION, SectionDepthMode,
     },
     slices::{
         DrawingCommandKind,
@@ -176,13 +176,37 @@ fn fence_values(
     on_sheet: impl Fn([f64; 2]) -> [f64; 2],
 ) {
     let ([x, y], [wide, high]) = (detail.fence_center_mm, detail.fence_extents_mm);
-    let (shape, rim) = match detail.fence_shape {
-        DetailFenceShape::Circular => ("Circular", [x + wide, y]),
-        DetailFenceShape::Rectangular => ("Rectangular", [x + wide, y + high]),
+    let rim = match detail.fence_shape {
+        DetailFenceShape::Circular => [x + wide, y],
+        DetailFenceShape::Rectangular => [x + wide, y + high],
     };
     values.insert("center".into(), location(on_sheet([x, y])));
     values.insert("rim".into(), location(on_sheet(rim)));
-    values.insert("fence".into(), choice(shape));
+    values.extend(detail_field_values(detail));
+}
+
+/// The fields of a detail that its own window also has.
+pub(super) fn detail_field_values(detail: &DrawingDetailSpec) -> Values {
+    let fence = match detail.fence_shape {
+        DetailFenceShape::Circular => "Circular",
+        DetailFenceShape::Rectangular => "Rectangular",
+    };
+    let cutout = match detail.cutout_shape {
+        DetailCutoutShape::Irregular => "Irregular",
+        DetailCutoutShape::Smooth => "Smooth",
+    };
+    let values = [
+        ("fence", choice(fence)),
+        ("cutout", choice(cutout)),
+        ("attach_fence", PanelValue::Toggle(detail.attach_fence)),
+        ("full_boundary", PanelValue::Toggle(detail.full_boundary)),
+        (
+            "connection_line",
+            PanelValue::Toggle(detail.connection_line),
+        ),
+    ];
+    let named = values.map(|(id, value)| (id.to_owned(), value));
+    named.into_iter().collect()
 }
 
 pub(super) fn choice(label: &str) -> PanelValue {

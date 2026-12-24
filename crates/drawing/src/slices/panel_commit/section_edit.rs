@@ -16,7 +16,7 @@ use crate::{
         spec::{DrawingSliceMeta, DrawingSliceSpec, SectionBlueprint},
         spec_view_fields::{SECTION_ARROWHEAD, SECTION_PROPERTIES},
         tool::DrawingInteractiveTool,
-        wire::wire_err,
+        wire::{find_view, wire_err},
     },
 };
 use oblikovati_api::types::SMALL_ICON_BUTTON;
@@ -38,7 +38,7 @@ const ARROWHEAD_SPEC: DrawingSliceSpec = menu_spec(
 );
 
 /// A window that only a menu opens has no ribbon button, no shortcut, and no command word.
-const fn menu_spec(
+pub(super) const fn menu_spec(
     command_id: &'static str,
     label: &'static str,
     sections: &'static [SectionBlueprint],
@@ -178,14 +178,21 @@ fn section_on_sheet<'a>(
     doc: &'a DrawingDocument,
     name: &str,
 ) -> Result<(ToolLaunchMode, &'a DrawingSectionSpec), DomainError> {
-    let is_named = |view: &DrawingBaseViewDefinition| view.name == name;
-    let views = &doc.sheets()[doc.active_sheet()].views;
-    let index = views.iter().position(is_named);
-    let found = index.and_then(|index| Some((index, views[index].section.as_ref()?)));
     let refusal = || wire_err("section", format!("a section of the sheet, got {name:?}"));
-    let (index, section) = found.ok_or_else(refusal)?;
+    let (mode, view) = view_on_sheet(doc, name)?;
+    Ok((mode, view.section.as_ref().ok_or_else(refusal)?))
+}
+
+/// A view of the active sheet, and the mode that names it.
+pub(super) fn view_on_sheet<'a>(
+    doc: &'a DrawingDocument,
+    name: &str,
+) -> Result<(ToolLaunchMode, &'a DrawingBaseViewDefinition), DomainError> {
+    let view = find_view(doc, doc.active_sheet(), name)?;
+    let views = &doc.sheets()[doc.active_sheet()].views;
+    let index = views.iter().take_while(|own| own.name != name).count();
     let before = &doc.sheets()[..doc.active_sheet()];
     let before: usize = before.iter().map(|sheet| sheet.views.len()).sum();
     let target_id = FeatureId::new((before + index + 1) as u64)?;
-    Ok((ToolLaunchMode::Edit { target_id }, section))
+    Ok((ToolLaunchMode::Edit { target_id }, view))
 }

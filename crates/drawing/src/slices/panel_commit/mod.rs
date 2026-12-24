@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What OK does in the panel of a drawing command (#4399).
 
+mod detail_edit;
+#[cfg(test)]
+mod detail_edit_tests;
 mod dimension;
 mod notes;
 mod section_edit;
@@ -21,6 +24,7 @@ mod views;
 #[cfg(test)]
 mod views_tests;
 
+pub(super) use detail_edit::detail_tool;
 pub(super) use dimension::dimension_tool;
 pub(super) use notes::{note_tool, turn_note};
 pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};
@@ -179,6 +183,7 @@ pub(super) fn commit_panel(
         | "Drawing.DetailView"
         | "Drawing.AuxiliaryView" => views::commit(doc, &input, tool.launch_mode()),
         "Drawing.EditSection" => section_edit::commit(doc, &input, tool.launch_mode()),
+        "Drawing.EditDetail" => detail_edit::commit(doc, &input, tool.launch_mode()),
         "Drawing.SectionArrowhead" => {
             section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
         }

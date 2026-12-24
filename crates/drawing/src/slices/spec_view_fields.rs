@@ -85,6 +85,7 @@ pub(super) const FIXED_FIELDS: &[&str] = &[
     "method",
     "cut_edges",
     "view_projection",
+    "attach_fence",
 ];
 
 const DISPLAY_OPTIONS: SectionBlueprint = SectionBlueprint::new(
@@ -249,13 +250,35 @@ pub(super) const SECTION_PROPERTIES: &[SectionBlueprint] = &[SectionBlueprint::n
 
 pub(super) const SECTION_ARROWHEAD: &[SectionBlueprint] = &[SectionBlueprint::new(
     "arrowhead",
-    "Arrowhead",
+    "Cutting Line",
     &[FieldBlueprint::choice(
         "arrowhead",
         "Arrowhead",
         &["By Style", "Open", "Closed", "Filled", "Circle", "None"],
         "By Style",
     )],
+)];
+
+const FENCE: FieldBlueprint = FieldBlueprint::choice(
+    "fence",
+    "Fence Shape",
+    &["Circular", "Rectangular"],
+    "Circular",
+);
+const CUTOUT: FieldBlueprint =
+    FieldBlueprint::choice("cutout", "Cutout Shape", &["Irregular", "Smooth"], "Smooth");
+/// A fence always stays at its place in the parent, thus the user cannot attach it to a point.
+const ATTACH_FENCE: FieldBlueprint = FieldBlueprint::toggle("attach_fence", "Attach Fence", false);
+const FULL_BOUNDARY: FieldBlueprint =
+    FieldBlueprint::toggle("full_boundary", "Display Full Detail Boundary", true);
+const CONNECTION_LINE: FieldBlueprint =
+    FieldBlueprint::toggle("connection_line", "Display Connection Line", false);
+
+/// The values of a detail that the menu of its fence opens.
+pub(super) const DETAIL_PROPERTIES: &[SectionBlueprint] = &[SectionBlueprint::new(
+    "detail",
+    "Detail",
+    &[FENCE, CUTOUT, ATTACH_FENCE, FULL_BOUNDARY, CONNECTION_LINE],
 )];
 
 pub(super) const DETAIL_VIEW_SECTIONS: &[SectionBlueprint] = &[
@@ -267,21 +290,20 @@ pub(super) const DETAIL_VIEW_SECTIONS: &[SectionBlueprint] = &[
             pick("center", "Fence Center"),
             pick("rim", "Point on the Fence"),
             LOCATION,
-            FieldBlueprint::choice(
-                "fence",
-                "Fence Shape",
-                &["Circular", "Rectangular"],
-                "Circular",
-            ),
             FILE,
-            STYLE,
-            STYLE_LINK,
+            NAME,
             SCALE,
             OWN_SCALE,
-            NAME,
+            STYLE,
+            STYLE_LINK,
             SHOWN_LABEL,
             LABEL_TEXT,
             LABEL_RUNS,
+            FENCE,
+            CUTOUT,
+            ATTACH_FENCE,
+            FULL_BOUNDARY,
+            CONNECTION_LINE,
         ],
     ),
     DISPLAY_OPTIONS,

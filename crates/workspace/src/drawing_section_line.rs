@@ -24,6 +24,32 @@ impl<F: DocumentFiles> Workspace<F> {
         Some((&view.name, section.show_entire_line))
     }
 
+    /// The detail whose fence is near a point of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.detail_fence_near([10.0, 10.0], 2.0).is_none());
+    /// ```
+    pub fn detail_fence_near(&self, at_mm: [f64; 2], reach_mm: f64) -> Option<&str> {
+        let drawing = self.drawing_in_front().ok()?;
+        let view = drawing.detail_with_fence_at(at_mm, reach_mm)?;
+        Some(&view.name)
+    }
+
+    /// Open the window for the shapes and the lines of a detail of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_detail_in_repl("A").is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_detail_in_repl(&mut self, name: &str) -> Result<PropertyPanelSpec, WorkspaceError> {
+        self.open_drawing_tool(|drawing| DrawingCommandSlice::detail_tool(drawing, name))
+    }
+
     /// Let a section look to the other side of its cutting line.
     ///
     /// # Example

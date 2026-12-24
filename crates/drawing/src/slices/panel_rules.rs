@@ -22,6 +22,7 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         // A format keeps the paper, the border, and the title block, and no views.
         "Drawing.CreateSheetFormat" => panel.set_enabled("fit", false),
         "Drawing.EditSection" => view_panel::lock_section(panel),
+        "Drawing.EditDetail" => view_panel::lock_detail(panel),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }

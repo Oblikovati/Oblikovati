@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The cutting line of a section: the clicks that draw it, and the menu of a line that is on the
-//! sheet (#4434).
+//! The cutting line of a section: the clicks that draw it, and the menus of a line and of the fence
+//! of a detail that are on the sheet (#4434).
 //!
 //! A new section has no panel until its line is complete, thus the panel does not cover the parent.
 
@@ -85,8 +85,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         beside(ends, bounds)
     }
 
-    /// The menu of the cutting line under the pointer.
-    pub(super) fn section_line_menu(&self, click: &GuiSheetPick) -> Option<SheetMenu> {
+    /// The menu of the cutting line or of the fence under the pointer.
+    pub(super) fn callout_menu(&self, click: &GuiSheetPick) -> Option<SheetMenu> {
+        self.section_line_menu(click)
+            .or_else(|| self.detail_fence_menu(click))
+    }
+
+    fn detail_fence_menu(&self, click: &GuiSheetPick) -> Option<SheetMenu> {
+        let reach = super::REACH_PX * click.mm_per_pixel;
+        let view = self.workspace.detail_fence_near(click.sheet_mm, reach)?;
+        let edit = Sheet::EditDetail {
+            drawing: click.drawing,
+            view: view.to_owned(),
+        };
+        let edit = GuiShellAction::DrawingSheet(edit);
+        Some((Vec::new(), vec![Row::new("Edit Detail Properties", edit)]))
+    }
+
+    fn section_line_menu(&self, click: &GuiSheetPick) -> Option<SheetMenu> {
         let reach = super::REACH_PX * click.mm_per_pixel;
         let found = self.workspace.section_line_near(click.sheet_mm, reach);
         let (view, is_entire) = found?;
@@ -100,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (Sheet::ReverseSection { drawing, .. }
         | Sheet::ShowSectionLine { drawing, .. }
         | Sheet::EditSection { drawing, .. }
+        | Sheet::EditDetail { drawing, .. }
         | Sheet::EditSectionArrow { drawing, .. }) = action
         else {
             return Err(unavailable(action));
@@ -124,6 +141,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return Ok(());
             }
             Sheet::EditSection { view, .. } => self.workspace.edit_section_in_repl(view)?,
+            Sheet::EditDetail { view, .. } => self.workspace.edit_detail_in_repl(view)?,
             Sheet::EditSectionArrow { view, is_first, .. } => {
                 self.workspace.edit_arrowhead_in_repl(view, *is_first)?
             }

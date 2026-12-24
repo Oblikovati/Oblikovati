@@ -7,19 +7,24 @@ use super::{
     annotations::ViewBounds,
     centred_text, circle,
     dimension_graphics::{closed_arrow, leader_arrow},
-    rectangle,
 };
 use crate::model::{
     ARROW_MM, DetailFenceShape, DrawingArrowheadStyle, DrawingBaseViewDefinition,
     DrawingDetailSpec, DrawingSectionSpec, SectionArrowheadStyle, side_of_viewer,
 };
+use crate::slices::wire_view_geom::ViewArc;
 use oblikovati_foundation::SheetInk;
+use std::f64::consts::TAU;
 
 /// The distance from the end of an arrow to its letter.
 const LETTER_GAP_MM: f64 = 4.0;
 /// The space between a view and the arrow that tells from where a free view looks at it.
 const VIEW_GAP_MM: f64 = 4.0;
 const LABEL_ROOM_MM: f64 = 12.0;
+/// The opening of a fence on each side of its letter.
+const FENCE_GAP_MM: f64 = 2.0;
+/// The largest opening of a small fence: radians of a circle, or the part of half a side.
+const LARGEST_GAP: f64 = 0.5;
 /// A chain line: a long dash, a space, a short dash, a space.
 const CHAIN_MM: [f64; 4] = [8.0, 1.5, 1.5, 1.5];
 
@@ -42,6 +47,7 @@ pub(in crate::slices) fn draw_callouts(
         }
         if let Some(detail) = &view.detail {
             draw_fence(pen, detail, center);
+            draw_connection(pen, detail, [parent, view]);
         }
         if let Some(parent_box) = bounds.get(&parent.name) {
             draw_view_arrow(pen, [parent, view], *parent_box);
@@ -131,23 +137,85 @@ fn draw_chain(pen: &mut dyn SheetPen, points: &[Point]) {
     }
 }
 
+/// A line joins the fence to the boundary of the enlarged view.
+fn draw_connection(
+    pen: &mut dyn SheetPen,
+    detail: &DrawingDetailSpec,
+    [parent, view]: [&DrawingBaseViewDefinition; 2],
+) {
+    let from = detail.fence_center([parent.center_x_mm, parent.center_y_mm]);
+    let to = [view.center_x_mm, view.center_y_mm];
+    let (along, distance) = direction(from, to);
+    let reach = detail.fence_reach(along);
+    let end = distance - reach * view.scale / parent.scale;
+    // A detail that covers its fence has no space for the line.
+    if detail.connection_line && end > reach {
+        let ends = [reach, end].map(|length| moved(from, along, length));
+        pen.line(SheetInk::Annotation, ends[0], ends[1]);
+    }
+}
+
+/// The fence is open at its letter, and an arrowhead at each end points to the letter.
 fn draw_fence(pen: &mut dyn SheetPen, detail: &DrawingDetailSpec, center: Point) {
     let ink = SheetInk::Annotation;
-    let at = moved(center, detail.fence_center_mm, 1.0);
+    let at = detail.fence_center(center);
     let half = detail.fence_extents_mm;
     let corner = match detail.fence_shape {
         DetailFenceShape::Circular => {
-            pen.arc(ink, circle(at, half[0]));
+            draw_open_circle(pen, at, half[0]);
             half.map(|value| value * std::f64::consts::FRAC_1_SQRT_2)
         }
         DetailFenceShape::Rectangular => {
-            rectangle(pen, ink, moved(at, half, -1.0), moved(at, half, 1.0));
+            draw_open_rectangle(pen, at, half);
             half
         }
     };
     let letter = corner.map(|value| value + LETTER_GAP_MM);
     let letter = moved(at, letter, 1.0);
     pen.text(centred_text(ink, letter, detail.identifier.as_str()));
+}
+
+fn draw_open_circle(pen: &mut dyn SheetPen, at: Point, radius: f64) {
+    let gap = (FENCE_GAP_MM / radius).min(LARGEST_GAP);
+    let start = std::f64::consts::FRAC_PI_4 + gap;
+    let sweep = TAU - 2.0 * gap;
+    pen.arc(
+        SheetInk::Annotation,
+        ViewArc {
+            start_angle_rad: start,
+            sweep_rad: sweep,
+            is_full_circle: false,
+            ..circle(at, radius)
+        },
+    );
+    for (angle, turn) in [(start, 1.0), (start + sweep, -1.0)] {
+        let out = [angle.cos(), angle.sin()];
+        let tip = moved(at, out, radius);
+        closed_arrow(
+            pen,
+            SheetInk::Annotation,
+            tip,
+            moved(tip, [-out[1], out[0]], turn),
+        );
+    }
+}
+
+fn draw_open_rectangle(pen: &mut dyn SheetPen, at: Point, half: Point) {
+    let [low, high] = [-1.0, 1.0].map(|side| moved(at, half, side));
+    let gap = half.map(|side| FENCE_GAP_MM.min(LARGEST_GAP * side));
+    let line = [
+        [high[0] - gap[0], high[1]],
+        [low[0], high[1]],
+        low,
+        [high[0], low[1]],
+        [high[0], high[1] - gap[1]],
+    ];
+    for leg in line.windows(2) {
+        pen.line(SheetInk::Annotation, leg[0], leg[1]);
+    }
+    for [tip, from] in [[line[0], line[1]], [line[4], line[3]]] {
+        closed_arrow(pen, SheetInk::Annotation, tip, from);
+    }
 }
 
 fn moved(from: Point, along: Point, length: f64) -> Point {

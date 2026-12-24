@@ -56,16 +56,26 @@ impl DrawingDocument {
         at_mm: [f64; 2],
         reach_mm: f64,
     ) -> Option<&DrawingBaseViewDefinition> {
-        let views = &self.sheets().get(self.active_sheet())?.views;
-        let gap = |view: &DrawingBaseViewDefinition| {
+        self.nearest_callout(reach_mm, |view, center| {
             let section = view.section.as_ref()?;
-            let parent = view.parent_view.as_deref()?;
-            let parent = views.iter().find(|own| own.name == parent)?;
-            let center = [parent.center_x_mm, parent.center_y_mm];
             let lines = section.shown_legs(center).into_iter();
             let lines = lines.chain(section.arrow_lines(center));
             let gaps = lines.map(|[a, b]| leader_text::distance_to_line(at_mm, a, b));
             gaps.min_by(f64::total_cmp)
+        })
+    }
+
+    /// The view whose mark on its parent has the smallest gap; `gap` gets the center of the parent.
+    pub(super) fn nearest_callout(
+        &self,
+        reach_mm: f64,
+        gap: impl Fn(&DrawingBaseViewDefinition, Point) -> Option<f64>,
+    ) -> Option<&DrawingBaseViewDefinition> {
+        let views = &self.sheets().get(self.active_sheet())?.views;
+        let gap = |view: &DrawingBaseViewDefinition| {
+            let parent = view.parent_view.as_deref()?;
+            let parent = views.iter().find(|own| own.name == parent)?;
+            gap(view, [parent.center_x_mm, parent.center_y_mm])
         };
         let gaps = views.iter().filter_map(|view| Some((gap(view)?, view)));
         let nearest = gaps.min_by(|a, b| a.0.total_cmp(&b.0))?;

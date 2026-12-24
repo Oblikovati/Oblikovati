@@ -65,7 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(menu) => Some(menu),
             None => match self.text_menu(click) {
                 Some(menu) => Some(menu),
-                None => match self.section_line_menu(click) {
+                None => match self.callout_menu(click) {
                     Some(menu) => Some(menu),
                     None => self.view_menu(click)?,
                 },

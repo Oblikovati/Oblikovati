@@ -50,6 +50,7 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     }
     add_button(panel, "label", ("edit_label", "Edit View Label"));
     lock_section(panel);
+    lock_detail(panel);
     for (link, field) in [("scale_link", "scale"), ("style_link", "style")] {
         let is_linked = is_checked(panel, link);
         panel.set_enabled(field, !is_linked);
@@ -65,6 +66,15 @@ pub(super) fn lock_section(panel: &mut PropertyPanelSpec) {
     panel.set_enabled("depth_mm", has_distance);
     let has_slice = is_checked(panel, "include_slice");
     panel.set_enabled("only_cut", has_slice);
+}
+
+/// Only a smooth cutout has a boundary, and only a boundary has a connection line.
+pub(super) fn lock_detail(panel: &mut PropertyPanelSpec) {
+    panel.set_enabled("attach_fence", false);
+    let is_smooth = chosen(panel, "cutout") == Some("Smooth");
+    panel.set_enabled("full_boundary", is_smooth);
+    let has_boundary = is_smooth && is_checked(panel, "full_boundary");
+    panel.set_enabled("connection_line", has_boundary);
 }
 
 fn chosen<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
