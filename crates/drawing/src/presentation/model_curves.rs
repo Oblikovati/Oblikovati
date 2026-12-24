@@ -80,6 +80,7 @@ impl SheetPresenter<'_> {
         defects: &mut Vec<Defect>,
     ) -> Result<ViewCurves, DomainError> {
         let (frame, deflection) = (shown.projection(), shown.deflection);
+        let tangent = shown.view.display_tangent_edges;
         let mut pockets = Vec::new();
         for spec in &shown.view.break_outs {
             let pocket = self.pocket(shown, spec)?;
@@ -87,11 +88,11 @@ impl SheetPresenter<'_> {
         }
         let [visible, hidden, borders] = if section.is_none() && pockets.is_empty() {
             let [visible, hidden] =
-                EvaluatedPart::transformed_hlr_curves(&self.instances, frame, deflection)?;
+                EvaluatedPart::transformed_hlr_curves(&self.instances, frame, tangent, deflection)?;
             [visible, hidden, Vec::new()]
         } else {
             let parts = &self.instances;
-            EvaluatedPart::cut_view_curves(parts, frame, section, &pockets, deflection)?
+            EvaluatedPart::cut_view_curves(parts, frame, section, &pockets, (tangent, deflection))?
         };
         let counts = [visible.len(), hidden.len()];
         let mut curves = ViewCurves::new(shown.styled(&visible, &hidden)?, counts);

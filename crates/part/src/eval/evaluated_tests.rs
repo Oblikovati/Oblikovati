@@ -31,14 +31,6 @@ fn box_part(
     DocumentSketchId,
     SketchPrismSelection,
 ) {
-    let mut part = PartDocument::new(DocumentId::new(900).unwrap(), "EvalUnit");
-    let plane = SketchPlane::new(
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        SketchPlaneOptions::default(),
-    )
-    .unwrap();
     let recipe = serde_json::json!({
         "version": 5,
         "points": [
@@ -53,6 +45,27 @@ fn box_part(
         "entity_order": [1, 2, 3, 4, 5, 6, 7, 8],
         "construction_curves": [], "centerlines": [], "dimension_placements": []
     });
+    extruded(recipe, size)
+}
+
+/// A part with the first profile of a sketch on the XY plane, extruded along Z.
+pub(super) fn extruded(
+    recipe: serde_json::Value,
+    height: f64,
+) -> (
+    PartDocument,
+    FeatureId,
+    DocumentSketchId,
+    SketchPrismSelection,
+) {
+    let mut part = PartDocument::new(DocumentId::new(900).unwrap(), "EvalUnit");
+    let plane = SketchPlane::new(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        SketchPlaneOptions::default(),
+    )
+    .unwrap();
     let sk = part
         .add_sketch(
             "Base",
@@ -77,7 +90,7 @@ fn box_part(
     let fid = part
         .append_feature(
             "Box",
-            PartFeatureDefinition::extrude_new_body(sk, sel.clone(), size, 0.0).unwrap(),
+            PartFeatureDefinition::extrude_new_body(sk, sel.clone(), height, 0.0).unwrap(),
         )
         .unwrap();
     (part, fid, sk, sel)
@@ -175,6 +188,7 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
     let [mvis, _mhid] = crate::EvaluatedPart::transformed_hlr_curves(
         &[(&eval, id_m), (&eval, mirrored_scaled)],
         multi_frame,
+        true,
         0.05,
     )
     .unwrap();

@@ -16,12 +16,12 @@ use martensite_tktopalgo::brep_builder_api::{
 };
 use oblikovati_foundation::PlanarCurve;
 
-const EDGE_KINDS: [TypeOfResultingEdge; 4] = [
-    TypeOfResultingEdge::Sharp,
-    TypeOfResultingEdge::Rg1Line,
-    TypeOfResultingEdge::RgNLine,
-    TypeOfResultingEdge::OutLine,
-];
+/// The edges that a drawing shows. `RgNLine` is not one of them: it is the seam of a closed surface
+/// or a border in one smooth surface, and the model has no edge there that a viewer can see.
+const EDGE_KINDS: [TypeOfResultingEdge; 2] =
+    [TypeOfResultingEdge::Sharp, TypeOfResultingEdge::OutLine];
+/// The edges between two faces that are tangent; the user decides if a view shows them.
+const TANGENT_EDGES: TypeOfResultingEdge = TypeOfResultingEdge::Rg1Line;
 
 /// Transform a live B-Rep shape by a 4x4 row-major affine matrix (rigid, scaled, or mirrored).
 pub(crate) fn transform_shape_mat4(shape: &Shape, m: &[f64; 16]) -> Result<Shape, String> {
@@ -79,6 +79,7 @@ pub(crate) type HlrCurves = [Vec<PlanarCurve>; 2];
 pub(crate) fn hlr_curves(
     shapes: &[Shape],
     frame: DrawingProjectionFrame,
+    tangent_edges: bool,
     deflection: f64,
 ) -> Result<HlrCurves, String> {
     if shapes.is_empty() {
@@ -86,12 +87,15 @@ pub(crate) fn hlr_curves(
     }
     let (algo, projector) = run_shared_hlr(shapes, frame)?;
     let output = HLRToShape::new(&algo);
-    let visible = curves_with_visibility(&output, &projector, true, deflection)?;
+    let tangent = tangent_edges.then_some(TANGENT_EDGES);
+    let kinds: Vec<_> = EDGE_KINDS.into_iter().chain(tangent).collect();
+    let shown =
+        |visible| curves_with_visibility(&output, &projector, (&kinds, visible), deflection);
+    let visible = shown(true)?;
     if visible.is_empty() {
         return Err("drawing projection: expected at least one visible curve".into());
     }
-    let hidden = curves_with_visibility(&output, &projector, false, deflection)?;
-    Ok([visible, hidden])
+    Ok([visible, shown(false)?])
 }
 
 fn run_shared_hlr(
@@ -116,12 +120,12 @@ fn run_shared_hlr(
 fn curves_with_visibility(
     output: &HLRToShape,
     projector: &Projector,
-    visible: bool,
+    (kinds, visible): (&[TypeOfResultingEdge], bool),
     deflection: f64,
 ) -> Result<Vec<PlanarCurve>, String> {
     let map = |point| view_point(projector, point);
     let mut curves = Vec::new();
-    for kind in EDGE_KINDS {
+    for kind in kinds.iter().copied() {
         let compound = output
             .compound_of_edges(kind, visible, true)
             .map_err(|cause| cause.to_string())?;

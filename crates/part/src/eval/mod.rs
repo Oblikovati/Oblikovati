@@ -36,6 +36,8 @@ mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
 mod view_cut_curves;
+#[cfg(test)]
+mod view_edges_tests;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};

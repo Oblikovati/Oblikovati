@@ -32,7 +32,7 @@ impl EvaluatedPart {
         let shapes = self
             .copied_shapes()
             .map_err(|e| eval_err("hlr_curves", e))?;
-        hlr_curves(&shapes, frame, deflection).map_err(|e| eval_err("hlr_curves", e))
+        hlr_curves(&shapes, frame, true, deflection).map_err(|e| eval_err("hlr_curves", e))
     }
 
     /// HLR can change the tolerances of its input, thus it gets copies.
@@ -47,20 +47,23 @@ impl EvaluatedPart {
     }
 
     /// Project all transformed part instances through one shared OCCT HLR engine with occlusion.
+    /// `tangent_edges` adds the edges between tangent faces.
     ///
     /// # Example
     /// ```
     /// use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
     /// let (normal, x_direction) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
     /// let frame = DrawingProjectionFrame { origin: [0.0; 3], normal, x_direction };
-    /// assert!(EvaluatedPart::transformed_hlr_curves(&[], frame, 0.01).is_err());
+    /// assert!(EvaluatedPart::transformed_hlr_curves(&[], frame, true, 0.01).is_err());
     /// ```
     pub fn transformed_hlr_curves(
         instances: &[(&Self, [f64; 16])],
         frame: DrawingProjectionFrame,
+        tangent_edges: bool,
         deflection: f64,
     ) -> Result<HlrCurves, DomainError> {
         let shapes = collect_transformed_shapes(instances)?;
-        hlr_curves(&shapes, frame, deflection).map_err(|e| eval_err("transformed_hlr_curves", e))
+        hlr_curves(&shapes, frame, tangent_edges, deflection)
+            .map_err(|e| eval_err("transformed_hlr_curves", e))
     }
 }

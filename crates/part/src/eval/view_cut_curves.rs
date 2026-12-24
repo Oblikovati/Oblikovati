@@ -17,7 +17,8 @@ impl EvaluatedPart {
     ///
     /// `section` is a point of the section plane and an optional depth behind it. Each pocket is
     /// an outline on the view plane and the height of its floor above `frame.origin`; a pocket
-    /// without a floor goes through all the material.
+    /// without a floor goes through all the material. The last pair tells if the view shows the
+    /// edges between tangent faces, and the deflection of a curve that is not exact.
     ///
     /// # Example
     /// ```
@@ -25,19 +26,20 @@ impl EvaluatedPart {
     /// let (normal, x_direction) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
     /// let frame = DrawingProjectionFrame { origin: [0.0; 3], normal, x_direction };
     /// let section = Some(([0.0; 3], None));
-    /// assert!(EvaluatedPart::cut_view_curves(&[], frame, section, &[], 0.01).is_err());
+    /// assert!(EvaluatedPart::cut_view_curves(&[], frame, section, &[], (true, 0.01)).is_err());
     /// ```
     pub fn cut_view_curves(
         instances: &[(&Self, [f64; 16])],
         frame: DrawingProjectionFrame,
         section: Option<([f64; 3], Option<f64>)>,
         pockets: &[(PlanarWindow, Option<f64>)],
-        deflection: f64,
+        (tangent_edges, deflection): (bool, f64),
     ) -> Result<[Vec<PlanarCurve>; 3], DomainError> {
         let mut cut = ViewCut::new(collect_transformed_shapes(instances)?, frame);
         apply_cuts(&mut cut, section, pockets)
             .and_then(|()| {
-                let [visible, hidden] = hlr_curves(&cut.remaining, frame, deflection)?;
+                let [visible, hidden] =
+                    hlr_curves(&cut.remaining, frame, tangent_edges, deflection)?;
                 Ok([visible, hidden, cut_borders(&cut, frame, deflection)?])
             })
             .map_err(|cause| eval_err("cut_view_curves", cause))
