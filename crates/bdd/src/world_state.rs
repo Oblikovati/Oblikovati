@@ -48,6 +48,12 @@ pub struct PartBddState {
     pub last_feature_id: Option<i64>,
     pub last_volume_cm3: Option<f64>,
     pub last_area_cm2: Option<f64>,
+    /// The length of the edge that a chamfer or a fillet changes (cm).
+    pub edge_length_cm: Option<f64>,
+    /// The volume that a chamfer must remove (cm3).
+    pub removed_cm3: Option<f64>,
+    /// The lowest X of the body before a move (cm).
+    pub last_place_cm: Option<f64>,
     pub last_feature_count: Option<usize>,
     pub active_dialog: Option<String>,
     pub last_face_count: Option<i64>,

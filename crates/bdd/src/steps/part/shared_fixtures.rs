@@ -17,10 +17,16 @@ use serde_json::json;
 
 /// Ensure a live `oblikovati` process is running with an active Part document.
 pub(super) fn ensure_live_part(world: &mut BddWorld) {
-    if world.process.is_some() {
-        return;
+    if world.process.is_none() {
+        new_part(world);
     }
-    world.launch_app(&[]).expect("launch live oblikovati");
+}
+
+/// Make an empty Part document the active document.
+pub(super) fn new_part(world: &mut BddWorld) {
+    if world.process.is_none() {
+        world.launch_app(&[]).expect("launch live oblikovati");
+    }
     world
         .client()
         .expect("wire client")

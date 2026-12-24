@@ -58,7 +58,7 @@ fn a_right_click_in_a_part_opens_the_default_menu_and_a_command_closes_it() {
     let shown = sectors(&menu);
     assert!(shown.contains(&(0, "Fillet", true)), "{shown:?}");
     assert!(shown.contains(&(6, "Undo", true)), "{shown:?}");
-    assert!(shown.contains(&(7, "Measure", false)), "{shown:?}");
+    assert!(shown.contains(&(7, "Measure", true)), "{shown:?}");
     assert_eq!(labels(&menu), ["Chamfer"]);
     let fillet = menu.sectors.iter().find(|it| it.quadrant == 0).unwrap();
     rt.handle_shell_action(&fillet.row.action);
@@ -129,8 +129,12 @@ fn each_command_that_the_user_can_choose_has_work_or_is_gray() {
                 rt.start_command("Sketch3D.Start").unwrap();
             }
             let refusal = rt.start_command(command).err().unwrap_or_default();
-            // A new document has nothing to do again, and Measure is gray without a sketch.
-            let expected = ["not available", "stack is empty", "open 2D sketch"];
+            // A new document has nothing to do again, and no face or edge to measure.
+            let expected = [
+                "not available",
+                "stack is empty",
+                "one or two selected faces",
+            ];
             let is_expected = expected.iter().any(|cause| refusal.contains(cause));
             assert!(refusal.is_empty() || is_expected, "{name}: {refusal}");
         }

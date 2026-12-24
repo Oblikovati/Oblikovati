@@ -11,6 +11,8 @@ use oblikovati_foundation::DocumentSketchId;
 
 #[path = "browser_types.rs"]
 mod browser_types;
+#[path = "browser_edited_in.rs"]
+mod edited_in;
 pub use browser_types::*;
 #[path = "browser_sketch_row.rs"]
 pub(crate) mod sketch_rows;
@@ -44,6 +46,19 @@ pub(crate) fn browser_contents(
     browser_origin::follow_keys(ui, view, actions, state);
     view.follow_relationships();
     let _document = ui.push_id(format!("document-{:?}", state.document));
+    edited_in::inside_assemblies(ui, &browser.edited_in, || {
+        document_rows(ui, state, browser, view, actions);
+    });
+}
+
+/// The rows of the document in front.
+fn document_rows(
+    ui: &Ui,
+    state: &GuiCommandState,
+    browser: &GuiModelBrowser,
+    view: &mut BrowserView,
+    actions: &mut Vec<GuiShellAction>,
+) {
     crate::application::model_browser::browser_root::root_row(ui, state, browser, view, actions);
     if let Some(query) = view.query().map(str::to_owned) {
         crate::application::workspace_layout::browser_view::search_results(
@@ -74,6 +89,7 @@ struct BrowserTree<'a> {
 }
 impl BrowserTree<'_> {
     fn draw(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        self.edited_representations(view, actions);
         match self.browser.kind {
             GuiBrowserKind::Part => self.modeling("End of Part", view, actions),
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
@@ -97,14 +113,9 @@ impl BrowserTree<'_> {
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        crate::declarative::browser_representations::RepresentationRows {
-            ui: self.ui,
-            state: self.state,
-            expansion: self.expansion,
-            views_open: view.design_view_expansion(),
-            name: &mut view.representation_name,
+        if self.browser.edited_in.is_empty() {
+            self.representations(view, actions);
         }
-        .draw(self.browser, actions);
         self.bodies(view, actions);
         for (title, bodies) in [
             ("Surface Bodies", &self.browser.surface_bodies),
@@ -123,15 +134,28 @@ impl BrowserTree<'_> {
         self.sketches(view, actions);
         self.features(view, actions);
         self.scans(actions);
-        crate::declarative::browser_components::ComponentRows {
-            ui: self.ui,
-            state: self.state,
-            browser: self.browser,
-            expansion: self.expansion,
-        }
-        .draw(&self.browser.occurrences, actions);
+        self.components().draw(&self.browser.occurrences, actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
+        }
+    }
+    fn representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        crate::declarative::browser_representations::RepresentationRows {
+            ui: self.ui,
+            state: self.state,
+            expansion: self.expansion,
+            views_open: view.design_view_expansion(),
+            name: &mut view.representation_name,
+        }
+        .draw(self.browser, actions);
+    }
+    /// A component that is edited in its assembly keeps the one branch of its row in the assembly.
+    fn edited_representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        let kind = self.browser.kind;
+        let is_part = matches!(kind, GuiBrowserKind::Part | GuiBrowserKind::SheetMetal);
+        let shows = is_part && !self.browser.edited_in.is_empty();
+        if shows && let Some(_branch) = self.branch("Representations", true) {
+            self.representations(view, actions);
         }
     }
     fn folded_model(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
@@ -154,18 +178,25 @@ impl BrowserTree<'_> {
             self.ui.muted_text("Position");
         }
         if let Some(_rels) = self.branch("Relationships", true) {
-            crate::declarative::browser_components::relationship_rows(
-                self.ui,
-                &self.browser.assembly_relationships,
-            );
+            let rows = &self.browser.assembly_relationships;
+            self.components().relationships(rows, actions);
         }
         self.modeling("End of Assembly", view, actions);
+    }
+    fn components(&self) -> crate::declarative::browser_components::ComponentRows<'_> {
+        crate::declarative::browser_components::ComponentRows {
+            ui: self.ui,
+            state: self.state,
+            browser: self.browser,
+            expansion: self.expansion,
+        }
     }
     fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         let drawing = self
             .state
             .document
             .and_then(|id| self.state.drawing_documents.get(&id));
+        view.follow_sheet_selection(self.state.selected_sheet_view.as_deref());
         for (branch, (label, rows)) in drawing_tree::drawing_tree(drawing).iter().enumerate() {
             let token = browser_drawing_sheet::sheet_branch_node(
                 self.ui,
@@ -210,8 +241,9 @@ impl BrowserTree<'_> {
                         .build();
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);
                     let shown = (drawing, self.state.document);
-                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
                     let min = self.ui.item_rect_min();
+                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
+                    drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);
                     browser_art::prefix(
                         self.ui,
                         view,

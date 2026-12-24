@@ -2,9 +2,13 @@
 //! Black-box Cucumber steps for `features/assembly/occurrence-selection` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
-        find_occ, open_assembly_fixture, target_name, wait_for_widget,
+    steps::{
+        assembly::helpers::{
+            assert_widget_absent, capture_assembly_frame, click_widget_live,
+            ensure_assembly_document, find_occ, open_assembly_fixture, target_name,
+            wait_for_widget,
+        },
+        expect,
     },
     world::BddWorld,
 };
@@ -66,16 +70,18 @@ fn viewport_center(world: &BddWorld) -> [i16; 2] {
     ]
 }
 
-fn empty_viewport_point(world: &BddWorld) -> [i16; 2] {
-    let [wx, wy, ww, _] = world
+/// A point of the viewport that is beside the model.
+pub(super) fn empty_viewport_point(world: &BddWorld) -> [i16; 2] {
+    let [wx, wy, ww, wh] = world
         .shell
         .os_window
         .as_ref()
         .expect("expected live OS window bounds")
         .bounds;
     [
-        wx.saturating_add(ww.saturating_sub(48)),
-        wy.saturating_add(210),
+        // The ViewCube and the navigation bar are at the top right, thus the point is below them.
+        wx.saturating_add(ww.saturating_sub(120)),
+        wy.saturating_add(wh.saturating_sub(160)),
     ]
 }
 
@@ -108,24 +114,23 @@ fn click_visible_face_of_component_occurrence(world: &mut BddWorld) {
     world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
 }
 
+/// The outline in the viewport and the marked row come from the one selected component.
+fn expect_component_selected(world: &BddWorld, name: &str) {
+    expect::status(world, &["1 item selected"]);
+    expect::widget_checked(world, &[name], true);
+}
+
 #[then("the occurrence geometry is highlighted in the viewport")]
 fn occurrence_geometry_is_highlighted_in_viewport(world: &mut BddWorld) {
-    assert!(
-        world.assembly.selected_occurrence.is_some(),
-        "expected an occurrence selected and highlighted"
-    );
+    let name = target_name(world);
+    expect_component_selected(world, &name);
     capture_assembly_frame(world, "occurrence-selection-highlighted");
 }
 
 #[then(regex = r"^the ([^\s]+:\d+) browser entry is highlighted$")]
 #[then(regex = r"^the ([^\s]+:\d+) browser entry remains highlighted$")]
 fn occurrence_browser_entry_is_highlighted(world: &mut BddWorld, name: String) {
-    wait_for_widget(world, &name);
-    assert_eq!(
-        world.assembly.selected_occurrence.as_deref(),
-        Some(name.as_str()),
-        "expected {name:?} browser entry highlighted"
-    );
+    expect::widget_checked(world, &[&name], true);
 }
 
 #[when(regex = r"^the user clicks the ([^\s]+:\d+) browser entry$")]
@@ -171,15 +176,7 @@ fn menu_offers_file_and_property_actions(world: &mut BddWorld) {
 
 #[then("Visibility, Grounded, and Enabled display checked states")]
 fn visibility_grounded_enabled_checked(world: &mut BddWorld) {
-    for label in ["Visibility", "Grounded", "Enabled"] {
-        wait_for_widget(world, label);
-    }
-    let target = target_name(world);
-    let occ = find_occ(world, &target);
-    assert!(
-        occ.visible && occ.grounded && occ.enabled,
-        "expected Visibility, Grounded, and Enabled all checked on {target:?}"
-    );
+    expect::widget_checked(world, &["Visibility", "Grounded", "Enabled"], true);
 }
 
 #[then("Undo Isolate, Substitute, and Show Relationships are disabled")]
@@ -200,6 +197,7 @@ fn user_clicks_empty_viewport_space(world: &mut BddWorld) {
 #[then("the component geometry returns to its neutral shading")]
 #[then("both occurrence geometries return to neutral shading")]
 fn occurrence_geometry_returns_to_neutral_shading(world: &mut BddWorld) {
+    expect::status(world, &["Ready"]);
     capture_assembly_frame(world, "occurrence-selection-neutral");
 }
 
@@ -237,21 +235,14 @@ fn click_exposed_overlapping_face(world: &mut BddWorld) {
 
 #[then(regex = r"^the ([^\s]+:\d+) geometry is highlighted teal-green$")]
 fn occurrence_geometry_highlighted_teal_green(world: &mut BddWorld, name: String) {
-    assert_eq!(
-        world.assembly.selected_occurrence.as_deref(),
-        Some(name.as_str()),
-        "expected {name:?} selected and highlighted teal-green"
-    );
+    expect_component_selected(world, &name);
     capture_assembly_frame(world, "occurrence-selection-teal-green");
 }
 
 #[then(regex = r"^the ([^\s]+:\d+) geometry remains in neutral shading$")]
 fn other_occurrence_remains_neutral(world: &mut BddWorld, name: String) {
-    assert_ne!(
-        world.assembly.selected_occurrence.as_deref(),
-        Some(name.as_str()),
-        "expected {name:?} to remain unselected in neutral shading"
-    );
+    expect::widget_checked(world, &[&name], false);
+    expect::status(world, &["1 item selected"]);
 }
 
 fn probe_points(world: &BddWorld) -> Vec<[i16; 2]> {

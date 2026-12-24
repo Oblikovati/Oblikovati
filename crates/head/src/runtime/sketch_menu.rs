@@ -70,11 +70,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.push(row("Show All Constraints", marks(true)));
         rows.push(row("Hide All Constraints", marks(false)));
         let [_, freedom] = self.workspace.sketch_marks_shown();
+        let marks = GuiShellAction::Command("Sketch.ShowDegreesOfFreedom");
         rows.push(GuiViewportMenuRow {
-            label: "Show Degrees of Freedom".into(),
             checked: freedom,
-            enabled: true,
-            action: GuiShellAction::Command("Sketch.ShowDegreesOfFreedom"),
+            ..row("Show Degrees of Freedom", marks)
         });
         rows.push(snap_row(options));
         let panel = ShellPanelKind::SketchOptions.command_id();
@@ -168,21 +167,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {
-    GuiViewportMenuRow {
-        label: label.into(),
-        checked: false,
-        enabled: true,
-        action,
-    }
+    GuiViewportMenuRow::new(label, action)
 }
 
 fn snap_row(options: &SketchApplicationOptions) -> GuiViewportMenuRow {
     let mut changed = options.clone();
     changed.snap_to_grid = !options.snap_to_grid;
     GuiViewportMenuRow {
-        label: "Snap to Grid".into(),
         checked: options.snap_to_grid,
-        enabled: true,
-        action: GuiShellAction::SetSketchOptions(changed),
+        ..row("Snap to Grid", GuiShellAction::SetSketchOptions(changed))
     }
 }

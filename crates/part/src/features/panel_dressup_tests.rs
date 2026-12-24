@@ -8,6 +8,7 @@ use crate::feature::{
     part::PartFeatureDefinition,
     work_plane::{WorkPlaneDistance, WorkPlaneReference},
 };
+use oblikovati_command_core::{CommandSlice, ToolLaunchMode, ToolStepOutcome};
 use oblikovati_sketch::WorkPlaneOrigin;
 use serde_json::json;
 use std::f64::consts::FRAC_PI_4;
@@ -92,6 +93,27 @@ fn the_chamfer_panel_uses_the_values_of_its_mode() {
     }
 }
 
+/// The face selects which side has the first distance (#4425).
+#[test]
+fn the_chamfer_panel_measures_the_distance_on_the_reference_face() {
+    let left = ([1.0, 0.5, 1.0], [-1.0, 0.0, 0.0], 1.3);
+    let front = ([1.5, 0.0, 1.0], [0.0, -1.0, 0.0], 1.1);
+    for (center, normal, bevel_end) in [left, front] {
+        let mut part = box_part();
+        let edge = format!("edge:{}", part.edge([1.0, 0.0, 1.0]));
+        let values = [
+            ("edges", selected([&edge])),
+            ("reference_face", selected([&part.face(center, normal)])),
+            ("mode", chosen("TwoDistances")),
+            ("distance", typed("1 mm")),
+            ("distance2", typed("3 mm")),
+        ];
+        part.panel(Kind::Chamfer, &values);
+        part.assert_volume(2.0 - 0.03);
+        part.edge([bevel_end, 0.0, 1.0]);
+    }
+}
+
 #[test]
 fn the_chamfer_panel_bevels_a_part_of_the_edge() {
     let mut part = box_part();
@@ -124,6 +146,42 @@ fn the_shell_panel_uses_the_faces_the_thickness_and_the_side() {
     ];
     part.panel(Kind::Shell, &outside);
     assert!(part.volume() > 1.0, "{}", part.volume());
+}
+
+/// The walls are on both sides of the faces, but the wall of one face has its own thickness.
+#[test]
+fn the_shell_panel_gives_one_face_its_own_wall_on_both_sides() {
+    let mut part = box_part();
+    let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+    let side = part.face([1.5, 0.0, 1.0], [0.0, -1.0, 0.0]);
+    let values = [
+        ("remove_faces", selected([&top])),
+        ("thickness", typed("2 mm")),
+        ("direction", chosen("Both")),
+        ("override_faces", selected([&side])),
+        ("override_thickness", typed("1 mm")),
+    ];
+    part.panel(Kind::Shell, &values);
+    let outside = 1.2 * 1.15 * 2.1;
+    let hollow = 0.8 * 0.85 * 1.9;
+    part.assert_volume(outside - hollow);
+}
+
+#[test]
+fn the_shell_panel_rounds_the_outer_corners() {
+    let volume = |form: &str| {
+        let mut part = box_part();
+        let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+        let values = [
+            ("remove_faces", selected([&top])),
+            ("thickness", typed("1 mm")),
+            ("direction", chosen("Outside")),
+            ("shell_type", chosen(form)),
+        ];
+        part.panel(Kind::Shell, &values);
+        part.volume()
+    };
+    assert!(volume("Rounded") < volume("Sharp"));
 }
 
 #[test]
@@ -270,4 +328,71 @@ fn a_split_without_a_tool_or_with_a_side_that_has_no_effect_is_refused() {
         .try_add("split", json!({ "faceRefs": [key] }))
         .unwrap_err();
     assert!(error.contains("split tool"), "{error}");
+}
+
+/// The panel could only join the new material to the body (#4432).
+#[test]
+fn the_thicken_panel_makes_each_kind_of_output() {
+    for (output, volume, bodies) in [("Join", 2.5, 1), ("Cut", 1.5, 1), ("New Solid", 2.5, 2)] {
+        let mut part = box_part();
+        let side = part.face([1.0, 0.5, 2.0], [0.0, 0.0, 1.0]);
+        let direction = if output == "Cut" {
+            "Negative"
+        } else {
+            "Positive"
+        };
+        let values = [
+            ("faces", selected([&side])),
+            ("distance", typed("5 mm")),
+            ("direction", chosen(direction)),
+            ("output", chosen(output)),
+        ];
+        part.panel(Kind::ThickenOffset, &values);
+        assert_eq!(part.body_count(), bodies, "{output}");
+        part.assert_volume(volume);
+        let id = part.doc.features().features().last().unwrap().id();
+        let (_, shown) = super::panel_edit::shown_values(&part.doc, id).unwrap();
+        assert_eq!(shown["output"], chosen(output));
+    }
+}
+
+/// A surface can lie on its source face, but a wall needs a thickness (#4432).
+#[test]
+fn only_a_surface_offset_can_have_a_distance_of_zero() {
+    let tool = |output: &str, distance: &str| {
+        let slice = super::PartFeatureSlice::new(Kind::ThickenOffset);
+        let tool = slice.start_tool(ToolLaunchMode::Create).into_option();
+        let mut tool = tool.unwrap();
+        let _ = tool.on_panel_edit("output", chosen(output));
+        tool.on_panel_edit("distance", typed(distance))
+    };
+    let refused = |outcome| matches!(outcome, ToolStepOutcome::Rejected { .. });
+    assert!(!refused(tool("Surface", "0 mm")));
+    assert!(refused(tool("Surface", "-1 mm")));
+    assert!(refused(tool("Join", "0 mm")));
+}
+
+/// Only the solid knows which side of a face is outside: the two ends of a sweep and the sides of
+/// a profile have different directions of their surfaces (#4432).
+#[test]
+fn the_positive_direction_of_each_face_is_away_from_the_solid() {
+    let faces = [
+        ([1.0, 0.5, 1.0], [-1.0, 0.0, 0.0], 2.0),
+        ([2.0, 0.5, 1.0], [1.0, 0.0, 0.0], 2.0),
+        ([1.5, 0.0, 1.0], [0.0, -1.0, 0.0], 2.0),
+        ([1.5, 1.0, 1.0], [0.0, 1.0, 0.0], 2.0),
+        ([1.5, 0.5, 0.0], [0.0, 0.0, -1.0], 1.0),
+        ([1.5, 0.5, 2.0], [0.0, 0.0, 1.0], 1.0),
+    ];
+    for (center, normal, area) in faces {
+        let mut part = box_part();
+        let side = part.face(center, normal);
+        let values = [
+            ("faces", selected([&side])),
+            ("distance", typed("5 mm")),
+            ("output", chosen("Join")),
+        ];
+        part.panel(Kind::ThickenOffset, &values);
+        part.assert_volume(2.0 + 0.5 * area);
+    }
 }

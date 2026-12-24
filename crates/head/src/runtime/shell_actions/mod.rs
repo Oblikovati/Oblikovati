@@ -3,13 +3,17 @@
 //!
 //! An action does its work, or the status line says by name that it is not available.
 
+pub(in crate::runtime) mod assembly_menu;
 mod browser;
 pub(in crate::runtime) mod command_names;
+pub(super) mod components;
 pub(super) mod documents;
 mod drawing_sheets;
 mod panels;
 mod parameters;
+mod part_analysis;
 pub(in crate::runtime) mod pictures;
+pub(in crate::runtime) mod place_component;
 mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
@@ -133,6 +137,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.workspace.set_sketch_options(options.clone())
             }
             GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
+            GuiShellAction::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            GuiShellAction::CancelModelFile => {
+                self.frame.drawing_prompt.chooses_model = false;
+                Ok(())
+            }
+            GuiShellAction::EditText(edit) => self.edit_text(edit),
+            GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
             GuiShellAction::PointAtSheet(drawing, at) => {
                 self.require_active(*drawing)?;
                 self.frame.sheet_tool.point_at(*at);

@@ -107,6 +107,8 @@ impl BddWorld {
             self.process = Some(proc);
             return Ok(());
         }
+        // A second window takes the keys: the focus goes to the first window with this title.
+        crate::process_pool::discard_parked();
         let proc = AppProcess::spawn(mode, documents)?;
         self.attach_os_window(mode, &proc)?;
         self.process = Some(proc);

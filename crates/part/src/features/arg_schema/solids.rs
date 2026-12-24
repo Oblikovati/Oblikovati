@@ -369,7 +369,10 @@ pub(crate) const HOLE: ArgTable = ArgTable {
 pub(crate) const SHELL: ArgTable = ArgTable {
     text: &["thickness"],
     list: &["faceRefs", "facesGeom", "faceThicknesses"],
-    choice: &[("direction", &["inside", "outside", "both"])],
+    choice: &[
+        ("direction", &["inside", "outside", "both"]),
+        (crate::features::shell::SHELL_TYPE, &["sharp", "rounded"]),
+    ],
     ..NO_ARGS
 };
 

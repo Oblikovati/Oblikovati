@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Assembly `FeatureSlice` / `CommandSlice` registry and wire entrypoint.
 
+mod relationship;
 mod spec;
 mod specs_ext;
 mod tool;
@@ -18,6 +19,9 @@ mod wire_relations;
 pub(crate) mod wire_reps;
 mod wire_settle;
 
+pub use relationship::{
+    RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
+};
 pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblySources};
 
 use crate::{

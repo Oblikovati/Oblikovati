@@ -69,10 +69,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn row(label: &str, action: GuiShellAction) -> GuiViewportMenuRow {
-    GuiViewportMenuRow {
-        label: label.into(),
-        checked: false,
-        enabled: true,
-        action,
-    }
+    GuiViewportMenuRow::new(label, action)
 }

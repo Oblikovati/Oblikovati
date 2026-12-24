@@ -50,6 +50,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_start_measure(command_id)?
             || self.try_start_spatial_relation(command_id)?
             || self.try_spatial_marks_command(command_id)?
+            || self.try_selection_command(command_id)?
+            || self.try_component_creation_command(command_id)?
+            || self.try_relationship_command(command_id)?
+            || self.try_free_move_command(command_id)?
+            || self.try_place_command(command_id)?
         {
             return Ok(true);
         }
@@ -95,7 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }));
                 Ok(true)
             }
-            _ => Ok(false),
+            _ => self.try_sheet_command(command_id),
         }
     }
 }

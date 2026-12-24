@@ -139,9 +139,7 @@ fn assemble_position((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     icons.cursor(ui, origin, position);
     let action = GuiShellAction::Command("Assembly.FreeMove");
     let disabled = ui.begin_disabled(owners.home_active || !action.enabled(state));
-    if icons.button(ui, "Free Move", Glyph::FreeMove, size) {
-        actions.push(action);
-    }
+    actions.extend(free_move_button::draw(ui, state, icons, size));
     drop(disabled);
 
     let (position, size) = icons.appearance.cell(1);

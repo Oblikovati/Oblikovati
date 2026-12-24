@@ -16,6 +16,15 @@ pub(super) type ShownSheets = BTreeMap<u64, ShownSheet>;
 pub(super) struct ShownSheet {
     revision: Option<Vec<(u64, u64)>>,
     pub(super) sheet: GuiDrawingSheet,
+    /// The sheet as it will be after OK in the open panel. The clicks use `sheet`, because a new
+    /// view that is only a preview cannot be the parent of a view.
+    preview: Option<PanelPreview>,
+}
+
+struct PanelPreview {
+    /// The panel with its values; the same values give the same sheet.
+    panel: String,
+    scene: Option<Arc<SheetScene>>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -29,6 +38,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for id in shown {
             self.refresh_shown_sheet(id, active == Some(id));
         }
+        self.refresh_panel_preview(active);
+    }
+
+    /// Show what OK in the open panel will do, before the user presses OK (#4434).
+    fn refresh_panel_preview(&mut self, active: Option<u64>) {
+        let panel = self.drawing_panel_values();
+        let shown = active.and_then(|id| self.frame.shown_sheets.get_mut(&id));
+        let Some(shown) = shown else {
+            return;
+        };
+        let known = shown.preview.as_ref().map(|preview| &preview.panel);
+        if known == panel.as_ref() {
+            return;
+        }
+        shown.preview = None;
+        let Some(panel) = panel else {
+            return;
+        };
+        let scene = self.workspace.drawing_tool_preview();
+        let scene = scene.unwrap_or_else(|cause| {
+            self.status_message = cause.to_string();
+            None
+        });
+        let scene = scene.map(Arc::new);
+        let shown = active.and_then(|id| self.frame.shown_sheets.get_mut(&id));
+        if let Some(shown) = shown {
+            shown.preview = Some(PanelPreview { panel, scene });
+        }
+    }
+
+    fn drawing_panel_values(&self) -> Option<String> {
+        let tool = self.workspace.repl().active_tool()?;
+        let id = tool.command_id();
+        let (mode, values) = (tool.launch_mode(), tool.commit_values());
+        id.starts_with("Drawing.")
+            .then(|| format!("{id} {mode:?} {values:?}"))
     }
 
     fn refresh_shown_sheet(&mut self, id: u64, is_active: bool) {
@@ -47,7 +92,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.sheet_tool.forget_picks();
             self.report_first_defect(&sheet);
         }
-        let shown = ShownSheet { revision, sheet };
+        let shown = ShownSheet {
+            revision,
+            sheet,
+            preview: None,
+        };
         self.frame.shown_sheets.insert(id, shown);
     }
 
@@ -61,7 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn active_drawing(&self) -> Option<u64> {
+    pub(super) fn active_drawing(&self) -> Option<u64> {
         let active = self.workspace.active_document()?;
         (active.kind() == DocumentKind::Drawing).then(|| active.id().raw())
     }
@@ -72,21 +121,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         shown.sheet.as_ref().ok().cloned()
     }
 
+    /// The sheet with the result of the open panel, while the panel has enough values.
+    pub(super) fn preview_sheet(&self) -> Option<Arc<SheetScene>> {
+        let shown = self.frame.shown_sheets.get(&self.active_drawing()?)?;
+        shown.preview.as_ref()?.scene.clone()
+    }
+
     pub(super) fn apply_shown_sheets(&self, commands: &mut GuiCommandState) {
         let sheets = self.frame.shown_sheets.iter();
-        let sheets = sheets.map(|(id, shown)| (*id, shown.sheet.clone()));
+        let sheets = sheets.map(|(id, shown)| (*id, shown.displayed()));
         commands.drawing_sheets = sheets.collect();
         commands.sheet_tool = self.shown_sheet_tool();
+        commands.selected_sheet_view = self.selected_sheet_view();
     }
 
     pub(super) fn pick_on_sheet(&mut self, pick: &GuiSheetPick) -> Result<(), String> {
         self.require_active(pick.drawing)?;
+        self.frame.viewport_menu.close();
         let views = self.active_sheet().map(|scene| hit_boxes(&scene));
         self.set_drawing_view_hitboxes(views.unwrap_or_default());
         if !self.give_sheet_click(pick) {
             self.handle_drawing_canvas_click(pick.sheet_mm, pick.double_click);
         }
         Ok(())
+    }
+}
+
+impl ShownSheet {
+    fn displayed(&self) -> GuiDrawingSheet {
+        let preview = self.preview.as_ref();
+        let preview = preview.and_then(|preview| preview.scene.clone());
+        preview.map_or_else(|| self.sheet.clone(), Ok)
     }
 }
 

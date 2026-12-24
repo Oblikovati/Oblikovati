@@ -3,7 +3,7 @@
 
 use super::{
     panel_commit::HEADINGS,
-    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, FieldLook, SectionBlueprint},
 };
 use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
@@ -25,33 +25,53 @@ const ANCHOR_FIELD: FieldBlueprint = FieldBlueprint::selector(
     Some(1),
 );
 
+const TEXT_FIELD: FieldBlueprint =
+    FieldBlueprint::text("text", "Text").with_look(FieldLook::Required);
+/// The pieces of the text that are bold or italic. The Format Text window gives them.
+const RUNS_FIELD: FieldBlueprint =
+    FieldBlueprint::text("runs", "Text Format").with_look(FieldLook::Hidden);
+/// The formatting that this version of a note has.
+const NOTE_STYLES: &[&str] = &["Note Text (ISO)"];
+/// The heights of the drafting standards, and the height of a new note.
+pub(super) const NOTE_HEIGHTS: &[&str] = &[
+    "0.120 in", "0.156 in", "0.250 in", "2.50 mm", "3.50 mm", "5.00 mm", "7.00 mm",
+];
+
 const NOTE_ENDPOINTS: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_DRAWING_ANNOTATIONS_ADD_NOTE, "Add drawing note"),
     WireEndpoint::host_query(METHOD_DRAWING_ANNOTATIONS_LIST, "List drawing annotations"),
 ];
 
+const NOTE_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::choice("style", "Style", NOTE_STYLES, NOTE_STYLES[0]),
+    FieldBlueprint::choice("height", "Size", NOTE_HEIGHTS, NOTE_HEIGHTS[0]),
+    TEXT_FIELD,
+    RUNS_FIELD,
+    ANCHOR_FIELD,
+];
+
 pub(super) const NOTE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     meta: DrawingSliceMeta {
         command_id: "Drawing.AddNote",
-        label: "Text Note",
+        label: "Text",
         tab: "Annotate",
         category: "Text",
         alias: "DN",
         primary_word: "NOTE",
         aliases: &["DNOTE"],
         syntax: "NOTE <point>",
-        prompt: "Click anchor point for drawing note",
+        prompt: "Select a location for the text",
         options: &["DONE"],
         default_chord: None,
         button_style: LARGE_ICON_BUTTON,
         min_picks: 1,
         wire_endpoints: NOTE_ENDPOINTS,
     },
-    sections: &[SectionBlueprint {
-        id: "annotation",
-        title: "Annotation",
-        fields: &[FieldBlueprint::text("text", "Text"), ANCHOR_FIELD],
-    }],
+    sections: &[SectionBlueprint::new(
+        "annotation",
+        "Annotation",
+        NOTE_FIELDS,
+    )],
     primary_quantity_id: None,
 };
 
@@ -65,24 +85,45 @@ pub(super) const LEADER_TEXT_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         primary_word: "LEADERTEXT",
         aliases: &["DLEADER"],
         syntax: "LEADERTEXT <arrow point> <text point>",
-        prompt: "Click the arrow point, then the location of the text",
+        prompt: "Select a location for the arrow",
         options: &["DONE"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
         min_picks: 2,
         wire_endpoints: NOTE_ENDPOINTS,
     },
-    sections: &[SectionBlueprint {
-        id: "annotation",
-        title: "Annotation",
-        fields: &[
-            FieldBlueprint::text("text", "Text"),
-            FieldBlueprint::selector("arrow", "Arrow Point", SelectorKind::AnyEntity, 1, Some(1)),
-            ANCHOR_FIELD,
+    sections: &[SectionBlueprint::new(
+        "annotation",
+        "Annotation",
+        &[
+            TEXT_FIELD,
+            RUNS_FIELD,
+            // The first point has the arrow, and the text starts at the last one.
+            FieldBlueprint::selector("points", "Leader Points", SelectorKind::AnyEntity, 2, None),
         ],
-    }],
+    )],
     primary_quantity_id: None,
 };
+
+const TABLE_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::text("source", "Source"),
+    FieldBlueprint::toggle(
+        "first_row_headings",
+        "Use First Row for Column Headers",
+        true,
+    ),
+    FieldBlueprint::quantity("columns", "Columns", Dimension::Unitless, "4"),
+    FieldBlueprint::quantity("rows", "Rows", Dimension::Unitless, "10"),
+    FieldBlueprint::text("title", "Title"),
+    FieldBlueprint::choice("heading", "Heading", HEADINGS, HEADINGS[0]),
+    FieldBlueprint::selector(
+        "location",
+        "Sheet Location",
+        SelectorKind::AnyEntity,
+        1,
+        Some(1),
+    ),
+];
 
 pub(super) const GENERAL_TABLE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     meta: DrawingSliceMeta {
@@ -107,29 +148,7 @@ pub(super) const GENERAL_TABLE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             WireEndpoint::host_query(METHOD_DRAWING_ANNOTATIONS_LIST, "List drawing annotations"),
         ],
     },
-    sections: &[SectionBlueprint {
-        id: "table",
-        title: "Table",
-        fields: &[
-            FieldBlueprint::text("source", "Source"),
-            FieldBlueprint::toggle(
-                "first_row_headings",
-                "Use First Row for Column Headers",
-                true,
-            ),
-            FieldBlueprint::quantity("columns", "Columns", Dimension::Unitless, "4"),
-            FieldBlueprint::quantity("rows", "Rows", Dimension::Unitless, "10"),
-            FieldBlueprint::text("title", "Title"),
-            FieldBlueprint::choice("heading", "Heading", HEADINGS, HEADINGS[0]),
-            FieldBlueprint::selector(
-                "location",
-                "Sheet Location",
-                SelectorKind::AnyEntity,
-                1,
-                Some(1),
-            ),
-        ],
-    }],
+    sections: &[SectionBlueprint::new("table", "Table", TABLE_FIELDS)],
     primary_quantity_id: None,
 };
 
@@ -177,18 +196,18 @@ pub(super) const TOLERANCE_METHODS: &[&str] = &[
 pub(super) const PRECISIONS: &[&str] = &["0", "0.1", "0.12", "0.123", "0.1234"];
 
 const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
-    SectionBlueprint {
-        id: "text",
-        title: "Text",
-        fields: &[
+    SectionBlueprint::new(
+        "text",
+        "Text",
+        &[
             FieldBlueprint::text("text", "Dimension Text"),
             FieldBlueprint::toggle("hide_value", "Hide Dimension Value", false),
         ],
-    },
-    SectionBlueprint {
-        id: "precision",
-        title: "Precision and Tolerance",
-        fields: &[
+    ),
+    SectionBlueprint::new(
+        "precision",
+        "Precision and Tolerance",
+        &[
             FieldBlueprint::text("override", "Override Displayed Value"),
             FieldBlueprint::choice(
                 "tolerance",
@@ -200,14 +219,14 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
             FieldBlueprint::quantity("lower", "Lower", Dimension::Unitless, "0"),
             FieldBlueprint::choice("precision", "Primary Unit", PRECISIONS, "0.12"),
         ],
-    },
-    SectionBlueprint {
-        id: "inspection",
-        title: "Inspection Dimension",
-        fields: &[
+    ),
+    SectionBlueprint::new(
+        "inspection",
+        "Inspection Dimension",
+        &[
             FieldBlueprint::choice("shape", "Shape", &["None", "Rounded", "Angular"], "None"),
             FieldBlueprint::text("label", "Label"),
             FieldBlueprint::text("rate", "Inspection Rate"),
         ],
-    },
+    ),
 ];

@@ -2,7 +2,8 @@
 //! One transaction path for all parameter edits, from the API and from the Parameters editor.
 
 use crate::{
-    DocumentFiles, DocumentSession, OpenDocument, Workspace, workspace_state::WorkspaceState,
+    DocumentFiles, OpenDocument, Workspace, session::DocumentSession,
+    workspace_state::WorkspaceState,
 };
 use oblikovati_api::Error;
 use oblikovati_foundation::{Document, DomainError};

@@ -370,11 +370,11 @@ fn document_tabs(
         tabs.push(RibbonTab::Repair);
     }
     if *key == PART_RIBBON {
-        tabs.push(if sheet_metal {
-            RibbonTab::SheetMetal
-        } else {
-            RibbonTab::Model
-        });
+        // A sheet-metal part also takes the features of a part, thus it has both tabs.
+        if sheet_metal {
+            tabs.push(RibbonTab::SheetMetal);
+        }
+        tabs.push(RibbonTab::Model);
         if sketch3d {
             tabs.push(RibbonTab::Sketch3D);
         }

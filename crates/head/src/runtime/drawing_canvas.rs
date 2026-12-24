@@ -10,9 +10,7 @@ use oblikovati_api::types::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::FeatureId;
-use oblikovati_gui::{
-    DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox, GuiDrawingSheetAction, GuiShellAction,
-};
+use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
 use oblikovati_workspace::{DocumentFiles, DrawingViewLocation};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
@@ -45,10 +43,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
+        if self.ask_to_save_model(kind, mode) {
+            return;
+        }
         let spec = self.resolve_drawing_panel_spec(kind, mode);
-        self.shell.open_property_panel(spec);
+        self.open_tool_panel(spec);
         self.drawing_canvas.activate(kind);
         self.status_message = kind.canvas_prompt().to_owned();
+        self.note_view_orientation();
+        if mode == ToolLaunchMode::Create {
+            self.start_from_selected_view();
+        }
     }
 
     fn resolve_drawing_panel_spec(
@@ -261,18 +266,4 @@ fn build_drawing_accessibility_pair(
     prompt.set_value(kind.canvas_prompt());
     prompt.set_bounds(accesskit::Rect::new(8.0, 40.0, 312.0, 64.0));
     (dialog, prompt)
-}
-
-/// Map a GUI shell action that *creates* a drawing entity to the declarative panel that
-/// authors it. Navigation, edit, and delete actions return `None` so they keep their
-/// direct-dispatch behaviour instead of opening a Create-mode panel (#4301).
-pub(crate) fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
-    match action {
-        GuiShellAction::DrawingSheet(sheet) => sheet_create_panel_kind(sheet),
-        _ => None,
-    }
-}
-
-fn sheet_create_panel_kind(action: &GuiDrawingSheetAction) -> Option<DrawingPanelKind> {
-    matches!(action, GuiDrawingSheetAction::NewSheet { .. }).then_some(DrawingPanelKind::Sheet)
 }

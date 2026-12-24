@@ -67,7 +67,15 @@ impl PropertyPanelRenderer {
         crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
             controls::draw_presets(ui, &spec.presets, events);
             for section in &mut spec.sections {
-                controls::draw_section(ui, section, active_selector, &mut custom_drawer, events);
+                let off = &spec.disabled_fields;
+                controls::draw_section(
+                    ui,
+                    section,
+                    off,
+                    active_selector,
+                    &mut custom_drawer,
+                    events,
+                );
             }
             controls::draw_diagnostics(ui, &diagnostics);
         });
@@ -87,6 +95,8 @@ pub struct GenericPropertyPanel {
     active_selector: Option<String>,
     selected_preset: Option<String>,
     first_corner: Option<[f32; 2]>,
+    /// The state of the Preview box; a panel that makes no feature has none.
+    preview: Option<bool>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -116,8 +126,28 @@ impl GenericPropertyPanel {
     pub fn open(&mut self, spec: PropertyPanelSpec) {
         self.active_selector = first_selector_id(&spec);
         self.selected_preset = None;
+        self.preview = None;
         self.spec = Some(spec);
         self.open.set_open(true);
+    }
+
+    /// Give the open panel a Preview box. It starts on, and then the user has control of it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(!panel.shows_preview());
+    /// panel.offer_preview();
+    /// assert!(panel.shows_preview());
+    /// ```
+    pub fn offer_preview(&mut self) {
+        self.preview.get_or_insert(true);
+    }
+
+    /// Whether the user wants to see the result in the view before OK.
+    pub fn shows_preview(&self) -> bool {
+        self.preview == Some(true)
     }
 
     /// Return the currently loaded [`PropertyPanelSpec`], if any.
@@ -397,7 +427,11 @@ impl GenericPropertyPanel {
             crate::widget_abi::window_position(ui, corner, imgui::Condition::FirstUseEver);
         }
         let sel = &mut self.active_selector;
+        let preview = &mut self.preview;
         Self::dockable_window(ui, &title, &mut open).build(|| {
+            if let Some(shown) = preview {
+                controls::draw_preview_switch(ui, shown);
+            }
             PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
         open

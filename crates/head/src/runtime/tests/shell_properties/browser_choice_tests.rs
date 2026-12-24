@@ -179,6 +179,7 @@ fn a_component_can_be_hidden_disabled_freed_and_suppressed() {
     ] {
         choose(&mut rt, choice);
     }
+    rt.handle_shell_action(&GuiShellAction::AnswerSuppression(true));
     let last = browser(&mut rt).occurrences[0].clone();
     let status = rt.status_message();
     assert_eq!(

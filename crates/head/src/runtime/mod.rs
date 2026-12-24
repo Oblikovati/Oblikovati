@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `GuiFrameEngine`,
-//! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
-//! and `DisplayHost` with zero kernel or legacy owner dependencies.
+//! `DesktopRuntime` connects `Workspace`, `GuiFrameEngine`, `KeyboardRouter`, the active tool or
+//! panel, the scene upload, `AccessKit`, and `DisplayHost`, with no kernel dependency.
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_legacy;
@@ -10,20 +9,23 @@ pub(crate) mod accessibility_ui;
 mod accessors;
 mod addin_panels;
 mod application_options;
-mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
 mod builtin_commands;
 mod client_graphics;
+mod command_start;
 mod command_words;
 mod component_creation;
+mod component_placement;
+mod component_properties;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;
 mod document_loading;
 mod document_projection;
 mod drawing_canvas;
+mod drawing_prompts;
 mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod dimension_placement;
@@ -31,7 +33,9 @@ mod document_windows;
 mod edited_sketch;
 mod events;
 mod express_producer;
+mod feature_preview;
 mod frame_state;
+mod free_move;
 mod gui_documents;
 mod guid_source;
 pub mod in_place_edit;
@@ -55,6 +59,7 @@ mod point_clouds;
 mod prompt_modals;
 mod prompt_preferences;
 mod recent_documents;
+mod relationships;
 pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
@@ -108,8 +113,7 @@ use guid_source::DesktopGuidSource;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
 };
-use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::{DocumentKind, FeatureId};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
@@ -209,118 +213,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    /// Unified Model Browser Edit entry point (shared by right-click `"Edit Feature"` and double-click).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
-    /// ```
-    pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
-        if self.edit_drawing_view_by_feature_id(feature_id)? {
-            return Ok(());
-        }
-        let doc_id = self
-            .workspace
-            .active_document_id()
-            .ok_or_else(|| "edit feature: no active document".to_owned())?;
-        let spec = self
-            .workspace
-            .edit_feature_in_repl(doc_id, feature_id)
-            .map_err(|e| e.to_string())?;
-        self.activate_repl_panel(spec);
-        Ok(())
-    }
-
-    pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
-        if self.drawing_canvas.active_panel().is_some() {
-            drop(self.drawing_canvas.cancel());
-        }
-        if self.assembly_viewport.active_panel().is_some() {
-            self.assembly_viewport.cancel();
-        }
-        self.part_panel.cancel();
-        self.sketch3d_panels.cancel();
-        self.frame.end_canvas_tools();
-        if escape_repl {
-            drop(self.workspace.escape_command_line());
-        }
-    }
-
-    fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
-        self.dismiss_all_domain_panels(false);
-        self.status_message = self.active_tool_prompt_or(&spec.title);
-        self.shell.open_property_panel(spec);
-    }
-
-    /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
-    /// ```
-    pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
-        let command_id = shell_actions::command_names::panel_name(command_id);
-        if self.workspace.start_addin_command(command_id)?
-            || self.try_builtin_workspace_command(command_id)?
-            || self.try_spatial_sketch_command(command_id)?
-            || self.try_open_panel_choice(command_id)?
-            || self.try_open_declarative_panel(command_id)?
-            || self.try_start_repl_tool(command_id)
-            || self.try_catalog_action(command_id)?
-        {
-            return Ok(());
-        }
-        if !self.workspace.repl().has_tool(command_id) {
-            shell_actions::command_names::require_available(command_id)?;
-        }
-        // An open tool takes a word that is not a command as its input.
-        let word = command_id.split_whitespace().next().unwrap_or_default();
-        if self.workspace.catalog().resolve_id_or_alias(word).is_none() {
-            return Err(format!("unknown command {word:?}"));
-        }
-        self.execute_command_line_fallback(command_id)
-    }
-
-    pub(super) fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
-        let Ok(spec) = self
-            .workspace
-            .start_command_in_repl(command_id, ToolLaunchMode::Create)
-        else {
-            return false;
-        };
-        self.activate_repl_panel(spec);
-        self.prepare_sketch_tool(command_id);
-        true
-    }
-
-    fn execute_command_line_fallback(&mut self, command_id: &str) -> Result<(), String> {
-        let res = self.workspace.submit_command_line(command_id);
-        if !res.error.is_empty() {
-            return Err(res.error);
-        }
-        self.dismiss_all_domain_panels(false);
-        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
-            self.shell.open_property_panel(spec);
-        } else {
-            self.shell.close_property_panel();
-        }
-        self.sync_display_from_workspace()?;
-        self.status_message = if res.prompt.is_empty() {
-            format!("Executed {command_id}")
-        } else {
-            res.prompt
-        };
-        Ok(())
-    }
-
-    fn active_tool_prompt_or(&self, fallback: &str) -> String {
-        self.workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| fallback.to_owned())
-    }
-
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
     ///
     /// # Example
@@ -341,7 +233,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut output =
             self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
         self.apply_frame_output(&output);
-        self.count_loading_frame(loads, &mut output);
+        self.finish_frame(loads, delta_seconds, &mut output);
         Ok(output)
     }
 
@@ -353,6 +245,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_options();
         self.note_open_files();
         let _ = self.sync_display_from_workspace()?;
+        self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         Ok(gui_events)
     }

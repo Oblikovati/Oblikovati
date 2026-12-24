@@ -28,6 +28,9 @@ pub struct ProjectedDrawingView {
     pub curves: Vec<SheetCurve>,
     /// Hatching, crop and break-out outlines, and break symbols: they are not measurable.
     pub symbols: Vec<PlanarCurve>,
+    /// The surfaces of a shaded view, the farthest first: a brightness from 0 to 1, and the corners
+    /// of a convex polygon.
+    pub fills: Vec<(f32, Vec<[f64; 2]>)>,
     /// The edits of the view that cannot be shown, each with its reason.
     pub defects: Vec<Defect>,
     /// The points of `curves` and `symbols` for the display and for the saved view.

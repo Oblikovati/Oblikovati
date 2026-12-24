@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/common-relationship-visibility` (#4302).
 
-use super::common_relationship_suppression::{last_constraint_name, last_joint_name};
+use super::{
+    common_relationship_suppression::{last_constraint_name, last_joint_name},
+    geometry_refs::{CURVED_FACE, FACING_SIDE, OPENING_EDGE, geometry_ref},
+};
 use crate::{
     steps::assembly::helpers::{
         capture_assembly_frame, click_widget_live, ensure_assembly_document, list_occurrences,
@@ -10,20 +13,12 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{AddInsertArgs, AddSymmetryArgs, AddTangentArgs, ConstraintGeomRef};
+use oblikovati_api::wire::{AddInsertArgs, AddSymmetryArgs, AddTangentArgs};
 
 fn latest_relationship_name(world: &BddWorld) -> String {
     last_joint_name(world)
         .or_else(|| last_constraint_name(world))
         .expect("expected an existing relationship in the assembly")
-}
-
-/// Builds a wire geometry reference to `entity` on `occurrence`.
-fn geom_ref(occurrence: u64, entity: &str) -> ConstraintGeomRef {
-    ConstraintGeomRef {
-        occurrence,
-        entity: entity.into(),
-    }
 }
 
 #[given(
@@ -41,37 +36,23 @@ fn given_disposable_fixture_with_components(
 fn given_create_insert_openings(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let occs = list_occurrences(world);
-    let (a, b) = (occs[0].id, occs[1].id);
-    let r1 = format!("X Axis ({})", occs[0].name);
-    let r2 = format!("X Axis ({})", occs[1].name);
-    place_insert_gui(world, &r1, &r2);
-    let name = add_insert_wire(world, a, b);
+    let pair = [occs[0].id, occs[1].id];
+    let name = add_insert_wire(world, pair);
     world.assembly.relationship_names.push(name);
 }
 
-/// Places the Insert between the two references through the Place Constraint window.
-fn place_insert_gui(world: &mut BddWorld, r1: &str, r2: &str) {
-    super::assembly_joint_dialog::expand_assembly_browser(world);
-    click_widget_live(world, "Origin");
-    click_widget_live(world, "Constrain");
-    wait_for_widget(world, "Place Constraint");
-    click_widget_live(world, "Insert");
-    click_widget_live(world, r1);
-    click_widget_live(world, r2);
-    click_widget_live(world, "OK");
-    wait_for_widget(world, "Insert:1");
-}
-
-/// Records and sends the wire twin of the opening-edge Insert; returns the constraint name.
-fn add_insert_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
+/// Records and sends the opening-edge Insert; returns the constraint name.
+fn add_insert_wire(world: &mut BddWorld, [a, b]: [u64; 2]) -> String {
+    let a_edge = geometry_ref(world, [a, b], OPENING_EDGE);
+    let b_edge = geometry_ref(world, [b, a], OPENING_EDGE);
     record_wire(world, "assemblyConstraints.addInsert");
     world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_insert(&AddInsertArgs {
-            a: geom_ref(a, "Opening:1"),
-            b: geom_ref(b, "Opening:2"),
+            a: a_edge,
+            b: b_edge,
             ..Default::default()
         })
         .expect("assemblyConstraints.addInsert should succeed")
@@ -85,33 +66,24 @@ fn add_insert_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
 fn given_create_second_solution_tangent(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let occs = list_occurrences(world);
-    let (a, b) = (occs[0].id, occs[1].id);
-    let r1 = format!("X Axis ({})", occs[0].name);
-    let r2 = format!("YZ Plane ({})", occs[1].name);
-    super::assembly_joint_dialog::create_constraint_gui(
-        world,
-        None,
-        "Tangent",
-        Some("Outside"),
-        &[&r1, &r2],
-        None,
-        "Tangent:1",
-    );
-    let name = add_second_solution_tangent_wire(world, a, b);
+    let pair = [occs[0].id, occs[1].id];
+    let name = add_second_solution_tangent_wire(world, pair);
     world.assembly.relationship_names.push(name);
 }
 
-/// Records and sends the wire twin of the inside Tangent; returns the constraint name.
-fn add_second_solution_tangent_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
+/// Records and sends the outside Tangent; returns the constraint name.
+fn add_second_solution_tangent_wire(world: &mut BddWorld, [a, b]: [u64; 2]) -> String {
+    let side = geometry_ref(world, [a, b], FACING_SIDE);
+    let curve = geometry_ref(world, [b, a], CURVED_FACE);
     record_wire(world, "assemblyConstraints.addTangent");
     world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_tangent(&AddTangentArgs {
-            a: geom_ref(b, "Cylinder:1"),
-            b: geom_ref(a, "Face:1"),
-            inside: true,
+            a: side,
+            b: curve,
+            inside: false,
         })
         .expect("assemblyConstraints.addTangent should succeed")
         .constraint
@@ -124,33 +96,26 @@ fn add_second_solution_tangent_wire(world: &mut BddWorld, a: u64, b: u64) -> Str
 fn given_create_plane_and_symmetry(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let occs = list_occurrences(world);
-    let (a, b) = (occs[0].id, occs[1].id);
-    let r1 = format!("YZ Plane ({})", occs[0].name);
-    let r2 = format!("YZ Plane ({})", occs[1].name);
-    super::assembly_joint_dialog::create_constraint_gui(
-        world,
-        None,
-        "Symmetry",
-        None,
-        &[&r1, &r2, "YZ Plane"],
-        None,
-        "Symmetry:1",
-    );
-    let name = add_plane_symmetry_wire(world, a, b);
+    let pair = [occs[0].id, occs[1].id];
+    let name = add_plane_symmetry_wire(world, pair);
     world.assembly.relationship_names.push(name);
 }
 
-/// Records and sends the wire twin of the Symmetry about the work plane; returns the constraint name.
-fn add_plane_symmetry_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
+/// Records and sends the Symmetry about the work plane; returns the constraint name.
+fn add_plane_symmetry_wire(world: &mut BddWorld, [a, b]: [u64; 2]) -> String {
+    let a_side = geometry_ref(world, [a, b], FACING_SIDE);
+    let b_side = geometry_ref(world, [b, a], FACING_SIDE);
+    // A work plane belongs to the assembly, which has the occurrence number zero.
+    let plane = geometry_ref(world, [0, a], "Work Plane1");
     record_wire(world, "assemblyConstraints.addSymmetry");
     world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_symmetry(&AddSymmetryArgs {
-            a: geom_ref(a, "Face:1"),
-            b: geom_ref(b, "Face:2"),
-            plane: geom_ref(a, "Work Plane1"),
+            a: a_side,
+            b: b_side,
+            plane,
         })
         .expect("assemblyConstraints.addSymmetry should succeed")
         .constraint

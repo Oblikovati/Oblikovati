@@ -90,8 +90,8 @@ fn then_gap_still_displays_minus_5_mm(world: &mut BddWorld) {
         .last()
         .expect("expected existing joint when checking gap");
     assert!(
-        (joint.gap + 5.0).abs() < 1e-2,
-        "expected Edit Joint committed gap to remain -5 mm, got {}",
+        (joint.gap + 0.5).abs() < 1e-3,
+        "expected Edit Joint committed gap to remain -0.5 cm, got {}",
         joint.gap
     );
 }

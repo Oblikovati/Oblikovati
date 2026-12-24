@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The lines, the arrows, and the text of a dimension.
 
-use super::{SheetPen, circle, estimated_width_mm};
+use super::{SheetPen, centred_text, circle, estimated_width_mm};
 use crate::{
     model::{
         DrawingArrowheadStyle, DrawingDimensionDefinition, DrawingDimensionKind,
@@ -56,12 +56,10 @@ pub(in crate::slices) fn draw_dimension(
 
 impl DimensionInk<'_> {
     fn value(&self, pen: &mut dyn SheetPen) {
+        let at = self.dimension.text_position_mm;
         pen.text(SheetText {
-            ink: self.ink,
-            text: self.text.clone(),
-            position_mm: self.dimension.text_position_mm,
             height_mm: self.style.text_height_mm,
-            centred: true,
+            ..centred_text(self.ink, at, self.text.as_str())
         });
     }
 
@@ -158,28 +156,47 @@ impl DimensionInk<'_> {
 
     /// The mark at the end of a dimension line that comes from `from`.
     fn arrow(&self, pen: &mut dyn SheetPen, tip: Point, from: Point, style: DrawingArrowheadStyle) {
-        use DrawingArrowheadStyle as A;
-        let Some(back) = unit(tip, from) else {
-            return;
-        };
-        let size = self.style.arrow_size_mm;
-        let side = [-back[1], back[0]];
-        match style {
-            A::None => {}
-            A::Circle | A::Origin | A::SmallDot | A::LargeDot => {
-                pen.arc(self.ink, circle(tip, 0.25 * size));
-            }
-            A::Oblique | A::ThickLine => {
-                let slope = [back[0] + side[0], back[1] + side[1]];
-                let ends = [-0.35, 0.35].map(|part| shifted(tip, slope, part * size));
-                pen.line(self.ink, ends[0], ends[1]);
-            }
-            _ => pen.polyline(
-                self.ink,
-                &triangle(tip, [back, side], size, style == A::Open),
-            ),
-        }
+        mark(
+            pen,
+            self.ink,
+            [tip, from],
+            (style, self.style.arrow_size_mm),
+        );
     }
+}
+
+/// The mark at the first point of a line, in one of the arrowhead styles.
+fn mark(
+    pen: &mut dyn SheetPen,
+    ink: SheetInk,
+    [tip, from]: [Point; 2],
+    (style, size): (DrawingArrowheadStyle, f64),
+) {
+    use DrawingArrowheadStyle as A;
+    let Some(back) = unit(tip, from) else {
+        return;
+    };
+    let side = [-back[1], back[0]];
+    match style {
+        A::None => {}
+        A::Circle | A::Origin | A::SmallDot | A::LargeDot => pen.arc(ink, circle(tip, 0.25 * size)),
+        A::Oblique | A::ThickLine => {
+            let slope = [back[0] + side[0], back[1] + side[1]];
+            let ends = [-0.35, 0.35].map(|part| shifted(tip, slope, part * size));
+            pen.line(ink, ends[0], ends[1]);
+        }
+        _ => pen.polyline(ink, &triangle(tip, [back, side], size, style == A::Open)),
+    }
+}
+
+/// The arrowhead of a leader at `tip`, on a line that comes from `from`.
+pub(super) fn leader_arrow(
+    pen: &mut dyn SheetPen,
+    ink: SheetInk,
+    ends: [Point; 2],
+    style: DrawingArrowheadStyle,
+) {
+    mark(pen, ink, ends, (style, ARROW_SIZE_MM));
 }
 
 /// A closed arrowhead of the standard size at `tip`, on a line that comes from `from`.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless `InteractiveTool` shared across vertical Drawing command slices.
 
+use crate::slices::panel_rules;
 use crate::slices::spec::{DrawingSliceSpec, FieldBlueprint, FieldKind, build_panel};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
@@ -64,7 +65,8 @@ impl DrawingInteractiveTool {
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        let is_full = self.next_selector_id().is_none();
+        // The panel of a view that is on the sheet has all its values, thus a click changes one.
+        let is_full = self.next_selector_id().is_none() || self.mode != ToolLaunchMode::Create;
         // After the last field is full, a click moves it: the user looks for the best location.
         let last = self.all_fields().filter_map(selector_bounds).last();
         let last = last.filter(|_| is_full).map(|(id, ..)| id);
@@ -186,7 +188,10 @@ impl InteractiveTool for DrawingInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
+        let before = self.values.clone();
         self.values.insert(field_id.into(), value);
+        let command = self.spec.meta.command_id;
+        panel_rules::after_edit(command, field_id, &before, &mut self.values);
         self.continue_with(&format!("Updated {field_id}"))
     }
 

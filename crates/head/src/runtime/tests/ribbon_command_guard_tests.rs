@@ -36,12 +36,10 @@ const FAMILIES: [&str; 22] = [
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Part.Decal",
     "Part.ExtractIFeature",
-    "Part.Import",
     "Part.InsertIFeature",
     "Part.ShapeGenerator",
     "Surface.CenterPivot",
     "Surface.LocalAxes",
-    "Surface.Symmetry",
 ];
 
 /// Command names in the sources of a crate, such as `"../gui/src"`.

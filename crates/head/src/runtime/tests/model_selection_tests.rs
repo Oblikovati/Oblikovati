@@ -11,10 +11,10 @@ use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// The camera looks down on the box from above; the center of the window shows its top face.
-fn runtime_over_box() -> Runtime {
+pub(super) fn runtime_over_box() -> Runtime {
     let mut rt = Runtime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Rows", "5 mm");
     let camera =
@@ -37,7 +37,7 @@ fn choose(rt: &mut Runtime, choice: GuiBrowserChoice) {
     rt.handle_shell_action(&GuiShellAction::BrowserChoice { document, choice });
 }
 
-fn choose_feature(rt: &mut Runtime, feature: u64) {
+pub(super) fn choose_feature(rt: &mut Runtime, feature: u64) {
     let feature = DatumFeatureId(feature);
     let document = document(rt);
     rt.handle_shell_action(&GuiShellAction::SelectBrowserFeature { document, feature });
@@ -57,7 +57,7 @@ fn choose_sketch(rt: &mut Runtime, toggle: bool) {
     rt.handle_shell_action(&action);
 }
 
-fn click_model(rt: &mut Runtime, pixel: [i32; 2], toggle: bool) {
+pub(super) fn click_model(rt: &mut Runtime, pixel: [i32; 2], toggle: bool) {
     let action = GuiShellAction::ClickModel {
         document: document(rt),
         pixel,

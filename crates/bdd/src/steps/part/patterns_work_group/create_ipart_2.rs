@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Create iPart (part 2: Properties, Other, cancel rollback) (#4305).
 
-use super::create_ipart::{accept_table, choose_option, edit_table};
+use super::{
+    create_ipart::{accept_table, choose_option, edit_table},
+    ipart_table::{wait_for_column, wait_for_no_column},
+};
 use crate::{
-    steps::part::shared::{
-        assert_text_absent, assert_text_visible, click_part_widget, replace_part_field_text,
-        tap_part_key,
-    },
+    steps::part::shared::{click_part_widget, replace_part_field_text, tap_part_key},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -19,7 +19,7 @@ fn add_category_property(world: &mut BddWorld) {
 
 #[then("the table shows a Category column with blank cells for the two members.")]
 fn table_shows_category_blank(world: &mut BddWorld) {
-    assert_text_visible(world, "Category");
+    wait_for_column(world, "Category", &["", ""]);
 }
 
 #[given("the iPart table is open on Other")]
@@ -34,7 +34,7 @@ fn click_add_value_entry(world: &mut BddWorld) {
 
 #[then("a New Item0 column and matching default row values appear")]
 fn new_item0_column_and_rows_appear(world: &mut BddWorld) {
-    assert_text_visible(world, "New Item0");
+    wait_for_column(world, "New Item0", &["New Item0", "New Item0"]);
 }
 
 #[when("the item name is changed to CaptureCode and committed")]
@@ -45,8 +45,7 @@ fn rename_other_item_to_capture_code(world: &mut BddWorld) {
 
 #[then("the column header displays CaptureCode and the rows still display New Item0.")]
 fn header_capture_code_rows_new_item0(world: &mut BddWorld) {
-    assert_text_visible(world, "CaptureCode");
-    assert_text_visible(world, "New Item0");
+    wait_for_column(world, "CaptureCode", &["New Item0", "New Item0"]);
 }
 
 #[given("the user adds the width parameter, accepts the table and reopens it for editing")]
@@ -75,12 +74,12 @@ fn cancel_and_reopen_edit_table(world: &mut BddWorld) {
 
 #[then("those two columns are absent")]
 fn category_and_capture_code_absent(world: &mut BddWorld) {
-    assert_text_absent(world, "Category");
-    assert_text_absent(world, "CaptureCode");
+    wait_for_no_column(world, "Category");
+    wait_for_no_column(world, "CaptureCode");
 }
 
 #[then("the previously accepted width and Fillet1 values remain.")]
 fn accepted_width_and_fillet1_remain(world: &mut BddWorld) {
-    assert_text_visible(world, "width");
-    assert_text_visible(world, "Fillet1");
+    wait_for_column(world, "width", &["4 cm", "4 cm"]);
+    wait_for_column(world, "Fillet1", &["Compute", "Suppress"]);
 }

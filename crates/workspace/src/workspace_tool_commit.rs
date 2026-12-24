@@ -8,7 +8,8 @@ use crate::{
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use oblikovati_command_core::{
-    InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+    ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::PartDocument;
@@ -34,10 +35,11 @@ impl<F: DocumentFiles> Workspace<F> {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = match PartDocument::has_editor(command_id) {
+        let mut tool = match PartDocument::has_editor(command_id) {
             true => self.state.part_editor(command_id)?,
             false => self.state.start_command_tool(command_id, mode)?,
         };
+        self.start_drawing_panel(tool.as_mut())?;
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -49,7 +51,8 @@ impl<F: DocumentFiles> Workspace<F> {
         field_id: &str,
         value: PanelValue,
     ) -> CommandLineResult {
-        self.state.repl.apply_panel_edit(field_id, value)
+        let reply = self.state.repl.apply_panel_edit(field_id, value);
+        self.follow_parent_view(reply)
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
@@ -136,8 +139,19 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.repl.record_commit_message(&message);
         if keep_open {
             restore_tool_for_apply(&mut self.state, tool);
+            self.start_restored_panel()?;
         }
         Ok(message)
+    }
+
+    /// The panel that stays open after Apply makes the next view, thus it starts as a new one.
+    fn start_restored_panel(&mut self) -> Result<(), WorkspaceError> {
+        let Some(mut tool) = self.state.repl.take_active_tool() else {
+            return Ok(());
+        };
+        let started = self.start_drawing_panel(tool.as_mut());
+        self.state.repl.restore_active_tool(tool);
+        started
     }
 
     fn take_active_tool_or_err(&mut self) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
@@ -158,7 +172,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn InteractiveTool>) {
+fn restore_tool_for_apply(state: &mut WorkspaceState, mut fallback: Box<dyn InteractiveTool>) {
     if let ToolLaunchMode::Edit { target_id } = fallback.launch_mode()
         && let Some(doc_id) = state.active_document_id()
         && let Ok(fresh) = state.edit_feature_tool(doc_id, target_id)
@@ -177,7 +191,22 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
         state.repl.restore_active_tool(fresh);
         return;
     }
+    clear_selections(fallback.as_mut());
     state.repl.restore_active_tool(fallback);
+}
+
+/// The feature that Apply made used the selected items. Without them, the next Apply or OK cannot
+/// make the same feature again; the sizes and the options stay for the next items.
+fn clear_selections(tool: &mut dyn InteractiveTool) {
+    let sections = tool.panel_spec().sections;
+    let controls = sections.into_iter().flat_map(|section| section.controls);
+    let selectors = controls.filter_map(|control| match control {
+        PanelControlSpec::Selector { id, .. } => Some(id),
+        _ => None,
+    });
+    for id in selectors.collect::<Vec<_>>() {
+        let _ = tool.on_panel_edit(&id, PanelValue::Selection(Vec::new()));
+    }
 }
 
 /// The state after `next`, with the output of the two steps.

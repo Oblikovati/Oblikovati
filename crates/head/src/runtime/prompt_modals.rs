@@ -31,7 +31,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match action {
             GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
-            GuiShellAction::DismissConstraintDialog => self.dismiss_constraint_dialog(),
+            GuiShellAction::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
+            GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
+            GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
+            GuiShellAction::Relationship(it) => self.relationship_action(it),
+            GuiShellAction::Motion(it) => self.motion_action(it),
+            GuiShellAction::Placement(it) => self.placement_action(it),
+            GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),
             GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
             GuiShellAction::ConstrainSketch(c) => {
                 self.start_sketch_relation(constraint_command(*c))
@@ -41,11 +47,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// The user read the cause in the notice, thus the status bar does not keep it.
-    fn dismiss_constraint_dialog(&mut self) {
-        if self.frame.constraint_dialog.take().is_some() {
+    /// The user read the cause in the notice, thus the status bar does not keep it. False when no
+    /// notice is open.
+    pub(super) fn dismiss_constraint_dialog(&mut self) -> bool {
+        let closed = self.frame.constraint_dialog.take().is_some();
+        if closed {
             self.status_message = "Ready".into();
         }
+        closed
     }
 
     pub(super) fn clear_sketch_operation_prompts(&mut self) {

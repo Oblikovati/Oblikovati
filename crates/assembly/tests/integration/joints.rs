@@ -112,9 +112,36 @@ fn a_locked_joint_keeps_its_place_and_has_no_freedom() {
         (health.status.as_str(), health.degrees_of_freedom),
         ("well-constrained", 0)
     );
-    let request = json!({"id": 1, "angularPosition": 0.5});
-    let refused = assembly.refusal(METHOD_ASSEMBLY_JOINTS_SET_STATE, request);
-    assert!(refused.contains("0.5 rad"), "{refused}");
+}
+
+/// The scenarios "Drive a locked Slider joint" and "Modify the linear position of a locked Slider
+/// joint" (#4433): a lock does not stop the position that the user asks for.
+#[test]
+fn a_locked_joint_goes_to_an_asked_position_and_stays_locked_there() {
+    let mut assembly = blocks(&[[4.0, 0.0, 0.0]]);
+    join(
+        &mut assembly,
+        METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        "X Axis",
+        2,
+    );
+    let start = json!({"id": 1, "linearPosition": 1, "locked": true});
+    let _ = set_state(&mut assembly, start);
+    let settings = json!({"start": 1, "end": 2, "step": 0.5});
+    let drive: DriveResult = assembly.call(
+        METHOD_ASSEMBLY_DRIVE_PREVIEW,
+        json!({"joint": 1, "settings": settings}),
+    );
+    assert_eq!(drive.frames.unwrap().len(), 3);
+    let moved = set_state(&mut assembly, json!({"id": 1, "linearPosition": 2}));
+    near(moved.linear_position, 2.0);
+    assert!(moved.locked);
+    let before = assembly.component(2).transform;
+    let away = json!({"id": 2, "transform": crate::wire_fixture::at(9.0, 9.0, 9.0)});
+    let held: OccurrenceResult = assembly.call(METHOD_ASSEMBLY_TRANSFORM, away);
+    for (now, old) in held.occurrence.transform.cells.iter().zip(before.cells) {
+        near(*now, old);
+    }
 }
 
 #[test]

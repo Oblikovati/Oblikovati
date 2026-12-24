@@ -134,7 +134,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    fn template_material(&self, assets: &DocumentAssets) -> TemplateMaterial {
+    pub(crate) fn template_material(&self, assets: &DocumentAssets) -> TemplateMaterial {
         let Some(id) = assets.assignments.part_material_id() else {
             return TemplateMaterial::Unassigned;
         };
@@ -177,6 +177,22 @@ impl<F: DocumentFiles> Workspace<F> {
         let (package, _) = encode_domain_package(&document, Path::new(""), &mut self.files, None)?;
         let bytes = package.encode().map_err(codec_err)?;
         Ok(bytes.len() as u64)
+    }
+
+    /// Whether a file is at `path` already.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.has_file("/work/Plate.opd".as_ref()), Ok(false));
+    /// ```
+    pub fn has_file(&mut self, path: &Path) -> Result<bool, WorkspaceError> {
+        match self.files.canonical_path(path) {
+            Ok(_) => Ok(true),
+            Err(cause) if cause.kind() == ErrorKind::NotFound => Ok(false),
+            Err(cause) => Err(WorkspaceError::Io(format!("{}: {cause}", path.display()))),
+        }
     }
 
     /// Make an unsaved document with the contents of a template file.

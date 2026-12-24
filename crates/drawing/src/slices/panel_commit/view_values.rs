@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read a view into its panel, thus OK without a change keeps the view as it is (#4399).
 
+use super::notes;
 use crate::{
     model::{
-        DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingDocument,
-        DrawingSectionSpec, HALF_SECTION, SectionDepthMode,
+        DetailCutoutShape, DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec,
+        DrawingDocument, DrawingSectionSpec, HALF_SECTION, SectionDepthMode,
     },
     slices::{
         DrawingCommandKind,
         spec_table::spec_for,
         spec_view_fields::STYLES,
         tool::DrawingInteractiveTool,
+        view_panel::shown_scale,
         wire::{find_view, orientation_name, style_name, wire_err},
     },
 };
 use oblikovati_api::types::{
     DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED,
-    DRAWING_VIEW_SECTION,
+    DRAWING_VIEW_SECTION, FROM_BASE_VIEW_STYLE,
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DomainError, FeatureId};
@@ -71,7 +73,14 @@ fn view_values(
     view: &DrawingBaseViewDefinition,
 ) -> Result<Values, DomainError> {
     let mut values = Values::new();
-    let api_style = style_name(view.style);
+    let views = &doc.sheets()[sheet].views;
+    let model = view.resolved_model_reference(views, doc.model_reference());
+    values.insert("model".into(), PanelValue::Text(model.into()));
+    values.insert("label".into(), PanelValue::Toggle(view.show_label()));
+    values.extend(label_values(view)?);
+    let shows_tangent = PanelValue::Toggle(view.display_tangent_edges);
+    values.insert("tangent".into(), shows_tangent);
+    let api_style = style_name(view.resolved_style(views));
     if let Some((label, _)) = STYLES.iter().find(|(_, name)| *name == api_style) {
         values.insert("style".into(), choice(label));
     }
@@ -85,14 +94,17 @@ fn view_values(
         values.insert("orientation".into(), choice(&capitalized(orientation)));
         values.insert(
             "scale".into(),
-            PanelValue::Expression(view.scale.to_string()),
+            PanelValue::Expression(shown_scale(view.scale)),
         );
         values.insert("placement".into(), location(center));
         return Ok(values);
     };
-    if !view.scale_from_base() {
-        values.insert("scale".into(), PanelValue::Text(view.scale.to_string()));
-    }
+    let scale = PanelValue::Text(shown_scale(view.scale));
+    values.insert("scale".into(), scale);
+    let is_linked = view.scale_from_base();
+    values.insert("scale_link".into(), PanelValue::Toggle(is_linked));
+    let is_linked = view.style == FROM_BASE_VIEW_STYLE;
+    values.insert("style_link".into(), PanelValue::Toggle(is_linked));
     values.insert("parent".into(), selection(format!("view:{parent}")));
     values.insert("location".into(), location(center));
     let parent = find_view(doc, sheet, parent)?;
@@ -109,17 +121,38 @@ fn view_values(
     Ok(values)
 }
 
+fn label_values(
+    view: &DrawingBaseViewDefinition,
+) -> Result<[(String, PanelValue); 2], DomainError> {
+    let runs = notes::runs_value(view.label_runs())?;
+    let text = PanelValue::Text(view.label_template());
+    Ok([("label_text".into(), text), ("label_runs".into(), runs)])
+}
+
+pub(super) fn cut_field_values(section: &DrawingSectionSpec) -> Values {
+    let depth = match section.depth_mode {
+        SectionDepthMode::Full => "Full",
+        SectionDepthMode::Distance => "Distance",
+    };
+    let distance = section.depth_distance_mm.to_string();
+    let values = [
+        ("depth", choice(depth)),
+        ("depth_mm", PanelValue::Expression(distance)),
+        ("include_slice", PanelValue::Toggle(section.include_slice)),
+        ("only_cut", PanelValue::Toggle(section.slice_whole_part)),
+    ];
+    values
+        .map(|(id, value)| (id.to_owned(), value))
+        .into_iter()
+        .collect()
+}
+
 fn section_values(
     values: &mut Values,
     (section, section_type): (&DrawingSectionSpec, Option<&str>),
     on_sheet: impl Fn([f64; 2]) -> [f64; 2],
 ) {
     let line = &section.line_points_mm;
-    let depth = match section.depth_mode {
-        SectionDepthMode::Full => "Full",
-        SectionDepthMode::Distance => "Distance",
-    };
-    let distance = section.depth_distance_mm.to_string();
     let kind = match section_type {
         Some(HALF_SECTION) => "Half",
         _ if line.len() > 2 => "Stepped",
@@ -131,12 +164,10 @@ fn section_values(
             ("end", location(on_sheet(line[line.len() - 1]))),
             ("line", choice(kind)),
             ("reverse", PanelValue::Toggle(section.reversed)),
-            ("depth", choice(depth)),
-            ("depth_mm", PanelValue::Expression(distance)),
-            ("only_cut", PanelValue::Toggle(section.slice_whole_part)),
         ]
         .map(|(id, value)| (id.to_owned(), value)),
     );
+    values.extend(cut_field_values(section));
 }
 
 fn fence_values(
@@ -145,16 +176,40 @@ fn fence_values(
     on_sheet: impl Fn([f64; 2]) -> [f64; 2],
 ) {
     let ([x, y], [wide, high]) = (detail.fence_center_mm, detail.fence_extents_mm);
-    let (shape, rim) = match detail.fence_shape {
-        DetailFenceShape::Circular => ("Circular", [x + wide, y]),
-        DetailFenceShape::Rectangular => ("Rectangular", [x + wide, y + high]),
+    let rim = match detail.fence_shape {
+        DetailFenceShape::Circular => [x + wide, y],
+        DetailFenceShape::Rectangular => [x + wide, y + high],
     };
     values.insert("center".into(), location(on_sheet([x, y])));
     values.insert("rim".into(), location(on_sheet(rim)));
-    values.insert("fence".into(), choice(shape));
+    values.extend(detail_field_values(detail));
 }
 
-fn choice(label: &str) -> PanelValue {
+/// The fields of a detail that its own window also has.
+pub(super) fn detail_field_values(detail: &DrawingDetailSpec) -> Values {
+    let fence = match detail.fence_shape {
+        DetailFenceShape::Circular => "Circular",
+        DetailFenceShape::Rectangular => "Rectangular",
+    };
+    let cutout = match detail.cutout_shape {
+        DetailCutoutShape::Irregular => "Irregular",
+        DetailCutoutShape::Smooth => "Smooth",
+    };
+    let values = [
+        ("fence", choice(fence)),
+        ("cutout", choice(cutout)),
+        ("attach_fence", PanelValue::Toggle(detail.attach_fence)),
+        ("full_boundary", PanelValue::Toggle(detail.full_boundary)),
+        (
+            "connection_line",
+            PanelValue::Toggle(detail.connection_line),
+        ),
+    ];
+    let named = values.map(|(id, value)| (id.to_owned(), value));
+    named.into_iter().collect()
+}
+
+pub(super) fn choice(label: &str) -> PanelValue {
     PanelValue::Choice(label.to_owned())
 }
 

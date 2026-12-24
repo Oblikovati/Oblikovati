@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Start a command or the edit of a feature, and open or close its panel.
+
+use super::{DesktopRuntime, shell_actions};
+use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_foundation::FeatureId;
+use oblikovati_workspace::DocumentFiles;
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Unified Model Browser Edit entry point (shared by right-click `"Edit Feature"` and double-click).
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
+    /// ```
+    pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
+        if self.edit_drawing_view_by_feature_id(feature_id)? {
+            return Ok(());
+        }
+        let doc_id = self
+            .workspace
+            .active_document_id()
+            .ok_or_else(|| "edit feature: no active document".to_owned())?;
+        let spec = self
+            .workspace
+            .edit_feature_in_repl(doc_id, feature_id)
+            .map_err(|e| e.to_string())?;
+        self.activate_repl_panel(spec);
+        Ok(())
+    }
+
+    pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
+        if self.drawing_canvas.active_panel().is_some() {
+            drop(self.drawing_canvas.cancel());
+        }
+        self.assembly_viewport.cancel();
+        self.end_free_move();
+        self.report_closed_placement();
+        self.part_panel.cancel();
+        self.sketch3d_panels.cancel();
+        self.frame.end_canvas_tools();
+        if escape_repl {
+            drop(self.workspace.escape_command_line());
+        }
+    }
+
+    pub(super) fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
+        self.dismiss_all_domain_panels(false);
+        self.status_message = self.active_tool_prompt_or(&spec.title);
+        self.open_tool_panel(spec);
+    }
+
+    /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
+    /// ```
+    pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
+        let command_id = shell_actions::command_names::panel_name(command_id);
+        if self.workspace.start_addin_command(command_id)?
+            || self.try_builtin_workspace_command(command_id)?
+            || self.try_spatial_sketch_command(command_id)?
+            || self.try_open_panel_choice(command_id)?
+            || self.try_open_declarative_panel(command_id)?
+            || self.try_start_repl_tool(command_id)
+            || self.try_catalog_action(command_id)?
+        {
+            return Ok(());
+        }
+        if !self.workspace.repl().has_tool(command_id) {
+            shell_actions::command_names::require_available(command_id)?;
+        }
+        // An open tool takes a word that is not a command as its input.
+        let word = command_id.split_whitespace().next().unwrap_or_default();
+        if self.workspace.catalog().resolve_id_or_alias(word).is_none() {
+            return Err(format!("unknown command {word:?}"));
+        }
+        self.execute_command_line_fallback(command_id)
+    }
+
+    pub(super) fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
+        let Ok(spec) = self
+            .workspace
+            .start_command_in_repl(command_id, ToolLaunchMode::Create)
+        else {
+            return false;
+        };
+        self.activate_repl_panel(spec);
+        self.prepare_sketch_tool(command_id);
+        true
+    }
+
+    pub(super) fn execute_command_line_fallback(&mut self, command_id: &str) -> Result<(), String> {
+        let res = self.workspace.submit_command_line(command_id);
+        if !res.error.is_empty() {
+            return Err(res.error);
+        }
+        self.dismiss_all_domain_panels(false);
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.open_tool_panel(spec);
+        } else {
+            self.shell.close_property_panel();
+        }
+        self.sync_display_from_workspace()?;
+        self.status_message = if res.prompt.is_empty() {
+            format!("Executed {command_id}")
+        } else {
+            res.prompt
+        };
+        Ok(())
+    }
+
+    pub(super) fn active_tool_prompt_or(&self, fallback: &str) -> String {
+        self.workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.prompt().to_owned())
+            .unwrap_or_else(|| fallback.to_owned())
+    }
+}

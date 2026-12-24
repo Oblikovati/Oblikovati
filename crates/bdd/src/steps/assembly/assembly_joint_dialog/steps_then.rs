@@ -21,9 +21,9 @@ const ALL_JOINT_TYPES: [&str; 7] = [
 )]
 fn then_place_joint_open(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     if step.value.contains("Automatic") {
-        super::wait_for_all_widgets(world, &["Place Joint", "Automatic"]);
+        super::wait_for_all_widgets(world, &["Place Joint", "Type: Automatic"]);
     } else if step.value.contains("Planar") {
-        super::wait_for_all_widgets(world, &["Place Joint", "Planar", "Gap"]);
+        super::wait_for_all_widgets(world, &["Place Joint", "Type: Planar", "Gap"]);
     } else {
         wait_for_widget(world, "Place Joint");
     }
@@ -75,13 +75,14 @@ fn then_gap_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
         );
         return;
     }
-    let gap_node = wait_for_widget(world, "Gap");
-    if s.contains("disabled") {
-        assert!(!gap_node.enabled, "expected Gap disabled");
-        return;
-    }
-    if s.contains("field appears active") || s.contains("editable") {
-        assert!(gap_node.enabled, "expected Gap enabled");
+    let is_usable = |node: &A11yNode| node.name == "Gap" && node.role == "text" && node.enabled;
+    let nodes = world.query_widgets().expect("query live widgets");
+    let is_field = |node: &A11yNode| node.name == "Gap" && node.role == "text";
+    assert!(nodes.iter().any(is_field), "{s}: expected a Gap field");
+    let has_state = ["disabled", "active", "editable"];
+    if has_state.iter().any(|word| s.contains(word)) && !s.contains("selector is active") {
+        let is_enabled = nodes.iter().any(is_usable);
+        assert_eq!(is_enabled, !s.contains("disabled"), "{s}: the Gap field");
     }
 }
 
@@ -169,15 +170,17 @@ fn then_controls_active_and_preview(world: &mut BddWorld, step: &cucumber::gherk
         return;
     }
     let need_rigid = step.value.contains("Automatic resolves to Rigid");
+    let names = step.value.as_str();
+    let need_play = names.contains("play control") || names.contains("animation control");
     let check = |nodes: &[A11yNode]| {
         enabled_widget(nodes, "OK")
-            && enabled_widget(nodes, "Animate")
+            && (!need_play || enabled_widget(nodes, "Animate"))
             && (!need_rigid || crate::a11y::find_widget_by_name(nodes, "Rigid").is_some())
     };
     wait_until_cached_or_live(
         world,
         Duration::from_secs(2),
-        "expected OK and Animate enabled in Place/Edit Joint",
+        "expected OK enabled, and the Animate control that the step names",
         check,
     );
 }

@@ -82,6 +82,10 @@ impl JointModel {
         if self.row.flip { -1.0 } else { 1.0 }
     }
 
+    pub(super) const fn release(&mut self) {
+        self.locked = None;
+    }
+
     /// The equations of the joint. A locked joint holds the complete relative placement.
     pub(crate) fn relation(&self) -> Relation {
         let id = RelationId::Joint(self.row.id);

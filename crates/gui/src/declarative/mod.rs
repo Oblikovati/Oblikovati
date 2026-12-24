@@ -10,7 +10,9 @@ mod addin_panels;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
+mod browser_component_menu;
 pub(crate) mod browser_components;
+mod browser_relationship_rows;
 pub(crate) mod browser_representations;
 pub(crate) mod browser_scans;
 pub mod catalog_chrome;
@@ -36,10 +38,11 @@ pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
 pub mod part_panels;
-pub(crate) mod part_select_other;
 pub(crate) mod preview_picture;
 pub mod property_panel;
+pub(crate) mod select_other;
 pub(crate) mod sheet_canvas;
+pub(crate) mod sheet_text;
 mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
@@ -65,16 +68,29 @@ pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawi
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
-pub use drawing_sheet::{GuiDrawingSheet, GuiSheetPick, GuiSheetTool};
+pub use drawing_sheet::{
+    GuiDrawingSheet, GuiSheetMark, GuiSheetMarkShape, GuiSheetPick, GuiSheetTool,
+};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use operation_dialogs::component_creation::types::*;
+pub use operation_dialogs::component_properties::{
+    GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
+};
 pub use operation_dialogs::constraint_dialog::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
 };
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
+pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
+pub use operation_dialogs::format_text::{
+    GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
+};
+pub use operation_dialogs::motion_windows::*;
+pub use operation_dialogs::place_component::GuiPlacementAction;
+pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,

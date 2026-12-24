@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     DrawingBreakOutSpec, DrawingBreakSpec, DrawingCropSpec, DrawingDetailSpec, DrawingError,
-    DrawingOverlaySpec, DrawingSectionSpec, DrawingSliceSpec, DrawingViewSketchSpec, break_out,
-    crop_view, overlay_view, slice_view, spelling, validation::require_label,
+    DrawingOverlaySpec, DrawingSectionSpec, DrawingSliceSpec, DrawingTextStyleRun,
+    DrawingViewSketchSpec, break_out, crop_view, overlay_view, slice_view, spelling,
+    validation::require_label,
 };
 use oblikovati_api::types::{
     BaseViewOrientation, DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_BREAK,
@@ -82,7 +83,10 @@ pub struct DrawingBaseViewDefinition {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub rotation_deg: f64,
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    label_text: String,
+    pub(super) label_text: String,
+    /// The pieces of the caption that are bold or italic; empty when all of it is upright.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) label_runs: Vec<DrawingTextStyleRun>,
     #[serde(default, skip_serializing_if = "is_false")]
     hide_label: bool,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -158,6 +162,7 @@ impl DrawingBaseViewDefinition {
             center_y_mm: center[1],
             rotation_deg: 0.,
             label_text: String::new(),
+            label_runs: Vec::new(),
             hide_label: false,
             hide_name: false,
             hide_scale: false,
@@ -311,32 +316,6 @@ impl DrawingBaseViewDefinition {
         self.require_view_measurements()?;
         self.validate_label(&self.label_text, self.label_position_mm())
     }
-    /// Compose the visible caption from its override or enabled default components.
-    pub fn label(&self) -> String {
-        if self.hide_label {
-            return String::new();
-        }
-        if !self.label_text.is_empty() {
-            return self.label_text.clone();
-        }
-        let title = if self.kind == DRAWING_VIEW_DETAIL {
-            format!("DETAIL {}", self.display_identifier())
-        } else if self.kind == DRAWING_VIEW_SECTION {
-            let id = self.display_identifier();
-            format!("SECTION {id}-{id}")
-        } else if self.kind == DRAWING_VIEW_PROJECTED && self.alignment_broken {
-            let callout = self.alignment_callout.as_deref().unwrap_or("A");
-            format!("VIEW {callout}-{callout}")
-        } else {
-            self.name.clone()
-        };
-        match (self.show_name(), self.show_scale()) {
-            (true, true) => format!("{title}  SCALE {}", format_scale(self.scale)),
-            (true, false) => title,
-            (false, true) => format!("SCALE {}", format_scale(self.scale)),
-            (false, false) => String::new(),
-        }
-    }
     pub fn show_label(&self) -> bool {
         !self.hide_label
     }
@@ -354,7 +333,7 @@ impl DrawingBaseViewDefinition {
         let position = edit.position_mm.unwrap_or_else(|| self.label_position_mm());
         self.validate_label(edit.text.unwrap_or(&self.label_text), position)?;
         if let Some(text) = edit.text {
-            self.label_text = text.into();
+            self.write_label(text);
         }
         self.hide_label = !edit.show_label.unwrap_or_else(|| self.show_label());
         self.hide_name = !edit.show_name.unwrap_or_else(|| self.show_name());

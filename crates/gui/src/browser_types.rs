@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser snapshots and their identity validation.
+
+#[path = "browser_relationship_types.rs"]
+mod relationship_types;
 use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
+pub use relationship_types::*;
 
 #[path = "browser_types_validate.rs"]
 mod validate;
@@ -15,10 +19,20 @@ pub enum GuiBrowserKind {
     Drawing,
     Presentation,
 }
+/// One assembly around a component that is edited in place.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiEditedLevel {
+    pub assembly: String,
+    pub components: Vec<String>,
+    /// The position of the edited component in `components`.
+    pub edited: usize,
+}
 /// Immutable document structure; only the desktop owner can activate an edit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiModelBrowser {
     pub name: String,
+    /// The assemblies around the document, from the top one, during an edit in place.
+    pub edited_in: Vec<GuiEditedLevel>,
     pub kind: GuiBrowserKind,
     /// Persistent document identity used to emit document-qualified datum references (#3983).
     pub document_guid: Option<oblikovati_foundation::DocumentGuid>,
@@ -63,13 +77,11 @@ pub struct GuiModelBrowser {
     /// Placed components in assembly order, including their reference status.
     pub occurrences: Vec<GuiBrowserOccurrence>,
     /// Top-level assembly relationships listed under the Relationships folder.
-    pub assembly_relationships: Vec<String>,
+    pub assembly_relationships: Vec<GuiBrowserRelationship>,
     /// The selected occurrence path, scoped to the current document generations.
     pub selected_occurrence: Option<GuiOccurrencePath>,
     /// The browser-focused occurrence path, retained when empty viewport space clears shading.
     pub focused_occurrence: Option<GuiOccurrencePath>,
-    /// Active part viewport Precision Selection ("Select Other") list when overlapping entities were hit.
-    pub part_select_other: Option<GuiPartSelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
     /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
@@ -112,9 +124,13 @@ pub struct GuiBrowserOccurrence {
     pub virtual_: bool,
     pub bom_default: String,
     pub bom_override: String,
+    /// The active model state of its document; empty for a component without one.
+    pub model_state: String,
+    /// The file of its document; empty for a document that has no file.
+    pub file: String,
     pub deferred: bool,
     pub error: Option<String>,
-    pub relationships: Vec<String>,
+    pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,
 }
 /// Pattern identity, authored settings and spacing source text for the browser editor.
@@ -233,7 +249,7 @@ pub struct GuiBrowserLayer {
     pub member_count: usize,
 }
 
-/// Active part viewport Precision Selection ("Select Other") candidate state (#4364).
+/// The candidates of Select Other, from the front to the back (#4364, #4433).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiPartSelectOther {
     /// Human-readable labels for every overlapping entity hit at the last viewport pick.

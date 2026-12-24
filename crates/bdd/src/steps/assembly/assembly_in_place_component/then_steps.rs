@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core Then steps for `assembly-in-place-component` (#4302).
 
+use super::{assert_new_component_row, assert_template, wait_for_browser_row};
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, list_occurrences, record_wire, wait_for_widget,
+        assert_widget_absent, list_occurrences, record_wire, wait_for_field, wait_for_widget,
     },
     world::BddWorld,
 };
+
+use crate::steps::expect;
 use cucumber::then;
 use oblikovati_api::{json::EmptyObject, wire::METHOD_ASSEMBLY_CONSTRAINTS_LIST};
 
@@ -42,7 +45,7 @@ fn then_bom_offers_all_five(world: &mut BddWorld) {
 
 #[then("a generated component name is selected for editing")]
 fn then_generated_virtual_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name: Component");
+    wait_for_field(world, "New Component Name", "Component");
 }
 
 #[then("the template and file location controls and browse buttons are disabled")]
@@ -75,10 +78,13 @@ fn then_browser_contains_virtual(world: &mut BddWorld, name: String) {
 
 #[then("no component geometry appears in the viewport")]
 fn then_no_geometry_in_viewport(world: &mut BddWorld) {
-    assert!(
-        !list_occurrences(world).is_empty(),
-        "expected virtual occurrence in assembly"
-    );
+    // Only a virtual component has no geometry; `body.list` answers for a part only.
+    let shown: Vec<_> = list_occurrences(world)
+        .into_iter()
+        .filter(|it| !it.virtual_)
+        .map(|it| it.name)
+        .collect();
+    assert!(shown.is_empty(), "expected no geometry, got {shown:?}");
 }
 
 #[then("the assembly remains active without requiring a placement click")]
@@ -90,7 +96,15 @@ fn then_assembly_active_no_placement(world: &mut BddWorld) {
     "its menu offers Copy, Add to New Folder, Component, BOM Structure, Component Settings, Suppress and properties"
 )]
 fn then_virtual_menu_offers_items(world: &mut BddWorld) {
-    for item in ["Copy", "BOM Structure", "Suppress", "Properties"] {
+    for item in [
+        "Copy",
+        "Add to New Folder",
+        "Component",
+        "BOM Structure",
+        "Component Settings",
+        "Suppress",
+        "Properties",
+    ] {
         let _ = wait_for_widget(world, item);
     }
 }
@@ -169,10 +183,7 @@ fn then_prompts_select_base_plane(world: &mut BddWorld) {
 #[then("a new expanded component occurrence appears in the browser")]
 #[then("a new occurrence appears in the assembly browser")]
 fn then_new_occurrence_appears(world: &mut BddWorld) {
-    assert!(
-        !list_occurrences(world).is_empty(),
-        "expected new component occurrence in assembly"
-    );
+    assert_new_component_row(world);
 }
 
 #[then("the ribbon switches to part modeling tools with a Return command")]
@@ -214,10 +225,7 @@ fn then_occurrence_remains_with_flush(world: &mut BddWorld) {
 
 #[then("the new occurrence remains expanded in the assembly browser")]
 fn then_occurrence_remains_expanded(world: &mut BddWorld) {
-    assert!(
-        !list_occurrences(world).is_empty(),
-        "expected new occurrence in browser"
-    );
+    assert_new_component_row(world);
 }
 
 #[then("it shows Representations and Origin without a Flush relationship in this captured setup")]
@@ -255,13 +263,7 @@ fn then_message_offers_ok_and_help(world: &mut BddWorld) {
 #[then("the creation dialog remains open with the name empty")]
 #[then("the creation dialog remains open with an empty name")]
 fn then_dialog_open_with_empty_name(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "New Component Name:");
-    assert_eq!(
-        node.name.trim(),
-        "New Component Name:",
-        "expected empty New Component Name input, got {:?}",
-        node.name
-    );
+    wait_for_field(world, "New Component Name", "");
 }
 
 #[then("Virtual Component remains checked")]
@@ -280,6 +282,7 @@ fn component_name_and_bom_remain_available(world: &mut BddWorld) {
 
 #[then("the component appears in the assembly browser with a virtual component icon")]
 fn component_appears_with_virtual_icon(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Component1:1");
     let occs = list_occurrences(world);
     assert!(
         occs.iter().any(|o| o.virtual_),
@@ -290,19 +293,13 @@ fn component_appears_with_virtual_icon(world: &mut BddWorld) {
 
 #[then("the assembly document remains active")]
 fn then_assembly_document_remains_active(world: &mut BddWorld) {
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list should succeed")
-        .documents
-        .unwrap_or_default();
-    assert!(
-        docs.iter().any(|d| d.active && d.type_ == "assembly"),
-        "expected assembly document to remain active in {:?}",
-        docs
-    );
+    // The commands work on the edited part, thus the assembly is the root of the browser.
+    let documents = world.client().expect("wire client").documents().list();
+    let documents = documents.expect("documents.list should succeed").documents;
+    let documents = documents.unwrap_or_default();
+    let assembly = documents.iter().find(|it| it.type_ == "assembly");
+    let assembly = assembly.unwrap_or_else(|| panic!("no assembly in {documents:?}"));
+    wait_for_browser_row(world, &assembly.name);
 }
 
 #[then("the creation dialog closes")]
@@ -326,7 +323,7 @@ fn then_no_new_occurrence_added(world: &mut BddWorld) {
 #[then("the generated component name changes to an assembly-style name")]
 #[then("a generated assembly name replaces the generated part name and is selected")]
 fn then_generated_assembly_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name: Assembly");
+    wait_for_field(world, "New Component Name", "Assembly");
 }
 
 #[then("the sketch-plane constraint option is disabled")]
@@ -340,10 +337,7 @@ fn then_plane_constraint_disabled(world: &mut BddWorld) {
 
 #[then("a new subassembly occurrence appears expanded in the browser")]
 fn then_subassembly_expanded(world: &mut BddWorld) {
-    assert!(
-        !list_occurrences(world).is_empty(),
-        "expected new subassembly occurrence in browser"
-    );
+    assert_new_component_row(world);
 }
 
 #[then("its assembly editing context shows a Return command")]
@@ -360,16 +354,15 @@ fn then_subassembly_subtree(world: &mut BddWorld) {
 
 #[then("the subassembly occurrence remains in the browser")]
 fn then_subassembly_remains(world: &mut BddWorld) {
-    assert!(
-        !list_occurrences(world).is_empty(),
-        "expected subassembly occurrence to remain in browser"
-    );
+    assert_new_component_row(world);
 }
 
 #[then("a separate template window shows category tabs and template tiles")]
 fn then_template_window_shows_tabs_and_tiles(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Open Template");
-    let _ = wait_for_widget(world, "Metric");
+    for label in ["Metric", "English", "Standard (mm)"] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("OK is disabled until a template is selected")]
@@ -404,24 +397,25 @@ fn then_template_tile_selected(world: &mut BddWorld) {
 
 #[then("the creation dialog displays the chosen metric part template")]
 fn then_dialog_displays_metric_part(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Standard (mm)");
+    assert_template(world, "Metric/Standard (mm).opd");
 }
 
 #[then("a Save As window opens with the component name in its filename field")]
 fn then_save_as_opens_with_name(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Save As");
-    let _ = wait_for_widget(world, "File name");
+    wait_for_field(world, "File name", "Part");
 }
 
 #[then("it offers a location selector, file list, file type, Save and Cancel")]
 fn then_save_as_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Save");
-    let _ = wait_for_widget(world, "Cancel");
+    for label in ["Save in", "File name", "Files of type", "Save", "Cancel"] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("the creation dialog remains open")]
 fn then_creation_dialog_remains_open(world: &mut BddWorld) {
-    assert_widget_absent(world, "Save As");
+    expect::panel_open(world, &["Save As"], false);
     let _ = wait_for_widget(world, "New Component Name");
 }
 

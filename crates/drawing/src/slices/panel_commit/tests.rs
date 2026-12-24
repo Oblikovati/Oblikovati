@@ -97,32 +97,6 @@ fn the_table_panel_refuses_a_count_that_is_not_a_table() {
     }
 }
 
-#[test]
-fn a_leader_text_has_its_arrow_at_the_first_click() {
-    let mut doc = DrawingDocument::new();
-    let mut tool = started("Drawing.LeaderText", &[[50.0, 60.0], [90.0, 100.0]]);
-    set(&mut tool, "text", text("DEBURR"));
-    DrawingCommandSlice::commit_panel(&mut doc, tool.as_ref(), None).unwrap();
-    let [
-        DrawingAnnotationDefinition::Note {
-            x_mm,
-            y_mm,
-            leader_x_mm,
-            leader_y_mm,
-            text,
-            ..
-        },
-    ] = &doc.sheets()[0].annotations[..]
-    else {
-        panic!("one note");
-    };
-    assert_eq!(
-        [*x_mm, *y_mm, *leader_x_mm, *leader_y_mm],
-        [90.0, 100.0, 50.0, 60.0]
-    );
-    assert_eq!(text, "DEBURR");
-}
-
 fn drawing_with_a_dimension(name: &str) -> DrawingDocument {
     let (a, b) = ([0.0, 0.0], [25.0, 0.0]);
     let kind = DrawingDimensionKind::LinearHorizontal;

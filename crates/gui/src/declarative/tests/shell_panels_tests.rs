@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 #[test]
 fn shell_panel_kinds_round_trip_command_ids_and_have_unique_metadata() {
-    assert_eq!(ShellPanelKind::ALL.len(), 13);
+    assert_eq!(ShellPanelKind::ALL.len(), 14);
     let mut ids = BTreeSet::new();
     let mut titles = BTreeSet::new();
     for &kind in ShellPanelKind::ALL {

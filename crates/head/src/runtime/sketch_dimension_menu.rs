@@ -138,9 +138,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 fn checked_row(label: &str, checked: bool, action: GuiDimensionAction) -> GuiViewportMenuRow {
     GuiViewportMenuRow {
-        label: label.into(),
         checked,
-        enabled: true,
-        action: GuiShellAction::Dimension(action),
+        ..GuiViewportMenuRow::new(label, GuiShellAction::Dimension(action))
     }
 }

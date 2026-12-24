@@ -61,6 +61,9 @@ pub struct DrawingTextNoteDefinition {
     pub unit_attributes: DrawingLeaderUnitAttributes,
 }
 
+/// The height of a new note, 0.120 in.
+const DEFAULT_HEIGHT_MM: f64 = 3.048;
+
 fn default_font() -> String {
     "Tahoma".into()
 }
@@ -99,6 +102,12 @@ impl DrawingTextNoteDefinition {
                 self.name
             )));
         }
+        if height_mm(&self.text_height_label).is_none() {
+            return Err(DrawingError(format!(
+                "text note {:?}: expected a height such as \"3.50 mm\", got {:?}",
+                self.name, self.text_height_label
+            )));
+        }
         if let Some(corner) = self.box_corner_mm
             && corner.iter().any(|v| !v.is_finite())
         {
@@ -126,22 +135,30 @@ impl DrawingTextNoteDefinition {
         drawing: &DrawingDocument,
         sheet: usize,
     ) -> Vec<DrawingTextStyleRun> {
-        let base = if self.runs.is_empty() {
-            vec![DrawingTextStyleRun::plain(self.text.clone())]
-        } else {
-            sync_runs_with_text(&self.runs, &self.text)
-        };
-        base.into_iter()
-            .map(|mut run| {
-                run.text = resolve_sheet_tokens(&run.text, drawing, sheet);
-                run
-            })
-            .collect()
+        resolved_runs((&self.runs, &self.text), drawing, sheet)
+    }
+
+    /// The height of the letters; `validate` refuses a height that is not a length.
+    pub fn text_height_mm(&self) -> f64 {
+        height_mm(&self.text_height_label).unwrap_or(DEFAULT_HEIGHT_MM)
     }
 
     /// Return the full resolved display string for the active sheet.
     pub fn resolved_text(&self, drawing: &DrawingDocument, sheet: usize) -> String {
         resolve_sheet_tokens(&self.text, drawing, sheet)
+    }
+}
+
+impl DrawingDocument {
+    /// A text of the active sheet with the values of the sheet in the place of the tokens.
+    ///
+    /// # Example
+    /// ```
+    /// let drawing = oblikovati_drawing::DrawingDocument::new();
+    /// assert_eq!(drawing.text_as_shown("Sheet <Sheet Number>"), "Sheet 1");
+    /// ```
+    pub fn text_as_shown(&self, raw: &str) -> String {
+        resolve_sheet_tokens(raw, self, self.active_sheet())
     }
 }
 
@@ -164,71 +181,79 @@ pub fn resolve_sheet_tokens(raw: &str, drawing: &DrawingDocument, sheet: usize) 
         .replace("<Initial View Scale>", &initial_scale)
 }
 
-/// Synchronize existing style runs when plain text is edited, preserving prefix formatting.
-pub fn sync_runs_with_text(
-    runs: &[DrawingTextStyleRun],
-    new_text: &str,
-) -> Vec<DrawingTextStyleRun> {
-    if new_text.is_empty() {
-        return Vec::new();
-    }
-    let old_text: String = runs.iter().map(|r| r.text.as_str()).collect();
-    if old_text == new_text && !runs.is_empty() {
-        return runs.to_vec();
-    }
-    if runs.is_empty() {
-        return vec![DrawingTextStyleRun::plain(new_text)];
-    }
-    // Preserve per-character styles across the common prefix; inherit plain for appended text.
-    let old_chars: Vec<(char, bool, bool, bool)> = runs
+/// Put the styles of `runs` on `text`, which the user changed at one place. The characters before
+/// and after that place keep their style, and new characters take the style before them.
+pub fn sync_runs_with_text(runs: &[DrawingTextStyleRun], text: &str) -> Vec<DrawingTextStyleRun> {
+    let old: Vec<(char, &DrawingTextStyleRun)> = runs
         .iter()
-        .flat_map(|r| {
-            r.text
-                .chars()
-                .map(move |c| (c, r.bold, r.italic, r.underline))
-        })
+        .flat_map(|run| run.text.chars().map(move |letter| (letter, run)))
         .collect();
-    let new_chars: Vec<char> = new_text.chars().collect();
-    let mut prefix = 0usize;
-    while prefix < old_chars.len()
-        && prefix < new_chars.len()
-        && old_chars[prefix].0 == new_chars[prefix]
-    {
-        prefix += 1;
-    }
-    let mut out: Vec<DrawingTextStyleRun> = Vec::new();
-    for (idx, &ch) in new_chars.iter().enumerate() {
-        let (bold, italic, underline) = if idx < prefix {
-            (old_chars[idx].1, old_chars[idx].2, old_chars[idx].3)
-        } else {
-            (false, false, false)
+    let new: Vec<char> = text.chars().collect();
+    let shorter = old.len().min(new.len());
+    let same = |pair: &(&(char, &DrawingTextStyleRun), &char)| pair.0.0 == *pair.1;
+    let prefix = old.iter().zip(&new).take_while(same).count();
+    let ends = old.iter().rev().zip(new.iter().rev());
+    let suffix = ends.take(shorter - prefix).take_while(same).count();
+    let removed = old.len() - prefix - suffix;
+    let mut styled = Vec::new();
+    for (index, letter) in new.iter().enumerate() {
+        let source = match index {
+            index if index < prefix => index,
+            index if index + suffix >= new.len() => index + old.len() - new.len(),
+            // A replaced part takes the style of the text that it replaces.
+            _ if removed > 0 => prefix,
+            _ => prefix.saturating_sub(1),
         };
-        push_styled_char(&mut out, ch, bold, italic, underline);
+        let style = old.get(source).map(|(_, run)| *run);
+        push_styled(&mut styled, *letter, style);
     }
-    out
+    styled
 }
 
-fn push_styled_char(
-    out: &mut Vec<DrawingTextStyleRun>,
-    ch: char,
-    bold: bool,
-    italic: bool,
-    underline: bool,
+fn push_styled(
+    runs: &mut Vec<DrawingTextStyleRun>,
+    letter: char,
+    style: Option<&DrawingTextStyleRun>,
 ) {
-    if let Some(last) = out.last_mut()
-        && last.bold == bold
-        && last.italic == italic
-        && last.underline == underline
-    {
-        last.text.push(ch);
-    } else {
-        out.push(DrawingTextStyleRun {
-            text: ch.to_string(),
-            bold,
-            italic,
-            underline,
-        });
+    let mut next = DrawingTextStyleRun {
+        text: String::new(),
+        ..style.cloned().unwrap_or_default()
+    };
+    match runs.last_mut().filter(|last| last.same_style(&next)) {
+        Some(last) => last.text.push(letter),
+        None => {
+            next.text.push(letter);
+            runs.push(next);
+        }
     }
+}
+
+/// The runs of a text of the sheet with the values of its sheet properties.
+pub(super) fn resolved_runs(
+    (runs, text): (&[DrawingTextStyleRun], &str),
+    drawing: &DrawingDocument,
+    sheet: usize,
+) -> Vec<DrawingTextStyleRun> {
+    let mut resolved = match runs {
+        [] => vec![DrawingTextStyleRun::plain(text)],
+        runs => sync_runs_with_text(runs, text),
+    };
+    for run in &mut resolved {
+        run.text = resolve_sheet_tokens(&run.text, drawing, sheet);
+    }
+    resolved
+}
+
+/// Read a height such as `0.120 in` or `3.50 mm` in millimetres.
+pub(crate) fn height_mm(label: &str) -> Option<f64> {
+    let (number, unit) = label.trim().split_once(' ')?;
+    let per_unit = match unit.trim() {
+        "in" => 25.4,
+        "mm" => 1.0,
+        _ => return None,
+    };
+    let height = number.parse::<f64>().ok()? * per_unit;
+    (height.is_finite() && height > 0.0).then_some(height)
 }
 
 impl DrawingDocument {

@@ -15,7 +15,8 @@ use crate::{
     eval::PartEvaluationService,
     feature::{FeatureId, part::PartFeatureDefinition},
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::{Dimension, DomainError, Quantity, UnitsOfMeasure};
 
 /// The relative difference that a unit conversion of twelve digits can make.
 const SAME_NUMBER: f64 = 1e-10; // tol:display digits of a panel value
@@ -121,8 +122,27 @@ pub(crate) fn shown_values(
             "a feature with a panel",
         )
     })?;
-    let shown = (spec_for(kind).hydrate_edit)(definition, doc);
+    let mut shown = (spec_for(kind).hydrate_edit)(definition, doc);
+    let units = doc.parameters().units();
+    shown
+        .values_mut()
+        .for_each(|value| use_document_length(value, units));
     Ok((PartFeatureSlice::new(kind), shown))
+}
+
+/// The features keep their lengths in centimeters. The user reads them in the unit of the part, as
+/// the panel of a new feature shows them.
+fn use_document_length(value: &mut PanelValue, units: &UnitsOfMeasure) {
+    let PanelValue::Expression(text) = value else {
+        return;
+    };
+    let Some(Ok(length)) = text.strip_suffix(" cm").map(str::parse) else {
+        return;
+    };
+    let length = Quantity::new(length, Dimension::Length);
+    if let Ok(shown) = units.format_precise(length) {
+        *text = shown;
+    }
 }
 
 fn definition(doc: &PartDocument, id: FeatureId) -> Result<&PartFeatureDefinition, DomainError> {

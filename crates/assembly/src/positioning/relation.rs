@@ -203,8 +203,8 @@ fn require_directions(base: &Relation) -> Result<(), String> {
     Ok(())
 }
 
-/// A curved face that touches a plane or another curved face.
-pub(crate) fn tangent(mut base: Relation, inside: bool) -> Result<Relation, String> {
+/// A curved face that touches a plane or another curved face, or that stays `offset` away from it.
+pub(crate) fn tangent(mut base: Relation, inside: bool, offset: f64) -> Result<Relation, String> {
     if base.a.primitive.form == Form::Sphere && base.b.primitive.form == Form::Cylinder
         || base.b.primitive.is_plane()
     {
@@ -212,11 +212,16 @@ pub(crate) fn tangent(mut base: Relation, inside: bool) -> Result<Relation, Stri
     }
     let (a, b) = (base.a.primitive, base.b.primitive);
     let distance = if inside {
-        (a.radius - b.radius).abs()
+        (a.radius - b.radius).abs() - offset
     } else {
-        a.radius + b.radius
+        a.radius + b.radius + offset
     };
-    let side = if inside { -b.radius } else { b.radius };
+    let side = offset + if inside { -b.radius } else { b.radius };
+    if distance < 0.0 {
+        return Err(format!(
+            "tangent offset {offset} cm: expected one that leaves the smaller face in the larger one"
+        ));
+    }
     base.rows = match (a.form, b.form) {
         (Form::Plane, Form::Cylinder) => vec![Equation::Square, Equation::Gap { value: side }],
         (Form::Plane, Form::Sphere) => vec![Equation::Gap { value: side }],
@@ -236,7 +241,7 @@ pub(crate) fn contact(base: Relation) -> Result<Relation, String> {
     if base.a.primitive.is_plane() && base.b.primitive.is_plane() {
         return mate(base, 0.0, MateSense::Opposed);
     }
-    tangent(base, false)
+    tangent(base, false, 0.0)
 }
 
 /// The mirror image of `a` in `plane` coincides with `b`.

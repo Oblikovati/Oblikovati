@@ -2,16 +2,19 @@
 //! Black-box Cucumber steps for `features/drawing/drawing-view-shared/drawing-view-shared.feature`.
 
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
-        ensure_drawing_document, list_views, record_wire, refresh_drawing_state, wait_for_widget,
+    steps::{
+        drawing::{
+            helpers::list_views,
+            projected_view::place_above,
+            section_view::{open_section_panel, place_section},
+            view_ui::{VIEW_PANEL, open_view, view_of_kind, view_on_screen},
+        },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{
-    AddProjectedViewArgs, DrawingCurveSegment, DrawingViewInfo, ViewCurvesArgs,
-};
+use oblikovati_api::wire::{DrawingCurveSegment, DrawingViewInfo, ViewCurvesArgs};
 
 pub(crate) fn sheet_mm_to_screen(world: &BddWorld, x_mm: f64, y_mm: f64) -> [i16; 2] {
     crate::steps::drawing::helpers::sheet_mm_to_screen(world, [x_mm, y_mm])
@@ -57,121 +60,49 @@ pub(crate) fn view_center_screen(world: &BddWorld, view: &DrawingViewInfo) -> [i
     sheet_mm_to_screen(world, cx, cy)
 }
 
-fn find_view_by_kind(world: &BddWorld, view_kind: &str) -> DrawingViewInfo {
-    list_views(world)
-        .into_iter()
-        .rev()
-        .find(|v| v.type_ == view_kind)
-        .unwrap_or_else(|| panic!("expected placed {view_kind} view on active sheet"))
-}
-
 #[given("the user leaves the placed base view visible")]
-fn leave_placed_base_view_visible(world: &mut BddWorld) {
-    let base = ensure_base_view(world, "VIEW:1", 120.0, 120.0);
-    world.drawing.selected_view = Some(base);
-    let _ = find_view_by_kind(world, "base");
+fn leave_base_view(world: &mut BddWorld) {
+    view_on_screen(world, &view_of_kind(world, "base").name);
 }
 
 #[given("the user projects a view above the base view and confirms its placement")]
-fn project_view_above_and_confirm(world: &mut BddWorld) {
-    let base = ensure_base_view(world, "VIEW:1", 120.0, 120.0);
-    record_wire(world, "drawingViews.addProjected");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_projected(&AddProjectedViewArgs {
-            name: "VIEW:2".into(),
-            base_view: base,
-            direction: "up".into(),
-            center_xmm: 120.0,
-            center_ymm: 185.0,
-        })
-        .expect("drawingViews.addProjected should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name);
+fn project_above(world: &mut BddWorld) {
+    place_above(world);
 }
 
 #[given(
     "the user starts Section, selects the base view, draws a straight cutting line across it, chooses Continue and places the section view to its right"
 )]
-fn create_section_view_to_right(world: &mut BddWorld) {
-    let base = find_view_by_kind(world, "base");
-    let center = view_center_screen(world, &base);
-    let place = sheet_mm_to_screen(world, base.center_xmm + 120.0, base.center_ymm);
-    let _ = click_widget_live(world, "Section");
-    let _ = wait_for_widget(world, "Select a view or view sketch");
-    world
-        .click_at(center)
-        .expect("select base view for section");
-    draw_vertical_cutting_line(world, &base);
-    world
-        .right_click_at(center)
-        .expect("open section line menu");
-    let _ = click_widget_live(world, "Continue");
-    let _ = wait_for_widget(world, "Section View");
-    world.click_at(place).expect("place section view to right");
-    assert_widget_absent(world, "Section View");
-    refresh_drawing_state(world);
-    let sec = find_view_by_kind(world, "section");
-    world.drawing.selected_view = Some(sec.name);
-}
-
-/// Click the two endpoints of a vertical cutting line 30 mm above and below `base`'s centre.
-fn draw_vertical_cutting_line(world: &mut BddWorld, base: &DrawingViewInfo) {
-    let p1 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm - 30.0);
-    let p2 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 30.0);
-    let _ = wait_for_widget(world, "Click section line endpoints");
-    world.click_at(p1).expect("first section line point");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    crate::steps::drawing::helpers::click_until_widget(world, p2, "choose Continue");
-    let _ = wait_for_widget(world, "choose Continue");
+fn section_to_the_right(world: &mut BddWorld) {
+    open_section_panel(world);
+    place_section(world);
 }
 
 #[given(expr = "the drawing sheet contains a placed {word} view")]
-fn verify_sheet_contains_placed_view(world: &mut BddWorld, view_kind: String) {
-    ensure_drawing_document(world);
-    let view = find_view_by_kind(world, &view_kind);
-    world.drawing.selected_view = Some(view.name);
+fn sheet_has_view(world: &mut BddWorld, kind: String) {
+    view_on_screen(world, &view_of_kind(world, &kind).name);
 }
 
 #[when(expr = "I open the placed {word} view for editing")]
-fn open_placed_view_for_editing(world: &mut BddWorld, view_kind: String) {
-    let view = find_view_by_kind(world, &view_kind);
-    world.drawing.selected_view = Some(view.name.clone());
-    let pt = view_center_screen(world, &view);
-    world
-        .double_click_at(pt)
-        .unwrap_or_else(|e| panic!("double-click {} on sheet at {pt:?}: {e}", view.name));
+fn open_placed_view(world: &mut BddWorld, kind: String) {
+    let view = view_of_kind(world, &kind);
+    // The middle of a base view can be on the cutting line of its section.
+    open_view(world, &view);
+    world.drawing.selected_view = Some(view.name);
 }
 
 #[then("the Drawing View editor shows its identifier and scale")]
-fn verify_editor_shows_identifier_and_scale(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Drawing View");
-    let _ = wait_for_widget(world, "View Identifier");
-    let _ = wait_for_widget(world, "Scale");
-    let views = list_views(world);
-    let target = world
-        .drawing
-        .selected_view
-        .as_deref()
-        .and_then(|name| views.iter().find(|v| v.name == name))
-        .or_else(|| views.last())
-        .expect("expected at least one placed view");
-    assert!(
-        !target.name.is_empty(),
-        "expected non-empty view identifier"
-    );
-    assert!(target.scale > 0.0, "expected positive view scale");
+fn editor_shows_view(world: &mut BddWorld) {
+    let name = world.drawing.selected_view.clone().expect("an open view");
+    let view = list_views(world).into_iter().find(|view| view.name == name);
+    let view = view.unwrap_or_else(|| panic!("view {name:?}: expected it on the sheet"));
+    let identifier = if view.type_ == "section" { "A" } else { &name };
+    expect::field_value(world, "View Identifier", identifier);
+    expect::field_value(world, "Scale", "1:1");
 }
 
 #[then(expr = "the placed {word} view remains visible on the sheet")]
-fn verify_placed_view_remains_visible(world: &mut BddWorld, view_kind: String) {
-    assert_widget_absent(world, "Drawing View");
-    let view = find_view_by_kind(world, &view_kind);
-    assert!(
-        !view.name.is_empty(),
-        "expected placed {view_kind} view to remain visible"
-    );
-    capture_drawing_frame(world, &format!("drawing-view-shared-{view_kind}-visible"));
+fn view_remains(world: &mut BddWorld, kind: String) {
+    expect::panel_open(world, &[VIEW_PANEL], false);
+    view_on_screen(world, &view_of_kind(world, &kind).name);
 }

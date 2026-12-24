@@ -3,7 +3,8 @@
 
 use super::*;
 use oblikovati_api::{types::BASE_ENVIRONMENT, wire::*};
-use oblikovati_command_core::{CommandVocabulary, PanelControlSpec};
+use oblikovati_command_core::CommandVocabulary;
+use oblikovati_gui::{GuiConstraintKind, GuiJointKind};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
@@ -116,18 +117,19 @@ fn a_word_starts_the_command_of_the_open_document() {
 }
 
 #[test]
-fn a_constraint_word_opens_the_panel_with_its_type() {
+fn a_constraint_word_opens_the_window_with_its_type() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("assembly");
-    for (word, expected) in [("FLUSH", "Flush"), ("JOINTSLIDER", "Slider")] {
+    let slider = GuiConstraintKind::Joint(GuiJointKind::Slider);
+    // Flush is the second solution of a mate.
+    for (word, expected) in [
+        ("FLUSH", (GuiConstraintKind::Mate, 1)),
+        ("JOINTSLIDER", (slider, 0)),
+    ] {
         assert_eq!(rt.submit_repl_line(word).error, "");
-        let panel = rt.shell().property_panel().active_spec().unwrap();
-        let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-        let shown = controls.find_map(|control| match control {
-            PanelControlSpec::EnumChoice { id, selected, .. } if id == "type" => Some(selected),
-            _ => None,
-        });
-        assert_eq!(shown.map(String::as_str), Some(expected), "{word}");
+        let window = rt.build_frame_commands().relationship_window;
+        let draft = window.and_then(|window| window.draft).expect(word);
+        assert_eq!((draft.kind, draft.solution), expected, "{word}");
     }
 }
 

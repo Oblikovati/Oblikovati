@@ -241,8 +241,8 @@ impl GuiFrameEngine {
     /// use oblikovati_command_core::PropertyPanelSpec;
     /// use oblikovati_gui::{AssemblyPanelKind, GuiFrameEngine};
     /// fn show(engine: &mut GuiFrameEngine, spec: PropertyPanelSpec) {
-    ///     engine.open_assembly_panel(AssemblyPanelKind::Constraint, spec);
-    ///     assert_eq!(engine.active_assembly_panel(), Some(AssemblyPanelKind::Constraint));
+    ///     engine.open_assembly_panel(AssemblyPanelKind::Copy, spec);
+    ///     assert_eq!(engine.active_assembly_panel(), Some(AssemblyPanelKind::Copy));
     /// }
     /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, spec: PropertyPanelSpec) {

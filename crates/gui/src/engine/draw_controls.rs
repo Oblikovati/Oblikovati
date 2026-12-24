@@ -182,7 +182,7 @@ impl GuiFrameEngine {
             request.commands.document.filter(|_| !self.home.active);
         if !self.home.active {
             self.part_context_open = false;
-            crate::declarative::part_select_other::draw(ui, &request.commands, area, &mut selected);
+            crate::declarative::select_other::draw(ui, &request.commands, area, &mut selected);
             crate::declarative::sketch_pick_cue::draw(ui, request, &mut selected);
             self.declarative
                 .measure

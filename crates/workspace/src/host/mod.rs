@@ -3,7 +3,7 @@
 //! with zero optional modeling builders.
 
 mod assembly_drawing;
-pub(crate) use assembly_drawing::resolve_drawing_source_part;
+pub(crate) use assembly_drawing::evaluated_source_part;
 #[cfg(test)]
 mod assembly_drawing_tests;
 mod assembly_features;
@@ -22,6 +22,7 @@ mod documents;
 mod documents_files;
 mod documents_lifecycle;
 mod documents_metadata;
+mod drawing_units;
 mod interference;
 mod lighting_presets;
 pub(crate) mod live_clipping;
@@ -59,6 +60,7 @@ mod sketch_regions;
 mod sketch_shapes;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
+pub(crate) use mass_properties::document_mass;
 pub(crate) use option_checks::check_option_values;
 mod transactions;
 mod updater;
@@ -277,6 +279,9 @@ fn dispatch_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    if let Some(res) = drawing_units::try_dispatch(ws, method, request) {
+        return res;
+    }
     if let Some(res) = params_assets::try_dispatch(ws, method, request) {
         return res;
     }

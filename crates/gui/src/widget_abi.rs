@@ -48,8 +48,10 @@ pub(crate) use window::{
 #[path = "widget_control_abi.rs"]
 mod control;
 #[cfg(test)]
-pub(crate) use control::{begin_table, input_text_multiline_always, selectable_sized};
-pub(crate) use control::{begin_table_with_sizing, input_text_multiline};
+pub(crate) use control::{begin_table, selectable_sized};
+pub(crate) use control::{
+    begin_table_with_sizing, input_text_multiline, input_text_multiline_always,
+};
 #[cfg(test)]
 #[path = "widget_abi/text_line_advance_tests.rs"]
 mod text_line_advance_tests;
@@ -273,6 +275,7 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
     rows.iter().position(|row| ui.menu_row(row.as_ref()))
 }
 /// Draw fields that scroll above a fixed row of `below` pixels.
+/// A panel that opens shows its first fields, not the place where the last panel stopped (#4434).
 /// The keyboard goes through the fields and the row as in one window. With its own order, the area
 /// would give the first focus to a button, and Enter would press Cancel in a new panel.
 pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: impl FnOnce()) {
@@ -280,6 +283,9 @@ pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: im
     let flags = imgui::sys::ImGuiWindowFlags_NavFlattened as i32;
     // The borrowed UI keeps the window live; End belongs to each Begin, also for a hidden area.
     if unsafe { imgui::sys::igBeginChild_Str(id.as_ptr(), size, false, flags) } {
+        if unsafe { imgui::sys::igIsWindowAppearing() } {
+            unsafe { imgui::sys::igSetScrollY_Float(0.) };
+        }
         draw();
     }
     unsafe { imgui::sys::igEndChild() };
@@ -346,6 +352,29 @@ pub(crate) fn sized_text(_: &Ui, position: [f32; 2], height: f32, color: [f32; 4
             color.to_bits(),
         )
     };
+}
+/// Turn all that `draw` adds to the current window around `pivot`, clockwise as the user sees it.
+/// Example: `turned(ui, corner, 90., || sized_text(ui, corner, 9., ink, "A3"))`.
+pub(crate) fn turned(_: &Ui, pivot: [f32; 2], clockwise_deg: f32, draw: impl FnOnce()) {
+    use imgui::sys;
+    // SAFETY: the UI frame owns the draw list, and nothing else draws between the two reads.
+    let first = unsafe { (*sys::igGetWindowDrawList()).VtxBuffer.Size };
+    draw();
+    let (sin, cos) = clockwise_deg.to_radians().sin_cos();
+    // SAFETY: `draw` only appended vertices, thus the range from `first` to the end is valid.
+    let added = unsafe {
+        let vertices = &(*sys::igGetWindowDrawList()).VtxBuffer;
+        let count = (vertices.Size - first).max(0) as usize;
+        if count == 0 {
+            return;
+        }
+        std::slice::from_raw_parts_mut(vertices.Data.add(first as usize), count)
+    };
+    for vertex in added {
+        let [x, y] = [vertex.pos.x - pivot[0], vertex.pos.y - pivot[1]];
+        vertex.pos.x = pivot[0] + x * cos - y * sin;
+        vertex.pos.y = pivot[1] + x * sin + y * cos;
+    }
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
     let color: ImColor32 = color.into();

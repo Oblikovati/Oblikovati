@@ -17,6 +17,11 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "distance": input.expression("distance")?,
         "chamferType": mode,
     });
+    if mode != "distance"
+        && let Some(face) = input.optional_pick("reference_face")?
+    {
+        args["referenceFace"] = json!(input.face_key("reference_face", &face)?);
+    }
     match mode {
         "twoDistances" => args["distance2"] = json!(input.expression("distance2")?),
         "distanceAndAngle" => args["angle"] = json!(input.expression("angle")?),
@@ -26,6 +31,12 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         args["partialStart"] = json!(input.expression("partial_start")?);
         args["partialLength"] = json!(input.expression("partial_length")?);
     }
-    input.not_applicable(&["distance2", "angle", "partial_start", "partial_length"]);
+    input.not_applicable(&[
+        "reference_face",
+        "distance2",
+        "angle",
+        "partial_start",
+        "partial_length",
+    ]);
     Ok(PanelRequest::feature(featureargs::KIND_CHAMFER, args))
 }

@@ -65,9 +65,9 @@ fn choice(label: &str) -> PanelValue {
 }
 
 #[test]
-fn a_base_view_has_the_values_of_its_panel_at_the_last_click() {
+fn a_base_view_has_the_values_of_its_panel_at_the_click() {
     let mut doc = DrawingDocument::new();
-    let mut tool = started("Drawing.BaseView", &[[10.0, 10.0], [80.0, 220.0]]);
+    let mut tool = started("Drawing.BaseView", &[[80.0, 220.0]]);
     assert!(refusal(&mut doc, tool.as_ref()).contains("referenced document"));
     doc.set_model_reference("block.opd").unwrap();
     set(&mut tool, "orientation", choice("Top"));

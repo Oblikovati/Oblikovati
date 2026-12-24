@@ -200,7 +200,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Fit the visible model, and keep the old view for View Previous.
+    /// Show the full model, or the full sheet of the drawing in front.
     pub(super) fn show_all(&mut self) {
+        if self.active_sheet().is_some() {
+            self.frame.sheet_tool.fits = self.frame.sheet_tool.fits.wrapping_add(1);
+            return;
+        }
         self.remember_view();
         self.fit_view();
     }

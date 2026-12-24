@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The configured marking menu at the right mouse button in a part and in its sketches (#4422).
 
-use super::{DesktopRuntime, shell_actions::command_names};
+use super::{
+    DesktopRuntime,
+    shell_actions::{command_names, sheet_tools::SheetMenu},
+};
 use oblikovati_api::{
     types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::MarkingMenuView,
 };
 use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenuOverflow};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{
     GuiMarkingSector, GuiShellAction, GuiViewportMenu, GuiViewportMenuRow, marking_commands,
 };
@@ -21,6 +25,11 @@ pub(super) enum OpenMenu {
     Measure,
     /// What a click in the open sketch selects first.
     Priority,
+    Assembly,
+    /// The controls of the component that follows the cursor.
+    Placement,
+    /// The commands for a view on a sheet, or for the drawing command that runs.
+    Sheet,
 }
 
 /// The menu that is open, or that was open last.
@@ -32,6 +41,7 @@ pub(super) struct ViewportMenuState {
     pub(super) pressed_at: Option<[i32; 2]>,
     /// The relation under the cursor when the menu opened.
     pub(super) relation: Option<u64>,
+    sheet: SheetMenu,
 }
 
 impl ViewportMenuState {
@@ -39,6 +49,12 @@ impl ViewportMenuState {
         self.token += 1;
         self.open = Some(menu);
         self.relation = relation;
+    }
+
+    /// Open the menu of a sheet, which was made for the item under the pointer.
+    pub(super) fn show_on_sheet(&mut self, menu: SheetMenu) {
+        self.show(OpenMenu::Sheet, None);
+        self.sheet = menu;
     }
 
     /// Close the menu; false when it was closed.
@@ -79,12 +95,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Measure => self.measure_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
             OpenMenu::Priority => Vec::new(),
+            OpenMenu::Assembly => return self.assembly_menu(),
+            OpenMenu::Placement if self.places_component() => {
+                let sectors = self.placement_sectors();
+                return Some(self.menu_of(sectors, self.placement_rows()));
+            }
+            OpenMenu::Placement => Vec::new(),
+            OpenMenu::Sheet => {
+                let (sectors, rows) = self.frame.viewport_menu.sheet.clone();
+                let has_items = !sectors.is_empty() || !rows.is_empty();
+                return has_items.then(|| self.menu_of(sectors, rows));
+            }
         };
-        (!rows.is_empty()).then(|| GuiViewportMenu {
+        (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
+    }
+
+    fn assembly_menu(&self) -> Option<GuiViewportMenu> {
+        let is_shown = self.is_active_kind(DocumentKind::Assembly) && !self.places_component();
+        is_shown.then(|| self.menu_of(self.assembly_sectors(), self.assembly_rows()))
+    }
+
+    fn menu_of(
+        &self,
+        sectors: Vec<GuiMarkingSector>,
+        rows: Vec<GuiViewportMenuRow>,
+    ) -> GuiViewportMenu {
+        GuiViewportMenu {
             token: self.frame.viewport_menu.token,
-            sectors: Vec::new(),
+            sectors,
             rows,
-        })
+        }
     }
 
     fn environment_menu(&self, environment: Environment) -> Option<GuiViewportMenu> {
@@ -131,18 +171,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The row of a command that the user chose; a command without work in this version is gray.
-    fn command_row(&self, environment: Environment, command: &str) -> GuiViewportMenuRow {
+    pub(super) fn command_row(
+        &self,
+        environment: Environment,
+        command: &str,
+    ) -> GuiViewportMenuRow {
         let catalog = self.workspace.repl().catalog();
         let known = catalog.resolve_id_or_alias(command);
         let mut names = marking_commands(environment).iter();
         let name = names.find(|(id, _)| *id == command).map(|(_, name)| *name);
         let label = name.or(known.map(|known| known.display_name.as_str()));
         let ready = known.is_none_or(|known| known.is_enabled_for(&catalog.catalog_state()));
+        let action = GuiShellAction::RunCommand(command.to_owned());
         GuiViewportMenuRow {
-            label: label.unwrap_or(command).to_owned(),
-            checked: false,
-            enabled: ready && !command_names::is_unavailable(command) && self.can_measure(command),
-            action: GuiShellAction::RunCommand(command.to_owned()),
+            enabled: ready && !command_names::is_unavailable(command),
+            ..GuiViewportMenuRow::new(label.unwrap_or(command), action)
         }
     }
 

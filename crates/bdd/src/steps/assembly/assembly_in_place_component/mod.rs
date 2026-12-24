@@ -7,16 +7,20 @@ mod then_steps;
 mod when_steps;
 
 use crate::{
+    a11y::A11yNode,
     steps::assembly::helpers::{
-        assert_widget_absent, click_widget_live, ensure_assembly_document, record_wire,
-        refresh_assembly_state, wait_for_widget,
+        assert_widget_absent, click_widget_live, ensure_assembly_document, refresh_assembly_state,
+        wait_for_field, wait_for_widget, wait_for_widget_checked,
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::AddVirtualArgs;
+use std::time::{Duration, Instant};
+
+const SHOW_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(super) const BLANK_ASSEMBLY_FIXTURE: &str = "fixtures/cad/blank-metric-assembly.oad";
-pub(super) const CREATE_DIALOG: &str = "Create In-Place Component";
+pub(super) const PLANE_CONSTRAINT: &str = "Constrain sketch plane to selected face or plane";
+pub(in crate::steps::assembly) const CREATE_DIALOG: &str = "Create In-Place Component";
 
 pub(super) fn open_create_dialog(world: &mut BddWorld) {
     ensure_assembly_document(world);
@@ -33,21 +37,105 @@ pub(super) fn create_virtual_component(
     name: &str,
     bom_structure: Option<&str>,
 ) {
-    ensure_assembly_document(world);
-    record_wire(world, "assembly.addVirtual");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .add_virtual(&AddVirtualArgs {
-            name: name.into(),
-            part_number: name.into(),
-            structure: bom_structure.unwrap_or("normal").to_lowercase(),
-            ..Default::default()
-        })
-        .expect("assembly.addVirtual should succeed");
+    open_create_dialog(world);
+    let _ = click_widget_live(world, "Virtual Component");
+    enter_component_name(world, name);
+    if let Some(structure) = bom_structure {
+        choose_default_structure(world, structure);
+    }
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "New Component Name");
+    let _ = wait_for_widget(world, &format!("{name}:1"));
     refresh_assembly_state(world);
     world.assembly.active_dialog = None;
+}
+
+/// Replace the generated name and see the new one in the field.
+pub(super) fn enter_component_name(world: &mut BddWorld, name: &str) {
+    replace_field_text(world, "New Component Name", name);
+    wait_for_field(world, "New Component Name", name);
+}
+
+/// Choose OK and keep the name in the field, by which the next steps find the component.
+pub(in crate::steps::assembly) fn confirm_component(world: &mut BddWorld) {
+    let name = wait_for_widget(world, "New Component Name").value;
+    world.assembly.selected_occurrence = Some(name);
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "New Component Name");
+    world.assembly.active_dialog = None;
+}
+
+pub(super) fn assert_new_component_row(world: &BddWorld) {
+    let name = world.assembly.selected_occurrence.clone();
+    assert_component_row(
+        world,
+        &name.expect("expected a component from an earlier step"),
+    );
+}
+
+pub(super) fn replace_field_text(world: &mut BddWorld, field: &str, text: &str) {
+    let _ = click_widget_live(world, field);
+    let selected = world.key_combo(&[0xffe3], 0x0061);
+    selected.unwrap_or_else(|e| panic!("select all in {field}: {e}"));
+    let cleared = world.tap_key("BackSpace");
+    cleared.unwrap_or_else(|e| panic!("clear {field}: {e}"));
+    let typed = world.type_text(text);
+    typed.unwrap_or_else(|e| panic!("type {text:?} in {field}: {e}"));
+}
+
+pub(super) fn choose_default_structure(world: &mut BddWorld, structure: &str) {
+    let _ = click_widget_live(world, "Default BOM Structure");
+    let _ = click_widget_live(world, structure);
+    let _ = wait_for_widget(world, &format!("Default BOM Structure: {structure}"));
+}
+
+/// Put the option in a known state, whatever the last window left.
+pub(super) fn set_plane_constraint(world: &mut BddWorld, checked: bool) {
+    if wait_for_widget(world, PLANE_CONSTRAINT).checked != checked {
+        let _ = click_widget_live(world, PLANE_CONSTRAINT);
+    }
+    let _ = wait_for_widget_checked(world, PLANE_CONSTRAINT, checked);
+}
+
+/// Choose a template in the Template list of the window.
+pub(super) fn choose_template(world: &mut BddWorld, file: &str) {
+    let shown = wait_for_widget(world, "Template:").name;
+    if !shown.ends_with(file) {
+        let _ = click_widget_live(world, &shown);
+        let _ = click_widget_live(world, file);
+    }
+    assert_template(world, file);
+}
+
+pub(super) fn assert_template(world: &BddWorld, file: &str) {
+    let deadline = Instant::now() + SHOW_TIMEOUT;
+    loop {
+        let shown = wait_for_widget(world, "Template:").name;
+        if shown.trim().ends_with(file) {
+            return;
+        }
+        let waits = Instant::now() < deadline;
+        assert!(waits, "expected template {file:?}, got {shown:?}");
+    }
+}
+
+/// The browser row of the component, also while the component is edited in its assembly. Then the
+/// wire lists the components of the edited document and not the ones of the assembly.
+pub(super) fn assert_component_row(world: &BddWorld, name: &str) {
+    wait_for_browser_row(world, &format!("{name}:1"));
+}
+
+/// A document tab can have the same name as a browser row, thus the role is necessary.
+pub(super) fn wait_for_browser_row(world: &BddWorld, name: &str) {
+    let deadline = Instant::now() + SHOW_TIMEOUT;
+    loop {
+        let nodes = world.query_widgets().expect("query accessible widgets");
+        let is_row = |node: &A11yNode| node.role == "tree item" && node.name.trim() == name;
+        if nodes.iter().any(is_row) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "no browser row {name:?}");
+    }
 }
 
 pub(super) fn pick_assembly_xy_plane(world: &mut BddWorld) {
@@ -55,7 +143,6 @@ pub(super) fn pick_assembly_xy_plane(world: &mut BddWorld) {
         let _ = click_widget_live(world, "Origin");
     }
     let _ = click_widget_live(world, "XY Plane");
-    refresh_assembly_state(world);
 }
 
 pub(super) fn choose_return(world: &mut BddWorld) {

@@ -3,9 +3,10 @@
 //! and backward-compatible `.opd` codec error handling.
 
 use crate::{
-    AssemblyCodec, AssemblyDocument, AssemblyJointRecipe, AssemblyOccurrenceRecipe,
-    AssemblyRelationshipKind, AssemblyRelationshipRecipe, AssemblySourceRecord, ExpressSourceState,
-    OccurrenceAssetOverride, SavedAssemblyTriangle, SavedAssemblyView,
+    AssemblyCodec, AssemblyDocument, AssemblyOccurrenceRecipe, AssemblySourceRecord,
+    ExpressSourceState, OccurrenceAssetOverride, SavedAssemblyTriangle, SavedAssemblyView,
+    assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe},
+    assembly_joint::AssemblyJointRecipe,
     assembly_pattern::{
         AssemblyCircularOrientation, AssemblyCircularPositioning, AssemblyPatternMode,
         AssemblyPatternRecipe,

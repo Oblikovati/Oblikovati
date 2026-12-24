@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiConstraintFilters,
-    GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
+    GuiDrawingPrompt, GuiInputEvent, GuiNoticedDimension, GuiPointerButton,
     GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
     GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
     GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
@@ -228,6 +228,46 @@ fn a_dimension_notice_names_the_kind_and_accept_makes_it_driven() {
         assert_eq!(kind.title(), title);
         let dismisses = DialogFixture::new(notice(kind)).click_all(WHOLE);
         assert!(!dismisses.is_empty(), "{title}");
+    }
+}
+
+#[test]
+fn each_question_of_a_drawing_takes_both_answers() {
+    let source = GuiDrawingPrompt::SaveSource {
+        model: "Bracket".into(),
+    };
+    let dependent = GuiDrawingPrompt::DependentViews {
+        views: vec!["VIEW2".into()],
+    };
+    for prompt in [source, dependent] {
+        let mut fixture = DialogFixture::new(GuiCommandState {
+            drawing_prompt: Some(prompt),
+            ..Default::default()
+        });
+        let found = fixture.click_all(WHOLE);
+        for answer in [true, false] {
+            let wanted = GuiShellAction::AnswerDrawingPrompt(answer);
+            assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+        }
+    }
+}
+
+#[test]
+fn the_text_window_inserts_a_value_changes_a_style_and_takes_both_answers() {
+    use crate::{GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull "),
+            inserted: "<Sheet Number>".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    let inserted = GuiTextEdit::Text(GuiRichText::plain("Hull <Sheet Number>"));
+    for wanted in [inserted, GuiTextEdit::Accept, GuiTextEdit::Cancel] {
+        let wanted = GuiShellAction::EditText(wanted);
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
     }
 }
 

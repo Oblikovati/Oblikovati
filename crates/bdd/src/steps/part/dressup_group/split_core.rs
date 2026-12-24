@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Split face-split workflows (`solid-model/split`, #4305).
 
-use crate::steps::expect;
+use crate::steps::{expect, part::panel};
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_panel_closed, assert_widget_disabled, click_part_widget,
-        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        select_first_body_face,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -61,7 +60,7 @@ fn split1_appears_with_new_edges(_world: &mut BddWorld) {
 #[given("the user reopens Split1 for editing")]
 #[given("Split1 is open for editing")]
 fn reopen_split1(world: &mut BddWorld) {
-    double_click_part_widget(world, "Split");
+    panel::reopen(world, "Split1", "Split");
 }
 
 #[then("its properties reopen with the curve and 14 faces selected")]
@@ -103,20 +102,24 @@ fn panel_closes_and_split1_remains(world: &mut BddWorld) {
 #[given("the Split panel is in Faces mode")]
 fn split_panel_in_faces_mode(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Split", "Split");
+    panel::open(world, "Part.Split", "Split");
+    panel::press(world, "SplitFace", "radio button");
+    expect::radio_chosen(world, "SplitFace");
 }
 
 #[when("the user clicks the icon beside the Faces selector")]
 fn click_mode_switch_beside_faces(world: &mut BddWorld) {
-    let _ = select_first_body_face(world);
+    // The Method buttons are the switch between the faces and the solid.
+    panel::press(world, "SplitSolid", "radio button");
 }
 
 #[then("the selector changes to Solid")]
-fn selector_changes_to_solid(_world: &mut BddWorld) {
-    expect::not_implemented("the selector changes to Solid");
+fn selector_changes_to_solid(world: &mut BddWorld) {
+    expect::radio_chosen(world, "SplitSolid");
 }
 
 #[then("three Keep Side options appear")]
-fn three_keep_side_options_appear(_world: &mut BddWorld) {
-    expect::not_implemented("three Keep Side options appear");
+fn three_keep_side_options_appear(world: &mut BddWorld) {
+    expect::radio_chosen(world, "Both");
+    expect::text_shown(world, &["Both", "SideA", "SideB"]);
 }

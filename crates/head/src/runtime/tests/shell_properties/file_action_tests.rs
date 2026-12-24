@@ -184,3 +184,42 @@ fn the_browser_shows_the_real_sheets_and_changes_the_active_one() {
     rt.start_command("Edit.Undo").unwrap();
     assert_eq!(sheets(&mut rt, drawing).0, first);
 }
+
+fn active_size(rt: &mut Runtime) -> serde_json::Value {
+    let listed = call_wire(rt, METHOD_DRAWING_LIST_SHEETS, json!({}));
+    let sheets = listed["sheets"].as_array().unwrap().iter();
+    let sheet = sheets.clone().find(|sheet| sheet["active"] == true);
+    let sheet = sheet.expect("an active sheet");
+    json!([sheet["size"], sheet["orientation"]])
+}
+
+/// Ctrl+Page Down and Ctrl+Page Up change the sheet, and New Sheet has the paper of the active
+/// sheet or that of a sheet format (#4434).
+#[test]
+fn the_keyboard_changes_the_sheet_and_new_sheet_copies_the_paper() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, drawing) = runtime_with_drawing();
+    let size = json!({"name": "Shop", "size": "a4", "orientation": "portrait"});
+    call_wire(&mut rt, METHOD_DRAWING_DEFINE_SHEET_FORMAT, size);
+    let format = Some("Shop".to_owned());
+    let add = GuiDrawingSheetAction::NewSheet { drawing, format };
+    rt.handle_shell_action(&GuiShellAction::DrawingSheet(add));
+    assert_eq!(active_size(&mut rt), json!(["a4", "portrait"]));
+    rt.start_command("Drawing.NewSheet").unwrap();
+    assert_eq!(active_size(&mut rt), json!(["a4", "portrait"]));
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(sheets(&mut rt, drawing).0.len(), 2);
+    rt.start_command("Edit.Redo").unwrap();
+    assert_eq!(sheets(&mut rt, drawing).1, 2);
+
+    let mut press = |key| {
+        let modifiers = ViewportModifiers {
+            control: true,
+            ..Default::default()
+        };
+        rt.route_physical_key(key, modifiers, true);
+        sheets(&mut rt, drawing).1
+    };
+    use ViewportPhysicalKey as Key;
+    assert_eq!([press(Key::PageUp), press(Key::PageDown)], [1, 2]);
+}

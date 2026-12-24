@@ -21,7 +21,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_under_cursor(&self) -> Option<SketchDimensionLabel> {
         let cursor = self.cursor_over_model()?;
         let plane = self.known_sketch_plane()?;
-        let place = self.place_on_plane(plane, cursor).ok()?;
+        let place = self.sketch_plane_point(plane, cursor).ok()?;
         let label = self.workspace.dimension_preview(place)?;
         let to_model = |[x, y, _]: [f64; 3]| plane.to_model([x, y]).ok();
         let segment = |ends: Option<[[f64; 3]; 2]>| {

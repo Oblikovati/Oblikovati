@@ -11,7 +11,17 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         ("Negative", "negative"),
         ("Symmetric", "symmetric"),
     ];
+    let outputs = [
+        ("Join", "join"),
+        ("Cut", "cut"),
+        ("Intersect", "intersect"),
+        ("New Solid", "newSolid"),
+        ("Surface", "surface"),
+    ];
     let args = json!({
+        "operation": input.choice_as("output", &outputs)?,
+        "automaticFaceChain": input.toggle("automatic_face_chain")?,
+        "automaticBlending": input.toggle("automatic_blending")?,
         "faceRefs": input.faces("faces")?,
         "thickness": input.expression("distance")?,
         "direction": input.choice_as("direction", &directions)?,

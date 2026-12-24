@@ -9,6 +9,7 @@ use oblikovati_command_core::{
     SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
+use std::collections::BTreeSet;
 
 pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<PropertyPanelEvent>) {
     if presets.is_empty() {
@@ -52,6 +53,7 @@ fn draw_preset_button(
 pub(super) fn draw_section(
     ui: &Ui,
     section: &mut PanelSection,
+    disabled: &BTreeSet<String>,
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
@@ -60,18 +62,19 @@ pub(super) fn draw_section(
     let opened = CollapsingHeader::new(&header_label)
         .default_open(!section.collapsed)
         .build(ui);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
+    if section.collapsed && opened {
+        // The controls of the last section are below the visible part of the panel.
+        ui.set_scroll_here_y_with_ratio(0.);
+    }
     section.collapsed = !opened;
     if !opened {
-        // The text of an open section can be the same as the label of a control in it.
-        crate::accessibility::record_last_item(
-            ui,
-            crate::GuiAccessibleRole::Button,
-            &section.title,
-            true,
-        );
         return;
     }
     for control in &mut section.controls {
+        let is_disabled = disabled.contains(control.id());
+        let _state = ui.begin_disabled(is_disabled);
         draw_control(ui, control, active_selector, custom_drawer, events);
     }
 }
@@ -94,7 +97,7 @@ fn draw_control(
         } => draw_selector(
             ui,
             (id, label, *kind),
-            (*min_count, *max_count, *selected_count),
+            (*min_count, *max_count, selected_count),
             active_selector,
             events,
         ),
@@ -124,15 +127,7 @@ fn draw_simple_control(
 ) {
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
-            let changed = ui.check_row(format!("{label}##{id}"), checked);
-            crate::accessibility::record_last_item_checked(
-                ui,
-                crate::GuiAccessibleRole::CheckBox,
-                label,
-                true,
-                Some(*checked),
-            );
-            if changed {
+            if draw_check_box(ui, id, label, checked) {
                 events.push(PropertyPanelEvent::FieldChanged {
                     field_id: id.clone(),
                     value: PanelValue::Toggle(*checked),
@@ -152,6 +147,23 @@ fn draw_simple_control(
     }
 }
 
+fn draw_check_box(ui: &Ui, id: &str, label: &str, checked: &mut bool) -> bool {
+    let changed = ui.check_row(format!("{label}##{id}"), checked);
+    crate::accessibility::record_last_item_checked(
+        ui,
+        crate::GuiAccessibleRole::CheckBox,
+        label,
+        true,
+        Some(*checked),
+    );
+    changed
+}
+
+/// The box that shows or hides the result in the view while the panel is open.
+pub(super) fn draw_preview_switch(ui: &Ui, shown: &mut bool) {
+    draw_check_box(ui, "panel-preview", "Preview", shown);
+}
+
 fn draw_custom_view(
     ui: &Ui,
     label: &str,
@@ -169,7 +181,7 @@ fn draw_custom_view(
 fn draw_selector(
     ui: &Ui,
     meta: (&str, &str, SelectorKind),
-    counts: (usize, Option<usize>, usize),
+    counts: (usize, Option<usize>, &mut usize),
     active_selector: &mut Option<String>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
@@ -197,6 +209,19 @@ fn draw_selector(
             kind,
         });
     }
+    if *selected_count > 0 && draw_clear_button(ui, id, label) {
+        *selected_count = 0;
+        events.push(PropertyPanelEvent::FieldChanged {
+            field_id: id.to_owned(),
+            value: PanelValue::Selection(Vec::new()),
+        });
+    }
+}
+
+/// Remove all items of a selection field in one step.
+fn draw_clear_button(ui: &Ui, id: &str, label: &str) -> bool {
+    ui.same_line();
+    ui.sign_button(format!("x##clear-{id}"), &format!("Clear {label}"), [0.; 2])
 }
 
 fn draw_quantity_input(
@@ -315,10 +340,12 @@ fn draw_combo_choice(
     selected: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     ui.set_next_item_width(160.);
+    let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     let shown = options.get(current).map_or("", String::as_str);
     let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
+    // Each option is an accessible row, thus the list must show all of them.
+    let list = list.flags(imgui::ComboBoxFlags::HEIGHT_LARGEST);
     let changed = list.choose(&mut current, options);
     if changed && let Some(chosen) = options.get(current) {
         push_choice_event(id, chosen, selected, events);
@@ -390,7 +417,7 @@ pub(super) fn draw_lifecycle_actions(
     ui.same_line();
     draw_action_button(
         ui,
-        "Cancel##panel-cancel",
+        &format!("{}##panel-cancel", spec.actions.cancel_label),
         spec.actions.can_cancel,
         PropertyPanelEvent::Cancel,
         events,

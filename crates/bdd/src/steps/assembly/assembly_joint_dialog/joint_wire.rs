@@ -20,6 +20,15 @@ use oblikovati_api::{
     },
 };
 
+/// The scenarios give millimetres and degrees; the API reads centimetres and radians.
+pub(super) fn mm(value: f64) -> f64 {
+    value * 0.1
+}
+
+pub(super) fn degrees(value: f64) -> f64 {
+    value.to_radians()
+}
+
 type JointAddInvoker =
     fn(&Client<&WireCaller>, &AddJointArgs) -> Result<AssemblyJointResult, oblikovati_api::Error>;
 
@@ -71,7 +80,7 @@ fn build_joint_args(world: &BddWorld, gap: f64) -> AddJointArgs {
             entity: "Center Point".into(),
         },
         flip: false,
-        gap,
+        gap: mm(gap),
     }
 }
 
@@ -148,19 +157,22 @@ pub(in crate::steps::assembly) fn preview_joint_drive_wire(
     end: f64,
     step: f64,
 ) -> DriveResult {
-    let id = latest_joint(world).id;
+    let joint = latest_joint(world);
+    let turns = variable == "angular"
+        || (variable == "natural" && joint.type_.eq_ignore_ascii_case("rotational"));
+    let unit: fn(f64) -> f64 = if turns { degrees } else { mm };
     record_wire(world, METHOD_ASSEMBLY_DRIVE_PREVIEW);
     world
         .client()
         .expect("wire client")
         .assembly_drive()
         .preview(&DriveJointArgs {
-            joint: id,
+            joint: joint.id,
             settings: DriveSettingsDTO {
                 variable: variable.into(),
-                start,
-                end,
-                step,
+                start: unit(start),
+                end: unit(end),
+                step: unit(step),
                 repetition_count: 1,
                 repetition_start_end_start: false,
                 collision_detection: false,

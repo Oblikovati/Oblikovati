@@ -69,21 +69,27 @@ fn draw_table(
     ui.table_headers_row();
     for (row, cells) in rows {
         ui.table_next_row();
-        for cell in cells {
+        for (title, cell) in columns.iter().zip(cells) {
             ui.table_next_column();
-            draw_cell(ui, cell, events);
+            draw_cell(ui, title, cell, events);
             draw_row_menu(ui, (row, cell.id()), actions, events);
         }
     }
 }
 
-/// A cell shows its value alone; the title of the column tells what it is.
-fn draw_cell(ui: &Ui, cell: &mut PanelControlSpec, events: &mut Vec<PropertyPanelEvent>) {
+/// A cell shows its value alone. The title of the column tells what it is, thus this title is the
+/// name of the cell for assistive technology.
+fn draw_cell(
+    ui: &Ui,
+    title: &str,
+    cell: &mut PanelControlSpec,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     ui.set_next_item_width(COLUMN_WIDTH);
     match cell {
         PanelControlSpec::TextInput { id, value, .. } => {
             let edited = ui.input_text(format!("##{id}"), value).build();
-            ui.tell_field(value, value);
+            ui.tell_field(title, value);
             if edited {
                 events.push(changed(id, PanelValue::Text(value.clone())));
             }
@@ -94,7 +100,7 @@ fn draw_cell(ui: &Ui, cell: &mut PanelControlSpec, events: &mut Vec<PropertyPane
             selected,
             ..
         } => {
-            if let Some(chosen) = draw_choice_cell(ui, id, options, selected) {
+            if let Some(chosen) = draw_choice_cell(ui, (id, title), options, selected) {
                 events.push(changed(id, PanelValue::Choice(chosen)));
             }
         }
@@ -102,8 +108,13 @@ fn draw_cell(ui: &Ui, cell: &mut PanelControlSpec, events: &mut Vec<PropertyPane
     }
 }
 
-fn draw_choice_cell(ui: &Ui, id: &str, options: &[String], selected: &str) -> Option<String> {
-    let list = ui.drop_list(format!("##{id}"), selected).name(selected);
+fn draw_choice_cell(
+    ui: &Ui,
+    (id, title): (&str, &str),
+    options: &[String],
+    selected: &str,
+) -> Option<String> {
+    let list = ui.drop_list(format!("##{id}"), selected).name(title);
     let _list = list.open()?;
     let mut chosen = None;
     for option in options {

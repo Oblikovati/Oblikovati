@@ -2,20 +2,25 @@
 //! Given steps for `assembly-in-place-component` (#4302).
 
 use super::{
-    BLANK_ASSEMBLY_FIXTURE, choose_return, create_virtual_component, open_create_dialog,
-    pick_assembly_xy_plane,
+    BLANK_ASSEMBLY_FIXTURE, PLANE_CONSTRAINT, assert_template, choose_default_structure,
+    choose_return, choose_template, confirm_component, create_virtual_component,
+    open_create_dialog, pick_assembly_xy_plane, replace_field_text, set_plane_constraint,
 };
 use crate::{
     steps::{
         assembly::helpers::{
             assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-            open_assembly_fixture, refresh_assembly_state, wait_for_widget,
+            open_assembly_fixture, refresh_assembly_state, wait_for_field, wait_for_widget,
+            wait_for_widget_checked,
         },
         shell::open_document_wire,
     },
     world::BddWorld,
 };
 use cucumber::given;
+
+const PART_TEMPLATE: &str = "Standard (mm).opd";
+const SHEET_METAL_TEMPLATE: &str = "Sheet Metal (mm).opd";
 
 fn ensure_created_components_dir(world: &BddWorld) -> String {
     let base = world
@@ -30,12 +35,8 @@ fn ensure_created_components_dir(world: &BddWorld) -> String {
 
 fn set_dialog_location(world: &mut BddWorld) {
     let dir = ensure_created_components_dir(world);
-    let _ = click_widget_live(world, "New File Location");
-    world
-        .key_combo(&[0xffe3], 0x0061)
-        .expect("select all in New File Location");
-    world.tap_key("BackSpace").expect("clear New File Location");
-    world.type_text(&dir).expect("type component file location");
+    replace_field_text(world, "New File Location", &dir);
+    wait_for_field(world, "New File Location", &dir);
 }
 
 #[given(
@@ -139,7 +140,9 @@ fn assert_contains_virtual_fixture(world: &mut BddWorld) {
 )]
 fn given_configure_checked_and_cancel(world: &mut BddWorld) {
     open_create_dialog(world);
+    choose_template(world, PART_TEMPLATE);
     set_dialog_location(world);
+    set_plane_constraint(world, true);
     let _ = click_widget_live(world, "Cancel");
     assert_widget_absent(world, "New Component Name");
     world.assembly.active_dialog = None;
@@ -147,7 +150,10 @@ fn given_configure_checked_and_cancel(world: &mut BddWorld) {
 
 #[given("the plane-constraint option is configured as checked")]
 fn given_plane_constraint_configured_checked(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+    open_create_dialog(world);
+    let _ = wait_for_widget_checked(world, PLANE_CONSTRAINT, true);
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, "New Component Name");
 }
 
 #[given(
@@ -155,6 +161,7 @@ fn given_plane_constraint_configured_checked(world: &mut BddWorld) {
 )]
 fn given_open_part_template_and_location(world: &mut BddWorld) {
     open_create_dialog(world);
+    choose_template(world, PART_TEMPLATE);
     set_dialog_location(world);
 }
 
@@ -170,8 +177,8 @@ fn given_has_existing_occurrences(world: &mut BddWorld) {
     "the user clears the plane-constraint option, creates a uniquely named part on the assembly XY plane and chooses Return"
 )]
 fn given_create_unconstrained_part_and_return(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Constrain sketch plane to selected face or plane");
-    let _ = click_widget_live(world, "OK");
+    set_plane_constraint(world, false);
+    confirm_component(world);
     pick_assembly_xy_plane(world);
     choose_return(world);
 }
@@ -218,17 +225,17 @@ fn given_open_and_check_virtual(world: &mut BddWorld) {
 
 #[given("the Create In-Place Component dialog has Virtual Component checked")]
 fn given_virtual_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Virtual Component");
+    let _ = wait_for_widget_checked(world, "Virtual Component", true);
 }
 
 #[given("I configure a new file-backed part with a valid generated name")]
 fn given_valid_generated_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    wait_for_field(world, "New Component Name", "Part");
 }
 
 #[given("Constrain sketch plane to selected face or plane is unchecked")]
 fn given_plane_constraint_unchecked(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Constrain sketch plane to selected face or plane");
+    set_plane_constraint(world, false);
 }
 
 #[given(
@@ -236,25 +243,26 @@ fn given_plane_constraint_unchecked(world: &mut BddWorld) {
 )]
 fn given_open_part_purchased_checked(world: &mut BddWorld) {
     open_create_dialog(world);
+    choose_template(world, PART_TEMPLATE);
     set_dialog_location(world);
-    let _ = click_widget_live(world, "Default BOM Structure");
-    let _ = click_widget_live(world, "Purchased");
+    choose_default_structure(world, "Purchased");
+    set_plane_constraint(world, true);
 }
 
 #[given("the generated part name is displayed")]
 fn given_generated_part_name_displayed(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    wait_for_field(world, "New Component Name", "Part");
 }
 
 #[given("Default BOM Structure is Purchased")]
 fn given_default_bom_purchased(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Purchased");
+    let _ = wait_for_widget(world, "Default BOM Structure: Purchased");
 }
 
 #[given("Constrain sketch plane to selected face or plane is checked")]
 #[given("the plane constraint option is checked")]
 fn given_plane_constraint_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Constrain sketch plane to selected face or plane");
+    let _ = wait_for_widget_checked(world, PLANE_CONSTRAINT, true);
 }
 
 #[given(
@@ -265,14 +273,14 @@ fn given_open_sheet_metal_checked(world: &mut BddWorld) {
         let _ = click_widget_live(world, "Origin");
     }
     open_create_dialog(world);
-    let _ = click_widget_live(world, "Standard (mm).opd");
-    let _ = click_widget_live(world, "Sheet Metal (mm).opd");
+    choose_template(world, SHEET_METAL_TEMPLATE);
     set_dialog_location(world);
+    set_plane_constraint(world, true);
 }
 
 #[given("the Create In-Place Component dialog has the sheet-metal part template selected")]
 fn given_sheet_metal_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Sheet Metal (mm)");
+    assert_template(world, SHEET_METAL_TEMPLATE);
 }
 
 #[given(
@@ -280,8 +288,7 @@ fn given_sheet_metal_selected(world: &mut BddWorld) {
 )]
 fn given_open_sheet_metal_and_location(world: &mut BddWorld) {
     open_create_dialog(world);
-    let _ = click_widget_live(world, "Standard (mm).opd");
-    let _ = click_widget_live(world, "Sheet Metal (mm).opd");
+    choose_template(world, SHEET_METAL_TEMPLATE);
     set_dialog_location(world);
 }
 
@@ -289,7 +296,8 @@ fn given_open_sheet_metal_and_location(world: &mut BddWorld) {
     "the user checks the plane-constraint option, creates a uniquely named sheet-metal component on the assembly XY plane and chooses Return"
 )]
 fn given_create_sheet_metal_and_return(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    set_plane_constraint(world, true);
+    confirm_component(world);
     pick_assembly_xy_plane(world);
     choose_return(world);
 }

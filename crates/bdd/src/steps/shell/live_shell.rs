@@ -185,7 +185,10 @@ fn verify_live_window_and_os_input(world: &mut BddWorld) {
         let center = win.center();
         dispatch_pointer_action(&mut world.provenance, PointerAction::Click, center)
             .expect("native OS click");
-        dispatch_scroll(&mut world.provenance, center, 1).expect("native OS scroll");
+        // One notch each way, thus a view under the pointer keeps its zoom.
+        for notches in [1, -1] {
+            dispatch_scroll(&mut world.provenance, center, notches).expect("native OS scroll");
+        }
     }
 }
 

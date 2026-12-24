@@ -87,6 +87,22 @@ pub struct GuiCommandState {
     pub transaction_open: bool,
     /// Where Return can go from a component that is edited in its assembly.
     pub in_place_returns: crate::declarative::GuiInPlaceReturns,
+    /// The Create In-Place Component window is open.
+    pub component_creation: Option<crate::GuiComponentCreation>,
+    /// The component whose Properties window is open.
+    pub component_properties: Option<crate::GuiComponentProperties>,
+    /// Place Constraint or Edit Constraint, or its warning, is open.
+    pub relationship_window: Option<crate::GuiRelationshipWindow>,
+    /// The Drive or the Modify window of a relationship is open.
+    pub motion_window: Option<crate::GuiMotionWindow>,
+    /// The notice before a component is suppressed or comes back is open.
+    pub suppression_notice: bool,
+    /// The Place Component window is open.
+    pub choosing_component: bool,
+    /// Components below the last click, for Select Other.
+    pub select_other: Option<crate::GuiPartSelectOther>,
+    /// The next drag in the viewport moves a component.
+    pub free_move_active: bool,
     /// The owner has a certified extrusion service.
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.
@@ -111,6 +127,14 @@ pub struct GuiCommandState {
     pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
     /// The running command of the drawing in front.
     pub sheet_tool: crate::GuiSheetTool,
+    /// The view that the user selected on the sheet in front.
+    pub selected_sheet_view: Option<String>,
+    /// A question about a drawing command that waits for its answer.
+    pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
+    /// The text of a note or of a caption that the user edits.
+    pub text_editor: Option<crate::GuiTextEditor>,
+    /// The panel of a base view waits for the file of its model.
+    pub chooses_model_file: bool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

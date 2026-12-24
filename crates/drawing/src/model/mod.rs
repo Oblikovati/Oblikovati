@@ -46,6 +46,8 @@ pub use dimension::{
 };
 pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
 pub use dimension_style::DrawingDimensionStyle;
+#[cfg(test)]
+mod dimension_unit_tests;
 pub(crate) use general_table::TableSortKey;
 pub use general_table::{
     DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
@@ -55,11 +57,15 @@ pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin,
 };
-pub use text_note::DrawingTextNoteDefinition;
+pub(crate) use text_note::sync_runs_with_text;
+pub use text_note::{DrawingTextNoteDefinition, DrawingTextStyleRun};
+mod cutting_line;
+mod detail_fence;
 mod section;
 mod section_legs;
 #[cfg(test)]
 mod section_legs_tests;
+pub(crate) use cutting_line::ARROW_MM;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,
     SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
@@ -105,6 +111,7 @@ mod tables_tests;
 mod validation;
 mod view;
 mod view_api_ops;
+mod view_label;
 mod view_placement;
 pub use annotation::DrawingAnnotationDefinition;
 pub use document::DrawingDocument;
@@ -119,3 +126,4 @@ pub use view::{
     AuxiliaryProjectionFrame, DrawingBaseViewDefinition, DrawingBaseViewEdit, DrawingViewLabelEdit,
     ProjectedDirection, format_scale, projected_orientation,
 };
+pub(crate) use view_placement::side_of_viewer;

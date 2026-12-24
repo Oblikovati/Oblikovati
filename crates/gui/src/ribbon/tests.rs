@@ -194,6 +194,8 @@ fn each_document_kind_opens_on_its_own_tab() {
             expected
         );
     }
+    let sheet_metal = document_tabs(&PART_RIBBON, false, false, false, false, true, false);
+    assert!(sheet_metal.contains(&RibbonTab::Model));
     let analysis_tabs = document_tabs(&PART_RIBBON, false, false, false, true, false, false);
     assert_eq!(
         contextual_tab(&analysis_tabs, false, false, false, true, false),

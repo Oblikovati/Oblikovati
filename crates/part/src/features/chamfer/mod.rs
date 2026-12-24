@@ -4,7 +4,7 @@
 mod panel;
 mod wire_add;
 use crate::feature::chamfer_options::ChamferMode;
-use crate::features::panel_values::{choice_value, edge_values, length_value};
+use crate::features::panel_values::{choice_value, edge_values, face_values, length_value};
 pub(crate) use wire_add::wire_add;
 
 use crate::{
@@ -60,6 +60,14 @@ const FIELDS: &[FieldBlueprint] = &[
         options: &["EqualDistance", "TwoDistances", "DistanceAndAngle"],
         default_selected: "EqualDistance",
         radio: false,
+    },
+    // The face that has the first distance; a chamfer with two sizes must know it.
+    FieldBlueprint::Selector {
+        id: "reference_face",
+        label: "Reference Face",
+        kind: SelectorKind::Face,
+        min_count: 0,
+        max_count: Some(1),
     },
     FieldBlueprint::Quantity {
         id: "distance2",
@@ -144,6 +152,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
         ("mode", choice_value(mode)),
+        (
+            "reference_face",
+            face_values(r.options.reference_face.as_slice()),
+        ),
         ("distance2", length_value(second, doc)),
         ("angle", expr_val(r.options.angle_deg, "deg")),
     ])

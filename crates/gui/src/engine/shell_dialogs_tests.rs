@@ -58,7 +58,18 @@ fn model_browser_renders_part_assembly_and_drawing_trees_with_dialogs() {
     req.commands.authoring = crate::GuiAuthoringContext::OtherDocument;
     if let Some(browser) = req.commands.browser.as_mut() {
         browser.kind = crate::GuiBrowserKind::Assembly;
-        browser.assembly_relationships = vec!["Mate:1".into()];
+        browser.assembly_relationships = vec![crate::GuiBrowserRelationship {
+            id: crate::GuiRelationshipId::Constraint(1),
+            name: "Mate:1".into(),
+            value: "5.000 mm".into(),
+            suppressed: false,
+            shown: true,
+            moves: true,
+            drives: true,
+            healthy: true,
+            other_half: None,
+            guards: None,
+        }];
     }
     assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
 

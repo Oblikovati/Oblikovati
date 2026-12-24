@@ -4,6 +4,8 @@
 //! Every apply returns `Err` on a real failure so the panel stays open with the error in the
 //! status bar; asset, layout, and search panels live in `shell_panel_apply_assets`.
 
+mod import;
+
 use super::DesktopRuntime;
 use oblikovati_api::{client::Caller, types::QUADRANT_NORTH, wire::*};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
@@ -33,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
             ShellPanelKind::AttachPointCloud => self.attach_typed_scan(spec),
             ShellPanelKind::SketchOptions => self.apply_sketch_options(spec),
+            ShellPanelKind::ImportBodies => self.import_typed_file(spec),
         }
     }
 

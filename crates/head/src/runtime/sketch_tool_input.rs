@@ -111,12 +111,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The position on the plane of the edited sketch and the pick radius there, in centimeters.
     pub(super) fn sketch_position(&mut self, pixel: [i32; 2]) -> Result<([f64; 2], f64), String> {
         let plane = self.edited_sketch_plane()?;
-        let point = self.place_on_plane(plane, pixel)?;
-        let beside = self.place_on_plane(plane, [pixel[0] + PICK_RADIUS_PIXELS, pixel[1]])?;
+        let point = self.sketch_plane_point(plane, pixel)?;
+        let beside = self.sketch_plane_point(plane, [pixel[0] + PICK_RADIUS_PIXELS, pixel[1]])?;
         Ok((point, (beside[0] - point[0]).hypot(beside[1] - point[1])))
     }
 
-    pub(super) fn place_on_plane(
+    pub(super) fn sketch_plane_point(
         &self,
         plane: ViewportPlaneFrame,
         pixel: [i32; 2],

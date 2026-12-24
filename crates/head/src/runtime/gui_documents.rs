@@ -40,6 +40,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
         self.apply_constraint_filters(&mut commands);
+        commands.text_editor = self.shown_text_editor();
+        commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
+        commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
         commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();
@@ -57,10 +60,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_sketch_pick(&mut commands);
         self.apply_measure(&mut commands);
         self.apply_gizmo_lines(&mut commands);
+        self.apply_free_move(&mut commands);
+        self.apply_placement(&mut commands);
+        self.apply_select_other(&mut commands);
+        commands.suppression_notice = self.frame.waiting_suppression.is_some();
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);
         self.apply_in_place_edit(&mut commands);
+        self.apply_component_creation(&mut commands);
+        self.apply_component_properties(&mut commands);
+        self.apply_relationship_window(&mut commands);
+        self.apply_motion_window(&mut commands);
         commands
     }
 
@@ -98,6 +109,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .documents()
             .iter()
+            .filter(|(id, _)| !self.workspace.is_background_document(**id))
             .map(|(&id, doc)| build_gui_doc_info(&self.workspace, id, doc, active_id))
             .collect();
         (
@@ -136,11 +148,11 @@ fn build_gui_doc_info<F: DocumentFiles>(
         id: id.raw(),
         name,
         type_: doc_kind_wire_label(doc.kind()).to_owned(),
+        sub_type: doc.metadata().sub_type.clone(),
         dirty: doc.is_dirty(),
         visible: true,
         active: active_id == Some(id),
         express: ws.is_express_document(id),
-        ..DocumentInfo::default()
     }
 }
 

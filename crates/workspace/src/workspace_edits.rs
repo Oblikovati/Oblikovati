@@ -230,6 +230,7 @@ impl WorkspaceState {
         {
             return Ok(Arc::clone(cached));
         }
+        self.evaluate_open_components(id);
         self.settle_assembly(id)?;
         let doc = self.require_assembly(id)?.document().clone();
         let snapshot = self.dependencies.evaluate_assembly(id, &doc)?;

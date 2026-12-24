@@ -77,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
     }
 
-    fn open_document_folder(&self, id: u64) -> Result<(), String> {
+    pub(super) fn open_document_folder(&self, id: u64) -> Result<(), String> {
         let documents = self.workspace.documents();
         let document = documents.iter().find(|(known, _)| known.raw() == id);
         let file = document.and_then(|(_, document)| document.path());

@@ -5,8 +5,9 @@ use super::ProjectionKey;
 use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, Sketch3DInfo, SketchInfo};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{
-    GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserSketch, GuiModelBrowser,
-    GuiOccurrencePath, GuiSketchLineStyle, declarative::model_browser::BrowserFeatureRow,
+    GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserRelationship,
+    GuiBrowserSketch, GuiModelBrowser, GuiOccurrencePath, GuiSketchLineStyle,
+    declarative::model_browser::BrowserFeatureRow,
 };
 
 pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
@@ -145,10 +146,7 @@ fn body(info: BodyInfo) -> GuiBrowserBody {
 }
 
 /// A constraint or a joint of the open assembly.
-pub(super) struct Relationship {
-    pub name: String,
-    pub components: [u64; 2],
-}
+pub(super) type Relationship = (GuiBrowserRelationship, [u64; 2]);
 
 /// Each component shows its relationships below its row, as the Relationships folder does for all.
 pub(super) fn occurrences(
@@ -163,10 +161,46 @@ pub(super) fn occurrences(
     for (row, id) in rows.iter_mut().zip(ids) {
         let own = relationships
             .iter()
-            .filter(|it| it.components.contains(&id));
-        row.relationships = own.map(|it| it.name.clone()).collect();
+            .filter(|(_, sides)| sides.contains(&id));
+        row.relationships = own.map(|own| seen_from(id, own)).collect();
     }
     rows
+}
+
+/// The row below a component knows the component on the other side; 0 is the assembly.
+fn seen_from(component: u64, (row, sides): &Relationship) -> GuiBrowserRelationship {
+    let other = sides.iter().find(|side| **side != component && **side != 0);
+    GuiBrowserRelationship {
+        other_half: other.copied(),
+        ..row.clone()
+    }
+}
+
+/// The API gives no structure and no document of a component, thus they come from the workspace.
+pub(super) fn show_facts(
+    rows: &mut [GuiBrowserOccurrence],
+    structures: Vec<[String; 2]>,
+    documents: Vec<[String; 2]>,
+) {
+    let facts = structures.into_iter().zip(documents);
+    for (row, ([default, own], [state, file])) in rows.iter_mut().zip(facts) {
+        row.bom_default = default;
+        row.bom_override = own;
+        row.model_state = state;
+        row.file = file;
+    }
+}
+
+/// `Default (Purchased)`, or the own structure of the component.
+pub(in crate::runtime) fn structure_text([default, own]: &[String; 2]) -> String {
+    let word = if own.is_empty() { default } else { own };
+    let mut letters = word.chars();
+    let first = letters.next().map(|letter| letter.to_ascii_uppercase());
+    let word: String = first.into_iter().chain(letters).collect();
+    match own.is_empty() {
+        true => format!("Default ({word})"),
+        false => word,
+    }
 }
 
 /// Each component of the assembly as a selected item, with the path of its row.
@@ -216,6 +250,8 @@ fn occurrence(
         virtual_: info.virtual_,
         bom_default: String::new(),
         bom_override: String::new(),
+        model_state: String::new(),
+        file: String::new(),
         deferred: false,
         error: None,
         relationships: Vec::new(),

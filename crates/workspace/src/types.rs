@@ -62,6 +62,8 @@ pub(crate) struct WorkspaceSessionScalars {
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
     pub(crate) express_documents: BTreeSet<DocumentId>,
+    /// Open only for the assemblies that use them; see `workspace_background`.
+    pub(crate) background_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
@@ -85,6 +87,7 @@ impl Default for WorkspaceSessionScalars {
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,
             express_documents: BTreeSet::new(),
+            background_documents: BTreeSet::new(),
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
@@ -98,6 +101,7 @@ impl Default for WorkspaceSessionScalars {
 impl WorkspaceSessionScalars {
     pub(crate) fn note_active(&mut self, id: DocumentId) {
         self.active_document = Some(id);
+        self.background_documents.remove(&id);
         self.activation_order.retain(|known| *known != id);
         self.activation_order.push(id);
     }

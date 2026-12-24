@@ -16,7 +16,7 @@ fn values(host: &dyn Caller) -> Vec<f64> {
 }
 
 /// A block 40 x 30 x 20 mm in a saved part.
-fn block(host: &dyn Caller) -> [u64; 2] {
+pub(crate) fn block(host: &dyn Caller) -> [u64; 2] {
     let part = create_document(host, "part", "Block");
     let sketch = call(host, METHOD_SKETCH_CREATE, json!({"plane": "xy"}))["sketchIndex"].clone();
     let size = json!({"sketchIndex": sketch, "width": "40 mm", "height": "30 mm"});
@@ -29,7 +29,7 @@ fn block(host: &dyn Caller) -> [u64; 2] {
     [part, feature["id"].as_u64().unwrap()]
 }
 
-fn front_view(host: &dyn Caller) -> u64 {
+pub(crate) fn front_view(host: &dyn Caller) -> u64 {
     let drawing = create_document(host, "drawing", "BlockDrawing");
     let model = json!({"fullDocumentName": "block.opd"});
     call(host, METHOD_DRAWING_SET_MODEL_REFERENCE, model);

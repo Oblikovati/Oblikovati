@@ -9,9 +9,10 @@ use oblikovati_workspace::DocumentFiles;
 const COMMAND: &str = "Inspect.Measure";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Start Measure; false for each other command.
+    /// Start Measure in the open 2D sketch. False for each other command, and without such a
+    /// sketch: then Measure is for the selected faces and edges of the model.
     pub(in crate::runtime) fn try_start_measure(&mut self, command: &str) -> Result<bool, String> {
-        if command != COMMAND {
+        if command != COMMAND || self.active_sketch_index().is_none() {
             return Ok(false);
         }
         if self.workspace.repl().active_tool().is_some() {
@@ -22,11 +23,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = "Measure: select a point or a curve".into();
         self.refresh_measure_report();
         Ok(true)
-    }
-
-    /// False for Measure without an open sketch: it cannot measure the model yet.
-    pub(in crate::runtime) fn can_measure(&self, command: &str) -> bool {
-        command != COMMAND || self.active_sketch_index().is_some()
     }
 
     /// Give a click in the open sketch to Measure; false when it does not run.

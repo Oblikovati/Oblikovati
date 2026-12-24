@@ -233,12 +233,10 @@ fn a_row_of_the_viewport_menu_is_one_menu_item_and_no_button() {
     request.commands.viewport_menu = Some(crate::GuiViewportMenu {
         token: 1,
         sectors: Vec::new(),
-        rows: vec![crate::GuiViewportMenuRow {
-            label: "Suppress All".into(),
-            checked: false,
-            enabled: true,
-            action: crate::GuiShellAction::RunCommand("Test.Row".into()),
-        }],
+        rows: vec![crate::GuiViewportMenuRow::new(
+            "Suppress All",
+            crate::GuiShellAction::RunCommand("Test.Row".into()),
+        )],
     });
     let mut engine = GuiFrameEngine::new().expect("engine");
     engine.frame(&request).expect("the menu opens");
@@ -249,6 +247,30 @@ fn a_row_of_the_viewport_menu_is_one_menu_item_and_no_button() {
         .map(|widget| widget.role)
         .collect();
     assert_eq!(roles, [GuiAccessibleRole::ListItem]);
+}
+
+/// A test context must not write its window places into the source tree (#4432).
+#[test]
+fn a_test_context_has_no_settings_file() {
+    assert_eq!(crate::test_context::create().ini_filename(), None);
+}
+
+/// A screen reader must hear "tree item" for a row of the browser, not "list item" (#4434).
+#[test]
+fn a_row_of_the_browser_is_a_tree_item() {
+    let row = |role| GuiAccessibleWidget {
+        role,
+        label: "Default Border".into(),
+        bounds: [0.0, 0.0, 90.0, 20.0],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: None,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::ListItem));
+    push_or_refresh_widget(&mut widgets, row(GuiAccessibleRole::TreeItem));
+    assert_eq!(widgets, vec![row(GuiAccessibleRole::TreeItem)]);
 }
 
 /// A list of 40 rows with a height for four of them.

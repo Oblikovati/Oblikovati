@@ -6,12 +6,7 @@ use oblikovati_api::{
         ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
         ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
     },
-    wire::{
-        ConstraintGeomRef, CreatePatternArgs, METHOD_ASSEMBLY_JOINTS_ADD_BALL,
-        METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL, METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
-        METHOD_ASSEMBLY_JOINTS_ADD_RIGID, METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
-        METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
-    },
+    wire::{ConstraintGeomRef, CreatePatternArgs},
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 
@@ -94,17 +89,6 @@ pub(super) fn remove_style_for_min_volume(min_volume_cm3: f64) -> ShrinkwrapRemo
         REMOVE_SMALL_PARTS
     } else {
         REMOVE_NONE
-    }
-}
-
-pub(super) fn joint_method_for_choice(choice: &str) -> &'static str {
-    match choice {
-        "Rotational" => METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
-        "Slider" => METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
-        "Cylindrical" => METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
-        "Planar" => METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
-        "Ball" => METHOD_ASSEMBLY_JOINTS_ADD_BALL,
-        _ => METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
     }
 }
 

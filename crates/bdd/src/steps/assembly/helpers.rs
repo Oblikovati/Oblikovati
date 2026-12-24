@@ -17,7 +17,9 @@ use oblikovati_api::{
 };
 use std::time::Duration;
 
-const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+/// The application takes about one typed character in a frame, and a software display shows ten
+/// frames in one second: a long name needs more than three seconds.
+const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -77,6 +79,39 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     })
 }
 
+/// The place of a widget on the screen. A menu has no visible part in its first frame, and a row of
+/// a long list needs the wheel, thus the first answer can have no place.
+pub(crate) fn shown_center(world: &mut BddWorld, query: &str) -> [i16; 2] {
+    const SETTLE_TIME: Duration = Duration::from_millis(500);
+    let found = wait_for_widget(world, query);
+    let placed = || world.find_widget(query).ok()?.center();
+    if let Some(center) = wait_for(SETTLE_TIME, placed) {
+        return center;
+    }
+    let shown = world.scroll_into_view(found);
+    let shown = shown.unwrap_or_else(|e| panic!("accessible widget {query:?}: {e}"));
+    let center = shown.center();
+    center.unwrap_or_else(|| panic!("accessible widget {query:?}: expected on the screen"))
+}
+
+/// The field with the name `label` gets the content `value`; typing needs one frame for each key.
+pub(crate) fn wait_for_field(world: &BddWorld, label: &str, value: &str) {
+    let deadline = std::time::Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        let nodes = world.query_widgets().expect("query accessible widgets");
+        let mut fields = nodes.iter().filter(|n| n.name == label);
+        if fields.any(|n| n.value == value) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "field {label:?}: expected {value:?}, got {:?}",
+            nodes.iter().find(|n| n.name == label).map(|n| &n.value)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
     let reached = || {
         world
@@ -119,6 +154,20 @@ pub(crate) fn right_click_widget_live(world: &mut BddWorld, query: &str) -> A11y
     world
         .right_click_widget(query)
         .unwrap_or_else(|e| panic!("right-click accessible widget {query:?}: {e}"))
+}
+
+/// Open the menu of a row of the Model Browser. The tab of a document can have the same name.
+pub(crate) fn right_click_browser_row(world: &mut BddWorld, name: &str) {
+    let row = || {
+        let nodes = world.query_widgets().ok()?;
+        let mut rows = nodes.iter().filter(|node| node.role == "tree item");
+        rows.find(|node| node.name == name)?.center()
+    };
+    let center = wait_for(WIDGET_WAIT_TIMEOUT, row)
+        .unwrap_or_else(|| panic!("browser row {name:?}: expected on the screen, found none"));
+    world
+        .right_click_at(center)
+        .unwrap_or_else(|e| panic!("right-click browser row {name:?}: {e}"));
 }
 
 pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
@@ -168,6 +217,12 @@ pub(crate) fn find_open_doc_id(world: &BddWorld, name: &str) -> u64 {
 }
 
 pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
+    show_document(world, id);
+    refresh_assembly_state(world);
+}
+
+/// Activate a document of each kind; a part has no occurrences to read.
+pub(crate) fn show_document(world: &mut BddWorld, id: u64) {
     record_wire(world, "documents.activate");
     world
         .client()
@@ -176,7 +231,6 @@ pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
         .activate(&ActivateDocumentArgs { id })
         .expect("documents.activate should succeed");
     world.shell.active_document_id = Some(id);
-    refresh_assembly_state(world);
 }
 
 /// Clicks the last (top-most, latest drawn) widget whose name equals `query`, or

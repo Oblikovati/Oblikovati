@@ -24,6 +24,14 @@ pub enum GuiShellAction {
     DrawingSheet(GuiDrawingSheetAction),
     /// A click on the sheet of the active drawing.
     PickSheet(crate::GuiSheetPick),
+    /// The right button at a point of the sheet: open the menu for the item there.
+    OpenSheetMenu(crate::GuiSheetPick),
+    /// The answer to [`crate::GuiDrawingPrompt`]: continue, or cancel.
+    AnswerDrawingPrompt(bool),
+    /// A change in the Format Text window, or its answer.
+    EditText(crate::GuiTextEdit),
+    /// The user closed the file dialog without a model for the base view.
+    CancelModelFile,
     /// The pointer moved to this point of the sheet of a drawing, while its command needs it.
     PointAtSheet(u64, [f64; 2]),
     OpenAssemblyBom,
@@ -45,6 +53,8 @@ pub enum GuiShellAction {
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
     DismissConstraintDialog,
+    /// The answer to the notice before a component is suppressed or comes back.
+    AnswerSuppression(bool),
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.
@@ -199,6 +209,14 @@ pub enum GuiShellAction {
     ConstrainSketch(crate::GuiSketchConstraint),
     SectionView(crate::GuiSectionViewAction),
     SketchMove(crate::GuiSketchMoveAction),
+    ComponentCreation(crate::GuiComponentCreationAction),
+    /// Place Component: the file, the turn, and the end of the command.
+    Placement(crate::GuiPlacementAction),
+    CloseComponentProperties,
+    /// Place Constraint, Edit Constraint, and the warning of the solver.
+    Relationship(crate::GuiRelationshipAction),
+    /// Drive and Modify of a relationship.
+    Motion(crate::GuiMotionAction),
     Dimension(crate::GuiDimensionAction),
     Save,
     UpdatePart,

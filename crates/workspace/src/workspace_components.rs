@@ -75,7 +75,7 @@ impl WorkspaceState {
         Ok(())
     }
 
-    fn direct_sources(&self, consumer: DocumentId) -> Vec<DocumentId> {
+    pub(crate) fn direct_sources(&self, consumer: DocumentId) -> Vec<DocumentId> {
         self.dependencies
             .edges()
             .into_iter()

@@ -69,8 +69,19 @@ fn shared_line(
     parent: &DrawingBaseViewDefinition,
     view: &DrawingBaseViewDefinition,
 ) -> Result<Option<[f64; 2]>, DrawingError> {
+    if view.alignment_broken {
+        return Ok(None);
+    }
+    side_of_viewer(parent, view)
+}
+
+/// The side of the parent, on the sheet, from which a view looks at the model.
+pub(crate) fn side_of_viewer(
+    parent: &DrawingBaseViewDefinition,
+    view: &DrawingBaseViewDefinition,
+) -> Result<Option<[f64; 2]>, DrawingError> {
     let is_iso = view.orientation == BASE_VIEW_ISO && view.auxiliary_frame.is_none();
-    if view.alignment_broken || view.detail.is_some() || is_iso {
+    if view.detail.is_some() || is_iso {
         return Ok(None);
     }
     let [parent, side] = [ViewFrame::of_view(parent), ViewFrame::of_view(view)];

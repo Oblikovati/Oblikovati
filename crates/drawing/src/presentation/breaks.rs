@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Breaks of a view: remove a middle part and move the two sides together.
 
-use super::ViewCurves;
+use super::{
+    ViewCurves,
+    shading::{Fill, clip},
+};
 use crate::{
     model::{
         DrawingBaseViewDefinition, DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle,
@@ -32,6 +35,11 @@ pub(super) fn shorten(shown: &mut ViewCurves, view: &DrawingBaseViewDefinition) 
             return;
         };
         shown.replace_each(|curve| cut.sides_of(curve));
+        shown.fills = shown
+            .fills
+            .iter()
+            .flat_map(|fill| cut.fills_of(fill))
+            .collect();
         let across = 1 - cut.axis;
         let reach = [
             bounds[0][across] - OVERSHOOT_MM,
@@ -77,21 +85,37 @@ fn sheet_break(view: &DrawingBaseViewDefinition, spec: &DrawingBreakSpec) -> She
 }
 
 impl SheetBreak {
-    fn sides_of(self, curve: &PlanarCurve) -> Vec<PlanarCurve> {
+    /// The border of each side that stays, with the movement of that side.
+    fn sides(self) -> [(PlanarBorder, [f64; 2]); 2] {
         let direction = |sign: f64| {
             let mut normal = [0.0; 2];
             normal[self.axis] = sign;
             normal
         };
-        let sides = [(1.0, self.start), (-1.0, self.end)];
-        sides
+        [(1.0, self.start), (-1.0, self.end)].map(|(sign, limit)| {
+            let border = PlanarBorder::HalfPlane {
+                normal: direction(sign),
+                offset: sign * limit,
+            };
+            (border, direction(sign * self.shift))
+        })
+    }
+
+    fn fills_of(self, fill: &Fill) -> Vec<Fill> {
+        let side = |(border, shift): (PlanarBorder, [f64; 2])| {
+            let (shade, points) = clip(fill, border)?;
+            let moved = points
+                .into_iter()
+                .map(|p| [p[0] + shift[0], p[1] + shift[1]]);
+            Some((shade, moved.collect()))
+        };
+        self.sides().into_iter().filter_map(side).collect()
+    }
+
+    fn sides_of(self, curve: &PlanarCurve) -> Vec<PlanarCurve> {
+        self.sides()
             .into_iter()
-            .flat_map(|(sign, limit)| {
-                let border = PlanarBorder::HalfPlane {
-                    normal: direction(sign),
-                    offset: sign * limit,
-                };
-                let shift = direction(sign * self.shift);
+            .flat_map(|(border, shift)| {
                 curve
                     .clip(&[border], GEOM_EPS)
                     .into_iter()

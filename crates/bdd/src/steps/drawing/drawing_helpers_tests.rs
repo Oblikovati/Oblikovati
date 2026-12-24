@@ -219,3 +219,23 @@ fn role_and_name_match_distinguishes_dialog_from_ribbon_button_and_substrings() 
     ));
     assert!(!has_node_with_role_and_name(&after_close, "", "Open"));
 }
+
+#[test]
+fn a_filled_view_differs_from_a_view_with_only_lines() {
+    use crate::steps::drawing::frame_probe::{RgbaImage, filled_part};
+    let paint = |is_ink: fn(u32, u32) -> bool| {
+        let colour = |i: u32| [if is_ink(i % 100, i / 100) { 120 } else { 255 }; 4];
+        RgbaImage {
+            width: 100,
+            height: 100,
+            pixels: (0..10_000).flat_map(colour).collect(),
+        }
+    };
+    let surface = paint(|x, y| (20..80).contains(&x) && (20..80).contains(&y));
+    let outline = paint(|x, y| {
+        let edge = |v: u32| v == 20 || v == 79;
+        (edge(x) && (20..80).contains(&y)) || (edge(y) && (20..80).contains(&x))
+    });
+    assert!(filled_part(&surface, [20, 20, 60, 60]) > 0.9);
+    assert!(filled_part(&outline, [20, 20, 60, 60]) < 0.1);
+}

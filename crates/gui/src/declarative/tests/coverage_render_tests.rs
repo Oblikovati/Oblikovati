@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless Dear ImGui render & interaction coverage tests for declarative surfaces:
 //! `GenericPropertyPanel` controls/validation, `DeclarativeCommandWindow` keyboard/callbacks,
-//! `DeclarativeSoftwareUpdate` edge states, `DeclarativeModelBrowser`, `part_select_other`,
+//! `DeclarativeSoftwareUpdate` edge states, `DeclarativeModelBrowser`, `select_other`,
 //! and `EngineDeclarativeDocks` host integration.
 
 use super::{StubTool, full_test_panel_spec, sample_catalog_and_router, *};
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::{GuiCommandState, GuiFrameEngine, GuiModelBrowser, GuiPartSelectOther};
+use crate::{GuiCommandState, GuiFrameEngine, GuiPartSelectOther};
 use imgui::Key;
 use oblikovati_api::types::PART_RIBBON;
 use oblikovati_command_core::{
@@ -249,61 +249,29 @@ fn model_browser_covers_closed_empty_and_direct_edit_feature() {
 }
 
 #[test]
-fn part_select_other_renders_candidates_and_empty_guards() {
+fn select_other_shows_the_active_candidate_in_its_button() {
     let area = WorkspaceArea {
         left: 100.0,
         top: 80.0,
         right: 900.0,
         bottom: 620.0,
     };
+    let state = GuiCommandState {
+        document: Some(3),
+        select_other: Some(GuiPartSelectOther {
+            candidates: vec!["Bolt:1".into(), "Plate:1".into()],
+            active_index: 1,
+        }),
+        ..GuiCommandState::default()
+    };
     let mut ctx = headless_context();
     let mut actions = Vec::new();
-
-    // 1. No browser state -> early return
-    let empty_state = GuiCommandState::default();
-    {
-        let ui = ctx.frame();
-        crate::declarative::part_select_other::draw(ui, &empty_state, area, &mut actions);
-    }
+    let guard = crate::accessibility::begin_frame_capture();
+    crate::declarative::select_other::draw(ctx.frame(), &state, area, &mut actions);
     let _ = ctx.render();
-
-    // 2. Empty candidate list -> early return
-    let no_candidates = GuiCommandState {
-        document: Some(3),
-        browser: Some(GuiModelBrowser {
-            part_select_other: Some(GuiPartSelectOther {
-                candidates: Vec::new(),
-                active_index: 0,
-            }),
-            ..GuiModelBrowser::default()
-        }),
-        ..GuiCommandState::default()
-    };
-    {
-        let ui = ctx.frame();
-        crate::declarative::part_select_other::draw(ui, &no_candidates, area, &mut actions);
-    }
-    let _ = ctx.render();
-
-    // 3. Populated candidates -> draws floating Select Other window with close button & rows
-    let populated = GuiCommandState {
-        document: Some(3),
-        browser: Some(GuiModelBrowser {
-            part_select_other: Some(GuiPartSelectOther {
-                candidates: vec!["Face 1".into(), "Edge 2".into(), "Vertex 3".into()],
-                active_index: 1,
-            }),
-            ..GuiModelBrowser::default()
-        }),
-        ..GuiCommandState::default()
-    };
-    for _ in 0..2 {
-        {
-            let ui = ctx.frame();
-            crate::declarative::part_select_other::draw(ui, &populated, area, &mut actions);
-        }
-        let _ = ctx.render();
-    }
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1.0, 1.0]);
+    assert!(widgets.iter().any(|widget| widget.label == "Plate:1 v"));
+    assert!(actions.is_empty());
 }
 
 #[test]

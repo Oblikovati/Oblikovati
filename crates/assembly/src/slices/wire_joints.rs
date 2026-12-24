@@ -199,7 +199,9 @@ fn apply_state(
     if let Some(locked) = args.locked.as_deref() {
         joint.locked = *locked;
     }
-    if !joint.locked {
+    // A locked joint goes to a position that the user asks for, and is then locked there.
+    let moves = [&args.gap, &args.linear_position, &args.angular_position];
+    if !joint.locked || moves.iter().any(|value| value.is_some()) {
         extras.locked = None;
     }
     let free = joint_freedom(&joint.type_);

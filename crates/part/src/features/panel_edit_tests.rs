@@ -123,3 +123,11 @@ fn a_feature_that_is_not_in_the_part_is_refused() {
     let error = edit(&mut part, FeatureId(99), &[("surface", ON)]).unwrap_err();
     assert!(error.contains("99"), "{error}");
 }
+
+/// A panel that was made with "20 mm" showed "2 cm" when the user opened it again.
+#[test]
+fn an_edit_panel_shows_lengths_in_the_unit_of_the_part() {
+    let (part, id) = box_part();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
+    assert_eq!(shown["distance"], typed("20 mm"));
+}

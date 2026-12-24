@@ -15,8 +15,8 @@ use crate::{
     workspace_catalog::start_slice_tool,
     workspace_state::WorkspaceState,
 };
-pub(crate) use helpers::display_mesh_options;
-use helpers::{collect_part_browser_items, collect_part_face_meshes, non_part_browser_items};
+use helpers::{collect_part_browser_items, non_part_browser_items};
+pub(crate) use helpers::{collect_part_face_meshes, display_mesh_options};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
@@ -396,7 +396,7 @@ impl WorkspaceState {
         Ok((faces, Some(sketches), browser))
     }
 
-    fn assembly_display_data(
+    pub(crate) fn assembly_display_data(
         &mut self,
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {

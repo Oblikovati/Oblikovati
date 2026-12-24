@@ -15,7 +15,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("tool.cancel", "Tool.Cancel"),
     ("Drawing.BreakOut", "Drawing.BreakOutView"),
     ("Drawing.Dimension", "Drawing.GeneralDimension"),
-    ("Drawing.NewSheet", "Drawing.AddSheet"),
     ("Drawing.Text", "Drawing.AddNote"),
     ("Surface.ZebraAnalysis", "Inspect.Zebra"),
     ("Inspect.ZebraAnalysis", "Inspect.Zebra"),
@@ -48,7 +47,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ),
     ("Work.Plane.ThreePoints", "WorkPlane.ThroughThreePoints"),
     ("Work.Plane.TwoCoplanarEdges", "WorkPlane.TwoEdges"),
-    ("Assembly.CreateInPlace", "Assembly.InPlaceEdit"),
     ("Assembly.Mate", "Assembly.Constraint"),
     ("Modify.BendPart", "Part.BendPart"),
     ("Modify.Finish", "Part.Finish"),
@@ -64,6 +62,8 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Work.Point", "Part.WorkPoint"),
     ("Work.UCS", "Part.Ucs"),
     ("Create.Derive", "Part.Derive"),
+    ("Create.Import", "Shell.Import"),
+    ("Part.Import", "Shell.Import"),
     ("Surface.EditCvs", "Surface.CvSculpt"),
     ("Surface.FitNurbsFromMesh", "Surface.FitSurface"),
     ("Manage.IMate", "Part.CreateIMate"),
@@ -78,26 +78,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
 const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
-    ("Assembly.Angle", "Assembly.Constraint", "type", "Angle"),
-    ("Assembly.Flush", "Assembly.Constraint", "type", "Flush"),
-    ("Assembly.Insert", "Assembly.Constraint", "type", "Insert"),
-    ("Assembly.Tangent", "Assembly.Constraint", "type", "Tangent"),
-    ("Assembly.JointBall", "Assembly.Joint", "type", "Ball"),
-    (
-        "Assembly.JointCylindrical",
-        "Assembly.Joint",
-        "type",
-        "Cylindrical",
-    ),
-    ("Assembly.JointPlanar", "Assembly.Joint", "type", "Planar"),
-    ("Assembly.JointRigid", "Assembly.Joint", "type", "Rigid"),
-    (
-        "Assembly.JointRotational",
-        "Assembly.Joint",
-        "type",
-        "Rotational",
-    ),
-    ("Assembly.JointSlider", "Assembly.Joint", "type", "Slider"),
     (
         "Assembly.CircularPattern",
         "Assembly.Pattern",
@@ -236,7 +216,6 @@ pub(in crate::runtime) fn panel_name(command: &str) -> &str {
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.
 pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Create.Decal",
-    "Create.Import",
     "Drawing.Balloon",
     "Drawing.ChamferNote",
     "Drawing.DeleteBreak",
@@ -281,12 +260,8 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Surface.AlignCPlane",
     "Surface.CenterPivot",
     "Surface.LocalAxes",
-    "Surface.RealizeMirror",
     "Surface.SetPivot",
     "Surface.Subd",
-    "Surface.SuspendSymmetry",
-    "Surface.Symmetry",
-    "Surface.SymmetryPlane",
     "View.Analysis",
     "View.CenterOfGravity",
     "View.MateGlyphs",
@@ -302,11 +277,39 @@ pub(in crate::runtime) fn is_unavailable(command: &str) -> bool {
     UNAVAILABLE_COMMANDS.contains(&panel_name(command))
 }
 
+/// Why a part command has no work: (command, reason).
+const REASONS: &[(&str, &str)] = &[
+    ("Create.Decal", NO_DECAL),
+    ("Part.Decal", NO_DECAL),
+    ("Manage.ExtractIFeature", NO_IFEATURE),
+    ("Manage.InsertIFeature", NO_IFEATURE),
+    ("Part.ExtractIFeature", NO_IFEATURE),
+    ("Part.InsertIFeature", NO_IFEATURE),
+    (
+        "Part.ShapeGenerator",
+        "the API has no methods for a shape study",
+    ),
+    ("Surface.CenterPivot", NO_PIVOT),
+    ("Surface.LocalAxes", NO_PIVOT),
+    ("Surface.SetPivot", NO_PIVOT),
+];
+const NO_DECAL: &str = "the view cannot draw the picture of a decal";
+const NO_IFEATURE: &str = "parts have no iFeature files";
+const NO_PIVOT: &str = "the transform manipulator of a surface has no pivot that can move";
+
+fn reason(command: &str) -> String {
+    let found = REASONS.iter().find(|(name, _)| *name == command);
+    found.map_or_else(String::new, |(_, reason)| format!(": {reason}"))
+}
+
 /// Refuse a command of the list or of the Command Manual by name. The caller first tries all places that can start it.
 pub(in crate::runtime) fn require_available(command: &str) -> Result<(), String> {
     let vocabulary = CommandVocabulary::default_vocabulary();
     if UNAVAILABLE_COMMANDS.contains(&command) || vocabulary.by_action_id(command).is_some() {
-        return Err(format!("{command} is not available in this version"));
+        let reason = reason(command);
+        return Err(format!(
+            "{command} is not available in this version{reason}"
+        ));
     }
     Ok(())
 }

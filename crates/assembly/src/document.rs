@@ -232,36 +232,18 @@ impl AssemblyDocument {
         self.touch();
     }
 
-    /// Return all authored assembly occurrence pattern recipes.
-    ///
-    /// # Example
-    /// ```
-    /// let d = oblikovati_assembly::AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "P");
-    /// assert!(d.patterns().is_empty());
-    /// ```
-    pub fn patterns(&self) -> &[AssemblyPatternRecipe] {
+    /// The patterns of an old file; the codec keeps them.
+    pub(crate) fn patterns(&self) -> &[AssemblyPatternRecipe] {
         &self.patterns
     }
 
-    /// Return all authored assembly relationship constraint recipes.
-    ///
-    /// # Example
-    /// ```
-    /// let d = oblikovati_assembly::AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "R");
-    /// assert!(d.relationships().is_empty());
-    /// ```
-    pub fn relationships(&self) -> &[AssemblyRelationshipRecipe] {
+    /// The constraints of an old file; the codec keeps them.
+    pub(crate) fn relationships(&self) -> &[AssemblyRelationshipRecipe] {
         &self.relationships
     }
 
-    /// Return all authored assembly kinematic joint recipes.
-    ///
-    /// # Example
-    /// ```
-    /// let d = oblikovati_assembly::AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "J");
-    /// assert!(d.joints().is_empty());
-    /// ```
-    pub fn joints(&self) -> &[AssemblyJointRecipe] {
+    /// The joints of an old file; the codec keeps them.
+    pub(crate) fn joints(&self) -> &[AssemblyJointRecipe] {
         &self.joints
     }
 

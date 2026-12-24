@@ -326,7 +326,7 @@ pub(crate) fn capture_drawing_frame(world: &mut BddWorld, tag: &str) {
 
 pub(crate) use super::canvas_coords::{
     click_until_any_widget, click_until_widget, click_widget_until_any_widget,
-    double_click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+    right_click_until_widget, sheet_mm_to_screen,
 };
 
 pub(crate) fn find_bounds(
