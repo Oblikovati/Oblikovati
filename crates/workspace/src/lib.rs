@@ -10,6 +10,8 @@ mod derived_sources;
 mod derived_tables;
 mod design_view_display;
 mod dispatch;
+mod drawing_models;
+mod drawing_save;
 mod drawing_section_line;
 mod drawing_sheet_scene;
 mod drawing_text_values;

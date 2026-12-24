@@ -174,7 +174,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn new_document_size(&mut self, kind: DocumentKind) -> Result<u64, WorkspaceError> {
         let document = blank_document(kind);
-        let (package, _) = encode_domain_package(&document, Path::new(""), &mut self.files, None)?;
+        let package = encode_domain_package(&document, None)?;
         let bytes = package.encode().map_err(codec_err)?;
         Ok(bytes.len() as u64)
     }

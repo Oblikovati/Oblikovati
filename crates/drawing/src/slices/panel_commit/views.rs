@@ -9,11 +9,12 @@ use crate::{
         ProjectedDirection, SectionDepthMode, stepped_line,
     },
     slices::{
+        DrawingCommandSlice,
         spec_view_fields::STYLES,
         view_panel::{self, DETAIL_SCALE},
         wire::{
-            decode_json, dispatch_wire, encode_json, find_view, next_view_name, parse_orientation,
-            parse_style, wire_err,
+            decode_json, encode_json, find_view, next_view_name, parse_orientation, parse_style,
+            wire_err,
         },
         wire_views_ext::auxiliary_view,
     },
@@ -58,6 +59,11 @@ fn add_base_with_projections(
     input: &PanelInput,
 ) -> Result<String, DomainError> {
     let mut base = add_base(doc, input)?;
+    let model = input.shown("model")?.trim();
+    if !model.is_empty() {
+        doc.set_view_model(sheet, &base, model)
+            .map_err(|cause| wire_err("model", cause))?;
+    }
     change(doc, sheet, &base, input)?;
     if let Some(name) = new_name(input)? {
         base = name.to_owned();
@@ -184,7 +190,7 @@ fn added(
     request: &impl serde::Serialize,
 ) -> Result<String, DomainError> {
     let request = encode_json(request)?;
-    let reply = dispatch_wire(doc, None, &[], method, &request)?;
+    let reply = DrawingCommandSlice::dispatch_wire(doc, None, method, &request)?;
     let reply: ViewResult = decode_json(method, &reply)?;
     Ok(reply.view.name)
 }

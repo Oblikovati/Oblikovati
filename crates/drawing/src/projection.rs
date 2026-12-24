@@ -2,7 +2,8 @@
 //! Exact HLR drawing view projection over immutable `EvaluatedPart` and `EvaluatedAssembly` snapshots.
 
 use crate::{
-    codec::SavedDrawingLine, model::DrawingBaseViewDefinition, presentation::SheetPresenter,
+    codec::SavedDrawingLine, model::DrawingBaseViewDefinition, models::DrawingModel,
+    presentation::SheetPresenter,
 };
 use oblikovati_api::types::{
     DrawingViewStyle, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE,
@@ -65,8 +66,8 @@ impl DrawingProjectionService {
         view: &DrawingBaseViewDefinition,
         part: &EvaluatedPart,
     ) -> Result<ProjectedDrawingView, DomainError> {
-        require_part_healthy(part)?;
-        project(views, view, vec![(part, IN_PLACE)])
+        validate_view_placement(view)?;
+        SheetPresenter::new(views, DrawingModel::Part(part).parts()?).present(view)
     }
 
     /// Show all the visible occurrences of an assembly in `view`, as for a part.
@@ -75,7 +76,8 @@ impl DrawingProjectionService {
         view: &DrawingBaseViewDefinition,
         assembly: &EvaluatedAssembly,
     ) -> Result<ProjectedDrawingView, DomainError> {
-        project(views, view, collect_assembly_instances(assembly)?)
+        validate_view_placement(view)?;
+        SheetPresenter::new(views, DrawingModel::Assembly(assembly).parts()?).present(view)
     }
 
     /// Sample shaded drawing triangles for an immutable [`EvaluatedPart`].
@@ -103,42 +105,7 @@ impl DrawingProjectionService {
     }
 }
 
-/// The place of a part that is the model of the drawing.
-#[rustfmt::skip]
-const IN_PLACE: [f64; 16] = [
-    1.0, 0.0, 0.0, 0.0,
-    0.0, 1.0, 0.0, 0.0,
-    0.0, 0.0, 1.0, 0.0,
-    0.0, 0.0, 0.0, 1.0,
-];
-
-fn project(
-    views: &[DrawingBaseViewDefinition],
-    view: &DrawingBaseViewDefinition,
-    instances: Vec<(&EvaluatedPart, [f64; 16])>,
-) -> Result<ProjectedDrawingView, DomainError> {
-    validate_view_placement(view)?;
-    SheetPresenter { views, instances }.present(view)
-}
-
-fn collect_assembly_instances(
-    assembly: &EvaluatedAssembly,
-) -> Result<Vec<(&EvaluatedPart, [f64; 16])>, DomainError> {
-    if assembly.occurrences().is_empty() {
-        return Err(proj_err(
-            "assembly",
-            "at least one visible evaluated occurrence",
-        ));
-    }
-    let mut instances = Vec::with_capacity(assembly.occurrences().len());
-    for occ in assembly.occurrences() {
-        require_part_healthy(&occ.part)?;
-        instances.push((occ.part.as_ref(), occ.world_transform));
-    }
-    Ok(instances)
-}
-
-fn require_part_healthy(part: &EvaluatedPart) -> Result<(), DomainError> {
+pub(crate) fn require_part_healthy(part: &EvaluatedPart) -> Result<(), DomainError> {
     for rec in part.health() {
         let unhealthy = matches!(
             rec.status,
@@ -156,7 +123,7 @@ fn require_part_healthy(part: &EvaluatedPart) -> Result<(), DomainError> {
     Ok(())
 }
 
-fn validate_view_placement(view: &DrawingBaseViewDefinition) -> Result<(), DomainError> {
+pub(crate) fn validate_view_placement(view: &DrawingBaseViewDefinition) -> Result<(), DomainError> {
     let ok = view.scale.is_finite()
         && view.scale > 0.0
         && view.center_x_mm.is_finite()

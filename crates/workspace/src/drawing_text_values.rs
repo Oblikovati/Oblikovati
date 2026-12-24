@@ -115,7 +115,7 @@ impl<F: DocumentFiles> Workspace<F> {
             _ => return Ok(None),
         };
         let front = self.state.active_document_id();
-        let source = front.and_then(|id| self.state.dependencies().primary_source_of(id));
+        let source = front.and_then(|id| self.state.own_model_of(id, drawing));
         let Some(source) = source.and_then(|id| self.state.document(id)) else {
             return Ok(None);
         };

@@ -8,7 +8,8 @@ use crate::{
         DrawingBreakStyle, DrawingDocument, are_related_views,
     },
     slices::{
-        wire::{dispatch_wire, encode_json, find_view, wire_err},
+        DrawingCommandSlice,
+        wire::{encode_json, find_view, wire_err},
         wire_views_ext::add_slice,
     },
 };
@@ -34,7 +35,7 @@ pub(super) fn add_break(
         ..AddBreakViewArgs::default()
     };
     let request = encode_json(&request)?;
-    dispatch_wire(doc, None, &[], METHOD_DRAWING_VIEWS_ADD_BREAK, &request)?;
+    DrawingCommandSlice::dispatch_wire(doc, None, METHOD_DRAWING_VIEWS_ADD_BREAK, &request)?;
     let is_structural = input.shown("break_style")? == "Structural";
     let edit = DrawingBreakEdit {
         style: Some(if is_structural {
@@ -67,7 +68,7 @@ pub(super) fn add_break_out(
         ..AddBreakoutViewArgs::default()
     };
     let request = encode_json(&request)?;
-    dispatch_wire(doc, None, &[], METHOD_DRAWING_VIEWS_ADD_BREAKOUT, &request)?;
+    DrawingCommandSlice::dispatch_wire(doc, None, METHOD_DRAWING_VIEWS_ADD_BREAKOUT, &request)?;
     let sheet = doc.active_sheet();
     let added = find_view(doc, sheet, &view)?.break_outs.last();
     let name = added.map(|item| item.name.clone()).unwrap_or_default();

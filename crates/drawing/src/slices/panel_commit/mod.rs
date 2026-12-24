@@ -33,8 +33,9 @@ pub(super) use table::HEADINGS;
 pub(super) use table_edit::table_tool;
 pub(super) use view_values::view_tool;
 
-use super::wire::{dispatch_wire, encode_json, wire_err};
+use super::wire::{encode_json, wire_err};
 use crate::model::DrawingDocument;
+use crate::slices::DrawingCommandSlice;
 use oblikovati_api::wire::{AddCenterlinesArgs, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES};
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -211,7 +212,7 @@ fn add_centerlines(doc: &mut DrawingDocument, input: &PanelInput) -> Result<Stri
     let name = String::new();
     let request = encode_json(&AddCenterlinesArgs { name, view_name })?;
     let method = METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES;
-    dispatch_wire(doc, None, &[], method, &request).map(|_| done)
+    DrawingCommandSlice::dispatch_wire(doc, None, method, &request).map(|_| done)
 }
 
 fn set_model(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {

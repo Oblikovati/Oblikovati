@@ -32,6 +32,22 @@ impl DrawingDocument {
         Ok(())
     }
 
+    /// Let a view and the views that come from it show `reference` in place of the own model of the
+    /// drawing. The drawing has no second name for its own model.
+    pub fn set_view_model(
+        &mut self,
+        sheet: usize,
+        name: &str,
+        reference: &str,
+    ) -> Result<(), DrawingError> {
+        super::validation::require_model_reference(reference)?;
+        let named = (reference != self.model_reference()).then(|| reference.to_owned());
+        let target = self.sheet_mut(sheet)?;
+        let index = view_index(target, name)?;
+        target.views[index].model_reference = named.filter(|name| !name.is_empty());
+        Ok(())
+    }
+
     /// Toggle whether smooth tangent edges are displayed on a named view.
     pub fn set_view_display_tangent_edges(
         &mut self,

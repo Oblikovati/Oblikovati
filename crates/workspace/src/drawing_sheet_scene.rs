@@ -3,7 +3,7 @@
 
 use crate::{
     DocumentFiles, OpenDocument, Workspace, WorkspaceDependencies, WorkspaceError,
-    host::evaluated_source_part, workspace_state::WorkspaceState,
+    drawing_models::OpenModels, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
     types::BOM_PARTS_ONLY,
@@ -12,9 +12,8 @@ use oblikovati_api::{
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_drawing::{
     DrawingCommandSlice, DrawingDocument, DrawingPartsListRow, DrawingSheetModel,
-    ProjectedDrawingView,
 };
-use oblikovati_foundation::{Defect, DocumentId, SheetScene};
+use oblikovati_foundation::{DocumentId, SheetScene};
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -69,66 +68,41 @@ fn shown_documents(links: &WorkspaceDependencies, id: DocumentId) -> BTreeSet<Do
 }
 
 fn sheet_scene(state: &mut WorkspaceState, id: DocumentId) -> Result<SheetScene, WorkspaceError> {
-    let source = state.dependencies().primary_source_of(id);
-    evaluate_source(state, source)?;
-    let projected = state.project_drawing(id);
-    let drawing = state.require_drawing(id)?.document();
-    scene_of(state, (id, drawing), source, projected)
+    let drawing = state.require_drawing(id)?.document().clone();
+    sheet_scene_of_copy(state, (id, &drawing))
 }
 
-/// What the active sheet of a changed copy of a drawing shows. The open drawing stays as it is.
+/// What the active sheet of a drawing shows, or of a changed copy; the open drawing stays as it is.
 pub(crate) fn sheet_scene_of_copy(
     state: &mut WorkspaceState,
     (id, drawing): (DocumentId, &DrawingDocument),
-    source: Option<DocumentId>,
 ) -> Result<SheetScene, WorkspaceError> {
-    evaluate_source(state, source)?;
-    let links = state.dependencies();
-    let projected = source.map(|source| links.project_from_source(drawing, source));
-    let projected = projected.transpose().map_err(WorkspaceError::from);
-    let projected = projected.map(|found| found.map_or_else(Vec::new, |(views, _)| views));
-    scene_of(state, (id, drawing), source, projected)
+    let models = state.drawing_models(id, drawing)?;
+    let model = sheet_model(state, (id, drawing), &models);
+    Ok(DrawingCommandSlice::sheet_scene(drawing, &model)?)
 }
 
-fn scene_of(
+fn sheet_model<'a>(
     state: &WorkspaceState,
     (id, drawing): (DocumentId, &DrawingDocument),
-    source: Option<DocumentId>,
-    projected: Result<Vec<ProjectedDrawingView>, WorkspaceError>,
-) -> Result<SheetScene, WorkspaceError> {
-    let (projected, defect) = match projected {
-        Ok(views) => (views, None),
-        Err(cause) => (Vec::new(), Some(views_defect(id, &cause))),
-    };
-    let part = source.and_then(|id| state.dependencies().part_snapshot(id).cloned());
-    let model = DrawingSheetModel {
-        projected,
-        part: part.as_deref(),
-        parts: parts_list_rows(state, source),
-    };
-    let mut scene = DrawingCommandSlice::sheet_scene(drawing, &model)?;
-    scene.defects.extend(defect);
-    Ok(scene)
+    models: &'a OpenModels,
+) -> DrawingSheetModel<'a> {
+    DrawingSheetModel {
+        parts: parts_list_rows(state, state.own_model_of(id, drawing)),
+        ..DrawingSheetModel::of_sheet(drawing, models.models())
+    }
 }
 
-/// Write the sheet that the display shows. A model that cannot be shown stops the export, because
-/// a file cannot tell its reader that views are missing.
+/// Write the sheet that the display shows.
 pub(crate) fn export_sheet_dxf(
     state: &mut WorkspaceState,
     id: DocumentId,
     request_json: &str,
 ) -> Result<String, WorkspaceError> {
-    let source = state.dependencies().primary_source_of(id);
-    evaluate_source(state, source)?;
-    let projected = state.project_drawing(id)?;
-    let part = source.and_then(|id| state.dependencies().part_snapshot(id).cloned());
-    let model = DrawingSheetModel {
-        projected,
-        part: part.as_deref(),
-        parts: parts_list_rows(state, source),
-    };
-    let drawing = state.require_drawing(id)?.document();
-    let reply = DrawingCommandSlice::export_dxf(drawing, &model, request_json)?;
+    let drawing = state.require_drawing(id)?.document().clone();
+    let models = state.drawing_models(id, &drawing)?;
+    let model = sheet_model(state, (id, &drawing), &models);
+    let reply = DrawingCommandSlice::export_dxf(&drawing, &model, request_json)?;
     Ok(reply)
 }
 
@@ -160,27 +134,4 @@ fn parts_list_row(row: BOMRowInfo) -> DrawingPartsListRow {
         description: row.description,
         quantity: row.quantity,
     }
-}
-
-fn views_defect(id: DocumentId, cause: &WorkspaceError) -> Defect {
-    let expected = "views that show the model of the drawing";
-    let at = id.raw().to_string();
-    Defect::new("drawing.views", at, cause.to_string(), expected)
-}
-
-/// Evaluate the model before its first projection, and a part also after each change.
-fn evaluate_source(
-    state: &mut WorkspaceState,
-    source: Option<DocumentId>,
-) -> Result<(), WorkspaceError> {
-    let Some(source) = source else {
-        return Ok(());
-    };
-    let part = evaluated_source_part(state, source);
-    part.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-    let model = state.document(source).and_then(OpenDocument::as_assembly);
-    if model.is_some() && state.dependencies().assembly_snapshot(source).is_none() {
-        state.evaluate_assembly(source)?;
-    }
-    Ok(())
 }

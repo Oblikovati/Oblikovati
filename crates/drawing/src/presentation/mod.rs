@@ -20,6 +20,7 @@ pub(crate) use window::boundary_window;
 
 use crate::{
     model::{DrawingBaseViewDefinition, DrawingDetailSpec},
+    models::PlacedPart,
     projection::{ProjectedDrawingView, SheetCurve, display_line, proj_err},
 };
 use oblikovati_api::types::DrawingViewStyle;
@@ -49,11 +50,16 @@ struct Look {
 
 /// The views of one sheet and the placed parts that they show.
 pub(crate) struct SheetPresenter<'a> {
-    pub views: &'a [DrawingBaseViewDefinition],
-    pub instances: Vec<(&'a EvaluatedPart, [f64; 16])>,
+    views: &'a [DrawingBaseViewDefinition],
+    instances: Vec<(&'a EvaluatedPart, [f64; 16])>,
 }
 
-impl SheetPresenter<'_> {
+impl<'a> SheetPresenter<'a> {
+    pub(crate) fn new(views: &'a [DrawingBaseViewDefinition], parts: Vec<PlacedPart<'a>>) -> Self {
+        let instances = parts.into_iter().map(|one| (one.part, one.place)).collect();
+        Self { views, instances }
+    }
+
     pub(crate) fn present(
         &self,
         view: &DrawingBaseViewDefinition,

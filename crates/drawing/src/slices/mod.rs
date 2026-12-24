@@ -40,6 +40,7 @@ mod wire_views_ext;
 pub use sheet_model::DrawingSheetModel;
 pub use wire::DRAWING_COMMAND_METHODS;
 
+use crate::models::DrawingModels;
 use crate::{
     model::{DrawingDocument, DrawingRecipe},
     projection::{DrawingProjectionService, ProjectedDrawingView},
@@ -233,29 +234,35 @@ impl DrawingCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, source_part, &[], method, request_json)
+        wire::dispatch_wire(
+            doc,
+            &DrawingModels::of_part(source_part),
+            &[],
+            method,
+            request_json,
+        )
     }
 
-    /// Dispatch a `drawing.*` wire request with source-part retrievable parameters `(name, value_mm)`.
+    /// Dispatch a `drawing.*` wire request with the open models and the retrievable parameters.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
     /// fn run(doc: &mut DrawingDocument) {
     ///     let params = vec![("d0".to_owned(), oblikovati_foundation::Quantity { value: 4.0, dimension: oblikovati_foundation::Dimension::Length })];
     ///     let _ = DrawingCommandSlice::dispatch_wire_with_params(
-    ///         doc, None, &params, "drawingDimensions.retrieve", r#"{"viewName":"Front"}"#,
+    ///         doc, &DrawingModels::default(), &params, "drawingDimensions.retrieve", r#"{"viewName":"Front"}"#,
     ///     );
     /// }
     /// ```
     pub fn dispatch_wire_with_params(
         doc: &mut DrawingDocument,
-        source_part: Option<&EvaluatedPart>,
+        models: &DrawingModels<'_>,
         source_params: &[(String, oblikovati_foundation::Quantity)],
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, source_part, source_params, method, request_json)
+        wire::dispatch_wire(doc, models, source_params, method, request_json)
     }
 
     /// Put the item of a finished panel on the active sheet. `source` is the text of the file
@@ -328,29 +335,35 @@ impl DrawingCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, source_part, &[], method, request_json)
+        wire::dispatch_query(
+            doc,
+            &DrawingModels::of_part(source_part),
+            &[],
+            method,
+            request_json,
+        )
     }
 
-    /// Dispatch a read-only `drawing.*` query with typed source-part parameters `(name, Quantity)`.
+    /// Dispatch a read-only `drawing.*` query with the open models and the retrievable parameters.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
     /// fn query(doc: &DrawingDocument) {
     ///     let params = vec![("d0".to_owned(), oblikovati_foundation::Quantity { value: 4.0, dimension: oblikovati_foundation::Dimension::Length })];
     ///     let _ = DrawingCommandSlice::dispatch_query_with_params(
-    ///         doc, None, &params, "drawingDimensions.listRetrievable", r#"{"viewName":"Front"}"#,
+    ///         doc, &DrawingModels::default(), &params, "drawingDimensions.listRetrievable", r#"{"viewName":"Front"}"#,
     ///     );
     /// }
     /// ```
     pub fn dispatch_query_with_params(
         doc: &DrawingDocument,
-        source_part: Option<&EvaluatedPart>,
+        models: &DrawingModels<'_>,
         source_params: &[(String, oblikovati_foundation::Quantity)],
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, source_part, source_params, method, request_json)
+        wire::dispatch_query(doc, models, source_params, method, request_json)
     }
 }
 

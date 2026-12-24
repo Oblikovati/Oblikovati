@@ -97,7 +97,7 @@ impl<F: DocumentFiles> Workspace<F> {
             .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
         self.state.refresh_links(id)?;
-        if kind == DocumentKind::Assembly {
+        if matches!(kind, DocumentKind::Assembly | DocumentKind::Drawing) {
             let _ = self.open_components_behind(id, version, guids)?;
         }
         Ok(id)
@@ -161,21 +161,18 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
         let express = self.state.refresh_express_view(id);
-        let snap = self.state.linked_part_snapshot(id);
+        let (views, mut warnings) = self.views_for_save((id, destination), version, guids)?;
         let (cam, proj) = self.state.camera_for_document(id);
         let ctx = SaveEncodeContext {
-            destination,
             display_name_override,
             copy,
             version,
             guids,
-            files: &mut self.files,
-            cached_part: snap.as_deref(),
+            views: views.as_ref(),
             camera: (&cam, proj),
             picture: self.state.session_scalars.document_pictures.get(&id),
         };
-        let (identity, bytes, mut warnings) =
-            encode_for_save(self.state.require_document(id)?, ctx)?;
+        let (identity, bytes) = encode_for_save(self.state.require_document(id)?, ctx)?;
         warnings.extend(express);
         Ok((identity, bytes, warnings))
     }

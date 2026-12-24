@@ -100,7 +100,7 @@ fn paste_sheet_copy_preserves_active_sheet_and_counts_copy() {
 }
 
 #[test]
-fn a_pasted_sheet_keeps_its_content_and_needs_the_same_model() {
+fn a_pasted_sheet_keeps_its_content_and_its_model() {
     let mut doc = DrawingDocument::new();
     doc.set_model_reference("block.opd").unwrap();
     let view = DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1.0, [100.0, 150.0]);
@@ -115,8 +115,15 @@ fn a_pasted_sheet_keeps_its_content_and_needs_the_same_model() {
         copied.sheets()[0].annotations
     );
 
+    let mut empty = DrawingDocument::new();
+    let index = empty.paste_sheet_from(&copied, 0).unwrap();
+    assert_eq!(empty.model_reference(), "block.opd");
+    assert_eq!(empty.sheets()[index].views, copied.sheets()[0].views);
+
     let mut other = DrawingDocument::new();
-    let refused = other.paste_sheet_from(&copied, 0).unwrap_err().to_string();
-    assert!(refused.contains("block.opd"), "{refused}");
-    assert_eq!(other.sheets().len(), 1);
+    other.set_model_reference("plate.opd").unwrap();
+    let index = other.paste_sheet_from(&copied, 0).unwrap();
+    let views = &other.sheets()[index].views;
+    let shown = views[0].resolved_model_reference(views, "plate.opd");
+    assert_eq!(shown, "block.opd");
 }
