@@ -69,12 +69,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// Arrow keys turn the view when no command and no text field uses them.
+    /// Arrow keys turn the view when no command, no text field, and no open list uses them.
     fn try_route_navigation_key(&mut self, event: &ViewportEvent) -> bool {
         let Some(command) = gestures::arrow_navigation(event) else {
             return false;
         };
-        if self.frame.want_text_input || self.workspace.repl().active_tool().is_some() {
+        let gui_has_keys = self.frame.want_text_input || self.frame.popup_open;
+        if gui_has_keys || self.workspace.repl().active_tool().is_some() {
             return false;
         }
         self.navigate_view(command);
