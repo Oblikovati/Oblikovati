@@ -5,6 +5,8 @@ mod live_dof;
 mod shared;
 mod shared_asserts;
 
+pub(crate) use shared::active_sketch_index;
+
 mod blocks_proj_group;
 mod constraints_group;
 mod dimensions_group;

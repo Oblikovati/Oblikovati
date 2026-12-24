@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 1) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -35,8 +36,8 @@ fn escape_click_radius_leader(world: &mut BddWorld) {
 #[then(
     "the radius value and leader are selected in blue and the arc returns to its unselected color"
 )]
-fn radius_selected_arc_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn radius_selected_arc_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the arc away from its endpoints and dimension leader")]
@@ -45,13 +46,15 @@ fn click_arc_away(world: &mut BddWorld) {
 }
 
 #[then("the arc is selected in blue and the radius annotation returns to its unselected color")]
-fn arc_selected_radius_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn arc_selected_radius_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the arc is selected in blue and the radius annotation returns to its unselected color",
+    );
 }
 
 #[then("the arc and radius dimension remain in place")]
-fn arc_and_radius_in_place(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn arc_and_radius_in_place(_world: &mut BddWorld) {
+    expect::not_implemented("the arc and radius dimension remain in place");
 }
 
 #[when("the user presses Escape without changing the value")]
@@ -72,8 +75,10 @@ fn click_radius_leader_arc_meeting(world: &mut BddWorld) {
 #[then(
     "a compact pick cue identifies a Dimension in Sketch1 and the radius annotation is selected"
 )]
-fn compact_cue_dim_and_selected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn compact_cue_dim_and_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a compact pick cue identifies a Dimension in Sketch1 and the radius annotation is selected",
+    );
 }
 
 #[when("the user opens the pick chooser")]
@@ -82,8 +87,8 @@ fn open_pick_chooser_at_last_click(world: &mut BddWorld) {
 }
 
 #[then("it lists a Dimension in Sketch1 followed by a Curve in Sketch1")]
-fn chooser_lists_dim_then_curve(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn chooser_lists_dim_then_curve(_world: &mut BddWorld) {
+    expect::not_implemented("it lists a Dimension in Sketch1 followed by a Curve in Sketch1");
 }
 
 #[when("the user chooses the Dimension candidate")]
@@ -92,13 +97,13 @@ fn choose_dim_candidate(world: &mut BddWorld) {
 }
 
 #[then("the chooser closes and the radius annotation is selected in blue")]
-fn chooser_closed_radius_blue(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn chooser_closed_radius_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the chooser closes and the radius annotation is selected in blue");
 }
 
 #[then("the chooser closes and the arc is selected in blue")]
-fn chooser_closed_arc_blue(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn chooser_closed_arc_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the chooser closes and the arc is selected in blue");
 }
 
 #[given("the user creates a rectangle with a parallel constraint between its top and bottom edges")]
@@ -137,15 +142,15 @@ fn click_same_glyph_again(world: &mut BddWorld) {
 
 #[then("the relation marking menu offers Hide and Hide All Constraints")]
 fn relation_menu_hide_and_hide_all(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::text_shown(world, &["Hide", "Hide All Constraints"]);
 }
 
 #[then("the marking menu closes and the relation remains selected")]
-fn menu_closes_relation_remains_selected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn menu_closes_relation_remains_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu closes and the relation remains selected");
 }
 
 #[then("both edges return to their unselected color")]
-fn both_tb_edges_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn both_tb_edges_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("both edges return to their unselected color");
 }

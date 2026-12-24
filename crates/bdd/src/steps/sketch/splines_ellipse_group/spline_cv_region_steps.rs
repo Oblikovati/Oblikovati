@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Control-vertex spline steps (`sketch/spline-control-vertex/region_steps.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,8 +27,8 @@ fn click_return_to_start_inside_and_boundary(world: &mut BddWorld) {
 }
 
 #[then("no loop is added and Calculate remains disabled")]
-fn no_loop_added(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn no_loop_added(_world: &mut BddWorld) {
+    expect::not_implemented("no loop is added and Calculate remains disabled");
 }
 
 #[when("the user selects an edge of the separate rectangle")]
@@ -37,10 +38,14 @@ fn select_separate_rectangle_edge_region(world: &mut BddWorld) {
 
 #[then("Sketch Loop1 is listed and that polygon fills blue")]
 #[then("Sketch Loop1 is listed and its region fills blue")]
-#[then("Calculate becomes enabled")]
 #[then("only the polygon comparison remains listed and filled")]
-fn sketch_loop1_listed(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn sketch_loop1_listed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("Calculate becomes enabled")]
+fn sketch_loop1_listed_2(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["Calculate"], true);
 }
 
 #[when("the user click the spline at the location used to open its curve menu")]
@@ -55,7 +60,8 @@ fn click_region_done(world: &mut BddWorld) {
 
 #[then("Region Properties closes and Ready returns")]
 fn region_props_closed_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::panel_open(world, &["Region Properties"], false);
+    expect::status(world, &["Ready"]);
 }
 
 #[given("the user zooms to show the return-to-start profile and its apparent join")]
@@ -79,8 +85,8 @@ fn expand_ambiguous_chooser(world: &mut BddWorld) {
 }
 
 #[then("it lists one Point Sketch1 and three Curve Sketch1 candidates")]
-fn ambiguous_chooser_lists_candidates(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn ambiguous_chooser_lists_candidates(_world: &mut BddWorld) {
+    expect::not_implemented("it lists one Point Sketch1 and three Curve Sketch1 candidates");
 }
 
 #[when("the user press the three recorded Escape keys without choosing a second endpoint")]
@@ -89,8 +95,8 @@ fn press_three_escapes(world: &mut BddWorld) {
 }
 
 #[then("Ready returns with no new constraint or visible shape change")]
-fn ready_no_new_constraint(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_no_new_constraint(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with no new constraint or visible shape change");
 }
 
 #[given("the viewport is zoomed to show the small spline and both endpoints")]
@@ -104,13 +110,13 @@ fn invoke_coincident_separated(world: &mut BddWorld) {
 }
 
 #[then("a pointed loop-shaped spline replaces the open bowed shape")]
-fn pointed_loop_replaces_open(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn pointed_loop_replaces_open(_world: &mut BddWorld) {
+    expect::not_implemented("a pointed loop-shaped spline replaces the open bowed shape");
 }
 
 #[then("the command requests a first selection again")]
-fn coincident_requests_first_again(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn coincident_requests_first_again(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests a first selection again");
 }
 
 #[when("the user open Region Properties and select the new spline boundary")]
@@ -125,12 +131,14 @@ fn click_region_calculate(world: &mut BddWorld) {
 
 #[then("area is 0.106 square millimeters and perimeter is 1.516 millimeters")]
 fn check_area_perimeter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["area", "0.106", "perimeter", "1.516 mm"]);
 }
 
 #[then("centroid relative to Sketch Origin is X 1.755 and Y 1.345 millimeters")]
-fn check_centroid(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn check_centroid(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "centroid relative to Sketch Origin is X 1.755 and Y 1.345 millimeters",
+    );
 }
 
 #[given(
@@ -146,11 +154,13 @@ fn given_confirmed_region_retained(world: &mut BddWorld) {
 }
 
 #[then("the open bowed spline returns with separated endpoints and 135 dimensions needed")]
-fn open_bowed_returns_135(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn open_bowed_returns_135(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the open bowed spline returns with separated endpoints and 135 dimensions needed",
+    );
 }
 
 #[then("the pointed joined profile returns with 133 dimensions needed")]
-fn pointed_joined_returns_133(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn pointed_joined_returns_133(_world: &mut BddWorld) {
+    expect::not_implemented("the pointed joined profile returns with 133 dimensions needed");
 }

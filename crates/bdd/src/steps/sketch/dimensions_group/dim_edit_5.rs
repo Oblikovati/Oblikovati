@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-edit` part 5 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the annotation shows 30.2 above 29.9")]
-fn annotation_302_above_299(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_302_above_299(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation shows 30.2 above 29.9");
 }
 
 #[when("Limits-Linear is selected and applied")]
@@ -16,8 +17,8 @@ fn limits_linear_selected_applied(world: &mut BddWorld) {
 }
 
 #[then("the annotation shows 29.9 - 30.2 on one line")]
-fn annotation_299_302(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_299_302(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation shows 29.9 - 30.2 on one line");
 }
 
 #[given("the user opens d63 Dimension Properties, selects Limits-Linear and applies it")]
@@ -37,13 +38,18 @@ fn replace_upper_31_apply(world: &mut BddWorld) {
 
 #[then("Upper shows 31.000 mm and the annotation shows 29.9 - 31")]
 fn upper_31000_annotation_299_31(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["31.000 mm"]);
+    expect::label_shown(world, "29.9 - 31");
 }
 
-#[then("Limits-Linear retains Upper 31.000 mm and Lower 29.900 mm")]
 #[given("Limits-Linear shows Upper 31.000 mm and Lower 29.900 mm")]
 fn limits_linear_31_299(world: &mut BddWorld) {
     ops::assert_sketch_healthy(world);
+}
+
+#[then("Limits-Linear retains Upper 31.000 mm and Lower 29.900 mm")]
+fn limits_linear_31_299_2(_world: &mut BddWorld) {
+    expect::not_implemented("Limits-Linear retains Upper 31.000 mm and Lower 29.900 mm");
 }
 
 #[given(
@@ -59,14 +65,16 @@ fn replace_upper_28_apply(world: &mut BddWorld) {
 }
 
 #[then("the dialog shows Upper 28.000 mm and Lower 29.900 mm without a warning")]
-fn dialog_28_299_no_warning(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn dialog_28_299_no_warning(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the dialog shows Upper 28.000 mm and Lower 29.900 mm without a warning",
+    );
 }
 
 #[then("the annotation shows 29.9 - 28")]
 #[then("the annotation returns to 29.9 - 28")]
 fn annotation_299_28(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "29.9 - 28");
 }
 
 #[given(
@@ -88,7 +96,7 @@ fn cancel_and_undo(world: &mut BddWorld) {
 
 #[then("the annotation returns to 29.9 - 31")]
 fn annotation_returns_299_31(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "29.9 - 31");
 }
 
 #[given(
@@ -110,7 +118,8 @@ fn replace_lower_27_apply(world: &mut BddWorld) {
 
 #[then("Lower shows 27.000 mm and the annotation shows 27 - 28")]
 fn lower_27_annotation_27_28(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["27.000 mm"]);
+    expect::label_shown(world, "27 - 28");
 }
 
 #[given(
@@ -126,13 +135,13 @@ fn lower_replaced_with_slash(world: &mut BddWorld) {
 }
 
 #[then("the slash is red")]
-fn slash_is_red(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn slash_is_red(_world: &mut BddWorld) {
+    expect::not_implemented("the slash is red");
 }
 
 #[then("the dialog retains the slash and the annotation remains 27 - 28")]
-fn retains_slash_and_27_28(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn retains_slash_and_27_28(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog retains the slash and the annotation remains 27 - 28");
 }
 
 #[when("OK is clicked and Dimension Properties is reopened")]
@@ -142,12 +151,12 @@ fn ok_and_reopen_props(world: &mut BddWorld) {
 
 #[then("Lower is 27.000 mm and Upper is 28.000 mm")]
 fn lower_27_upper_28(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Lower", "27.000 mm", "Upper", "28.000 mm"]);
 }
 
 #[then("the malformed replacement has not been retained")]
-fn malformed_not_retained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn malformed_not_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the malformed replacement has not been retained");
 }
 
 #[given("the user sets d63 to Limits-Linear with Upper 28 mm and Lower 27 mm")]

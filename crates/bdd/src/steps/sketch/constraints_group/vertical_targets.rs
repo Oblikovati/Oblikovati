@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `vertical` (vertical_targets) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,8 +27,8 @@ fn ellipse_major_axis_vertical_with_glyph(world: &mut BddWorld) {
 }
 
 #[then("Ready returns with the result retained")]
-fn ready_with_ellipse_result_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_with_ellipse_result_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the result retained");
 }
 
 #[then("the oblique form returns followed by the aligned form and glyph")]
@@ -51,13 +52,13 @@ fn created_line_becomes_vertical_with_glyph(world: &mut BddWorld) {
 }
 
 #[then("the line returns oblique and then becomes vertical again")]
-fn line_returns_oblique_then_vertical(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn line_returns_oblique_then_vertical(_world: &mut BddWorld) {
+    expect::not_implemented("the line returns oblique and then becomes vertical again");
 }
 
 #[then("the existing Horizontal lines remain in place")]
-fn existing_horizontal_lines_remain(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn existing_horizontal_lines_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the existing Horizontal lines remain in place");
 }
 
 #[given("the upper line already has Horizontal")]
@@ -66,13 +67,13 @@ fn verify_upper_line_has_horizontal(world: &mut BddWorld) {
 }
 
 #[then("Adding this constraint will over-constrain the sketch is displayed")]
-fn over_constrain_dialog_displayed(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn over_constrain_dialog_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("Adding this constraint will over-constrain the sketch is displayed");
 }
 
 #[then("Ready returns with the prior geometry retained")]
-fn ready_returns_prior_geometry_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_returns_prior_geometry_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the prior geometry retained");
 }
 
 #[given("the user creates an independent oblique line and applies Vertical to it")]
@@ -98,8 +99,8 @@ fn close_and_reopen_same_session(world: &mut BddWorld) {
 }
 
 #[then("the new line remains vertical in FRONT view")]
-fn reopened_new_line_remains_vertical(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn reopened_new_line_remains_vertical(_world: &mut BddWorld) {
+    expect::not_implemented("the new line remains vertical in FRONT view");
 }
 
 #[when("Vertical selects that line")]
@@ -108,6 +109,6 @@ fn vertical_selects_reopened_line(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns Ready with all three lines retained")]
-fn sketch_returns_ready_three_lines(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn sketch_returns_ready_three_lines(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns Ready with all three lines retained");
 }

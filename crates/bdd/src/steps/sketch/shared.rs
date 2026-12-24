@@ -15,7 +15,7 @@ use oblikovati_api::{
     },
 };
 
-pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
+pub(crate) fn active_sketch_index(world: &BddWorld) -> i64 {
     if let Some(id) = world.sketch.active_sketch_index.filter(|&id| id > 0) {
         return id;
     }

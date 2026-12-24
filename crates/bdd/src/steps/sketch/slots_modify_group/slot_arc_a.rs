@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-arc` (slot_arc_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,8 +27,8 @@ fn press_escape_reopen_width(world: &mut BddWorld) {
 }
 
 #[then("Edit Dimension shows the retained value 2 mm")]
-fn edit_dim_shows_2_mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn edit_dim_shows_2_mm(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension shows the retained value 2 mm");
 }
 
 #[given("the user opens the width dimension editor with 2 mm selected")]
@@ -41,8 +42,10 @@ fn type_3_and_return(world: &mut BddWorld) {
 }
 
 #[then("the curved band and caps visibly widen and the width annotation becomes 3")]
-fn curved_band_widens_annotation_3(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn curved_band_widens_annotation_3(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the curved band and caps visibly widen and the width annotation becomes 3",
+    );
 }
 
 #[given("the user edits the width from 2 mm to 3 mm and accepts it in this session")]
@@ -64,27 +67,37 @@ fn earlier_sweep_26282(world: &mut BddWorld) {
 
 #[then("their radii are 5.500 mm and 2.500 mm")]
 fn radii_55_and_25(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["5.500 mm", "2.500 mm"]);
 }
 
 #[then("Minimum Distance is 3.000 mm and Center Distance is 0.000 mm")]
 fn min_3_center_0(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "Minimum Distance",
+            "3.000 mm",
+            "Center Distance",
+            "0.000 mm",
+        ],
+    );
 }
 
 #[then("both retain the earlier displayed common center and sweep 262.82 degrees")]
-fn retain_center_and_sweep_26282(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn retain_center_and_sweep_26282(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both retain the earlier displayed common center and sweep 262.82 degrees",
+    );
 }
 
 #[then("width 2 and the narrower band return")]
-fn width_2_narrower_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn width_2_narrower_return(_world: &mut BddWorld) {
+    expect::not_implemented("width 2 and the narrower band return");
 }
 
 #[then("width 3 and the wider band return")]
-fn width_3_wider_return(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn width_3_wider_return(_world: &mut BddWorld) {
+    expect::not_implemented("width 3 and the wider band return");
 }
 
 #[given("the Arc Slot width is 3 mm with center radius input 4 mm")]
@@ -103,8 +116,8 @@ fn click_cancel_reopen_width(world: &mut BddWorld) {
 }
 
 #[then("the retained dimension is 3 mm")]
-fn retained_dimension_is_3_mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn retained_dimension_is_3_mm(_world: &mut BddWorld) {
+    expect::not_implemented("the retained dimension is 3 mm");
 }
 
 #[when("the user presses Escape to close the editor and Escape to exit Dimension")]
@@ -113,8 +126,8 @@ fn escape_close_editor_and_exit_dimension(world: &mut BddWorld) {
 }
 
 #[then("Ready returns and the earlier width 3 profile remains")]
-fn ready_and_width_3_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_and_width_3_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns and the earlier width 3 profile remains");
 }
 
 #[given(
@@ -150,13 +163,18 @@ fn open_measure_select_end_cap(world: &mut BddWorld) {
 }
 
 #[then("the selection is explicitly identified as Curve")]
-fn selection_identified_as_curve(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn selection_identified_as_curve(_world: &mut BddWorld) {
+    expect::not_implemented("the selection is explicitly identified as Curve");
 }
 
 #[then("its radius is 1.000 mm, diameter is 2.000 mm, length is 3.142 mm and angle is 180 degrees")]
 fn cap_1_2_3142_180(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "radius", "1.000 mm", "diameter", "2.000 mm", "length", "3.142 mm", "angle", "180",
+        ],
+    );
 }
 
 #[given("the reconstructed C-shaped slot outline has width 2 mm")]
@@ -170,13 +188,13 @@ fn magnify_and_measure_two_caps(world: &mut BddWorld) {
 }
 
 #[then("each cap has radius 1,000 mm, diameter 2,000 mm and sweep 180,00 deg")]
-fn each_cap_1_2_180(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn each_cap_1_2_180(_world: &mut BddWorld) {
+    expect::not_implemented("each cap has radius 1,000 mm, diameter 2,000 mm and sweep 180,00 deg");
 }
 
 #[then("each cap length is 3,142 mm")]
-fn each_cap_length_3142(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn each_cap_length_3142(_world: &mut BddWorld) {
+    expect::not_implemented("each cap length is 3,142 mm");
 }
 
 #[when("the user measures its outer and inner curved sides together")]
@@ -187,17 +205,25 @@ fn measure_outer_and_inner_together(world: &mut BddWorld) {
 #[then("Center Distance is 0,000 mm and Minimum Distance is 2,000 mm")]
 #[then("Center Distance is 0.000 mm and Minimum Distance is 2.000 mm")]
 fn center_0_min_2(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(
+        world,
+        &[
+            "Center Distance",
+            "0.000 mm",
+            "Minimum Distance",
+            "2.000 mm",
+        ],
+    );
 }
 
 #[then("their radii are 5,318 mm and 3,318 mm respectively")]
 fn radii_5318_3318(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["5.318 mm", "3.318 mm"]);
 }
 
 #[then("both sweeps are 196,37 deg with matching displayed centers")]
-fn sweeps_19637_matching_centers(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn sweeps_19637_matching_centers(_world: &mut BddWorld) {
+    expect::not_implemented("both sweeps are 196,37 deg with matching displayed centers");
 }
 
 #[given("the reconstructed prior C-shaped slot outline is visible")]

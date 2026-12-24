@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -34,23 +35,23 @@ fn choose_construction_and_press_m(world: &mut BddWorld) {
 
 #[then("diameter is 5.107 mm and radius is 2.553 mm")]
 fn expect_fixed_circle_diameter_radius(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["diameter", "5.107 mm", "radius", "2.553 mm"]);
 }
 
 #[then("length is 16.043 mm and sweep is 360 degrees")]
 fn expect_fixed_circle_length_sweep(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["length", "16.043 mm", "sweep", "360"]);
 }
 
 #[then("center is X -19.476 Y -6.213 Z 0.000 mm")]
 fn expect_fixed_circle_center(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["-19.476", "-6.213", "0.000"]);
 }
 
 #[then("these displayed values match the regular baseline")]
 #[then("the displayed size and center values match the baseline")]
-fn measure_matches_recorded_baseline(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn measure_matches_recorded_baseline(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user has used Show All Constraints to display the circle's Fix lock glyph")]
@@ -66,7 +67,8 @@ fn convert_to_construction_and_inspect_menu(world: &mut BddWorld) {
 #[then("Construction is checked and Remove Fix Constraints remains available")]
 #[then("Construction is checked and Remove Fix Constraints is available")]
 fn construction_checked_and_remove_fix_available(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+    expect::widget_checked(world, &["Construction"], true);
+    expect::widget_enabled(world, &["Remove Fix Constraints"], true);
 }
 
 #[when("the user dismiss the menu and undo then redo")]
@@ -75,13 +77,13 @@ fn dismiss_menu_and_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the continuous and broken circular outlines appear respectively")]
-fn continuous_and_broken_appear_respectively(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn continuous_and_broken_appear_respectively(_world: &mut BddWorld) {
+    expect::not_implemented("the continuous and broken circular outlines appear respectively");
 }
 
 #[then("the lock glyph remains and dimensions needed stays at sixteen")]
-fn lock_glyph_and_sixteen_dof(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn lock_glyph_and_sixteen_dof(_world: &mut BddWorld) {
+    expect::not_implemented("the lock glyph remains and dimensions needed stays at sixteen");
 }
 
 #[given("the user has measured the regular circle and then converted it to Construction")]
@@ -120,8 +122,10 @@ fn press_ctrl_s(world: &mut BddWorld) {
 }
 
 #[then("an owned message says the current environment must be exited before saving")]
-fn owned_message_exit_environment_before_saving(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn owned_message_exit_environment_before_saving(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "an owned message says the current environment must be exited before saving",
+    );
 }
 
 #[when("the user choose Cancel")]
@@ -130,8 +134,8 @@ fn choose_cancel_in_modal(world: &mut BddWorld) {
 }
 
 #[then("the active sketch and converted circle remain visible")]
-fn active_sketch_and_circle_remain_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn active_sketch_and_circle_remain_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the active sketch and converted circle remain visible");
 }
 
 #[given(
@@ -169,8 +173,8 @@ fn click_ribbon_format_construction(world: &mut BddWorld) {
 #[then("the top edge displays a broken construction pattern")]
 #[then("the edge remains visible with a broken construction pattern")]
 #[then("the edge remains in construction format")]
-fn top_edge_is_construction(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn top_edge_is_construction(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the top edge's Parallel constraint glyph without a modifier")]
@@ -180,10 +184,10 @@ fn click_parallel_glyph(world: &mut BddWorld) {
 
 #[then("the Parallel constraint is the only selected object")]
 fn parallel_constraint_only_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::selected(world, 1);
 }
 
 #[then("both parallel edges are highlighted")]
-fn both_parallel_edges_highlighted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn both_parallel_edges_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("both parallel edges are highlighted");
 }

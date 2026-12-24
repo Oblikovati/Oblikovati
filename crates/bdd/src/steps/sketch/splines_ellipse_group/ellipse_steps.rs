@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/steps.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,13 +14,13 @@ fn create_ellipse(world: &mut BddWorld) {
 
 #[then("a closed oval appears and the command requests another ellipse center")]
 #[then("a tilted closed oval appears and the command requests another center")]
-fn created_oval(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn created_oval(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the oval remains and the sketch returns to Ready")]
-fn ellipse_at_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ellipse_at_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the oval remains and the sketch returns to Ready");
 }
 
 #[given("Ellipse is active in an editable sketch")]
@@ -37,8 +38,8 @@ fn cancel_after_center(world: &mut BddWorld) {
 #[then("Ready returns with no new ellipse")]
 #[then("the MCAD Software returns to Ready with no new ellipse visible")]
 #[then("the MCAD Software is Ready with no additional ellipse visible")]
-fn cancelled_ellipse(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn cancelled_ellipse(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("I invoke Ellipse again, select a center and rotated first axis, and press Escape")]
@@ -64,8 +65,8 @@ fn select_center(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the first axis point")]
-fn asks_first_axis(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn asks_first_axis(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the first axis point");
 }
 
 #[when("I select the fixture first-axis point")]
@@ -77,9 +78,13 @@ fn select_first_axis(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests a point on the ellipse")]
+fn asks_perimeter(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests a point on the ellipse");
+}
+
 #[then("the prompt advances to Select point on ellipse")]
-fn asks_perimeter(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn asks_perimeter_2(world: &mut BddWorld) {
+    expect::status(world, &["Select point on ellipse"]);
 }
 
 #[given("the editable recorded fixture has clear canvas for a rotated ellipse")]
@@ -95,17 +100,17 @@ fn select_perimeter(world: &mut BddWorld) {
 
 #[then("the MCAD Software is Ready")]
 fn ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the oval disappears")]
-fn oval_removed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn oval_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the oval disappears");
 }
 
 #[then("the rotated oval returns")]
-fn oval_restored(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn oval_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the rotated oval returns");
 }
 
 #[when("I invoke Ellipse and select the fixture center")]
@@ -122,5 +127,5 @@ fn coincident_first_axis(world: &mut BddWorld) {
 
 #[then("the prompt remains Select first axis point without an error dialog")]
 fn first_axis_not_advanced(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select first axis point without an error dialog"]);
 }

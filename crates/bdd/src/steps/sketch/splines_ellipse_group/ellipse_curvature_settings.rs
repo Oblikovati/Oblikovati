@@ -2,15 +2,20 @@
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/curvature_settings.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the ellipse has Display Curvature enabled")]
 #[given("the ellipse has a sparse curvature comb enabled")]
 #[given("the ellipse has curvature display enabled")]
-#[then("curvature display stays enabled")]
 fn curvature_stays_enabled(world: &mut BddWorld) {
     common::verify_entities_min(world, 1);
+}
+
+#[then("curvature display stays enabled")]
+fn curvature_stays_enabled_2(_world: &mut BddWorld) {
+    expect::not_implemented("curvature display stays enabled");
 }
 
 #[when("the user choose Setup Curvature Display from its context menu")]
@@ -45,13 +50,15 @@ fn original_positions_recorded(world: &mut BddWorld) {
 }
 
 #[then("Curvature Settings shows two Minimum-to-Maximum sliders without numeric values")]
-fn slider_labels(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn slider_labels(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Curvature Settings shows two Minimum-to-Maximum sliders without numeric values",
+    );
 }
 
 #[then("OK and Apply are initially disabled")]
-fn buttons_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn buttons_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("OK and Apply are initially disabled");
 }
 
 #[when("the user advance the upper slider")]
@@ -70,8 +77,8 @@ fn restore_upper(world: &mut BddWorld) {
 }
 
 #[then("the thumb advances and the comb becomes denser")]
-fn expect_denser(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_denser(_world: &mut BddWorld) {
+    expect::not_implemented("the thumb advances and the comb becomes denser");
 }
 
 #[when("the user click Cancel")]
@@ -91,49 +98,49 @@ fn accept_settings(world: &mut BddWorld) {
 }
 
 #[then("the dialog remains open with the denser comb visible")]
-fn dialog_keeps_density(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn dialog_keeps_density(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog remains open with the denser comb visible");
 }
 
 #[then("the dialog closes and the denser comb remains")]
-fn cancel_keeps_applied_density(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn cancel_keeps_applied_density(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog closes and the denser comb remains");
 }
 
 #[then("the upper slider remains at its applied position")]
-fn reopen_applied_density(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn reopen_applied_density(_world: &mut BddWorld) {
+    expect::not_implemented("the upper slider remains at its applied position");
 }
 
 #[then("the lower slider remains at its original position")]
-fn scale_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn scale_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the lower slider remains at its original position");
 }
 
 #[then("the upper slider stays at its earlier position")]
-fn density_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn density_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the upper slider stays at its earlier position");
 }
 
 #[then("both slider thumbs are at their original positions")]
 #[then("the upper and lower thumbs have their earlier restored positions")]
-fn positions_restored(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn positions_restored(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the dialog closes and the earlier sparse comb returns")]
 #[then("the dialog closes and the earlier sparse comb is displayed")]
 #[then("the earlier comb envelope returns with curvature still enabled")]
-fn expect_initial_comb(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_initial_comb(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the dialog closes and curvature display remains enabled")]
-fn reopened_without_edits(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn reopened_without_edits(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog closes and curvature display remains enabled");
 }
 
 #[then("the comb envelope expands without a visible ellipse shape change")]
-fn envelope_expands(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn envelope_expands(_world: &mut BddWorld) {
+    expect::not_implemented("the comb envelope expands without a visible ellipse shape change");
 }

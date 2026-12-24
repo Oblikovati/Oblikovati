@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `concentric` (concentric_curves) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,13 +27,13 @@ fn expect_circle_at_ellipse_center_with_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the ellipse stays in its visible position and orientation")]
-fn expect_ellipse_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_ellipse_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the ellipse stays in its visible position and orientation");
 }
 
 #[then("the command requests its first arc, circle, or ellipse again")]
-fn expect_first_curve_again(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_first_curve_again(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests its first arc, circle, or ellipse again");
 }
 
 #[when("the user press Escape then undo and redo")]
@@ -41,8 +42,8 @@ fn escape_then_undo_and_redo(world: &mut BddWorld) {
 }
 
 #[then("the separate circle placement and accepted alignment return in turn")]
-fn expect_circle_undo_and_redo(world: &mut BddWorld) {
-    common::verify_undo_state(world);
+fn expect_circle_undo_and_redo(_world: &mut BddWorld) {
+    expect::not_implemented("the separate circle placement and accepted alignment return in turn");
 }
 
 #[given("`fixtures/cad/concentric/ellipse-horizontal-start.opd` is open with Sketch1 being edited")]
@@ -79,8 +80,8 @@ fn right_click_concentric_glyph(world: &mut BddWorld) {
 }
 
 #[then("the circle and ellipse are highlighted blue")]
-fn expect_circle_and_ellipse_blue(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_circle_and_ellipse_blue(_world: &mut BddWorld) {
+    expect::not_implemented("the circle and ellipse are highlighted blue");
 }
 
 #[then("both corresponding Concentric glyphs are highlighted red")]
@@ -129,11 +130,11 @@ fn expect_arc_at_circle_center_with_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the circle stays in its visible position")]
-fn expect_circle_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_circle_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the circle stays in its visible position");
 }
 
 #[then("Ready returns and the relation remains visible")]
-fn expect_ready_relation_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_ready_relation_visible(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns and the relation remains visible");
 }

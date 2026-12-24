@@ -2,13 +2,14 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 11) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("their parallel glyphs lose their red highlight")]
 #[then("their Parallel glyphs lose their selection highlight")]
-fn parallel_glyphs_not_red(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn parallel_glyphs_not_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user presses Escape and right-clicks empty sketch space")]
@@ -18,16 +19,16 @@ fn escape_and_right_click_empty(world: &mut BddWorld) {
 
 #[then("the circle center returns to its unselected color")]
 #[then("the circle center returns to its ordinary color")]
-fn circle_center_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn circle_center_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the rectangle and circle remain in place")]
 #[then("the rectangle, its visible glyphs, and the circle remain in place")]
 #[then("the rectangle, visible glyphs, and circle remain in place")]
 #[then("the circle and rectangle remain in place")]
-fn rect_and_circle_in_place(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn rect_and_circle_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -54,12 +55,14 @@ fn ready_rect_dim_selected(world: &mut BddWorld) {
 
 #[then("the marking menu does not offer Dimension Properties")]
 fn menu_no_dim_properties(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::text_absent(world, &["Dimension Properties"]);
 }
 
 #[then("the circle center is selected in blue and the point marking menu is shown")]
-fn circle_center_selected_point_menu(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn circle_center_selected_point_menu(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the circle center is selected in blue and the point marking menu is shown",
+    );
 }
 
 #[when("the user right-clicks the rectangle's dimension text")]
@@ -78,13 +81,13 @@ fn click_line(world: &mut BddWorld) {
 }
 
 #[then("the line becomes the selected sketch entity")]
-fn line_selected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn line_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the line becomes the selected sketch entity");
 }
 
 #[then("the viewport displays a distinct selected state")]
-fn selected_visible(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn selected_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport displays a distinct selected state");
 }
 
 #[when("the user clicks empty sketch space")]
@@ -93,8 +96,8 @@ fn click_empty(world: &mut BddWorld) {
 }
 
 #[then("the line is no longer selected")]
-fn selection_cleared(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn selection_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("the line is no longer selected");
 }
 
 #[given("the sketch contains a curve and a sketch tool is requesting a curve selection")]
@@ -108,8 +111,10 @@ fn hover_candidate_curve(world: &mut BddWorld) {
 }
 
 #[then("the candidate segment receives pointer highlight feedback before it is selected")]
-fn candidate_visible_before_selection(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn candidate_visible_before_selection(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the candidate segment receives pointer highlight feedback before it is selected",
+    );
 }
 
 #[given(
@@ -130,11 +135,13 @@ fn click_line_start_and_end(world: &mut BddWorld) {
 }
 
 #[then("the accepted segment appears in the sketch")]
-fn accepted_segment_appears(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn accepted_segment_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted segment appears in the sketch");
 }
 
 #[then("Line continues from its accepted endpoint with a later segment pending")]
-fn line_continues_pending(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn line_continues_pending(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Line continues from its accepted endpoint with a later segment pending",
+    );
 }

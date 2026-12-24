@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +22,8 @@ fn change_extrusion_depth_to_20mm(world: &mut BddWorld) {
 }
 
 #[then("the retained contour visibly lengthens")]
-fn contour_visibly_lengthens(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn contour_visibly_lengthens(_world: &mut BddWorld) {
+    expect::not_implemented("the retained contour visibly lengthens");
 }
 
 #[when("the user open Measure and select its depth segment")]
@@ -36,8 +37,8 @@ fn close_measure_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the contour shortens")]
-fn contour_shortens(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn contour_shortens(_world: &mut BddWorld) {
+    expect::not_implemented("the contour shortens");
 }
 
 #[when("the user redo the source edit")]
@@ -46,8 +47,8 @@ fn redo_source_edit(world: &mut BddWorld) {
 }
 
 #[then("the longer contour returns")]
-fn longer_contour_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn longer_contour_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the longer contour returns");
 }
 
 #[given(
@@ -70,6 +71,6 @@ fn close_and_reopen_saved_document(world: &mut BddWorld) {
 }
 
 #[then("the yellow contour remains visible with the source hidden")]
-fn yellow_contour_persists_with_hidden_source(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn yellow_contour_persists_with_hidden_source(_world: &mut BddWorld) {
+    expect::not_implemented("the yellow contour remains visible with the source hidden");
 }

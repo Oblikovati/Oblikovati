@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `new-sketch` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -14,13 +15,13 @@ fn metric_parts_created(world: &mut BddWorld) {
 #[then("y-z creates Part5 Sketch1 in RIGHT view")]
 #[then("x-z creates Part6 Sketch1 in TOP orientation")]
 #[then("no separate Start 2D Sketch action is needed in those routes")]
-fn observed_each_route(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn observed_each_route(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("No new sketch is restored accepted and verified")]
-fn restore_startup_baseline(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn restore_startup_baseline(_world: &mut BddWorld) {
+    expect::not_implemented("No new sketch is restored accepted and verified");
 }
 
 #[given("Part2 has Sketch1 and the Origin browser is expanded")]
@@ -35,18 +36,18 @@ fn start_on_xz(world: &mut BddWorld) {
 }
 
 #[then("Sketch2 is added in the Sketch editing environment")]
-fn second_sketch_active(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn second_sketch_active(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch2 is added in the Sketch editing environment");
 }
 
 #[then("the ViewCube reads TOP")]
-fn cube_reads_top(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn cube_reads_top(_world: &mut BddWorld) {
+    expect::not_implemented("the ViewCube reads TOP");
 }
 
 #[then("the empty sketch status reads Fully Constrained")]
-fn empty_fully_constrained(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn empty_fully_constrained(_world: &mut BddWorld) {
+    expect::not_implemented("the empty sketch status reads Fully Constrained");
 }
 
 #[when("the user invoke Start 2D Sketch and press Escape before choosing a plane")]
@@ -55,13 +56,13 @@ fn cancel_support_selection(world: &mut BddWorld) {
 }
 
 #[then("the reference-plane previews disappear")]
-fn no_support_previews(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_support_previews(_world: &mut BddWorld) {
+    expect::not_implemented("the reference-plane previews disappear");
 }
 
 #[then("the browser still contains only Sketch1")]
 fn only_first_sketch(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::browser_rows(world, &["Sketch1"], true);
 }
 
 #[given("selecting XZ Plane has created empty Sketch2")]
@@ -71,8 +72,8 @@ fn second_empty_sketch(world: &mut BddWorld) {
 
 #[then("Sketch2 remains active in the Sketch editing environment")]
 #[then("creation is not rolled back")]
-fn still_editing_second_sketch(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn still_editing_second_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user have created empty Sketch2 and chosen Finish Sketch")]
@@ -87,13 +88,13 @@ fn undo_sketch_step(world: &mut BddWorld) {
 }
 
 #[then("Sketch2 remains and its editing environment returns")]
-fn undo_finish_reenters_sketch(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn undo_finish_reenters_sketch(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch2 remains and its editing environment returns");
 }
 
 #[then("Sketch2 disappears from the model browser")]
 fn undo_creation_removes_sketch(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::browser_rows(world, &["Sketch2"], false);
 }
 
 #[when("the user press Ctrl+Y twice in sequence")]
@@ -102,6 +103,6 @@ fn redo_creation_and_finish(world: &mut BddWorld) {
 }
 
 #[then("creation and Finish Sketch are restored in order")]
-fn redo_restores_finished_sketch(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn redo_restores_finished_sketch(_world: &mut BddWorld) {
+    expect::not_implemented("creation and Finish Sketch are restored in order");
 }

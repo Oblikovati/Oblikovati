@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch rotate (constraint_steps part b) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,8 @@ fn home_then_minus(world: &mut BddWorld) {
 }
 
 #[then("the preview reverses from descending-right to rising-right")]
-fn preview_reverses_direction(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn preview_reverses_direction(_world: &mut BddWorld) {
+    expect::not_implemented("the preview reverses from descending-right to rising-right");
 }
 
 #[when("Apply is clicked and the settled result is observed")]
@@ -26,13 +27,15 @@ fn apply_and_observe(world: &mut BddWorld) {
 }
 
 #[then("Angle clears and the rising diagonal replaces the upper horizontal source")]
-fn angle_clears_rising_diagonal(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn angle_clears_rising_diagonal(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Angle clears and the rising diagonal replaces the upper horizontal source",
+    );
 }
 
 #[then("the lower horizontal reference remains")]
-fn lower_horizontal_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn lower_horizontal_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the lower horizontal reference remains");
 }
 
 #[given(
@@ -57,14 +60,19 @@ fn measure_diagonal_and_horizontal(world: &mut BddWorld) {
 
 #[then("each length is 116.334 mm and their included angle is 45.00 degrees")]
 #[then("both lengths remain 116.334 mm and their included angle remains 45.00 degrees")]
-fn check_measured_length_and_angle(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn check_measured_length_and_angle(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("minimum distance is 33.058 mm and maximum distance is 141.652 mm")]
-#[then("minimum and maximum distances remain 33.058 mm and 141.652 mm")]
 fn check_measured_min_max_distances(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["distance", "33.058 mm"]);
+    expect::text_shown(world, &["distance", "141.652 mm"]);
+}
+
+#[then("minimum and maximum distances remain 33.058 mm and 141.652 mm")]
+fn check_measured_min_max_distances_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["33.058 mm", "141.652 mm"]);
 }
 
 #[when("Measure is closed and Undo is pressed")]
@@ -73,13 +81,13 @@ fn measure_closed_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the upper source becomes horizontal again")]
-fn upper_source_horizontal_again(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn upper_source_horizontal_again(_world: &mut BddWorld) {
+    expect::not_implemented("the upper source becomes horizontal again");
 }
 
 #[then("the rising diagonal returns")]
-fn rising_diagonal_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn rising_diagonal_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the rising diagonal returns");
 }
 
 #[given("the user undoes and redoes the rotation in this session")]
@@ -120,8 +128,8 @@ fn click_sketch_browser_then_annotation(world: &mut BddWorld) {
 }
 
 #[then("no parameter reference is inserted and Angle remains 0.00 degrees")]
-fn no_param_ref_angle_zero(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn no_param_ref_angle_zero(_world: &mut BddWorld) {
+    expect::not_implemented("no parameter reference is inserted and Angle remains 0.00 degrees");
 }
 
 #[when("Escape closes Rotate and another Escape dismisses the candidate")]
@@ -130,6 +138,6 @@ fn escape_twice_closes_rotate(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software returns Ready without applying this trial")]
-fn mcad_returns_ready_no_trial(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn mcad_returns_ready_no_trial(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software returns Ready without applying this trial");
 }

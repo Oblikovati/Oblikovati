@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch move (rectangle_steps part a) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -74,15 +75,15 @@ fn when_click_target_1(world: &mut BddWorld) {
 #[then("Move returns to geometry selection without a question or error")]
 #[then("the placement accepts without a question or error")]
 #[then("Move returns to geometry selection without another warning")]
-fn then_move_accepted_no_error(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_move_accepted_no_error(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the rectangle widens with linked geometry shifting")]
 #[then("the rectangle widens and the linked circle shifts")]
 #[then("the same visible coupled deformation appears")]
-fn then_rect_widened_first(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_rect_widened_first(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks Done and measures the moved lower endpoint")]
@@ -97,14 +98,14 @@ fn when_measure_lower(world: &mut BddWorld) {
 }
 
 #[then("its position is (0.000, -174.642, -202.352) mm")]
-fn then_pos_target_1(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_pos_target_1(_world: &mut BddWorld) {
+    expect::not_implemented("its position is (0.000, -174.642, -202.352) mm");
 }
 
 #[then("its position is (0.000, -174.642, -186.644) mm")]
 #[then("its position remains (0.000, -174.642, -186.644) mm")]
-fn then_pos_target_2(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_pos_target_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user closes Measure and undoes")]
@@ -115,8 +116,8 @@ fn when_close_measure_and_undo(world: &mut BddWorld) {
 
 #[then("the earlier rectangle width and linked geometry return")]
 #[then("the original rectangle and linked circle positions return")]
-fn then_original_rect_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_original_rect_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -188,6 +189,8 @@ fn when_select_moved_edge_base(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software asks whether existing dimensions should be relaxed if necessary")]
-fn then_asks_dim_relax(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_asks_dim_relax(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software asks whether existing dimensions should be relaxed if necessary",
+    );
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -40,8 +41,8 @@ fn open_points_select_and_accept_create_points(world: &mut BddWorld) {
 }
 
 #[then("three point markers appear in an L-shaped arrangement")]
-fn three_point_markers_appear_in_l(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn three_point_markers_appear_in_l(_world: &mut BddWorld) {
+    expect::not_implemented("three point markers appear in an L-shaped arrangement");
 }
 
 #[given("the user opens Points, selects the workbook and opens File Open Options")]
@@ -60,8 +61,8 @@ fn select_create_lines_then_spline(world: &mut BddWorld) {
 }
 
 #[then("only the chosen radio option is selected")]
-fn only_chosen_radio_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn only_chosen_radio_selected(_world: &mut BddWorld) {
+    expect::not_implemented("only the chosen radio option is selected");
 }
 
 #[when("the user cancel Options and reopen it")]
@@ -71,12 +72,12 @@ fn cancel_options_and_reopen(world: &mut BddWorld) {
 
 #[then("Create points is selected again")]
 fn create_points_selected_again(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+    expect::selected(world, 1);
 }
 
 #[then("no imported geometry has been created")]
-fn no_imported_geometry_created(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn no_imported_geometry_created(_world: &mut BddWorld) {
+    expect::not_implemented("no imported geometry has been created");
 }
 
 #[given("the recorded initial sketch")]
@@ -90,8 +91,8 @@ fn open_points_and_cancel_file_selection(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready without visible new imported points")]
-fn returns_ready_without_new_points(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn returns_ready_without_new_points(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns to Ready without visible new imported points");
 }
 
 #[given("the user imports the three-row workbook with Create points in this session")]

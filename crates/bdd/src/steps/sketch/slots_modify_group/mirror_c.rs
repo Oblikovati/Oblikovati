@@ -2,19 +2,20 @@
 //! Black-box 2D Sketch `mirror` (mirror_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the dialog resets selections and disables Apply")]
 #[then("Mirror resets selection and disables Apply")]
 #[then("Mirror resets selection with Apply disabled")]
-fn then_mirror_resets_and_disables_apply(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_mirror_resets_and_disables_apply(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the reflected pair remains and Ready returns")]
-fn then_reflected_pair_remains_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_reflected_pair_remains_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the reflected pair remains and Ready returns");
 }
 
 #[when("the user undo once")]
@@ -23,8 +24,8 @@ fn when_undo_once(world: &mut BddWorld) {
 }
 
 #[then("both reflected lines disappear together while the sources remain")]
-fn then_both_reflected_disappear(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_both_reflected_disappear(_world: &mut BddWorld) {
+    expect::not_implemented("both reflected lines disappear together while the sources remain");
 }
 
 #[when("the user immediately redo")]
@@ -33,8 +34,8 @@ fn when_immediately_redo(world: &mut BddWorld) {
 }
 
 #[then("both reflected lines return")]
-fn then_both_reflected_return(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_both_reflected_return(_world: &mut BddWorld) {
+    expect::not_implemented("both reflected lines return");
 }
 
 #[given("a three-point interpolation spline and crossing vertical reference exist")]
@@ -49,7 +50,7 @@ fn when_open_mirror_select_spline(world: &mut BddWorld) {
 
 #[then("Apply and Self Symmetric remain disabled")]
 fn then_apply_and_self_sym_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_enabled(world, &["Apply", "Self Symmetric"], false);
 }
 
 #[when("the user activate Mirror line and select the crossing vertical line")]
@@ -59,7 +60,7 @@ fn when_activate_mirror_line_select_crossing_line(world: &mut BddWorld) {
 
 #[then("Apply and Self Symmetric become available")]
 fn then_apply_and_self_sym_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_enabled(world, &["Apply", "Self Symmetric"], true);
 }
 
 #[when("the user check Self Symmetric and click Apply")]
@@ -68,13 +69,13 @@ fn when_check_self_symmetric_and_apply(world: &mut BddWorld) {
 }
 
 #[then("the diagonal is replaced visibly by an arch about the reference")]
-fn then_diagonal_replaced_by_arch(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_diagonal_replaced_by_arch(_world: &mut BddWorld) {
+    expect::not_implemented("the diagonal is replaced visibly by an arch about the reference");
 }
 
 #[then("the dialog closes and the arch remains")]
-fn then_dialog_closes_and_arch_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_dialog_closes_and_arch_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog closes and the arch remains");
 }
 
 #[given(
@@ -90,13 +91,13 @@ fn given_self_symmetric_arch_applied(world: &mut BddWorld) {
 }
 
 #[then("the original diagonal spline is visible and Ready returns")]
-fn then_original_diagonal_visible_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_original_diagonal_visible_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the original diagonal spline is visible and Ready returns");
 }
 
 #[then("the arch is visible again and Ready returns")]
-fn then_arch_visible_again_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_arch_visible_again_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the arch is visible again and Ready returns");
 }
 
 #[given("the recorded sketch contains a separate lower circle and a vertical rectangle edge")]
@@ -115,13 +116,13 @@ fn when_activate_mirror_line_select_rect_edge(world: &mut BddWorld) {
 }
 
 #[then("a separate circle appears opposite the reference")]
-fn then_separate_circle_appears(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_separate_circle_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a separate circle appears opposite the reference");
 }
 
 #[then("the source circle remains")]
 fn then_source_circle_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[when("the user click Done and undo then redo")]
@@ -130,8 +131,8 @@ fn when_click_done_undo_redo(world: &mut BddWorld) {
 }
 
 #[then("the added circle disappears and returns")]
-fn then_added_circle_disappears_and_returns(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn then_added_circle_disappears_and_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the added circle disappears and returns");
 }
 
 #[given("the user finishes the sketch and saves the working native document")]
@@ -156,7 +157,7 @@ fn when_edit_saved_sketch_and_inspect_diameter(world: &mut BddWorld) {
 
 #[then("its retained value is 80 mm")]
 fn then_retained_value_is_80_mm(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["80 mm"]);
 }
 
 #[when("the user cancel parameter inspection and measure the reflected circle")]
@@ -166,10 +167,10 @@ fn when_cancel_inspection_and_measure_reflected(world: &mut BddWorld) {
 
 #[then("it reports diameter 80.000 mm and center (0.000, -129.560, -338.229) mm")]
 fn then_reflected_reports_80_and_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-129.560", "-338.229"]);
 }
 
 #[then("Measure closes and the reflected circle remains")]
-fn then_measure_closes_and_reflected_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn then_measure_closes_and_reflected_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Measure closes and the reflected circle remains");
 }

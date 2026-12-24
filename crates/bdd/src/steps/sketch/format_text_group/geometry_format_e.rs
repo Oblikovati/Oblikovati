@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch `geometry-format` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("a settled observation confirms no line type dialog is visible")]
-fn settled_no_lt_dialog_visible(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn settled_no_lt_dialog_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a settled observation confirms no line type dialog is visible");
 }
 
 #[given("the user selects the upper line, applies Dashed and opens Select Line Type through Other")]
@@ -34,18 +35,20 @@ fn click_load_then_browse(world: &mut BddWorld) {
 }
 
 #[then("the line type definition selector shows the available LIN files")]
-fn selector_shows_lin_files(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn selector_shows_lin_files(_world: &mut BddWorld) {
+    expect::not_implemented("the line type definition selector shows the available LIN files");
 }
 
 #[then("the filename field initially shows acadiso")]
-fn filename_initially_shows_acadiso(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn filename_initially_shows_acadiso(_world: &mut BddWorld) {
+    expect::not_implemented("the filename field initially shows acadiso");
 }
 
 #[then("Load Line Types returns with no available row selected and OK disabled")]
-fn load_returns_no_selection_ok_disabled(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn load_returns_no_selection_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Load Line Types returns with no available row selected and OK disabled",
+    );
 }
 
 #[when("the user navigates the definition selector to the disposable folder")]
@@ -54,8 +57,8 @@ fn navigate_selector_to_disposable_folder(world: &mut BddWorld) {
 }
 
 #[then("the selector shows `acadiso.lin` and `scenario-lines.lin`")]
-fn selector_shows_both_lin_files(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn selector_shows_both_lin_files(_world: &mut BddWorld) {
+    expect::not_implemented("the selector shows `acadiso.lin` and `scenario-lines.lin`");
 }
 
 #[when("the user clicks Cancel without opening a definition file")]
@@ -81,8 +84,8 @@ fn select_candidate_lin_and_open(world: &mut BddWorld) {
 }
 
 #[then("Load Line Types shows the available definitions with OK disabled")]
-fn load_shows_definitions_ok_disabled(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn load_shows_definitions_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Load Line Types shows the available definitions with OK disabled");
 }
 
 #[when("the user select CENTER")]
@@ -102,8 +105,8 @@ fn expand_format_still_selected_upper_line(world: &mut BddWorld) {
 }
 
 #[then("its properties remain Dashed, Default color and 0.61 mm")]
-fn properties_remain_dashed_default_061(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn properties_remain_dashed_default_061(_world: &mut BddWorld) {
+    expect::not_implemented("its properties remain Dashed, Default color and 0.61 mm");
 }
 
 #[given(
@@ -132,13 +135,13 @@ fn page_select_lt_to_bottom(world: &mut BddWorld) {
 }
 
 #[then("its last row is Double Dash Triple Dot")]
-fn select_lt_last_row_double_dash_triple_dot(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn select_lt_last_row_double_dash_triple_dot(_world: &mut BddWorld) {
+    expect::not_implemented("its last row is Double Dash Triple Dot");
 }
 
 #[then("the current fixture list has no BORDER row")]
-fn select_lt_has_no_border(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn select_lt_has_no_border(_world: &mut BddWorld) {
+    expect::not_implemented("the current fixture list has no BORDER row");
 }
 
 #[when("the user clicks Load, browses to the candidate definition file and opens it")]
@@ -152,16 +155,16 @@ fn pages_available_list_to_end(world: &mut BddWorld) {
 }
 
 #[then("the definition inventory extends through ACAD_ISO15W100")]
-fn inventory_extends_through_acad_iso(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn inventory_extends_through_acad_iso(_world: &mut BddWorld) {
+    expect::not_implemented("the definition inventory extends through ACAD_ISO15W100");
 }
 
 #[then("OK remains disabled because no definition is selected")]
-fn ok_remains_disabled_no_selection(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn ok_remains_disabled_no_selection(_world: &mut BddWorld) {
+    expect::not_implemented("OK remains disabled because no definition is selected");
 }
 
 #[then("the sketch returns without a new line type assignment")]
-fn sketch_returns_no_new_lt_assignment(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn sketch_returns_no_new_lt_assignment(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns without a new line type assignment");
 }

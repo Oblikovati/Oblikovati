@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("status changes from 243 to 249 dimensions needed")]
-fn status_changes_to_249(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn status_changes_to_249(_world: &mut BddWorld) {
+    expect::not_implemented("status changes from 243 to 249 dimensions needed");
 }
 
 #[given(
@@ -55,15 +56,17 @@ fn user_hides_show_format(world: &mut BddWorld) {
 }
 
 #[then("continuous default-format connecting segments are visible")]
-fn default_format_connecting_segments_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn default_format_connecting_segments_visible(_world: &mut BddWorld) {
+    expect::not_implemented("continuous default-format connecting segments are visible");
 }
 
 #[then(
     "the existing line uses its default-format display and the connecting segments remain visible"
 )]
-fn existing_line_default_display_and_connecting_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn existing_line_default_display_and_connecting_visible(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the existing line uses its default-format display and the connecting segments remain visible",
+    );
 }
 
 #[when("the user undoes once")]
@@ -75,28 +78,31 @@ fn user_undoes_once(world: &mut BddWorld) {
 #[then(
     "the existing line's assigned formatting returns and the sketch still shows 249 dimensions needed"
 )]
-fn assigned_formatting_returns_status_249(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn assigned_formatting_returns_status_249(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the added connecting geometry disappears and status returns to 243")]
 #[then(
     "the imported connecting geometry disappears and the sketch returns to 243 dimensions needed"
 )]
-fn connecting_geometry_disappears_status_243(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn connecting_geometry_disappears_status_243(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the original imported point markers remain")]
 #[then("the imported point markers remain")]
-fn imported_point_markers_remain(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+fn imported_point_markers_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the connecting geometry returns and status displays 249")]
 #[then("the connecting geometry returns and the sketch shows 249 dimensions needed")]
-fn connecting_geometry_returns_249(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn connecting_geometry_returns_249(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `constraint-settings` (settings_options) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,13 +17,15 @@ fn open_constraint_options(world: &mut BddWorld) {
 }
 
 #[then("Edit dimension when created and Create dimensions from input values are checked")]
-fn general_options_checked(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn general_options_checked(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Edit dimension when created and Create dimensions from input values are checked",
+    );
 }
 
 #[then("Warn of overconstrained condition is selected")]
-fn warn_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn warn_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Warn of overconstrained condition is selected");
 }
 
 #[when("the user choose Inference")]
@@ -31,13 +34,15 @@ fn choose_inference(world: &mut BddWorld) {
 }
 
 #[then("Infer constraints and Persist constraints and all nine types are checked")]
-fn inference_selected(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn inference_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Infer constraints and Persist constraints and all nine types are checked",
+    );
 }
 
 #[then("Parallel and perpendicular priority is selected")]
-fn relative_priority_selected(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn relative_priority_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Parallel and perpendicular priority is selected");
 }
 
 #[when("the user choose Relax Mode")]
@@ -46,8 +51,8 @@ fn choose_relax(world: &mut BddWorld) {
 }
 
 #[then("Enable Relax Mode is unchecked and dependent controls are disabled")]
-fn relax_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn relax_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Enable Relax Mode is unchecked and dependent controls are disabled");
 }
 
 #[when("the user cancel and close Application Options")]
@@ -57,7 +62,7 @@ fn close_options(world: &mut BddWorld) {
 
 #[then("the sketch returns to Ready")]
 fn sketch_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[given(
@@ -73,8 +78,10 @@ fn open_options_to_sketch(world: &mut BddWorld) {
 }
 
 #[then("Enable Relax Mode is unchecked and its dependent controls are disabled")]
-fn relax_and_dependents_disabled(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn relax_and_dependents_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Enable Relax Mode is unchecked and its dependent controls are disabled",
+    );
 }
 
 #[when("the user click Cancel and close Application Options")]
@@ -128,6 +135,6 @@ fn all_glyphs_disappear(world: &mut BddWorld) {
 }
 
 #[then("visible geometry and dimension annotations remain")]
-fn geometry_and_dimensions_remain(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn geometry_and_dimensions_remain(_world: &mut BddWorld) {
+    expect::not_implemented("visible geometry and dimension annotations remain");
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/curvature.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,8 +18,8 @@ fn enable_curvature(world: &mut BddWorld) {
 }
 
 #[then("a green comb appears around the ellipse")]
-fn green_comb_is_drawn(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn green_comb_is_drawn(_world: &mut BddWorld) {
+    expect::not_implemented("a green comb appears around the ellipse");
 }
 
 #[when("the user right-click its curve again")]
@@ -28,7 +29,8 @@ fn open_curve_menu(world: &mut BddWorld) {
 
 #[then("Display Curvature is checked and Setup Curvature Display is offered")]
 fn checked_with_settings(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_checked(world, &["Display Curvature"], true);
+    expect::text_shown(world, &["Setup Curvature Display"]);
 }
 
 #[when("the user click the checked Display Curvature option")]
@@ -42,6 +44,6 @@ fn open_menu_and_toggle_off(world: &mut BddWorld) {
 }
 
 #[then("the comb disappears and the ellipse remains visible")]
-fn only_ellipse_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn only_ellipse_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the comb disappears and the ellipse remains visible");
 }

@@ -2,19 +2,20 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 3) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the horizontal sides are blue and their relation glyphs are red")]
 #[then("both of its glyphs remain red and both related sides remain blue")]
-fn horizontal_sides_blue_glyphs_red(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn horizontal_sides_blue_glyphs_red(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the vertical sides and their relation glyphs return to their unselected colors")]
 #[then("the vertical sides and their glyphs return to their unselected colors")]
-fn vertical_sides_and_glyphs_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn vertical_sides_and_glyphs_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks the other glyph for the same horizontal-side relation")]
@@ -41,8 +42,8 @@ fn click_crossing_open_chooser(world: &mut BddWorld) {
 
 #[then("the chooser lists two curve candidates belonging to the active sketch")]
 #[then("the expanded chooser lists two curve candidates")]
-fn chooser_lists_two_curves(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn chooser_lists_two_curves(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user chooses the first curve candidate")]
@@ -56,26 +57,34 @@ fn choose_second_crossing_curve(world: &mut BddWorld) {
 }
 
 #[then("the chooser closes and the left rectangle edge is selected in blue along its full length")]
+fn left_rect_edge_selected_full(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the chooser closes and the left rectangle edge is selected in blue along its full length",
+    );
+}
+
 #[then("the left edge remains selected in blue")]
-fn left_rect_edge_selected_full(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn left_rect_edge_selected_full_2(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the chooser closes and the horizontal line is selected in blue along its full length")]
-fn horizontal_crossing_selected_full(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn horizontal_crossing_selected_full(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the chooser closes and the horizontal line is selected in blue along its full length",
+    );
 }
 
 #[then("the horizontal line is in its unselected color")]
 #[then("the horizontal line remains in its unselected color")]
 #[then("the crossing horizontal line remains in its unselected color")]
-fn crossing_line_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn crossing_line_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the left rectangle edge is in its unselected color")]
-fn left_rect_edge_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn left_rect_edge_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the left rectangle edge is in its unselected color");
 }
 
 #[given("no sketch command is active and the left rectangle edge is selected")]
@@ -89,13 +98,15 @@ fn reclick_left_rect_edge(world: &mut BddWorld) {
 }
 
 #[then("the candidate list closes and the compact curve cue remains visible")]
-fn candidate_list_closes_cue_visible(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn candidate_list_closes_cue_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the candidate list closes and the compact curve cue remains visible");
 }
 
 #[then("the compact cue closes and the rectangle's left edge appears selected in blue")]
-fn cue_closes_left_edge_blue(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn cue_closes_left_edge_blue(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the compact cue closes and the rectangle's left edge appears selected in blue",
+    );
 }
 
 #[when("the user clicks empty viewport space outside the chooser")]
@@ -104,13 +115,13 @@ fn click_empty_outside_chooser(world: &mut BddWorld) {
 }
 
 #[then("the expanded list and compact cue close")]
-fn expanded_list_and_cue_close(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn expanded_list_and_cue_close(_world: &mut BddWorld) {
+    expect::not_implemented("the expanded list and compact cue close");
 }
 
 #[then("both crossing curves appear in their unselected color")]
-fn both_crossing_curves_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn both_crossing_curves_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("both crossing curves appear in their unselected color");
 }
 
 #[given("the user creates a two-point rectangle and a linear dimension on its top edge")]

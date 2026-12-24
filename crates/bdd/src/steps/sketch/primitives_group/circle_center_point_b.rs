@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `circle-center-point` (circle_center_point_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,9 +19,13 @@ fn click_inside_circle(world: &mut BddWorld) {
 #[then("the circle remains in its unselected color")]
 #[then("both circle perimeters remain in their unselected color")]
 #[then("both complete circle perimeters appear in their unselected color")]
+fn circles_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
 #[then("neither circle is selected")]
-fn circles_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn circles_unselected_2(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[when("the user clicks the circle perimeter and right-clicks empty sketch space")]
@@ -29,13 +34,15 @@ fn click_circle_perimeter_and_rc(world: &mut BddWorld) {
 }
 
 #[then("the complete circle perimeter is blue and its center marker is unselected")]
-fn perimeter_blue_center_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn perimeter_blue_center_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the complete circle perimeter is blue and its center marker is unselected",
+    );
 }
 
 #[then("the context menu offers Display Curvature and Repeat Center Point Circle")]
 fn context_offers_curvature_and_repeat(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Display Curvature", "Repeat Center Point Circle"]);
 }
 
 #[when("the user presses Escape and clicks the circle center")]
@@ -44,20 +51,22 @@ fn escape_and_click_center(world: &mut BddWorld) {
 }
 
 #[then("the center marker is blue and the perimeter returns to its unselected color")]
-fn center_blue_perimeter_unselected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn center_blue_perimeter_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the center marker is blue and the perimeter returns to its unselected color",
+    );
 }
 
 #[then("the context menu does not offer Display Curvature")]
 fn context_no_curvature(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_absent(world, &["Display Curvature"]);
 }
 
 #[then("the circle remains in place")]
 #[then("both circles remain in place")]
 #[then("both circles and the dimension remain in place")]
-fn circles_remain_in_place(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn circles_remain_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -112,8 +121,8 @@ fn click_lower_crossing_open_chooser(world: &mut BddWorld) {
 
 #[then("the chooser lists two Curve candidates belonging to the active sketch")]
 #[then("the captured chooser lists two Curve candidates belonging to the active sketch")]
-fn chooser_lists_two_curves(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn chooser_lists_two_curves(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r"^the chooser closes and the complete (left|right) circle is blue$")]
@@ -136,13 +145,15 @@ fn other_circle_unselected(world: &mut BddWorld, side: String) {
 
 #[then("the left circle is selected and the right circle is unselected")]
 #[then("the complete left circle is selected and the right circle is unselected")]
-fn left_selected_right_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn left_selected_right_unselected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the complete right circle is selected and the left circle is unselected")]
-fn right_selected_left_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn right_selected_left_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the complete right circle is selected and the left circle is unselected",
+    );
 }
 
 #[given("the left circle perimeter is selected with no menu open")]

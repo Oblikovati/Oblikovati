@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `circle-center-point` (circle_center_point_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,12 +13,14 @@ fn click_left_center(world: &mut BddWorld) {
 
 #[then("the left center marker is selected in blue")]
 fn left_center_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::selected(world, 1);
 }
 
 #[then("both complete circle perimeters and the other center remain in their unselected color")]
-fn both_perimeters_and_right_center_unselected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn both_perimeters_and_right_center_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both complete circle perimeters and the other center remain in their unselected color",
+    );
 }
 
 #[when("the user presses Escape and clicks the right circle center without a modifier")]
@@ -28,8 +31,10 @@ fn escape_and_click_right_center(world: &mut BddWorld) {
 #[then(
     "the right center marker is selected in blue and the left center returns to its unselected color"
 )]
-fn right_center_selected_left_unselected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn right_center_selected_left_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the right center marker is selected in blue and the left center returns to its unselected color",
+    );
 }
 
 #[given("the user creates two intersecting circles and a separate arc with a radius dimension")]
@@ -45,8 +50,10 @@ fn click_arc_radius_leader(world: &mut BddWorld) {
 }
 
 #[then("the radius dimension returns to its unselected color and its pick cue closes")]
-fn radius_dim_unselected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn radius_dim_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the radius dimension returns to its unselected color and its pick cue closes",
+    );
 }
 
 #[given("an editable metric sketch with a midpoint line")]
@@ -67,7 +74,7 @@ fn select_recorded_center(world: &mut BddWorld) {
 
 #[then("the status displays a radius of 0.000 mm")]
 fn zero_radius_status(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["radius", "0.000 mm"]);
 }
 
 #[when("the user enter 6 in the active size field")]
@@ -83,8 +90,10 @@ fn typed_center_and_diameter(world: &mut BddWorld) {
 }
 
 #[then("the command returns to center selection with a 6 mm circle dimension retained")]
-fn back_to_center(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn back_to_center(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the command returns to center selection with a 6 mm circle dimension retained",
+    );
 }
 
 #[when("I exit and measure the circle")]
@@ -95,12 +104,14 @@ fn exit_and_measure(world: &mut BddWorld) {
 
 #[then("its diameter is 6.000 mm and radius is 3.000 mm")]
 fn six_millimetres(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["diameter", "6.000 mm", "radius", "3.000 mm"]);
 }
 
 #[then("its global center is (0.000, 6.553, -12.440) mm within displayed precision")]
-fn global_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn global_center(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "its global center is (0.000, 6.553, -12.440) mm within displayed precision",
+    );
 }
 
 #[given("the recorded circle has a driving diameter dimension equal to 6 mm")]
@@ -129,12 +140,12 @@ fn exit_dimension_and_measure(world: &mut BddWorld) {
 
 #[then("diameter is 8.000 mm and radius is 4.000 mm")]
 fn eight_millimetres(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["diameter", "8.000 mm", "radius", "4.000 mm"]);
 }
 
 #[then("its measured center remains (0.000, 6.553, -12.440) mm")]
 fn center_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0.000", "6.553", "-12.440"]);
 }
 
 #[when("I close Measure and undo the edit")]
@@ -144,8 +155,8 @@ fn close_and_undo(world: &mut BddWorld) {
 }
 
 #[then("the visible dimension and extent return to 6 mm")]
-fn back_to_six(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn back_to_six(_world: &mut BddWorld) {
+    expect::not_implemented("the visible dimension and extent return to 6 mm");
 }
 
 #[when("I redo the edit")]

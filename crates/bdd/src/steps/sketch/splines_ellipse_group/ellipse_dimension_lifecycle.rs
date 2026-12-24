@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Ellipse steps (`sketch/ellipse/dimension_lifecycle.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,8 +19,8 @@ fn place_minor(world: &mut BddWorld) {
 }
 
 #[then("the minor-radius editor opens with 2.9788523 mm selected")]
-fn editor_shows_minor(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn editor_shows_minor(_world: &mut BddWorld) {
+    expect::not_implemented("the minor-radius editor opens with 2.9788523 mm selected");
 }
 
 #[when("4 is entered and Escape cancels the editor")]
@@ -28,8 +29,8 @@ fn cancel_value(world: &mut BddWorld) {
 }
 
 #[then("the placed dimension remains annotated 2.979")]
-fn annotation_retained(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+fn annotation_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the placed dimension remains annotated 2.979");
 }
 
 #[when("its annotation is reopened")]
@@ -38,8 +39,8 @@ fn reopen(world: &mut BddWorld) {
 }
 
 #[then("the editor retains expression 2.9788523 mm")]
-fn retained_expression(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn retained_expression(_world: &mut BddWorld) {
+    expect::not_implemented("the editor retains expression 2.9788523 mm");
 }
 
 #[given("the reopened minor-radius expression is selected")]
@@ -58,13 +59,13 @@ fn accept_minor(world: &mut BddWorld) {
 }
 
 #[then("the ellipse grows vertically and its vertical annotation becomes 4")]
-fn minor_changed(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn minor_changed(_world: &mut BddWorld) {
+    expect::not_implemented("the ellipse grows vertically and its vertical annotation becomes 4");
 }
 
 #[then("its horizontal annotation remains 8")]
 fn major_retained(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::label_shown(world, "8");
 }
 
 #[when("Escape exits General Dimension")]
@@ -73,8 +74,8 @@ fn exit_dimension(world: &mut BddWorld) {
 }
 
 #[then("the edited ellipse remains visible")]
-fn ellipse_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn ellipse_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the edited ellipse remains visible");
 }
 
 #[given("the recorded ellipse has a driving minor-radius dimension storing 4 mm")]
@@ -95,8 +96,8 @@ fn dismiss_refusal(world: &mut BddWorld) {
 }
 
 #[then("General Dimension remains active with annotations 8 and 4 visible")]
-fn dimensions_remain(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+fn dimensions_remain(_world: &mut BddWorld) {
+    expect::not_implemented("General Dimension remains active with annotations 8 and 4 visible");
 }
 
 #[when("the minor-radius dimension is reopened")]
@@ -106,7 +107,7 @@ fn reopen_minor(world: &mut BddWorld) {
 
 #[then("its stored expression is 4 mm")]
 fn retained_minor_value(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["4 mm"]);
 }
 
 #[when("Escape closes the editor and another Escape exits the command")]
@@ -116,7 +117,8 @@ fn close_dimension_command(world: &mut BddWorld) {
 
 #[then("Ready appears and the ellipse remains visible")]
 fn ready_with_ellipse(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Ready"]);
+    expect::sketch_has(world, "ellipse", 1);
 }
 
 #[given("the fixture sketch contains the ellipse with annotations 8 and 4")]
@@ -130,8 +132,10 @@ fn finish_dimensioned_sketch(world: &mut BddWorld) {
 }
 
 #[then("the ellipse and its dimension annotations remain visible in the oblique view")]
-fn dimensions_after_finish(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+fn dimensions_after_finish(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the ellipse and its dimension annotations remain visible in the oblique view",
+    );
 }
 
 #[when("the sketch is right-clicked in the browser")]
@@ -141,7 +145,8 @@ fn open_sketch_menu(world: &mut BddWorld) {
 
 #[then("Edit Sketch is available and Visibility and Dimension Visibility are checked")]
 fn sketch_menu_state(world: &mut BddWorld) {
-    common::verify_dimensions_queried(world);
+    expect::widget_enabled(world, &["Edit Sketch"], true);
+    expect::widget_checked(world, &["Visibility", "Dimension Visibility"], true);
 }
 
 #[when("Edit Sketch is selected")]
@@ -150,6 +155,8 @@ fn reopen_dimensioned_sketch(world: &mut BddWorld) {
 }
 
 #[then("the editable sketch returns in Right view with the ellipse and annotations 8 and 4")]
-fn ellipse_after_reopen(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn ellipse_after_reopen(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editable sketch returns in Right view with the ellipse and annotations 8 and 4",
+    );
 }

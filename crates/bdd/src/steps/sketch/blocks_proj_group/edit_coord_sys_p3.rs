@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `edit-coordinate-system` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,7 +18,8 @@ fn measure_tracked_circle(world: &mut BddWorld) {
 
 #[then("its global center is (0, 5, -30) mm and its diameter remains 6 mm")]
 fn verify_measured_circle(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+    expect::text_shown(world, &["0", "5", "-30"]);
+    expect::text_shown(world, &["diameter", "6 mm"]);
 }
 
 #[given("Sketch3 contains the upright slot")]
@@ -31,17 +33,17 @@ fn open_select_y_and_origin_y(world: &mut BddWorld) {
 }
 
 #[then("the sketch geometry has the accepted rotated placement")]
-fn assert_rotated_slot_placement(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+fn assert_rotated_slot_placement(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch geometry has the accepted rotated placement");
 }
 
 #[then("the prior upright-slot placement returns")]
 #[then("the prior visible placement is restored")]
-fn assert_upright_slot_restored(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+fn assert_upright_slot_restored(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the rotated placement returns")]
-fn assert_rotated_slot_restored(world: &mut BddWorld) {
-    ops::assert_coordinate_frame_valid(world);
+fn assert_rotated_slot_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the rotated placement returns");
 }

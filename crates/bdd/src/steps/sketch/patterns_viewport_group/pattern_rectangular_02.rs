@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 2) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn when_include_geometry_ok(world: &mut BddWorld) {
 }
 
 #[then("that circle returns to a continuous outline")]
-fn then_circle_returns_continuous(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_circle_returns_continuous(_world: &mut BddWorld) {
+    expect::not_implemented("that circle returns to a continuous outline");
 }
 
 #[then("its dashed outline returns and the pattern browser entry remains")]
-fn then_dashed_returns_pattern_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_dashed_returns_pattern_remains(_world: &mut BddWorld) {
+    expect::not_implemented("its dashed outline returns and the pattern browser entry remains");
 }
 
 #[given(
@@ -43,13 +44,15 @@ fn when_f8_pressed(world: &mut BddWorld) {
 }
 
 #[then("the pattern editor closes and constraint glyphs are shown with Ready status")]
-fn then_editor_closes_f8(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn then_editor_closes_f8(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the pattern editor closes and constraint glyphs are shown with Ready status",
+    );
 }
 
 #[then("Include Geometry remains selected with the prior counts and spacings")]
-fn then_include_geometry_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_include_geometry_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Include Geometry remains selected with the prior counts and spacings");
 }
 
 #[given(
@@ -71,8 +74,8 @@ fn when_base_point_click_unrelated_point(world: &mut BddWorld) {
 }
 
 #[then("the point selector remains active and OK remains disabled")]
-fn then_point_selector_still_active(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_point_selector_still_active(_world: &mut BddWorld) {
+    expect::not_implemented("the point selector remains active and OK remains disabled");
 }
 
 #[then("the uncommitted editor closes")]
@@ -128,11 +131,13 @@ fn when_accept_assoc_nonfitted(world: &mut BddWorld) {
 }
 
 #[then("six visible circles including the seed and annotations 10 and 5 appear")]
-fn then_six_circles_and_annotations(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_six_circles_and_annotations(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "six visible circles including the seed and annotations 10 and 5 appear",
+    );
 }
 
 #[then("the browser contains a rectangular pattern entry")]
-fn then_browser_has_pattern(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_browser_has_pattern(_world: &mut BddWorld) {
+    expect::not_implemented("the browser contains a rectangular pattern entry");
 }

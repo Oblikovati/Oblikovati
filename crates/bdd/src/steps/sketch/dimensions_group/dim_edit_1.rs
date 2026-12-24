@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-edit` part 1 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -27,11 +28,15 @@ fn place_and_accept_d79(world: &mut BddWorld) {
     ops::add_dimension(world, "distance", "aligned", "25 mm", false);
 }
 
-#[then("the annotation displays 149.35 plus/minus 2.00")]
 #[given("d79 displays 149.35 plus/minus 2.00")]
-#[then("the annotation again displays 149.35 plus/minus 2.00")]
 fn d79_displays_149_35_pm_2(world: &mut BddWorld) {
     ops::assert_dimensions_present(world);
+}
+
+#[then("the annotation displays 149.35 plus/minus 2.00")]
+#[then("the annotation again displays 149.35 plus/minus 2.00")]
+fn d79_displays_149_35_pm_2_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("d79 Dimension Properties is opened")]
@@ -40,19 +45,19 @@ fn open_d79_props(world: &mut BddWorld) {
 }
 
 #[then("precision is 0.12 and Tolerance Type is Default")]
-fn prec_012_type_default(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn prec_012_type_default(_world: &mut BddWorld) {
+    expect::not_implemented("precision is 0.12 and Tolerance Type is Default");
 }
 
 #[then("the disabled Upper and Lower magnitude fields display 2.00 deg")]
 #[then("the immediate disabled tolerance fields still display 2.00 deg")]
-fn disabled_upper_lower_200_deg(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn disabled_upper_lower_200_deg(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Document Settings retains Angular precision 0.12 and tolerance 2 deg")]
-fn doc_settings_retains_ang_012_2(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn doc_settings_retains_ang_012_2(_world: &mut BddWorld) {
+    expect::not_implemented("Document Settings retains Angular precision 0.12 and tolerance 2 deg");
 }
 
 #[given(
@@ -64,13 +69,13 @@ fn setup_d79_angular_tol(world: &mut BddWorld) {
 }
 
 #[then("the annotation displays 149.35 without the tolerance suffix")]
-fn d79_plain_149_35(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn d79_plain_149_35(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation displays 149.35 without the tolerance suffix");
 }
 
 #[then("Export remains checked and the Angular table row remains present")]
-fn export_checked_angular_present(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn export_checked_angular_present(_world: &mut BddWorld) {
+    expect::not_implemented("Export remains checked and the Angular table row remains present");
 }
 
 #[then("the dialog closes and the annotation again displays 149.35 plus/minus 2.00")]
@@ -89,8 +94,8 @@ fn replace_name_d63(world: &mut BddWorld) {
 }
 
 #[then("Set Dimension and Tolerance Settings reports a command failure")]
-fn failure_modal_shown(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn failure_modal_shown(_world: &mut BddWorld) {
+    expect::not_implemented("Set Dimension and Tolerance Settings reports a command failure");
 }
 
 #[when("the failure tree is expanded")]
@@ -109,8 +114,8 @@ fn cancel_dismisses_error(world: &mut BddWorld) {
 }
 
 #[then("Dimension Properties remains open with d63 selected in Name")]
-fn props_open_with_d63(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn props_open_with_d63(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a failed attempt to rename d79 to the existing d63 has returned to Dimension Properties")]
@@ -134,8 +139,8 @@ fn reopen_d79_props(world: &mut BddWorld) {
 }
 
 #[then("Name is d79 and the annotation retains 149.35 plus/minus 2.00")]
-fn name_d79_retains_tol(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn name_d79_retains_tol(_world: &mut BddWorld) {
+    expect::not_implemented("Name is d79 and the annotation retains 149.35 plus/minus 2.00");
 }
 
 #[given(
@@ -151,18 +156,19 @@ fn select_prec_0123_apply(world: &mut BddWorld) {
 }
 
 #[then("the annotation displays 149.350 without a tolerance suffix")]
-fn d79_displays_149_350(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn d79_displays_149_350(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation displays 149.350 without a tolerance suffix");
 }
 
 #[then("precision remains 0.123 and Default Upper and Lower display 0.00 deg")]
 fn prec_0123_zero_deg(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["precision", "0.123"]);
+    expect::text_shown(world, &["0.00"]);
 }
 
 #[then("nominal Value remains 149.349828 deg")]
-fn nominal_149_349828(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn nominal_149_349828(_world: &mut BddWorld) {
+    expect::not_implemented("nominal Value remains 149.349828 deg");
 }
 
 #[when("precision 0.12 is selected and OK is clicked")]

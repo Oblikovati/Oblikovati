@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-arc-length` part 3 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("Dimension Type is not offered in that menu")]
-fn dimension_type_not_offered(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn dimension_type_not_offered(_world: &mut BddWorld) {
+    expect::not_implemented("Dimension Type is not offered in that menu");
 }
 
 #[when("the command is cleared and General Dimension is restarted")]
@@ -21,8 +22,8 @@ fn select_only_arc_curve(world: &mut BddWorld) {
 }
 
 #[then("a radial preview appears")]
-fn radial_preview_appears(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn radial_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a radial preview appears");
 }
 
 #[given("the open arc has a free radius, fixed radial guide directions and sweep 188.83 deg")]
@@ -42,12 +43,12 @@ fn open_measure_select_arc(world: &mut BddWorld) {
 
 #[then("Measure reports Curve Length 20.000 mm")]
 fn measure_curve_length_20(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Curve Length", "20.000 mm"]);
 }
 
 #[then("Measure reports Radius 6.068 mm and Angle 188.83 deg")]
 fn measure_radius_6_068_angle_188_83(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Radius", "6.068 mm", "Angle", "188.83"]);
 }
 
 #[given("d73 drives the open arc to length 20 mm")]
@@ -67,18 +68,18 @@ fn press_enter(world: &mut BddWorld) {
 
 #[then("the arc outline and arc-length annotation disappear from the current view")]
 #[then("the zero-value visual state returns")]
-fn zero_value_visual_state(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn zero_value_visual_state(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("its center point remains visible")]
-fn center_point_remains_visible(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn center_point_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("its center point remains visible");
 }
 
 #[then("the 20 mm arc outline and annotation return")]
-fn twenty_mm_arc_and_annotation_return(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn twenty_mm_arc_and_annotation_return(_world: &mut BddWorld) {
+    expect::not_implemented("the 20 mm arc outline and annotation return");
 }
 
 #[given("an upper-right arc is available for dimensioning")]
@@ -97,8 +98,8 @@ fn escape_before_placing(world: &mut BddWorld) {
 }
 
 #[then("the curved length preview disappears and Ready is displayed")]
-fn preview_disappears_ready(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn preview_disappears_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the curved length preview disappears and Ready is displayed");
 }
 
 #[given(
@@ -121,7 +122,7 @@ fn open_dim_type(world: &mut BddWorld) {
 
 #[then("Radius is checked in the menu")]
 fn radius_checked_in_menu(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Radius"], true);
 }
 
 #[when("the user explicitly choose Arc Length and place the annotation")]

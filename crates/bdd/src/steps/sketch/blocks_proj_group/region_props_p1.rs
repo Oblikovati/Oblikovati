@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `region-properties` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -47,13 +48,13 @@ fn when_activate_click_to_add_and_click_boundary(world: &mut BddWorld) {
 }
 
 #[then("no loop is listed and Calculate remains disabled")]
-fn then_no_loop_listed_calculate_disabled(world: &mut BddWorld) {
-    ops::assert_region_properties_valid(world);
+fn then_no_loop_listed_calculate_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("no loop is listed and Calculate remains disabled");
 }
 
 #[then("no numeric result is displayed")]
-fn then_no_numeric_result_displayed(world: &mut BddWorld) {
-    ops::assert_region_properties_valid(world);
+fn then_no_numeric_result_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("no numeric result is displayed");
 }
 
 #[given(
@@ -77,13 +78,13 @@ fn when_open_region_properties_click_projected_rect(world: &mut BddWorld) {
 }
 
 #[then("Sketch Loop1 is listed and the rectangular region is highlighted")]
-fn then_loop1_listed_and_highlighted(world: &mut BddWorld) {
-    ops::assert_region_properties_valid(world);
+fn then_loop1_listed_and_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch Loop1 is listed and the rectangular region is highlighted");
 }
 
 #[then("Calculate is enabled")]
 fn then_calculate_enabled(world: &mut BddWorld) {
-    ops::assert_region_properties_valid(world);
+    expect::widget_enabled(world, &["Calculate"], true);
 }
 
 #[when("the user clicks Calculate")]
@@ -93,16 +94,17 @@ fn when_clicks_calculate(world: &mut BddWorld) {
 
 #[then("the report displays an area of 1200 square millimetres and a perimeter of 140 millimetres")]
 fn then_report_1200_and_140(world: &mut BddWorld) {
-    ops::assert_region_properties_valid(world);
+    expect::text_shown(world, &["area", "1200", "perimeter", "140 mm"]);
 }
 
 #[then("the dialog closes and the sketch returns to Ready")]
 fn then_dialog_closes_ready(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+    expect::dialog_open(world, false);
+    expect::status(world, &["Ready"]);
 }
 
 #[then("the projected contours remain visible")]
 #[then("the projected boundary remains visible")]
-fn then_projected_contours_remain(world: &mut BddWorld) {
-    ops::assert_region_properties_valid(world);
+fn then_projected_contours_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

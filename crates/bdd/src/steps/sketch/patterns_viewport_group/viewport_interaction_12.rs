@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 12) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -26,13 +27,14 @@ fn start_line_and_place_segment(world: &mut BddWorld) {
 }
 
 #[then("a new segment appears and Line continues from its accepted endpoint")]
-fn new_segment_and_line_continues(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn new_segment_and_line_continues(_world: &mut BddWorld) {
+    expect::not_implemented("a new segment appears and Line continues from its accepted endpoint");
 }
 
 #[then("Ready returns and the accepted segment remains visible")]
 fn ready_returns_segment_visible(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::status(world, &["Ready"]);
+    expect::sketch_has(world, "line", 1);
 }
 
 #[given("the user opens Chamfer and chooses two-distance mode with distances 1 mm and 2 mm")]
@@ -51,8 +53,8 @@ fn reopen_chamfer(world: &mut BddWorld) {
 }
 
 #[then("two-distance mode and the values 1 mm and 2 mm are retained")]
-fn chamfer_values_retained(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn chamfer_values_retained(_world: &mut BddWorld) {
+    expect::not_implemented("two-distance mode and the values 1 mm and 2 mm are retained");
 }
 
 #[given("the user opens Offset with Loop Select and Constrain Offset enabled")]
@@ -67,7 +69,7 @@ fn escape_menu_then_escape_again(world: &mut BddWorld) {
 
 #[then("the source circle remains visible")]
 fn source_circle_remains_visible(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[given("the user creates an outward 1 mm offset of the ellipse and exits Offset")]
@@ -86,21 +88,25 @@ fn click_between_ellipses_open_chooser(world: &mut BddWorld) {
 }
 
 #[then(r#"the chooser lists "1. Ellipse (Sketch1)" and "2. Ellipse (Sketch1)""#)]
-fn chooser_lists_two_ellipses(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn chooser_lists_two_ellipses(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the outer offset ellipse is the only selected object and appears blue")]
-fn outer_offset_ellipse_selected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn outer_offset_ellipse_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the outer offset ellipse is the only selected object and appears blue",
+    );
 }
 
 #[then("the inner source ellipse remains unselected")]
-fn inner_source_ellipse_unselected(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn inner_source_ellipse_unselected(_world: &mut BddWorld) {
+    expect::not_implemented("the inner source ellipse remains unselected");
 }
 
 #[then("the selection is cleared and both curves return to their resting colors")]
-fn selection_cleared_both_ellipses_resting(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn selection_cleared_both_ellipses_resting(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the selection is cleared and both curves return to their resting colors",
+    );
 }

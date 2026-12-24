@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `block-properties` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,12 +13,12 @@ fn cancel_and_reopen_instance_props(world: &mut BddWorld) {
 
 #[then("its color field still shows Default")]
 fn instance_color_still_default(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+    expect::text_shown(world, &["Default"]);
 }
 
 #[then("Dashed, 0.61 mm and Scale off remain displayed")]
-fn dashed_061_scale_off_remain(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn dashed_061_scale_off_remain(_world: &mut BddWorld) {
+    expect::not_implemented("Dashed, 0.61 mm and Scale off remain displayed");
 }
 
 #[when("the user cancel and click empty canvas")]
@@ -26,8 +27,8 @@ fn cancel_and_click_empty_canvas(world: &mut BddWorld) {
 }
 
 #[then("the line remains visibly cyan")]
-fn line_remains_visibly_cyan(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn line_remains_visibly_cyan(_world: &mut BddWorld) {
+    expect::not_implemented("the line remains visibly cyan");
 }
 
 #[when("the user open Properties from its context menu")]
@@ -37,12 +38,15 @@ fn open_props_from_context_menu(world: &mut BddWorld) {
 
 #[then("Geometry Properties shows Red Line Color and Default Line Type and Line Weight")]
 fn props_shows_red_default_default(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+    expect::text_shown(
+        world,
+        &["Red Line Color", "Default Line Type", "Line Weight"],
+    );
 }
 
 #[then("Scale is unchecked with its 1.00 value disabled")]
-fn scale_unchecked_100_disabled(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn scale_unchecked_100_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("Scale is unchecked with its 1.00 value disabled");
 }
 
 #[when("the user open the Line Color list")]
@@ -85,8 +89,8 @@ fn enter_0_and_apply(world: &mut BddWorld) {
 }
 
 #[then("no validation message appears and Scale remains checked with 0,00")]
-fn no_warning_scale_checked_0(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn no_warning_scale_checked_0(_world: &mut BddWorld) {
+    expect::not_implemented("no validation message appears and Scale remains checked with 0,00");
 }
 
 #[when("the user focus Scale and select its entire value")]
@@ -100,8 +104,8 @@ fn press_minus_and_1(world: &mut BddWorld) {
 }
 
 #[then("-1 is displayed in red")]
-fn minus_one_in_red(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn minus_one_in_red(_world: &mut BddWorld) {
+    expect::not_implemented("-1 is displayed in red");
 }
 
 #[when("the user dismiss the warning with OK")]
@@ -110,8 +114,8 @@ fn dismiss_warning_ok(world: &mut BddWorld) {
 }
 
 #[then("-1 is selected for correction and Apply remains enabled")]
-fn minus_one_selected_apply_enabled(world: &mut BddWorld) {
-    ops::assert_block_definitions_present(world);
+fn minus_one_selected_apply_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("-1 is selected for correction and Apply remains enabled");
 }
 
 #[when("the user type 1, uncheck Scale and click Apply")]
