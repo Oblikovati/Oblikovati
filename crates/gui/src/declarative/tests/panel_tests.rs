@@ -67,3 +67,38 @@ fn generic_property_panel_renders_all_controls_presets_validation_and_custom_vie
     assert_eq!(panel.trigger_cancel(), Some(PropertyPanelEvent::Cancel));
     assert!(!panel.is_open());
 }
+
+/// The Section View panel was longer than its window, and OK was below the lower border.
+#[test]
+fn the_buttons_of_a_long_panel_stay_in_its_window() {
+    let mut spec = full_test_panel_spec();
+    let section = spec.sections[0].clone();
+    spec.sections = vec![section; 20];
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec);
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    let mut widgets = Vec::new();
+    for _ in 0..2 {
+        let guard = crate::accessibility::begin_frame_capture();
+        panel.draw(ctx.frame(), None, &mut Vec::new());
+        widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+        let _ = ctx.render();
+    }
+    let bounds = |label: &str| {
+        let widget = widgets.iter().find(|widget| widget.label == label);
+        widget
+            .unwrap_or_else(|| panic!("{label}: {widgets:?}"))
+            .bounds
+    };
+    let [_, top, _, end] = bounds("Extrude");
+    for button in ["OK", "Apply", "Cancel"] {
+        let [_, y, _, below] = bounds(button);
+        assert!(
+            y > top && below < end,
+            "{button} to {below}, window to {end}"
+        );
+    }
+}

@@ -59,12 +59,25 @@ impl PropertyPanelRenderer {
         mut custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
-        controls::draw_presets(ui, &spec.presets, events);
-        for section in &mut spec.sections {
-            controls::draw_section(ui, section, active_selector, &mut custom_drawer, events);
-        }
         let diagnostics = spec.validate();
-        controls::draw_diagnostics(ui, &diagnostics);
+        // A long panel scrolls above its buttons, thus the user always sees OK and Cancel.
+        let spacing = ui.clone_style().item_spacing[1];
+        let buttons = ui.frame_height() + 2.0 * spacing;
+        ui.child_window("##panel-fields")
+            .size([0.0, -buttons])
+            .build(|| {
+                controls::draw_presets(ui, &spec.presets, events);
+                for section in &mut spec.sections {
+                    controls::draw_section(
+                        ui,
+                        section,
+                        active_selector,
+                        &mut custom_drawer,
+                        events,
+                    );
+                }
+                controls::draw_diagnostics(ui, &diagnostics);
+            });
         ui.separator();
         controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
     }

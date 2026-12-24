@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A user makes a drawing of a part with real clicks: a base view, a projected view, a section, and
-//! a dimension; then the tab of the drawing moves into its own window (#4399, #4395).
+//! A user makes a drawing of a part with real clicks: a base view, a projected view, a section,
+//! a dimension, and a table; then the tab of the drawing moves into its own window (#4399, #4395).
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
@@ -44,6 +44,7 @@ fn a_user_makes_a_drawing_with_clicks_on_the_sheet() {
     run_view_command(&mut world, "Section", &section);
     assert_views(&world, 3);
     dimension_the_lower_edge(&mut world);
+    edit_a_table(&mut world);
     move_the_drawing_to_its_own_window(&mut world);
     world.shutdown_app();
 }
@@ -109,15 +110,27 @@ fn run_view_command(world: &mut BddWorld, command: &str, clicks: &[[f64; 2]]) {
 }
 
 fn click_sheet(world: &mut BddWorld, at: [f64; 2]) {
+    let pixel = sheet_pixel(world, at);
+    world.click_at(pixel).expect("a click on the sheet");
+    // Two clicks at a short distance in time are a double-click.
+    std::thread::sleep(Duration::from_millis(600));
+}
+
+fn double_click_sheet(world: &mut BddWorld, at: [f64; 2]) {
+    let pixel = sheet_pixel(world, at);
+    world.click_at(pixel).expect("the first click on the sheet");
+    world
+        .click_at(pixel)
+        .expect("the second click on the sheet");
+}
+
+fn sheet_pixel(world: &BddWorld, at: [f64; 2]) -> [i16; 2] {
     let [left, top, width, height] = wait_for(world, CANVAS)
         .bounds
         .expect("the canvas has bounds");
     let x = f64::from(left) + f64::from(width) * at[0] / 420.0;
     let y = f64::from(top) + f64::from(height) * (1.0 - at[1] / 297.0);
-    let pixel = [x, y].map(|value| value.round() as i16);
-    world.click_at(pixel).expect("a click on the sheet");
-    // Two clicks at a short distance in time are a double-click.
-    std::thread::sleep(Duration::from_millis(600));
+    [x, y].map(|value| value.round() as i16)
 }
 
 fn wait_for(world: &BddWorld, name: &str) -> A11yNode {
@@ -152,6 +165,23 @@ fn dimension_the_lower_edge(world: &mut BddWorld) {
     world
         .click_widget("OK")
         .expect("the panel has an OK button");
+}
+
+fn edit_a_table(world: &mut BddWorld) {
+    wait_for(world, "General Table");
+    world
+        .click_widget("General Table")
+        .expect("the Table command");
+    wait_for(world, "OK");
+    click_sheet(world, [220.0, 280.0]);
+    // The second pair of clicks is a double-click on the table.
+    double_click_sheet(world, [230.0, 262.0]);
+    wait_for(world, "Edit Table TABLE");
+    wait_for(world, "Heading 1");
+    std::thread::sleep(Duration::from_secs(2));
+    world
+        .click_widget("Cancel")
+        .expect("the panel has a Cancel button");
 }
 
 fn move_the_drawing_to_its_own_window(world: &mut BddWorld) {
