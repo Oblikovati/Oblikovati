@@ -163,6 +163,10 @@ fn more(ui: &Ui, inputs: &mut GuiDriveInputs) {
         inputs.returns = true;
     }
     let _ = input(ui, "Repetition Count", &mut inputs.repetitions);
+    // This version does not record a drive, thus the user cannot change this preference.
+    ui.disabled(true, || {
+        ui.check_row("Minimize dialog during recording", &mut true);
+    });
 }
 
 fn choice(ui: &Ui, label: &str, selected: bool) -> bool {
