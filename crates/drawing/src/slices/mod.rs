@@ -304,6 +304,26 @@ impl DrawingCommandSlice {
         panel_commit::view_tool(doc, ordinal)
     }
 
+    /// The panel of the table at a point of the active sheet, or `None` where the sheet has no
+    /// table.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let tool = DrawingCommandSlice::table_tool_at(&DrawingDocument::new(), [10.0, 10.0]);
+    /// assert!(tool.unwrap().is_none(), "a new sheet has no table");
+    /// ```
+    pub fn table_tool_at(
+        doc: &DrawingDocument,
+        point_mm: [f64; 2],
+    ) -> Result<Option<Box<dyn InteractiveTool>>, DomainError> {
+        let tables = doc.general_tables_on_sheet(doc.active_sheet());
+        let found = sheet_drawing::table_at(&tables, point_mm);
+        found
+            .map(|index| panel_commit::table_tool(doc, index))
+            .transpose()
+    }
+
     /// The panel of a sheet, with the values that the sheet has now. `ordinal` is the one-based
     /// position of the sheet.
     ///

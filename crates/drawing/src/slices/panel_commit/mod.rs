@@ -6,6 +6,9 @@ mod sheet;
 #[cfg(test)]
 mod sheet_tests;
 mod table;
+mod table_edit;
+#[cfg(test)]
+mod table_edit_tests;
 #[cfg(test)]
 mod tests;
 mod view_changes;
@@ -16,6 +19,8 @@ mod views_tests;
 
 pub(super) use dimension::dimension_tool;
 pub(super) use sheet::{CORNERS, PAPER_SIZES, sheet_tool};
+pub(super) use table::HEADINGS;
+pub(super) use table_edit::table_tool;
 pub(super) use view_values::view_tool;
 
 use super::wire::{dispatch_wire, encode_json, wire_err};
@@ -147,7 +152,10 @@ pub(super) fn commit_panel(
         "Drawing.AddSheet" => sheet::commit(doc, &input, tool.launch_mode()),
         "Drawing.AddNote" => add_note(doc, &input, None),
         "Drawing.LeaderText" => add_note(doc, &input, Some(input.point("arrow")?)),
-        "Drawing.GeneralTable" => table::add_table(doc, &input, source),
+        "Drawing.GeneralTable" => match tool.launch_mode() {
+            ToolLaunchMode::Create => table::add_table(doc, &input, source),
+            ToolLaunchMode::Edit { target_id } => table_edit::commit(doc, target_id, &input.picks),
+        },
         "Drawing.BaseView"
         | "Drawing.ProjectedView"
         | "Drawing.SectionView"

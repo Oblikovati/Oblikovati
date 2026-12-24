@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command specs of the notes, the tables, and the dimensions that a user puts on a sheet (#4399).
 
-use super::spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint};
+use super::{
+    panel_commit::HEADINGS,
+    spec::{DrawingSliceMeta, DrawingSliceSpec, FieldBlueprint, SectionBlueprint},
+};
 use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
     wire::{
@@ -117,12 +120,7 @@ pub(super) const GENERAL_TABLE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             FieldBlueprint::quantity("columns", "Columns", Dimension::Unitless, "4"),
             FieldBlueprint::quantity("rows", "Rows", Dimension::Unitless, "10"),
             FieldBlueprint::text("title", "Title"),
-            FieldBlueprint::choice(
-                "heading",
-                "Heading",
-                &["Top", "Bottom", "No Heading"],
-                "Top",
-            ),
+            FieldBlueprint::choice("heading", "Heading", HEADINGS, HEADINGS[0]),
             FieldBlueprint::selector(
                 "location",
                 "Sheet Location",

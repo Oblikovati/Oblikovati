@@ -17,6 +17,7 @@ pub(super) use annotations::{draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;
 pub(super) use frame::draw_frame;
+pub(super) use general_table::table_at;
 pub(super) use scene::sheet_scene;
 
 use super::wire_view_geom::{ViewArc, ViewGeometry, append_curve};

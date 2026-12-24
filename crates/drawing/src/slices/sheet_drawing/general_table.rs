@@ -5,8 +5,9 @@ use super::{SheetPen, TEXT_HEIGHT_MM, estimated_width_mm, text_at};
 use crate::model::{
     DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
     TableHeadingPlacement, TableJustification, TableRowDefinition, TableWrapDirection,
+    drawing_view_bounds,
 };
-use oblikovati_foundation::{SheetInk, SheetText};
+use oblikovati_foundation::{SheetInk, SheetScene, SheetText};
 
 const ROW_MM: f64 = 8.0;
 const CELL_MARGIN_MM: f64 = 1.5;
@@ -31,6 +32,23 @@ pub(super) fn draw(pen: &mut dyn SheetPen, table: &DrawingGeneralTableDefinition
     for (index, rows) in sections(table).iter().enumerate() {
         layout.section(pen, [index as f64 * step, top], rows);
     }
+}
+
+/// The topmost table of a sheet at a point, as its position among the tables of the sheet.
+pub(in crate::slices) fn table_at(
+    tables: &[&DrawingGeneralTableDefinition],
+    [x, y]: [f64; 2],
+) -> Option<usize> {
+    let is_inside = |table: &&DrawingGeneralTableDefinition| {
+        let mut drawn = SheetScene::empty("", [0.0; 2]);
+        draw(&mut drawn, table);
+        let points = drawn.strokes.iter().flat_map(|(_, points)| points);
+        let bounds = drawing_view_bounds(points.copied());
+        bounds.is_some_and(|[low, high]| {
+            (low[0]..=high[0]).contains(&x) && (low[1]..=high[1]).contains(&y)
+        })
+    };
+    tables.iter().rposition(is_inside)
 }
 
 /// The visible rows in the order of the table, divided where the table wraps.

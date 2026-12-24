@@ -16,7 +16,7 @@ mod view_panels_tests;
 use crate::runtime::DesktopRuntime;
 use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
 use oblikovati_api::wire::DimensionResult;
-use oblikovati_command_core::ToolPick;
+use oblikovati_command_core::{ToolLaunchMode, ToolPick};
 use oblikovati_foundation::SheetInk;
 use oblikovati_gui::{GuiSheetPick, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
@@ -140,8 +140,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .repl()
             .active_tool()
-            .map(|tool| tool.command_id().to_owned());
+            .map(|tool| (tool.command_id().to_owned(), tool.launch_mode()));
+        let (panel, mode) = panel.unzip();
         match panel.as_deref() {
+            // The panel of a table that is on the sheet needs no location.
+            Some("Drawing.GeneralTable") if mode != Some(ToolLaunchMode::Create) => {
+                self.status_message = "Edit Table: press OK or Cancel first".into();
+                return true;
+            }
             Some(GENERAL_DIMENSION) => {
                 self.status_message = "Edit Dimension: press OK or Cancel first".into();
                 return true;
@@ -160,7 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.give_sheet_pick(click, need, prompt);
             return true;
         }
-        click.double_click && self.edit_dimension_at(at)
+        click.double_click && (self.edit_dimension_at(at) || self.edit_table_at(at))
     }
 
     fn place_panel_item(&mut self, at: [f64; 2]) {
@@ -259,6 +265,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         if let Err(reason) = self.open_dimension_editor(name) {
             self.status_message = reason;
+        }
+        true
+    }
+
+    fn edit_table_at(&mut self, at: [f64; 2]) -> bool {
+        match self.workspace.edit_table_in_repl(at) {
+            Ok(Some(spec)) => self.shell.open_property_panel(spec),
+            Ok(None) => return false,
+            Err(reason) => self.status_message = reason.to_string(),
         }
         true
     }

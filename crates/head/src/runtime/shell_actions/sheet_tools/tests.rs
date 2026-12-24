@@ -279,6 +279,26 @@ fn general_table_is_placed_by_a_click_and_undo_removes_it() {
 }
 
 #[test]
+fn a_double_click_on_a_table_changes_its_cells() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = block_drawing();
+    rt.start_command("Drawing.GeneralTable").unwrap();
+    click_sheet(&mut rt, [200.0, 250.0]);
+    let on_table = [210.0, 238.0];
+    click_sheet(&mut rt, on_table);
+    click_sheet(&mut rt, on_table);
+    set_field(&mut rt, "row", PanelValue::Expression("2".into()));
+    set_field(&mut rt, "cell:1:0", PanelValue::Text("BOLT".into()));
+    click_sheet(&mut rt, on_table);
+    assert!(rt.status_message().contains("press OK or Cancel"));
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    show(&mut rt);
+    let sheet = rt.active_sheet().expect("a sheet");
+    assert!(sheet.texts.iter().any(|text| text.text == "BOLT"));
+    assert_eq!(annotations(&mut rt), 1);
+}
+
+#[test]
 fn placed_commands_add_one_annotation() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();

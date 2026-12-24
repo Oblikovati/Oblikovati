@@ -56,14 +56,19 @@ fn count(input: &PanelInput, id: &str, least: usize) -> Result<usize, DomainErro
     Err(wire_err(id, format!("{expected}, got {count}")))
 }
 
-fn heading(choice: &str) -> Result<TableHeadingPlacement, DomainError> {
-    match choice {
-        "Top" => Ok(TableHeadingPlacement::Top),
-        "Bottom" => Ok(TableHeadingPlacement::Bottom),
-        "No Heading" => Ok(TableHeadingPlacement::None),
-        other => Err(wire_err(
-            "heading",
-            format!("Top, Bottom, or No Heading, got {other:?}"),
-        )),
+pub(in crate::slices) const HEADINGS: &[&str] = &["Top", "Bottom", "No Heading"];
+
+pub(super) fn heading_label(placement: TableHeadingPlacement) -> &'static str {
+    match placement {
+        TableHeadingPlacement::Top => HEADINGS[0],
+        TableHeadingPlacement::Bottom => HEADINGS[1],
+        TableHeadingPlacement::None => HEADINGS[2],
     }
+}
+
+pub(super) fn heading(choice: &str) -> Result<TableHeadingPlacement, DomainError> {
+    use TableHeadingPlacement as P;
+    let mut placements = [P::Top, P::Bottom, P::None].into_iter();
+    let found = placements.find(|placement| heading_label(*placement) == choice);
+    found.ok_or_else(|| wire_err("heading", format!("one of {HEADINGS:?}, got {choice:?}")))
 }

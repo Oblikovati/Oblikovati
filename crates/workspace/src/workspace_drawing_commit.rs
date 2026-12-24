@@ -40,6 +40,23 @@ impl<F: DocumentFiles> Workspace<F> {
         self.open_drawing_tool(|drawing| DrawingCommandSlice::view_tool(drawing, ordinal))
     }
 
+    /// Open the panel of the table at a point of the active sheet. The result is `None` where the
+    /// sheet has no table; the open tool then stays.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.edit_table_in_repl([10.0, 10.0]).is_err(), "no drawing is open");
+    /// ```
+    pub fn edit_table_in_repl(
+        &mut self,
+        point_mm: [f64; 2],
+    ) -> Result<Option<PropertyPanelSpec>, WorkspaceError> {
+        let found = DrawingCommandSlice::table_tool_at(self.drawing_in_front()?, point_mm)?;
+        Ok(found.map(|tool| self.install_drawing_tool(tool)))
+    }
+
     /// Open the panel of a sheet of the active drawing, with the values of the sheet. `ordinal` is
     /// the one-based position of the sheet.
     ///
@@ -60,12 +77,20 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         tool: impl FnOnce(&DrawingDocument) -> Result<Box<dyn InteractiveTool>, DomainError>,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
+        let tool = tool(self.drawing_in_front()?)?;
+        Ok(self.install_drawing_tool(tool))
+    }
+
+    fn drawing_in_front(&self) -> Result<&DrawingDocument, WorkspaceError> {
         let no_drawing = || WorkspaceError::NotFound("edit: expected an open drawing".into());
         let id = self.state.active_document_id().ok_or_else(no_drawing)?;
-        let tool = tool(self.state.require_drawing(id)?.document())?;
+        Ok(self.state.require_drawing(id)?.document())
+    }
+
+    fn install_drawing_tool(&mut self, tool: Box<dyn InteractiveTool>) -> PropertyPanelSpec {
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
-        Ok(spec)
+        spec
     }
 }
 
