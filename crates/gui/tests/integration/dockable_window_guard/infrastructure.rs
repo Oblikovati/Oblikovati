@@ -163,6 +163,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:EXISTING_PROMPT_TITLE",
     ),
     // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
+    // The cue follows the click that it belongs to.
+    ("declarative/sketch_pick_cue.rs", "WINDOW"),
     (
         "declarative/part_select_other.rs",
         "PART_SELECT_OTHER_WINDOW",

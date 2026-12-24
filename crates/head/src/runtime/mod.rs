@@ -74,6 +74,7 @@ mod sketch_marks;
 mod sketch_menu;
 mod sketch_move_modals;
 mod sketch_overlay;
+mod sketch_pick_cue;
 mod sketch_preview;
 mod sketch_tool_input;
 mod surface_shading;

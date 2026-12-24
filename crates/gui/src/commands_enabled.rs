@@ -202,6 +202,7 @@ impl GuiShellAction {
             Self::ConstrainSketch(_)
             | Self::FinishSketch
             | Self::HideSketchConstraint(_)
+            | Self::SketchPickCue(_)
             | Self::SetSketchConstraintMarks(_) => {
                 state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
             }

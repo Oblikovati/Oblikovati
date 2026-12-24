@@ -44,6 +44,7 @@ pub mod shell_panels;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
+pub(crate) mod sketch_pick_cue;
 pub mod software_update;
 pub mod view_models;
 mod viewport_legends;

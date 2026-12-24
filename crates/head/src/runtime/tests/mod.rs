@@ -57,6 +57,7 @@ mod sketch_dimension_menu_tests;
 mod sketch_grid_tests;
 mod sketch_marks_tests;
 mod sketch_overlay_tests;
+mod sketch_pick_cue_tests;
 mod sketch_report_tests;
 pub(super) mod sketch_tool_input_tests;
 mod slow_frame_click_tests;

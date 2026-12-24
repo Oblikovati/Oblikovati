@@ -183,6 +183,7 @@ impl GuiFrameEngine {
         if !self.home.active {
             self.part_context_open = false;
             crate::declarative::part_select_other::draw(ui, &request.commands, area, &mut selected);
+            crate::declarative::sketch_pick_cue::draw(ui, request, &mut selected);
             self.workspace
                 .selection_toolbar(ui, request, &mut selected, self.part_context_open);
         } else {
@@ -268,8 +269,13 @@ impl GuiFrameEngine {
         let extra_layout = cancelled_pick || self.workspace_needs_frame(home_was_active);
         let flags = [popup_open, dock_lifecycle_changed, extra_layout];
         let over = (self.dimension_value_editor.over_label, false, false);
-        let accessible_widgets =
+        let mut accessible_widgets =
             crate::accessibility::finish_frame_capture(accessible_capture, request.layout_scale());
+        crate::sketch::constraint_glyphs::describe_glyphs(
+            request,
+            &sketch_marks,
+            &mut accessible_widgets,
+        );
         let (capture, activity) = self.finalize_frame_activity(request, flags, over)?;
         Ok(GuiFrameOutput {
             window_action,

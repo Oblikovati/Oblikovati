@@ -91,6 +91,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .select_sketch_constraint(mark.constraint, extend)
         {
+            let place = self.sketch_position(position).ok();
+            let near =
+                place.map(|(point, radius)| self.workspace.sketch_entities_near(point, radius));
+            self.note_sketch_pick(position, &near.unwrap_or_default());
             self.report_sketch_selection();
         }
         self.frame.marks.drag = mark.dimension.then_some(LabelDrag {

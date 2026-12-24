@@ -29,13 +29,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match self.sketch_position(position) {
             Ok((point, radius)) => {
-                self.workspace
-                    .select_sketch_entity_at(point, radius, extend);
+                let near = self.workspace.sketch_entities_near(point, radius);
+                self.select_nearest(near.first().map(|(entity, _)| *entity), extend);
+                self.note_sketch_pick(position, &near);
                 self.report_sketch_selection();
             }
             Err(reason) => self.status_message = reason,
         }
         true
+    }
+
+    fn select_nearest(&mut self, entity: Option<u64>, extend: bool) {
+        match entity {
+            Some(entity) => drop(self.workspace.select_sketch_entity(entity, extend)),
+            None if !extend => drop(self.workspace.clear_selection()),
+            None => {}
+        }
     }
 
     pub(in crate::runtime) fn report_sketch_selection(&mut self) {
@@ -55,7 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Escape without a tool clears the selection of the open sketch; false when there is none.
     pub(in crate::runtime) fn clear_sketch_selection(&mut self) -> bool {
         let idle = self.workspace.repl().active_tool().is_none();
-        idle && self.has_sketch_selection() && self.workspace.clear_selection()
+        idle && (self.close_sketch_pick_list()
+            || self.has_sketch_selection() && self.workspace.clear_selection())
     }
 
     /// The actions on selected sketch geometry; `None` for each other action.
@@ -67,6 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::DeleteSketchSelection => Some(self.delete_sketch_selection()),
             GuiShellAction::ToggleSketchFormat(format) => Some(self.toggle_sketch_format(*format)),
             GuiShellAction::ToggleCenterPointFormat => Some(self.toggle_center_point_format()),
+            GuiShellAction::SketchPickCue(choice) => Some(self.use_sketch_pick_cue(*choice)),
             GuiShellAction::EnterPrecisePoint(point) => Some(self.enter_precise_point(point)),
             _ => None,
         }

@@ -113,6 +113,20 @@ pub(crate) fn record_widget(
     record_widget_with_checked(role, label, bounds, enabled, focused, None);
 }
 
+/// Tell a text of the viewport with its unit, and if it is selected. `selected` is `None` for a
+/// text that nobody can select.
+pub(crate) fn record_annotation(text: &str, value: &str, bounds: [f32; 4], selected: Option<bool>) {
+    record_raw_widget(GuiAccessibleWidget {
+        role: GuiAccessibleRole::StaticText,
+        label: text.trim().to_owned(),
+        bounds,
+        enabled: true,
+        focused: false,
+        checked: selected,
+        value: Some(value.to_owned()),
+    });
+}
+
 /// Append `widget`, or refresh the state of the previous entry when the same item is
 /// recorded twice in a row (a draw helper and its caller both record the last item).
 fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAccessibleWidget) {

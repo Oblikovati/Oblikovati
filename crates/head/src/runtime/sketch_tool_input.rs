@@ -65,7 +65,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
-        self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
+        self.frame.popup_open || self.widget_covers(position)
+    }
+
+    /// A relation mark is drawn on the model, thus it does not take a click from a tool.
+    fn widget_covers(&self, position: [i32; 2]) -> bool {
+        let is_mark = |bounds| {
+            let mut marks = self.frame.marks.shown.iter();
+            marks.any(|mark| !mark.dimension && mark.bounds == bounds)
+        };
+        let mut widgets = self.frame.accessible_widgets.iter();
+        widgets.any(|widget| {
+            point_hits_any_widget(std::slice::from_ref(widget), position) && !is_mark(widget.bounds)
+        })
     }
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {

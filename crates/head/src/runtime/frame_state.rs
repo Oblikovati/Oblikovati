@@ -74,6 +74,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketches: sketch_overlay::SketchOverlayState,
     pub(super) waiting_files: super::document_loading::WaitingFiles,
     pub(super) marks: sketch_marks::SketchMarkState,
+    pub(super) sketch_pick: Option<super::sketch_pick_cue::SketchPick>,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
     pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,

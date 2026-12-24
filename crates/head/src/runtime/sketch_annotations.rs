@@ -36,16 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn apply_sketch_annotations(&self, commands: &mut GuiCommandState) {
-        let open = self.active_sketch_index();
-        let marks = MarkProjection {
-            camera: self.current_camera,
-            extent: self.frame.pick.extent.unwrap_or_default(),
-            open: open.and_then(|id| u64::try_from(id).ok()),
-            selected: self.marks_of_selection(),
-            chosen: self.workspace.selected_sketch_constraints(),
-            hovered: self.hovered_mark(),
-            dragged: self.dragged_label(),
-        };
+        let marks = self.mark_projection();
         let chosen = marks.chosen.iter();
         commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {
             chosen.map(|constraint| (sketch, *constraint)).collect()
@@ -58,6 +49,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             commands.sketch_constraints_shown,
             commands.degrees_of_freedom_shown,
         ] = self.workspace.sketch_marks_shown();
+    }
+
+    fn mark_projection(&self) -> MarkProjection {
+        let open = self.active_sketch_index();
+        MarkProjection {
+            camera: self.current_camera,
+            extent: self.frame.pick.extent.unwrap_or_default(),
+            open: open.and_then(|id| u64::try_from(id).ok()),
+            selected: self.marks_of_selection(),
+            chosen: self.workspace.selected_sketch_constraints(),
+            hovered: self.hovered_mark(),
+            dragged: self.dragged_label(),
+        }
+    }
+
+    /// The relation marks of the open sketch that the window shows now.
+    pub(super) fn sketch_relation_glyphs(&self) -> Vec<GuiConstraintGlyph> {
+        let marks = self.mark_projection();
+        let rows = self.frame.annotations.iter();
+        rows.filter_map(|row| marks.glyph(row)).collect()
     }
 
     /// The entities whose relations are visible because the user selected them.

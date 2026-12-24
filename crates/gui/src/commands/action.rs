@@ -49,6 +49,8 @@ pub enum GuiShellAction {
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
+    /// Use the cue beside the last click in a sketch.
+    SketchPickCue(crate::GuiPickCueChoice),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
     EditDimensionValue(crate::GuiDimensionValue),

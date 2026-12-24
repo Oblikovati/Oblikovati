@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Small marks beside constrained geometry, drawn while a sketch shows its constraints.
-use crate::GuiFrameRequest;
+use crate::{GuiAccessibleRole, GuiAccessibleWidget, GuiFrameRequest};
 
 /// One relation's mark at its window pixel; example: `H` beside a horizontal line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +42,47 @@ pub(crate) fn draw_constraint_glyphs(
             bounds: framebuffer_bounds(bounds, scale),
             dimension: false,
         });
+    }
+}
+
+/// Tell screen readers the name and the state of each mark. The marks come after all panels,
+/// because the host publishes only a limited number of widgets.
+pub(crate) fn describe_glyphs(
+    request: &GuiFrameRequest,
+    marks: &[GuiSketchMark],
+    widgets: &mut Vec<GuiAccessibleWidget>,
+) {
+    let marks = marks.iter().filter(|mark| !mark.dimension);
+    let glyphs = request.commands.constraint_glyphs.iter().zip(marks);
+    widgets.extend(glyphs.map(|(glyph, mark)| GuiAccessibleWidget {
+        role: GuiAccessibleRole::Button,
+        label: format!("{} constraint", relation_name(&glyph.text)),
+        bounds: mark.bounds,
+        enabled: true,
+        focused: false,
+        checked: Some(glyph.selected),
+        value: None,
+    }));
+}
+
+/// A mark without a known name keeps its text.
+fn relation_name(text: &str) -> &str {
+    match text {
+        "C" => "Coincident",
+        "Mid" => "Midpoint",
+        "Fix" => "Fix",
+        "H" => "Horizontal",
+        "V" => "Vertical",
+        "Col" => "Collinear",
+        "Perp" => "Perpendicular",
+        "//" => "Parallel",
+        "=" => "Equal",
+        "Con" => "Concentric",
+        "T" => "Tangent",
+        "G2" => "Smooth",
+        "Sym" => "Symmetric",
+        "Proj" => "Projected",
+        other => other,
     }
 }
 

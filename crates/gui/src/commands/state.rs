@@ -93,6 +93,8 @@ pub struct GuiCommandState {
     pub dimension_tool_active: bool,
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
+    /// The items at the place of the last click in a sketch.
+    pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.
