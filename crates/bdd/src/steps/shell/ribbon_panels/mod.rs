@@ -4,7 +4,17 @@
 mod actions;
 mod checks;
 mod claims;
+mod display_actions;
+mod display_checks;
+mod display_given;
+mod display_then;
 mod drive;
+mod expansion_actions;
+mod expansion_checks;
+mod expansion_given;
+mod expansion_states;
+mod expansion_then;
+mod phrases;
 mod setup;
 mod specials;
 mod view;

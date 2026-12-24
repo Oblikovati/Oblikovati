@@ -11,6 +11,8 @@ pub(super) type Place = [i16; 4];
 const TITLE_HEIGHT: i16 = 26;
 /// A docked ribbon starts at the edge of the window.
 const EDGE: i16 = 12;
+/// The title bar and the tabs are above the ribbon at the top.
+const HEAD: i16 = 100;
 
 pub(super) struct RibbonView {
     pub(super) nodes: Vec<A11yNode>,
@@ -65,7 +67,14 @@ impl RibbonView {
     fn menus(&self) -> Vec<Vec<&A11yNode>> {
         let menus = self.shown().filter(|(node, _)| node.role == "menu");
         let is_row = |node: &&A11yNode| ["list item", "check box"].contains(&&*node.role);
-        let rows = |(_, place)| self.inside(place).into_iter().filter(is_row).collect();
+        // The rows come directly behind their menu; a different window can have rows at its place.
+        let rows = |(menu, place): (&A11yNode, Place)| {
+            let within = self.inside(place);
+            let behind = self.nodes.iter().skip_while(|it| !std::ptr::eq(*it, menu));
+            let is_own =
+                |it: &&A11yNode| is_row(it) && within.iter().any(|row| std::ptr::eq(*row, *it));
+            behind.skip(1).take_while(is_own).collect()
+        };
         menus.map(rows).collect()
     }
 
@@ -110,6 +119,44 @@ impl RibbonView {
         tabs.find(front).map(|it| &*it.name)
     }
 
+    /// The buttons in the window of the additional commands.
+    pub(super) fn area_buttons(&self) -> Vec<&A11yNode> {
+        let window = self.below(None, "additional commands");
+        let place = window.and_then(|it| it.bounds);
+        let mut found = place.map_or_else(Vec::new, |it| self.inside(it));
+        found.retain(|it| it.role == "button");
+        found
+    }
+
+    /// The buttons of the ribbon that are not in the window below it.
+    pub(super) fn ribbon_buttons(&self) -> Vec<&A11yNode> {
+        let place = self.named("Ribbon").and_then(|it| it.bounds);
+        let mut found = place.map_or_else(Vec::new, |it| self.inside(it));
+        found.retain(|it| it.role == "button");
+        found
+    }
+
+    /// The enabled commands in the window that a minimized ribbon opens for a short time.
+    pub(super) fn temporary_commands(&self) -> Vec<&A11yNode> {
+        let window = self.named("Temporary ribbon panel");
+        let place = window.and_then(|it| it.bounds);
+        let mut found = place.map_or_else(Vec::new, |it| self.inside(it));
+        found.retain(|it| it.role == "button" && it.enabled);
+        found
+    }
+
+    /// Whether the open window of a compact ribbon has this panel; nothing on a full ribbon.
+    pub(super) fn temporary_shows(&self, panel: &str) -> Option<bool> {
+        if !matches!(self.display(), Display::Buttons | Display::Titles) {
+            return None;
+        }
+        let window = self.named("Temporary ribbon panel");
+        let place = window.and_then(|it| it.bounds);
+        let title = format!("{panel} panel");
+        let within = place.map_or_else(Vec::new, |it| self.inside(it));
+        Some(within.iter().any(|it| it.name == title))
+    }
+
     pub(super) fn display(&self) -> Display {
         let strip = self.panels();
         let title = |name: &str| {
@@ -140,9 +187,16 @@ impl RibbonView {
     pub(super) fn dock(&self) -> Result<Dock, String> {
         let ribbon = self.named("Ribbon").and_then(|it| it.bounds);
         let [x, y, width, height] = ribbon.ok_or("expected the ribbon in the window")?;
-        let window = self.shown().map(|(_, [x, _, w, _])| x + w).max();
-        let right = window.unwrap_or_default();
-        Ok(if width > height && x <= EDGE && y <= 3 * EDGE {
+        // The widgets have places on the screen, and the window can be anywhere on it.
+        let is_frame = |node: &A11yNode| node.role == "frame";
+        let [left, top, ..] = (self.shown())
+            .find_map(|(node, place)| is_frame(node).then_some(place))
+            .ok_or("expected the main window")?;
+        let inside = self.shown().filter(|it| !is_frame(it.0));
+        let right = inside.map(|(_, [x, _, w, _])| x + w).max();
+        let right = right.unwrap_or_default() - left;
+        let [x, y] = [x - left, y - top];
+        Ok(if width > height && x <= EDGE && y <= HEAD {
             Dock::Top
         } else if x <= EDGE {
             Dock::Left

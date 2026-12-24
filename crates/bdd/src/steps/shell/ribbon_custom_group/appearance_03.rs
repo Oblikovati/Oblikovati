@@ -69,11 +69,6 @@ fn appearance_closes_context_remains(_world: &mut BddWorld) {
     );
 }
 
-#[then("the panel context menu closes")]
-fn panel_context_closes(_world: &mut BddWorld) {
-    expect::not_implemented("the panel context menu closes");
-}
-
 #[then("the Tools ribbon remains in the Normal appearance")]
 fn tools_still_normal(_world: &mut BddWorld) {
     expect::not_implemented("the Tools ribbon remains in the Normal appearance");

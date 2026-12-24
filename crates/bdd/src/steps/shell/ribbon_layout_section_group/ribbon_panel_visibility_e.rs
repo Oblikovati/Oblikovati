@@ -2,14 +2,8 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-panel-visibility` part E (#4307).
 
 use super::common::*;
-use crate::steps::expect;
 use crate::world::BddWorld;
-use cucumber::{given, then, when};
-
-#[then("the Shell properties panel opens with a preview in the viewport")]
-fn shell_selector_shell_panel_and_preview(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
-}
+use cucumber::{given, when};
 
 #[given("the Shell command is active with its properties and preview visible")]
 fn shell_selector_shell_with_preview(world: &mut BddWorld) {

@@ -76,6 +76,9 @@ fn nothing_added(world: &mut BddWorld) {
 #[given(
     "`fixtures/cad/docking-visible-solid-current.opd` is open with its solid block in the MCAD Software"
 )]
+#[given(
+    "`fixtures/cad/docking-visible-solid-current.opd` with its solid block is active in the MCAD Software"
+)]
 fn solid_is_open(world: &mut BddWorld) {
     ops::open_fixture_live(world, SOLID);
     expect::solid_visible(world);
@@ -99,7 +102,9 @@ fn start_shell(world: &mut BddWorld) {
 #[then("the Shell properties and model preview remain visible behind the dialog")]
 #[then("the Shell properties and model preview remain visible")]
 #[then("the Shell properties panel and model preview appear")]
+#[then("the Shell properties panel opens with a preview in the viewport")]
 #[then("the Shell properties panel and preview remain visible")]
+#[then("the Shell properties panel and model preview remain visible")]
 fn shell_goes_on(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], true);
     expect::solid_visible(world);
@@ -145,6 +150,7 @@ fn preview_is_drawn(world: &mut BddWorld) {
 
 #[then("the Shell properties and preview close")]
 #[then("the Shell properties panel and preview close")]
+#[then("the properties panel and preview close")]
 #[then("the command properties and preview close")]
 fn shell_is_closed(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], false);

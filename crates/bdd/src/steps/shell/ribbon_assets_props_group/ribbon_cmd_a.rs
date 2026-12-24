@@ -47,7 +47,6 @@ fn sketch_edit_inactive(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user selects the Sketch ribbon tab")]
 #[when("the user selects the Sketch ribbon tab again")]
 #[given("the Sketch ribbon tab is selected")]
 fn select_sketch_tab(world: &mut BddWorld) {
@@ -70,11 +69,6 @@ fn project_geometry_unavailable(world: &mut BddWorld) {
 #[then("the commands in Modify, Pattern, Constrain, Insert and Format remain disabled")]
 fn other_groups_unavailable(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
-}
-
-#[then("the active part and model browser remain visible")]
-fn part_and_browser_visible(_world: &mut BddWorld) {
-    expect::not_implemented("the active part and model browser remain visible");
 }
 
 #[when("the user opens the existing sketch from the model browser")]

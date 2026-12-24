@@ -38,11 +38,6 @@ pub(super) fn open_selector(world: &mut BddWorld) {
     check(world, &[Claim::List(true)]);
 }
 
-pub(super) fn close_selector(world: &mut BddWorld) {
-    click(world, "button", SELECTOR);
-    check(world, &[Claim::List(false)]);
-}
-
 /// Open the context menu of the ribbon on a panel title, or on a tab when no title is there.
 pub(super) fn open_menu(world: &mut BddWorld) {
     let titles = view(world).panels();
@@ -75,6 +70,23 @@ pub(super) fn open_show_panels(world: &mut BddWorld) {
     check(world, &[Claim::List(true)]);
 }
 
+/// Escape closes one menu at a time.
+pub(super) fn close_menus(world: &mut BddWorld) {
+    while view(world).list().is_some() {
+        ops::tap_live_key(world, "Escape");
+        eventually("closed list", || {
+            let open = view(world).list().is_some();
+            (!open)
+                .then_some(())
+                .ok_or("panel list: expected it closed".into())
+        });
+    }
+    if view(world).has_context_menu() {
+        ops::tap_live_key(world, "Escape");
+    }
+    check(world, &[Claim::Menu(false)]);
+}
+
 /// Click the row of a panel in the open list; without a list, in Show Panels.
 pub(super) fn choose_panel(world: &mut BddWorld, panel: &str) {
     if view(world).list().is_none() {
@@ -89,7 +101,12 @@ pub(super) fn choose_panel(world: &mut BddWorld, panel: &str) {
 /// Choose the panel only when its mark is not yet right.
 pub(super) fn set_panel(world: &mut BddWorld, panel: &'static str, on: bool) {
     if view(world).list().is_none() {
-        open_selector(world);
+        // A minimized ribbon has no selector, but its tabs have the context menu.
+        if view(world).named(SELECTOR).is_some() {
+            open_selector(world);
+        } else {
+            open_show_panels(world);
+        }
     }
     if holds(world, &view(world), &Claim::Checked(panel, on)).is_err() {
         choose_panel(world, panel);
@@ -100,12 +117,38 @@ pub(super) fn set_panel(world: &mut BddWorld, panel: &'static str, on: bool) {
 }
 
 pub(super) fn open_area(world: &mut BddWorld, panel: &str) {
+    // Each of these panels is on one tab only; the other panels are on the tab in front.
+    match panel {
+        "Options" | "Clipboard" => show_tab(world, "Tools"),
+        "Constrain" => show_tab(world, "Sketch"),
+        "Simplification" | "Work Features" => show_tab(world, "3D Model"),
+        _ => {}
+    }
     remember(world);
-    click(world, "button", &format!("More {panel} commands"));
+    let arrow = format!("More {panel} commands");
+    // A ribbon at a side shows the panel, with its arrow, only after a click on its button.
+    if view(world).named(&arrow).is_none() {
+        click(world, "button", &format!("{panel} panel"));
+    }
+    click(world, "button", &arrow);
 }
 
 pub(super) fn click_pin(world: &mut BddWorld) {
-    click(world, "button", "Pin");
+    // The window gets its height from its commands, thus the pin moves in the first frames.
+    let mut before = None;
+    let pin = eventually("pin at rest", || {
+        let view = RibbonView::read(world)?;
+        let pin = view.named("Pin").cloned();
+        let pin = pin.ok_or("expected a pin below the additional commands")?;
+        let rests = before == Some(pin.bounds);
+        before = Some(pin.bounds);
+        rests
+            .then_some(pin)
+            .ok_or_else(|| "expected the pin at rest".into())
+    });
+    let on = pin.checked;
+    click_node(world, &pin);
+    check(world, &[Claim::Pinned(!on)]);
 }
 
 /// Choose a row of the context menu, in one of its lists when `list` has a name.
@@ -134,15 +177,28 @@ pub(super) fn set_display(world: &mut BddWorld, display: Display) {
         Display::Tabs => "Minimize to Tabs",
         Display::Titles => "Minimize to Panel Titles",
         Display::Buttons => "Minimize to Panel Buttons",
-        // The control goes back to the full ribbon from each other form.
-        Display::Full => {
-            click(world, "button", "Ribbon Display");
-            return check(world, &[Claim::Display(display)]);
-        }
+        Display::Full => return show_full(world),
     };
     click(world, "button", "Ribbon Display Options");
     click(world, "list item", row);
     check(world, &[Claim::Display(display)]);
+}
+
+/// The control goes to the next form of the ribbon, and each form has the full one behind it.
+fn show_full(world: &mut BddWorld) {
+    for _ in 0..4 {
+        let form = view(world).display();
+        if form == Display::Full {
+            return;
+        }
+        click(world, "button", "Ribbon Display");
+        eventually("next form of the ribbon", || {
+            let now = view(world).display();
+            let changed = (now != form).then_some(());
+            changed.ok_or_else(|| format!("display of the ribbon: expected no longer {now:?}"))
+        });
+    }
+    check(world, &[Claim::Display(Display::Full)]);
 }
 
 /// A click in the free part of the view, away from the model and from each open list.

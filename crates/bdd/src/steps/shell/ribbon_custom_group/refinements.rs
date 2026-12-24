@@ -107,11 +107,6 @@ fn cycle_checked(_world: &mut BddWorld) {
     expect::not_implemented("the cycle-through-all choice is checked");
 }
 
-#[then("the drawing workspace has more vertical space")]
-fn more_space(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing workspace has more vertical space");
-}
-
 #[when("I right-click a ribbon group")]
 fn right_click_group(world: &mut BddWorld) {
     right_click_control(world, "Ribbon");

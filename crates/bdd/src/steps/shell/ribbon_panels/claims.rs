@@ -91,6 +91,8 @@ pub(super) enum Claim {
     Panel(&'static str, bool),
     /// The first panel stands before the second one.
     Before(&'static str, &'static str),
+    /// The panel in the middle has one of the others at each side, near or far.
+    Between(&'static str, &'static str, &'static str),
     /// The list of the panels, from the selector or from Show Panels.
     List(bool),
     Listed(&'static str, bool),
@@ -108,6 +110,8 @@ pub(super) enum Claim {
     /// The commands that a minimized ribbon shows for a short time.
     Temporary(bool),
     Tab(&'static str, bool),
+    /// The menu that chooses what stays of the ribbon.
+    DisplayMenu(bool),
     Display(Display),
     Dock(Dock),
     /// No panel leaves a gap.
@@ -236,8 +240,7 @@ impl Sentence {
             ) else {
                 return false;
             };
-            self.claims.push(Claim::Before(left, own));
-            self.claims.push(Claim::Before(own, right));
+            self.claims.push(Claim::Between(left, own, right));
             return true;
         }
         let before = self.reader.eat(&["before"]);
@@ -340,9 +343,13 @@ impl Sentence {
         self.said = true;
     }
 
-    fn finish(self, text: &str) -> Result<Vec<Claim>, String> {
+    fn finish(mut self, text: &str) -> Result<Vec<Claim>, String> {
         if self.claims.is_empty() || (!self.said && !self.subjects.is_empty()) {
             return Err(format!("step {text:?}: expected a verb for its last words"));
+        }
+        let is_open = |it: &Claim| matches!(it, Claim::Area(_, true));
+        if text.contains("unpinned") && self.claims.iter().any(is_open) {
+            self.claims.push(Claim::Pinned(false));
         }
         Ok(self.claims)
     }

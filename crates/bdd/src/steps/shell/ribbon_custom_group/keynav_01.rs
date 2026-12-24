@@ -218,11 +218,6 @@ fn commands_hidden(_world: &mut BddWorld) {
     expect::not_implemented("the command key tips are no longer displayed");
 }
 
-#[when("the user clicks the Tools ribbon tab")]
-fn mouse_tools(world: &mut BddWorld) {
-    click_control(world, "Customize");
-}
-
 #[then("the Tools ribbon is selected and its commands are visible")]
 fn tools_visible(_world: &mut BddWorld) {
     expect::not_implemented("the Tools ribbon is selected and its commands are visible");

@@ -84,6 +84,11 @@ fn choose(world: &mut BddWorld, list: &str, row: &str) {
     }
     let choice = eventually("row of the open list", || choice_row(world, list, row));
     click_node(world, &choice);
+    // The next step must not find the rows of this list and take it for open.
+    eventually("closed list", || match choice_row(world, list, row) {
+        Ok(open) => Err(format!("list {list:?}: expected it closed, got {open:?}")),
+        Err(_) => Ok(()),
+    });
 }
 
 pub(super) fn open_list(world: &mut BddWorld, list: &str) {

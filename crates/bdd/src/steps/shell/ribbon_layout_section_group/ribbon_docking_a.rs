@@ -36,13 +36,6 @@ fn active_tab_docking_submenu_closed(world: &mut BddWorld) {
     expect::menu_open(world, true);
 }
 
-#[then("the Docking Positions submenu closes and the title context menu remains open")]
-fn active_tab_docking_submenu_closed_2(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Docking Positions submenu closes and the title context menu remains open",
-    );
-}
-
 #[then("the context menu closes and the 3D Model ribbon remains docked at the top")]
 fn active_tab_context_closed_at_top(_world: &mut BddWorld) {
     expect::not_implemented(

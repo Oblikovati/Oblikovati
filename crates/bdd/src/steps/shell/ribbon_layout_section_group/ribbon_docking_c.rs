@@ -170,11 +170,6 @@ fn right_docked_group_buttons(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user selects the Modify group button")]
-fn right_docked_select_modify(world: &mut BddWorld) {
-    click_control(world, "Ribbon");
-}
-
 #[when("the user selects the Work Features group button")]
 #[when("the user selects Work Features")]
 fn right_docked_select_work(world: &mut BddWorld) {

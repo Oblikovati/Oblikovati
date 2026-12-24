@@ -36,8 +36,7 @@ fn a_panel_stands_between_two_others_on_a_ribbon_that_floats() {
         claims("the Modify group appears between Create and Explore in the floating ribbon"),
         [
             Claim::Panel("Modify", true),
-            Claim::Before("Create", "Modify"),
-            Claim::Before("Modify", "Explore"),
+            Claim::Between("Create", "Modify", "Explore"),
             Claim::Dock(Dock::Floating)
         ]
     );
@@ -73,6 +72,10 @@ fn a_sentence_with_an_unknown_word_has_no_claims() {
 #[test]
 fn each_bound_sentence_has_claims() {
     let sources = [
+        include_str!("display_given.rs"),
+        include_str!("display_then.rs"),
+        include_str!("expansion_given.rs"),
+        include_str!("expansion_then.rs"),
         include_str!("visibility_given.rs"),
         include_str!("visibility_then.rs"),
     ];
@@ -80,4 +83,28 @@ fn each_bound_sentence_has_claims() {
     let bound = lines.filter_map(|it| it.split_once("(\"")?.1.strip_suffix("\")]"));
     let refused: Vec<_> = bound.filter_map(|it| read(it).err()).collect();
     assert!(refused.is_empty(), "sentences without claims: {refused:#?}");
+}
+
+/// "unpinned" was a word without a meaning, and "expanded" did not tell about the commands below.
+#[test]
+fn an_expanded_panel_has_its_additional_commands_without_the_pin() {
+    let sentences = [
+        "the 3D Model Modify panel is expanded and unpinned",
+        "the unpinned Modify additional command area is open",
+    ];
+    for text in sentences {
+        let claims = read(text).unwrap();
+        assert!(
+            claims.contains(&Claim::Area(Some("Modify"), true)),
+            "{text}: {claims:?}"
+        );
+        assert!(claims.contains(&Claim::Pinned(false)), "{text}: {claims:?}");
+    }
+}
+
+#[test]
+fn both_areas_are_open_when_the_sentence_names_two_panels() {
+    let text = "both the Modify and Simplification additional command areas are visible";
+    let areas = ["Modify", "Simplification"].map(|name| Claim::Area(Some(name), true));
+    assert_eq!(read(text).unwrap(), areas);
 }

@@ -22,12 +22,12 @@ fn first_of(names: &[&'static str], text: &str) -> Option<&'static str> {
         .map(|it| it.1)
 }
 
-fn panel_in(step: &Step) -> &'static str {
+pub(super) fn panel_in(step: &Step) -> &'static str {
     let found = first_of(&PANELS, &step.value);
     found.unwrap_or_else(|| panic!("step {:?}: expected one of {PANELS:?}", step.value))
 }
 
-fn tab_in(step: &Step) -> &'static str {
+pub(super) fn tab_in(step: &Step) -> &'static str {
     let found = first_of(&TABS, &step.value);
     found.unwrap_or_else(|| panic!("step {:?}: expected one of {TABS:?}", step.value))
 }

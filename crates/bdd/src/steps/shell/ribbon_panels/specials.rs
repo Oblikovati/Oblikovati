@@ -177,7 +177,9 @@ fn click_customize(world: &mut BddWorld) {
 #[given("the Simulation panel is enabled for 3D Model")]
 fn simulation_is_shown(world: &mut BddWorld) {
     drive::show_tab(world, "3D Model");
-    check(world, &[Claim::Panel("Simulation", true)]);
+    drive::open_show_panels(world);
+    check(world, &[Claim::Checked("Simulation", true)]);
+    drive::close_menus(world);
 }
 
 #[then("the display policy menu opens with Minimize to Tabs selected")]
@@ -269,4 +271,12 @@ fn list_and_shell(world: &mut BddWorld) {
 fn list_and_shell_close(world: &mut BddWorld) {
     check(world, &[Claim::List(false)]);
     expect::panel_open(world, &["Shell"], false);
+}
+
+/// The step tells about a tab behind the one of the step before, which stays in front.
+#[given("Navigate is visible on the View ribbon")]
+fn navigate_is_on_view(world: &mut BddWorld) {
+    drive::show_tab(world, "View");
+    check(world, &[Claim::Panel("Navigate", true)]);
+    drive::show_tab(world, "3D Model");
 }

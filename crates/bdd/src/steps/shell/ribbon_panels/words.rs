@@ -1,103 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The words of the ribbon steps, and the part of the window that each of them means.
 
-use super::claims::{Claim, Display, Dock, PANELS, TABS};
-
-/// Different words for one thing. A longer phrase stands before its first words.
-const SYNONYMS: &[(&str, &str)] = &[
-    ("first part is active", "the part is active"),
-    ("with 3D Model active", "with the 3D Model ribbon"),
-    ("each listed Tools panel", "EACHROW"),
-    ("every listed Manage panel", "EACHROW"),
-    (
-        "lists panels from the active 3D Model ribbon",
-        "lists OWNPANELS",
-    ),
-    ("lists the 3D Model panels", "lists OWNPANELS"),
-    ("visible on Tools", "visible on the Tools ribbon"),
-    ("marks Team Web as visible", "shows Team Web checked"),
-    ("marks Tutorials as visible", "shows Tutorials checked"),
-    (" in the MCAD Software", ""),
-    ("temporary 3D Model command groups", "TEMPORARY"),
-    ("temporary Tools command groups", "TEMPORARY"),
-    ("temporary View command groups", "TEMPORARY"),
-    ("temporary command groups", "TEMPORARY"),
-    ("temporary part-context commands", "TEMPORARY"),
-    ("temporary Home-context commands", "TEMPORARY"),
-    ("in tabs-only ribbon display", "minimized to tabs"),
-    ("in tabs-only display", "minimized to tabs"),
-    (
-        "shows its tabs without permanent command groups",
-        "is minimized to tabs",
-    ),
-    (
-        "shows its tabs without the group strip",
-        "is minimized to tabs",
-    ),
-    ("shows tabs without the group strip", "is minimized to tabs"),
-    (
-        "displays tabs without a permanent panel-button strip",
-        "is minimized to tabs",
-    ),
-    (
-        "tabs remain visible without a permanent group strip",
-        "ribbon is minimized to tabs",
-    ),
-    (
-        "shows the group titles in a narrow strip",
-        "shows narrow titles",
-    ),
-    (
-        "displays group titles in a narrow strip",
-        "shows narrow titles",
-    ),
-    ("displays its group titles", "shows narrow titles"),
-    ("displays compact group buttons", "shows compact groups"),
-    ("displays compact panel buttons", "shows compact groups"),
-    ("shows compact panel buttons", "shows compact groups"),
-    ("part document", "part"),
-    ("same part", "part"),
-    ("part workspace", "part"),
-    ("panel's", "panel"),
-    ("temporary 3D Model command area", "TEMPORARY"),
-    ("temporary command area", "TEMPORARY"),
-    ("temporary ribbon", "TEMPORARY"),
-    ("additional-command area", "AREA"),
-    ("additional command areas", "AREA"),
-    ("additional command area", "AREA"),
-    ("expanded command area", "AREA"),
-    ("additional commands", "AREA"),
-    ("additional area", "AREA"),
-    ("expanded panel", "AREA"),
-    ("expanded area", "AREA"),
-    ("direct panel visibility list", "LIST"),
-    ("panel visibility submenu", "LIST"),
-    ("panel visibility list", "LIST"),
-    ("direct panel selector", "LIST"),
-    ("ribbon panel selector", "LIST"),
-    ("part panel selector", "LIST"),
-    ("panel checklist", "LIST"),
-    ("panel selector", "LIST"),
-    ("Show Panels submenu", "LIST"),
-    ("panel list", "LIST"),
-    ("Show Panels", "LIST"),
-    ("checklist", "LIST"),
-    ("selector", "LIST"),
-    ("submenu", "LIST"),
-    ("ribbon context menu", "MENU"),
-    ("title context menu", "MENU"),
-    ("context menu", "MENU"),
-    ("both menus", "MENUS"),
-    ("menus", "MENUS"),
-    ("title strip", "STRIP"),
-    ("part and model browser", "part"),
-    ("Home workspace", "Home"),
-    ("command groups", "groups"),
-    ("group buttons", "groups"),
-    ("group button", "group"),
-    ("only the ribbon tabs remain visible", "minimized to tabs"),
-    ("their earlier positions", "their earlier position"),
-];
+use super::{
+    claims::{Claim, Display, Dock, PANELS, TABS},
+    phrases::SYNONYMS,
+};
 
 /// Words that change nothing in a claim.
 const FILLERS: [&str; 24] = [
@@ -195,6 +102,8 @@ pub(super) enum Subject {
     Area(Option<&'static str>),
     Strip(Option<&'static str>),
     Temporary,
+    /// The menu that chooses what stays of the ribbon.
+    DisplayMenu,
     /// The ribbon with its tab in front, and what the adjectives say.
     Ribbon(Vec<Claim>),
     Others,
@@ -222,6 +131,7 @@ impl Subject {
             Self::Area(panel) => vec![Claim::Area(*panel, there)],
             Self::Strip(panel) => vec![Claim::Strip(*panel, there)],
             Self::Temporary => vec![Claim::Temporary(there)],
+            Self::DisplayMenu => vec![Claim::DisplayMenu(there)],
             Self::Ribbon(claims) => claims.clone(),
             Self::Others => vec![Claim::OthersStay],
             Self::Part => vec![Claim::Part],
@@ -312,7 +222,7 @@ impl Reader {
         if self.eat(&["expanded"]) {
             return Some(Some(Claim::Display(Display::Full)));
         }
-        let state = self.eat(&["displayed", "restored", "visible", "open"]);
+        let state = self.eat(&["displayed", "restored", "visible", "open", "selected"]);
         if state || (verb && (self.is_done() || self.sentence_goes_on())) {
             return Some(None);
         }
@@ -475,7 +385,8 @@ impl Reader {
             "other groups",
             "other panels",
         ];
-        const NAMED: [(&str, Subject); 8] = [
+        const NAMED: [(&str, Subject); 9] = [
+            ("DISPLAYMENU", Subject::DisplayMenu),
             ("Finish", Subject::Finish),
             ("menu", Subject::Menu),
             ("LIST", Subject::List),

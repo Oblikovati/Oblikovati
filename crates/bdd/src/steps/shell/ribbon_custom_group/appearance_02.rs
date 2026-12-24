@@ -138,11 +138,6 @@ fn appearance_submenu_stays_open(world: &mut BddWorld) {
     expect::panel_open(world, &["Ribbon Appearance"], true);
 }
 
-#[when("the user clicks in the viewport outside the menu")]
-fn click_outside_appearance_menu(world: &mut BddWorld) {
-    click_control(world, "Customize");
-}
-
 #[then("the ribbon remains in Normal appearance")]
 fn normal_sketch_ribbon_remains(_world: &mut BddWorld) {
     expect::not_implemented("the ribbon remains in Normal appearance");
@@ -265,7 +260,6 @@ fn hide_titles(world: &mut BddWorld) {
     click_control(world, "Customize");
 }
 
-#[when("the user selects the Tools tab")]
 #[when("the user selects Tools")]
 fn tools_tab(world: &mut BddWorld) {
     click_control(world, "Customize");

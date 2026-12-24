@@ -3,6 +3,7 @@
 
 use super::{
     claims::{Claim, Dock, read},
+    drive,
     view::{Place, RibbonView},
 };
 use crate::{
@@ -14,10 +15,27 @@ use cucumber::gherkin::Step;
 /// The pointer and the scale of the text round a place to one or two points.
 const ROUNDING: i16 = 3;
 
+/// The name of the first place of the complete ribbon.
+pub(super) const RIBBON: &str = "ribbon";
+
 /// Wait until each claim of the step is true at one time.
 pub(super) fn check_step(world: &mut BddWorld, step: &Step) {
     let claims = read(&step.value).unwrap_or_else(|cause| panic!("{cause}"));
+    let tells_list = step.value.starts_with("Show Panels marks");
+    if !tells_list && !needs_other_look(world, &claims) {
+        return check(world, &claims);
+    }
+    drive::open_show_panels(world);
     check(world, &claims);
+    drive::close_menus(world);
+}
+
+/// The context menu closes with each choice, thus a user opens it again to see the marks.
+fn needs_other_look(world: &BddWorld, claims: &[Claim]) -> bool {
+    let marks = claims.iter().any(|it| matches!(it, Claim::Checked(..)));
+    let says_open = claims.iter().any(|it| matches!(it, Claim::List(_)));
+    let view = RibbonView::read(world).expect("accessible widgets");
+    marks && !says_open && view.list().is_none()
 }
 
 pub(super) fn check(world: &mut BddWorld, claims: &[Claim]) {
@@ -32,9 +50,13 @@ pub(super) fn check(world: &mut BddWorld, claims: &[Claim]) {
 pub(super) fn holds(world: &BddWorld, view: &RibbonView, claim: &Claim) -> Result<(), String> {
     match claim {
         Claim::Checked(name, on) => same("mark", name, view.row(name)?.checked, *on),
+        // A small ribbon always has the buttons, thus "closes" tells about the open panel.
+        Claim::Panel(name, false) if view.temporary_shows(name) == Some(false) => Ok(()),
         Claim::Panel(name, there) => panel_there(view, name, *there),
         Claim::Before(first, second) => before(view, first, second),
+        Claim::Between(first, own, last) => between(view, [first, own, last]),
         Claim::List(open) => same("panel list", "open", view.list().is_some(), *open),
+        Claim::Listed(name, there) if view.list().is_none() => panel_there(view, name, *there),
         Claim::Listed(name, there) => same("row", name, view.row(name).is_ok(), *there),
         Claim::EachRowChecked => {
             let rows = view.list().ok_or("panel list: expected it to be open")?;
@@ -46,6 +68,10 @@ pub(super) fn holds(world: &BddWorld, view: &RibbonView, claim: &Claim) -> Resul
             let mut others = panels.filter(|it| it.0 != "Exit");
             others.try_for_each(|(name, _)| view.row(name).map(|_| ()))?;
             same("panel list", "open", view.list().is_some(), true)
+        }
+        Claim::DisplayMenu(open) => {
+            let row = view.named("Minimize to Tabs");
+            same("display menu", "open", row.is_some(), *open)
         }
         Claim::PinThere => view.is_pinned().map(|_| ()),
         Claim::Menu(open) => same("context menu", "open", view.has_context_menu(), *open),
@@ -119,6 +145,14 @@ fn before(view: &RibbonView, first: &str, second: &str) -> Result<(), String> {
     })
 }
 
+fn between(view: &RibbonView, order: [&str; 3]) -> Result<(), String> {
+    let names: Vec<_> = view.panels().iter().map(|it| it.0).collect();
+    let at = order.map(|name| names.iter().position(|it| *it == name));
+    let good = at[0].is_some() && at.is_sorted();
+    let good = good.then_some(());
+    good.ok_or_else(|| format!("panels: expected the order {order:?}, got {names:?}"))
+}
+
 fn below(view: &RibbonView, panel: Option<&str>, what: &str, there: bool) -> Result<(), String> {
     let name = format!("{} {what}", panel.unwrap_or("any"));
     same("window", &name, view.below(panel, what).is_some(), there)
@@ -149,6 +183,8 @@ pub(super) fn remember(world: &mut BddWorld) {
         return;
     }
     places.extend(view.panels().into_iter().map(|(name, at)| (key(name), at)));
+    let ribbon = view.named("Ribbon").and_then(|it| it.bounds);
+    places.extend(ribbon.map(|at| (RIBBON.to_owned(), at)));
 }
 
 /// The distance that a panel is from its first place, in points; a small one is zero.

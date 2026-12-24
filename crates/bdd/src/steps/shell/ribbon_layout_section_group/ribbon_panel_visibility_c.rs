@@ -6,21 +6,6 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
-#[when("the user opens the \"Show Panels\" submenu")]
-fn panel_inventory_open_panel_submenu(world: &mut BddWorld) {
-    click_control(world, "Show Panels");
-}
-
-#[when(regex = r"^the user right-clicks the inactive (View|Tools) ribbon tab$")]
-fn panel_inventory_right_click_inactive_tab(world: &mut BddWorld, tab: String) {
-    right_click_control(world, &tab);
-}
-
-#[then("Explore is checked in the submenu")]
-fn panel_inventory_explore_is_checked(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Explore"], true);
-}
-
 #[when("the user clicks the ribbon panel selector")]
 #[when("the user clicks the ribbon panel selector again")]
 #[when("the user clicks the direct panel visibility selector")]

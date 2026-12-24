@@ -31,11 +31,6 @@ fn expanded_title_part_with_top_ribbon(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user right-clicks the lower Modify title")]
-fn expanded_title_right_click_lower_title(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
-}
-
 #[when("the user right-clicks the lower Modify title and opens \"Docking Positions\"")]
 #[when("the user opens Docking Positions from the expanded title")]
 fn expanded_title_lower_title_docking_menu(world: &mut BddWorld) {
@@ -89,7 +84,6 @@ fn expanded_title_select_current_top(world: &mut BddWorld) {
     click_control(world, "Top");
 }
 
-#[then("the menus and Modify additional command area close")]
 #[then("the menus and additional command area close")]
 #[then("the menus and Modify command area close")]
 fn expanded_title_menus_and_modify_close(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {

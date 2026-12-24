@@ -11,13 +11,6 @@ fn right_docked_model_top(_world: &mut BddWorld) {
     expect::not_implemented("the 3D Model ribbon is displayed above the viewport");
 }
 
-#[then("the part remains visible")]
-fn right_docked_part_remains(world: &mut BddWorld) {
-    expect::active_document(world, "part");
-    crate::steps::shell::capture_and_verify_vulkan_frame(world, "part-remains");
-}
-
-#[given("a part is active in the MCAD Software")]
 #[given("a part is active in the MCAD Software with the full 3D Model ribbon selected")]
 fn part_active(world: &mut BddWorld) {
     ensure_live_part(world);

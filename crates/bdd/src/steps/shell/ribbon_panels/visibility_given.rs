@@ -8,7 +8,6 @@ use cucumber::{gherkin::Step, given};
 #[given("Modify is checked and Primitives is unchecked")]
 #[given("Modify is visible and Parameters is hidden")]
 #[given("Modify is visible while Parameters is hidden")]
-#[given("Navigate is visible on the View ribbon")]
 #[given("Primitives is hidden and Create and Modify are visible")]
 #[given("Tutorials is unchecked")]
 #[given("the 3D Model ribbon is active and docked at the left side")]
