@@ -59,9 +59,7 @@ pub use a11y::{
     A11yNode, collect_accessible_text, find_widget_by_name, parse_a11y_tree_json,
     query_accessible_widgets, query_atspi_widgets,
 };
-pub use areas::{
-    BddArea, PortedScenario, StepBindingDiagnostic, discover_features, resolve_feature_path,
-};
+pub use areas::{BddArea, StepBindingDiagnostic, discover_features, resolve_feature_path};
 pub use driver::{AppProcess, LaunchMode, WireCaller, resolve_oblikovati_binary};
 pub use input::{
     InputChannelProvenance, InputProvenanceLedger, NativeOsInput, OsWindowInfo, RecordedInput,
@@ -88,13 +86,13 @@ pub use world::{
     AssemblyBddState, BddWorld, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
 };
 
-use cucumber_runner::{canonical_or_owned, run_cucumber_targets, validate_cucumber_outcome};
+use cucumber_runner::{run_cucumber_scenarios, validate_cucumber_outcome};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
-/// Run all ported pinned `MCAD-Scenarios` for `area`, enforcing `OBK_BDD_REQUIRE_PINNED=1`.
+/// Run all pinned `MCAD-Scenarios` for `area`, enforcing `OBK_BDD_REQUIRE_PINNED=1`.
 ///
 /// # Example
 /// ```no_run
@@ -137,13 +135,42 @@ pub fn run_area_feature_scenarios_shard(
     shard_index: usize,
     shard_total: usize,
 ) -> Result<(), String> {
+    if explicit_feature_mismatch(feature_rel) {
+        return Ok(());
+    }
+    run_shard(area, Some(feature_rel), (shard_index, shard_total))
+}
+
+/// Run one part of all scenarios of `area`, because one test has a time limit.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, run_area_scenarios_shard};
+/// run_area_scenarios_shard(BddArea::AdvancedSurfacing, 0, 32).unwrap();
+/// ```
+pub fn run_area_scenarios_shard(
+    area: BddArea,
+    shard_index: usize,
+    shard_total: usize,
+) -> Result<(), String> {
+    let filtered = std::env::var("OBK_BDD_FEATURE").is_ok_and(|filter| !filter.trim().is_empty());
+    match (filtered, shard_index) {
+        // A feature can have fewer scenarios than there are parts: the first part runs all of them.
+        (true, 0) => run_area_scenarios(area),
+        (true, _) => Ok(()),
+        (false, _) => run_shard(area, None, (shard_index, shard_total)),
+    }
+}
+
+fn run_shard(
+    area: BddArea,
+    feature_filter: Option<&str>,
+    (shard_index, shard_total): (usize, usize),
+) -> Result<(), String> {
     if shard_total == 0 || shard_index >= shard_total {
         return Err(format!(
             "invalid BDD shard {shard_index}/{shard_total}: expected 0 <= index < total"
         ));
-    }
-    if explicit_feature_mismatch(feature_rel) {
-        return Ok(());
     }
     let has_filter = std::env::var("OBK_BDD_SCENARIO")
         .ok()
@@ -153,7 +180,7 @@ pub fn run_area_feature_scenarios_shard(
     }
     run_area_scenarios_for(
         area,
-        Some(feature_rel),
+        feature_filter,
         (!has_filter).then_some((shard_index, shard_total)),
     )
 }
@@ -168,14 +195,13 @@ fn run_area_scenarios_for(
     let scenario_filter = std::env::var("OBK_BDD_SCENARIO").ok();
     let report_dir = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from);
     let area_dir = resolve_feature_path(&checkout_root, area, feature_filter);
+    require_known_feature(&checkout_root, area, feature_filter, &area_dir)?;
     let missing = report_missing_fixtures(area, &checkout_root, &area_dir)?;
-    let targets = selected_ported_targets(&area_dir, area, scenario_filter.as_deref())?;
     let bin = resolve_oblikovati_binary().unwrap_or_default();
     let run = execute_area_run(
         area,
         &area_dir,
         scenario_filter.as_deref(),
-        &targets,
         shard,
         report_dir.as_deref(),
         &bin,
@@ -186,6 +212,23 @@ fn run_area_scenarios_for(
         Some(missing) => Err(format!("{error}\n{missing}")),
         None => Err(error),
     })
+}
+
+/// A wrong feature name must not start the complete area, which takes hours.
+fn require_known_feature(
+    root: &Path,
+    area: BddArea,
+    filter: Option<&str>,
+    found: &Path,
+) -> Result<(), String> {
+    let filter = filter.map_or("", str::trim);
+    if filter.is_empty() || found != resolve_feature_path(root, area, None) {
+        return Ok(());
+    }
+    Err(format!(
+        "BDD area {}: feature {filter:?}: expected the folder or the path of a feature",
+        area.as_str()
+    ))
 }
 
 /// Name all missing fixtures together before the first window opens, and not one for each scenario.
@@ -247,74 +290,11 @@ fn features_present(area: BddArea, dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(features)
 }
 
-fn selected_ported_targets(
-    area_dir: &Path,
-    area: BddArea,
-    scenario_filter: Option<&str>,
-) -> Result<Vec<(PathBuf, String)>, String> {
-    let needle = scenario_filter
-        .filter(|s| !s.trim().is_empty())
-        .map(str::to_ascii_lowercase);
-    if area.runs_full_area()
-        || area.ported_scenarios().is_empty()
-        || (area == BddArea::AdvancedSurfacing && area_dir.is_file())
-    {
-        return Ok(needle
-            .map(|n| vec![(PathBuf::new(), n)])
-            .unwrap_or_default());
-    }
-    collect_matching_ported_targets(area_dir, area, scenario_filter, needle.as_deref())
-}
-
-fn collect_matching_ported_targets(
-    area_dir: &Path,
-    area: BddArea,
-    scenario_filter: Option<&str>,
-    needle: Option<&str>,
-) -> Result<Vec<(PathBuf, String)>, String> {
-    let mut out = Vec::new();
-    for entry in area.ported_scenarios() {
-        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle)? {
-            out.push(target);
-        }
-    }
-    if out.is_empty() {
-        return Err(format!(
-            "BDD area {}: no ported scenarios matched {scenario_filter:?}",
-            area.as_str()
-        ));
-    }
-    Ok(out)
-}
-
-fn resolve_ported_entry(
-    area_dir: &Path,
-    area: BddArea,
-    entry: &PortedScenario,
-    needle: Option<&str>,
-) -> Result<Option<(PathBuf, String)>, String> {
-    if needle.is_some_and(|n| !entry.scenario_name.to_ascii_lowercase().contains(n)) {
-        return Ok(None);
-    }
-    let path = if area_dir.is_file() {
-        if !area_dir.ends_with(entry.feature_rel) {
-            return Ok(None);
-        }
-        area_dir.to_path_buf()
-    } else {
-        area_dir.join(entry.feature_rel)
-    };
-    if !path.is_file() {
-        return Err(format!(
-            "pinned feature missing for {}: {}",
-            area.as_str(),
-            path.display()
-        ));
-    }
-    Ok(Some((
-        canonical_or_owned(&path),
-        entry.scenario_name.to_owned(),
-    )))
+/// The lower-case text that the name of a scenario must contain; example: `Some(" Loft ")`.
+fn scenario_needle(filter: Option<&str>) -> Option<String> {
+    filter
+        .map(|text| text.trim().to_ascii_lowercase())
+        .filter(|text| !text.is_empty())
 }
 
 struct AreaRunResult {
@@ -326,16 +306,15 @@ fn execute_area_run(
     area: BddArea,
     area_dir: &Path,
     scenario_filter: Option<&str>,
-    targets: &[(PathBuf, String)],
     shard: Option<(usize, usize)>,
     report_dir: Option<&Path>,
     binary_path: &Path,
 ) -> Result<AreaRunResult, String> {
     let provenance_err = Arc::new(Mutex::new(None));
     let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
-    let stats = run_cucumber_targets(
+    let stats = run_cucumber_scenarios(
         area_dir,
-        targets,
+        scenario_needle(scenario_filter),
         shard,
         report_dir,
         &provenance_err,
