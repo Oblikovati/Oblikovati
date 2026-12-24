@@ -12,6 +12,7 @@ mod dimension_measure;
 mod dimension_operands;
 mod doctor;
 mod line_inference;
+mod pick_check;
 mod placed_lines;
 mod relation_edit;
 #[cfg(test)]
@@ -23,6 +24,7 @@ mod sketch3d_slice;
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod text_markup;
+mod tool_direction;
 mod tool_eval;
 mod tool_fields;
 mod tool_format;
@@ -39,12 +41,14 @@ mod tool_request;
 mod tool_session;
 mod tool_sizes;
 mod tool_slice;
+mod tool_steps;
 mod wire;
 
 pub use constraint_slice::SketchConstraintSlice;
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput};
 pub use tool_recipe::SketchToolRecipe;
 pub use tool_slice::SketchToolSlice;
+pub use tool_steps::SketchPickCheck;
 pub use wire::SketchWireSession;
 
 use oblikovati_command_core::{

@@ -70,6 +70,8 @@ fn one_operand(
             let points = sketch.line(id).ok()?.endpoints;
             measured(Distance { points, measure })
         }
+        // The angle from the horizontal axis of the sketch.
+        Shape::Line if *kind == DIM_CONSTRAINT_ANGLE => seeded(LineAngle(id)),
         Shape::Arc if *kind == DIM_CONSTRAINT_ARC_LENGTH => measured(ArcLength { arc: id }),
         shape if shape.is_circular() && *kind == DIM_CONSTRAINT_RADIUS => {
             measured(Radius { curve: id })

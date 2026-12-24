@@ -78,6 +78,7 @@ mod workspace_sketch_queries;
 mod workspace_sketch_reports;
 mod workspace_sketch_selection;
 mod workspace_sketch_snap;
+mod workspace_sketch_steps;
 mod workspace_state;
 mod workspace_templates;
 mod workspace_tool_commit;
@@ -122,6 +123,7 @@ pub use oblikovati_assembly::{
     RelationshipChange, RelationshipKey, RelationshipRecord, RelationshipRequest,
 };
 pub use oblikovati_parameters::ParameterSheet;
+pub use oblikovati_sketch::SketchPickCheck;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::ApplicationOptions;
 pub use project::DesignProject;

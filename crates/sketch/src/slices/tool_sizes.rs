@@ -9,9 +9,11 @@ use super::{
     SketchToolKind,
     tool_fields::fields_for,
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, TYPED_LENGTH},
+    tool_steps::aimed_share,
 };
 use crate::sketch::{PlacedShape, SketchEntityId, SketchPlacementBinding, SketchPlacementRecipe};
 use oblikovati_api::{types::*, wire::AddDimensionArgs};
+use oblikovati_foundation::Dimension;
 use std::collections::BTreeMap;
 
 /// The typed sizes of `shape`, as dimensions of the entities that it became.
@@ -24,10 +26,12 @@ pub(super) fn typed_sizes(
     if matches!(recipe.kind, K::Line | K::Centerline) {
         return line_lengths(recipe, placed);
     }
-    let sizes = ["primary", "secondary"].into_iter().filter_map(|id| {
-        let typed = typed(recipe, id)?;
-        size_of(recipe.kind, id, shape, placed, typed)
-    });
+    let sizes = ["primary", "angle", "secondary"]
+        .into_iter()
+        .filter_map(|id| {
+            let typed = typed(recipe, id)?;
+            size_of(recipe.kind, id, shape, placed, typed)
+        });
     sizes.collect()
 }
 
@@ -52,8 +56,8 @@ fn typed<'a>(recipe: &'a SketchToolRecipe, id: &str) -> Option<&'a str> {
         .iter()
         .find(|field| field.id == id)?;
     let text = recipe.text(id);
-    (field.dimension == oblikovati_foundation::Dimension::Length && text != field.default)
-        .then_some(text)
+    let is_size = matches!(field.dimension, Dimension::Length | Dimension::Angle);
+    (is_size && text != field.default).then_some(text)
 }
 
 fn line_lengths(recipe: &SketchToolRecipe, placed: &PlacedShape) -> Vec<AddDimensionArgs> {
@@ -94,7 +98,8 @@ fn size_of(
             return Some(dimension(minor, &ellipse, "", typed));
         }
         (K::Ellipse, _) => "Major",
-        (K::MidpointLine, _) => "Length",
+        (_, "angle") => "Angle",
+        (kind, "primary") if aimed_share(kind).is_some() => "Length",
         (K::Rectangle | K::CenterRectangle, "secondary") => "Height",
         _ => "Width",
     };
@@ -127,7 +132,9 @@ fn bound_dimension(
         B::Radius(member) => curve(&DIM_CONSTRAINT_RADIUS, member),
         B::Diameter(member) => curve(&DIM_CONSTRAINT_DIAMETER, member),
         B::EllipseRadius(member) => curve(&DIM_CONSTRAINT_ELLIPSE_RADIUS, member),
-        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) | B::LineAngle(_) => return None,
+        // One line has its angle from the horizontal axis of the sketch.
+        B::LineAngle(member) => curve(&DIM_CONSTRAINT_ANGLE, member),
+        B::SteeringAngle | B::SteeringLength | B::ArcSweep(_) => return None,
     })
 }
 

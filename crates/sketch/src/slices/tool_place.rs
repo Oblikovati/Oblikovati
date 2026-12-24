@@ -4,6 +4,7 @@
 use super::{
     SketchToolKind,
     tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_steps::{side_of, width_at},
 };
 use crate::{
     kernel::planar_curve::MartensiteSketchConstruction,
@@ -69,11 +70,7 @@ impl Drawing<'_> {
             K::Point => SketchPlacementRecipe::point(self.at(0)?),
             K::Line => return self.line_chain(),
             K::Centerline => return self.centerline(),
-            K::MidpointLine => {
-                let center = self.at(0)?;
-                let half = self.primary.map(|length| length / 2.0);
-                SketchPlacementRecipe::midpoint_line(center, self.end_of_line(center, 1, half)?)
-            }
+            K::MidpointLine => SketchPlacementRecipe::midpoint_line(self.at(0)?, self.at(1)?),
             K::Circle => {
                 let center = self.at(0)?;
                 SketchPlacementRecipe::circle(center, self.radius(center, 1)?)
@@ -92,14 +89,14 @@ impl Drawing<'_> {
             K::CenterRectangle => {
                 SketchPlacementRecipe::center_rectangle(self.at(0)?, self.corner(0.5)?)
             }
-            K::ThreePointRectangle => SketchPlacementRecipe::three_point_rectangle(
-                [self.at(0)?, self.at(1)?],
-                self.at(2)?,
-            ),
-            K::ThreePointCenterRectangle => SketchPlacementRecipe::three_point_center_rectangle(
-                [self.at(0)?, self.at(1)?],
-                self.at(2)?,
-            ),
+            K::ThreePointRectangle => {
+                let edge = [self.at(0)?, self.at(1)?];
+                SketchPlacementRecipe::three_point_rectangle(edge, self.beside(edge)?)
+            }
+            K::ThreePointCenterRectangle => {
+                let axis = [self.at(0)?, self.at(1)?];
+                SketchPlacementRecipe::three_point_center_rectangle(axis, self.beside(axis)?)
+            }
             K::ThreePointCircle => {
                 let [a, b, c] = self.three_points()?;
                 let (center, radius) = self.circle_through([a, b, c])?;
@@ -120,31 +117,28 @@ impl Drawing<'_> {
 
     fn slot(&self) -> Result<SketchPlacementRecipe, DomainError> {
         use SketchToolKind as K;
-        let width = self
-            .secondary
-            .filter(|width| *width > 0.0)
-            .ok_or_else(|| self.recipe.refused("a positive slot width"))?;
         let shape = match self.recipe.kind {
             K::StraightSlot => {
                 let ends = [self.at(0)?, self.at(1)?];
-                let side = self.beside_line(ends, width / 2.0)?;
-                SketchPlacementRecipe::center_to_center_slot(ends, side)
+                SketchPlacementRecipe::center_to_center_slot(ends, self.beside(ends)?)
             }
             K::SlotOverall => {
                 let ends = [self.at(0)?, self.at(1)?];
-                SketchPlacementRecipe::overall_slot(ends, self.beside_line(ends, width / 2.0)?)
+                SketchPlacementRecipe::overall_slot(ends, self.beside(ends)?)
             }
             K::SlotCenterPoint => {
                 let (center, end) = (self.at(0)?, self.at(1)?);
-                let side = self.beside_line([mirrored(end, center), end], width / 2.0)?;
+                let side = self.beside([mirrored(end, center), end])?;
                 SketchPlacementRecipe::center_point_slot(center, end, side)
             }
             K::ArcSlot => {
                 let (center, ends, ccw) = self.arc_through_points()?;
+                let width = self.width_about(center, ends[0])?;
                 SketchPlacementRecipe::three_point_arc_slot(center, ends, width, ccw)
             }
             K::SlotCenterPointArc => {
                 let (center, ends, ccw) = self.arc_from_center()?;
+                let width = self.width_about(center, ends[0])?;
                 let outer = 1.0 + width / 2.0 / distance(center, ends[0]);
                 let side = toward(center, ends[0], outer);
                 SketchPlacementRecipe::center_point_arc_slot(center, ends, side, ccw)
@@ -336,11 +330,42 @@ impl Drawing<'_> {
         Ok((center, [start, end], ccw))
     }
 
+    /// The point on the side of the shape. A typed width keeps the side that the user picked.
+    fn beside(&self, line: [[f64; 2]; 2]) -> Result<[f64; 2], DomainError> {
+        let kind = self.recipe.kind;
+        let picked = self.at(2);
+        let left = picked.as_ref().map_or(1.0, |side| side_of(line, *side));
+        let width = match self.secondary {
+            Some(typed) => self.positive_width(typed)?,
+            None => self.positive_width(width_at(kind, line, picked?))?,
+        };
+        let is_edge = kind == SketchToolKind::ThreePointRectangle;
+        let offset = if is_edge { width } else { width / 2.0 };
+        self.beside_line(line, offset.copysign(left))
+    }
+
+    /// The width of an arc slot: typed, or from the pick at its side.
+    fn width_about(&self, center: [f64; 2], on_arc: [f64; 2]) -> Result<f64, DomainError> {
+        if let Some(typed) = self.secondary {
+            return self.positive_width(typed);
+        }
+        let side = distance(center, self.at(3)?);
+        self.positive_width(2.0 * (side - distance(center, on_arc)).abs())
+    }
+
+    fn positive_width(&self, width: f64) -> Result<f64, DomainError> {
+        if width > DIRECTION_TOL {
+            return Ok(width);
+        }
+        let expected = format!("a width more than zero, got {width}");
+        Err(self.recipe.refused(&expected))
+    }
+
     /// A point at `offset` from the middle of a line.
     fn beside_line(&self, [a, b]: [[f64; 2]; 2], offset: f64) -> Result<[f64; 2], DomainError> {
         let length = distance(a, b);
         if length <= DIRECTION_TOL {
-            return Err(self.recipe.refused("two different slot points"));
+            return Err(self.recipe.refused("two different points for the axis"));
         }
         let normal = [(a[1] - b[1]) / length, (b[0] - a[0]) / length];
         let middle = toward(a, b, 0.5);

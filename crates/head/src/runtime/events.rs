@@ -247,6 +247,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_spatial_marks()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
+            || self.clear_typed_size()
             || self.clear_selection_without_tool()
         {
             return;

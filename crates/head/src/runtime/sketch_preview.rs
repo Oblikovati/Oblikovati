@@ -32,9 +32,15 @@ pub(super) struct SketchPreviewState {
     strokes: Option<Arc<dyn SketchOverlaySampler>>,
     revision: u64,
     dirty: bool,
+    /// The sizes at the cursor, for the fields of the active tool.
+    sizes: BTreeMap<String, String>,
 }
 
 impl SketchPreviewState {
+    pub(super) fn sizes(&self) -> &BTreeMap<String, String> {
+        &self.sizes
+    }
+
     fn show(&mut self, strokes: Option<Arc<dyn SketchOverlaySampler>>) {
         self.dirty |= strokes.is_some() || self.strokes.is_some();
         self.strokes = strokes;
@@ -79,6 +85,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
+        let cursor = key.as_ref().and_then(|key| key.cursor);
+        self.show_sizes_at(cursor);
         self.frame.sketch_preview.key = key;
         self.frame.sketch_preview.show(strokes);
     }
@@ -108,6 +116,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let plane = render_plane(self.edited_sketch_plane().ok()?);
         self.workspace
             .preview_sketch_click(cursor, plane, &key.marked)
+    }
+
+    /// While the pointer is over a panel, the fields keep the sizes of its last position.
+    fn show_sizes_at(&mut self, cursor: Option<[i32; 2]>) {
+        let Some(cursor) = cursor.filter(|_| self.active_sketch_tool().is_some()) else {
+            return;
+        };
+        // A position that the tool refuses has no sizes; the click tells the reason.
+        let sizes = self
+            .sketch_position(cursor)
+            .ok()
+            .and_then(|(point, radius)| self.workspace.sketch_sizes_at(point, radius).ok())
+            .unwrap_or_default();
+        self.shell
+            .property_panel_mut()
+            .show_live_values(sizes.clone());
+        self.frame.sketch_preview.sizes = sizes;
     }
 
     /// Take the strokes at the cursor that the window does not show yet.

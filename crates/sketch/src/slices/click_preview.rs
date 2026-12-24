@@ -88,7 +88,11 @@ fn tool_kind(command: &str) -> Option<SketchToolKind> {
 }
 
 /// Give the pick to a copy of the tool, thus the preview and the click have one path.
-fn recipe_after(kind: SketchToolKind, values: &PanelValues, pick: &ToolPick) -> SketchToolRecipe {
+pub(super) fn recipe_after(
+    kind: SketchToolKind,
+    values: &PanelValues,
+    pick: &ToolPick,
+) -> SketchToolRecipe {
     let mut tool = SketchInteractiveTool::new(kind, ToolLaunchMode::Create);
     tool.recipe = SketchToolRecipe::from_values(kind, values);
     let _refused_pick_changes_nothing = tool.on_viewport_pick(pick.clone());

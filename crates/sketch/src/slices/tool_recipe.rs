@@ -223,6 +223,7 @@ impl SketchToolRecipe {
             let before = resolved.last().map(|point| point.at);
             resolved.push(self.resolve_point(raw, before, sketch, sheet)?);
         }
+        super::tool_direction::aim_second_point(self, &mut resolved, sheet)?;
         Ok(resolved)
     }
 

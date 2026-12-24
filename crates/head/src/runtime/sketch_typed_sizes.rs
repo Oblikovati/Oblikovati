@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The size fields of the active 2D sketch tool (#4308, #4430).
+//!
+//! The user types a size without a click into its field. A field without a typed size shows the
+//! size at the pointer. A size that no shape can have stays in its field in red.
+
+use super::{DesktopRuntime, sketch_tool_input::panel_controls};
+use oblikovati_command_core::{
+    KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec,
+};
+use oblikovati_workspace::{DocumentFiles, SketchPickCheck};
+
+/// The field for a text, a name, or an equation; the other fields are sizes and counts.
+const TEXT_FIELD: &str = "text";
+
+/// The keys that the user typed for the active tool.
+#[derive(Default)]
+pub(super) struct SizeTyping {
+    /// The size field that takes the keys, counted in panel order.
+    field: usize,
+    typed: String,
+    /// The next character replaces all of the text.
+    replaces: bool,
+    /// The field with a size that the tool refused.
+    refused: Option<&'static str>,
+}
+
+/// One field of the tool panel that takes typed text.
+#[derive(Clone)]
+struct SizeField {
+    id: String,
+    label: String,
+    value: String,
+    /// The tool also works without this value.
+    optional: bool,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Put one key into the size field of the active tool; false when no sketch tool takes keys.
+    pub(super) fn type_into_sketch_tool(&mut self, event: &KeyInputEvent) -> bool {
+        if self.active_sketch_tool().is_none() {
+            return false;
+        }
+        if !event.pressed {
+            return true;
+        }
+        match event.key {
+            PhysicalKey::Tab => self.go_to_next_size(),
+            PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
+            PhysicalKey::Backspace => {
+                self.frame.sketch_input.typing.typed.pop();
+                self.show_typed_size();
+            }
+            PhysicalKey::Comma => {
+                let character = self.typed_comma();
+                self.type_character(character);
+            }
+            PhysicalKey::A if event.modifiers.ctrl => {
+                self.frame.sketch_input.typing.replaces = true;
+            }
+            _ => {
+                if let Some(character) = typed_character(event) {
+                    self.type_character(character);
+                }
+            }
+        }
+        true
+    }
+
+    /// The status names the field, because the keys go there without a click.
+    fn go_to_next_size(&mut self) {
+        let typing = &mut self.frame.sketch_input.typing;
+        typing.field += 1;
+        typing.typed.clear();
+        typing.replaces = false;
+        if let Some(field) = self.typed_field() {
+            self.status_message = format!("{}: {}", field.label, field.value);
+        }
+    }
+
+    fn type_character(&mut self, character: char) {
+        let typing = &mut self.frame.sketch_input.typing;
+        if std::mem::take(&mut typing.replaces) {
+            typing.typed.clear();
+        }
+        typing.typed.push(character);
+        self.show_typed_size();
+    }
+
+    /// Many keyboards and countries use a decimal comma, but the expressions of the application
+    /// have a decimal point. A text keeps its comma.
+    fn typed_comma(&self) -> char {
+        let is_text = self
+            .typed_field()
+            .is_some_and(|field| field.id == TEXT_FIELD);
+        if is_text { ',' } else { '.' }
+    }
+
+    fn size_fields(&self) -> Vec<SizeField> {
+        let tool = self.workspace.repl().active_tool();
+        let controls = tool.map(|tool| panel_controls(tool.panel_spec()));
+        controls
+            .into_iter()
+            .flatten()
+            .filter_map(size_field)
+            .collect()
+    }
+
+    /// The field that takes the keys.
+    fn typed_field(&self) -> Option<SizeField> {
+        let fields = self.size_fields();
+        let index = self.frame.sketch_input.typing.field % fields.len().max(1);
+        fields.get(index).cloned()
+    }
+
+    fn show_typed_size(&mut self) {
+        let Some(field) = self.typed_field() else {
+            return;
+        };
+        let typing = &mut self.frame.sketch_input.typing;
+        typing.refused = None;
+        let typed = typing.typed.clone();
+        let status = format!("{}: {typed}", field.label);
+        let value = PanelValue::Expression(typed);
+        let step = self.workspace.edit_active_tool_field(&field.id, value);
+        self.show_sketch_tool_panel();
+        self.status_message = if step.error.is_empty() {
+            status
+        } else {
+            step.error
+        };
+    }
+
+    /// Enter after a typed size also takes the position under the cursor, because a length needs a
+    /// direction. Enter without a typed size finishes the tool.
+    fn enter_typed_size(&mut self) {
+        let typed = !self.frame.sketch_input.typing.typed.is_empty();
+        let mut fields = self.size_fields().into_iter();
+        let has_size = typed || fields.any(|field| field.optional && !field.value.is_empty());
+        let cursor = self.sketch_cursor();
+        match cursor.filter(|_| has_size && !self.sketch_picks("points").is_empty()) {
+            Some(cursor) => self.give_sketch_click(cursor),
+            None => self.finish_sketch_tool(typed),
+        }
+    }
+
+    /// True when the pick gives no shape, thus the tool must not take it.
+    pub(super) fn stops_sketch_step(
+        &mut self,
+        command: &str,
+        (point, radius): ([f64; 2], f64),
+    ) -> bool {
+        match self.workspace.check_sketch_pick(point, radius) {
+            SketchPickCheck::Fits => return false,
+            SketchPickCheck::DrawsNothing => {
+                let sizes = self.kept_sizes();
+                self.frame.sketch_input.typing = SizeTyping::default();
+                self.restart_sketch_tool(command, Some(sizes));
+                self.show_sketch_tool_panel();
+            }
+            SketchPickCheck::Refused { field, reason } => self.refuse_size(field, reason),
+        }
+        true
+    }
+
+    /// The step stays active. The user types again and does not have to delete the old text.
+    fn refuse_size(&mut self, field: Option<&'static str>, reason: Option<String>) {
+        let typing = &mut self.frame.sketch_input.typing;
+        typing.refused = field;
+        typing.replaces = true;
+        self.show_sketch_tool_panel();
+        if let Some(reason) = reason {
+            self.status_message = reason;
+        }
+    }
+
+    /// Escape first removes the size that the user types. The next Escape ends the tool.
+    pub(super) fn clear_typed_size(&mut self) -> bool {
+        let has_text = !self.frame.sketch_input.typing.typed.is_empty();
+        if !has_text || self.active_sketch_tool().is_none() {
+            return false;
+        }
+        let Some(field) = self.typed_field().filter(|field| field.optional) else {
+            return false;
+        };
+        let typing = &mut self.frame.sketch_input.typing;
+        typing.typed.clear();
+        typing.refused = None;
+        let empty = PanelValue::Expression(String::new());
+        self.workspace.edit_active_tool_field(&field.id, empty);
+        self.show_sketch_tool_panel();
+        true
+    }
+
+    /// Add the size at the pointer and the refused field to the panel of the tool.
+    pub(super) fn describe_sizes(&self, spec: &mut PropertyPanelSpec) {
+        let refused = self.frame.sketch_input.typing.refused;
+        spec.refused_fields.extend(refused.map(str::to_owned));
+        spec.live_values = self.frame.sketch_preview.sizes().clone();
+    }
+}
+
+fn size_field(control: PanelControlSpec) -> Option<SizeField> {
+    match control {
+        PanelControlSpec::QuantityInput {
+            id,
+            label,
+            expression,
+            ..
+        } => Some(SizeField {
+            id,
+            label,
+            value: expression,
+            optional: false,
+        }),
+        PanelControlSpec::TextInput {
+            id,
+            label,
+            value,
+            required,
+        } => Some(SizeField {
+            id,
+            label,
+            value,
+            optional: !required,
+        }),
+        _ => None,
+    }
+}
+
+/// The router gives letters and digits; an expression also needs the operators.
+fn typed_character(event: &KeyInputEvent) -> Option<char> {
+    event.text.or(match event.key {
+        PhysicalKey::Period | PhysicalKey::KeypadDecimal => Some('.'),
+        PhysicalKey::Minus | PhysicalKey::KeypadSubtract => Some('-'),
+        PhysicalKey::KeypadAdd => Some('+'),
+        PhysicalKey::Slash | PhysicalKey::KeypadDivide => Some('/'),
+        PhysicalKey::KeypadMultiply => Some('*'),
+        PhysicalKey::Space => Some(' '),
+        _ => None,
+    })
+}

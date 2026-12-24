@@ -103,6 +103,7 @@ mod sketch_snap;
 mod sketch_text_4426;
 mod sketch_tools_in_command_window;
 mod sketch_typed_sizes;
+mod sketch_typed_steps;
 mod sketch_units_host;
 mod stl_import_host;
 mod subassembly_rows_and_mirrors;

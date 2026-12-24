@@ -83,6 +83,7 @@ mod sketch_overlay;
 mod sketch_pick_cue;
 mod sketch_preview;
 mod sketch_tool_input;
+mod sketch_typed_sizes;
 mod surface_shading;
 mod template_catalog;
 #[cfg(test)]
