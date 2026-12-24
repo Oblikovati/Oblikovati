@@ -13,14 +13,13 @@ use super::{
     },
 };
 use oblikovati_api::{
-    types::{BOM_PARTS_ONLY, BOM_STRUCTURED, Matrix, REMOVE_INTERNAL_PARTS},
+    types::{BOM_PARTS_ONLY, BOM_STRUCTURED, REMOVE_INTERNAL_PARTS},
     wire::{
         AddJointArgs, AssemblyOptionsResult, BOMViewArgs, ConstraintGeomRef,
         METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_MIRROR_INTO_PART,
-        METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, MirrorIntoPartArgs, OccurrencesResult,
-        SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
+        MirrorIntoPartArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -68,7 +67,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::FreeMove => self.commit_panel_free_move(spec),
             AssemblyPanelKind::FreeRotate => self.commit_panel_free_rotate(spec),
             AssemblyPanelKind::Replace => self.commit_panel_replace(spec),
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
@@ -184,23 +182,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )
     }
 
-    fn commit_panel_free_move(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let id = self.first_component("occurrence")?;
-        let mut transform = self.present_placement(id)?;
-        transform.cells[3] += spec_scalar_cm(spec, "dx")?;
-        transform.cells[7] += spec_scalar_cm(spec, "dy")?;
-        transform.cells[11] += spec_scalar_cm(spec, "dz")?;
-        self.send_ok(
-            METHOD_ASSEMBLY_TRANSFORM,
-            &TransformOccurrenceArgs { id, transform },
-            "Moved component",
-        )
-    }
-
     fn commit_panel_free_rotate(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
         let id = self.first_component("occurrence")?;
         let angle = spec_scalar_deg(spec, "angle")?.to_radians();
-        let transform = turned_about_z(&self.present_placement(id)?, angle);
+        let transform = turned_about_z(&self.placed_component(id)?.transform, angle);
         self.send_ok(
             METHOD_ASSEMBLY_TRANSFORM,
             &TransformOccurrenceArgs { id, transform },
@@ -303,17 +288,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             geometry_ref(item.ok_or_else(missing)?)
         };
         Ok([geometry(fields[0])?, geometry(fields[1])?])
-    }
-
-    fn present_placement(&mut self, id: u64) -> Result<Matrix, String> {
-        let none = serde_json::json!({});
-        let reply = self.call_assembly_wire(METHOD_ASSEMBLY_OCCURRENCES, &none)?;
-        let placed: OccurrencesResult =
-            serde_json::from_slice(&reply).map_err(|e| e.to_string())?;
-        let mut rows = placed.occurrences.unwrap_or_default().into_iter();
-        let row = rows.find(|row| row.id == id);
-        row.map(|row| row.transform)
-            .ok_or_else(|| format!("component {id}: expected a component of this assembly"))
     }
 
     /// Raw id of the active document that Shrinkwrap and Simplify read as their source.

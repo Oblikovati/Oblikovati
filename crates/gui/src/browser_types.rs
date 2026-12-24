@@ -120,6 +120,10 @@ pub struct GuiBrowserOccurrence {
     pub virtual_: bool,
     pub bom_default: String,
     pub bom_override: String,
+    /// The active model state of its document; empty for a component without one.
+    pub model_state: String,
+    /// The file of its document; empty for a document that has no file.
+    pub file: String,
     pub deferred: bool,
     pub error: Option<String>,
     pub relationships: Vec<String>,

@@ -90,6 +90,7 @@ const fn prompt_name(prompt: ApplicationPrompt) -> &'static str {
         ApplicationPrompt::DuplicateSketchConstraint => "Duplicate sketch constraint",
         ApplicationPrompt::OverConstrainedSketch => "Over-constrained sketch",
         ApplicationPrompt::RemoveSketchConstraintsOnMove => "Remove constraints on move",
+        ApplicationPrompt::SuppressComponent => "Suppress a component",
     }
 }
 

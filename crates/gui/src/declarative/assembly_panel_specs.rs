@@ -30,7 +30,6 @@ fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
         AssemblyPanelKind::Mirror => mirror_sections(),
         AssemblyPanelKind::Copy => copy_sections(),
         AssemblyPanelKind::Bom => bom_sections(),
-        AssemblyPanelKind::FreeMove => free_move_sections(),
         AssemblyPanelKind::FreeRotate => free_rotate_sections(),
         AssemblyPanelKind::Replace => replace_sections(),
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
@@ -251,19 +250,6 @@ fn bom_sections() -> Vec<PanelSection> {
             ),
             toggle("enable_structured", "Enable Structured View", true),
             toggle("enable_parts_only", "Enable Parts Only View", false),
-        ],
-    )]
-}
-
-fn free_move_sections() -> Vec<PanelSection> {
-    vec![section(
-        "free_move",
-        "Free Move",
-        vec![
-            selector("occurrence", "Component", SelectorKind::Body, 1, Some(1)),
-            quantity("dx", "Delta X", Dimension::Length, "0 mm"),
-            quantity("dy", "Delta Y", Dimension::Length, "0 mm"),
-            quantity("dz", "Delta Z", Dimension::Length, "0 mm"),
         ],
     )]
 }

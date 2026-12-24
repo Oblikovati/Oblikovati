@@ -9,6 +9,7 @@ mod marking_flick;
 pub(crate) mod precise_input;
 pub mod section_view;
 pub mod sketch_move;
+mod suppression_notice;
 #[cfg(test)]
 mod tests;
 pub mod viewport_menu;
@@ -35,6 +36,7 @@ pub(crate) struct OperationDialogs {
     precise_input: precise_input::PreciseInputUi,
     component_creation: component_creation::ComponentCreationUi,
     component_properties: component_properties::ComponentPropertiesUi,
+    suppression: suppression_notice::SuppressionNoticeUi,
 }
 
 impl OperationDialogs {
@@ -78,6 +80,7 @@ impl OperationDialogs {
         self.precise_input.draw(ui, state, actions);
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
+        self.suppression.draw(ui, state, actions);
     }
 }
 

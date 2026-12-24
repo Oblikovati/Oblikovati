@@ -159,7 +159,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let relationships = self.read_relationships(issues);
                 browser.occurrences = browser_rows::occurrences(key, placed, &relationships);
                 let structures = self.workspace.component_structures();
-                browser_rows::show_structures(&mut browser.occurrences, structures);
+                let documents = self.workspace.component_documents();
+                browser_rows::show_facts(&mut browser.occurrences, structures, documents);
                 browser.assembly_relationships =
                     relationships.into_iter().map(|it| it.name).collect();
                 browser.features.clear();
@@ -167,6 +168,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
         Some(browser)
+    }
+
+    /// The components that have a constraint or a joint with this one.
+    pub(super) fn related_components(&mut self, component: u64) -> Vec<u64> {
+        let rows = self.read_relationships(&mut Vec::new()).into_iter();
+        let pairs = rows.filter(|row| row.components.contains(&component));
+        let mut related: Vec<u64> = pairs.flat_map(|row| row.components).collect();
+        related.sort_unstable();
+        related.dedup();
+        related.retain(|other| *other != component);
+        related
     }
 
     /// The constraints and the joints, each with the two components that it holds.

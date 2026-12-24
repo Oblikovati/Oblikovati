@@ -18,7 +18,9 @@ pub(crate) struct ComponentRows<'a> {
 impl ComponentRows<'_> {
     pub(crate) fn draw(&self, rows: &[GuiBrowserOccurrence], actions: &mut Vec<GuiShellAction>) {
         for (index, row) in rows.iter().enumerate() {
-            let _id = self.ui.push_id(format!("component-{index}"));
+            // Each document has its own open branches; a document that opens again has none.
+            let document = row.path.first().map_or(0, |(document, ..)| *document);
+            let _id = self.ui.push_id(format!("component-{document}-{index}"));
             self.row(row, actions);
         }
     }
@@ -31,7 +33,7 @@ impl ComponentRows<'_> {
             .ui
             .tree_node_config(&row.name)
             .open_on_arrow(true)
-            .leaf(row.children.is_empty() && row.relationships.is_empty())
+            .leaf(is_leaf(row))
             .selected(self.browser.selected_occurrence.as_ref() == Some(&row.path));
         let token = match self.expansion {
             Some(open) => node.opened(open, Condition::Always).push(),
@@ -44,9 +46,38 @@ impl ComponentRows<'_> {
         }
         self.menu(row, actions);
         if let Some(_children) = token {
+            if !row.model_state.is_empty() {
+                self.document_branches(row);
+            }
             relationship_rows(self.ui, &row.relationships);
             self.draw(&row.children, actions);
         }
+    }
+
+    /// The branches of the document of a component; the rows only show, because they change with
+    /// the document itself.
+    fn document_branches(&self, row: &GuiBrowserOccurrence) {
+        if let Some(_states) = self.branch("Representations") {
+            let state = format!("Model State: {}", row.model_state);
+            self.ui.text_disabled(&state);
+            crate::accessibility::record_tree_item(self.ui, &state, false);
+        }
+        if let Some(_origin) = self.branch("Origin") {
+            for name in crate::browser::ORIGIN_ROWS {
+                self.ui.text_disabled(name);
+            }
+        }
+    }
+
+    fn branch(&self, name: &str) -> Option<imgui::TreeNodeToken<'_>> {
+        let is_state = name == "Representations";
+        let node = self.ui.tree_node_config(name).default_open(is_state);
+        let token = match self.expansion {
+            Some(open) => node.opened(open, Condition::Always).push(),
+            None => node.push(),
+        };
+        crate::accessibility::record_tree_item(self.ui, name, true);
+        token
     }
 
     /// The second press of a double click edits the component; the first one selected it.
@@ -65,6 +96,10 @@ impl ComponentRows<'_> {
             choice,
         }
     }
+}
+
+fn is_leaf(row: &GuiBrowserOccurrence) -> bool {
+    row.model_state.is_empty() && row.children.is_empty() && row.relationships.is_empty()
 }
 
 /// Constraints and joints by name; example: in the Relationships folder of an assembly.

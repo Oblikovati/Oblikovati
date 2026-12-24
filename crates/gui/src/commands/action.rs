@@ -45,6 +45,8 @@ pub enum GuiShellAction {
     /// Turn new points into center points, or back.
     ToggleCenterPointFormat,
     DismissConstraintDialog,
+    /// The answer to the notice before a component is suppressed or comes back.
+    AnswerSuppression(bool),
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.

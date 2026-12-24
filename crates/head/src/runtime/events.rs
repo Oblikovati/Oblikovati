@@ -17,6 +17,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 gui_events.extend(input_routing::viewport_event_to_gui(event));
             }
         }
+        self.follow_free_move();
         gui_events
     }
 
@@ -34,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.try_route_key_event(event)
             || self.try_route_gizmo_event(event)
+            || self.try_route_free_move_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
             || self.try_route_sketch3d_pointer_event(event)
@@ -228,6 +230,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.close_viewport_menu()
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
+            || self.escape_free_move()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()

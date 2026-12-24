@@ -8,6 +8,14 @@ use oblikovati_api::types::{BOM_DEFAULT, BOM_REFERENCE};
 
 /// Rows of the menu that this version does not have; they stay visible and disabled.
 const BEFORE_STRUCTURE: [&str; 2] = ["Add to New Folder", "Component"];
+const LATER_ROWS: [&str; 6] = [
+    "Free Rotate",
+    "Representation",
+    "Instance Properties",
+    "AEC Properties",
+    "Undo Isolate",
+    "Show Relationships",
+];
 
 impl ComponentRows<'_> {
     /// Only the open assembly can change its own components.
@@ -19,6 +27,8 @@ impl ComponentRows<'_> {
         if !owned {
             self.ui.text_disabled("Open its own assembly to change it");
         }
+        self.file_rows(row, actions);
+        self.ui.separator();
         self.document_rows(row, actions);
         for label in BEFORE_STRUCTURE {
             self.ui.menu_row_config(label).enabled(false).build();
@@ -36,9 +46,49 @@ impl ComponentRows<'_> {
             }
         }
         self.ui.separator();
-        if self.ui.menu_row_config("Properties").enabled(owned).build() {
-            let choice = GuiBrowserChoice::OccurrenceProperties(row.path.clone());
+        self.component_rows(row, can_change, actions);
+    }
+
+    /// The file of the document of a component. A new document has no file before it is saved.
+    fn file_rows(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
+        let has_file = !row.file.is_empty();
+        let item = self.ui.menu_row_config("Open File Location");
+        if item.enabled(has_file).build() {
+            let choice = GuiBrowserChoice::OccurrenceFolder(row.path.clone());
             actions.push(self.action(choice));
+        }
+        let item = self.ui.menu_row_config("Copy File Path");
+        if item.enabled(has_file).build() {
+            self.ui.set_clipboard_text(&row.file);
+        }
+    }
+
+    fn component_rows(
+        &self,
+        row: &GuiBrowserOccurrence,
+        can_change: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let owned = row.path.len() == 1;
+        let path = || row.path.clone();
+        let properties = GuiBrowserChoice::OccurrenceProperties(path());
+        let free_move = GuiBrowserChoice::FreeMoveOccurrence(path());
+        for (label, enabled, choice) in [
+            ("Free Move", can_change && !row.suppressed, free_move),
+            (
+                "Delete",
+                can_change,
+                GuiBrowserChoice::DeleteOccurrence(path()),
+            ),
+            ("iProperties", owned, properties.clone()),
+            ("Properties", owned, properties),
+        ] {
+            if self.ui.menu_row_config(label).enabled(enabled).build() {
+                actions.push(self.action(choice));
+            }
+        }
+        for label in LATER_ROWS {
+            self.ui.menu_row_config(label).enabled(false).build();
         }
     }
 

@@ -21,7 +21,6 @@ pub enum AssemblyPanelKind {
     Mirror,
     Copy,
     Bom,
-    FreeMove,
     FreeRotate,
     Replace,
     Shrinkwrap,
@@ -73,12 +72,6 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Inspect and configure Bill of Materials structure",
     ),
     (
-        AssemblyPanelKind::FreeMove,
-        "Assembly.FreeMove",
-        "Free Move",
-        "Select occurrence and drag to reposition",
-    ),
-    (
         AssemblyPanelKind::FreeRotate,
         "Assembly.FreeRotate",
         "Free Rotate",
@@ -122,7 +115,6 @@ impl AssemblyPanelKind {
         Self::Mirror,
         Self::Copy,
         Self::Bom,
-        Self::FreeMove,
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
@@ -171,7 +163,7 @@ impl AssemblyPanelKind {
     /// # Example
     /// ```
     /// use oblikovati_gui::AssemblyPanelKind;
-    /// assert!(!AssemblyPanelKind::FreeMove.viewport_prompt().is_empty());
+    /// assert!(!AssemblyPanelKind::FreeRotate.viewport_prompt().is_empty());
     /// ```
     pub const fn viewport_prompt(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].3

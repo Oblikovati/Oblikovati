@@ -33,6 +33,28 @@ impl<F: DocumentFiles> Workspace<F> {
         .collect()
     }
 
+    /// The active model state and the file of the document of each component of the assembly in
+    /// front. The first state has its name in brackets. The state is empty for a component without
+    /// a loaded document, and the file is empty for a document that has no file.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).component_documents().is_empty());
+    /// ```
+    pub fn component_documents(&self) -> Vec<[String; 2]> {
+        let front = self.state.active_document();
+        let assembly = front.and_then(OpenDocument::as_assembly);
+        let placed = assembly.map(|assembly| assembly.document().occurrences());
+        let rows = placed.unwrap_or_default().iter();
+        rows.map(|row| {
+            let document = self.document_of_component(row.session_id).ok().flatten();
+            let document = document.and_then(|id| self.state.document(id));
+            document.map(state_and_file).unwrap_or_default()
+        })
+        .collect()
+    }
+
     /// The open document of a component of the assembly in front; `None` for a virtual component.
     ///
     /// # Example
@@ -110,5 +132,25 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn document_material(&self, id: DocumentId) -> Option<TemplateMaterial> {
         let part = self.state.document(id)?.as_part()?;
         Some(self.template_material(part.document().assets()))
+    }
+}
+
+fn state_and_file(document: &OpenDocument) -> [String; 2] {
+    let file = document.path().map(|path| path.to_string_lossy());
+    [
+        active_model_state(document),
+        file.unwrap_or_default().into_owned(),
+    ]
+}
+
+/// An assembly has only its first state.
+fn active_model_state(document: &OpenDocument) -> String {
+    let states = document
+        .as_part()
+        .map(|part| part.document().model_states());
+    let first = states.and_then(|states| states.list().first());
+    match states.and_then(|states| states.active()) {
+        Some(active) if first.is_some_and(|first| first.id != active.id) => active.name.clone(),
+        _ => "[Primary]".to_owned(),
     }
 }

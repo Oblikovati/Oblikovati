@@ -54,6 +54,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_origin_items(&mut commands);
         self.apply_sketch_annotations(&mut commands);
         self.apply_gizmo_lines(&mut commands);
+        self.apply_free_move(&mut commands);
+        commands.suppression_notice = self.frame.waiting_suppression.is_some();
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);

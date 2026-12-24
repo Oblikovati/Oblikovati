@@ -233,7 +233,6 @@ const BODY_PICK_PANELS: &[AssemblyPanelKind] = &[
     AssemblyPanelKind::Mirror,
     AssemblyPanelKind::Copy,
     AssemblyPanelKind::Bom,
-    AssemblyPanelKind::FreeMove,
     AssemblyPanelKind::FreeRotate,
     AssemblyPanelKind::Shrinkwrap,
     AssemblyPanelKind::Simplify,

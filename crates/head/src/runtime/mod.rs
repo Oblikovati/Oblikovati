@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Clean `Workspace`-backed `DesktopRuntime` coordinating `Workspace`, `GuiFrameEngine`,
-//! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
-//! and `DisplayHost` with zero kernel or legacy owner dependencies.
+//! `DesktopRuntime` connects `Workspace`, `GuiFrameEngine`, `KeyboardRouter`, the active tool or
+//! panel, the scene upload, `AccessKit`, and `DisplayHost`, with no kernel dependency.
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_legacy;
@@ -33,6 +32,7 @@ mod edited_sketch;
 mod events;
 mod express_producer;
 mod frame_state;
+mod free_move;
 mod gui_documents;
 mod guid_source;
 pub mod in_place_edit;
@@ -235,9 +235,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.drawing_canvas.active_panel().is_some() {
             drop(self.drawing_canvas.cancel());
         }
-        if self.assembly_viewport.active_panel().is_some() {
-            self.assembly_viewport.cancel();
-        }
+        self.assembly_viewport.cancel();
+        self.end_free_move();
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
         self.frame.sheet_tool.end();

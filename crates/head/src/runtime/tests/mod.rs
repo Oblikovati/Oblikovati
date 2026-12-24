@@ -25,6 +25,7 @@ mod drawing_canvas_tests;
 mod drawing_window_tests;
 mod express_producer_tests;
 mod frame_command_guard_tests;
+mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
 mod gizmo_tests;

@@ -12,11 +12,11 @@ use oblikovati_gui::{GuiBrowserChoice, GuiShellAction, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// Look down on two boxes of 2 by 1 by 0.5 cm: one from (0, 0), and one that is moved and
 /// turned by 90 degrees about Z, thus it covers x 2.5..3.5 and y 0..2.
-fn runtime_over_two_boxes() -> Runtime {
+pub(super) fn runtime_over_two_boxes() -> Runtime {
     let mut rt = Runtime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Box", "5 mm");
     let part = rt.workspace().active_document_id().unwrap().raw();
@@ -42,8 +42,8 @@ fn runtime_over_two_boxes() -> Runtime {
     rt
 }
 
-const FIRST: [f64; 2] = [1.0, 0.5];
-const SECOND: [f64; 2] = [3.0, 1.5];
+pub(super) const FIRST: [f64; 2] = [1.0, 0.5];
+pub(super) const SECOND: [f64; 2] = [3.0, 1.5];
 
 fn open(rt: &mut Runtime, command: &str) {
     rt.start_command(command).unwrap();
@@ -54,12 +54,12 @@ fn items(rt: &Runtime, field: &str) -> Vec<String> {
     rt.assembly_viewport.items(field).to_vec()
 }
 
-fn placed(rt: &mut Runtime) -> Vec<Value> {
+pub(super) fn placed(rt: &mut Runtime) -> Vec<Value> {
     let reply = call_wire(rt, METHOD_ASSEMBLY_OCCURRENCES, json!({}));
     reply["occurrences"].as_array().unwrap().clone()
 }
 
-fn position(row: &Value) -> [f64; 3] {
+pub(super) fn position(row: &Value) -> [f64; 3] {
     [3, 7, 11].map(|cell| row["transform"][cell].as_f64().unwrap())
 }
 
@@ -139,19 +139,6 @@ fn a_mirror_uses_the_plane_of_the_clicked_face() {
     let rows = placed(&mut rt);
     // The top face is at z = 0.5, thus the origin of the copy goes from 0 to 1.
     assert_eq!(position(&rows[2]), [3.5, 0.0, 1.0]);
-}
-
-#[test]
-fn a_free_move_adds_to_the_position_and_keeps_the_rotation() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = runtime_over_two_boxes();
-    open(&mut rt, "Assembly.FreeMove");
-    click_at(&mut rt, SECOND);
-    change(&mut rt, "dy", PanelValue::Expression("10 mm".into()));
-    rt.commit_assembly_panel(false).expect("moved");
-    let rows = placed(&mut rt);
-    assert_eq!(position(&rows[1]), [3.5, 1.0, 0.0]);
-    assert_eq!(rows[1]["transform"][4], json!(1.0));
 }
 
 #[test]

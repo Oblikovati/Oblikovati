@@ -61,6 +61,12 @@ pub enum GuiBrowserChoice {
         path: crate::GuiOccurrencePath,
         structure: oblikovati_api::types::BOMStructure,
     },
+    /// Show the folder of the document of a component.
+    OccurrenceFolder(crate::GuiOccurrencePath),
+    /// Select a component and start Free Move with it.
+    FreeMoveOccurrence(crate::GuiOccurrencePath),
+    /// Remove a component from the open assembly.
+    DeleteOccurrence(crate::GuiOccurrencePath),
     /// Change the suppression state of an assembly-owned occurrence.
     SetOccurrenceSuppressed {
         path: crate::GuiOccurrencePath,

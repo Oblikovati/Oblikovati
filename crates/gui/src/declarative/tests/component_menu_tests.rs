@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The menu, the Properties window, and the edited row of a component of an assembly (#4433).
 
-use super::browser_rows_tests::{Probe, asks, assembly, bolt};
+use super::browser_rows_tests::{Probe, asks, assembly, bolt, open_branch};
 use crate::*;
 use oblikovati_api::types::{BOM_DEFAULT, BOM_REFERENCE};
 
@@ -72,7 +72,19 @@ fn a_component_with_a_file_opens_and_copies() {
     for (label, choice) in [
         ("Open", GuiBrowserChoice::OpenOccurrence(path.clone())),
         ("Copy", GuiBrowserChoice::CopyOccurrence(path.clone())),
-        ("Properties", GuiBrowserChoice::OccurrenceProperties(path)),
+        (
+            "Properties",
+            GuiBrowserChoice::OccurrenceProperties(path.clone()),
+        ),
+        (
+            "Open File Location",
+            GuiBrowserChoice::OccurrenceFolder(path.clone()),
+        ),
+        (
+            "Free Move",
+            GuiBrowserChoice::FreeMoveOccurrence(path.clone()),
+        ),
+        ("Delete", GuiBrowserChoice::DeleteOccurrence(path)),
     ] {
         assert!(asks(&probe.choose("Bolt:1", label), &choice), "{label}");
     }
@@ -133,4 +145,35 @@ fn an_edited_component_is_a_row_between_the_other_ones() {
     let tops = rows.map(|label| top(&mut probe, label));
     assert!(tops.is_sorted(), "{tops:?}");
     assert!(!probe.find("Cover:1").enabled);
+}
+
+#[test]
+fn an_open_component_shows_the_branches_of_its_document() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    open_branch(&mut probe, "Bolt:1");
+    assert_eq!(
+        probe.find("Model State: [Primary]").role,
+        GuiAccessibleRole::TreeItem
+    );
+}
+
+#[test]
+fn the_suppression_notice_keeps_the_frequency_and_the_answer() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.suppression_notice = true;
+    probe.find("Suppressed components do not participate in the Bill of Materials.");
+    probe.press("Always show this message", GuiPointerButton::Left);
+    probe.press("Suppress for this session", GuiPointerButton::Left);
+    let answer = probe.press("OK", GuiPointerButton::Left);
+    let frequency = GuiShellAction::SetPromptFrequency {
+        prompt: oblikovati_command_core::ApplicationPrompt::SuppressComponent,
+        frequency: oblikovati_command_core::PromptFrequency::SuppressForSession,
+    };
+    let accepted = GuiShellAction::AnswerSuppression(true);
+    assert!(
+        answer.contains(&frequency) && answer.contains(&accepted),
+        "{answer:?}"
+    );
 }

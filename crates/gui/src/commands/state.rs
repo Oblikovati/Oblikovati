@@ -91,6 +91,10 @@ pub struct GuiCommandState {
     pub component_creation: Option<crate::GuiComponentCreation>,
     /// The component whose Properties window is open.
     pub component_properties: Option<crate::GuiComponentProperties>,
+    /// The notice before a component is suppressed or comes back is open.
+    pub suppression_notice: bool,
+    /// The next drag in the viewport moves a component.
+    pub free_move_active: bool,
     /// The owner has a certified extrusion service.
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.

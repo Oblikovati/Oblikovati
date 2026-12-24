@@ -105,6 +105,47 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(item)
     }
 
+    /// Each component of the active Assembly that a view line (point, unit direction) goes
+    /// through, from the front to the back, with the first point on it. `spans` are the visible
+    /// parts of the line, as in [`Self::pick_active_surface`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.components_on_line(line, &[]).is_err());
+    /// ```
+    pub fn components_on_line(
+        &mut self,
+        line: [Point; 2],
+        spans: &[([f64; 2], bool)],
+    ) -> Result<Vec<(u64, Point)>, WorkspaceError> {
+        let shown = self.shown_components()?;
+        let sight = ViewSight {
+            line,
+            spans: spans.to_vec(),
+            aperture: [0.0; 2],
+        };
+        let mut faces = Vec::new();
+        for placed in &shown {
+            faces.extend(self.face_of_component(placed, &sight)?);
+        }
+        faces.sort_by(|a, b| a.reach.total_cmp(&b.reach));
+        let mut found: Vec<(u64, Point)> = Vec::new();
+        for face in faces {
+            let id = face.placed.occurrence_path[0];
+            if found.iter().all(|(other, _)| *other != id) {
+                let [start, along] = line;
+                found.push((
+                    id,
+                    std::array::from_fn(|i| start[i] + along[i] * face.reach),
+                ));
+            }
+        }
+        Ok(found)
+    }
+
     fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
         let id = self.active_assembly().ok_or_else(|| {
             refused("pick of a component: expected an active Assembly".to_owned())

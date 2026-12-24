@@ -169,11 +169,18 @@ pub(super) fn occurrences(
     rows
 }
 
-/// The API gives no structure of a component, thus it comes from the workspace.
-pub(super) fn show_structures(rows: &mut [GuiBrowserOccurrence], structures: Vec<[String; 2]>) {
-    for (row, [default, own]) in rows.iter_mut().zip(structures) {
+/// The API gives no structure and no document of a component, thus they come from the workspace.
+pub(super) fn show_facts(
+    rows: &mut [GuiBrowserOccurrence],
+    structures: Vec<[String; 2]>,
+    documents: Vec<[String; 2]>,
+) {
+    let facts = structures.into_iter().zip(documents);
+    for (row, ([default, own], [state, file])) in rows.iter_mut().zip(facts) {
         row.bom_default = default;
         row.bom_override = own;
+        row.model_state = state;
+        row.file = file;
     }
 }
 
@@ -236,6 +243,8 @@ fn occurrence(
         virtual_: info.virtual_,
         bom_default: String::new(),
         bom_override: String::new(),
+        model_state: String::new(),
+        file: String::new(),
         deferred: false,
         error: None,
         relationships: Vec::new(),

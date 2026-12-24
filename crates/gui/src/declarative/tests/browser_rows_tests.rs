@@ -88,6 +88,8 @@ pub(super) fn bolt() -> GuiBrowserOccurrence {
         grounded: true,
         virtual_: false,
         bom_default: String::new(),
+        model_state: "[Primary]".into(),
+        file: "/parts/Bolt.opd".into(),
         bom_override: String::new(),
         deferred: false,
         error: None,
@@ -206,7 +208,7 @@ fn part() -> Probe {
 }
 
 /// The arrow opens a closed branch.
-fn open_branch(probe: &mut Probe, label: &str) {
+pub(super) fn open_branch(probe: &mut Probe, label: &str) {
     let [left, top, _, bottom] = probe.find(label).bounds;
     probe.frame(vec![GuiInputEvent::PointerMoved([
         left + 8.,

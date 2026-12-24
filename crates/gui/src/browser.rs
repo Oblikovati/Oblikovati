@@ -89,6 +89,7 @@ struct BrowserTree<'a> {
 }
 impl BrowserTree<'_> {
     fn draw(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        self.edited_representations(view, actions);
         match self.browser.kind {
             GuiBrowserKind::Part => self.modeling("End of Part", view, actions),
             GuiBrowserKind::SheetMetal => self.folded_model(view, actions),
@@ -112,14 +113,9 @@ impl BrowserTree<'_> {
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        crate::declarative::browser_representations::RepresentationRows {
-            ui: self.ui,
-            state: self.state,
-            expansion: self.expansion,
-            views_open: view.design_view_expansion(),
-            name: &mut view.representation_name,
+        if self.browser.edited_in.is_empty() {
+            self.representations(view, actions);
         }
-        .draw(self.browser, actions);
         self.bodies(view, actions);
         for (title, bodies) in [
             ("Surface Bodies", &self.browser.surface_bodies),
@@ -147,6 +143,25 @@ impl BrowserTree<'_> {
         .draw(&self.browser.occurrences, actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end_marker);
+        }
+    }
+    fn representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        crate::declarative::browser_representations::RepresentationRows {
+            ui: self.ui,
+            state: self.state,
+            expansion: self.expansion,
+            views_open: view.design_view_expansion(),
+            name: &mut view.representation_name,
+        }
+        .draw(self.browser, actions);
+    }
+    /// A component that is edited in its assembly keeps the one branch of its row in the assembly.
+    fn edited_representations(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        let kind = self.browser.kind;
+        let is_part = matches!(kind, GuiBrowserKind::Part | GuiBrowserKind::SheetMetal);
+        let shows = is_part && !self.browser.edited_in.is_empty();
+        if shows && let Some(_branch) = self.branch("Representations", true) {
+            self.representations(view, actions);
         }
     }
     fn folded_model(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
