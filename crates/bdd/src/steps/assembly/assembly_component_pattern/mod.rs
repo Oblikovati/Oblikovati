@@ -68,6 +68,15 @@ pub(super) fn replace_input_text(world: &mut BddWorld, label: &str, value: &str)
         .unwrap_or_else(|e| panic!("type {value:?} into {label:?}: {e}"));
 }
 
+/// The field shows a text that starts with `expected`; the unit has more than one form.
+pub(super) fn assert_input(world: &mut BddWorld, label: &str, expected: &str) {
+    let shown = wait_for_widget(world, label).value;
+    assert!(
+        shown.starts_with(expected),
+        "{label}: expected {expected:?}, got {shown:?}"
+    );
+}
+
 fn select_seed_layout2(world: &mut BddWorld) {
     let _ = click_widget_live(world, "LayoutComponent:2");
     if world.find_widget("LayoutComponent:2").is_ok() {
