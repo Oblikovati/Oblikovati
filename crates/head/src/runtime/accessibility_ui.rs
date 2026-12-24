@@ -6,12 +6,15 @@ use accesskit::Role;
 use oblikovati_gui::{GuiAccessibleRole, GuiAccessibleWidget};
 use std::collections::BTreeSet;
 
-/// Upper bound on published UI accessibility nodes so AT-SPI updates remain responsive.
-pub(crate) const MAX_UI_ACCESSIBLE_NODES: usize = 512;
+/// Upper bound of the rows outside the visible part of their lists, so that AT-SPI stays responsive.
+///
+/// A widget on the screen has no limit: a long list must not remove the buttons below it (#4404).
+pub(crate) const MAX_HIDDEN_NODES: usize = 512;
 
 pub(crate) struct UiNodeCollector {
     nodes: Vec<UiAccessibleNode>,
     seen: BTreeSet<(String, [i32; 4])>,
+    hidden: usize,
 }
 
 impl UiNodeCollector {
@@ -19,11 +22,12 @@ impl UiNodeCollector {
         Self {
             nodes: Vec::new(),
             seen: BTreeSet::new(),
+            hidden: 0,
         }
     }
 
     pub(crate) fn push(&mut self, name: &str, role: Role, bounds: [f64; 4]) {
-        if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+        if is_hidden(bounds) {
             return;
         }
         self.push_node(UiAccessibleNode {
@@ -39,13 +43,15 @@ impl UiNodeCollector {
     fn push_node(&mut self, mut node: UiAccessibleNode) {
         let bounds = node.bounds;
         node.name = node.name.trim().to_owned();
-        if node.name.is_empty() || self.nodes.len() >= MAX_UI_ACCESSIBLE_NODES {
+        let hidden = is_hidden(bounds);
+        if node.name.is_empty() || (hidden && self.hidden >= MAX_HIDDEN_NODES) {
             return;
         }
         if self
             .seen
             .insert((node.name.clone(), quantize_bounds(bounds)))
         {
+            self.hidden += usize::from(hidden);
             self.nodes.push(node);
         }
     }
@@ -88,6 +94,10 @@ fn map_accessible_role(role: GuiAccessibleRole, checked: Option<bool>) -> Role {
         GuiAccessibleRole::StatusBar => Role::Status,
         GuiAccessibleRole::Toolbar => Role::Toolbar,
     }
+}
+
+fn is_hidden(bounds: [f64; 4]) -> bool {
+    bounds[2] <= bounds[0] || bounds[3] <= bounds[1]
 }
 
 fn quantize_bounds(bounds: [f64; 4]) -> [i32; 4] {
