@@ -5,6 +5,7 @@
 mod addin_panels;
 mod application_options;
 mod application_prompts;
+mod bill;
 mod catalog;
 mod cmdline;
 mod color_scheme;
@@ -37,6 +38,7 @@ pub use application_options::{
 pub use application_prompts::{
     ApplicationPrompt, PromptFrequency, PromptPreferenceAccess, PromptPreferences,
 };
+pub use bill::{BillChange, BillComponent, BillRow, BillTable, BillView, BillViewSettings};
 pub use catalog::{
     CATALOG_WIRE_METHODS, CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor,
     CommandError, CommandExecution, validate_command_id,

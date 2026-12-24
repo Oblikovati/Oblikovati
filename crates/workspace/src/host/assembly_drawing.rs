@@ -188,8 +188,6 @@ fn is_assembly_read_only(method: &str) -> bool {
         method,
         METHOD_ASSEMBLY_OCCURRENCES
             | METHOD_ASSEMBLY_OPTIONS_GET
-            | METHOD_ASSEMBLY_BOM_VIEW
-            | METHOD_ASSEMBLY_BOM_EXPORT
             | METHOD_ASSEMBLY_CONSTRAINTS_LIST
             | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
             | METHOD_ASSEMBLY_JOINTS_LIST
@@ -217,6 +215,11 @@ fn dispatch_assembly(
         return super::occurrence_tree::occurrences(ws, id);
     }
     let json = request_str(request)?;
+    if is_bill_query(method) {
+        let reply = ws.bill_reply(id, method, json);
+        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
+        return Ok(reply.into_bytes());
+    }
     let sources = ws.assembly_sources(id);
     if is_assembly_read_only(method) {
         let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
@@ -230,6 +233,13 @@ fn dispatch_assembly(
         })
         .map_err(|e| Error(e.to_string()))?;
     feature_reply(ws, id, method, reply.into_bytes())
+}
+
+fn is_bill_query(method: &str) -> bool {
+    matches!(
+        method,
+        METHOD_ASSEMBLY_BOM_VIEW | METHOD_ASSEMBLY_BOM_EXPORT
+    )
 }
 
 /// Only the evaluated assembly knows if a feature could change its components.

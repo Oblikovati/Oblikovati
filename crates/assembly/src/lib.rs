@@ -10,6 +10,7 @@ mod assembly_joint;
 mod assembly_pattern;
 #[cfg(test)]
 mod bc_tests;
+mod bill;
 mod codec;
 #[cfg(test)]
 mod coverage_tests;

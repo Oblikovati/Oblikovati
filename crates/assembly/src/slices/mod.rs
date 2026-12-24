@@ -7,6 +7,7 @@ mod spec;
 mod specs_ext;
 mod tool;
 mod wire;
+mod wire_bill;
 mod wire_copy;
 mod wire_derive;
 mod wire_drive;
