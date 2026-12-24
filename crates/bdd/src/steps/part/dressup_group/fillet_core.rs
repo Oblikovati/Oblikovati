@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet core dialog and advanced options (`solid-model/fillet`, #4305).
 
-use crate::steps::expect;
 use crate::{
-    steps::part::shared::{
-        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_edge,
-        type_part_text,
+    steps::{
+        expect,
+        part::{
+            panel, preview_view,
+            shared::{assert_widget_disabled, open_part_fixture},
+            solid_pick,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+pub(super) const COMMAND: &str = "Part.Fillet";
+pub(super) const TITLE: &str = "Fillet";
+/// The camera of a new view sees the upper front edge of a block; Y is up.
+pub(super) const UPPER_FRONT: [f64; 3] = [0.0, 1.0, 1.0];
+
+pub(super) fn pick_front_edge(world: &mut BddWorld) {
+    let edge = solid_pick::edge_toward(world, 0, UPPER_FRONT);
+    panel::pick_edges(world, "Edges", &[edge]);
+}
 
 #[given("a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open")]
 fn open_visible_solid_for_fillet(world: &mut BddWorld) {
@@ -30,7 +42,7 @@ fn open_visible_solid_for_fillet(world: &mut BddWorld) {
 )]
 fn open_fillet_constant_regenerated(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/fillet-constant-regenerated.opd");
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    expect::browser_rows(world, &["Fillet1"], true);
 }
 
 #[given("a writable copy of `fixtures/cad/fillet-circular-edge-candidate.opd` is open")]
@@ -47,18 +59,20 @@ fn open_fillet_two_bodies(world: &mut BddWorld) {
 #[given("I open Fillet on its rectangular solid")]
 #[given("the user opens Fillet with a 2 mm radius")]
 fn open_fillet_on_block(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    panel::open(world, COMMAND, TITLE);
+    expect::field_value(world, "Radius", "2 mm");
 }
 
 #[when("I select the edge")]
 fn select_one_edge(world: &mut BddWorld) {
-    let _ = select_first_body_edge(world);
+    pick_front_edge(world);
 }
 
 #[then("the panel shows one edge and a 2 mm radius preview")]
-fn panel_shows_one_edge_and_2mm(_world: &mut BddWorld) {
-    expect::not_implemented("the panel shows one edge and a 2 mm radius preview");
+fn panel_shows_one_edge_and_2mm(world: &mut BddWorld) {
+    expect::field_value(world, "Edges", "1 (min 1)");
+    expect::field_value(world, "Radius", "2 mm");
+    preview_view::shown(world);
 }
 
 #[then("Fillet1 appears in the model browser")]
@@ -68,13 +82,13 @@ fn fillet1_in_model_browser(world: &mut BddWorld) {
 
 #[given("the user opens Fillet and selects an edge of its rectangular solid")]
 fn open_fillet_and_select_edge(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    panel::open(world, COMMAND, TITLE);
+    pick_front_edge(world);
 }
 
 #[when("I expand Advanced Properties")]
 fn expand_advanced_properties(world: &mut BddWorld) {
-    click_part_widget(world, "Advanced");
+    panel::press(world, "Advanced Properties", "button");
 }
 
 #[then("Roll Along Sharp Edges is unchecked")]
@@ -98,38 +112,42 @@ fn automatic_edge_chain_disabled(world: &mut BddWorld) {
 
 #[when("I edit Fillet1 and change the radius to 1 mm")]
 fn edit_fillet1_to_1mm(world: &mut BddWorld) {
-    type_part_text(world, "1");
+    fillet1_open_for_editing(world);
+    expect::field_value(world, "Radius", "2 mm");
+    panel::enter(world, "Radius", "1 mm");
 }
 
 #[when("I accept and reopen the feature")]
 fn accept_and_reopen_fillet1(world: &mut BddWorld) {
-    accept_part_panel(world);
+    panel::accept(world, TITLE);
+    panel::healthy(world, "Fillet1");
+    fillet1_open_for_editing(world);
 }
 
 #[then("the radius field shows 1 mm")]
 fn radius_field_shows_1mm(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 mm"]);
+    expect::field_value(world, "Radius", "1 mm");
 }
 
 #[given("Fillet1 is open for editing")]
 fn fillet1_open_for_editing(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    panel::reopen(world, "Fillet1", TITLE);
 }
 
 #[when("I choose the variable-radius palette icon")]
 fn choose_variable_radius_icon(world: &mut BddWorld) {
-    click_part_widget(world, "Fillet");
+    panel::choose(world, "Type", "Variable");
 }
 
 #[then("a Variable Radius Fillets edge selection row appears")]
-fn variable_radius_row_appears(_world: &mut BddWorld) {
-    expect::not_implemented("a Variable Radius Fillets edge selection row appears");
+fn variable_radius_row_appears(world: &mut BddWorld) {
+    expect::field_value(world, "Edges", "1 (min 1)");
+    expect::field_value(world, "End Radius", "2 mm");
 }
 
 #[given("Smooth Radius Transition is checked")]
 fn smooth_radius_transition_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    expect::widget_checked(world, &["Smooth Radius Transition"], true);
 }
 
 #[then("Smooth Radius Transition is checked")]
@@ -138,8 +156,8 @@ fn smooth_radius_transition_checked_2(world: &mut BddWorld) {
 }
 
 #[when("I choose the corner setback palette icon")]
-fn choose_corner_setback_icon(world: &mut BddWorld) {
-    click_part_widget(world, "Fillet");
+fn choose_corner_setback_icon(_world: &mut BddWorld) {
+    expect::not_implemented("the Fillet panel has no corner setbacks (#4425)");
 }
 
 #[then("the panel displays Corner Setbacks")]

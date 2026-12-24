@@ -1,15 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet tangent propagation and piston workflows (`solid-model/fillet`, #4305).
 
-use crate::steps::expect;
+use super::fillet_core::{COMMAND, TITLE, pick_front_edge};
 use crate::{
-    steps::part::shared::{
-        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_edge,
-        type_part_text,
+    steps::{
+        expect,
+        part::{
+            panel,
+            patterns_work_group::ops::body_volume_cm3,
+            preview_view,
+            shared::{
+                click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
+                select_first_body_edge,
+            },
+            solid_pick,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::f64::consts::FRAC_PI_4;
+
+/// A block of 40 mm x 25 mm x 20 mm.
+const BLOCK: &str = "fixtures/cad/body-properties-start.opd";
 
 #[given("a solid with a rounded pocket whose rim consists of eight tangent-continuous edges")]
 fn solid_with_8_edge_rounded_pocket(world: &mut BddWorld) {
@@ -75,35 +88,58 @@ fn filleted_edge_matches_selected(_world: &mut BddWorld) {
 
 #[given("Fillet is open with one edge selected")]
 fn fillet_open_with_one_edge_selected(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Fillet", "Fillet");
+    open_part_fixture(world, BLOCK);
+    world.part.last_volume_cm3 = Some(body_volume_cm3(world, 0));
+    panel::open(world, COMMAND, TITLE);
+    pick_front_edge(world);
 }
 
 #[when("the user enters a radius of 0.5 mm")]
 fn enter_half_mm_radius(world: &mut BddWorld) {
-    type_part_text(world, "0.5");
+    panel::enter(world, "Radius", "0.5 mm");
 }
 
 #[then("the preview shows the blend and accepting creates it")]
-fn preview_shows_blend_and_accepting_creates_it(_world: &mut BddWorld) {
-    expect::not_implemented("the preview shows the blend and accepting creates it");
+fn preview_shows_blend_and_accepting_creates_it(world: &mut BddWorld) {
+    preview_view::shown(world);
+    panel::accept(world, TITLE);
+    panel::healthy(world, "Fillet1");
+    let before = world
+        .part
+        .last_volume_cm3
+        .expect("the volume before the fillet");
+    // The upper front edge of the 40 mm x 25 mm x 20 mm block has a length of 40 mm.
+    panel::volume_near(world, before - (1.0 - FRAC_PI_4) * 0.05 * 0.05 * 4.0);
 }
 
 #[given("a solid with two sets of edges")]
 fn solid_with_two_sets_of_edges(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    open_part_fixture(world, BLOCK);
 }
 
 #[when(
     "the user applies 10 mm to the first set and continues the command with 2 mm on the second set"
 )]
 fn apply_10mm_and_continue_with_2mm(world: &mut BddWorld) {
-    type_part_text(world, "10");
+    panel::open(world, COMMAND, TITLE);
+    pick_front_edge(world);
+    panel::enter(world, "Radius", "10 mm");
+    panel::press(world, "Apply", "button");
+    expect::browser_rows(world, &["Fillet1"], true);
+    let side = solid_pick::edge_toward(world, 0, [1.0, 1.0, 0.0]);
+    panel::pick_edges(world, "Edges", &[side]);
+    panel::enter(world, "Radius", "2 mm");
+    panel::accept(world, TITLE);
 }
 
 #[then("both fillets exist as separate history entries with their radii")]
-fn both_fillets_exist_with_radii(_world: &mut BddWorld) {
-    expect::not_implemented("both fillets exist as separate history entries with their radii");
+fn both_fillets_exist_with_radii(world: &mut BddWorld) {
+    for (name, radius) in [("Fillet1", "10 mm"), ("Fillet2", "2 mm")] {
+        panel::healthy(world, name);
+        panel::reopen(world, name, TITLE);
+        expect::field_value(world, "Radius", radius);
+        panel::cancel(world, TITLE);
+    }
 }
 
 #[given(

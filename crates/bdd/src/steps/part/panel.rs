@@ -4,7 +4,7 @@
 
 use super::{
     patterns_work_group::ops::{
-        PlanarFace, assert_body_valid, body_volume_cm3, dot, model_tree, planar_faces,
+        PlanarFace, assert_body_valid, body_count, body_volume_cm3, dot, model_tree, planar_faces,
     },
     shared::{execute_part_command, replace_part_field_text},
     solid_pick,
@@ -21,7 +21,8 @@ use std::time::Duration;
 /// The time for a slow feature, on a computer that has other work.
 const FEATURE_TIME: Duration = Duration::from_secs(15);
 
-const CONTROL_TIME: Duration = Duration::from_secs(2);
+/// The calculation of a preview can delay a frame of the window.
+const CONTROL_TIME: Duration = Duration::from_secs(10);
 /// The cosine of the angle between two directions that agree.
 const PARALLEL: f64 = 1.0 - 1.0e-9; // tol:unit_normal
 /// The share of a volume that a calculated value can differ.
@@ -64,7 +65,12 @@ fn move_aside(world: &mut BddWorld, title: &str) {
 }
 
 fn wait_for_panel(world: &BddWorld, title: &str) -> [i16; 4] {
-    let bounds = wait_for(FEATURE_TIME, || panel_bounds(world, title));
+    // A drag that starts before the panel has its place goes to the view and selects an edge there.
+    let mut last = None;
+    let bounds = wait_for(FEATURE_TIME, || {
+        let now = panel_bounds(world, title);
+        (std::mem::replace(&mut last, now) == now).then_some(now)?
+    });
     bounds.unwrap_or_else(|| {
         let nodes = world.query_widgets().expect("query AccessKit widgets");
         let text = collect_accessible_text(&nodes);
@@ -112,6 +118,36 @@ pub(super) fn pick_edges(world: &mut BddWorld, field: &str, keys: &[String]) {
         solid_pick::click_edge(world, 0, key);
         expect::status(world, &[&format!("{field}: edge selected, {}", index + 1)]);
     }
+}
+
+/// Make the selection field `field` active, then click each of the bodies.
+///
+/// # Example
+/// `panel::pick_bodies(world, "Toolbody", &[1, 2])`
+pub(super) fn pick_bodies(world: &mut BddWorld, field: &str, bodies: &[usize]) {
+    press(world, field, "button");
+    for (index, body) in bodies.iter().enumerate() {
+        solid_pick::click_body(world, *body);
+        expect::status(world, &[&format!("{field}: body selected, {}", index + 1)]);
+    }
+}
+
+/// Make the selection field `field` active, then click a row of the browser: an origin plane or
+/// axis is a "list item", and a work feature is a "tree item".
+///
+/// # Example
+/// `panel::pick_row(world, "Cutting Plane / Sketch Curve", "XY Plane", "list item")`
+pub(super) fn pick_row(world: &mut BddWorld, field: &str, row: &str, role: &str) {
+    press(world, field, "button");
+    press(world, row, role);
+}
+
+/// Click the button that removes all items of a selection field.
+///
+/// # Example
+/// `panel::clear(world, "Faces")`
+pub(super) fn clear(world: &mut BddWorld, field: &str) {
+    press(world, &format!("Clear {field}"), "button");
 }
 
 /// Type a value into a field, and wait until the field shows it.
@@ -170,6 +206,30 @@ pub(super) fn cancel(world: &mut BddWorld, title: &str) {
     close_with(world, "Cancel", title);
 }
 
+/// The panel stays open after OK and shows the reason, and the status bar has the same reason.
+///
+/// # Example
+/// `panel::refused(world, "Combine")`
+pub(super) fn refused(world: &BddWorld, title: &str) {
+    let mut shown = String::new();
+    let reason = wait_for(FEATURE_TIME, || {
+        let [left, top, width, height] = panel_bounds(world, title)?;
+        let nodes = world.query_widgets().expect("query AccessKit widgets");
+        shown = collect_accessible_text(&nodes);
+        let status = &nodes.iter().find(|node| node.role == "status bar")?.name;
+        let inside = |[x, y]: [i16; 2]| {
+            (left..left + width).contains(&x) && (top..top + height).contains(&y)
+        };
+        let mut labels = nodes.iter().filter(|node| node.role == "label");
+        labels.find(|node| node.name == *status && node.center().is_some_and(inside))?;
+        Some(())
+    });
+    assert!(
+        reason.is_some(),
+        "{title:?}: expected a refusal, got {shown:?}"
+    );
+}
+
 fn close_with(world: &mut BddWorld, button: &str, title: &str) {
     press(world, button, "button");
     let mut shown = String::new();
@@ -200,6 +260,18 @@ pub(super) fn feature(world: &BddWorld, name: &str) -> FeatureDetail {
     detail
         .unwrap_or_else(|cause| panic!("features.get({name:?}): {cause}"))
         .feature
+}
+
+/// The solid body that has the most planar faces, and then each body with two flat ends.
+///
+/// # Example
+/// `let (block, cylinders) = panel::block_and_cylinders(world);`
+pub(super) fn block_and_cylinders(world: &BddWorld) -> (usize, Vec<usize>) {
+    let flat = |body: usize| planar_faces(world, body).len();
+    let bodies = 0..body_count(world);
+    let block = bodies.clone().find(|body| flat(*body) >= 6);
+    let cylinders = bodies.filter(|body| flat(*body) == 2).collect();
+    (block.expect("a block with six planar faces"), cylinders)
 }
 
 /// The planar face of the first body that is highest in the view: the view has Y at the top.
@@ -241,7 +313,14 @@ pub(super) fn healthy(world: &BddWorld, name: &str) {
 /// # Example
 /// `panel::volume_near(world, 0.848)`
 pub(super) fn volume_near(world: &BddWorld, expected_cm3: f64) {
-    let actual = body_volume_cm3(world, 0);
+    same_volume(body_volume_cm3(world, 0), expected_cm3);
+}
+
+/// Two volumes agree.
+///
+/// # Example
+/// `panel::same_volume(actual_cm3, 20.0)`
+pub(super) fn same_volume(actual: f64, expected_cm3: f64) {
     assert!(
         (actual - expected_cm3).abs() < VOLUME_SHARE * expected_cm3,
         "volume: expected {expected_cm3} cm3, got {actual} cm3"

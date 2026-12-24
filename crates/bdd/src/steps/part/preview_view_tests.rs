@@ -25,7 +25,7 @@ fn a_changed_face_gives_its_area_and_a_thin_line_does_not() {
         bottom: 9,
     };
     assert_eq!(area, expected);
-    assert_eq!((area.width(), area.height()), (20, 4));
+    assert_eq!((area.right - area.left, area.bottom - area.top), (20, 4));
 }
 
 #[test]

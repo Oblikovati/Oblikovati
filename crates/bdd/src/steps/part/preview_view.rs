@@ -12,6 +12,8 @@ use std::{path::Path, time::Duration};
 const PREVIEW_TIME: Duration = Duration::from_secs(10);
 /// The lines of the axis triad and the letters are thinner than this run of pixels.
 const FACE_RUN: usize = 8;
+/// A mark of the window can have a few pixels with the color of a preview, but no changed face.
+const FACE_PIXELS: usize = 300;
 
 /// The part of the window that the changed faces cover.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -24,14 +26,6 @@ pub(super) struct PreviewArea {
 }
 
 impl PreviewArea {
-    pub(super) fn width(&self) -> usize {
-        self.right - self.left
-    }
-
-    pub(super) fn height(&self) -> usize {
-        self.bottom - self.top
-    }
-
     fn add_run(&mut self, y: usize, [start, end]: [usize; 2]) {
         if self.pixels == 0 {
             (self.left, self.top) = (start, y);
@@ -48,7 +42,7 @@ impl PreviewArea {
 /// # Example
 /// `let before = preview_view::shown(world);`
 pub(super) fn shown(world: &BddWorld) -> PreviewArea {
-    wait_until(world, "a preview", |area| area.pixels > 0)
+    wait_until(world, "a preview", |area| area.pixels >= FACE_PIXELS)
 }
 
 /// Wait until the view shows no preview.
@@ -56,13 +50,13 @@ pub(super) fn shown(world: &BddWorld) -> PreviewArea {
 /// # Example
 /// `preview_view::absent(world);`
 pub(super) fn absent(world: &BddWorld) {
-    wait_until(world, "no preview", |area| area.pixels == 0);
+    wait_until(world, "no preview", |area| area.pixels < FACE_PIXELS);
 }
 
 /// Wait until the preview area has the property that `expected` names.
 ///
 /// # Example
-/// `preview_view::wait_until(world, "a wider preview", |now| now.width() > before.width());`
+/// `preview_view::wait_until(world, "a smaller preview", |now| now.pixels < before.pixels);`
 pub(super) fn wait_until(
     world: &BddWorld,
     expected: &str,

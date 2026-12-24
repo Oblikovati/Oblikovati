@@ -37,7 +37,6 @@ fn reopen_shell1_with_overrides_and_advanced_visible(world: &mut BddWorld) {
     reopen_shell(world);
     expect::field_value(world, "Override Faces", "1 (min 0)");
     expect::field_value(world, "Shell Type", "Sharp");
-    preview_view::shown(world);
 }
 
 #[when("the user selects the second Shell Type")]

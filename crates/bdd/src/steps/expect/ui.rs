@@ -84,6 +84,18 @@ pub(crate) fn widget_checked(world: &BddWorld, labels: &[&str], checked: bool) {
     each_widget(world, labels, "checked", checked, |node| node.checked);
 }
 
+/// The radio button `name` is on. A tab or a panel of the ribbon can have the same name.
+///
+/// # Example
+/// `expect::radio_chosen(world, "Surface")`
+pub(crate) fn radio_chosen(world: &BddWorld, name: &str) {
+    settle(world, |nodes| {
+        let is_it = |node: &&A11yNode| node.role == "radio button" && node.name == name;
+        let on = nodes.iter().any(|node| is_it(&node) && node.checked);
+        (!on).then(|| format!("radio button {name:?}: expected on"))
+    });
+}
+
 /// Each widget of `labels` has the enabled state `enabled`.
 ///
 /// # Example
