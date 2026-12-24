@@ -88,6 +88,20 @@ const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, &str)] = &[
         TriggerMode::PressOnce,
         "Ctrl+W",
     ),
+    (
+        "Drawing.PreviousSheet",
+        "Drawing.PreviousSheet",
+        "Previous Sheet",
+        TriggerMode::PressOnce,
+        "Ctrl+PageUp",
+    ),
+    (
+        "Drawing.NextSheet",
+        "Drawing.NextSheet",
+        "Next Sheet",
+        TriggerMode::PressOnce,
+        "Ctrl+PageDown",
+    ),
 ];
 
 const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, &str)] = &[

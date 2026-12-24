@@ -196,6 +196,7 @@ impl BrowserTree<'_> {
             .state
             .document
             .and_then(|id| self.state.drawing_documents.get(&id));
+        view.follow_sheet_selection(self.state.selected_sheet_view.as_deref());
         for (branch, (label, rows)) in drawing_tree::drawing_tree(drawing).iter().enumerate() {
             let token = browser_drawing_sheet::sheet_branch_node(
                 self.ui,
@@ -240,8 +241,9 @@ impl BrowserTree<'_> {
                         .build();
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);
                     let shown = (drawing, self.state.document);
-                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
                     let min = self.ui.item_rect_min();
+                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
+                    drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);
                     browser_art::prefix(
                         self.ui,
                         view,

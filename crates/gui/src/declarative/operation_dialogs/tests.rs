@@ -2,10 +2,11 @@
 //! A pointer that tries each position of the window finds all controls of a dialog (#4308).
 use super::*;
 use crate::{
-    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiInputEvent, GuiPointerButton,
-    GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage, GuiSectionViewAction,
-    GuiSectionViewMode as Mode, GuiSectionViewSession, GuiSketchMoveAction as Move,
-    GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
+    GuiConstraintDialogKind as Notice, GuiConstraintDialogState, GuiDrawingPrompt, GuiInputEvent,
+    GuiPointerButton, GuiSectionManipulationMode as Manipulation, GuiSectionStage as Stage,
+    GuiSectionViewAction, GuiSectionViewMode as Mode, GuiSectionViewSession,
+    GuiSketchMoveAction as Move, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy,
+    GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_api::types::{INFERENCE_SCOPE_CURRENT_COMMAND, INFERENCE_SCOPE_SELECTED_GEOMETRY};
 use oblikovati_command_core::ApplicationPrompt;
@@ -192,6 +193,46 @@ fn a_notice_without_a_prompt_has_only_cancel() {
         let found = fixture.click_all(WHOLE);
         let dismiss = |action: &GuiShellAction| *action == GuiShellAction::DismissConstraintDialog;
         assert!(!found.is_empty() && found.iter().all(dismiss), "{found:?}");
+    }
+}
+
+#[test]
+fn each_question_of_a_drawing_takes_both_answers() {
+    let source = GuiDrawingPrompt::SaveSource {
+        model: "Bracket".into(),
+    };
+    let dependent = GuiDrawingPrompt::DependentViews {
+        views: vec!["VIEW2".into()],
+    };
+    for prompt in [source, dependent] {
+        let mut fixture = DialogFixture::new(GuiCommandState {
+            drawing_prompt: Some(prompt),
+            ..Default::default()
+        });
+        let found = fixture.click_all(WHOLE);
+        for answer in [true, false] {
+            let wanted = GuiShellAction::AnswerDrawingPrompt(answer);
+            assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
+        }
+    }
+}
+
+#[test]
+fn the_text_window_inserts_a_value_changes_a_style_and_takes_both_answers() {
+    use crate::{GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull "),
+            inserted: "<Sheet Number>".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let found = fixture.click_all(WHOLE);
+    let inserted = GuiTextEdit::Text(GuiRichText::plain("Hull <Sheet Number>"));
+    for wanted in [inserted, GuiTextEdit::Accept, GuiTextEdit::Cancel] {
+        let wanted = GuiShellAction::EditText(wanted);
+        assert!(found.contains(&wanted), "{wanted:?} in {found:?}");
     }
 }
 

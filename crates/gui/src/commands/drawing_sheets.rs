@@ -3,8 +3,10 @@
 /// Actions dispatched by drawing sheet ribbon, browser, shortcut, and dialog controls.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiDrawingSheetAction {
+    /// Add a sheet with the paper of the active sheet, or with the paper of a named format.
     NewSheet {
         drawing: u64,
+        format: Option<String>,
     },
     Activate {
         drawing: u64,
@@ -42,9 +44,94 @@ pub enum GuiDrawingSheetAction {
         drawing: u64,
         view: String,
     },
+    /// Do the work of the open command, as OK in its panel does.
+    FinishCommand {
+        drawing: u64,
+    },
+    /// Show or hide the caption under a view.
+    ShowViewLabel {
+        drawing: u64,
+        view: String,
+        show: bool,
+    },
+    /// Turn a view around its middle; a positive angle is counterclockwise.
+    RotateView {
+        drawing: u64,
+        view: String,
+        by_deg: f64,
+    },
+    /// Put a view in line with the view that the user clicks next.
+    AlignView {
+        drawing: u64,
+        view: String,
+        alignment: GuiViewAlignment,
+    },
+    /// Let a view move away from the view that it is in line with.
+    BreakAlignment {
+        drawing: u64,
+        view: String,
+    },
+    /// Open the text editor of the caption of a view.
+    EditViewLabel {
+        drawing: u64,
+        view: String,
+    },
+    /// Open the text editor of a note or of a leader text of the active sheet.
+    EditNote {
+        drawing: u64,
+        note: String,
+    },
+    /// Take back the last point of the leader that the user places.
+    RemoveLastPoint {
+        drawing: u64,
+    },
+    /// Turn a note a quarter of a turn around its position.
+    TurnNote {
+        drawing: u64,
+        note: String,
+        clockwise: bool,
+    },
+    /// Let a section look to the other side of its cutting line.
+    ReverseSection {
+        drawing: u64,
+        view: String,
+    },
+    /// Show the entire cutting line of a section, or only its ends.
+    ShowSectionLine {
+        drawing: u64,
+        view: String,
+        entire: bool,
+    },
+    /// Open the window for the depth of a section.
+    EditSection {
+        drawing: u64,
+        view: String,
+    },
+    /// Open the window for the first or for the last arrowhead of a cutting line.
+    EditSectionArrow {
+        drawing: u64,
+        view: String,
+        is_first: bool,
+    },
+    /// Open the window for the shapes and the lines of a detail.
+    EditDetail {
+        drawing: u64,
+        view: String,
+    },
     /// Open the panel of a break of a view.
     EditBreak {
         drawing: u64,
         view: String,
     },
+}
+
+/// How a view stays in line with a different view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiViewAlignment {
+    /// The two views have the same height on the sheet.
+    Horizontal,
+    /// One view is above the other view.
+    Vertical,
+    /// The view keeps its distance in the two directions.
+    InPosition,
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-use super::text::{has_words, missing, named};
+use super::text::{has_words, missing, named, named_control};
 use crate::a11y::A11yNode;
 
 fn node(name: &str, bounds: Option<[i16; 4]>) -> A11yNode {
@@ -59,4 +59,22 @@ fn a_named_widget_has_the_full_label() {
     ];
     assert_eq!(named(&nodes, "Options").unwrap().name, "Options...");
     assert!(named(&nodes, "Bar").is_none());
+}
+
+#[test]
+fn a_control_is_found_behind_its_caption() {
+    let mut nodes = [
+        node("File name", Some([0, 0, 9, 9])),
+        node("File name", Some([9, 0, 9, 9])),
+    ];
+    nodes[0].role = "label".into();
+    nodes[1].role = "text".into();
+    assert_eq!(named_control(&nodes, "File name").unwrap().role, "text");
+    assert!(named_control(&nodes[..1], "File name").is_some());
+    for role in ["button", "menu"] {
+        nodes[0].role = role.into();
+        assert_eq!(named_control(&nodes, "File name").unwrap().role, "text");
+        let alone = named_control(&nodes[..1], "File name");
+        assert_eq!(alone.unwrap().role, role);
+    }
 }

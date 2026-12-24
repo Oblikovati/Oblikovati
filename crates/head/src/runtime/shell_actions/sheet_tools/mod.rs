@@ -4,11 +4,16 @@
 //! A command of [`commands`] selects geometry step by step. A panel command, such as General Table,
 //! shows its panel, and a click on the sheet gives the location that the panel needs.
 
+mod auxiliary;
+mod base_view;
 mod commands;
 mod dimension;
 mod pick;
+mod section;
+mod sheet_menu;
 #[cfg(test)]
 mod tests;
+pub(in crate::runtime) mod text_editor;
 mod view_panels;
 #[cfg(test)]
 mod view_panels_tests;
@@ -16,19 +21,25 @@ mod view_panels_tests;
 use crate::runtime::DesktopRuntime;
 use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
 use oblikovati_api::wire::DimensionResult;
-use oblikovati_command_core::{ToolLaunchMode, ToolPick};
+use oblikovati_command_core::{InteractiveTool, ToolLaunchMode, ToolPick};
 use oblikovati_foundation::SheetInk;
-use oblikovati_gui::{GuiSheetPick, GuiSheetTool};
+use oblikovati_gui::{GuiSheetMark, GuiSheetMarkShape, GuiSheetPick, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 use pick::{Need, Shape, SheetPick};
+pub(in crate::runtime) use sheet_menu::SheetMenu;
 
 const REACH_PX: f64 = 6.0;
 /// The half width of the area for a double-click on the text of a dimension.
 const TEXT_REACH_MM: f64 = 6.0;
+/// The arrow of the preview of a leader, and half its width as a part of its length.
+const ARROW_MM: f64 = 3.0;
+const ARROW_SLOPE: f64 = 0.25;
+/// Half the side of the grip of a point.
+const GRIP_MM: f64 = 0.8;
 /// Panels whose last field is a location on the sheet.
 const PLACED_PANELS: &[&str] = &[
-    "Drawing.AddNote",
-    "Drawing.LeaderText",
+    text_editor::NOTE,
+    text_editor::LEADER,
     "Drawing.GeneralTable",
 ];
 
@@ -41,6 +52,12 @@ pub(in crate::runtime) struct SheetToolState {
     picks: Vec<SheetPick>,
     /// The point of the sheet under the pointer.
     pointer: Option<[f64; 2]>,
+    /// The name of the note with the grips; empty when no note is selected.
+    selected_text: String,
+    /// The user picked up the view of the open panel, and the next click puts it down.
+    holds_view: bool,
+    /// How many times the user asked for the full sheet.
+    pub(in crate::runtime) fits: u32,
 }
 
 impl SheetToolState {
@@ -65,12 +82,20 @@ impl SheetToolState {
     /// Forget the command and its clicks; `true` when one ran.
     pub(in crate::runtime) fn end(&mut self) -> bool {
         self.picks.clear();
+        self.holds_view = false;
+        self.selected_text.clear();
         self.command.take().is_some()
     }
 
     fn step(&self) -> Option<(Need, &'static str)> {
         let steps = self.command?.steps;
         steps.get(self.picks.len()).or(steps.last()).copied()
+    }
+
+    /// If a command that takes many clicks has enough of them; `None` when no command runs.
+    fn can_finish(&self) -> Option<bool> {
+        let command = self.command?;
+        Some(command.repeats && self.picks.len() >= command.steps.len())
     }
 
     fn is_complete(&self) -> bool {
@@ -94,6 +119,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
+        if id == commands::ALIGN_VIEW && self.open_alignment_menu()? {
+            return Ok(true);
+        }
         self.frame.sheet_tool.command = Some(command);
         self.show_sheet_prompt();
         Ok(true)
@@ -119,6 +147,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Enter finishes a command that takes many points.
     pub(in crate::runtime) fn finish_sheet_points(&mut self) -> bool {
+        if self.finish_section_line() {
+            return true;
+        }
         let tool = &self.frame.sheet_tool;
         let Some(command) = tool.command.filter(|command| command.repeats) else {
             return false;
@@ -166,7 +197,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.give_sheet_pick(click, need, prompt);
             return true;
         }
-        click.double_click && (self.edit_dimension_at(at) || self.edit_table_at(at))
+        self.frame.sheet_tool.selected_text = self.text_under(click).unwrap_or_default();
+        click.double_click
+            && (self.edit_dimension_at(at) || self.edit_text_at(click) || self.edit_table_at(at))
+    }
+
+    /// The name of the note or of the leader text under the pointer.
+    fn text_under(&self, click: &GuiSheetPick) -> Option<String> {
+        let scene = self.active_sheet()?;
+        let text = click.text.and_then(|index| scene.texts.get(index));
+        let text = text.filter(|text| !text.item.is_empty());
+        if let Some(text) = text {
+            return Some(text.item.clone());
+        }
+        let reach = REACH_PX * click.mm_per_pixel;
+        let leader = self.workspace.leader_text_near(click.sheet_mm, reach);
+        leader.map(str::to_owned)
+    }
+
+    fn edit_text_at(&mut self, click: &GuiSheetPick) -> bool {
+        let Some(name) = self.text_under(click) else {
+            return false;
+        };
+        if let Err(reason) = self.edit_sheet_text(&name) {
+            self.status_message = reason;
+        }
+        true
     }
 
     fn place_panel_item(&mut self, at: [f64; 2]) {
@@ -175,6 +231,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .repl_mut()
             .apply_viewport_pick(ToolPick::Point2D(at));
         self.record_field_edit_feedback(step.error, step.prompt);
+        let tool = self.workspace.repl().active_tool();
+        if let Some(id) = tool.map(|tool| tool.command_id())
+            && text_editor::is_text_command(id)
+        {
+            // A leader takes more points until the user selects Continue.
+            if id == text_editor::NOTE {
+                self.open_text_editor();
+            }
+            return;
+        }
         let tool = self.workspace.repl().active_tool();
         if let Some(spec) = tool.map(|tool| tool.panel_spec()) {
             let is_ready = spec.is_valid();
@@ -284,10 +350,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut lines: Vec<Vec<[f64; 2]>> = picks.iter().filter_map(selected_line).collect();
         lines.extend(self.dimension_ghost());
         lines.extend(self.panel_marks());
+        lines.extend(self.leader_ghost());
+        let auxiliary = self.auxiliary_preview();
+        lines.extend(auxiliary.iter().map(|shown| shown.guide.clone()));
+        let mut marks = self.view_marks();
+        let follows_pointer = self.runs_general_dimension() || auxiliary.is_some();
+        marks.extend(auxiliary.map(|shown| shown.mark));
         let lines = lines.into_iter().map(|line| (SheetInk::Dimension, line));
         GuiSheetTool {
             preview: lines.collect(),
-            follows_pointer: self.runs_general_dimension(),
+            follows_pointer,
+            marks,
+            selected_text: self.frame.sheet_tool.selected_text.clone(),
+            fits: self.frame.sheet_tool.fits,
         }
     }
 
@@ -296,12 +371,57 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         running.is_some_and(|command| command.id == GENERAL_DIMENSION)
     }
 
+    /// The points of the leader text that the user edits.
+    fn leader_grips(&self, tool: &dyn InteractiveTool) -> Vec<GuiSheetMark> {
+        if tool.launch_mode() == ToolLaunchMode::Create {
+            return Vec::new();
+        }
+        let points = view_panels::points_of(&tool.commit_values(), "points");
+        let grips = points.iter().map(|[x, y]| GuiSheetMark {
+            name: "Leader Grip".into(),
+            bounds_mm: [[x - GRIP_MM, y - GRIP_MM], [x + GRIP_MM, y + GRIP_MM]],
+            shape: GuiSheetMarkShape::Boundary,
+        });
+        grips.collect()
+    }
+
+    /// The points of a leader that has no text yet; the drawing cannot show such a leader.
+    fn leader_ghost(&self) -> Vec<Vec<[f64; 2]>> {
+        let tool = self.workspace.repl().active_tool();
+        let tool = tool.filter(|tool| tool.command_id() == text_editor::LEADER);
+        let Some(tool) = tool.filter(|tool| !tool.panel_spec().is_valid()) else {
+            return Vec::new();
+        };
+        let points = view_panels::points_of(&tool.commit_values(), "points");
+        let Some([tip, next]) = points.first_chunk() else {
+            return Vec::new();
+        };
+        vec![arrow(*tip, *next), points]
+    }
+
     fn dimension_ghost(&self) -> Option<Vec<[f64; 2]>> {
         let tool = &self.frame.sheet_tool;
         let location = tool.pointer.filter(|_| self.runs_general_dimension())?;
         let planned = dimension::plan(&tool.picks, location).ok()?;
         Some(dimension::ghost(planned, location))
     }
+}
+
+/// The two short lines at the tip of a leader.
+fn arrow(tip: [f64; 2], from: [f64; 2]) -> Vec<[f64; 2]> {
+    let along = [0, 1].map(|k| from[k] - tip[k]);
+    let length = along[0].hypot(along[1]);
+    if length <= f64::MIN_POSITIVE {
+        return vec![tip];
+    }
+    let along = along.map(|part| part / length * ARROW_MM);
+    let side = |by: f64| {
+        [
+            tip[0] + along[0] - by * along[1],
+            tip[1] + along[1] + by * along[0],
+        ]
+    };
+    vec![side(ARROW_SLOPE), tip, side(-ARROW_SLOPE)]
 }
 
 fn selected_line(pick: &SheetPick) -> Option<Vec<[f64; 2]>> {

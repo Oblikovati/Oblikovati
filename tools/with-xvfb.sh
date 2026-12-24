@@ -234,7 +234,7 @@ base="$(find_display_base)"
 idx=0
 while [ "$idx" -lt "$slots" ]; do
     disp=$((base + idx))
-    # A busy machine delays a key release, and an auto-repeated key then doubles a typed letter.
+    # A slow frame or a late key release must not repeat a key that a test holds (#4434).
     Xvfb ":${disp}" -r -screen 0 1920x1080x24 -noreset -nolisten tcp >/dev/null 2>&1 &
     pids="$pids $!"
     idx=$((idx + 1))

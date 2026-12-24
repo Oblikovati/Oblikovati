@@ -393,13 +393,21 @@ fn scaled_positive_quantity(
 }
 
 /// The model of a drawing when it is a part, evaluated as its document is now.
-pub(crate) fn resolve_drawing_source_part(
+fn resolve_drawing_source_part(
     ws: &mut WorkspaceState,
     drawing_id: DocumentId,
 ) -> Result<Option<Arc<EvaluatedPart>>, Error> {
-    let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
-        return Ok(None);
-    };
+    match ws.dependencies().primary_source_of(drawing_id) {
+        Some(source) => evaluated_source_part(ws, source),
+        None => Ok(None),
+    }
+}
+
+/// The current result of the part `src`; an assembly has none.
+pub(crate) fn evaluated_source_part(
+    ws: &mut WorkspaceState,
+    src: DocumentId,
+) -> Result<Option<Arc<EvaluatedPart>>, Error> {
     let needs_eval = ws
         .document(src)
         .and_then(OpenDocument::as_part)

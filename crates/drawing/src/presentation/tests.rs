@@ -26,21 +26,21 @@ fn part() -> EvaluatedPart {
     service.evaluate(&mut part).unwrap()
 }
 
-fn spec<T: DeserializeOwned>(value: Value) -> T {
+pub(super) fn spec<T: DeserializeOwned>(value: Value) -> T {
     serde_json::from_value(value).unwrap()
 }
 
-fn front() -> View {
+pub(super) fn front() -> View {
     View::new("Front", BASE_VIEW_FRONT, 1., [100., 100.]).unwrap()
 }
 
-fn show(views: &[View], name: &str) -> ProjectedDrawingView {
+pub(super) fn show(views: &[View], name: &str) -> ProjectedDrawingView {
     let view = views.iter().find(|view| view.name == name).unwrap();
     Proj::project_part_on_sheet(views, view, &part()).unwrap()
 }
 
 /// The lowest and the highest sheet coordinates of the model curves.
-fn bounds(shown: &ProjectedDrawingView) -> [[f64; 2]; 2] {
+pub(super) fn bounds(shown: &ProjectedDrawingView) -> [[f64; 2]; 2] {
     let points = shown
         .curves
         .iter()
@@ -247,7 +247,7 @@ fn shading_and_the_target_part_of_a_break_out_are_reported() {
     view.break_outs.push(pocket);
     let shown = show(&[view], "Front");
     let codes = shown.defects.iter().map(|defect| defect.code.as_str());
-    let expected = ["drawing.view.shading", "drawing.breakOut.targetPart"];
+    let expected = ["drawing.breakOut.targetPart", "drawing.view.shading"];
     assert!(codes.eq(expected), "{:?}", shown.defects);
     assert!(!hatching(&shown).is_empty());
 }

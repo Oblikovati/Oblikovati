@@ -162,6 +162,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
+        if self.frame.drawing_prompt.chooses_model {
+            if let Err(cause) = self.give_model_file(&req.full_document_name) {
+                self.status_message = cause;
+            }
+            return;
+        }
         let path = Path::new(&req.full_document_name);
         let opened = self.workspace.open_document_with_options(
             path,
@@ -170,7 +176,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             &mut self.guids,
         );
         if let Err(err) = opened {
-            self.status_message = err.to_string();
+            self.status_message = format!("Open {path:?}: {err}");
             return;
         }
         if let Err(err) = self.sync_display_from_workspace() {

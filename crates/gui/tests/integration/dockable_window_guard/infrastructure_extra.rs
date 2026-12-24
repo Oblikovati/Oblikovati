@@ -29,4 +29,40 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // The modal dialog of an add-in; the second call closes the one before it.
     ("declarative/addin_panels/front_modal.rs", "modal:<unknown>"),
     ("declarative/addin_panels/front_modal.rs", "modal:old"),
+    // The list of items below the pointer closes after one choice.
+    ("declarative/select_other.rs", "WINDOW"),
+    // Questions, warnings, and choosers of the assembly wait for one answer (#4433).
+    (
+        "declarative/operation_dialogs/component_creation/location_chooser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/component_creation/mod.rs",
+        "modal:NAME_MESSAGE",
+    ),
+    (
+        "declarative/operation_dialogs/component_creation/template_browser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/place_component.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/suppression_notice.rs",
+        "modal:TITLE",
+    ),
+    (
+        "declarative/operation_dialogs/relationship_window/conflict.rs",
+        "WARNING",
+    ),
+    (
+        "declarative/operation_dialogs/relationship_window/joint.rs",
+        "QUESTION",
+    ),
+    // Edit Dimension is a small prompt. Drive uses the same call and must become dockable (#4433).
+    (
+        "declarative/operation_dialogs/motion_windows/mod.rs",
+        "title",
+    ),
 ];

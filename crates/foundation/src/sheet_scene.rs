@@ -30,6 +30,17 @@ pub struct SheetText {
     pub position_mm: [f64; 2],
     pub height_mm: f64,
     pub centred: bool,
+    /// The part of its width that a text that is not centred goes to the left: 1 puts its end at
+    /// the position.
+    pub shift: f64,
+    /// The pieces of `text` that are not upright: how many bytes each piece has, if it is bold,
+    /// and if it is italic. An empty list is a text without pieces.
+    pub styles: Vec<(usize, bool, bool)>,
+    /// The turn of the text around its position; 90 reads downward.
+    pub clockwise_deg: f64,
+    /// The name of the item of the sheet that the text is a part of; empty when the user cannot
+    /// select it.
+    pub item: String,
 }
 
 /// All that a sheet shows now, prepared for the display.
@@ -47,6 +58,9 @@ pub struct SheetScene {
     pub size_mm: [f64; 2],
     /// The revision of the sheet; empty for a sheet without one.
     pub revision: String,
+    /// The surfaces of the shaded views, the farthest first: a brightness from 0 to 1, and the
+    /// corners of a convex polygon. The lines are in front of them.
+    pub fills: Vec<(f32, Vec<[f64; 2]>)>,
     /// Lines through points.
     pub strokes: Vec<(SheetInk, Vec<[f64; 2]>)>,
     pub texts: Vec<SheetText>,
@@ -73,6 +87,7 @@ impl SheetScene {
             sheet: sheet.into(),
             size_mm,
             revision: String::new(),
+            fills: Vec::new(),
             strokes: Vec::new(),
             texts: Vec::new(),
             views: Vec::new(),

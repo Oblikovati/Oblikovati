@@ -8,10 +8,8 @@ const CURSOR: [f32; 2] = [600., 300.];
 
 fn row(command: &str, enabled: bool) -> GuiViewportMenuRow {
     GuiViewportMenuRow {
-        label: command.into(),
-        checked: false,
         enabled,
-        action: GuiShellAction::RunCommand(command.into()),
+        ..GuiViewportMenuRow::new(command, GuiShellAction::RunCommand(command.into()))
     }
 }
 

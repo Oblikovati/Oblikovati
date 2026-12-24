@@ -41,6 +41,7 @@ pub(crate) mod preview_picture;
 pub mod property_panel;
 pub(crate) mod select_other;
 pub(crate) mod sheet_canvas;
+pub(crate) mod sheet_text;
 mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
@@ -65,7 +66,9 @@ pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawi
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
-pub use drawing_sheet::{GuiDrawingSheet, GuiSheetPick, GuiSheetTool};
+pub use drawing_sheet::{
+    GuiDrawingSheet, GuiSheetMark, GuiSheetMarkShape, GuiSheetPick, GuiSheetTool,
+};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
@@ -76,6 +79,10 @@ pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
+pub use operation_dialogs::format_text::{
+    GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
+};
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;

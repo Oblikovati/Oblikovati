@@ -103,8 +103,8 @@ fn add_disc(part: &mut PartDocument, service: &mut PartEvaluationService) -> u64
         "circles": [{"id": 2, "center": 1, "radius": 1.0}]
     });
     let sketch = Sketch2D::from_recipe(&serde_json::from_value(recipe).unwrap()).unwrap();
-    let sketch = part.add_sketch("Disc", plane.unwrap(), sketch).unwrap();
-    let extrude = json!({"kind": "extrude", "args": {"sketchIndex": sketch.0, "distance": 1.0}});
+    part.add_sketch("Disc", plane.unwrap(), sketch).unwrap();
+    let extrude = json!({"kind": "extrude", "args": {"sketchIndex": 0, "distance": 1.0}});
     let reply =
         PartFeatureSlice::dispatch_wire(part, service, METHOD_FEATURES_ADD, &extrude.to_string());
     serde_json::from_str::<FeatureInfo>(&reply.unwrap())

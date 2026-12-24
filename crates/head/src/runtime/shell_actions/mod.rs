@@ -132,6 +132,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.workspace.set_sketch_options(options.clone())
             }
             GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
+            GuiShellAction::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            GuiShellAction::CancelModelFile => {
+                self.frame.drawing_prompt.chooses_model = false;
+                Ok(())
+            }
+            GuiShellAction::EditText(edit) => self.edit_text(edit),
+            GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
             GuiShellAction::PointAtSheet(drawing, at) => {
                 self.require_active(*drawing)?;
                 self.frame.sheet_tool.point_at(*at);

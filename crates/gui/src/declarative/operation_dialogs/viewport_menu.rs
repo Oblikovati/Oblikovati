@@ -26,6 +26,43 @@ pub struct GuiViewportMenuRow {
     /// The host can start the command now.
     pub enabled: bool,
     pub action: GuiShellAction,
+    /// The rows that open beside this row; `action` is then not used.
+    pub rows: Vec<GuiViewportMenuRow>,
+}
+
+impl GuiViewportMenuRow {
+    /// A row that starts `action`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
+    /// let row = GuiViewportMenuRow::new("Undo", GuiShellAction::Undo);
+    /// assert!(row.enabled && !row.checked);
+    /// ```
+    pub fn new(label: &str, action: GuiShellAction) -> Self {
+        Self {
+            label: label.into(),
+            checked: false,
+            enabled: true,
+            action,
+            rows: Vec::new(),
+        }
+    }
+
+    /// A row that opens `rows` beside it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{GuiShellAction, GuiViewportMenuRow};
+    /// let undo = GuiViewportMenuRow::new("Undo", GuiShellAction::Undo);
+    /// assert_eq!(GuiViewportMenuRow::group("Edit", vec![undo]).rows.len(), 1);
+    /// ```
+    pub fn group(label: &str, rows: Vec<Self>) -> Self {
+        Self {
+            rows,
+            ..Self::new(label, GuiShellAction::Home)
+        }
+    }
 }
 
 /// One command of the marking menu, in the direction of `quadrant` (0 is north, then clockwise).
@@ -239,6 +276,9 @@ fn draw_row(
     row: &GuiViewportMenuRow,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    if !row.rows.is_empty() {
+        return draw_group(ui, state, row, actions);
+    }
     let enabled = is_enabled(row, state);
     let item = ui.menu_row_config(&row.label).selected(row.checked);
     if item.enabled(enabled).build() {
@@ -246,4 +286,21 @@ fn draw_row(
     }
     let role = crate::GuiAccessibleRole::Button;
     crate::accessibility::record_last_item(ui, role, &row.label, enabled);
+}
+
+/// A row that opens more rows beside it.
+fn draw_group(
+    ui: &Ui,
+    state: &GuiCommandState,
+    group: &GuiViewportMenuRow,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let opened = ui.begin_menu_with_enabled(&group.label, group.enabled);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item(ui, role, &group.label, group.enabled);
+    if opened.is_some() {
+        for row in &group.rows {
+            draw_row(ui, state, row, actions);
+        }
+    }
 }

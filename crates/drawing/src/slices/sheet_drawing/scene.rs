@@ -52,9 +52,9 @@ pub(in crate::slices) fn sheet_scene(
     scene.revision.clone_from(&sheet.revision);
     draw_frame(&mut scene, doc, index, size);
     draw_views(&mut scene, &sheet.views, &model.projected);
-    draw_callouts(&mut scene, &sheet.views);
-    draw_sheet_sketches(&mut scene, sheet);
     let bounds: ViewBounds = scene.views.iter().cloned().collect();
+    draw_callouts(&mut scene, &sheet.views, &bounds);
+    draw_sheet_sketches(&mut scene, sheet);
     draw_annotations(&mut scene, doc, index, &bounds);
     draw_parts_lists(&mut scene, sheet, model);
     draw_dimensions(&mut scene, doc, index, model.part);
@@ -97,6 +97,7 @@ fn draw_views(
         let geometry = view_geometry(view, shown);
         if let Some(shown) = shown {
             scene.defects.extend(shown.defects.iter().cloned());
+            scene.fills.extend(shown.fills.iter().cloned());
         }
         if let Some(bounds) = draw_view(scene, view, &geometry) {
             let index = scene.views.len();

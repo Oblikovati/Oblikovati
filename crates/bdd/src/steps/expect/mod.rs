@@ -15,8 +15,8 @@ mod ui;
 pub(crate) use model::{active_document, solid_count, solid_visible, standard_view};
 pub(crate) use sketch::{constraint_glyphs, dimensions_needed, selected, sketch_has};
 pub(crate) use ui::{
-    browser_rows, dialog_absent, dialog_open, field_value, label_shown, menu_open, panel_open,
-    radio_chosen, status, text_absent, text_shown, widget_checked, widget_enabled,
+    browser_rows, dialog_absent, dialog_open, field_enabled, field_value, label_shown, menu_open,
+    panel_open, radio_chosen, status, text_absent, text_shown, widget_checked, widget_enabled,
 };
 
 use std::time::Duration;

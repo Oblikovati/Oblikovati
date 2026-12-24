@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What OK does in the panel of a drawing command (#4399).
 
+mod detail_edit;
+#[cfg(test)]
+mod detail_edit_tests;
 mod dimension;
+mod notes;
+mod section_edit;
+#[cfg(test)]
+mod section_edit_tests;
 mod sheet;
 #[cfg(test)]
 mod sheet_tests;
@@ -17,18 +24,18 @@ mod views;
 #[cfg(test)]
 mod views_tests;
 
+pub(super) use detail_edit::detail_tool;
 pub(super) use dimension::dimension_tool;
-pub(super) use sheet::{CORNERS, PAPER_SIZES, sheet_tool};
+pub(super) use notes::{note_tool, turn_note};
+pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};
+pub(super) use sheet::{CORNERS, format_tool, sheet_tool};
 pub(super) use table::HEADINGS;
 pub(super) use table_edit::table_tool;
 pub(super) use view_values::view_tool;
 
 use super::wire::{dispatch_wire, encode_json, wire_err};
 use crate::model::DrawingDocument;
-use oblikovati_api::wire::{
-    AddCenterlinesArgs, AddDrawingNoteArgs, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
-    METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
-};
+use oblikovati_api::wire::{AddCenterlinesArgs, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES};
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
 };
@@ -120,10 +127,23 @@ impl PanelInput {
 
     /// The sheet position that the user clicked for a selector.
     fn point(&self, id: &str) -> Result<[f64; 2], DomainError> {
-        let picked = self.picked(id);
-        let position = picked.and_then(|tag| sheet_position(tag.strip_prefix("pt2:")?));
-        position.ok_or_else(|| wire_err(id, format!("a click on the sheet, got {picked:?}")))
+        clicked_point(id, self.picked(id))
     }
+
+    /// All sheet positions of a selector that takes more than one click.
+    fn points(&self, id: &str) -> Result<Vec<[f64; 2]>, DomainError> {
+        let Some(PanelValue::Selection(tags)) = self.picks.get(id) else {
+            return Ok(Vec::new());
+        };
+        tags.iter()
+            .map(|tag| clicked_point(id, Some(tag)))
+            .collect()
+    }
+}
+
+fn clicked_point(id: &str, tag: Option<&str>) -> Result<[f64; 2], DomainError> {
+    let position = tag.and_then(|tag| sheet_position(tag.strip_prefix("pt2:")?));
+    position.ok_or_else(|| wire_err(id, format!("a click on the sheet, got {tag:?}")))
 }
 
 fn shown_text<'a>(control: &'a PanelControlSpec, field: &str) -> Option<&'a str> {
@@ -150,8 +170,9 @@ pub(super) fn commit_panel(
     let input = PanelInput::of(tool);
     match tool.command_id() {
         "Drawing.AddSheet" => sheet::commit(doc, &input, tool.launch_mode()),
-        "Drawing.AddNote" => add_note(doc, &input, None),
-        "Drawing.LeaderText" => add_note(doc, &input, Some(input.point("arrow")?)),
+        "Drawing.CreateSheetFormat" => sheet::commit_format(doc, &input, tool.launch_mode()),
+        "Drawing.AddNote" => notes::commit_note(doc, &input, tool.launch_mode()),
+        "Drawing.LeaderText" => notes::commit_leader(doc, &input, tool.launch_mode()),
         "Drawing.GeneralTable" => match tool.launch_mode() {
             ToolLaunchMode::Create => table::add_table(doc, &input, source),
             ToolLaunchMode::Edit { target_id } => table_edit::commit(doc, target_id, &input.picks),
@@ -161,6 +182,11 @@ pub(super) fn commit_panel(
         | "Drawing.SectionView"
         | "Drawing.DetailView"
         | "Drawing.AuxiliaryView" => views::commit(doc, &input, tool.launch_mode()),
+        "Drawing.EditSection" => section_edit::commit(doc, &input, tool.launch_mode()),
+        "Drawing.EditDetail" => detail_edit::commit(doc, &input, tool.launch_mode()),
+        "Drawing.SectionArrowhead" => {
+            section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
+        }
         "Drawing.BreakView" => view_changes::add_break(doc, &input),
         "Drawing.BreakOutView" => view_changes::add_break_out(doc, &input),
         "Drawing.SliceView" => view_changes::slice(doc, &input),
@@ -204,26 +230,4 @@ fn set_standard(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String,
     doc.set_drafting_standard(standard)
         .map_err(|cause| wire_err("standard", cause))?;
     Ok(format!("The drafting standard is {standard}"))
-}
-
-fn add_note(
-    doc: &mut DrawingDocument,
-    input: &PanelInput,
-    arrow: Option<[f64; 2]>,
-) -> Result<String, DomainError> {
-    let [xmm, ymm] = input.point("anchor")?;
-    // The API reads a leader at (0, 0) as no leader.
-    let [leader_xmm, leader_ymm] = arrow.unwrap_or_default();
-    let request = AddDrawingNoteArgs {
-        name: String::new(),
-        xmm,
-        ymm,
-        text: input.shown("text")?.to_owned(),
-        leader_xmm,
-        leader_ymm,
-    };
-    let request = encode_json(&request)?;
-    let method = METHOD_DRAWING_ANNOTATIONS_ADD_NOTE;
-    dispatch_wire(doc, None, &[], method, &request)?;
-    Ok("Added a note to the sheet".into())
 }

@@ -15,7 +15,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("tool.cancel", "Tool.Cancel"),
     ("Drawing.BreakOut", "Drawing.BreakOutView"),
     ("Drawing.Dimension", "Drawing.GeneralDimension"),
-    ("Drawing.NewSheet", "Drawing.AddSheet"),
     ("Drawing.Text", "Drawing.AddNote"),
     ("Surface.ZebraAnalysis", "Inspect.Zebra"),
     ("Inspect.ZebraAnalysis", "Inspect.Zebra"),

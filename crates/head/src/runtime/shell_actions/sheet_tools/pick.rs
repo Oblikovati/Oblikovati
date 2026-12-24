@@ -46,6 +46,15 @@ impl SheetPick {
         }
     }
 
+    /// A view that the user selected before the command started.
+    pub(super) fn of_view(index: usize) -> Self {
+        Self {
+            view: Some(index),
+            at: [0.0; 2],
+            shape: Shape::View,
+        }
+    }
+
     /// The point that a dimension measures: a circle gives its centre.
     pub(super) fn point(&self) -> [f64; 2] {
         match self.shape {

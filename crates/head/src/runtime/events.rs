@@ -159,7 +159,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 if !self.shell.property_panel().is_open()
                     && self.shell.active_shell_panel().is_none() =>
             {
-                self.shell.open_property_panel(tool.panel_spec());
+                let spec = tool.panel_spec();
+                self.open_tool_panel(spec);
             }
             None if self.shell.property_panel().is_open()
                 && !self.has_non_repl_declarative_panel() =>
@@ -217,7 +218,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.shell.property_panel().is_open() && !had_domain {
             self.shell.update_property_panel(spec);
         } else {
-            self.shell.open_property_panel(spec);
+            self.open_tool_panel(spec);
         }
         if !err_msg.is_empty() {
             self.shell
@@ -228,6 +229,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn escape_active_interaction(&mut self) {
         if self.close_viewport_menu()
+            || self.cancel_drawing_prompt()
+            || self.cancel_text()
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
             || self.escape_relationship()
@@ -311,6 +314,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .set_active_selector(selector);
         let sketch3d_open = self.sketch3d_panels.active_panel().is_some();
         self.frame.sketch3d_selector_explicit = sketch3d_open;
+        self.hold_view_for(field_id);
     }
 
     fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
@@ -318,7 +322,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.edit_shell_panel_field(field_id, value);
             return;
         }
-        if self.apply_sliceless_assembly_field_change(field_id, &value)
+        if self.browse_for_model(field_id)
+            || self.edit_label_text(field_id)
+            || self.apply_sliceless_assembly_field_change(field_id, &value)
             || self.apply_sketch3d_field_edit(field_id, value.clone())
         {
             return;
@@ -360,7 +366,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn commit_panel_tool(&mut self, keep_open: bool) {
-        if self.commit_owned_declarative_panel(keep_open) || self.ask_for_sheet_location() {
+        if self.commit_owned_declarative_panel(keep_open)
+            || self.ask_for_sheet_location()
+            || self.ask_about_dependent_views()
+        {
             return;
         }
         let is_sketch_tool = self

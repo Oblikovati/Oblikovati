@@ -9,6 +9,7 @@ use oblikovati_command_core::{
     SelectorKind,
 };
 use oblikovati_foundation::{Diagnostic, Severity};
+use std::collections::BTreeSet;
 
 pub(super) fn draw_presets(ui: &Ui, presets: &[PanelPreset], events: &mut Vec<PropertyPanelEvent>) {
     if presets.is_empty() {
@@ -52,6 +53,7 @@ fn draw_preset_button(
 pub(super) fn draw_section(
     ui: &Ui,
     section: &mut PanelSection,
+    disabled: &BTreeSet<String>,
     active_selector: &mut Option<String>,
     custom_drawer: &mut Option<CustomViewDrawer<'_>>,
     events: &mut Vec<PropertyPanelEvent>,
@@ -60,18 +62,19 @@ pub(super) fn draw_section(
     let opened = CollapsingHeader::new(&header_label)
         .default_open(!section.collapsed)
         .build(ui);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
+    if section.collapsed && opened {
+        // The controls of the last section are below the visible part of the panel.
+        ui.set_scroll_here_y_with_ratio(0.);
+    }
     section.collapsed = !opened;
     if !opened {
-        // The text of an open section can be the same as the label of a control in it.
-        crate::accessibility::record_last_item(
-            ui,
-            crate::GuiAccessibleRole::Button,
-            &section.title,
-            true,
-        );
         return;
     }
     for control in &mut section.controls {
+        let is_disabled = disabled.contains(control.id());
+        let _state = ui.begin_disabled(is_disabled);
         draw_control(ui, control, active_selector, custom_drawer, events);
     }
 }
@@ -341,6 +344,8 @@ fn draw_combo_choice(
     let mut current = options.iter().position(|o| o == selected).unwrap_or(0);
     let shown = options.get(current).map_or("", String::as_str);
     let list = ui.drop_list(format!("{label}##cmb-{id}"), shown);
+    // Each option is an accessible row, thus the list must show all of them.
+    let list = list.flags(imgui::ComboBoxFlags::HEIGHT_LARGEST);
     let changed = list.choose(&mut current, options);
     if changed && let Some(chosen) = options.get(current) {
         push_choice_event(id, chosen, selected, events);

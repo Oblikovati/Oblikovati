@@ -28,6 +28,7 @@ impl DrawingDocument {
                 sheets: vec![DrawingSheetRecipe::a3_landscape("Sheet:1")],
                 sheet_formats: Vec::new(),
                 dimension_styles: Vec::new(),
+                length_unit: None,
             },
             preserved_package: None,
         }

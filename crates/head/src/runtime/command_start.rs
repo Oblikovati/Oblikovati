@@ -48,7 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
         self.dismiss_all_domain_panels(false);
         self.status_message = self.active_tool_prompt_or(&spec.title);
-        self.shell.open_property_panel(spec);
+        self.open_tool_panel(spec);
     }
 
     /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
@@ -99,7 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.dismiss_all_domain_panels(false);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
-            self.shell.open_property_panel(spec);
+            self.open_tool_panel(spec);
         } else {
             self.shell.close_property_panel();
         }

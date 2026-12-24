@@ -39,6 +39,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_selection_view(&mut commands);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
+        commands.text_editor = self.shown_text_editor();
+        commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
+        commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
         commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();

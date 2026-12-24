@@ -171,12 +171,20 @@ pub(crate) fn record_widget(
 
 /// Append `widget`, or refresh the state of the previous entry when the same item is
 /// recorded twice in a row (a draw helper and its caller both record the last item).
+/// A row of a tree is drawn as a row of a list, thus both reports are for one control.
+fn is_same_control(last: &GuiAccessibleWidget, next: &GuiAccessibleWidget) -> bool {
+    use GuiAccessibleRole::{ListItem, TreeItem};
+    let is_tree_row = (last.role, next.role) == (ListItem, TreeItem);
+    (is_tree_row || last.role == next.role)
+        && last.label == next.label
+        && last.bounds == next.bounds
+}
+
 fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAccessibleWidget) {
     if let Some(last) = widgets.last_mut()
-        && last.role == widget.role
-        && last.label == widget.label
-        && last.bounds == widget.bounds
+        && is_same_control(last, &widget)
     {
+        last.role = widget.role;
         last.enabled = widget.enabled;
         last.focused = widget.focused;
         last.checked = widget.checked.or(last.checked);
@@ -282,6 +290,25 @@ pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool)
         value: Some(shown.value.to_owned()),
     };
     record_visible_part(ui, widget);
+}
+
+/// Tell a name and a value of something that is not a widget, between two corners of the window.
+/// Example: `record_drawn_value(GuiAccessibleRole::StaticText, "Hull", "bold", [[0., 0.], [40., 9.]])`.
+pub(crate) fn record_drawn_value(
+    role: GuiAccessibleRole,
+    label: &str,
+    value: &str,
+    [min, max]: [[f32; 2]; 2],
+) {
+    record_raw_widget(GuiAccessibleWidget {
+        role,
+        label: strip_imgui_id(label).trim().to_owned(),
+        bounds: [min[0], min[1], max[0], max[1]],
+        enabled: true,
+        focused: false,
+        checked: None,
+        value: Some(value.to_owned()),
+    });
 }
 
 pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {

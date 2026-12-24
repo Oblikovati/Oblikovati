@@ -97,7 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }));
                 Ok(true)
             }
-            _ => Ok(false),
+            _ => self.try_sheet_command(command_id),
         }
     }
 }

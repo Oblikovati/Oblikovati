@@ -42,7 +42,7 @@ pub(super) fn build_active_sheet_dxf(
         let corners = draw_view(&mut writer, view, &geometry);
         bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
     }
-    draw_callouts(&mut writer, &sheet.views);
+    draw_callouts(&mut writer, &sheet.views, &bounds);
     draw_sheet_sketches(&mut writer, sheet);
     draw_annotations(&mut writer, doc, index, &bounds);
     draw_parts_lists(&mut writer, sheet, model);
@@ -152,6 +152,10 @@ impl SheetPen for DxfWriter {
             layer(text.ink),
             text.height_mm
         );
+        // Code 50 is the counterclockwise turn of the text.
+        if text.clockwise_deg != 0.0 {
+            let _ = writeln!(self.buf, "50\n{:.6}", -text.clockwise_deg);
+        }
         // Codes 72 and 73 put the middle of the text at the second point.
         if text.centred {
             let _ = writeln!(self.buf, "72\n1\n11\n{x:.6}\n21\n{y:.6}\n73\n2");

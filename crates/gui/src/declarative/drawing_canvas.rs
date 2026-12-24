@@ -136,6 +136,19 @@ impl DrawingCanvasInteraction {
         self.selected_view.as_deref()
     }
 
+    /// Select a view of the sheet, or no view.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::DrawingCanvasInteraction;
+    /// let mut canvas = DrawingCanvasInteraction::default();
+    /// canvas.select(Some("Front".into()));
+    /// assert_eq!(canvas.selected_view(), Some("Front"));
+    /// ```
+    pub fn select(&mut self, view: Option<String>) {
+        self.selected_view = view;
+    }
+
     /// Return the accumulated sheet-space pick coordinates (mm) for the active tool.
     ///
     /// # Example
@@ -170,6 +183,8 @@ impl DrawingCanvasInteraction {
             self.picks_mm.push(sheet_mm);
             return Some(self.resolve_active_pick(kind, hit, sheet_mm));
         }
+        // A click beside the views selects nothing.
+        self.selected_view = None;
         Some(self.select_view(hit?, sheet_mm))
     }
 

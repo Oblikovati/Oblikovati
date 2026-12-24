@@ -44,6 +44,7 @@ mod documents_close_all;
 mod drawing_dimensions_follow;
 mod drawing_of_assembly;
 mod drawing_table_panel;
+mod drawing_view_panel;
 mod drawing_views_host;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;

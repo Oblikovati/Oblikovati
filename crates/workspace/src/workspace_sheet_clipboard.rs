@@ -30,34 +30,48 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(())
     }
 
-    /// Keep the paper, the border, and the title block of a sheet as a named format, and return the
-    /// name of the format. The format of a sheet replaces its older format.
+    /// Add a sheet as one undo step and activate it, and return its name. The sheet has the paper
+    /// of the named format, or that of the active sheet when `format` is `None`.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
     /// let missing = oblikovati_foundation::DocumentId::new(7).unwrap();
-    /// assert!(workspace.create_sheet_format(missing, 0).is_err());
+    /// assert!(workspace.new_drawing_sheet(missing, None).is_err());
     /// ```
-    pub fn create_sheet_format(
+    pub fn new_drawing_sheet(
         &mut self,
         id: DocumentId,
-        sheet: usize,
+        format: Option<&str>,
     ) -> Result<String, WorkspaceError> {
-        let (name, _) = self
-            .state
-            .edit_drawing(id, "Create Sheet Format", |drawing| {
-                let source = drawing.sheets().get(sheet);
-                let name =
-                    source.map_or_else(String::new, |sheet| format!("{} Format", sheet.name));
-                let made = drawing.create_sheet_format_from_sheet(sheet, &name);
-                made.map_err(|cause| {
-                    crate::workspace_tool_commit::domain_err("sheet format", cause.to_string())
-                })?;
-                Ok(name)
+        let (name, _) = self.state.edit_drawing(id, "New Sheet", |drawing| {
+            let made = match format {
+                Some(format) => drawing.add_sheet_using_format(&drawing.next_sheet_name(), format),
+                None => drawing.add_sheet_like_active().map(|_| ()),
+            };
+            made.map_err(|cause| {
+                crate::workspace_tool_commit::domain_err("new sheet", cause.to_string())
             })?;
+            Ok(drawing.sheets()[drawing.active_sheet()].name.clone())
+        })?;
         Ok(name)
+    }
+
+    /// The names of the sheet formats of the active drawing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.active_sheet_formats().is_empty(), "no drawing is open");
+    /// ```
+    pub fn active_sheet_formats(&self) -> Vec<String> {
+        let document = self.active_document();
+        let drawing = document.and_then(crate::OpenDocument::as_drawing);
+        let formats = drawing.map(|session| &session.document().recipe().sheet_formats);
+        let formats = formats.into_iter().flatten();
+        formats.map(|format| format.name().to_owned()).collect()
     }
 
     /// Paste the copied sheet as one undo step, and return the name of the new sheet.

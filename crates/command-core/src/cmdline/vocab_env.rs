@@ -74,6 +74,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Drawing.BreakView", "VIEWBREAK", &[], CommandCategory::Drawing, CommandContext::Drawing, "Add a break to a view.", "VIEWBREAK (view) (p1) (p2)"),
     CommandSpec::new("Drawing.AuxiliaryView", "VIEWAUX", &[], CommandCategory::Drawing, CommandContext::Drawing, "Create an auxiliary view from an edge.", "VIEWAUX (parent) (edge)"),
     CommandSpec::new("Drawing.NewSheet", "NEWSHEET", &["LAYOUT"], CommandCategory::Drawing, CommandContext::Drawing, "Add a new drawing sheet.", "NEWSHEET"),
+    CommandSpec::new("Drawing.PreviousSheet", "PREVSHEET", &[], CommandCategory::Drawing, CommandContext::Drawing, "Go to the previous sheet.", "PREVSHEET"),
+    CommandSpec::new("Drawing.NextSheet", "NEXTSHEET", &[], CommandCategory::Drawing, CommandContext::Drawing, "Go to the next sheet.", "NEXTSHEET"),
     CommandSpec::new("Drawing.DeleteSheet", "DELETESHEET", &[], CommandCategory::Drawing, CommandContext::Drawing, "Delete the active drawing sheet.", "DELETESHEET"),
     CommandSpec::new("Drawing.DraftingStandard", "DRAFTINGSTANDARD", &[], CommandCategory::Drawing, CommandContext::Drawing, "Set the drafting standard.", "DRAFTINGSTANDARD"),
     CommandSpec::new("Drawing.ModelReference", "MODELREFERENCE", &[], CommandCategory::Drawing, CommandContext::Drawing, "Set the referenced model.", "MODELREFERENCE (file)"),
