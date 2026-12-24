@@ -17,6 +17,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) scene_dirty: bool,
     /// The section cuts of the last scene that have no cap.
     pub(super) cap_defects: Vec<Defect>,
+    /// The feature whose sizes the open panel changes.
+    pub(super) edited_assembly_feature: Option<u64>,
     /// The last told problem of each component; the user reads the same one a single time.
     pub(super) component_problems: Vec<String>,
     pub(super) camera_dirty: bool,

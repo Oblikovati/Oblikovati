@@ -187,6 +187,24 @@ fn a_joint_without_a_motion_has_no_drive() {
     assert!(widgets.iter().all(|widget| widget.label != "Drive"));
 }
 
+/// The feature of an assembly has its own menu, because it is not a feature of a part (#4428).
+#[test]
+fn the_menu_of_an_assembly_feature_edits_and_suppresses_it() {
+    use crate::GuiAssemblyFeatureChoice::{Edit, Suppress};
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let browser = probe.request.commands.browser.as_mut().unwrap();
+    browser.assembly_features = vec![crate::GuiAssemblyFeature {
+        id: 4,
+        name: "Cut:1".into(),
+        ..Default::default()
+    }];
+    for (label, choice) in [("Edit Feature", Edit), ("Suppress", Suppress(true))] {
+        let wanted = GuiBrowserChoice::AssemblyFeature { id: 4, choice };
+        assert!(asks(&probe.choose("Cut:1", label), &wanted), "{label}");
+    }
+}
+
 #[test]
 fn a_component_row_selects_and_its_menu_changes_the_component() {
     let _lease = crate::test_context::acquire();

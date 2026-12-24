@@ -25,7 +25,8 @@ use oblikovati_api::{
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{
-    GuiBrowserKind, GuiBrowserOccurrence, GuiCommandState, GuiModelBrowser, GuiOccurrencePath,
+    GuiBrowserFeature, GuiBrowserKind, GuiBrowserOccurrence, GuiBrowserSketch, GuiCommandState,
+    GuiModelBrowser, GuiOccurrencePath,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
@@ -164,6 +165,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 browser.assembly_relationships =
                     relationships.into_iter().map(|(row, _)| row).collect();
                 browser.features.clear();
+                browser.sketches = self.read_sketch_rows(&[], issues);
+                let features = self.assembly_feature_rows();
+                browser.assembly_features = features
+                    .map_err(|issue| issues.push(issue))
+                    .unwrap_or_default();
             }
             DocumentKind::Drawing | DocumentKind::Presentation => {}
         }
@@ -203,14 +209,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
-        let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
-        let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
-        let identity = |info: SketchInfo| {
-            let id = self.workspace.sketch_at_wire_index(info.index)?;
-            Some((DocumentSketchId(id), info))
-        };
-        let sketches = sketches.into_iter().filter_map(identity).collect();
-        browser.sketches = browser_rows::sketches(sketches, &browser.features);
+        browser.sketches = self.read_sketch_rows(&browser.features, issues);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
@@ -222,6 +221,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.scans = self.scan_rows(issues);
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
+    }
+
+    /// The 2D sketches of a part or of an assembly.
+    fn read_sketch_rows(
+        &mut self,
+        features: &[GuiBrowserFeature],
+        issues: &mut Vec<String>,
+    ) -> Vec<GuiBrowserSketch> {
+        let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
+        let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
+        let identity = |info: SketchInfo| {
+            let id = self.workspace.sketch_at_wire_index(info.index)?;
+            Some((DocumentSketchId(id), info))
+        };
+        let sketches = sketches.into_iter().filter_map(identity).collect();
+        browser_rows::sketches(sketches, features)
     }
 
     /// The bodies of the active part, in the order of `body.list`.

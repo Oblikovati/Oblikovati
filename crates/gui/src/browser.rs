@@ -336,6 +336,8 @@ impl BrowserTree<'_> {
             for feature in &self.browser.features {
                 self.feature(feature, self.expansion, view, actions, true);
             }
+            let machined = &self.browser.assembly_features;
+            self.components().assembly_features(machined, actions);
         }
     }
     /// The Solid Bodies folder: each solid, and under it the feature that made it.

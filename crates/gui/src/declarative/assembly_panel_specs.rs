@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Populated declarative [`PropertyPanelSpec`] definitions for every [`AssemblyPanelKind`] (#4302).
 
-use super::AssemblyPanelKind;
+use super::{AssemblyPanelKind, assembly_feature_specs as features};
 use oblikovati_command_core::{
     PanelControlSpec, PanelSection, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
 };
@@ -32,10 +32,17 @@ fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
         AssemblyPanelKind::Shrinkwrap => shrinkwrap_sections(),
         AssemblyPanelKind::Simplify => simplify_sections(),
         AssemblyPanelKind::ExpressMode => express_mode_sections(),
+        AssemblyPanelKind::Extrude => features::extrude(),
+        AssemblyPanelKind::Revolve => features::revolve(),
+        AssemblyPanelKind::Hole => features::hole(),
+        AssemblyPanelKind::Fillet => features::edges("fillet", "Fillet", "Radius"),
+        AssemblyPanelKind::Chamfer => features::edges("chamfer", "Chamfer", "Distance"),
+        // The host adds one field for each size of the chosen feature.
+        AssemblyPanelKind::EditFeature => vec![section("sizes", "Sizes", Vec::new())],
     }
 }
 
-fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
     PanelSection {
         id: id.into(),
         title: title.into(),
@@ -44,7 +51,7 @@ fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSecti
     }
 }
 
-fn selector(
+pub(super) fn selector(
     id: &str,
     label: &str,
     kind: SelectorKind,
@@ -61,7 +68,12 @@ fn selector(
     }
 }
 
-fn quantity(id: &str, label: &str, dimension: Dimension, expression: &str) -> PanelControlSpec {
+pub(super) fn quantity(
+    id: &str,
+    label: &str,
+    dimension: Dimension,
+    expression: &str,
+) -> PanelControlSpec {
     PanelControlSpec::QuantityInput {
         id: id.into(),
         label: label.into(),
@@ -71,7 +83,7 @@ fn quantity(id: &str, label: &str, dimension: Dimension, expression: &str) -> Pa
     }
 }
 
-fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
+pub(super) fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
@@ -81,7 +93,7 @@ fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelContr
     }
 }
 
-fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+pub(super) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
     PanelControlSpec::Toggle {
         id: id.into(),
         label: label.into(),

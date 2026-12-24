@@ -7,7 +7,7 @@ use crate::{
 };
 use imgui::{Condition, MouseButton, StyleColor, Ui};
 
-const PROBLEM: [f32; 4] = [0.95, 0.60, 0.15, 1.0];
+pub(super) const PROBLEM: [f32; 4] = [0.95, 0.60, 0.15, 1.0];
 
 /// One frame of the component rows.
 pub(crate) struct ComponentRows<'a> {

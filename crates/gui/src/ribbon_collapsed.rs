@@ -262,6 +262,7 @@ fn compact_group_icon(panel: RibbonPanel) -> crate::icons::IconGlyph {
         RibbonPanel::AssembleRelationships => IconGlyph::ConstraintScope,
         RibbonPanel::AssembleManage => IconGlyph::BillOfMaterials,
         RibbonPanel::AssemblyPattern => IconGlyph::Mirror,
+        RibbonPanel::AssembleFeatures => IconGlyph::Extrude,
         RibbonPanel::AssembleWorkFeatures => IconGlyph::WorkPlane,
         RibbonPanel::AssembleAppearance => IconGlyph::Finish,
         RibbonPanel::AssembleSimplification => IconGlyph::Simplify,

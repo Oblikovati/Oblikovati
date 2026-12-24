@@ -2,6 +2,11 @@
 /// What a press on a browser row other than a feature or sketch asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiBrowserChoice {
+    /// Edit or suppress a feature of the open assembly.
+    AssemblyFeature {
+        id: u64,
+        choice: crate::GuiAssemblyFeatureChoice,
+    },
     /// Copy a stored part design view.
     CopyPartView(u64),
     /// Rename an authored part design view.

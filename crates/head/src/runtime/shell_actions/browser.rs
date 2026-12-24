@@ -72,6 +72,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.click_row(document, item, ClickMode::Replace)
             }
             GuiBrowserChoice::Relationship { id, choice } => self.relationship_choice(*id, *choice),
+            GuiBrowserChoice::AssemblyFeature { id, choice } => {
+                self.assembly_feature_choice(*id, *choice)
+            }
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();
                 Ok(())

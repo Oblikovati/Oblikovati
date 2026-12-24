@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
     use oblikovati_command_core::ToolLaunchMode;
-    assert_eq!(AssemblyPanelKind::ALL.len(), 9);
+    assert_eq!(AssemblyPanelKind::ALL.len(), 15);
     for &kind in AssemblyPanelKind::ALL {
         assert_eq!(
             AssemblyPanelKind::from_command_id(kind.command_id()),
@@ -16,10 +16,10 @@ fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
         assert!(!kind.viewport_prompt().is_empty());
         let spec = kind.default_panel_spec(ToolLaunchMode::Create);
         assert!(!spec.sections.is_empty(), "{kind:?} must have sections");
-        assert!(
-            spec.sections.iter().any(|s| !s.controls.is_empty()),
-            "{kind:?} must have populated controls"
-        );
+        // The fields of Edit Feature are the sizes of the feature that the user chooses (#4428).
+        let has_controls = spec.sections.iter().any(|s| !s.controls.is_empty());
+        let waits_for_feature = kind == AssemblyPanelKind::EditFeature;
+        assert_eq!(has_controls, !waits_for_feature, "{kind:?} controls");
     }
     assert_eq!(AssemblyPanelKind::from_command_id("Assembly.Unknown"), None);
 }

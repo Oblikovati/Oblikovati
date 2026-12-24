@@ -67,10 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             AssemblyPanelKind::Shrinkwrap => self.commit_panel_shrinkwrap(spec),
             AssemblyPanelKind::Simplify => self.commit_panel_simplify(spec),
             AssemblyPanelKind::ExpressMode => self.commit_panel_express(spec),
-            _ => Err(format!(
-                "unexpected assembly panel kind: {:?}",
-                kind.command_id()
-            )),
+            _ => self.commit_assembly_feature_panel(kind, spec),
         }
     }
 

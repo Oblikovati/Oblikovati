@@ -62,6 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Some(action) if is_gui_only(&action) => {
                 self.require_model_view(&action)?;
+                self.require_sketch_owner(&action)?;
                 self.shell.request_action(action);
                 Ok(true)
             }

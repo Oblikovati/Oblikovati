@@ -6,6 +6,7 @@ mod accessibility_tests;
 mod angle_field_tests;
 mod api_inventory_tests;
 mod application_options_tests;
+mod assembly_feature_panels_tests;
 mod assembly_panel_helper_tests;
 mod assembly_panel_picks_tests;
 mod assembly_panels_tests;

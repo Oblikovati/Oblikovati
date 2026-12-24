@@ -202,8 +202,11 @@ impl GuiShellAction {
             | Self::ChooseSketchPlaneForExtrude
             | Self::StartSketchOn(_)
             | Self::StartSketchAt { .. } => {
-                state.authoring == GuiAuthoringContext::Part
-                    && state.active_spatial_sketch.is_none()
+                let is_assembly =
+                    state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY);
+                let takes_sketch = state.authoring == GuiAuthoringContext::Part
+                    || is_assembly && state.authoring == GuiAuthoringContext::OtherDocument;
+                takes_sketch && state.active_spatial_sketch.is_none()
             }
             Self::DeleteSketchSelection => sketch_enabled::delete_selection(state),
             Self::Dimension(action) => sketch_enabled::dimension_action(state, action),

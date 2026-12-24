@@ -111,10 +111,10 @@ fn verify_all_assembly_panel_specs_and_cancel(rt: &mut DesktopRuntime<MemoryDocu
             .property_panel()
             .active_spec()
             .expect("open spec");
-        assert!(
-            spec.sections.iter().any(|s| !s.controls.is_empty()),
-            "{kind:?} panel must expose controls"
-        );
+        // The fields of Edit Feature are the sizes of the feature that the user chooses (#4428).
+        let has_controls = spec.sections.iter().any(|s| !s.controls.is_empty());
+        let waits_for_feature = kind == AssemblyPanelKind::EditFeature;
+        assert_eq!(has_controls, !waits_for_feature, "{kind:?} controls");
         rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
             PropertyPanelEvent::Cancel,
         ));

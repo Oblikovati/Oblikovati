@@ -9,6 +9,7 @@ pub(crate) mod accessibility_ui;
 mod accessors;
 mod addin_panels;
 mod application_options;
+mod assembly_feature_panels;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;

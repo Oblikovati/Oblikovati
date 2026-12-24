@@ -19,6 +19,13 @@ pub enum AssemblyPanelKind {
     Shrinkwrap,
     Simplify,
     ExpressMode,
+    Extrude,
+    Revolve,
+    Hole,
+    Fillet,
+    Chamfer,
+    /// The sizes of a feature that the assembly has already.
+    EditFeature,
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
@@ -76,6 +83,42 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Express Mode",
         "Configure express view threshold and full load options",
     ),
+    (
+        AssemblyPanelKind::Extrude,
+        "Assembly.Extrude",
+        "Extrude",
+        "Select a closed profile of a sketch of the assembly",
+    ),
+    (
+        AssemblyPanelKind::Revolve,
+        "Assembly.Revolve",
+        "Revolve",
+        "Select a closed profile and an axis in the plane of its sketch",
+    ),
+    (
+        AssemblyPanelKind::Hole,
+        "Assembly.Hole",
+        "Hole",
+        "Select a sketch point and the face or plane that the hole enters",
+    ),
+    (
+        AssemblyPanelKind::Fillet,
+        "Assembly.Fillet",
+        "Fillet",
+        "Select edges of components",
+    ),
+    (
+        AssemblyPanelKind::Chamfer,
+        "Assembly.Chamfer",
+        "Chamfer",
+        "Select edges of components",
+    ),
+    (
+        AssemblyPanelKind::EditFeature,
+        "Assembly.EditFeature",
+        "Feature",
+        "Change the sizes of the feature",
+    ),
 ];
 
 const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len());
@@ -92,6 +135,12 @@ impl AssemblyPanelKind {
         Self::Shrinkwrap,
         Self::Simplify,
         Self::ExpressMode,
+        Self::Extrude,
+        Self::Revolve,
+        Self::Hole,
+        Self::Fillet,
+        Self::Chamfer,
+        Self::EditFeature,
     ];
 
     /// Canonical command ID for this assembly panel.

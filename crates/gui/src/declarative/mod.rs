@@ -7,9 +7,11 @@
 
 pub(crate) mod addin_menu;
 mod addin_panels;
+mod assembly_feature_specs;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
+mod browser_assembly_features;
 mod browser_component_menu;
 pub(crate) mod browser_components;
 mod browser_relationship_rows;

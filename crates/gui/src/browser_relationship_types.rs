@@ -39,6 +39,23 @@ pub struct GuiJointGuards {
     pub protected: bool,
 }
 
+/// One feature that machines the components of an assembly (#4428).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiAssemblyFeature {
+    pub id: u64,
+    pub name: String,
+    pub suppressed: bool,
+    /// Why the feature did not machine its components.
+    pub problem: Option<String>,
+}
+
+/// What a press on the row of an assembly feature, or on its menu, asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuiAssemblyFeatureChoice {
+    Edit,
+    Suppress(bool),
+}
+
 /// What a press on the row, or on its menu, asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiRelationshipChoice {

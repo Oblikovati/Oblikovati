@@ -64,6 +64,8 @@ pub struct GuiModelBrowser {
     /// 2D equation curves owned by each planar sketch.
     pub equation_curves: Vec<GuiBrowserEquationCurve>,
     pub features: Vec<GuiBrowserFeature>,
+    /// The features that the assembly itself has.
+    pub assembly_features: Vec<GuiAssemblyFeature>,
     /// The attached point clouds.
     pub scans: Vec<crate::GuiBrowserScan>,
     /// Authored datum features currently marked hidden in the model.

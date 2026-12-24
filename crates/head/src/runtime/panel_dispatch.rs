@@ -2,7 +2,8 @@
 //! Declarative bounded-context panel and shell-action dispatch for [`DesktopRuntime`].
 
 use super::DesktopRuntime;
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{SelectorKind, ToolLaunchMode};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
@@ -74,10 +75,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// The window ignores the choice of a sketch plane in a document that has no sketches, thus
+    /// a typed command must tell the reason.
+    pub(super) fn require_sketch_owner(&self, action: &GuiShellAction) -> Result<(), String> {
+        let needs_owner = matches!(
+            action,
+            GuiShellAction::ChooseSketchPlane | GuiShellAction::ChooseSketchPlaneForExtrude
+        );
+        let kind = self
+            .workspace
+            .active_document()
+            .map(|document| document.kind());
+        match kind {
+            Some(DocumentKind::Part | DocumentKind::Assembly) => Ok(()),
+            _ if !needs_owner => Ok(()),
+            other => Err(format!(
+                "Start 2D Sketch: expected an open part or assembly, got {other:?}"
+            )),
+        }
+    }
+
     /// The face below the pointer hides an origin plane, thus the face has priority.
     fn start_sketch_at(&mut self, pixel: [i32; 2], origin: Option<GuiOriginPlaneKind>) {
-        let face = match self.pick_surface_at(pixel) {
-            Ok(pick) => pick.map(|found| format!("face:{}", found.face_key)),
+        let face = match self.is_active_kind(DocumentKind::Assembly) {
+            // An origin plane comes from the window, with the name that a sketch needs.
+            true => self
+                .item_at(SelectorKind::WorkPlane, pixel)
+                .map(|item| item.filter(|item| item.starts_with("occurrence/"))),
+            false => self
+                .pick_surface_at(pixel)
+                .map(|pick| pick.map(|found| format!("face:{}", found.face_key))),
+        };
+        let face = match face {
+            Ok(face) => face,
             Err(error) => {
                 self.status_message = error;
                 return;
