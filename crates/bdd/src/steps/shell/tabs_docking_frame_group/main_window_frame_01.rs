@@ -2,6 +2,7 @@
 //! Main window frame and accessibility black-box Cucumber steps (part 1 of 3) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -83,8 +84,10 @@ fn then_maximized_edge_restore_remains_available(world: &mut BddWorld) {
 #[then(
     "docked side panels scale proportionally without hiding the active document tab or overflowing the ribbon"
 )]
-fn then_minimum_layout_minimum_docks_and_ribbon(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_minimum_layout_minimum_docks_and_ribbon");
+fn then_minimum_layout_minimum_docks_and_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "docked side panels scale proportionally without hiding the active document tab or overflowing the ribbon",
+    );
 }
 
 #[then("any open floating feature panel remains clamped inside the visible viewport bounds")]

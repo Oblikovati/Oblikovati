@@ -265,19 +265,6 @@ pub(crate) fn assert_ribbon_populated(world: &BddWorld) {
     );
 }
 
-pub(crate) fn assert_status_readable(world: &BddWorld) {
-    let status = world
-        .client()
-        .expect("wire client")
-        .status()
-        .text()
-        .expect("status.getText should succeed");
-    assert!(
-        !status.text.trim().is_empty(),
-        "expected non-empty status bar text"
-    );
-}
-
 /// Assert the live status bar mentions one of `terms` (case-insensitive).
 pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], context: &str) {
     let status = world

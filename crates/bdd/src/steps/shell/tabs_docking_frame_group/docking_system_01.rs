@@ -2,6 +2,7 @@
 //! Docking system black-box Cucumber steps (part 1 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -23,8 +24,8 @@ fn given_browser_scenarios_appearance_docked(world: &mut BddWorld) {
 }
 
 #[then("Appearance Browser docks along the right edge")]
-fn then_browser_scenarios_appearance_on_right(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_browser_scenarios_appearance_on_right");
+fn then_browser_scenarios_appearance_on_right(_world: &mut BddWorld) {
+    expect::not_implemented("Appearance Browser docks along the right edge");
 }
 
 #[then("the Model Browser remains visible on the left")]
@@ -46,11 +47,8 @@ fn then_browser_scenarios_viewport_between_browsers(world: &mut BddWorld) {
 }
 
 #[then("the viewport remains visible to the left of the dock region")]
-fn then_browser_scenarios_viewport_between_browsers_2(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(
-        world,
-        "then_browser_scenarios_viewport_between_browsers_2",
-    );
+fn then_browser_scenarios_viewport_between_browsers_2(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport remains visible to the left of the dock region");
 }
 
 #[then("the active part document remains open")]
@@ -87,11 +85,8 @@ fn when_browser_scenarios_restore_appearance_boundary(world: &mut BddWorld) {
 }
 
 #[then("the docked panel and viewport return to their earlier proportions")]
-fn then_browser_scenarios_appearance_proportions_restored(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(
-        world,
-        "then_browser_scenarios_appearance_proportions_restored",
-    );
+fn then_browser_scenarios_appearance_proportions_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the docked panel and viewport return to their earlier proportions");
 }
 
 #[given("Material Browser is floating over the workspace")]
@@ -106,13 +101,13 @@ fn when_browser_scenarios_join_browser_tabs(world: &mut BddWorld) {
 }
 
 #[then("both browsers occupy one right-side dock region as tabs")]
-fn then_browser_scenarios_browsers_share_dock(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_browser_scenarios_browsers_share_dock");
+fn then_browser_scenarios_browsers_share_dock(_world: &mut BddWorld) {
+    expect::not_implemented("both browsers occupy one right-side dock region as tabs");
 }
 
 #[then("Appearance Browser returns as a tab in the right dock region")]
-fn then_browser_scenarios_browsers_share_dock_2(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_browser_scenarios_browsers_share_dock_2");
+fn then_browser_scenarios_browsers_share_dock_2(_world: &mut BddWorld) {
+    expect::not_implemented("Appearance Browser returns as a tab in the right dock region");
 }
 
 #[then("one browser is active while the other remains available")]
@@ -135,13 +130,13 @@ fn when_browser_scenarios_select_material(world: &mut BddWorld) {
 }
 
 #[then("Appearance Browser contents become visible in the dock region")]
-fn then_browser_scenarios_appearance_contents(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_browser_scenarios_appearance_contents");
+fn then_browser_scenarios_appearance_contents(_world: &mut BddWorld) {
+    expect::not_implemented("Appearance Browser contents become visible in the dock region");
 }
 
 #[then("Material Browser contents become visible in the dock region")]
-fn then_browser_scenarios_material_contents(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_browser_scenarios_material_contents");
+fn then_browser_scenarios_material_contents(_world: &mut BddWorld) {
+    expect::not_implemented("Material Browser contents become visible in the dock region");
 }
 
 #[when("the user selects Appearance Browser and closes it from its panel controls")]
@@ -155,8 +150,8 @@ fn then_browser_scenarios_appearance_closed(world: &mut BddWorld) {
 }
 
 #[then("Material Browser remains visible in the right dock region")]
-fn then_browser_scenarios_material_remains(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_browser_scenarios_material_remains");
+fn then_browser_scenarios_material_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Material Browser remains visible in the right dock region");
 }
 
 #[when("the user opens View and then User Interface")]
@@ -235,6 +230,6 @@ fn when_dock_menu_steps_choose_log(world: &mut BddWorld) {
 }
 
 #[then("Log is available beside Model in the same dock tab bar")]
-fn then_dock_menu_steps_log_beside_model(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_dock_menu_steps_log_beside_model");
+fn then_dock_menu_steps_log_beside_model(_world: &mut BddWorld) {
+    expect::not_implemented("Log is available beside Model in the same dock tab bar");
 }

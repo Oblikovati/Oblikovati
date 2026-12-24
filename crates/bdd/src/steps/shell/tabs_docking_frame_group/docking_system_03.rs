@@ -2,6 +2,7 @@
 //! Docking system black-box Cucumber steps (part 3 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -124,8 +125,8 @@ fn when_retention_scenario_switch_to_other_2(world: &mut BddWorld) {
 }
 
 #[then("the docked panel arrangement remains in place")]
-fn then_retention_scenario_arrangement_remains(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_retention_scenario_arrangement_remains");
+fn then_retention_scenario_arrangement_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the docked panel arrangement remains in place");
 }
 
 #[then("the panel arrangement remains available")]
@@ -234,8 +235,8 @@ fn then_steps_closed_panel_hidden(world: &mut BddWorld) {
 }
 
 #[then("the remaining dock regions and viewport use the freed space")]
-fn then_steps_viewport_uses_freed_space(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_steps_viewport_uses_freed_space");
+fn then_steps_viewport_uses_freed_space(_world: &mut BddWorld) {
+    expect::not_implemented("the remaining dock regions and viewport use the freed space");
 }
 
 #[when("the user opens the interface visibility menu")]

@@ -2,19 +2,18 @@
 //! Black-box Cucumber steps for `customization_03` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("\"2D Sketches\" appears in the Part | View target")]
-fn sketches_staged_on_view(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketches_staged_on_view(_world: &mut BddWorld) {
+    expect::not_implemented("\"2D Sketches\" appears in the Part | View target");
 }
 
 #[then("\"2D Sketches\" is available in All Commands")]
-fn sketches_available_in_all(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketches_available_in_all(_world: &mut BddWorld) {
+    expect::not_implemented("\"2D Sketches\" is available in All Commands");
 }
 
 #[when("the user opens Customize User Commands from the Create panel title context menu")]
@@ -24,8 +23,7 @@ fn customize_from_sketch(world: &mut BddWorld) {
 
 #[then("Ribbon, Keyboard and Marking Menu tabs are available")]
 fn customization_tabs(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Ribbon", "Keyboard", "Marking Menu"], true);
 }
 
 #[when("the user closes the dialog without making changes")]
@@ -46,9 +44,8 @@ fn select_fixture_face(world: &mut BddWorld) {
 }
 
 #[then("the selection indicator reports one face")]
-fn face_selection_displayed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn face_selection_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the selection indicator reports one face");
 }
 
 #[given("ribbon customization shows an empty Part Tools target")]
@@ -83,21 +80,18 @@ fn page_down_from_cancel(world: &mut BddWorld) {
 }
 
 #[then("\"Finish Sketch\" is highlighted")]
-fn finish_highlighted(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn finish_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("\"Finish Sketch\" is highlighted");
 }
 
 #[then("the separator is highlighted")]
-fn separator_highlighted(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn separator_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the separator is highlighted");
 }
 
 #[then("all three source entries are highlighted")]
-fn all_exit_commands_highlighted(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn all_exit_commands_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("all three source entries are highlighted");
 }
 
 #[when("the user clicks the transfer-to-target button")]
@@ -107,9 +101,8 @@ fn transfer_selected_rows(world: &mut BddWorld) {
 
 #[then("the target contains Cancel Sketch, Separator, and Finish Sketch in that order")]
 #[then("the staged rows remain in their original order")]
-fn exit_sketch_target_order(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn exit_sketch_target_order(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the target contains \"Cancel Sketch\", a separator, and \"Finish Sketch\" in that order")]
@@ -125,20 +118,17 @@ fn select_cancel_in_target(world: &mut BddWorld) {
 
 #[then("the source list still contains Separator")]
 fn reusable_separator_remains(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Separator"]);
 }
 
 #[then("the two commands have Large and Text unchecked")]
-fn staged_exit_command_options(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn staged_exit_command_options(_world: &mut BddWorld) {
+    expect::not_implemented("the two commands have Large and Text unchecked");
 }
 
 #[then("Part Tools is marked as having pending changes")]
-fn part_tools_has_staged_changes(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn part_tools_has_staged_changes(_world: &mut BddWorld) {
+    expect::not_implemented("Part Tools is marked as having pending changes");
 }
 
 #[when("the user clicks Import")]
@@ -152,15 +142,13 @@ fn open_export_chooser(world: &mut BddWorld) {
 }
 
 #[then("the Import Customization Settings file chooser opens")]
-fn import_chooser_open(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn import_chooser_open(_world: &mut BddWorld) {
+    expect::not_implemented("the Import Customization Settings file chooser opens");
 }
 
 #[then("the Export Customization Settings file chooser opens")]
-fn export_chooser_open(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn export_chooser_open(_world: &mut BddWorld) {
+    expect::not_implemented("the Export Customization Settings file chooser opens");
 }
 
 #[when("the user clicks Cancel in the file chooser")]
@@ -169,16 +157,14 @@ fn cancel_file_chooser(world: &mut BddWorld) {
 }
 
 #[then("the file chooser closes")]
-fn file_chooser_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn file_chooser_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the file chooser closes");
 }
 
 #[then("2D Sketches remains in the Part Tools target list")]
 #[then("the customization dialog still shows 2D Sketches in the target list")]
-fn sketches_still_staged(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketches_still_staged(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks Cancel in the customization dialog")]
@@ -223,9 +209,10 @@ fn export_new_file(world: &mut BddWorld) {
 }
 
 #[then("the exported settings do not contain the staged 2D Sketches command in Part Tools")]
-fn export_excludes_staged_sketches(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn export_excludes_staged_sketches(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the exported settings do not contain the staged 2D Sketches command in Part Tools",
+    );
 }
 
 #[given("a new XML file path is available in a writable directory")]
@@ -246,15 +233,13 @@ fn save_export(world: &mut BddWorld) {
 
 #[then("the export dialog closes")]
 #[then("the export chooser closes")]
-fn export_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn export_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a non-empty valid XML file exists at the chosen path")]
-fn exported_xml_valid(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn exported_xml_valid(_world: &mut BddWorld) {
+    expect::not_implemented("a non-empty valid XML file exists at the chosen path");
 }
 
 #[given("the Part 3D Model custom panel list is empty with no pending changes")]
@@ -277,12 +262,11 @@ fn import_exported_settings(world: &mut BddWorld) {
 #[then("the import dialog closes")]
 #[then("the import chooser closes")]
 #[then("the file picker closes")]
-fn import_closed(world: &mut BddWorld) {
+fn import_closed(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::then_file_picker_or_dialog_absent(world);
     }
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::not_implemented(&step.value);
 }
 
 #[given("an XML file contains the incomplete text \"<invalid\"")]
@@ -297,13 +281,11 @@ fn import_malformed_settings(world: &mut BddWorld) {
 }
 
 #[then("the Part 3D Model target indicates a pending change")]
-fn imported_target_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn imported_target_pending(_world: &mut BddWorld) {
+    expect::not_implemented("the Part 3D Model target indicates a pending change");
 }
 
 #[then("the Part 3D Model custom panel list remains empty")]
-fn imported_model_empty(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn imported_model_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the Part 3D Model custom panel list remains empty");
 }

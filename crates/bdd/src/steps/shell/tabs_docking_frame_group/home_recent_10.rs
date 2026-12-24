@@ -2,6 +2,7 @@
 //! Home and recent documents black-box Cucumber steps (part 10 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -193,6 +194,8 @@ fn then_workspace_chrome_home_clears_zoom(world: &mut BddWorld) {
 }
 
 #[then("the part's docked panels, ribbon tabs, title bar, and viewport telemetry are restored")]
-fn then_workspace_chrome_restores_part_chrome(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_workspace_chrome_restores_part_chrome");
+fn then_workspace_chrome_restores_part_chrome(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the part's docked panels, ribbon tabs, title bar, and viewport telemetry are restored",
+    );
 }

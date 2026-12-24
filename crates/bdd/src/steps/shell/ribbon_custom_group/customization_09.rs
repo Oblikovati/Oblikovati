@@ -2,14 +2,14 @@
 //! Black-box Cucumber steps for `customization_09` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the target is \"Part | 3D Model\"")]
 #[then("the target tab is \"Part | 3D Model\"")]
-fn model_target(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn model_target(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -30,21 +30,18 @@ fn select_available_sketches(world: &mut BddWorld) {
 #[then("\"2D Sketches\" appears in the custom panel list")]
 #[then("\"2D Sketches\" remains in the Part Tools custom panel list")]
 #[then("\"2D Sketches\" appears in the target list")]
-fn sketches_in_target(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketches_in_target(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the target tab selector indicates a pending change")]
-fn target_has_pending_change(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_has_pending_change(_world: &mut BddWorld) {
+    expect::not_implemented("the target tab selector indicates a pending change");
 }
 
 #[then("\"OK\", \"Cancel\", and \"Apply\" are available")]
 fn editing_actions_are_available(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["OK", "Cancel", "Apply"], true);
 }
 
 #[given("the ribbon customization dialog displays all commands")]
@@ -62,15 +59,15 @@ fn select_sketch_category(world: &mut BddWorld) {
 }
 
 #[then("the available list displays sketch commands including \"Circle (Center Point)\"")]
-fn sketch_category_commands(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn sketch_category_commands(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the available list displays sketch commands including \"Circle (Center Point)\"",
+    );
 }
 
 #[then("the selected target remains \"Part | 3D Model\"")]
-fn target_still_model(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_still_model(_world: &mut BddWorld) {
+    expect::not_implemented("the selected target remains \"Part | 3D Model\"");
 }
 
 #[given("a part is active in the MCAD Software with the Tools ribbon visible")]
@@ -108,15 +105,13 @@ fn select_keyboard_customization(world: &mut BddWorld) {
 }
 
 #[then("the keyboard command list is displayed")]
-fn keyboard_command_list_is_visible(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn keyboard_command_list_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the keyboard command list is displayed");
 }
 
 #[then("\"Apply\" and \"Cancel\" remain available")]
 fn customization_edits_remain_available(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Apply", "Cancel"], true);
 }
 
 #[when("the user returns to the \"Ribbon\" customization tab")]
@@ -129,15 +124,13 @@ fn return_to_ribbon_customization(world: &mut BddWorld) {
 #[then("the target is marked as changed")]
 #[then("the target shows a pending-change marker")]
 #[then("the target retains its pending-change marker")]
-fn tools_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_pending(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the customization dialog closes")]
-fn customization_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn customization_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the customization dialog closes");
 }
 
 #[then("no User Commands panel is displayed on the Tools ribbon")]
@@ -145,9 +138,8 @@ fn customization_closed(world: &mut BddWorld) {
 #[then("no User Commands panel is visible on the Tools ribbon")]
 #[then("no custom panel appears on the Tools ribbon")]
 #[then("the \"User Commands\" panel is no longer visible on the active ribbon")]
-fn no_user_commands(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn no_user_commands(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user reopens ribbon customization from Tools")]
@@ -164,22 +156,24 @@ fn reopen_tools_customization(world: &mut BddWorld) {
 #[then("the Part Tools target remains empty")]
 #[then("the target list is empty")]
 #[then("its custom panel list is empty")]
-fn empty_tools_target(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn empty_tools_target(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("\"2D Sketches\" is available in the All Commands list")]
 fn sketches_in_all_commands(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["2D Sketches"], true);
 }
 
 #[given("\"2D Sketches\" is available in the source list")]
-#[then("\"2D Sketches\" is available in the source list again")]
 fn sketches_in_available_commands(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
+}
+
+#[then("\"2D Sketches\" is available in the source list again")]
+fn sketches_in_available_commands_2(world: &mut BddWorld) {
+    expect::widget_enabled(world, &["2D Sketches"], true);
 }
 
 #[when("the user double-clicks \"2D Sketches\" in the source list")]
@@ -190,9 +184,8 @@ fn double_click_sketches(world: &mut BddWorld) {
 }
 
 #[then("\"2D Sketches\" moves to the custom panel list")]
-fn double_click_moved_sketches(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn double_click_moved_sketches(_world: &mut BddWorld) {
+    expect::not_implemented("\"2D Sketches\" moves to the custom panel list");
 }
 
 #[given("the ribbon customization dialog is open in The MCAD Software")]
@@ -218,9 +211,8 @@ fn settings_dialog_open(world: &mut BddWorld, title: String) {
 }
 
 #[then("the file type is \"XML Files (*.xml)\"")]
-fn xml_file_type(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn xml_file_type(_world: &mut BddWorld) {
+    expect::not_implemented("the file type is \"XML Files (*.xml)\"");
 }
 
 #[then(expr = "the dialog offers {string} and \"Cancel\"")]
@@ -229,16 +221,14 @@ fn settings_dialog_buttons(world: &mut BddWorld, accept: String) {
 }
 
 #[then("the file dialog closes")]
-fn settings_dialog_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn settings_dialog_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the file dialog closes");
 }
 
 #[then("the ribbon customization dialog remains open")]
 #[then("the customization dialog remains open")]
-fn customization_remains_open(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn customization_remains_open(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the target no longer indicates a pending change")]
@@ -247,15 +237,13 @@ fn customization_remains_open(world: &mut BddWorld) {
 #[then("the target selector has no pending-change marker")]
 #[then("the Part Tools target has no pending-change marker")]
 #[then("no pending-change marker is shown")]
-fn tools_not_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_not_pending(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the dialog offers OK, Cancel, and Apply")]
 fn pending_dialog_actions(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["OK", "Cancel", "Apply"]);
 }
 
 #[when("the user clicks the title-bar close control")]
@@ -265,26 +253,24 @@ fn close_customization_title(world: &mut BddWorld) {
 
 #[then("\"2D Sketches\" is available in the source list")]
 fn available_again(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["2D Sketches"], true);
 }
 
 #[then("both commands are selected in the available list")]
-fn available_rows_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn available_rows_selected(_world: &mut BddWorld) {
+    expect::not_implemented("both commands are selected in the available list");
 }
 
 #[then("the custom panel list contains \"2D Sketches\" followed by \"3D Annotations\"")]
-fn target_rows_in_order(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_rows_in_order(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the custom panel list contains \"2D Sketches\" followed by \"3D Annotations\"",
+    );
 }
 
 #[then("neither command remains in the available list")]
-fn both_rows_in_target(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn both_rows_in_target(_world: &mut BddWorld) {
+    expect::not_implemented("neither command remains in the available list");
 }
 
 #[when("the user clicks the left transfer button")]

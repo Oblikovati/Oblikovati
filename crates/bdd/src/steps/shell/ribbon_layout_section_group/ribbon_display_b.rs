@@ -2,28 +2,36 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part B (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the Document Settings dialog opens for the active part")]
 #[then("the active part's Document Settings dialog opens")]
-fn document_settings_settings_open(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn document_settings_settings_open(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(
     "the dialog shows Standard, Units, Sketch, Modeling, Bill of Materials and Default Tolerance tabs"
 )]
 fn document_settings_settings_tabs_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Standard",
+            "Units",
+            "Sketch",
+            "Modeling",
+            "Bill of Materials",
+            "Default Tolerance",
+        ],
+    );
 }
 
 #[then("Standard is the selected tab")]
-fn document_settings_standard_tab_selected(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn document_settings_standard_tab_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Standard is the selected tab");
 }
 
 #[when("the user closes the dialog without changing settings")]
@@ -32,9 +40,8 @@ fn document_settings_close_settings(world: &mut BddWorld) {
 }
 
 #[then("the dialog and temporary Options panel are closed")]
-fn document_settings_settings_and_options_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn document_settings_settings_and_options_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog and temporary Options panel are closed");
 }
 
 #[when("the user double-clicks the inactive Tools tab")]
@@ -44,10 +51,13 @@ fn double_click_double_click_inactive_tools(world: &mut BddWorld) {
 
 #[then("the full Tools ribbon is visible")]
 #[then("the full Tools ribbon is visible again")]
+fn double_click_full_tools_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
 #[then("the full Tools command groups are visible again")]
-fn double_click_full_tools_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn double_click_full_tools_visible_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Tools"]);
 }
 
 #[when("the user double-clicks the active Tools tab")]
@@ -57,15 +67,13 @@ fn double_click_double_click_active_tools(world: &mut BddWorld) {
 }
 
 #[then("the ribbon shows its tabs without permanent command groups")]
-fn double_click_tools_tabs_without_commands(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn double_click_tools_tabs_without_commands(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon shows its tabs without permanent command groups");
 }
 
 #[then("the Tools ribbon displays panel buttons")]
-fn double_click_tools_panel_buttons(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn double_click_tools_panel_buttons(_world: &mut BddWorld) {
+    expect::not_implemented("the Tools ribbon displays panel buttons");
 }
 
 #[when("the user double-clicks the active Tools tab three more times")]
@@ -86,15 +94,13 @@ fn double_click_double_click_inactive_view(world: &mut BddWorld) {
 
 #[then("View becomes the active tab")]
 #[then("View remains the active tab in tabs-only display")]
-fn double_click_view_active(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn double_click_view_active(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("its command groups appear in a temporary panel")]
-fn double_click_temporary_view(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn double_click_temporary_view(_world: &mut BddWorld) {
+    expect::not_implemented("its command groups appear in a temporary panel");
 }
 
 #[when("the user double-clicks the active View tab")]
@@ -104,8 +110,7 @@ fn double_click_double_click_active_view(world: &mut BddWorld) {
 
 #[then("the full View command groups are visible")]
 fn double_click_full_view_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["View"]);
 }
 
 #[given("the Place Views tab shows its full command groups")]
@@ -124,33 +129,28 @@ fn drawing_double_click(world: &mut BddWorld) {
 
 #[then("the ribbon shows compact Create, Modify, Sketch and Sheets group buttons")]
 #[then("its ribbon displays compact Create, Modify, Sketch and Sheets group buttons")]
-fn drawing_compact_drawing(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_compact_drawing(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the ribbon shows the group titles in a narrow strip")]
-fn drawing_titles_strip(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_titles_strip(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon shows the group titles in a narrow strip");
 }
 
 #[then("the ribbon shows tabs without the group strip")]
-fn drawing_tabs_without_strip(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_tabs_without_strip(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon shows tabs without the group strip");
 }
 
 #[then("the full Place Views command groups are visible")]
 fn drawing_full_groups(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Place Views"]);
 }
 
 #[then("the drawing document remains active")]
 fn drawing_drawing_remains(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::active_document(world, "drawing");
 }
 
 #[given("a drawing and a part are open in the MCAD Software")]
@@ -180,15 +180,13 @@ fn drawing_activate_part(world: &mut BddWorld) {
 }
 
 #[then("the part ribbon displays its command groups as compact buttons")]
-fn drawing_part_compact(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_part_compact(_world: &mut BddWorld) {
+    expect::not_implemented("the part ribbon displays its command groups as compact buttons");
 }
 
 #[then("those buttons include Sketch, Create and Modify")]
-fn drawing_part_groups(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_part_groups(_world: &mut BddWorld) {
+    expect::not_implemented("those buttons include Sketch, Create and Modify");
 }
 
 #[when("I return to the drawing document")]
@@ -204,9 +202,8 @@ fn drawing_select_create(world: &mut BddWorld) {
 }
 
 #[then("a temporary Create panel displays drawing-view commands")]
-fn drawing_create_panel(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_create_panel(_world: &mut BddWorld) {
+    expect::not_implemented("a temporary Create panel displays drawing-view commands");
 }
 
 #[when("I select the Modify group button")]
@@ -215,7 +212,6 @@ fn drawing_select_modify(world: &mut BddWorld) {
 }
 
 #[then("the Create panel closes")]
-fn drawing_create_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn drawing_create_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the Create panel closes");
 }

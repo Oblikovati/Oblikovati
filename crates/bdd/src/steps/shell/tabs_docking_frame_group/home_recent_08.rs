@@ -2,6 +2,7 @@
 //! Home and recent documents black-box Cucumber steps (part 8 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -141,10 +142,7 @@ fn then_startup_observation_model_reports_no_document(world: &mut BddWorld) {
 
 #[then("Material Browser and Appearance Browser are available in the right dock")]
 fn then_startup_observation_startup_asset_browsers_are_docked(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(
-        world,
-        "then_startup_observation_startup_asset_browsers_are_docked",
-    );
+    expect::widget_enabled(world, &["Material Browser", "Appearance Browser"], true);
 }
 
 #[then("the selected browser panel asks the user to select a part to browse its assets")]

@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `views_ops` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -64,13 +65,13 @@ fn choose_lock(world: &mut BddWorld) {
 }
 
 #[then("a lock symbol appears beside the copied view representation")]
-fn inactive_copy_is_locked(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "inactive_copy_is_locked");
+fn inactive_copy_is_locked(_world: &mut BddWorld) {
+    expect::not_implemented("a lock symbol appears beside the copied view representation");
 }
 
 #[then("the lock symbol disappears from the copied view representation")]
-fn inactive_copy_is_unlocked(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "inactive_copy_is_unlocked");
+fn inactive_copy_is_unlocked(_world: &mut BddWorld) {
+    expect::not_implemented("the lock symbol disappears from the copied view representation");
 }
 
 #[given("The MCAD Software has an empty part with an unlocked copied view active")]

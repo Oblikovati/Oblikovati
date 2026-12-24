@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -180,8 +181,8 @@ fn steps_finish(world: &mut BddWorld) {
 }
 
 #[then("the existing document remains open without a Save As dialog")]
-fn steps_no_dialog(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "steps_no_dialog");
+fn steps_no_dialog(_world: &mut BddWorld) {
+    expect::not_implemented("the existing document remains open without a Save As dialog");
 }
 
 #[then("the model browser contains the sketch")]

@@ -9,7 +9,6 @@ pub(crate) use crate::steps::shell::shared::{
 };
 use crate::world::BddWorld;
 use oblikovati_api::{
-    json::EmptyObject,
     types::{
         BACK_VIEW_ORIENTATION, BOTTOM_VIEW_ORIENTATION, FRONT_VIEW_ORIENTATION,
         ISO_TOP_RIGHT_VIEW_ORIENTATION, LEFT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION,
@@ -185,19 +184,6 @@ pub(crate) fn assert_display_mode_valid(world: &BddWorld) {
         !modes.modes.unwrap_or_default().is_empty(),
         "expected display modes list to be non-empty (active={:?})",
         mode.mode
-    );
-}
-
-pub(crate) fn assert_bodies_readable(world: &BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list should succeed");
-    assert!(
-        bodies.bodies.is_some(),
-        "expected body.list to return a valid body list"
     );
 }
 

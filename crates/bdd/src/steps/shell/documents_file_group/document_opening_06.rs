@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,8 +33,8 @@ fn selections_no_selected_items(world: &mut BddWorld) {
 }
 
 #[then("the dialog remains open with the part name and preview displayed")]
-fn selections_open_with_part(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "selections_open_with_part");
+fn selections_open_with_part(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog remains open with the part name and preview displayed");
 }
 
 #[given("the Open dialog in the MCAD Software displays two adjacent saved drawings as thumbnails")]

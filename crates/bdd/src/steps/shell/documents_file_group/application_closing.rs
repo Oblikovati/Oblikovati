@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/application-closing` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -132,8 +133,8 @@ fn fixtures_escape_first_save_dialog(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software remains open with the unsaved part and its sketch")]
-fn fixtures_first_save_cancellation_preserves_part(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "fixtures_first_save_cancellation_preserves_part");
+fn fixtures_first_save_cancellation_preserves_part(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software remains open with the unsaved part and its sketch");
 }
 
 #[given(
@@ -274,9 +275,13 @@ fn steps_prompt_closes(world: &mut BddWorld) {
 }
 
 #[then("the part document remains open")]
-#[then("the assembly document remains open")]
 fn steps_document_remains_open(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "steps_document_remains_open");
+    expect::active_document(world, "part");
+}
+
+#[then("the assembly document remains open")]
+fn steps_document_remains_open_2(world: &mut BddWorld) {
+    expect::active_document(world, "assembly");
 }
 
 #[then("the prompt shows the \"Always show this message\" setting")]
@@ -290,7 +295,7 @@ fn steps_prompt_shows_frequency(world: &mut BddWorld) {
 
 #[then("the MCAD Software remains open")]
 fn steps_application_remains_open(world: &mut BddWorld) {
-    ops::assert_doc_count_at_least(world, 1, "steps_application_remains_open");
+    expect::panel_open(world, &["MCAD Software"], true);
 }
 
 fn sketch_count(world: &BddWorld) -> usize {

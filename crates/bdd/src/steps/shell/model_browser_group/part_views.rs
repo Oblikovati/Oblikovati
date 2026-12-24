@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `part_views` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,8 +17,10 @@ fn copy_primary_view(world: &mut BddWorld) {
 }
 
 #[then("a new view representation appears with its generated name selected for editing")]
-fn copied_name_selected(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "copied_name_selected");
+fn copied_name_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a new view representation appears with its generated name selected for editing",
+    );
 }
 
 #[then("Primary remains active")]
@@ -32,8 +35,8 @@ fn rename_copied_view(world: &mut BddWorld) {
 }
 
 #[then("the new view representation has the name \"Capture View\"")]
-fn copied_view_renamed(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "copied_view_renamed");
+fn copied_view_renamed(_world: &mut BddWorld) {
+    expect::not_implemented("the new view representation has the name \"Capture View\"");
 }
 
 #[when("the user double-clicks \"Capture View\"")]

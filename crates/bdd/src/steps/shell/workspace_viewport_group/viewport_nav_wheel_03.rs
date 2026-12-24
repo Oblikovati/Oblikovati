@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `viewport_nav_wheel_03` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,7 +14,7 @@ fn when_steps_open_big_list(world: &mut BddWorld) {
 
 #[then("it offers Small, Normal and Large")]
 fn then_steps_big_sizes(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    expect::text_shown(world, &["Small", "Normal", "Large"]);
 }
 
 #[when("I dismiss that list and open the wheel opacity list")]
@@ -23,8 +24,8 @@ fn when_steps_open_opacity_list(world: &mut BddWorld) {
 }
 
 #[then("it offers 25%, 50%, 75% and 90%")]
-fn then_steps_opacity_rows(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_steps_opacity_rows(_world: &mut BddWorld) {
+    expect::not_implemented("it offers 25%, 50%, 75% and 90%");
 }
 
 #[when("I dismiss the list and click Cancel")]
@@ -34,8 +35,8 @@ fn when_steps_dismiss_cancel(world: &mut BddWorld) {
 }
 
 #[then("the options dialog closes and the navigation wheel remains visible")]
-fn then_steps_dialog_closed_wheel_up(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_steps_dialog_closed_wheel_up(_world: &mut BddWorld) {
+    expect::not_implemented("the options dialog closes and the navigation wheel remains visible");
 }
 
 #[given("a single rectangular block appears small in an active part in the MCAD Software")]
@@ -58,11 +59,11 @@ fn when_steps_choose_fit(world: &mut BddWorld) {
 
 #[then("the wheel remains open")]
 #[then("the navigation wheel remains open")]
-fn then_steps_stays_open(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_steps_stays_open(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the wheel closes and the status area displays Ready")]
-fn then_steps_closes_ready(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_steps_closes_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the wheel closes and the status area displays Ready");
 }

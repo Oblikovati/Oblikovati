@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `feature_rows` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -140,8 +141,8 @@ fn row_stays(world: &mut BddWorld) {
 }
 
 #[then("the apparent orientation is unchanged")]
-fn orientation_same(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn orientation_same(_world: &mut BddWorld) {
+    expect::not_implemented("the apparent orientation is unchanged");
 }
 
 #[given("the solid body row is visible in the model browser")]
@@ -184,8 +185,8 @@ fn block_gone(world: &mut BddWorld) {
 }
 
 #[then("the hidden body is indicated by a blue wireframe while selected")]
-fn hidden_wireframe(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn hidden_wireframe(_world: &mut BddWorld) {
+    expect::not_implemented("the hidden body is indicated by a blue wireframe while selected");
 }
 
 #[then("the shaded block is hidden and its body remains listed in the browser")]

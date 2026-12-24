@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `browser_core` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -290,12 +291,12 @@ fn reopen_display_menu(world: &mut BddWorld) {
 
 #[then("Design View Expansion is checked")]
 fn expansion_on(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "expansion_on");
+    expect::widget_checked(world, &["Design View Expansion"], true);
 }
 
 #[then("Design View Expansion is unchecked")]
 fn expansion_clear(world: &mut BddWorld) {
-    ops::assert_design_views_at_least(world, 1, "expansion_clear");
+    expect::widget_checked(world, &["Design View Expansion"], false);
 }
 
 #[given("the user opens a Part, an Assembly, and a Drawing document in the MCAD Software")]

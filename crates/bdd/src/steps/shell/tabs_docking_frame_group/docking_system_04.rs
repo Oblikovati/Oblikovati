@@ -2,6 +2,7 @@
 //! Docking system black-box Cucumber steps (part 4 of 4) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -50,8 +51,8 @@ fn when_tabbed_document_scenario_switch_to_solid(world: &mut BddWorld) {
 }
 
 #[then("both panels remain available in the same left dock")]
-fn then_tabbed_document_scenario_shared_left_dock(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_tabbed_document_scenario_shared_left_dock");
+fn then_tabbed_document_scenario_shared_left_dock(_world: &mut BddWorld) {
+    expect::not_implemented("both panels remain available in the same left dock");
 }
 
 #[then("the Model Browser is active and shows the current document")]
@@ -111,8 +112,8 @@ fn then_tabs_scenario_tab_insertion_preview(world: &mut BddWorld) {
 }
 
 #[then("both panels occupy the same dock region as tabs")]
-fn then_tabs_scenario_panels_share_node(world: &mut BddWorld) {
-    ops::assert_dockable_windows_available(world, "then_tabs_scenario_panels_share_node");
+fn then_tabs_scenario_panels_share_node(_world: &mut BddWorld) {
+    expect::not_implemented("both panels occupy the same dock region as tabs");
 }
 
 #[then("one panel is active while the other remains available")]
