@@ -149,6 +149,83 @@ fn the_same_place_twice_is_no_rectangle() {
         let mut bench = start(tool);
         click(&mut bench, ORIGIN);
         let check = bench.workspace.check_sketch_pick(ORIGIN, RADIUS_CM);
-        assert!(matches!(check, SketchPickCheck::Refused { .. }), "{tool}: {check:?}");
+        assert!(
+            matches!(check, SketchPickCheck::Refused { .. }),
+            "{tool}: {check:?}"
+        );
     }
+}
+
+/// The free directions of the sketch.
+fn free_directions(bench: &mut SketchBench) -> i64 {
+    let status = bench.ok(
+        METHOD_SKETCH_CONSTRAINT_STATUS,
+        json!({"sketchIndex": bench.sketch}),
+    );
+    status["dof"].as_i64().expect("dof")
+}
+
+/// A slot has five free sizes: its place, its direction, its length, and its width.
+#[test]
+fn a_slot_with_typed_sizes_needs_only_its_place() {
+    let mut empty = SketchBench::open();
+    let before = free_directions(&mut empty);
+    let mut clicked = start("Slot");
+    for at in [[1.0, 1.0], [3.0, 1.7], [2.0, 2.4]] {
+        click(&mut clicked, at);
+    }
+    let by_mouse = free_directions(&mut clicked) - before;
+    let typed = free_directions(&mut draw("Slot")) - before;
+    assert_eq!((before, by_mouse, typed), (0, 5, 0));
+}
+
+/// The status bar shows the count from the list of the sketches; it is the count of the solver.
+#[test]
+fn the_list_of_the_sketches_does_not_count_the_origin_as_free() {
+    let mut bench = draw("Slot");
+    let listed = bench.ok(METHOD_SKETCH_LIST, json!({}));
+    assert_eq!(listed["sketches"][0]["dof"], json!(0), "{listed}");
+}
+
+#[test]
+fn a_slot_with_one_place_for_both_centers_still_asks_for_its_width() {
+    let mut bench = start("Slot");
+    click(&mut bench, NEAR);
+    let same = bench.workspace.check_sketch_pick(NEAR, RADIUS_CM);
+    assert!(matches!(same, SketchPickCheck::Fits), "{same:?}");
+    click(&mut bench, NEAR);
+    type_sizes(&mut bench, &[("secondary", "0")]);
+    let zero = bench.workspace.check_sketch_pick(ABOVE, RADIUS_CM);
+    assert!(
+        matches!(
+            zero,
+            SketchPickCheck::Refused {
+                field: Some("secondary"),
+                ..
+            }
+        ),
+        "{zero:?}"
+    );
+}
+
+/// The two caps of a slot are at the ends of the greatest distance.
+#[test]
+fn two_caps_report_the_full_length_of_the_slot() {
+    let mut bench = draw("Slot");
+    let caps: Vec<u64> = bench
+        .of_kind("arc")
+        .iter()
+        .filter_map(|arc| arc["id"].as_u64())
+        .collect();
+    assert_eq!(caps.len(), 2);
+    for cap in caps {
+        bench.workspace.select_sketch_entity(cap, true);
+    }
+    // Measure takes the present selection.
+    bench.workspace.start_sketch_measure().expect("measure");
+    let rows = bench.workspace.sketch_measure_report().expect("report");
+    assert!(
+        rows.iter().any(|row| row == "Maximum Distance 100.000 mm"),
+        "{rows:?}"
+    );
 }

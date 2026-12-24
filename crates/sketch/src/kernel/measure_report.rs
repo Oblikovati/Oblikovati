@@ -2,6 +2,7 @@
 //! What the Measure command picks in a sketch, and the lines that it reports (#4430).
 
 use super::SketchKernelService;
+use super::measure_extent::Extent;
 use super::planar_curve::sketch::{
     NearestPlaces, SketchConicMeasure, SketchCurveMeasure, measure_sketch_curve, nearest_places,
     sketch_curve_middle,
@@ -186,35 +187,25 @@ impl Reader<'_> {
         Ok(rows)
     }
 
-    /// The greatest distance between two straight items is between two of their ends. Two points
-    /// have one distance only, and a round curve has no row.
+    /// Two points have one distance only, thus they have no row.
     fn greatest_row(&self, picks: [SketchMeasurePick; 2]) -> Result<Option<String>, String> {
-        let [Some(first), Some(second)] = [self.extremes(picks[0])?, self.extremes(picks[1])?]
-        else {
+        let [Some(first), Some(second)] = [self.extent(picks[0])?, self.extent(picks[1])?] else {
             return Ok(None);
         };
-        if first.len() + second.len() == 2 {
+        if first.is_point() && second.is_point() {
             return Ok(None);
         }
-        let pairs = first
-            .iter()
-            .flat_map(|a| second.iter().map(|b| gap([*a, *b])));
-        let greatest = self.length(pairs.fold(0.0, f64::max))?;
+        let greatest = self.length(first.farthest_gap(&second))?;
         Ok(Some(format!("Maximum Distance {greatest}")))
     }
 
-    /// The place of a point, or both ends of a line; `None` for a round curve.
-    fn extremes(&self, pick: SketchMeasurePick) -> Result<Option<Vec<[f64; 2]>>, String> {
+    /// The outline of a point, a line, a circle, or an arc; `None` for the other curves.
+    fn extent(&self, pick: SketchMeasurePick) -> Result<Option<Extent>, String> {
         if let Some(place) = pick.place(self.sketch)? {
-            return Ok(Some(vec![place]));
+            return Ok(Some(Extent::straight(vec![place])));
         }
-        let Ok(line) = self.sketch.line(pick.entity()) else {
-            return Ok(None);
-        };
-        let place = |id| self.sketch.point(id).map(|point| point.position);
-        let ends = line.endpoints.into_iter().map(place);
-        let ends = ends.collect::<Result<_, _>>();
-        ends.map(Some).map_err(|cause| cause.to_string())
+        let extent = Extent::of_curve(self.sketch, pick.entity());
+        extent.map_err(|cause| cause.to_string())
     }
 
     fn nearest(&self, [first, second]: [SketchMeasurePick; 2]) -> Result<NearestPlaces, String> {

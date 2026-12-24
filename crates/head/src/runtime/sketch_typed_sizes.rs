@@ -118,18 +118,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(field) = self.typed_field() else {
             return;
         };
-        let typing = &mut self.frame.sketch_input.typing;
-        typing.refused = None;
-        let typed = typing.typed.clone();
+        let typed = self.frame.sketch_input.typing.typed.clone();
         let status = format!("{}: {typed}", field.label);
         let value = PanelValue::Expression(typed);
         let step = self.workspace.edit_active_tool_field(&field.id, value);
+        self.frame.sketch_input.typing.refused = self.refused_while_typing();
         self.show_sketch_tool_panel();
         self.status_message = if step.error.is_empty() {
             status
         } else {
             step.error
         };
+    }
+
+    /// The field with a size that the tool will refuse. It is red before the user presses Enter.
+    fn refused_while_typing(&mut self) -> Option<&'static str> {
+        let cursor = self.sketch_cursor()?;
+        let (point, radius) = self.sketch_position(cursor).ok()?;
+        match self.workspace.check_sketch_pick(point, radius) {
+            SketchPickCheck::Refused { field, .. } => field,
+            _ => None,
+        }
     }
 
     /// Enter after a typed size also takes the position under the cursor, because a length needs a

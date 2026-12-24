@@ -2,6 +2,7 @@
 //! Direct Martensite Shared Kernel facade for 2D sketch curves, splines, picking,
 //! ray projection, and bounded profile regions. No `martensite-*` types cross this boundary.
 
+mod measure_extent;
 mod measure_report;
 pub(crate) mod planar_curve;
 pub(crate) mod planar_spline;

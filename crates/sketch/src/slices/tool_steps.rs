@@ -189,6 +189,10 @@ fn check_typed_sizes(recipe: &SketchToolRecipe, sheet: &ParameterSheet) -> Sketc
 
 /// A size of zero that comes from the pointer; a typed size does not come from it.
 fn has_zero_size(recipe: &SketchToolRecipe, points: &[ToolPoint]) -> bool {
+    // The scenario slot-center-to-center-15 clicks one place two times and gets the width step.
+    if recipe.kind == SketchToolKind::StraightSlot && points.len() == 2 {
+        return false;
+    }
     let sizes = picked_sizes(recipe.kind, points).into_iter();
     let mut lengths = sizes.filter(|(id, _)| *id != "angle" && recipe.text(id).is_empty());
     lengths.any(|(_, size)| size <= DIRECTION_TOL)
