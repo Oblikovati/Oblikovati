@@ -8,7 +8,7 @@ use crate::{
 use oblikovati_assembly::{SavedAssemblyTriangle, SavedAssemblyView};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
 use oblikovati_storage::DocumentFiles;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const EXPRESS_CHORD_LIMIT: f64 = 0.05; // tol:tessellation display linear chord deflection
 const EXPRESS_ANGULAR_LIMIT: f64 = 0.25; // tol:tessellation display angular deflection in radians
@@ -85,6 +85,7 @@ impl<F: DocumentFiles> Workspace<F> {
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<(), WorkspaceError> {
+        self.require_assembly_to_load(id)?;
         let opened_children = self.open_components_behind(id, version, guids)?;
         for child_id in opened_children {
             self.evaluate_child_document(child_id)?;
@@ -157,21 +158,14 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(id)
     }
 
-    pub(crate) fn assembly_component_refs(
-        &self,
-        id: DocumentId,
-    ) -> Result<(Vec<String>, Option<PathBuf>), WorkspaceError> {
-        let doc = self.state.require_document(id)?;
-        let session = doc.as_assembly().ok_or_else(|| {
+    fn require_assembly_to_load(&self, id: DocumentId) -> Result<(), WorkspaceError> {
+        let document = self.state.require_document(id)?;
+        document.as_assembly().map(|_| ()).ok_or_else(|| {
             WorkspaceError::Invalid(format!(
                 "loadFull document {}: expected an Assembly",
                 id.raw()
             ))
-        })?;
-        let refs =
-            crate::workspace_assembly_resolve::assembly_component_refs(session.document(), true);
-        let parent_dir = session.path().and_then(Path::parent).map(Path::to_path_buf);
-        Ok((refs, parent_dir))
+        })
     }
 
     fn evaluate_child_document(&mut self, child_id: DocumentId) -> Result<(), WorkspaceError> {

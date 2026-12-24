@@ -33,6 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
             GuiShellAction::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
             GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
+            GuiShellAction::CloseSheetNotice => self.frame.sheet_notice = None,
             GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
             GuiShellAction::Relationship(it) => self.relationship_action(it),
             GuiShellAction::Motion(it) => self.motion_action(it),

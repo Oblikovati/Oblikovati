@@ -3,10 +3,9 @@
 
 use crate::{
     model::{DrawingDocument, DrawingPartsListRow},
-    projection::{DrawingProjectionService, ProjectedDrawingView},
+    models::DrawingModels,
+    projection::ProjectedDrawingView,
 };
-use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 
 /// What the host knows about the model of a drawing now. The default has no model.
 ///
@@ -17,10 +16,11 @@ use oblikovati_part::EvaluatedPart;
 /// assert_eq!(scene.size_mm, [420.0, 297.0]);
 /// ```
 pub struct DrawingSheetModel<'a> {
-    /// The views of the active sheet in their order; empty without a model.
-    pub projected: Vec<ProjectedDrawingView>,
-    /// The part that the dimensions follow.
-    pub part: Option<&'a EvaluatedPart>,
+    /// The views of the active sheet in their order: `None` for a draft view, or why the view
+    /// does not show its model.
+    pub projected: Vec<Result<Option<ProjectedDrawingView>, String>>,
+    /// The models that the dimensions follow.
+    pub models: DrawingModels<'a>,
     /// The rows of the parts lists, or why the model has none.
     pub parts: Result<Vec<DrawingPartsListRow>, String>,
 }
@@ -29,29 +29,28 @@ impl Default for DrawingSheetModel<'_> {
     fn default() -> Self {
         Self {
             projected: Vec::new(),
-            part: None,
+            models: DrawingModels::default(),
             parts: Err("the drawing has no assembly".into()),
         }
     }
 }
 
 impl<'a> DrawingSheetModel<'a> {
-    /// The model of a drawing that shows one part.
-    pub(super) fn of_part(
-        doc: &DrawingDocument,
-        part: Option<&'a EvaluatedPart>,
-    ) -> Result<Self, DomainError> {
+    /// The active sheet of a drawing with these models.
+    ///
+    /// ```
+    /// use oblikovati_drawing::{DrawingDocument, DrawingModels, DrawingSheetModel};
+    /// let model = DrawingSheetModel::of_sheet(&DrawingDocument::new(), DrawingModels::default());
+    /// assert!(model.projected.is_empty(), "a new sheet has no views");
+    /// ```
+    pub fn of_sheet(doc: &DrawingDocument, models: DrawingModels<'a>) -> Self {
         let views = &doc.sheets()[doc.active_sheet()].views;
-        let show = |part| {
-            let shown = views.iter();
-            let shown = shown
-                .map(|view| DrawingProjectionService::project_part_on_sheet(views, view, part));
-            shown.collect::<Result<Vec<_>, _>>()
-        };
-        Ok(Self {
-            projected: part.map(show).transpose()?.unwrap_or_default(),
-            part,
+        let own = doc.model_reference();
+        let shown = views.iter().map(|view| models.shown(views, view, own));
+        Self {
+            projected: shown.collect(),
+            models,
             ..Self::default()
-        })
+        }
     }
 }

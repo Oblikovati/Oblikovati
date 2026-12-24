@@ -1,147 +1,135 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Creation and tangent-edges Cucumber steps for `features/drawing/overlay-view/overlay-view.feature` (#4301).
+//! The user makes an overlay, and changes its tangent edges.
 
 use super::{
-    OVERLAY_ENTRY_NAME, base_view_info, click_overlay_base_on_sheet, confirm_overlay_editor,
-    ensure_overlay_base, open_overlay_form, set_overlay_display_wire,
+    ENTRY, FORESHORTENED, LABEL, PANEL, TANGENT, accept, assert_placed, open_editor, select_base,
+    set_checked, start_overlay,
 };
 use crate::{
-    steps::drawing::helpers::{
-        click_widget_live, expand_sheet_browser, open_ribbon_tab, wait_for_widget,
+    steps::{
+        drawing::view_ui::{panel_offers, view_of_kind, view_on_screen},
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[given("a native drawing sheet contains a placed model view")]
-fn given_sheet_has_placed_model_view(world: &mut BddWorld) {
-    let _ = ensure_overlay_base(world);
+fn sheet_has_view(world: &mut BddWorld) {
+    let base = view_of_kind(world, "base").name;
+    let _ = view_on_screen(world, &base);
 }
 
 #[when("I start Overlay from Place Views")]
-fn when_start_overlay(world: &mut BddWorld) {
-    let _ = ensure_overlay_base(world);
-    open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_live(world, "Overlay");
-    let _ = wait_for_widget(world, "Select");
+fn start(world: &mut BddWorld) {
+    start_overlay(world);
 }
 
 #[when("I select the placed model view")]
-fn when_select_placed_model_view(world: &mut BddWorld) {
-    let base = ensure_overlay_base(world);
-    click_overlay_base_on_sheet(world);
-    world.drawing.selected_view = Some(base);
+fn select_view(world: &mut BddWorld) {
+    select_base(world);
 }
 
 #[then("the Overlay View form opens")]
-fn then_overlay_form_opens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Overlay View");
+#[given("the Overlay View form is open for a placed model view")]
+fn form_is_open(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
 }
 
 #[then("it offers model state and design view representation lists")]
-fn then_offers_representation_lists(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Model State");
-    let _ = wait_for_widget(world, "Design View");
+fn offers_lists(world: &mut BddWorld) {
+    panel_offers(world, &["Model State", "Design View"]);
 }
 
 #[then("it offers tangent edges, foreshortened and user work features display controls")]
-fn then_offers_display_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Tangent Edges");
-    let _ = wait_for_widget(world, "Foreshortened");
-    let _ = wait_for_widget(world, "User Work Features");
+fn offers_display(world: &mut BddWorld) {
+    panel_offers(world, &[TANGENT, FORESHORTENED, "User Work Features"]);
 }
 
 #[then("it offers label, style and layer controls")]
-fn then_offers_label_style_layer(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "View Identifier");
-    let _ = wait_for_widget(world, "Hidden Line");
-    let _ = wait_for_widget(world, "Layer");
+fn offers_label(world: &mut BddWorld) {
+    panel_offers(world, &[LABEL, "Edit View Label", "Style", "Layer"]);
 }
 
 #[given("the user starts Overlay from Place Views and selects the base view")]
-fn given_start_overlay_and_select_base(world: &mut BddWorld) {
-    open_overlay_form(world, false);
-}
-
-#[given("the Overlay View form is open for a placed model view")]
-fn given_overlay_form_open(world: &mut BddWorld) {
-    if world.find_widget("Overlay View").is_err() {
-        open_overlay_form(world, false);
-    }
-    then_overlay_form_opens(world);
+#[given("the user starts another Overlay and selects the same parent view")]
+fn start_on_base(world: &mut BddWorld) {
+    start_overlay(world);
+    select_base(world);
 }
 
 #[given("its model state and design view are Primary")]
-fn given_primary_representations(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Model State");
-    let _ = wait_for_widget(world, "Design View");
+fn states_are_primary(world: &mut BddWorld) {
+    expect::field_value(world, "Model State", "Primary");
+    expect::field_value(world, "Design View", "Primary");
 }
 
 #[when("I confirm the overlay settings")]
-fn when_confirm_overlay(world: &mut BddWorld) {
-    confirm_overlay_editor(world);
+fn confirm(world: &mut BddWorld) {
+    accept(world);
 }
 
 #[then("a view entry appears beneath the selected parent in the drawing browser")]
-fn then_overlay_browser_entry_appears(world: &mut BddWorld) {
-    expand_sheet_browser(world);
-    let _ = wait_for_widget(world, OVERLAY_ENTRY_NAME);
+#[given("a drawing contains a placed overlay view")]
+#[then("the existing overlay remains in the drawing browser")]
+fn entry_is_below_parent(world: &mut BddWorld) {
+    assert_placed(world);
 }
 
 #[given("the user selects Primary for the model state and design view, then confirms the overlay")]
-fn given_confirm_primary_overlay(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Model State");
-    confirm_overlay_editor(world);
+fn place_primary(world: &mut BddWorld) {
+    states_are_primary(world);
+    accept(world);
+    assert_placed(world);
 }
 
 #[given("the user opens the overlay editor, clears Tangent Edges if necessary and confirms")]
-fn given_clear_tangent_edges_and_confirm(world: &mut BddWorld) {
-    set_overlay_display_wire(world, false);
+fn clear_tangent(world: &mut BddWorld) {
+    open_editor(world);
+    set_checked(world, TANGENT, false);
+    accept(world);
 }
 
 #[given("a placed overlay view has tangent edges turned off")]
-fn given_overlay_has_tangent_edges_off(world: &mut BddWorld) {
-    let base = base_view_info(world);
-    assert!(
-        !base.display_tangent_edges,
-        "expected tangent edges turned off on {}",
-        base.name
-    );
+fn tangent_is_off(world: &mut BddWorld) {
+    open_editor(world);
+    expect::widget_checked(world, &[TANGENT], false);
+    accept(world);
 }
 
 #[when("I double-click its drawing browser entry")]
 #[when("I reopen the overlay from its drawing browser entry")]
-fn when_double_click_overlay_entry(world: &mut BddWorld) {
-    open_overlay_form(world, true);
+fn reopen(world: &mut BddWorld) {
+    open_editor(world);
 }
 
 #[then("the Overlay View form opens with its view identifier")]
-fn then_overlay_opens_with_identifier(world: &mut BddWorld) {
-    then_overlay_form_opens(world);
-    let _ = wait_for_widget(world, "View Identifier");
+fn form_has_identifier(world: &mut BddWorld) {
+    expect::panel_open(world, &[PANEL], true);
+    expect::field_value(world, "View Identifier", ENTRY);
 }
 
 #[then("Foreshortened is disabled")]
-fn then_foreshortened_disabled(world: &mut BddWorld) {
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", false);
+fn foreshortened_is_disabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &[FORESHORTENED], false);
 }
 
 #[when("I enable Tangent Edges")]
-fn when_enable_tangent_edges(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Tangent Edges");
+fn enable_tangent(world: &mut BddWorld) {
+    set_checked(world, TANGENT, true);
 }
 
 #[then("Foreshortened becomes available")]
-fn then_foreshortened_available(world: &mut BddWorld) {
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", true);
+fn foreshortened_is_enabled(world: &mut BddWorld) {
+    expect::widget_enabled(world, &[FORESHORTENED], true);
 }
 
 #[when("I enable Foreshortened")]
-fn when_enable_foreshortened(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Foreshortened");
+fn enable_foreshortened(world: &mut BddWorld) {
+    set_checked(world, FORESHORTENED, true);
 }
 
 #[when("I disable Tangent Edges")]
-fn when_disable_tangent_edges(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Tangent Edges");
+fn disable_tangent(world: &mut BddWorld) {
+    set_checked(world, TANGENT, false);
 }

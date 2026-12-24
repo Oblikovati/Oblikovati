@@ -57,15 +57,23 @@ fn add_edit_and_remove_slice_round_trips() {
         .unwrap();
     assert_eq!(name, "Slice1");
     assert_eq!(doc.sheets()[0].views[0].slices.len(), 1);
-    doc.edit_view_slice(
-        0,
-        "VIEW1",
-        &name,
-        DrawingSliceEdit {
-            slice_whole_part: Some(true),
-        },
-    )
-    .unwrap();
+    let changed = DrawingSliceSpec {
+        slice_whole_part: true,
+        ..doc.sheets()[0].views[0].slices[0].clone()
+    };
+    doc.replace_view_slice(0, "VIEW1", changed).unwrap();
+    let moved = vec![DrawingViewSketchEntity::Line {
+        start_mm: [-20.0, 4.0],
+        end_mm: [20.0, 4.0],
+    }];
+    doc.update_view_sketch(0, "VIEW2", "Sketch1", moved)
+        .unwrap();
+    let line = doc.sheets()[0].views[0].slices[0].slice_line_mm;
+    assert_eq!(
+        line,
+        [[-20.0, 4.0], [20.0, 4.0]],
+        "the slice follows its sketch"
+    );
     assert!(doc.sheets()[0].views[0].slices[0].slice_whole_part);
     doc.remove_view_slice(0, "VIEW1", &name).unwrap();
     assert!(doc.sheets()[0].views[0].slices.is_empty());

@@ -53,7 +53,7 @@ fn workspace_host_set_text_style_formats_limits_stacked_and_dual_unit() {
     let args = r#"{"name":"L1","prefix":"TYP ","suffix":" mm","dualUnit":true}"#;
     let raw = crate::slices::wire_dimensions::try_dispatch_dimensions(
         &mut doc,
-        None,
+        &crate::models::DrawingModels::default(),
         METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE,
         args,
     )

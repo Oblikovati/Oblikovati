@@ -2,21 +2,18 @@
 //! Atomic document load, save, identity stamping, and drawing-view persistence helpers.
 
 use crate::{
-    derived_sources::attach_derived_sources,
-    session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning},
+    session::{DocumentSession, OpenDocument, PresentationDocument},
     types::CameraState,
     workspace::WorkspaceError,
     workspace_camera::{extract_opened_camera, kind_persists_camera, to_saved_camera},
 };
 use oblikovati_api::types::{NewFileMetadata, ProjectionTypeEnum};
 use oblikovati_assembly::AssemblyCodec;
-use oblikovati_drawing::{
-    DrawingCodec, DrawingDocument, DrawingProjectionService, SavedDrawingView, SavedDrawingViews,
-};
+use oblikovati_drawing::{DrawingCodec, SavedDrawingViews};
 use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, FileIdentityRecord, GuidSource, RecipeDigest,
 };
-use oblikovati_part::{EvaluatedPart, PartCodec, PartDocument, PartEvaluationService};
+use oblikovati_part::{PartCodec, PartDocument};
 use oblikovati_storage::{
     DocumentFiles, DocumentPackageCodec, RawDocumentPackage, SavedPicture, encode_preview_section,
     replace_file,
@@ -187,26 +184,23 @@ fn open_presentation(
 }
 
 /// Encode `doc` into a stamped [`RawDocumentPackage`], returning the next [`FileIdentity`] and bytes.
-pub(crate) struct SaveEncodeContext<'a, F: DocumentFiles> {
-    pub(crate) destination: &'a Path,
+pub(crate) struct SaveEncodeContext<'a> {
     pub(crate) display_name_override: Option<&'a str>,
     /// The bytes are for a new file beside the open document, with these changes.
     pub(crate) copy: Option<&'a NewFileMetadata>,
     pub(crate) version: &'a str,
     pub(crate) guids: &'a mut dyn GuidSource,
-    pub(crate) files: &'a mut F,
-    pub(crate) cached_part: Option<&'a EvaluatedPart>,
+    pub(crate) views: Option<&'a SavedDrawingViews>,
     pub(crate) camera: (&'a CameraState, ProjectionTypeEnum),
     /// `None` keeps the picture of the file, `Some(None)` removes it.
     pub(crate) picture: Option<&'a Option<SavedPicture>>,
 }
 
-pub(crate) fn encode_for_save<F: DocumentFiles>(
+pub(crate) fn encode_for_save(
     doc: &OpenDocument,
-    ctx: SaveEncodeContext<'_, F>,
-) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
-    let (mut pkg, warnings) =
-        encode_domain_package(doc, ctx.destination, ctx.files, ctx.cached_part)?;
+    ctx: SaveEncodeContext<'_>,
+) -> Result<(FileIdentity, Vec<u8>), WorkspaceError> {
+    let mut pkg = encode_domain_package(doc, ctx.views)?;
     apply_display_name(&mut pkg, doc, ctx.display_name_override);
     if kind_persists_camera(doc.kind())
         && let Some(saved) = to_saved_camera(ctx.camera.0, ctx.camera.1)
@@ -226,32 +220,20 @@ pub(crate) fn encode_for_save<F: DocumentFiles>(
     stamp_identity(&mut pkg, &next)?;
     stamp_naming_guid(&mut pkg, doc, &next);
     apply_picture(&mut pkg, ctx.picture);
-    Ok((next, pkg.encode().map_err(codec_err)?, warnings))
+    Ok((next, pkg.encode().map_err(codec_err)?))
 }
 
-pub(crate) fn encode_domain_package<F: DocumentFiles>(
+/// `views` holds the curves of a drawing for its file.
+pub(crate) fn encode_domain_package(
     doc: &OpenDocument,
-    destination: &Path,
-    files: &mut F,
-    cached_part: Option<&EvaluatedPart>,
-) -> Result<(RawDocumentPackage, Vec<SaveWarning>), WorkspaceError> {
-    let pkg = match doc {
+    views: Option<&SavedDrawingViews>,
+) -> Result<RawDocumentPackage, WorkspaceError> {
+    Ok(match doc {
         OpenDocument::Part(s) => s.document().encode_package().map_err(codec_err)?,
         OpenDocument::Assembly(s) => AssemblyCodec::encode(s.document()).map_err(codec_err)?,
-        OpenDocument::Drawing(s) => encode_drawing_pkg(s, destination, files, cached_part)?,
+        OpenDocument::Drawing(s) => DrawingCodec::encode(s.document(), views).map_err(codec_err)?,
         OpenDocument::Presentation(s) => encode_presentation_pkg(s),
-    };
-    Ok((pkg, Vec::new()))
-}
-
-fn encode_drawing_pkg<F: DocumentFiles>(
-    s: &DocumentSession<DrawingDocument>,
-    destination: &Path,
-    files: &mut F,
-    cached_part: Option<&EvaluatedPart>,
-) -> Result<RawDocumentPackage, WorkspaceError> {
-    let views = capture_drawing_views(s.document(), s.path(), destination, files, cached_part)?;
-    DrawingCodec::encode(s.document(), views.as_ref()).map_err(codec_err)
+    })
 }
 
 fn encode_presentation_pkg(s: &DocumentSession<PresentationDocument>) -> RawDocumentPackage {
@@ -259,47 +241,6 @@ fn encode_presentation_pkg(s: &DocumentSession<PresentationDocument>) -> RawDocu
         .preserved_package()
         .cloned()
         .unwrap_or_else(|| RawDocumentPackage::empty(DocumentKind::Presentation, s.display_name()))
-}
-
-fn capture_drawing_views<F: DocumentFiles>(
-    drawing: &DrawingDocument,
-    source_path: Option<&Path>,
-    destination: &Path,
-    files: &mut F,
-    cached_part: Option<&EvaluatedPart>,
-) -> Result<Option<SavedDrawingViews>, WorkspaceError> {
-    let model_ref = drawing.model_reference().trim();
-    if model_ref.is_empty() {
-        return Ok(None);
-    }
-    let evaluated = resolve_drawing_part(model_ref, source_path, destination, files, cached_part)?;
-    let views = project_all_sheets(drawing, &evaluated)?;
-    Ok(Some(SavedDrawingViews {
-        version: SavedDrawingViews::VERSION,
-        drawing_recipe: drawing.recipe().clone(),
-        views,
-    }))
-}
-
-fn resolve_drawing_part<F: DocumentFiles>(
-    model_ref: &str,
-    source_path: Option<&Path>,
-    destination: &Path,
-    files: &mut F,
-    cached_part: Option<&EvaluatedPart>,
-) -> Result<EvaluatedPart, WorkspaceError> {
-    if let Some(part) = cached_part {
-        return Ok(part.clone());
-    }
-    let ref_path = resolve_referenced_model_path(model_ref, source_path, destination);
-    let bytes = files
-        .read(&ref_path)
-        .map_err(|e| WorkspaceError::Io(format!("referenced model {model_ref:?}: {e}")))?;
-    let mut part = PartCodec::load_opd(&bytes).map_err(codec_err)?;
-    attach_derived_sources(&mut part, &ref_path, files);
-    let mut svc = PartEvaluationService::new();
-    svc.evaluate(&mut part)
-        .map_err(|e| WorkspaceError::Domain(e.to_string()))
 }
 
 pub(crate) fn resolve_referenced_model_path(
@@ -315,26 +256,6 @@ pub(crate) fn resolve_referenced_model_path(
         .and_then(Path::parent)
         .or_else(|| destination.parent())
         .map_or_else(|| raw.to_path_buf(), |dir| dir.join(raw))
-}
-
-fn project_all_sheets(
-    drawing: &DrawingDocument,
-    part: &EvaluatedPart,
-) -> Result<Vec<SavedDrawingView>, WorkspaceError> {
-    let mut saved = Vec::new();
-    for sheet in drawing.sheets() {
-        for view in &sheet.views {
-            let projected =
-                DrawingProjectionService::project_part_on_sheet(&sheet.views, view, part)
-                    .map_err(|e| WorkspaceError::Domain(e.to_string()))?;
-            saved.push(SavedDrawingView {
-                sheet: sheet.name.clone(),
-                view: view.name.clone(),
-                lines: projected.lines,
-            });
-        }
-    }
-    Ok(saved)
 }
 
 /// Atomically persist encoded package bytes to `destination`.

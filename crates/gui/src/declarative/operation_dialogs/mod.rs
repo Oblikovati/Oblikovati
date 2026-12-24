@@ -17,6 +17,7 @@ pub(crate) mod precise_input;
 pub mod relationship_window;
 mod rows;
 pub mod section_view;
+mod sheet_notice;
 pub mod sketch_move;
 mod suppression_notice;
 #[cfg(test)]
@@ -48,6 +49,7 @@ pub(crate) struct OperationDialogs {
     component_creation: component_creation::ComponentCreationUi,
     component_properties: component_properties::ComponentPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
+    sheet_notice: sheet_notice::SheetNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
     drive: motion_windows::DriveWindowUi,
@@ -112,6 +114,7 @@ impl OperationDialogs {
         pattern_window::PatternWindowUi::draw(ui, state, actions);
         conflict_analysis::ConflictAnalysisUi::draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
+        self.sheet_notice.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);
     }
 }

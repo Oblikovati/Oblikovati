@@ -27,6 +27,7 @@ mod planar_region;
 mod property;
 mod quantity;
 mod resource;
+mod sheet_item;
 mod sheet_scene;
 mod tolerance_format;
 #[cfg(test)]
@@ -90,10 +91,10 @@ pub use exact_bindings::ExactReferenceBindings;
 pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
-    CheckedParent, DerivedReferenceName, DocumentIdentityIndex, FileIdentity, FileIdentityRecord,
-    GuidSource, IdentityRegistration, IdentityRegistrationError, IdentityTransitionError,
-    OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError,
-    ReferenceScheme, SemanticReferenceName, SystemGuidSource, topology_reference_document,
+    CheckedParent, DerivedReferenceName, FileIdentity, FileIdentityRecord, GuidSource,
+    IdentityTransitionError, OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope,
+    ReferenceEnvelopeError, ReferenceScheme, SemanticReferenceName, SystemGuidSource,
+    topology_reference_document,
 };
 pub use ids::{
     BodyKey, DocumentId, FaceKey, FeatureId, ParameterId, ProvenanceRecord, ReferenceKey,
@@ -110,6 +111,7 @@ pub use property::{
 };
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
+pub use sheet_item::{SheetItem, SheetItemKind, SheetSketchShape};
 pub use sheet_scene::{SheetInk, SheetScene, SheetText};
 pub use tolerance_format::{StandardToleranceRow, ToleranceFormat};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};

@@ -9,23 +9,25 @@ mod callouts_tests;
 mod dimension_graphics;
 mod frame;
 mod general_table;
+mod items;
 mod scene;
 #[cfg(test)]
 mod tests;
 mod text_notes;
 
+use annotations::ViewBounds;
 pub(super) use annotations::{draw_annotations, draw_parts_lists};
 pub(super) use callouts::draw_callouts;
 pub(super) use dimension_graphics::draw_dimension;
 pub(super) use frame::draw_frame;
 pub(super) use general_table::table_at;
-pub(super) use scene::sheet_scene;
+pub(super) use scene::{sheet_scene, shown_curves};
 
 use super::wire_view_geom::{ViewArc, ViewGeometry, append_curve};
 use crate::{
     model::{
-        DrawingBaseViewDefinition, DrawingSheetRecipe, DrawingSheetSketchEntity,
-        drawing_view_bounds,
+        DrawingBaseViewDefinition, DrawingOverlayLayer, DrawingOverlaySpec, DrawingSheetRecipe,
+        DrawingSheetSketchEntity, drawing_view_bounds,
     },
     projection::SheetCurve,
 };
@@ -62,12 +64,39 @@ pub(super) fn draw_view(
     drawing_view_bounds(scene::points_of(geometry))?;
     let shown = [geometry, &symbols].map(scene::points_of).concat();
     let bounds = drawing_view_bounds(shown)?;
+    draw_overlays(pen, view, geometry);
     label_view(pen, view, bounds);
     Some(bounds)
 }
 
+fn draw_overlays(
+    pen: &mut dyn SheetPen,
+    view: &DrawingBaseViewDefinition,
+    geometry: &ViewGeometry,
+) {
+    for (spec, curves) in view.overlays.iter().zip(&geometry.overlays) {
+        let mut own = ViewGeometry::default();
+        for curve in curves.iter().cloned() {
+            append_curve(curve, &mut own);
+        }
+        let ink = match spec.layer {
+            DrawingOverlayLayer::AsOverlay => SheetInk::Overlay,
+            DrawingOverlayLayer::AsParts => SheetInk::Visible,
+        };
+        draw_curves(pen, &own, ink);
+    }
+}
+
 fn label_view(pen: &mut dyn SheetPen, view: &DrawingBaseViewDefinition, [low, _]: [[f64; 2]; 2]) {
     let runs = view.styled_label();
+    let own = f64::from(u8::from(!runs.is_empty()));
+    let labels = view.overlays.iter().map(DrawingOverlaySpec::styled_label);
+    let labels = labels.filter(|runs| !runs.is_empty());
+    // The labels of the overlays go below the label of their view.
+    for (line, runs) in (1_u8..).zip(labels) {
+        let below = LABEL_GAP_MM * (own + f64::from(line));
+        text_notes::caption(pen, [view.center_x_mm, low[1] - below], &runs);
+    }
     if runs.is_empty() {
         return;
     }

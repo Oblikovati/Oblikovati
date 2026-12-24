@@ -2,7 +2,7 @@
 //! Authored drawing Break Out operations, depth modes, and document mutations.
 use super::{
     DrawingBaseViewDefinition, DrawingCropBoundary, DrawingDocument, DrawingError,
-    break_view::view_index, validation::require_label,
+    break_view::view_index, validation::require_label, view_items::replace_named,
 };
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +55,12 @@ pub struct DrawingBreakOutSpec {
     pub depth_mm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depth_point_mm: Option<[f64; 2]>,
+    /// The related view that shows the hole or the sketch at the depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_view: Option<String>,
+    /// The sketch of `depth_view` whose first curve gives the depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_sketch: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_part: Option<String>,
     #[serde(default)]
@@ -95,17 +101,6 @@ impl DrawingBreakOutSpec {
         }
         Ok(())
     }
-}
-
-/// Editable fields for updating an existing Break Out operation in place.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct DrawingBreakOutEdit {
-    pub depth_mode: Option<DrawingBreakOutDepthMode>,
-    pub depth_mm: Option<f64>,
-    pub depth_point_mm: Option<Option<[f64; 2]>>,
-    pub target_part: Option<Option<String>>,
-    pub section_all_parts: Option<bool>,
-    pub components_within_section_cut: Option<bool>,
 }
 
 /// Return the next unused Break Out name (`Break Out1`, `Break Out2`, ...) on `view`.
@@ -178,47 +173,18 @@ impl DrawingDocument {
         Ok(name)
     }
 
-    /// Update an existing Break Out operation on `view_name` in place.
-    pub fn edit_view_break_out(
+    /// Give a break-out of a view new values. The name of `spec` tells which one changes.
+    pub fn replace_view_break_out(
         &mut self,
         sheet_index: usize,
         view_name: &str,
-        break_out_name: &str,
-        edit: DrawingBreakOutEdit,
+        spec: DrawingBreakOutSpec,
     ) -> Result<(), DrawingError> {
         let sheet = self.sheet_mut(sheet_index)?;
         let idx = view_index(sheet, view_name)?;
-        let entry = sheet.views[idx]
-            .break_outs
-            .iter_mut()
-            .find(|b| b.name == break_out_name)
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "break out {break_out_name:?}: not found on view {view_name:?}"
-                ))
-            })?;
-        let mut updated = entry.clone();
-        if let Some(mode) = edit.depth_mode {
-            updated.depth_mode = mode;
-        }
-        if let Some(depth_mm) = edit.depth_mm {
-            updated.depth_mm = depth_mm;
-        }
-        if let Some(point) = edit.depth_point_mm {
-            updated.depth_point_mm = point;
-        }
-        if let Some(part) = edit.target_part {
-            updated.target_part = part;
-        }
-        if let Some(section_all) = edit.section_all_parts {
-            updated.section_all_parts = section_all;
-        }
-        if let Some(within) = edit.components_within_section_cut {
-            updated.components_within_section_cut = within;
-        }
-        updated.validate()?;
-        *entry = updated;
-        Ok(())
+        let spec = spec.normalized()?;
+        let items = &mut sheet.views[idx].break_outs;
+        replace_named(items, |item| &item.name, view_name, spec)
     }
 
     /// Delete an existing Break Out operation from `view_name`.

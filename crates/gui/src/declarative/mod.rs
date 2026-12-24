@@ -29,6 +29,7 @@ pub(crate) mod disabled_reason;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub(crate) mod drawing_sheet;
+pub(crate) mod drawing_view_rows;
 pub mod engine_host;
 mod engine_host_shell;
 pub(crate) mod freedom_marks;

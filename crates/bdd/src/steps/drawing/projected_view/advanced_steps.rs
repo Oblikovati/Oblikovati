@@ -9,7 +9,7 @@ use crate::{
             panel_fields::{enter_text, open_options},
             view_ui::{
                 PREVIEW, VIEW_PANEL, assert_nested, browser_row, confirm_view_panel, marks,
-                view_on_screen, wait_for_marks,
+                panel_offers, view_on_screen, wait_for_marks,
             },
         },
         expect,
@@ -73,11 +73,13 @@ fn open_display_options(world: &mut BddWorld) {
 #[then("Align to Base and Orientation from Base are checked")]
 #[then("Align to Base and Orientation from Base are checked again")]
 fn base_links_are_checked(world: &mut BddWorld) {
+    panel_offers(world, &BASE_LINKS);
     expect::widget_checked(world, &BASE_LINKS, true);
 }
 
 #[then("Definition in Base View and View Justification are disabled")]
 fn definition_is_locked(world: &mut BddWorld) {
+    panel_offers(world, &[DEFINITION, JUSTIFICATION]);
     expect::widget_enabled(world, &[DEFINITION, JUSTIFICATION], false);
 }
 
@@ -89,12 +91,14 @@ fn clear_align(world: &mut BddWorld) {
 
 #[then("Definition in Base View becomes enabled and checked")]
 fn definition_is_free(world: &mut BddWorld) {
+    panel_offers(world, &[DEFINITION]);
     expect::widget_enabled(world, &[DEFINITION], true);
     expect::widget_checked(world, &[DEFINITION], true);
 }
 
 #[then("View Justification becomes enabled")]
 fn justification_is_free(world: &mut BddWorld) {
+    panel_offers(world, &[JUSTIFICATION]);
     expect::widget_enabled(world, &[JUSTIFICATION], true);
 }
 

@@ -75,6 +75,8 @@ pub(super) const ALIGN_HORIZONTAL: &str = "Drawing.AlignHorizontal";
 pub(super) const ALIGN_VERTICAL: &str = "Drawing.AlignVertical";
 pub(super) const ALIGN_IN_POSITION: &str = "Drawing.AlignInPosition";
 
+pub(super) const CROP_VIEW: &str = "Drawing.CropView";
+
 const ALIGN_STEPS: &[(Need, &str)] = &[
     (Need::View, "Select the view to align"),
     (Need::View, "Select base view"),
@@ -162,17 +164,17 @@ const COMMANDS: &[SheetCommand] = &[
     aligned(ALIGN_HORIZONTAL, |it| align_as(it, "horizontal")),
     aligned(ALIGN_VERTICAL, |it| align_as(it, "vertical")),
     aligned(ALIGN_IN_POSITION, |it| align_as(it, "inPosition")),
-    one_shot(
-        "Drawing.CropView",
-        &[
-            (
-                Need::PlaceInView,
-                "Click the first corner of the crop in a view",
-            ),
-            (Need::Place, "Click the opposite corner of the crop"),
+    SheetCommand {
+        id: CROP_VIEW,
+        steps: &[
+            (Need::View, "Select a view or view sketch"),
+            (Need::Place, "Select first corner of the crop"),
+            (Need::Place, "Select second corner of the crop"),
         ],
-        crop,
-    ),
+        repeats: false,
+        stays: true,
+        request: crop,
+    },
 ];
 
 pub(super) fn command(id: &str) -> Option<&'static SheetCommand> {
@@ -299,11 +301,12 @@ fn align_as(picked: &Picked<'_>, alignment: &str) -> Result<WireRequest, String>
 }
 
 fn crop(picked: &Picked<'_>) -> Result<WireRequest, String> {
-    let (b, corners) = picked.location()?;
-    let a = corners
-        .first()
-        .ok_or("expected two corners of the crop, got one")?
-        .at;
+    let [_, SheetPick { at: a, .. }, SheetPick { at: b, .. }] = picked.picks else {
+        let got = picked.picks.len();
+        return Err(format!(
+            "expected a view and two corners of the crop, got {got} clicks"
+        ));
+    };
     let args = AddViewCropArgs {
         view: picked.view_name(0)?,
         shape: "rectangle".into(),

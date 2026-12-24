@@ -5,12 +5,8 @@ use super::{auxiliary, parent, place_auxiliary};
 use crate::{
     steps::{
         drawing::{
-            helpers::sheet_mm_to_screen,
             panel_fields::enter_text,
-            view_ui::{
-                PREVIEW, confirm_view_panel, open_view, provide_model, start_base_view_of,
-                view_on_screen, wait_for_marks,
-            },
+            view_ui::{confirm_view_panel, open_view, place_large_base_view, view_on_screen},
         },
         expect,
         shell::shared::click_control,
@@ -54,14 +50,7 @@ fn assert_parent_scale(world: &BddWorld, factor: f64) {
     expr = "the user starts Base View, selects `{word}`, sets scale to 1:100 and places a second Front base view"
 )]
 fn place_second_large_base_view(world: &mut BddWorld, relative: String) {
-    let model = provide_model(world, &relative);
-    start_base_view_of(world, &model);
-    enter_text(world, "Scale", "1:100");
-    wait_for_marks(world, PREVIEW, 1);
-    let place = sheet_mm_to_screen(world, LARGE_MM);
-    world.click_at(place).expect("click the place of the view");
-    confirm_view_panel(world);
-    assert_eq!(parent(world).name, "VIEW:2");
+    place_large_base_view(world, &relative, "Front", LARGE_MM);
 }
 
 #[given("the user uses that large-model view as the parent")]

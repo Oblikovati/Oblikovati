@@ -1,104 +1,83 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The panels that change a view of the sheet: Break, Break Out, and Slice (#4399).
+//! The view that a panel changes, and the panel of a slice (#4399, #4434).
 
-use super::PanelInput;
+use super::{PanelInput, Values, view_values::view_at};
 use crate::{
-    model::{
-        DrawingBaseViewDefinition, DrawingBreakEdit, DrawingBreakOutDepthMode, DrawingBreakOutEdit,
-        DrawingBreakStyle, DrawingDocument, are_related_views,
-    },
+    model::{DrawingBaseViewDefinition, DrawingDocument, DrawingSliceSpec, are_related_views},
     slices::{
-        wire::{dispatch_wire, encode_json, find_view, wire_err},
-        wire_views_ext::add_slice,
+        view_sketches::sketch_of,
+        wire::{find_view, wire_err},
     },
 };
-use oblikovati_api::wire::{
-    AddBreakViewArgs, AddBreakoutViewArgs, METHOD_DRAWING_VIEWS_ADD_BREAK,
-    METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
-};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::DomainError;
 
-pub(super) fn add_break(
-    doc: &mut DrawingDocument,
-    input: &PanelInput,
-) -> Result<String, DomainError> {
-    let view = target(doc, input)?;
-    let is_vertical = input.shown("orientation")? == "Vertical";
-    let axis = usize::from(is_vertical);
-    let center = [view.center_x_mm, view.center_y_mm][axis];
-    let request = AddBreakViewArgs {
-        parent_view: view.name.clone(),
-        orientation: input.shown("orientation")?.to_ascii_lowercase(),
-        gap_start_mm: input.point("start")?[axis] - center,
-        gap_end_mm: input.point("end")?[axis] - center,
-        ..AddBreakViewArgs::default()
-    };
-    let request = encode_json(&request)?;
-    dispatch_wire(doc, None, &[], METHOD_DRAWING_VIEWS_ADD_BREAK, &request)?;
-    let is_structural = input.shown("break_style")? == "Structural";
-    let edit = DrawingBreakEdit {
-        style: Some(if is_structural {
-            DrawingBreakStyle::Structural
-        } else {
-            DrawingBreakStyle::Rectangular
-        }),
-        gap_mm: Some(input.length("gap")?),
-        ..DrawingBreakEdit::default()
-    };
-    let (view, sheet) = (&view.name, doc.active_sheet());
-    let added = find_view(doc, sheet, view)?.breaks.last();
-    let name = added.map(|item| item.name.clone()).unwrap_or_default();
-    doc.edit_view_break(sheet, view, &name, edit)
-        .map_err(|cause| wire_err("break", cause))?;
-    Ok(format!("Added {name} to view {view}"))
-}
-
-pub(super) fn add_break_out(
-    doc: &mut DrawingDocument,
-    input: &PanelInput,
-) -> Result<String, DomainError> {
-    let view = target(doc, input)?.name;
-    let [center, rim] = [input.point("center")?, input.point("rim")?];
-    let request = AddBreakoutViewArgs {
-        parent_view: view.clone(),
-        boundary_xmm: center[0],
-        boundary_ymm: center[1],
-        radius_mm: (rim[0] - center[0]).hypot(rim[1] - center[1]),
-        ..AddBreakoutViewArgs::default()
-    };
-    let request = encode_json(&request)?;
-    dispatch_wire(doc, None, &[], METHOD_DRAWING_VIEWS_ADD_BREAKOUT, &request)?;
-    let sheet = doc.active_sheet();
-    let added = find_view(doc, sheet, &view)?.break_outs.last();
-    let name = added.map(|item| item.name.clone()).unwrap_or_default();
-    if input.shown("depth")? == DrawingBreakOutDepthMode::FromPoint.label() {
-        let edit = DrawingBreakOutEdit {
-            depth_mode: Some(DrawingBreakOutDepthMode::FromPoint),
-            depth_mm: Some(input.length("depth_mm")?),
-            ..DrawingBreakOutEdit::default()
-        };
-        doc.edit_view_break_out(sheet, &view, &name, edit)
-            .map_err(|cause| wire_err("breakOut", cause))?;
-    }
-    Ok(format!("Added {name} to view {view}"))
-}
-
-pub(super) fn slice(doc: &mut DrawingDocument, input: &PanelInput) -> Result<String, DomainError> {
-    let sheet = doc.active_sheet();
-    let view = target(doc, input)?;
-    let source = find_view(doc, sheet, input.view("source")?)?.clone();
-    if !are_related_views(&doc.sheets()[sheet].views, &view.name, &source.name) {
-        let expected = format!("a view in line with {:?}, got {:?}", view.name, source.name);
-        return Err(wire_err("sliceSource", expected));
-    }
-    let line = [input.point("start")?, input.point("end")?];
-    add_slice(doc, &view, source, line, "")?;
-    Ok(format!("Sliced view {}", view.name))
-}
-
-fn target(
+/// The view that the user clicked, or the view of the change that the browser opened.
+pub(super) fn changed_view(
     doc: &DrawingDocument,
     input: &PanelInput,
+    mode: ToolLaunchMode,
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
-    find_view(doc, doc.active_sheet(), input.view("view")?).cloned()
+    match mode {
+        ToolLaunchMode::Create => find_view(doc, doc.active_sheet(), input.view("view")?).cloned(),
+        ToolLaunchMode::Edit { target_id } => Ok(view_at(doc, target_id.raw())?.1.clone()),
+    }
+}
+
+pub(super) fn commit_slice(
+    doc: &mut DrawingDocument,
+    input: &PanelInput,
+    mode: ToolLaunchMode,
+) -> Result<String, DomainError> {
+    let view = changed_view(doc, input, mode)?;
+    let spec = slice_of(doc, input, &view)?;
+    let (sheet, name) = (doc.active_sheet(), view.name.as_str());
+    let refusal = |cause| wire_err("slice", cause);
+    if mode == ToolLaunchMode::Create {
+        let added = doc.add_view_slice(sheet, name, spec).map_err(refusal)?;
+        return Ok(format!("Added {added} to view {name}"));
+    }
+    let changed = format!("Changed {} of view {name}", spec.name);
+    doc.replace_view_slice(sheet, name, spec).map_err(refusal)?;
+    Ok(changed)
+}
+
+fn slice_of(
+    doc: &DrawingDocument,
+    input: &PanelInput,
+    view: &DrawingBaseViewDefinition,
+) -> Result<DrawingSliceSpec, DomainError> {
+    let (source, sketch) = input.sketch("line_sketch")?;
+    let sheet = doc.active_sheet();
+    if !are_related_views(&doc.sheets()[sheet].views, &view.name, source) {
+        let expected = format!(
+            "a sketch of a view in line with {:?}, got {source:?}",
+            view.name
+        );
+        return Err(wire_err("sliceSource", expected));
+    }
+    let drawn = sketch_of(find_view(doc, sheet, source)?, sketch)?;
+    let line = drawn.only_line().ok_or_else(|| {
+        let count = drawn.entities.len();
+        let expected = format!("one line in sketch {sketch:?}, got {count} curves");
+        wire_err("sliceSource", expected)
+    })?;
+    Ok(DrawingSliceSpec {
+        name: input.item_name().to_owned(),
+        source_view: source.to_owned(),
+        source_sketch: sketch.to_owned(),
+        slice_line_mm: line,
+        slice_whole_part: input.is_checked("whole_part")?,
+    })
+}
+
+pub(super) fn values_of(spec: &DrawingSliceSpec) -> Values {
+    let sketch = format!("sketch:{}/{}", spec.source_view, spec.source_sketch);
+    Values::from([
+        ("line_sketch".into(), PanelValue::Selection(vec![sketch])),
+        (
+            "whole_part".into(),
+            PanelValue::Toggle(spec.slice_whole_part),
+        ),
+    ])
 }

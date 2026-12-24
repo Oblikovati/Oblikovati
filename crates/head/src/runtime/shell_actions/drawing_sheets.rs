@@ -105,6 +105,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.require_active(*drawing)?;
                 self.turn_sheet_text(note, *clockwise)
             }
+            Sheet::SelectItem { drawing, .. }
+            | Sheet::EditItem { drawing, .. }
+            | Sheet::DeleteItem { drawing, .. }
+            | Sheet::ShowCropLines { drawing, .. } => {
+                self.require_active(*drawing)?;
+                self.run_item_action(action)
+            }
             other => self.run_section_action(other),
         }
     }

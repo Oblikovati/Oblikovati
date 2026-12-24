@@ -355,6 +355,13 @@ pub(crate) fn menu_item_enabled(ui: &imgui::Ui, label: &str, enabled: bool) -> b
     clicked
 }
 
+pub(crate) fn menu_item_checked(ui: &imgui::Ui, label: &str, checked: bool) -> bool {
+    let clicked = ui.menu_item_config(label).selected(checked).build();
+    let role = GuiAccessibleRole::ListItem;
+    record_last_item_checked(ui, role, label, true, Some(checked));
+    clicked
+}
+
 pub(crate) fn menu_item_shortcut(
     ui: &imgui::Ui,
     label: &str,

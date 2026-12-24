@@ -55,6 +55,8 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     /// The answer to the notice before a component is suppressed or comes back.
     AnswerSuppression(bool),
+    /// The user read the message about the sheet.
+    CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.

@@ -143,7 +143,11 @@ impl SheetPresenter<'_> {
         let start = match spec.depth_mode {
             DrawingBreakOutDepthMode::ThroughPart => return Ok(Ok((window, None))),
             DrawingBreakOutDepthMode::FromPoint => spec.depth_point_mm.unwrap_or(middle(outline)),
-            mode => return Ok(Err(unsupported_depth(shown.view, spec, mode))),
+            DrawingBreakOutDepthMode::ToSketch | DrawingBreakOutDepthMode::ToHole => {
+                let height = self.depth_in_other_view(shown, spec)?;
+                let pocket = height.map(|height| (window, Some(height)));
+                return Ok(pocket.ok_or_else(|| missing_depth(shown.view, spec)));
+            }
         };
         let at = shown.sheet.point_at_center_offset(start);
         let front = EvaluatedPart::front_height(&self.instances, shown.projection(), at)?;
@@ -157,6 +161,31 @@ impl SheetPresenter<'_> {
                     "a depth point on the model",
                 )
             }))
+    }
+
+    /// A related view shows the hole or the sketch at the depth. Its middle is the middle of the
+    /// model too, thus the direction to the point gives the height in this view.
+    fn depth_in_other_view(
+        &self,
+        shown: &ModelView<'_>,
+        spec: &DrawingBreakOutSpec,
+    ) -> Result<Option<f64>, DomainError> {
+        let source = spec.depth_view.as_deref();
+        let source = source.and_then(|name| self.view_named(name));
+        let sketch = spec.depth_sketch.as_deref();
+        let point = source.and_then(|source| match sketch {
+            Some(name) => {
+                let mut sketches = source.sketches.iter();
+                sketches.find(|it| it.name == name)?.first_middle()
+            }
+            None => spec.depth_point_mm,
+        });
+        let Some((source, point)) = source.zip(point) else {
+            return Ok(None);
+        };
+        let at = SheetPlacement::of_view(source).point_at_center_offset(point);
+        let to_point = frame_of(source)?.direction(at);
+        Ok(Some(dot(to_point, shown.frame.toward_viewer)))
     }
 
     /// A slice line beside the model changes nothing on the sheet, and the view reports it.
@@ -312,15 +341,11 @@ fn missed_slice(view: &DrawingBaseViewDefinition, spec: &DrawingSliceSpec) -> De
     )
 }
 
-fn unsupported_depth(
-    view: &DrawingBaseViewDefinition,
-    spec: &DrawingBreakOutSpec,
-    mode: DrawingBreakOutDepthMode,
-) -> Defect {
+fn missing_depth(view: &DrawingBaseViewDefinition, spec: &DrawingBreakOutSpec) -> Defect {
     Defect::new(
         "drawing.breakOut.depthMode",
         format!("{}/{}", view.name, spec.name),
-        mode.label(),
-        "From Point or Through Part: the document keeps no reference to a hole or a sketch depth",
+        spec.depth_mode.label(),
+        "a hole or a sketch in a related view of the sheet",
     )
 }

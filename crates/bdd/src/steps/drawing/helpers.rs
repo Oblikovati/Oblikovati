@@ -11,9 +11,8 @@ use crate::{
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
-        AddBaseViewArgs, AddProjectedViewArgs, AddSheetArgs, DrawingAnnotationInfo,
-        DrawingDimensionInfo, DrawingViewInfo, SetActiveSheetArgs, SetModelReferenceArgs,
-        SheetInfo,
+        AddBaseViewArgs, AddSheetArgs, DrawingAnnotationInfo, DrawingDimensionInfo,
+        DrawingViewInfo, SetActiveSheetArgs, SetModelReferenceArgs, SheetInfo,
     },
 };
 use std::time::Duration;
@@ -212,31 +211,6 @@ pub(crate) fn activate_sheet_wire(world: &mut BddWorld, name: &str) {
     refresh_drawing_state(world);
 }
 
-pub(crate) fn add_projected_view_wire(
-    world: &mut BddWorld,
-    parent: &str,
-    name: &str,
-    x: f64,
-    y: f64,
-) -> String {
-    record_wire(world, "drawingViews.addProjected");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_projected(&AddProjectedViewArgs {
-            base_view: parent.into(),
-            name: name.into(),
-            direction: "right".into(),
-            center_xmm: x,
-            center_ymm: y,
-        })
-        .expect("drawingViews.addProjected should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name.clone());
-    added.view.name
-}
-
 pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     wait_for(WIDGET_WAIT_TIMEOUT, || world.find_widget(query).ok()).unwrap_or_else(|| {
         panic!(
@@ -310,23 +284,12 @@ pub(crate) fn open_ribbon_tab(world: &mut BddWorld, tab: &str) {
     let _ = click_widget_live(world, tab);
 }
 
-pub(crate) fn expand_sheet_browser(world: &mut BddWorld) {
-    let sheet = world
-        .drawing
-        .active_sheet
-        .clone()
-        .unwrap_or_else(|| "Sheet:1".into());
-    let _ = right_click_widget_live(world, &sheet);
-    let _ = click_widget_live(world, "Expand All Children");
-}
-
 pub(crate) fn capture_drawing_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
 }
 
 pub(crate) use super::canvas_coords::{
-    click_until_any_widget, click_until_widget, click_widget_until_any_widget,
-    right_click_until_widget, sheet_mm_to_screen,
+    click_until_widget, click_widget_until_any_widget, right_click_until_widget, sheet_mm_to_screen,
 };
 
 pub(crate) fn find_bounds(
@@ -370,11 +333,14 @@ fn panic_missing_menu_item(world: &BddWorld, label: &str) -> ! {
 
 /// Click a dialog button or tab below the Ribbon (`role == "button" | "tab"`), polling up to 3s.
 pub(crate) fn click_dialog_button_live(world: &mut BddWorld, name: &str) {
-    let center = wait_for(WIDGET_WAIT_TIMEOUT, || {
-        find_dialog_button_center(world, name)
-    })
-    .unwrap_or_else(|| panic!("dialog button {name:?} not found"));
-    world.click_at(center).expect("click dialog button");
+    let button = wait_for(WIDGET_WAIT_TIMEOUT, || find_dialog_button_node(world, name))
+        .unwrap_or_else(|| panic!("dialog button {name:?} not found"));
+    let shown = world.scroll_into_view(button);
+    let place = shown.map(|button| button.center());
+    match place {
+        Ok(Some(center)) => world.click_at(center).expect("click dialog button"),
+        hidden => panic!("dialog button {name:?}: expected it on the screen, got {hidden:?}"),
+    };
     std::thread::sleep(Duration::from_millis(80));
 }
 
@@ -403,10 +369,6 @@ pub(crate) fn wait_for_dialog_button_enabled(
             find_dialog_button_node(world, name)
         )
     })
-}
-
-fn find_dialog_button_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {
-    find_dialog_button_node(world, name).and_then(|n| n.center())
 }
 
 fn find_dialog_button_node(world: &BddWorld, name: &str) -> Option<A11yNode> {

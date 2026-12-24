@@ -14,7 +14,7 @@ use crate::runtime::tests::{
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetScene};
-use oblikovati_gui::{GuiSheetTool, GuiShellAction, PropertyPanelEvent};
+use oblikovati_gui::{GuiDrawingSheetAction, GuiSheetTool, GuiShellAction, PropertyPanelEvent};
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::{Value, json};
 use std::f64::consts::PI;
@@ -355,10 +355,67 @@ fn crop_and_align_change_the_selected_view() {
     click_sheet(&mut rt, [200.0, 165.0]);
     click_sheet(&mut rt, [100.0, 150.0]);
     rt.start_command("Drawing.CropView").unwrap();
+    click_sheet(&mut rt, [100.0, 150.0]);
     click_sheet(&mut rt, [110.0, 145.0]);
     click_sheet(&mut rt, [90.0, 155.0]);
     let status = rt.status_message().to_owned();
     let listed = call_wire(&mut rt, METHOD_DRAWING_VIEWS_LIST, json!({}));
     assert_eq!(listed["views"][1]["centerYmm"], json!(150.0), "{status}");
     assert_eq!(listed["views"][0]["cropCount"], json!(1), "{status}");
+}
+
+#[test]
+fn a_break_is_made_with_clicks_and_the_browser_edits_and_deletes_it() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [_, drawing]) = block_drawing();
+    rt.start_command("Drawing.BreakView").unwrap();
+    assert!(!rt.shell.property_panel().spec().is_some(), "no view yet");
+    for at in [[100.0, 150.0], [95.0, 150.0], [105.0, 150.0]] {
+        click_sheet(&mut rt, at);
+    }
+    assert!(
+        !rt.shell.property_panel().spec().is_some(),
+        "{}",
+        rt.status_message()
+    );
+    let items = |rt: &Runtime| rt.active_sheet().unwrap().items.clone();
+    let [item] = <[_; 1]>::try_from(items(&rt)).expect("one break");
+    let (view, item) = (item.view, item.name);
+    let act = |rt: &mut Runtime, action| rt.run_sheet_action(&action);
+    let key = || (view.clone(), item.clone());
+    let (view, item) = key();
+    act(
+        &mut rt,
+        GuiDrawingSheetAction::SelectItem {
+            drawing,
+            view,
+            item,
+        },
+    )
+    .unwrap();
+    assert_eq!(rt.selected_item_lines().len(), 2);
+    let (view, item) = key();
+    act(
+        &mut rt,
+        GuiDrawingSheetAction::EditItem {
+            drawing,
+            view,
+            item,
+        },
+    )
+    .unwrap();
+    assert!(rt.shell.property_panel().spec().is_some());
+    rt.escape_active_interaction();
+    let (view, item) = key();
+    act(
+        &mut rt,
+        GuiDrawingSheetAction::DeleteItem {
+            drawing,
+            view,
+            item,
+        },
+    )
+    .unwrap();
+    show(&mut rt);
+    assert!(items(&rt).is_empty() && rt.selected_item_lines().is_empty());
 }

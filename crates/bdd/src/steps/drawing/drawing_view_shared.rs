@@ -14,51 +14,6 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{DrawingCurveSegment, DrawingViewInfo, ViewCurvesArgs};
-
-pub(crate) fn sheet_mm_to_screen(world: &BddWorld, x_mm: f64, y_mm: f64) -> [i16; 2] {
-    crate::steps::drawing::helpers::sheet_mm_to_screen(world, [x_mm, y_mm])
-}
-
-pub(crate) fn view_bounds_mm(
-    world: &BddWorld,
-    view: &DrawingViewInfo,
-) -> Option<([f64; 2], [f64; 2])> {
-    let segs = world
-        .client()
-        .ok()?
-        .drawing_views()
-        .curves(&ViewCurvesArgs {
-            view: view.name.clone(),
-        })
-        .ok()?
-        .segments
-        .unwrap_or_default();
-    segment_bounds_mm(&segs)
-}
-
-/// Axis-aligned `(min, max)` sheet box of `segs`, or `None` for an empty list.
-fn segment_bounds_mm(segs: &[DrawingCurveSegment]) -> Option<([f64; 2], [f64; 2])> {
-    let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
-    let (mut max_x, mut max_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
-    for s in segs {
-        min_x = min_x.min(s.ax).min(s.bx);
-        min_y = min_y.min(s.ay).min(s.by);
-        max_x = max_x.max(s.ax).max(s.bx);
-        max_y = max_y.max(s.ay).max(s.by);
-    }
-    min_x
-        .is_finite()
-        .then_some(([min_x, min_y], [max_x, max_y]))
-}
-
-pub(crate) fn view_center_screen(world: &BddWorld, view: &DrawingViewInfo) -> [i16; 2] {
-    let [cx, cy] = view_bounds_mm(world, view)
-        .map_or([view.center_xmm, view.center_ymm], |(lo, hi)| {
-            [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5]
-        });
-    sheet_mm_to_screen(world, cx, cy)
-}
 
 #[given("the user leaves the placed base view visible")]
 fn leave_base_view(world: &mut BddWorld) {

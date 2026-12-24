@@ -63,7 +63,7 @@ fn parse_is_diameter(raw: &str) -> Result<bool, DomainError> {
 
 /// The nearest circle of the model or of a sketch on the view.
 fn circle_at(target: &DimensionTarget<'_>, pick: [f64; 2]) -> Result<PickedCircle, DomainError> {
-    let geometry = extract_view_geometry(target.views, target.view, target.part)?;
+    let geometry = extract_view_geometry(target.views, target.view, target.models)?;
     let arcs = geometry.arcs.iter().copied();
     let nearest = arcs.min_by(|a, b| {
         a.distance_to_point(pick)

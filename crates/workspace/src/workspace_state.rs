@@ -24,7 +24,7 @@ use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{
     Document, DocumentId, DocumentKind, FileIdentity, GuidSource, SystemGuidSource,
 };
-use oblikovati_part::{EvaluatedPart, PartDocument};
+use oblikovati_part::PartDocument;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -396,11 +396,6 @@ impl WorkspaceState {
         self.host_ext
             .replaced_refs
             .retain(|(owner, _)| *owner != id);
-    }
-
-    pub(crate) fn linked_part_snapshot(&self, id: DocumentId) -> Option<Arc<EvaluatedPart>> {
-        let source = self.dependencies.primary_source_of(id)?;
-        self.dependencies.part_snapshot(source).cloned()
     }
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {

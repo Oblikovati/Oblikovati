@@ -60,7 +60,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the panel of a tool. A text has its own window, which opens after the click for the
     /// location; a panel in front of that window takes the keyboard and the mouse from it.
     pub(in crate::runtime) fn open_tool_panel(&mut self, spec: PropertyPanelSpec) {
-        if is_text_command(&spec.command_id) || self.draws_section_line() {
+        if is_text_command(&spec.command_id) || self.keeps_panel_closed() {
             self.shell.close_property_panel();
             return;
         }
@@ -300,7 +300,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let selected = values.iter().find(|[name, ..]| *name == session.name);
         Some(GuiTextEditor {
             text: session.text.clone(),
-            format: format_choices(tool),
+            format: format_choices(tool, session.fields),
             property: property_choices(session, source, &values),
             inserted: selected.map_or_else(String::new, |[.., inserted]| inserted.clone()),
             is_text_at_left: self.is_text_at_left(tool),
@@ -352,7 +352,7 @@ fn text_of(
 
 /// The lists for the look of the letters. A list with one option shows a value that the user
 /// cannot change here.
-fn format_choices(tool: &dyn InteractiveTool) -> Vec<GuiTextChoice> {
+fn format_choices(tool: &dyn InteractiveTool, fields: Fields) -> Vec<GuiTextChoice> {
     let panel = tool.panel_spec();
     let controls = panel.sections.iter().flat_map(|section| &section.controls);
     let lists: Vec<_> = controls
@@ -367,7 +367,9 @@ fn format_choices(tool: &dyn InteractiveTool) -> Vec<GuiTextChoice> {
         })
         .collect();
     let list = |id: &'static str, label, fixed: &str| {
-        let own = lists.iter().find(|(own, ..)| *own == id);
+        // The style in the panel of a view is for its lines, not for its caption.
+        let is_note = fields == NOTE_FIELDS;
+        let own = lists.iter().find(|(own, ..)| is_note && *own == id);
         let fixed = || (vec![fixed.to_owned()], fixed.to_owned());
         let (options, selected) = own.map_or_else(fixed, |(_, options, selected)| {
             (options.clone(), selected.clone())

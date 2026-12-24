@@ -2,7 +2,7 @@
 //! Integration tests for extended `drawing.*` wire endpoints in `oblikovati-drawing` (#4301).
 
 use oblikovati_api::wire::*;
-use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingModels};
 use oblikovati_foundation::{Dimension, Quantity};
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
@@ -14,8 +14,14 @@ fn call(
     payload: Value,
 ) -> Value {
     let raw = payload.to_string();
-    let reply = DrawingCommandSlice::dispatch_wire_with_params(doc, None, params, method, &raw)
-        .unwrap_or_else(|err| panic!("{method} failed: {err}"));
+    let reply = DrawingCommandSlice::dispatch_wire_with_params(
+        doc,
+        &DrawingModels::default(),
+        params,
+        method,
+        &raw,
+    )
+    .unwrap_or_else(|err| panic!("{method} failed: {err}"));
     serde_json::from_str(&reply).expect("decode reply")
 }
 
@@ -26,16 +32,28 @@ fn query(
     payload: Value,
 ) -> Value {
     let raw = payload.to_string();
-    let reply = DrawingCommandSlice::dispatch_query_with_params(doc, None, params, method, &raw)
-        .unwrap_or_else(|err| panic!("{method} query failed: {err}"));
+    let reply = DrawingCommandSlice::dispatch_query_with_params(
+        doc,
+        &DrawingModels::default(),
+        params,
+        method,
+        &raw,
+    )
+    .unwrap_or_else(|err| panic!("{method} query failed: {err}"));
     serde_json::from_str(&reply).expect("decode reply")
 }
 
 fn call_err(doc: &mut DrawingDocument, method: &str, payload: Value) -> String {
     let raw = payload.to_string();
-    DrawingCommandSlice::dispatch_wire_with_params(doc, None, &[], method, &raw)
-        .expect_err("expected named decline")
-        .to_string()
+    DrawingCommandSlice::dispatch_wire_with_params(
+        doc,
+        &DrawingModels::default(),
+        &[],
+        method,
+        &raw,
+    )
+    .expect_err("expected named decline")
+    .to_string()
 }
 
 fn temp_dxf_path(tag: &str) -> std::path::PathBuf {
@@ -123,7 +141,7 @@ fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
     // Empty path must fail with offending value.
     let empty_err = DrawingCommandSlice::dispatch_query_with_params(
         &doc,
-        None,
+        &DrawingModels::default(),
         &[],
         METHOD_DRAWING_EXPORT_DXF,
         r#"{"path":"   "}"#,

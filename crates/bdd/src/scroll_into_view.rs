@@ -5,6 +5,9 @@ use crate::{a11y::A11yNode, world::BddWorld};
 
 /// More rounds than the longest list needs, thus an endless search stops with a clear reason.
 const ROUNDS: usize = 80;
+const BUTTON: &str = "button";
+/// The roles of the rows of a list.
+const ROWS: [&str; 2] = ["list item", "tree item"];
 
 impl BddWorld {
     /// The node with its place on the screen, after the wheel turns that show it.
@@ -23,8 +26,8 @@ impl BddWorld {
             node = same_node(&self.query_widgets()?, &node).unwrap_or(node);
         }
         Err(format!(
-            "row {:?}: expected it on the screen after {ROUNDS} turns of the wheel",
-            node.name
+            "{} {:?}: expected it on the screen after {ROUNDS} turns of the wheel",
+            node.role, node.name
         ))
     }
 }
@@ -36,16 +39,22 @@ struct WheelTurn {
 }
 
 /// Rows of one list follow one another in the tree, thus the nearest row on the screen is in the
-/// same list, and its side gives the direction.
+/// same list, and its side gives the direction. The controls of a panel have different roles.
 fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode) -> Option<WheelTurn> {
     let position = nodes.iter().position(|node| is_same(node, wanted))?;
-    let place = |index: usize| {
-        nodes[index]
-            .center()
-            .filter(|_| nodes[index].role == wanted.role)
+    // A closed list of a panel has the role of a row too, but it shows its value.
+    let is_row = ROWS.contains(&&*wanted.role) && wanted.value.is_empty();
+    let is_near = |node: &A11yNode| match is_row {
+        true => node.role == wanted.role,
+        // OK stands below the part of a panel that scrolls, thus only a field gives the place.
+        false => node.role != BUTTON,
     };
+    let place = |index: usize| nodes[index].center().filter(|_| is_near(&nodes[index]));
     // A list stands between other controls, and a closed list above it has the same role.
-    let in_list = |at: &usize| !["button", "dialog", "tab", "menu"].contains(&&*nodes[*at].role);
+    let in_list = |at: &usize| match nodes[*at].role.as_str() {
+        BUTTON => !is_row,
+        role => !["dialog", "tab", "menu"].contains(&role),
+    };
     let mut above = (0..position).rev().take_while(in_list);
     let mut below = (position + 1..nodes.len()).take_while(in_list);
     let before = above.find_map(|at| Some((position - at, place(at)?)));

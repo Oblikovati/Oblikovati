@@ -26,7 +26,8 @@ impl GuiShellAction {
                 .is_some_and(|path| std::path::Path::new(path).is_absolute()),
             Self::DismissConstraintDialog
             | Self::MakeRefusedDimensionDriven
-            | Self::AnswerSuppression(_) => true,
+            | Self::AnswerSuppression(_)
+            | Self::CloseSheetNotice => true,
             Self::OpenAssemblyBom => {
                 state.document.is_some()
                     && state.document_type == Some(oblikovati_api::types::DOCUMENT_ASSEMBLY)

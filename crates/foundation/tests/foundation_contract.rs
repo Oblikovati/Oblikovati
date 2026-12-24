@@ -10,8 +10,6 @@ mod attributes;
 mod file_identity;
 #[path = "foundation_contract/identity.rs"]
 mod identity;
-#[path = "foundation_contract/identity_index.rs"]
-mod identity_index;
 #[path = "foundation_contract/identity_record.rs"]
 mod identity_record;
 #[path = "foundation_contract/interests.rs"]

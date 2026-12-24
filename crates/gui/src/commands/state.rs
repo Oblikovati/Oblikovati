@@ -101,6 +101,8 @@ pub struct GuiCommandState {
     pub pattern_window: Option<crate::GuiPatternWindow>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// A message about the sheet that the user must confirm.
+    pub sheet_notice: Option<String>,
     /// The Place Component window is open.
     pub choosing_component: bool,
     /// Components below the last click, for Select Other.

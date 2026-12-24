@@ -206,6 +206,24 @@ impl DrawingViewSketchSpec {
         None
     }
 
+    /// The two ends of the line, when the sketch has one line and no other curve.
+    pub fn only_line(&self) -> Option<[[f64; 2]; 2]> {
+        match self.entities.as_slice() {
+            [DrawingViewSketchEntity::Line { start_mm, end_mm }] => Some([*start_mm, *end_mm]),
+            _ => None,
+        }
+    }
+
+    /// The middle of the first curve, relative to the middle of the view.
+    pub(crate) fn first_middle(&self) -> Option<[f64; 2]> {
+        let half = |a: [f64; 2], b: [f64; 2]| [0, 1].map(|k| 0.5 * (a[k] + b[k]));
+        Some(match *self.entities.first()? {
+            DrawingViewSketchEntity::Line { start_mm, end_mm } => half(start_mm, end_mm),
+            DrawingViewSketchEntity::Circle { center_mm, .. } => center_mm,
+            DrawingViewSketchEntity::Rectangle { min_mm, max_mm } => half(min_mm, max_mm),
+        })
+    }
+
     /// Whether the sketch contains a closed profile usable as a crop boundary.
     pub fn has_closed_profile(&self) -> bool {
         self.closed_crop_boundary().is_some()
@@ -278,6 +296,7 @@ impl DrawingDocument {
                 ))
             })?;
         sketch.entities = entities;
+        let line = sketch.only_line();
         let updated_boundary = sketch.closed_crop_boundary();
         if let Some(boundary) = updated_boundary {
             if let Some(crop) = view.crop.as_mut()
@@ -290,6 +309,11 @@ impl DrawingDocument {
                 sketch_name,
                 &boundary,
             );
+        }
+        let slices = sheet.views.iter_mut().flat_map(|view| &mut view.slices);
+        for slice in slices.filter(|it| it.is_cut_by(view_name, sketch_name)) {
+            // A slice needs exactly one line, thus it keeps the line that it had.
+            slice.slice_line_mm = line.unwrap_or(slice.slice_line_mm);
         }
         Ok(())
     }

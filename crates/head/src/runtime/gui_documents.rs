@@ -64,6 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_placement(&mut commands);
         self.apply_select_other(&mut commands);
         commands.suppression_notice = self.frame.waiting_suppression.is_some();
+        commands.sheet_notice.clone_from(&self.frame.sheet_notice);
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);

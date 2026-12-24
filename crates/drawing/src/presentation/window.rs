@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The saved outlines of a view as planar windows, in millimetres from the centre of the view.
 
-use crate::model::{DetailFenceShape, DrawingCropBoundary, DrawingDetailSpec};
-use oblikovati_foundation::PlanarWindow;
+use crate::model::{
+    DetailFenceShape, DrawingBaseViewDefinition, DrawingCropBoundary, DrawingDetailSpec,
+};
+use oblikovati_foundation::{PlanarArc, PlanarCurve, PlanarWindow};
+use std::f64::consts::TAU;
 
 pub(crate) fn boundary_window(boundary: &DrawingCropBoundary) -> PlanarWindow {
     match *boundary {
@@ -18,6 +21,36 @@ pub(crate) fn boundary_window(boundary: &DrawingCropBoundary) -> PlanarWindow {
             radius: radius_mm,
         },
     }
+}
+
+/// The closed line of a boundary on the sheet that has `view`.
+pub(crate) fn boundary_ring(
+    view: &DrawingBaseViewDefinition,
+    boundary: &DrawingCropBoundary,
+) -> Vec<[f64; 2]> {
+    let on_sheet = |[x, y]: [f64; 2]| [x + view.center_x_mm, y + view.center_y_mm];
+    match *boundary {
+        DrawingCropBoundary::Rectangular {
+            min_mm: a,
+            max_mm: b,
+        } => [a, [b[0], a[1]], b, [a[0], b[1]], a].map(on_sheet).to_vec(),
+        DrawingCropBoundary::Circular {
+            center_mm,
+            radius_mm,
+        } => circle_line(on_sheet(center_mm), radius_mm),
+    }
+}
+
+/// Points of a circle for the display.
+pub(crate) fn circle_line(center: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
+    let circle = PlanarCurve::Arc(PlanarArc {
+        center,
+        axis: [1.0, 0.0],
+        radii: [radius; 2],
+        start: 0.0,
+        sweep: TAU,
+    });
+    circle.display_points(crate::DISPLAY_MESH.chord_error)
 }
 
 /// The fence of a detail around its own centre.

@@ -271,6 +271,28 @@ fn the_text_window_inserts_a_value_changes_a_style_and_takes_both_answers() {
     }
 }
 
+#[test]
+fn escape_answers_the_text_window_with_cancel() {
+    use crate::{GuiKey, GuiRichText, GuiTextEdit, GuiTextEditor};
+    let mut fixture = DialogFixture::new(GuiCommandState {
+        text_editor: Some(GuiTextEditor {
+            text: GuiRichText::plain("Hull"),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let mut found = Vec::new();
+    for _ in 0..3 {
+        fixture.frame(&[], &mut found);
+    }
+    let press = GuiInputEvent::Key {
+        key: GuiKey::Escape,
+        pressed: true,
+    };
+    fixture.frame(&[press], &mut found);
+    assert_eq!(found, [GuiShellAction::EditText(GuiTextEdit::Cancel)]);
+}
+
 fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
     let mut state = GuiCommandState::default();
     state.section_view.session = Some(GuiSectionViewSession {

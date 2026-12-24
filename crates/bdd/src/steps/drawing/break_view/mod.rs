@@ -1,104 +1,87 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for `features/drawing/break-view/break-view.feature` (#4301).
+//! Black-box Cucumber steps for `features/drawing/break-view/break-view.feature` (#4434).
 
 mod create_steps;
 mod manage_steps;
 
 use crate::{
-    steps::drawing::{
-        break_out::sheet_mm_to_screen_live,
-        helpers::{
-            add_projected_view_wire, click_widget_live, ensure_base_view, ensure_drawing_document,
-            list_views, open_ribbon_tab, record_wire, refresh_drawing_state, set_model_reference,
-            wait_for_widget,
+    steps::{
+        drawing::{
+            frame_probe::upright_line_part,
+            helpers::sheet_mm_to_screen,
+            view_ui::{marks, middle, start_view_command, view_corners_mm, view_on_screen},
         },
+        expect,
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::AddBaseViewArgs;
 
-pub(super) fn view_screen_point(
-    world: &BddWorld,
-    view_name: &str,
-    dx_mm: f64,
-    dy_mm: f64,
-) -> [i16; 2] {
-    let (vx, vy) = list_views(world)
-        .into_iter()
-        .find(|v| v.name == view_name)
-        .map_or((160.0, 140.0), |v| (v.center_xmm, v.center_ymm));
-    sheet_mm_to_screen_live(world, [vx + dx_mm, vy + dy_mm])
+const PANEL: &str = "Break";
+const GUIDE: &str = "Break Guide";
+const PROPAGATE: &str = "Propagate to parent view";
+const SELECT_VIEW: &str = "Select a view or view sketch";
+const SELECT_START: &str = "Select the start point of material to be removed";
+const SELECT_END: &str = "Select the end point of material to be removed";
+/// The two ends of the removed part, as parts of the length of the view.
+const ENDS: [f64; 2] = [0.33, 0.67];
+/// The ink on the side of the box of a break line. The teeth of the first style touch it many
+/// times, and the one symbol of the second style only at one place.
+const JAGGED_INK: f64 = 0.2;
+
+/// Start Break, and select a view on the sheet.
+fn open_form(world: &mut BddWorld, view: &str) {
+    start_view_command(world, "Break");
+    expect::status(world, &[SELECT_VIEW]);
+    select_view(world, view);
 }
 
-pub(super) fn parse_scale(text: &str) -> f64 {
-    if let Some((num, den)) = text.split_once(':') {
-        let n: f64 = num.trim().parse().unwrap_or(1.0);
-        let d: f64 = den.trim().parse().unwrap_or(1.0);
-        if d > 0.0 {
-            return n / d;
-        }
+fn select_view(world: &mut BddWorld, view: &str) {
+    click_view(world, view);
+    expect::panel_open(world, &[PANEL], true);
+}
+
+fn click_view(world: &mut BddWorld, view: &str) {
+    let at = middle(view_on_screen(world, view));
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click the view {view:?}: {cause}"));
+    world.drawing.selected_view = Some(view.to_owned());
+}
+
+/// The view that the user selected last for a break.
+fn target(world: &BddWorld) -> String {
+    let view = world.drawing.selected_view.clone();
+    view.expect("a view that the user selected for a break")
+}
+
+/// The place on the screen at a part of the length of the selected view, on the axis that the break
+/// shortens.
+fn place_along(world: &BddWorld, axis: usize, part: f64) -> [i16; 2] {
+    let [low, high] = view_corners_mm(world, &target(world));
+    let mut at = [0, 1].map(|k| 0.5 * (low[k] + high[k]));
+    at[axis] = low[axis] + part * (high[axis] - low[axis]);
+    sheet_mm_to_screen(world, at)
+}
+
+fn click_end(world: &mut BddWorld, axis: usize, part: f64) {
+    let at = place_along(world, axis, part);
+    let clicked = world.click_at(at);
+    clicked.unwrap_or_else(|cause| panic!("click the end of a break at {at:?}: {cause}"));
+}
+
+/// The length of a view on the sheet along one axis.
+fn length_mm(world: &BddWorld, view: &str, axis: usize) -> f64 {
+    let [low, high] = view_corners_mm(world, view);
+    high[axis] - low[axis]
+}
+
+/// The marks with a name show jagged lines, or lines with one symbol.
+fn assert_jagged(world: &mut BddWorld, name: &str, jagged: bool) {
+    for [x, y, _, height] in marks(world, name) {
+        let part = upright_line_part(world, [x, y], y + height);
+        assert_eq!(
+            part > JAGGED_INK,
+            jagged,
+            "{name} at {x}, {y}: ink on {part:.2} of its side, jagged lines have {JAGGED_INK}"
+        );
     }
-    text.trim().parse().unwrap_or(1.0)
-}
-
-pub(super) fn place_base_at_scale(world: &mut BddWorld, relative: &str, scale_text: &str) {
-    ensure_drawing_document(world);
-    set_model_reference(world, relative);
-    let scale = parse_scale(scale_text);
-    record_wire(world, "drawingViews.addBase");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name: "VIEW1".into(),
-            orientation: "front".into(),
-            scale,
-            center_xmm: 160.0,
-            center_ymm: 100.0,
-            ..Default::default()
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name);
-}
-
-pub(super) fn ensure_break_base(world: &mut BddWorld) -> String {
-    ensure_drawing_document(world);
-    if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
-        return base.name;
-    }
-    ensure_base_view(world, "VIEW1", 160.0, 100.0)
-}
-
-pub(super) fn ensure_break_projected(world: &mut BddWorld) -> String {
-    if let Some(proj) = list_views(world)
-        .into_iter()
-        .find(|v| v.projected && v.name != "AUX1")
-    {
-        return proj.name;
-    }
-    let base = ensure_break_base(world);
-    add_projected_view_wire(world, &base, "VIEW2", 160.0, 210.0)
-}
-
-pub(super) fn ensure_break_auxiliary(world: &mut BddWorld) -> String {
-    if let Some(aux) = list_views(world)
-        .into_iter()
-        .find(|v| v.type_ == "auxiliary" || v.name == "AUX1")
-    {
-        return aux.name;
-    }
-    let base = ensure_break_base(world);
-    add_projected_view_wire(world, &base, "AUX1", 260.0, 190.0)
-}
-
-pub(super) fn open_break_form(world: &mut BddWorld, target_view: &str) {
-    open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_live(world, "Break");
-    let _ = wait_for_widget(world, "view or view sketch");
-    let pt = view_screen_point(world, target_view, 0.0, 0.0);
-    crate::steps::drawing::helpers::click_until_widget(world, pt, "Propagate to parent view");
-    let _ = wait_for_widget(world, "Propagate to parent view");
-    world.drawing.selected_view = Some(target_view.into());
 }

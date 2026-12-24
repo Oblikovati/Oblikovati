@@ -286,7 +286,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
+        let refused = !res.error.is_empty();
         self.record_field_edit_feedback(res.error, res.prompt);
+        if !refused {
+            self.show_missing_click();
+        }
     }
 
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {

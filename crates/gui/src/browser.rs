@@ -5,6 +5,7 @@ pub(crate) mod browser_drawing_sheet;
 pub(crate) mod drawing_tree;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::drawing_view_rows::DrawingViewRows;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
 use oblikovati_foundation::DocumentSketchId;
@@ -215,24 +216,19 @@ impl BrowserTree<'_> {
             let guide_top = self.ui.cursor_screen_pos()[1];
             for (row, name) in rows.iter().enumerate() {
                 let raw_name = name.split(" (").next().unwrap_or(name);
-                let selected = view.selected_row == Some((branch, row))
-                    || (branch > 0 && view.selected_drawing_view.as_deref() == Some(raw_name));
-                let children = drawing_tree::projected_children(drawing, branch, name);
+                let selected = view.selected_row == Some((branch, row));
+                if let Some((sheet, shown)) = drawing_tree::view_at_row(drawing, branch, raw_name) {
+                    let rows = DrawingViewRows {
+                        ui: self.ui,
+                        sheet,
+                        drawing: self.state.document,
+                        expansion: self.expansion,
+                    };
+                    rows.show((shown, name), view, actions);
+                    continue;
+                }
                 let chosen = if name == drawing_tree::SHEET_TITLE_BLOCK {
                     drawing_tree::title_block_row(self.ui, self.expansion, selected, view)
-                } else if !children.is_empty() {
-                    drawing_tree::nested_view_row(
-                        self.ui,
-                        drawing,
-                        self.state.document,
-                        self.expansion,
-                        selected,
-                        (branch, row),
-                        name,
-                        &children,
-                        view,
-                        actions,
-                    )
                 } else {
                     let clicked = self
                         .ui
@@ -242,7 +238,6 @@ impl BrowserTree<'_> {
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);
                     let shown = (drawing, self.state.document);
                     let min = self.ui.item_rect_min();
-                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
                     drawing_tree::use_sheet_format(self.ui, shown, (branch, row), actions);
                     browser_art::prefix(
                         self.ui,
@@ -253,8 +248,9 @@ impl BrowserTree<'_> {
                     clicked
                 };
                 if chosen {
+                    view.selected_drawing_view = None;
+                    view.selected_drawing_item = None;
                     view.selected_row = Some((branch, row));
-                    view.selected_drawing_view = Some(raw_name.to_owned());
                 }
             }
             let guide_bottom = self.ui.cursor_screen_pos()[1];

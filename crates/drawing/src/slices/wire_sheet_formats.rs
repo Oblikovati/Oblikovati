@@ -3,6 +3,7 @@
 
 use crate::{
     model::{DrawingDocument, DrawingSheetFormat, DrawingSheetRecipe},
+    models::DrawingModels,
     slices::{
         DrawingSheetModel,
         wire::{decode_json, encode_json, wire_err},
@@ -16,19 +17,18 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_EXPORT_DXF, SheetResult,
 };
 use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
 use std::{fs, path::Path};
 
 /// Dispatch read-only `drawing.exportDXF` wire query against `doc`.
 pub(super) fn try_dispatch_sheet_format_query(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    models: &DrawingModels<'_>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     if method == METHOD_DRAWING_EXPORT_DXF {
-        let model = DrawingSheetModel::of_part(doc, source_part);
-        return Some(model.and_then(|model| export_dxf(doc, &model, json)));
+        let model = DrawingSheetModel::of_sheet(doc, models.clone());
+        return Some(export_dxf(doc, &model, json));
     }
     None
 }
@@ -109,6 +109,15 @@ pub(super) fn export_dxf(
             "exportDXF",
             format!("non-empty DXF file path, got {:?}", args.path),
         ));
+    }
+    // A file cannot tell its reader that a view is missing.
+    if let Some(cause) = model
+        .projected
+        .iter()
+        .find_map(|shown| shown.as_ref().err())
+    {
+        let expected = format!("views that show their models: {cause}");
+        return Err(wire_err("exportDXF", expected));
     }
     let exported = build_active_sheet_dxf(doc, model, &args.version)?;
     write_dxf_file(&args.path, &exported.content)?;
