@@ -275,6 +275,30 @@ fn the_edges_that_continue_smoothly_come_and_go_with_the_toggle() {
     assert_eq!(selection(&rt, "edges").len(), 8);
 }
 
+#[test]
+fn a_partial_chamfer_shows_the_dimension_that_the_edge_gives() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Modify.Chamfer");
+    click_at(&mut rt, [1.0, 0.0]);
+    let note = |rt: &Runtime| {
+        format!(
+            "{:?}",
+            rt.workspace().repl().active_tool().unwrap().panel_spec()
+        )
+    };
+    assert!(!note(&rt).contains("Distance to End 10 mm"));
+    change(&mut rt, "partial", PanelValue::Toggle(true));
+    assert!(note(&rt).contains("Distance to End 10 mm"), "{}", note(&rt));
+    change(
+        &mut rt,
+        "partial_driven",
+        PanelValue::Choice("Chamfer".into()),
+    );
+    type_expression(&mut rt, "partial_end", "4 mm");
+    assert!(note(&rt).contains("Partial Length 16 mm"), "{}", note(&rt));
+}
+
 /// The edges of the box that are parallel to Z.
 fn upright_edges(rt: &mut Runtime) -> Vec<String> {
     let all = selection(rt, "edges");

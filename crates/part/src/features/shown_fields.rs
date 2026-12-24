@@ -2,7 +2,7 @@
 //! The fields that a panel shows for the choices of the user. A field that has no effect for the
 //! chosen type stays out of the panel (#4432).
 
-use super::spec::InitialPanelValues;
+use super::{chamfer, spec::InitialPanelValues};
 use oblikovati_command_core::PanelValue;
 
 /// The field of the partial chamfer that follows from the other two dimensions.
@@ -30,6 +30,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         }
         ("Modify.Chamfer", "angle") => choice("mode", "EqualDistance") == "DistanceAndAngle",
         ("Modify.Chamfer", "reference_face") => choice("mode", "EqualDistance") != "EqualDistance",
+        ("Modify.Chamfer", chamfer::EDGE_LENGTH) => false,
         ("Modify.Chamfer", id) if id.starts_with("partial_") => {
             // The driven dimension is the rest of the edge, thus the user cannot type it.
             is_on("partial") && driven_field(&choice("partial_driven", "To End")) != id

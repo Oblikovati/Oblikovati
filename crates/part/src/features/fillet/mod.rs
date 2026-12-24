@@ -65,7 +65,7 @@ const FIELDS: &[FieldBlueprint] = &[
         id: "positions",
         spec: &POSITIONS,
     },
-    choice("select", "Select", EDGE_SELECT_MODES, "Edge"),
+    choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
     toggle("chain", "Automatic Edge Chain", true),
 ];
 

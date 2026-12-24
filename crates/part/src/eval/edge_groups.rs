@@ -53,6 +53,25 @@ impl EvaluatedPart {
         Ok(edges.collect())
     }
 
+    /// The length (cm) of an edge, from its panel text.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.edge_length("edge:00").is_err(), "the part has no edge");
+    /// ```
+    pub fn edge_length(&self, item: &str) -> Result<f64, DomainError> {
+        let (_, text) = item.split_once(':').unwrap_or(("", item));
+        let key = decode_wire_ref(text, "edge length")?;
+        let body = self.body_with(&key);
+        let length =
+            body.and_then(|body| body.edge_length(self.scope(), self.document_guid(), &key));
+        length.map_err(|cause| eval_err("edge_length", cause))
+    }
+
     fn group_keys(&self, key: &[u8], rule: &str, at: [f64; 3]) -> Result<Keys, String> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let body = self.body_with(key)?;
@@ -67,7 +86,7 @@ impl EvaluatedPart {
         }
     }
 
-    pub(crate) fn body_with(&self, key: &[u8]) -> Result<&NamedSolid, String> {
+    fn body_with(&self, key: &[u8]) -> Result<&NamedSolid, String> {
         let (scope, guid) = (self.scope(), self.document_guid());
         for body in self.evaluation().ordered_bodies() {
             let mut own = body.face_reference_keys(scope, guid)?;

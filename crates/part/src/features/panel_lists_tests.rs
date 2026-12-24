@@ -82,6 +82,19 @@ fn a_fillet_has_a_radius_at_each_position_in_the_sequence_of_the_edge() {
     let points = made.recipe().options.variable_points;
     let positions: Vec<_> = points.iter().map(|point| point.position).collect();
     assert_eq!(positions, [0.0, 0.25, 1.0]);
+    let shown = super::panel_edit::shown_values(&part.doc, last_id(&part))
+        .unwrap()
+        .1;
+    let radii = rows(&[["0", "1 mm"], ["0.25", "3 mm"], ["1", "2 mm"]]);
+    assert_eq!(
+        shown.get("positions"),
+        Some(&radii),
+        "the unit is that of the part"
+    );
+}
+
+fn last_id(part: &Fixture) -> crate::feature::FeatureId {
+    part.doc.features().features().last().unwrap().id()
 }
 
 #[test]
@@ -217,6 +230,13 @@ fn the_moves_of_a_body_occur_in_sequence() {
     committed(&mut part, Kind::MoveBody, &*tool);
     // The box is in x 3..4 and y 0..1 after the first move; the turn of -90 deg gives y -4..-3.
     part.face([0.5, -4.0, 1.0], [0.0, -1.0, 0.0]);
+    let shown = super::panel_edit::shown_values(&part.doc, last_id(&part))
+        .unwrap()
+        .1;
+    let Some(PanelValue::Text(moves)) = shown.get("moves") else {
+        panic!("{shown:?}");
+    };
+    assert!(moves.contains("20 mm") && !moves.contains(" cm"), "{moves}");
 }
 
 #[test]

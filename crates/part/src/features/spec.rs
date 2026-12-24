@@ -194,6 +194,7 @@ pub(crate) fn build_panel(
         ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
     };
     let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
+    panel.has_small_tables = true;
     panel.sections = spec
         .sections
         .iter()

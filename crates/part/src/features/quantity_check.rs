@@ -42,9 +42,19 @@ pub(crate) fn range_note(
     let ([(_, least), .., (_, most)], Some((title, _))) = (&sizes[..], spec.columns.last()) else {
         return;
     };
+    note_after(
+        panel,
+        id,
+        "range",
+        format!("{title} from {least} to {most}"),
+    );
+}
+
+/// Put a line of text below the control `id`.
+pub(crate) fn note_after(panel: &mut PropertyPanelSpec, id: &str, name: &str, text: String) {
     let note = PanelControlSpec::Note {
-        id: format!("{id}/range"),
-        text: format!("{title} from {least} to {most}"),
+        id: format!("{id}/{name}"),
+        text,
     };
     let is_table = |control: &PanelControlSpec| control.id() == id;
     for section in &mut panel.sections {

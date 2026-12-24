@@ -192,6 +192,31 @@ impl StepSpec {
     }
 }
 
+/// Change each size in the value of a list field, for example to the unit of the document.
+/// `change` gets the text of a cell, and gives nothing for a text that stays.
+pub(crate) fn change_sizes(value: &mut PanelValue, change: &dyn Fn(&str) -> Option<String>) {
+    let PanelValue::Text(text) = value else {
+        return;
+    };
+    if let Ok(mut list) = serde_json::from_str::<Value>(text) {
+        change_texts(&mut list, change);
+        *text = list.to_string();
+    }
+}
+
+fn change_texts(value: &mut Value, change: &dyn Fn(&str) -> Option<String>) {
+    match value {
+        Value::String(text) => {
+            if let Some(changed) = change(text) {
+                *text = changed;
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|it| change_texts(it, change)),
+        Value::Object(fields) => fields.values_mut().for_each(|it| change_texts(it, change)),
+        _ => {}
+    }
+}
+
 fn table(
     id: &str,
     columns: Vec<String>,

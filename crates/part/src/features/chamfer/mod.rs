@@ -32,13 +32,16 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-pub(crate) use panel::panel_request;
+pub(crate) use panel::{driven_note, panel_request};
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Chamfer feature"),
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Chamfer feature"),
     WireEndpoint::host_query(METHOD_FEATURES_GET, "Inspect a Chamfer feature"),
 ];
+
+/// The length of the one selected edge, or zero. The panel does not show this field.
+pub(crate) const EDGE_LENGTH: &str = "edge_length";
 
 const FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
@@ -106,7 +109,9 @@ const FIELDS: &[FieldBlueprint] = &[
         &["To Start", "Chamfer", "To End"],
         "To End",
     ),
-    choice("select", "Select", EDGE_SELECT_MODES, "Edge"),
+    // The workspace measures the selected edge, because the panel cannot see the model.
+    quantity(EDGE_LENGTH, "Edge Length", Dimension::Length, "0 mm"),
+    choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
     toggle("chain", "Automatic Edge Chain", true),
 ];
 
@@ -164,6 +169,10 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         ("partial_start", expr_val(start, "cm")),
         ("partial_length", expr_val(length, "cm")),
         ("partial_end", expr_val(end, "cm")),
+        (
+            EDGE_LENGTH,
+            expr_val(partial.map_or(0.0, |span| span.edge_length_cm), "cm"),
+        ),
         ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),

@@ -2,8 +2,10 @@
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
 use crate::features::{
-    direct_edit,
-    quantity_check::{extract_quantity_value, range_note, rows_error, validate_quantity_value},
+    chamfer, direct_edit,
+    quantity_check::{
+        extract_quantity_value, note_after, range_note, rows_error, validate_quantity_value,
+    },
     shown_fields::is_shown,
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
     thicken_offset,
@@ -349,6 +351,12 @@ impl InteractiveTool for PartInteractiveTool {
                 let rows = spec.rows(self.values.get(id));
                 range_note(&mut panel, id, spec, &rows, &self.parameters);
             }
+        }
+        if self.command_id() == "Modify.Chamfer"
+            && let Some(text) = chamfer::driven_note(&self.values, &self.parameters)
+        {
+            // Without a partial chamfer the panel has no such control, and thus no note.
+            note_after(&mut panel, "partial_driven", "value", text);
         }
         for reason in self
             .all_fields()

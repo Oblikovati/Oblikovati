@@ -5,6 +5,7 @@
 
 mod addin_events;
 mod body_rows;
+mod chamfer_edge;
 mod client_graphics;
 mod derived_sources;
 mod derived_tables;

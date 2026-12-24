@@ -4,11 +4,11 @@ use crate::features::{
     panel_input::{PanelInput, PanelRequest},
     panel_values::value_text,
     spec::{InitialPanelValues, expr_val},
-    wire_helpers::{dto::decode_wire_ref, wire_err},
 };
 use oblikovati_api::wire::featureargs;
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_parameters::ParameterSheet;
 use serde_json::json;
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -48,6 +48,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "partial_length",
         "partial_end",
         "partial_driven",
+        super::EDGE_LENGTH,
         // The selection mode has an effect on the clicks only; the edges are its result.
         "select",
     ]);
@@ -79,11 +80,43 @@ fn sole_edge_cm(input: &PanelInput<'_>, edges: &[String]) -> Result<f64, DomainE
     let [edge] = edges else {
         return Err(input.refuse("partial", "one edge for a partial chamfer"));
     };
-    let key = decode_wire_ref(edge, "chamfer edge")?;
-    let body = input.part.body_with(&key);
-    let length = body
-        .and_then(|body| body.edge_length(input.part.scope(), input.part.document_guid(), &key));
-    length.map_err(|cause| wire_err("chamfer partial edge", cause))
+    input.part.edge_length(edge)
+}
+
+/// The text of the dimension that follows from the other two, for the panel.
+pub(crate) fn driven_note(
+    values: &InitialPanelValues,
+    parameters: &ParameterSheet,
+) -> Option<String> {
+    let length = |id: &str, default: &str| {
+        let text = values
+            .get(id)
+            .map_or_else(|| default.to_owned(), value_text);
+        let quantity = parameters.evaluate_expression(&text).ok()?;
+        // A number without a unit is in the length unit of the document, as in the request.
+        match quantity.dimension {
+            Dimension::Length => Some(quantity.value),
+            _ => parameters
+                .evaluate_expression(&format!("{text} mm"))
+                .ok()
+                .map(|q| q.value),
+        }
+    };
+    let edge = length(super::EDGE_LENGTH, "0 mm").filter(|edge| *edge > 0.0)?;
+    let start = length("partial_start", "0 mm")?;
+    let chamfer = length("partial_length", "10 mm")?;
+    let end = length("partial_end", "0 mm")?;
+    let driven = match values.get("partial_driven") {
+        Some(PanelValue::Choice(driven)) => driven.as_str(),
+        _ => "To End",
+    };
+    let (label, rest) = match driven {
+        "To Start" => ("Distance to Start", edge - chamfer - end),
+        "Chamfer" => ("Partial Length", edge - start - end),
+        _ => ("Distance to End", edge - start - chamfer),
+    };
+    let millimeters = value_text(&expr_val(rest * 10.0, "mm"));
+    Some(format!("{label} {millimeters}"))
 }
 
 /// Exchange the two distances of the panel.

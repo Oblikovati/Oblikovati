@@ -441,7 +441,8 @@ impl GenericPropertyPanel {
 /// A table needs more room, and the user can give its window a size of its own.
 fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
     let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
-    match controls.any(|control| matches!(control, PanelControlSpec::Table { .. })) {
+    let has_table = controls.any(|control| matches!(control, PanelControlSpec::Table { .. }));
+    match has_table && !spec.has_small_tables {
         true => ("table-property-panel", [720., 560.]),
         false => ("generic-property-panel", [310., 420.]),
     }
