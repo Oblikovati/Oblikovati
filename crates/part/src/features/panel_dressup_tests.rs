@@ -371,3 +371,28 @@ fn only_a_surface_offset_can_have_a_distance_of_zero() {
     assert!(refused(tool("Surface", "-1 mm")));
     assert!(refused(tool("Join", "0 mm")));
 }
+
+/// Only the solid knows which side of a face is outside: the two ends of a sweep and the sides of
+/// a profile have different directions of their surfaces (#4432).
+#[test]
+fn the_positive_direction_of_each_face_is_away_from_the_solid() {
+    let faces = [
+        ([1.0, 0.5, 1.0], [-1.0, 0.0, 0.0], 2.0),
+        ([2.0, 0.5, 1.0], [1.0, 0.0, 0.0], 2.0),
+        ([1.5, 0.0, 1.0], [0.0, -1.0, 0.0], 2.0),
+        ([1.5, 1.0, 1.0], [0.0, 1.0, 0.0], 2.0),
+        ([1.5, 0.5, 0.0], [0.0, 0.0, -1.0], 1.0),
+        ([1.5, 0.5, 2.0], [0.0, 0.0, 1.0], 1.0),
+    ];
+    for (center, normal, area) in faces {
+        let mut part = box_part();
+        let side = part.face(center, normal);
+        let values = [
+            ("faces", selected([&side])),
+            ("distance", typed("5 mm")),
+            ("output", chosen("Join")),
+        ];
+        part.panel(Kind::ThickenOffset, &values);
+        part.assert_volume(2.0 + 0.5 * area);
+    }
+}
