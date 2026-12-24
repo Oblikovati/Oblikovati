@@ -45,6 +45,7 @@ pub(crate) struct OperationDialogs {
     suppression: suppression_notice::SuppressionNoticeUi,
     place_component: place_component::PlaceComponentUi,
     relationship: relationship_window::RelationshipWindowUi,
+    drive: motion_windows::DriveWindowUi,
 }
 
 impl OperationDialogs {
@@ -54,6 +55,7 @@ impl OperationDialogs {
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
         self.relationship.register_dockable(registry)?;
+        self.drive.register_dockable(registry)?;
         self.precise_input.register_dockable(registry)
     }
 
@@ -63,6 +65,7 @@ impl OperationDialogs {
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
         self.relationship.sync_before_docking(state);
+        self.drive.sync_before_docking(state);
         self.precise_input.sync_before_docking(state);
     }
 
