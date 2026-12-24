@@ -225,6 +225,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn escape_active_interaction(&mut self) {
         if self.close_viewport_menu()
+            || self.cancel_drawing_prompt()
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
@@ -302,6 +303,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .set_active_selector(selector);
         let sketch3d_open = self.sketch3d_panels.active_panel().is_some();
         self.frame.sketch3d_selector_explicit = sketch3d_open;
+        self.hold_view_for(field_id);
     }
 
     fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
@@ -351,7 +353,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn commit_panel_tool(&mut self, keep_open: bool) {
-        if self.commit_owned_declarative_panel(keep_open) || self.ask_for_sheet_location() {
+        if self.commit_owned_declarative_panel(keep_open)
+            || self.ask_for_sheet_location()
+            || self.ask_about_dependent_views()
+        {
             return;
         }
         let is_sketch_tool = self

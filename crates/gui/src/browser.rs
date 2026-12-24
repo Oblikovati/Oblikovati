@@ -166,6 +166,7 @@ impl BrowserTree<'_> {
             .state
             .document
             .and_then(|id| self.state.drawing_documents.get(&id));
+        view.follow_sheet_selection(self.state.selected_sheet_view.as_deref());
         for (branch, (label, rows)) in drawing_tree::drawing_tree(drawing).iter().enumerate() {
             let token = browser_drawing_sheet::sheet_branch_node(
                 self.ui,

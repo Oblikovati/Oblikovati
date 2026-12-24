@@ -121,15 +121,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         shown.sheet.as_ref().ok().cloned()
     }
 
+    /// The sheet with the result of the open panel, while the panel has enough values.
+    pub(super) fn preview_sheet(&self) -> Option<Arc<SheetScene>> {
+        let shown = self.frame.shown_sheets.get(&self.active_drawing()?)?;
+        shown.preview.as_ref()?.scene.clone()
+    }
+
     pub(super) fn apply_shown_sheets(&self, commands: &mut GuiCommandState) {
         let sheets = self.frame.shown_sheets.iter();
         let sheets = sheets.map(|(id, shown)| (*id, shown.displayed()));
         commands.drawing_sheets = sheets.collect();
         commands.sheet_tool = self.shown_sheet_tool();
+        commands.selected_sheet_view = self.selected_sheet_view();
     }
 
     pub(super) fn pick_on_sheet(&mut self, pick: &GuiSheetPick) -> Result<(), String> {
         self.require_active(pick.drawing)?;
+        self.frame.viewport_menu.close();
         let views = self.active_sheet().map(|scene| hit_boxes(&scene));
         self.set_drawing_view_hitboxes(views.unwrap_or_default());
         if !self.give_sheet_click(pick) {

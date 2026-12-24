@@ -51,10 +51,19 @@ fn create(rt: &mut Runtime, kind: &str) -> u64 {
 
 /// Press the left button at a point of the sheet, as a user does.
 pub(in crate::runtime) fn click_sheet(rt: &mut Runtime, at: [f64; 2]) {
+    press_sheet(rt, at, "left");
+}
+
+/// Open the menu at a point of the sheet, as a user does.
+pub(in crate::runtime) fn right_click_sheet(rt: &mut Runtime, at: [f64; 2]) {
+    press_sheet(rt, at, "right");
+}
+
+fn press_sheet(rt: &mut Runtime, at: [f64; 2], button: &str) {
     // A key of another helper can have changed the size of the window.
     show(rt);
     let [x, y] = pixel_of(rt, at);
-    let body = json!({"x": x, "y": y, "button": "left"});
+    let body = json!({"x": x, "y": y, "button": button});
     call_wire(rt, METHOD_VIEWPORT_CLICK, body);
     // The window sees the pointer, the press, and the release in different frames.
     for _ in 0..3 {

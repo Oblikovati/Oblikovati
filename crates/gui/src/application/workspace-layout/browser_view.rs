@@ -47,6 +47,8 @@ pub(crate) struct BrowserView {
     pub selected_row: Option<(usize, usize)>,
     /// The drawing view name selected from the sheet or browser.
     pub selected_drawing_view: Option<String>,
+    /// The view that the user selected on the sheet, as this browser saw it last.
+    followed_sheet_view: Option<String>,
     /// The drawing `(view_name, break_name)` currently highlighted in the drawing sheet.
     pub highlighted_drawing_break: Option<(String, String)>,
     /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
@@ -115,6 +117,17 @@ impl Default for AutoExpandRepresentations {
     }
 }
 impl BrowserView {
+    /// Select the row of the view that the user selected on the sheet. A later click on a different
+    /// row stays, because only a change on the sheet moves the selection.
+    pub(crate) fn follow_sheet_selection(&mut self, selected: Option<&str>) {
+        if self.followed_sheet_view.as_deref() == selected {
+            return;
+        }
+        self.followed_sheet_view = selected.map(str::to_owned);
+        self.selected_row = None;
+        self.selected_drawing_view
+            .clone_from(&self.followed_sheet_view);
+    }
     /// Reset per-frame browser hover tracking before drawing tree rows (#4194).
     pub(crate) fn begin_frame_hover(&mut self) {
         self.hovered_origin_row = None;

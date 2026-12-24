@@ -47,8 +47,50 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.require_active(*drawing)?;
                 self.edit_drawing_view(view).map(|_| ())
             }
+            Sheet::FinishCommand { drawing } => {
+                self.require_active(*drawing)?;
+                if !self.finish_sheet_points() {
+                    self.commit_panel_tool(false);
+                }
+                Ok(())
+            }
+            other => self.run_view_action(other),
+        }
+    }
+
+    /// The commands of the menu of a view.
+    fn run_view_action(&mut self, action: &Sheet) -> Result<(), String> {
+        match action {
+            Sheet::ShowViewLabel {
+                drawing,
+                view,
+                show,
+            } => {
+                self.require_active(*drawing)?;
+                self.show_view_label(view, *show)
+            }
+            Sheet::RotateView {
+                drawing,
+                view,
+                by_deg,
+            } => {
+                self.require_active(*drawing)?;
+                self.rotate_view(view, *by_deg)
+            }
+            Sheet::AlignView {
+                drawing,
+                view,
+                alignment,
+            } => {
+                self.require_active(*drawing)?;
+                self.start_alignment(view, *alignment)
+            }
+            Sheet::BreakAlignment { drawing, view } => {
+                self.require_active(*drawing)?;
+                self.break_alignment(view)
+            }
             // The API cannot change a break.
-            other @ Sheet::EditBreak { .. } => Err(unavailable(other)),
+            other => Err(unavailable(other)),
         }
     }
 

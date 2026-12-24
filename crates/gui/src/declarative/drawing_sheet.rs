@@ -29,6 +29,36 @@ pub struct GuiSheetTool {
     pub preview: Vec<(SheetInk, Vec<[f64; 2]>)>,
     /// If the preview changes with the pointer; the view then reports each movement.
     pub follows_pointer: bool,
+    /// The places on the sheet that a click can use now, for example around a new view.
+    pub marks: Vec<GuiSheetMark>,
+}
+
+/// A named place on a sheet, shown while a command runs or while a view is selected.
+///
+/// # Example
+/// ```
+/// use oblikovati_gui::{GuiSheetMark, GuiSheetMarkShape};
+/// let mark = GuiSheetMark {
+///     name: "Selected View".into(),
+///     bounds_mm: [[10.0, 10.0], [50.0, 30.0]],
+///     shape: GuiSheetMarkShape::Boundary,
+/// };
+/// assert_eq!(mark.bounds_mm[1][0] - mark.bounds_mm[0][0], 40.0);
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiSheetMark {
+    pub name: String,
+    /// The lower left and the upper right corner, in sheet millimetres.
+    pub bounds_mm: [[f64; 2]; 2],
+    pub shape: GuiSheetMarkShape,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GuiSheetMarkShape {
+    /// A frame around geometry.
+    Boundary,
+    /// A triangle that points along this direction of the sheet.
+    Direction([f64; 2]),
 }
 
 /// A click on a sheet.
@@ -108,11 +138,15 @@ impl SheetView {
         // A command runs only on the drawing in front.
         let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
         let preview = tool.map_or(&[][..], |tool| &tool.preview);
+        let marks = tool.map_or(&[][..], |tool| &tool.marks);
         let list = ui.get_window_draw_list();
         list.with_clip_rect_intersect([area.left, area.top], [area.right, area.bottom], || {
-            SheetPainter::new(ui, &list, placement).paint(scene, preview);
+            let painter = SheetPainter::new(ui, &list, placement);
+            painter.paint(scene, preview);
+            painter.paint_marks(marks);
         });
-        if under_pointer && on_sheet(placement.to_sheet(ui.io().mouse_pos), scene.size_mm) {
+        // A view can be beside the paper, thus the clicks there count too.
+        if under_pointer {
             let follows = tool.is_some_and(|tool| tool.follows_pointer);
             self.report_pointer(ui, (placement, drawing), follows, actions);
         }
@@ -131,13 +165,17 @@ impl SheetView {
         if follows && before != pointer {
             actions.push(GuiShellAction::PointAtSheet(drawing, sheet_mm));
         }
+        let pick = GuiSheetPick {
+            drawing,
+            sheet_mm,
+            mm_per_pixel: placement.pixels_per_mm.recip(),
+            double_click: ui.is_mouse_double_clicked(MouseButton::Left),
+        };
         if ui.is_mouse_clicked(MouseButton::Left) {
-            actions.push(GuiShellAction::PickSheet(GuiSheetPick {
-                drawing,
-                sheet_mm,
-                mm_per_pixel: placement.pixels_per_mm.recip(),
-                double_click: ui.is_mouse_double_clicked(MouseButton::Left),
-            }));
+            actions.push(GuiShellAction::PickSheet(pick));
+        }
+        if ui.is_mouse_clicked(MouseButton::Right) {
+            actions.push(GuiShellAction::OpenSheetMenu(pick));
         }
     }
 
@@ -194,12 +232,6 @@ impl SheetView {
 
 fn contains(area: WorkspaceArea, point: [f32; 2]) -> bool {
     (area.left..area.right).contains(&point[0]) && (area.top..area.bottom).contains(&point[1])
-}
-
-fn on_sheet(point: [f64; 2], size_mm: [f64; 2]) -> bool {
-    [0, 1]
-        .iter()
-        .all(|k| (0.0..=size_mm[*k]).contains(&point[*k]))
 }
 
 /// Put one line of text in the middle of `area`.

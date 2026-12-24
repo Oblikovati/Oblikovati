@@ -62,6 +62,8 @@ pub(super) fn draw_section(
     let opened = CollapsingHeader::new(&header_label)
         .default_open(!section.collapsed)
         .build(ui);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item_checked(ui, role, &section.title, true, Some(opened));
     section.collapsed = !opened;
     if !opened {
         return;

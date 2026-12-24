@@ -24,6 +24,7 @@ mod document_camera;
 mod document_loading;
 mod document_projection;
 mod drawing_canvas;
+mod drawing_prompts;
 mod gizmos;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod document_windows;

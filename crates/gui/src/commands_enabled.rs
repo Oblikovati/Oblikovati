@@ -210,6 +210,9 @@ impl GuiShellAction {
             | Self::SetKeymap(_)
             | Self::RunCommand(_)
             | Self::PickSheet(_)
+            | Self::OpenSheetMenu(_)
+            | Self::DrawingSheet(_)
+            | Self::AnswerDrawingPrompt(_)
             | Self::PointAtSheet(..)
             | Self::NewPart
             | Self::Home => true,

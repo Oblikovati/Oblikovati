@@ -41,16 +41,12 @@ fn a_base_view_in_a_new_drawing_shows_the_part_that_was_in_front() {
         "style",
         PanelValue::Choice("Hidden Line Removed".into()),
     );
-    ok(&mut rt);
-    assert_eq!(rt.status_message(), "Base View: click the Sheet Location");
-    assert!(is_open(&rt) && views(&mut rt).is_empty());
-    click_sheet(&mut rt, [120.0, 200.0]);
-    click_sheet(&mut rt, [150.0, 180.0]);
     assert_eq!(
         rt.shown_sheet_tool().preview.len(),
         2,
         "the mark of one place"
     );
+    assert!(is_open(&rt) && views(&mut rt).is_empty());
     ok(&mut rt);
     assert!(!is_open(&rt), "{}", rt.status_message());
     let added = views(&mut rt);
@@ -84,7 +80,8 @@ fn a_section_and_a_projected_view_come_from_clicks() {
     ] {
         click_sheet(&mut rt, at);
     }
-    ok(&mut rt);
+    assert!(!is_open(&rt), "the location is the last click");
+    show(&mut rt);
     let status = rt.status_message().to_owned();
     let added = views(&mut rt);
     let kinds: Vec<_> = added.iter().map(|view| &view["type"]).collect();
@@ -120,12 +117,10 @@ fn a_double_click_on_a_view_edits_it() {
 }
 
 #[test]
-fn apply_makes_one_view_and_asks_for_the_next_place() {
+fn apply_makes_one_view_and_offers_the_next_one() {
     let _lease = crate::test_context::acquire();
     let (mut rt, _) = block_drawing();
     rt.start_command("Drawing.BaseView").unwrap();
-    click_sheet(&mut rt, [250.0, 200.0]);
-    rt.handle_property_panel_event(&PropertyPanelEvent::Apply);
     rt.handle_property_panel_event(&PropertyPanelEvent::Apply);
     assert_eq!(views(&mut rt).len(), 2);
     assert!(is_open(&rt), "{}", rt.status_message());
@@ -180,7 +175,7 @@ fn the_sheet_shows_the_open_panel_before_ok() {
     let (mut rt, _) = block_drawing();
     let before = displayed_views(&rt);
     rt.start_command("Drawing.BaseView").unwrap();
-    click_sheet(&mut rt, [120.0, 200.0]);
+    show(&mut rt);
     show(&mut rt);
     assert_eq!(displayed_views(&rt).len(), before.len() + 1);
     assert_eq!(

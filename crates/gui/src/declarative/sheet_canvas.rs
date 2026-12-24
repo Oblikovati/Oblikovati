@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Paints a sheet scene in the current window (#4399).
 
-use super::drawing_sheet::SheetPlacement;
+use super::drawing_sheet::{GuiSheetMark, GuiSheetMarkShape, SheetPlacement};
 use crate::GuiAccessibleRole;
 use imgui::{DrawListMut, Ui};
 use oblikovati_foundation::{SheetInk, SheetScene, SheetText};
@@ -14,6 +14,8 @@ const FONT_PER_LETTER: f64 = 1.4;
 /// Below this height a text is a smudge that costs time.
 const SMALLEST_TEXT_PIXELS: f32 = 2.;
 const NAME: &str = "Drawing Sheet Canvas";
+/// Marks are not a part of the drawing, thus they have a colour that no line of it has.
+const MARK: [f32; 4] = [0.95, 0.45, 0.05, 1.0];
 
 type Line = (SheetInk, Vec<[f64; 2]>);
 
@@ -35,6 +37,24 @@ impl<'a> SheetPainter<'a> {
         }
         for text in &scene.texts {
             self.text(text);
+        }
+    }
+
+    pub(super) fn paint_marks(&self, marks: &[GuiSheetMark]) {
+        for mark in marks {
+            let [lower, upper] = mark.bounds_mm;
+            let min = self.place.to_window([lower[0], upper[1]]);
+            let max = self.place.to_window([upper[0], lower[1]]);
+            match mark.shape {
+                GuiSheetMarkShape::Boundary => {
+                    self.list.add_rect(min, max, MARK).thickness(1.5).build();
+                }
+                GuiSheetMarkShape::Direction(towards) => {
+                    let [tip, a, b] = triangle(min, max, towards);
+                    self.list.add_triangle(tip, a, b, MARK).filled(true).build();
+                }
+            }
+            record(&mark.name, min, max);
         }
     }
 
@@ -99,6 +119,21 @@ fn colour(ink: SheetInk) -> [f32; 4] {
 
 fn thickness(ink: SheetInk) -> f32 {
     if ink == SheetInk::Visible { 1.6 } else { 1.0 }
+}
+
+/// The tip and the two other corners of a triangle in a rectangle of the window. The sheet measures
+/// upward, thus its directions turn around here.
+pub(super) fn triangle(min: [f32; 2], max: [f32; 2], towards: [f64; 2]) -> [[f32; 2]; 3] {
+    let middle = [0, 1].map(|k| (min[k] + max[k]) * 0.5);
+    let half = [0, 1].map(|k| (max[k] - min[k]) * 0.5);
+    let [x, y] = [towards[0] as f32, -towards[1] as f32];
+    let corner = |along: f32, aside: f32| {
+        [
+            middle[0] + half[0] * (x * along - y * aside),
+            middle[1] + half[1] * (y * along + x * aside),
+        ]
+    };
+    [corner(1., 0.), corner(-1., 1.), corner(-1., -1.)]
 }
 
 /// The dashes along a line; the pattern continues around its corners.

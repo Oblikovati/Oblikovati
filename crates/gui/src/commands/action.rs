@@ -24,6 +24,10 @@ pub enum GuiShellAction {
     DrawingSheet(GuiDrawingSheetAction),
     /// A click on the sheet of the active drawing.
     PickSheet(crate::GuiSheetPick),
+    /// The right button at a point of the sheet: open the menu for the item there.
+    OpenSheetMenu(crate::GuiSheetPick),
+    /// The answer to [`crate::GuiDrawingPrompt`]: continue, or cancel.
+    AnswerDrawingPrompt(bool),
     /// The pointer moved to this point of the sheet of a drawing, while its command needs it.
     PointAtSheet(u64, [f64; 2]),
     OpenAssemblyBom,

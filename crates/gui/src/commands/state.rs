@@ -105,6 +105,10 @@ pub struct GuiCommandState {
     pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
     /// The running command of the drawing in front.
     pub sheet_tool: crate::GuiSheetTool,
+    /// The view that the user selected on the sheet in front.
+    pub selected_sheet_view: Option<String>,
+    /// A question about a drawing command that waits for its answer.
+    pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,

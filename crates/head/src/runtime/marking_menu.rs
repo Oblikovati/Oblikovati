@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The configured marking menu at the right mouse button in a part and in its sketches (#4422).
 
-use super::{DesktopRuntime, shell_actions::command_names};
+use super::{
+    DesktopRuntime,
+    shell_actions::{command_names, sheet_tools::SheetMenu},
+};
 use oblikovati_api::{
     types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::MarkingMenuView,
@@ -21,6 +24,8 @@ pub(super) enum OpenMenu {
     Measure,
     /// What a click in the open sketch selects first.
     Priority,
+    /// The commands for a view on a sheet, or for the drawing command that runs.
+    Sheet,
 }
 
 /// The menu that is open, or that was open last.
@@ -32,6 +37,7 @@ pub(super) struct ViewportMenuState {
     pub(super) pressed_at: Option<[i32; 2]>,
     /// The relation under the cursor when the menu opened.
     pub(super) relation: Option<u64>,
+    sheet: SheetMenu,
 }
 
 impl ViewportMenuState {
@@ -39,6 +45,12 @@ impl ViewportMenuState {
         self.token += 1;
         self.open = Some(menu);
         self.relation = relation;
+    }
+
+    /// Open the menu of a sheet, which was made for the item under the pointer.
+    pub(super) fn show_on_sheet(&mut self, menu: SheetMenu) {
+        self.show(OpenMenu::Sheet, None);
+        self.sheet = menu;
     }
 
     /// Close the menu; false when it was closed.
@@ -78,10 +90,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Measure => self.measure_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
             OpenMenu::Priority => Vec::new(),
+            OpenMenu::Sheet => self.frame.viewport_menu.sheet.1.clone(),
         };
-        (!rows.is_empty()).then(|| GuiViewportMenu {
+        let sectors = match self.frame.viewport_menu.open {
+            Some(OpenMenu::Sheet) => self.frame.viewport_menu.sheet.0.clone(),
+            _ => Vec::new(),
+        };
+        (!rows.is_empty() || !sectors.is_empty()).then_some(GuiViewportMenu {
             token: self.frame.viewport_menu.token,
-            sectors: Vec::new(),
+            sectors,
             rows,
         })
     }
@@ -134,11 +151,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let name = names.find(|(id, _)| *id == command).map(|(_, name)| *name);
         let label = name.or(known.map(|known| known.display_name.as_str()));
         let ready = known.is_none_or(|known| known.is_enabled_for(&catalog.catalog_state()));
+        let action = GuiShellAction::RunCommand(command.to_owned());
         GuiViewportMenuRow {
-            label: label.unwrap_or(command).to_owned(),
-            checked: false,
             enabled: ready && !command_names::is_unavailable(command),
-            action: GuiShellAction::RunCommand(command.to_owned()),
+            ..GuiViewportMenuRow::new(label.unwrap_or(command), action)
         }
     }
 

@@ -43,10 +43,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
         self.dismiss_all_domain_panels(true);
+        if self.ask_to_save_model(kind, mode) {
+            return;
+        }
         let spec = self.resolve_drawing_panel_spec(kind, mode);
         self.shell.open_property_panel(spec);
         self.drawing_canvas.activate(kind);
         self.status_message = kind.canvas_prompt().to_owned();
+        self.note_view_orientation();
+        if mode == ToolLaunchMode::Create {
+            self.start_from_selected_view();
+        }
     }
 
     fn resolve_drawing_panel_spec(

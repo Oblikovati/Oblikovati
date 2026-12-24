@@ -197,7 +197,9 @@ pub(crate) fn nested_view_row(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
-    crate::accessibility::record_tree_item(ui, name.split(" (").next().unwrap_or(name), true);
+    let label = name.split(" (").next().unwrap_or(name);
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(selected));
     super::browser_art::prefix(
         ui,
         view,

@@ -129,6 +129,11 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "declarative/operation_dialogs/constraint_dialog.rs",
         "modal:TITLE",
     ),
+    // A question that waits for its answer; the panel of the view stays dockable (#4434).
+    (
+        "declarative/operation_dialogs/drawing_prompt.rs",
+        "modal:title",
+    ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
     (
         "declarative/operation_dialogs/sketch_move.rs",

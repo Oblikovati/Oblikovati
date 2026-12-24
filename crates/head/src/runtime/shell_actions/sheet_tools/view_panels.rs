@@ -4,10 +4,14 @@
 //! The first selection field of the panel that is empty tells what a click selects. After all
 //! fields are full, a click moves the last one, and OK makes the view.
 
-use super::pick::{self, Need, Shape, distance};
+use super::{
+    base_view::BASE_VIEW,
+    pick::{self, Need, Shape, distance},
+};
 use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{
-    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolPick,
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
 };
 use oblikovati_foundation::SheetScene;
 use oblikovati_gui::GuiSheetPick;
@@ -26,6 +30,16 @@ const VIEW_PANELS: &[&str] = &[
     "Drawing.OverlayView",
     "Drawing.AddCenterline",
 ];
+/// The panels that make one view, at the location that the user clicks last.
+const ONE_VIEW_PANELS: &[&str] = &[
+    "Drawing.SectionView",
+    "Drawing.DetailView",
+    "Drawing.AuxiliaryView",
+];
+const PROJECTED_VIEW: &str = "Drawing.ProjectedView";
+const ANOTHER_LOCATION: &str = "Select another view location or right-click and choose Create";
+/// The fields that take a view of the sheet.
+const VIEW_FIELDS: &[&str] = &["parent", "view", "source"];
 /// Half the length of the mark at a selected location.
 const MARK_MM: f64 = 3.0;
 const FENCE_SEGMENTS: u32 = 48;
@@ -77,7 +91,7 @@ fn picked(
     };
     let missing = |what| format!("{}: click {what}", field.label);
     match field.id.as_str() {
-        "parent" | "view" | "source" => {
+        id if VIEW_FIELDS.contains(&id) => {
             let found = pick::find(scene, Need::View, at, reach).and_then(|pick| pick.view);
             let index = found.ok_or_else(|| missing("a view"))?;
             Ok(entity("view", scene.views[index].0.clone()))
@@ -106,6 +120,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let tool = self.workspace.repl().active_tool();
+        if tool.is_some_and(|tool| tool.command_id() == BASE_VIEW) {
+            return self.give_base_view_click(click.sheet_mm);
+        }
         let field = tool.and_then(|tool| next_field(&tool.panel_spec()));
         let (Some(field), Some(scene)) = (field, self.active_sheet()) else {
             self.status_message = "expected a sheet in the window".into();
@@ -113,18 +130,58 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let reach = super::REACH_PX * click.mm_per_pixel;
         match picked(&scene, &field, click.sheet_mm, reach) {
-            Ok(pick) => self.give_pick_to_panel(pick),
+            Ok(pick) => {
+                self.give_pick_to_panel(pick);
+                self.commit_after_location(&field);
+            }
             Err(reason) => self.status_message = reason,
         }
     }
 
-    fn give_pick_to_panel(&mut self, pick: ToolPick) {
-        let step = self.workspace.repl_mut().apply_viewport_pick(pick);
+    pub(super) fn give_pick_to_panel(&mut self, pick: ToolPick) {
+        let step = self.workspace.pick_on_drawing(pick);
+        self.show_panel_after(step);
+    }
+
+    pub(super) fn show_panel_after(&mut self, step: CommandLineResult) {
+        let refused = !step.error.is_empty();
         self.record_field_edit_feedback(step.error, step.prompt);
         let tool = self.workspace.repl().active_tool();
         if let Some(spec) = tool.map(|tool| tool.panel_spec()) {
-            self.status_message = panel_prompt(&spec);
+            if !refused {
+                self.status_message = panel_prompt(&spec);
+            }
             self.shell.update_property_panel(spec);
+        }
+    }
+
+    /// The location is the last click of a new section, detail, or auxiliary view, thus it also
+    /// closes the panel.
+    fn commit_after_location(&mut self, field: &SheetField) {
+        let tool = self.workspace.repl().active_tool();
+        let ends = tool.is_some_and(|tool| {
+            tool.launch_mode() == ToolLaunchMode::Create
+                && ONE_VIEW_PANELS.contains(&tool.command_id())
+                && tool.panel_spec().is_valid()
+        });
+        if ends && field.id == "location" {
+            self.commit_panel_tool(false);
+        }
+    }
+
+    /// The view that is selected on the sheet is the parent of a new view.
+    pub(in crate::runtime) fn start_from_selected_view(&mut self) {
+        let tool = self.workspace.repl().active_tool();
+        let tool = tool.filter(|tool| is_view_panel(tool.command_id()));
+        let Some(panel) = tool.map(|tool| tool.panel_spec()) else {
+            return;
+        };
+        self.status_message = panel_prompt(&panel);
+        let field = next_field(&panel).filter(|field| field.is_empty);
+        let takes_view = field.is_some_and(|field| VIEW_FIELDS.contains(&field.id.as_str()));
+        if takes_view && let Some(id) = self.selected_sheet_view() {
+            let role = "view".to_owned();
+            self.give_pick_to_panel(ToolPick::Entity { id, role });
         }
     }
 
@@ -151,6 +208,10 @@ pub(super) fn missing_click(tool: &dyn InteractiveTool) -> String {
 
 fn panel_prompt(panel: &PropertyPanelSpec) -> String {
     match next_field(panel) {
+        Some(field) if panel.command_id == PROJECTED_VIEW && field.id == "location" => {
+            let next = ["Select view location", ANOTHER_LOCATION];
+            next[usize::from(!field.is_empty)].to_owned()
+        }
         Some(field) if field.is_empty => format!("{}: click the {}", panel.title, field.label),
         _ => format!("{}: press OK, or click a different location", panel.title),
     }

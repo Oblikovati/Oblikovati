@@ -4,9 +4,11 @@
 //! A command of [`commands`] selects geometry step by step. A panel command, such as General Table,
 //! shows its panel, and a click on the sheet gives the location that the panel needs.
 
+mod base_view;
 mod commands;
 mod dimension;
 mod pick;
+mod sheet_menu;
 #[cfg(test)]
 mod tests;
 mod view_panels;
@@ -21,6 +23,7 @@ use oblikovati_foundation::SheetInk;
 use oblikovati_gui::{GuiSheetPick, GuiSheetTool};
 use oblikovati_workspace::DocumentFiles;
 use pick::{Need, Shape, SheetPick};
+pub(in crate::runtime) use sheet_menu::SheetMenu;
 
 const REACH_PX: f64 = 6.0;
 /// The half width of the area for a double-click on the text of a dimension.
@@ -41,6 +44,8 @@ pub(in crate::runtime) struct SheetToolState {
     picks: Vec<SheetPick>,
     /// The point of the sheet under the pointer.
     pointer: Option<[f64; 2]>,
+    /// The user picked up the view of the open panel, and the next click puts it down.
+    holds_view: bool,
 }
 
 impl SheetToolState {
@@ -65,12 +70,19 @@ impl SheetToolState {
     /// Forget the command and its clicks; `true` when one ran.
     pub(in crate::runtime) fn end(&mut self) -> bool {
         self.picks.clear();
+        self.holds_view = false;
         self.command.take().is_some()
     }
 
     fn step(&self) -> Option<(Need, &'static str)> {
         let steps = self.command?.steps;
         steps.get(self.picks.len()).or(steps.last()).copied()
+    }
+
+    /// If a command that takes many clicks has enough of them; `None` when no command runs.
+    fn can_finish(&self) -> Option<bool> {
+        let command = self.command?;
+        Some(command.repeats && self.picks.len() >= command.steps.len())
     }
 
     fn is_complete(&self) -> bool {
@@ -288,6 +300,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         GuiSheetTool {
             preview: lines.collect(),
             follows_pointer: self.runs_general_dimension(),
+            marks: self.view_marks(),
         }
     }
 

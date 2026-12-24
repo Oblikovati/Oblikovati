@@ -63,13 +63,16 @@ pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawi
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
-pub use drawing_sheet::{GuiDrawingSheet, GuiSheetPick, GuiSheetTool};
+pub use drawing_sheet::{
+    GuiDrawingSheet, GuiSheetMark, GuiSheetMarkShape, GuiSheetPick, GuiSheetTool,
+};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,

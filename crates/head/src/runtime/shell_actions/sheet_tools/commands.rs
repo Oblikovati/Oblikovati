@@ -69,6 +69,23 @@ const fn one_shot(
     }
 }
 
+/// The commands that bring a view in line in one way.
+pub(super) const ALIGN_HORIZONTAL: &str = "Drawing.AlignHorizontal";
+pub(super) const ALIGN_VERTICAL: &str = "Drawing.AlignVertical";
+pub(super) const ALIGN_IN_POSITION: &str = "Drawing.AlignInPosition";
+
+const ALIGN_STEPS: &[(Need, &str)] = &[
+    (Need::View, "Select the view to align"),
+    (Need::View, "Select a base view"),
+];
+
+const fn aligned(
+    id: &'static str,
+    request: fn(&Picked<'_>) -> Result<WireRequest, String>,
+) -> SheetCommand {
+    one_shot(id, ALIGN_STEPS, request)
+}
+
 const COMMANDS: &[SheetCommand] = &[
     SheetCommand {
         id: GENERAL_DIMENSION,
@@ -141,6 +158,9 @@ const COMMANDS: &[SheetCommand] = &[
         ],
         align,
     ),
+    aligned(ALIGN_HORIZONTAL, |it| align_as(it, "horizontal")),
+    aligned(ALIGN_VERTICAL, |it| align_as(it, "vertical")),
+    aligned(ALIGN_IN_POSITION, |it| align_as(it, "inPosition")),
     one_shot(
         "Drawing.CropView",
         &[
@@ -260,14 +280,17 @@ fn align(picked: &Picked<'_>) -> Result<WireRequest, String> {
     let [name, anchor] = [picked.view(0)?, picked.view(1)?];
     let middle = |k: usize, [min, max]: [[f64; 2]; 2]| 0.5 * (min[k] + max[k]);
     let gap = |k: usize| (middle(k, name.1) - middle(k, anchor.1)).abs();
-    let alignment = if gap(0) >= gap(1) {
-        "horizontal"
+    if gap(0) >= gap(1) {
+        align_as(picked, "horizontal")
     } else {
-        "vertical"
-    };
+        align_as(picked, "vertical")
+    }
+}
+
+fn align_as(picked: &Picked<'_>, alignment: &str) -> Result<WireRequest, String> {
     let args = AlignViewArgs {
-        name: name.0.clone(),
-        anchor_view: anchor.0.clone(),
+        name: picked.view_name(0)?,
+        anchor_view: picked.view_name(1)?,
         alignment: alignment.into(),
         justification: String::new(),
     };
