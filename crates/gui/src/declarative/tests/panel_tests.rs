@@ -129,3 +129,38 @@ fn the_fields_of_a_panel_tell_their_values() {
         assert_eq!(shown, Some(value), "{label}: {widgets:?}");
     }
 }
+
+/// One frame of a window with a long list of fields. The result is the scroll position.
+fn scrolled_frame(ctx: &mut imgui::Context, is_open: bool, scroll_to: Option<f32>) -> f32 {
+    let mut position = 0.0;
+    let ui = ctx.frame();
+    if is_open {
+        let window = ui
+            .window("Panel")
+            .size([200., 200.], imgui::Condition::Always);
+        window.build(|| {
+            crate::widget_abi::scrolling_fields(ui, c"##fields", 20., || {
+                scroll_to.into_iter().for_each(|to| ui.set_scroll_y(to));
+                position = ui.scroll_y();
+                ui.dummy([10., 2000.]);
+            });
+        });
+    }
+    let _ = ctx.render();
+    position
+}
+
+#[test]
+fn a_panel_that_opens_again_shows_its_first_fields() {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    for scroll_to in [None, None, Some(300.)] {
+        scrolled_frame(&mut ctx, true, scroll_to);
+    }
+    assert_eq!(scrolled_frame(&mut ctx, true, None), 300.0);
+    scrolled_frame(&mut ctx, false, None);
+    scrolled_frame(&mut ctx, true, None);
+    assert_eq!(scrolled_frame(&mut ctx, true, None), 0.0);
+}

@@ -275,6 +275,7 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
     rows.iter().position(|row| ui.menu_row(row.as_ref()))
 }
 /// Draw fields that scroll above a fixed row of `below` pixels.
+/// A panel that opens shows its first fields, not the place where the last panel stopped (#4434).
 /// The keyboard goes through the fields and the row as in one window. With its own order, the area
 /// would give the first focus to a button, and Enter would press Cancel in a new panel.
 pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: impl FnOnce()) {
@@ -282,6 +283,9 @@ pub(crate) fn scrolling_fields(_: &Ui, id: &std::ffi::CStr, below: f32, draw: im
     let flags = imgui::sys::ImGuiWindowFlags_NavFlattened as i32;
     // The borrowed UI keeps the window live; End belongs to each Begin, also for a hidden area.
     if unsafe { imgui::sys::igBeginChild_Str(id.as_ptr(), size, false, flags) } {
+        if unsafe { imgui::sys::igIsWindowAppearing() } {
+            unsafe { imgui::sys::igSetScrollY_Float(0.) };
+        }
         draw();
     }
     unsafe { imgui::sys::igEndChild() };
