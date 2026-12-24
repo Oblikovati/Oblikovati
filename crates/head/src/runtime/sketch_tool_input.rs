@@ -80,7 +80,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !waits {
             return self.select_in_sketch(position, extend);
         }
-        self.give_sketch_click(position);
+        if !self.give_triad_click(position) {
+            self.give_sketch_click(position);
+        }
         true
     }
 

@@ -113,6 +113,8 @@ pub struct GuiCommandState {
     pub dimensions_needed: Option<usize>,
     /// The items at the place of the last click in a sketch.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The start of the typed positions, while a sketch tool can take one.
+    pub sketch_triad: Option<crate::GuiSketchTriad>,
     /// The report of the running Measure command.
     pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.

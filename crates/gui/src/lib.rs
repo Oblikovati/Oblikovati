@@ -85,6 +85,9 @@ pub use crate::declarative::view_models::feature::SketchPrismDirection as GuiExt
 pub use application::ribbon_customization::GuiRibbonSettingsStore;
 pub use commands::*;
 pub use declarative::measure_panel::{GuiMeasureChoice, GuiMeasurePanel};
+pub use declarative::operation_dialogs::precise_point::{
+    GuiPrecisePoint, GuiSketchTriad, GuiTriadStep,
+};
 pub use declarative::sketch_pick_cue::{GuiPickCueChoice, GuiSketchPickCue};
 pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,

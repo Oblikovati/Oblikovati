@@ -12,6 +12,7 @@ mod marking_flick;
 pub mod motion_windows;
 pub mod place_component;
 pub(crate) mod precise_input;
+pub(crate) mod precise_point;
 pub mod relationship_window;
 pub mod section_view;
 pub mod sketch_move;
@@ -92,7 +93,7 @@ impl OperationDialogs {
         self.sketch_move.draw(ui, state, actions);
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
-        self.precise_input.draw(ui, state, actions);
+        self.precise_input.draw(ui, request, look.icons, actions);
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
         self.relationship.draw(ui, state, actions);

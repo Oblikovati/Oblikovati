@@ -76,6 +76,21 @@ impl<F: DocumentFiles> Workspace<F> {
             .collect()
     }
 
+    /// The place of the nearest sketch point at most `radius` from `point`, in centimeters.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.sketch_point_near([0.0, 0.0], 0.5), None);
+    /// ```
+    pub fn sketch_point_near(&self, point: [f64; 2], radius: f64) -> Option<[f64; 2]> {
+        let sketch = self.edited_geometry()?;
+        let near = SketchKernelService::pick_all_near(sketch, point, radius).into_iter();
+        let mut points = near.filter_map(|found| sketch.point(found.entity).ok());
+        points.next().map(|found| found.position)
+    }
+
     /// Give a click on the sketch plane to the active sketch tool. A tool that has all its picks
     /// changes the sketch as one undo step.
     ///

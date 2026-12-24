@@ -47,14 +47,16 @@ fn draw(spec: PropertyPanelSpec) -> (Option<String>, usize) {
 #[test]
 fn an_empty_field_shows_the_value_at_the_pointer() {
     let mut spec = length_panel("");
-    spec.live_values.insert("primary".into(), "12.500 mm".into());
+    spec.live_values
+        .insert("primary".into(), "12.500 mm".into());
     assert_eq!(draw(spec), (Some("12.500 mm".into()), 0));
 }
 
 #[test]
 fn a_typed_value_hides_the_live_value_and_a_refused_one_is_red() {
     let mut spec = length_panel("0");
-    spec.live_values.insert("primary".into(), "12.500 mm".into());
+    spec.live_values
+        .insert("primary".into(), "12.500 mm".into());
     assert_eq!(draw(spec.clone()), (Some("0".into()), 0));
     spec.refused_fields.insert("primary".into());
     let (value, red) = draw(spec);

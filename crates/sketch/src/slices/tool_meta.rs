@@ -197,7 +197,7 @@ pub(crate) const CORE_TOOL_META: [ToolMeta; 23] = [
         primary_word: "POINT",
         aliases: &["PO"],
         syntax: "POINT <x,y>",
-        prompt: "Specify sketch point coordinates",
+        prompt: "Select center point",
         options: &["Done", "Undo"],
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
