@@ -7,10 +7,13 @@
 
 pub(crate) mod addin_menu;
 mod addin_panels;
+mod assembly_feature_specs;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
+mod browser_assembly_features;
 mod browser_component_menu;
+mod browser_component_patterns;
 pub(crate) mod browser_components;
 mod browser_relationship_rows;
 pub(crate) mod browser_representations;
@@ -80,6 +83,9 @@ pub use operation_dialogs::component_creation::types::*;
 pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
+pub use operation_dialogs::conflict_analysis::{
+    GuiAnalysisAction, GuiAnalysisChoices, GuiAnalysisComponent, GuiConflictAnalysis,
+};
 pub use operation_dialogs::constraint_dialog::{
     GuiConstraintDialogKind, GuiConstraintDialogState, GuiNoticedDimension,
 };
@@ -89,6 +95,7 @@ pub use operation_dialogs::format_text::{
     GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
 };
 pub use operation_dialogs::motion_windows::*;
+pub use operation_dialogs::pattern_window::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;

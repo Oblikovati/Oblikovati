@@ -195,11 +195,11 @@ impl<F: DocumentFiles> Workspace<F> {
         } else {
             "Delete Sketch Geometry"
         };
-        let deleted = self.state.edit_part(document, label, |part| {
+        let deleted = self.state.edit_sketch_owner(document, label, |part| {
             part.delete_sketch_items(sketch, &entities, &relations)
         })?;
         self.clear_selection();
-        Ok([deleted.0, relations.len()])
+        Ok([deleted, relations.len()])
     }
 
     /// Put the label of a dimension of the open sketch at `to`, in sketch centimeters, as one undo
@@ -222,13 +222,13 @@ impl<F: DocumentFiles> Workspace<F> {
             ))
         })?;
         let dimension = SketchConstraintId(dimension);
-        let edit = self.state.edit_part(document, "Move Dimension", |part| {
-            part.edit_sketches(|sketches, _, _| {
-                let moved = sketches.set_dimension_text_point(sketch, dimension, to);
-                moved.map_err(sketch_error)
+        self.state
+            .edit_sketch_owner(document, "Move Dimension", |part| {
+                part.edit_sketches(|sketches, _, _| {
+                    let moved = sketches.set_dimension_text_point(sketch, dimension, to);
+                    moved.map_err(sketch_error)
+                })
             })
-        });
-        edit.map(|_| ())
     }
 
     /// The selected dimensions of the open sketch, and for each one if it is driven.
@@ -269,10 +269,13 @@ impl<F: DocumentFiles> Workspace<F> {
             )
         })?;
         let driven = !selected.iter().all(|(_, driven)| *driven);
-        let edit = self.state.edit_part(document, "Driven Dimension", |part| {
-            let mut changed = selected.iter().filter(|(_, before)| *before != driven);
-            changed.try_for_each(|(id, _)| part.set_sketch_dimension_driven(sketch, *id, driven))
-        });
+        let edit = self
+            .state
+            .edit_sketch_owner(document, "Driven Dimension", |part| {
+                let mut changed = selected.iter().filter(|(_, before)| *before != driven);
+                changed
+                    .try_for_each(|(id, _)| part.set_sketch_dimension_driven(sketch, *id, driven))
+            });
         edit.map(|_| driven)
     }
 

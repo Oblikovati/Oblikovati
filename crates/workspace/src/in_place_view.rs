@@ -7,6 +7,7 @@ use crate::{
     types::WorkspaceError,
     workspace_state::WorkspaceState,
 };
+use oblikovati_api::types::SectionPlane;
 use oblikovati_assembly::{
     EvaluatedOccurrence, compose_placements, identity_transform, inverse_placement,
 };
@@ -25,7 +26,6 @@ impl WorkspaceState {
         let Some((top, levels)) = session.map(|it| (it.top, it.levels.clone())) else {
             return Ok(Triangles::new());
         };
-        self.ensure_linked_parts_evaluated(top)?;
         let evaluated = self.evaluate_assembly(top)?;
         let to_component = inverse_placement(&self.placement_of(&levels)?);
         let path: Vec<u64> = levels.iter().map(|level| level.occurrence).collect();
@@ -37,6 +37,16 @@ impl WorkspaceState {
             shown.extend(placed.triangles_placed_at(&placement, options)?);
         }
         Ok(shown)
+    }
+
+    /// The section planes of the top assembly in the frame of the edited component (#4428).
+    /// `None`: no component is edited in place, or its assembly does not have it now.
+    pub(crate) fn in_place_sections(&self) -> Option<Vec<SectionPlane>> {
+        let session = self.awake_in_place().filter(|it| !it.levels.is_empty())?;
+        let top = self.require_assembly(session.top).ok()?;
+        let to_component = inverse_placement(&self.placement_of(&session.levels).ok()?);
+        let placed = |plane: &SectionPlane| plane_in_frame(&to_component, plane);
+        Some(top.document().shown_sections().iter().map(placed).collect())
     }
 
     /// The camera after a step between levels, thus the picture does not move. A component that is
@@ -117,6 +127,17 @@ fn matrix(cells: &[f64]) -> Result<[f64; 16], WorkspaceError> {
         let count = cells.len();
         WorkspaceError::Invalid(format!("placement of {count} cells: expected 16 cells"))
     })
+}
+
+fn plane_in_frame(change: &[f64; 16], plane: &SectionPlane) -> SectionPlane {
+    let (at, normal) = (&plane.origin, &plane.normal);
+    let origin = placed_point(change, [at.x, at.y, at.z]);
+    let end = placed_point(change, [at.x + normal.x, at.y + normal.y, at.z + normal.z]);
+    let turned = Vec3::sub(end, origin);
+    let mut placed = plane.clone();
+    [placed.origin.x, placed.origin.y, placed.origin.z] = origin;
+    [placed.normal.x, placed.normal.y, placed.normal.z] = turned;
+    placed
 }
 
 fn placed_point(m: &[f64; 16], [x, y, z]: [f64; 3]) -> [f64; 3] {

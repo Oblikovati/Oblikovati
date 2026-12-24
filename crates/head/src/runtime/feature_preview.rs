@@ -4,7 +4,7 @@
 use super::{DesktopRuntime, scene_upload};
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DocumentId, Instant};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use std::{collections::BTreeMap, time::Duration};
 
 /// Everything that can change the previewed model.
@@ -94,13 +94,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let was_drawn =
             std::mem::replace(&mut self.frame.feature_preview.is_drawn, snapshot.is_some());
         if let Some(snapshot) = snapshot {
-            let scene = scene_upload::build_viewport_scene(&snapshot);
-            self.current_scene = self.clip_display_scene(scene);
-            self.frame.scene_dirty = true;
+            self.show_scene_of(&snapshot);
         } else if was_drawn {
-            self.frame.last_scene_stamp = None;
-            self.sync_display_from_workspace()?;
+            self.show_accepted_scene()?;
         }
         Ok(())
+    }
+
+    /// Draw a model that is not accepted yet.
+    pub(super) fn show_scene_of(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
+        let scene = scene_upload::build_viewport_scene(snapshot);
+        self.current_scene = self.clip_display_scene(scene);
+        self.frame.scene_dirty = true;
+    }
+
+    /// Draw the model of the document in place of a preview.
+    pub(super) fn show_accepted_scene(&mut self) -> Result<(), String> {
+        self.frame.last_scene_stamp = None;
+        self.sync_display_from_workspace().map(drop)
     }
 }

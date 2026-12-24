@@ -7,6 +7,7 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::wire::*;
+use oblikovati_assembly::identity_transform;
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
@@ -127,4 +128,24 @@ fn a_changed_component_gets_a_window_before_its_changes_are_lost() {
     bench.call(METHOD_DOCUMENTS_CLOSE, json!({"id": top, "force": true}));
     assert_eq!(bench.ws.active_document_id(), Some(block));
     assert!(!bench.ws.is_background_document(block));
+}
+
+/// The missing file stopped the evaluation of the whole assembly before (#4428).
+#[test]
+fn a_missing_file_leaves_the_other_components_in_the_picture() {
+    let mut bench = Bench::closed();
+    let part = bench.open("/work/Block.opd");
+    bench.open("/work/Top.oad");
+    let host = WorkspaceHost::new(&mut bench.ws, &mut bench.guids, "test");
+    let _ = place(&host, part, "Block:1", IDENTITY);
+    let top = bench.ws.active_document_id().unwrap();
+    let placed = bench.ws.edit_assembly(top, "Lose", |doc| {
+        doc.place_occurrence("Gone:1", "/work/Gone.opd", identity_transform())
+            .map(drop)
+    });
+    placed.unwrap();
+    let evaluated = bench.ws.evaluate_assembly(top).unwrap();
+    assert_eq!(evaluated.occurrences().len(), 2);
+    let expected = ["", "", "Unresolved: Gone:1 (/work/Gone.opd)"];
+    assert_eq!(bench.ws.component_problems(), expected);
 }

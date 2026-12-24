@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The relationships of an assembly for its windows and its browser (#4433).
 
-use crate::{types::WorkspaceError, workspace::Workspace};
+use crate::{
+    types::WorkspaceError, workspace::Workspace, workspace_desktop::WorkspaceDisplaySnapshot,
+};
 use oblikovati_api::types::Matrix;
 use oblikovati_assembly::{
-    AssemblyCommandSlice, AssemblyDocument, RelationshipChange, RelationshipKey, RelationshipRecord,
+    AssemblyCommandSlice, AssemblyDocument, AssemblySources, RelationshipChange, RelationshipKey,
+    RelationshipRecord,
 };
 use oblikovati_foundation::{Dimension, DocumentId};
 use oblikovati_storage::DocumentFiles;
@@ -19,6 +22,9 @@ pub struct RelationshipPreview {
     pub moved: Vec<(u64, Matrix)>,
     /// The relationships that the solver can no longer hold together with the others.
     pub conflicts: Vec<RelationshipKey>,
+    /// A moved component has a common volume with another one; only
+    /// [`Workspace::relationship_motion`] examines this.
+    pub collides: bool,
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -117,15 +123,55 @@ impl<F: DocumentFiles> Workspace<F> {
         change: &RelationshipChange,
     ) -> Result<RelationshipPreview, WorkspaceError> {
         let sources = self.state.assembly_sources(assembly);
+        self.solved_copy(assembly, &sources, change)
+            .map(|(solved, _)| solved)
+    }
+
+    /// Solve a change on a copy of the assembly in front, and give the picture of the copy (#4433).
+    /// With `finds_collisions` the preview tells if a moved component is in another component.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{RelationshipChange, RelationshipKey};
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(7).unwrap();
+    /// let change = RelationshipChange::Value(RelationshipKey::Constraint(1), 2.0);
+    /// assert!(ws.relationship_motion(id, &change, true).is_err());
+    /// ```
+    pub fn relationship_motion(
+        &mut self,
+        assembly: DocumentId,
+        change: &RelationshipChange,
+        finds_collisions: bool,
+    ) -> Result<(RelationshipPreview, WorkspaceDisplaySnapshot), WorkspaceError> {
+        let sources = self.state.assembly_sources(assembly);
+        let (mut solved, after) = self.solved_copy(assembly, &sources, change)?;
+        if finds_collisions {
+            let before = self.state.require_assembly(assembly)?.document();
+            solved.collides = AssemblyCommandSlice::collides_after(before, &after, &sources)?;
+        }
+        let picture = self.state.display_of_assembly_copy(assembly, &after)?;
+        Ok((solved, picture))
+    }
+
+    fn solved_copy(
+        &self,
+        assembly: DocumentId,
+        sources: &AssemblySources,
+        change: &RelationshipChange,
+    ) -> Result<(RelationshipPreview, AssemblyDocument), WorkspaceError> {
         let before = self.state.require_assembly(assembly)?.document();
         let mut after = before.clone();
-        let key = AssemblyCommandSlice::change_relationship(&mut after, &sources, change)?;
+        let key = AssemblyCommandSlice::change_relationship(&mut after, sources, change)?;
         let known = unhealthy(before);
-        Ok(RelationshipPreview {
+        let solved = RelationshipPreview {
             key,
             moved: moved_components(before, &after)?,
             conflicts: unhealthy(&after).difference(&known).copied().collect(),
-        })
+            collides: false,
+        };
+        Ok((solved, after))
     }
 }
 

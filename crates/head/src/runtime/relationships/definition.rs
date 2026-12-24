@@ -296,7 +296,7 @@ fn angle_solution(name: &str) -> usize {
 }
 
 /// A stored value in the unit of the window.
-pub(super) fn value_text(value: f64, unit: &str) -> String {
+pub(in crate::runtime) fn value_text(value: f64, unit: &str) -> String {
     let shown = match unit {
         "mm" => value * 10.0,
         "deg" => value.to_degrees(),

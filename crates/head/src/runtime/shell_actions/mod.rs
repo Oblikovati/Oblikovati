@@ -67,6 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Some(action) if is_gui_only(&action) => {
                 self.require_model_view(&action)?;
+                self.require_sketch_owner(&action)?;
                 self.shell.request_action(action);
                 Ok(true)
             }
@@ -176,13 +177,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Several calls that the user sees as one change are one undo step.
     fn run_as_one_step(&mut self, label: &str, requests: &[WireRequest]) -> Result<(), String> {
+        self.in_one_step(label, |rt| {
+            let mut requests = requests.iter();
+            requests.try_for_each(|request| rt.request_reply(request).map(|_| ()))
+        })
+    }
+
+    /// All changes of `work` are one undo step; a refusal takes them back.
+    pub(in crate::runtime) fn in_one_step(
+        &mut self,
+        label: &str,
+        work: impl FnOnce(&mut Self) -> Result<(), String>,
+    ) -> Result<(), String> {
         let begin = TransactionBeginArgs {
             label: label.into(),
         };
         self.request_reply(&WireRequest::new(METHOD_TRANSACTION_BEGIN, &begin)?)?;
-        let done = requests
-            .iter()
-            .try_for_each(|request| self.request_reply(request).map(|_| ()));
+        let done = work(self);
         let close = match &done {
             Ok(()) => METHOD_TRANSACTION_END,
             Err(_) => METHOD_TRANSACTION_ABORT,

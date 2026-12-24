@@ -55,7 +55,10 @@ impl<F: DocumentFiles> Workspace<F> {
         })?;
         let tool = (refused.command.as_str(), &refused.values);
         let driven = OVER_CONSTRAINED_APPLY_DRIVEN;
-        commit_with(&mut self.state, refused.document, tool, driven).unwrap_or_else(|| {
+        let done = self.state.on_sketch_owner(refused.document, |state| {
+            commit_with(state, refused.document, tool, driven)
+        });
+        done?.unwrap_or_else(|| {
             Err(WorkspaceError::Invalid(format!(
                 "driven dimension: expected a sketch tool, got {:?}",
                 refused.command

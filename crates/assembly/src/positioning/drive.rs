@@ -51,6 +51,21 @@ pub(crate) fn preview(
     play(problem, start, drive, obstacles.as_ref())
 }
 
+/// True when the components that moved from `before` to `after` have a common volume with another
+/// component.
+pub(crate) fn collides_after(
+    before: &AssemblyDocument,
+    after: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+) -> Result<bool, DomainError> {
+    let (start, now) = (Placements::read(before)?, Placements::read(after)?);
+    let moved = now
+        .poses()
+        .filter(|(body, pose)| start.pose(**body) != *pose);
+    let moved: Vec<u64> = moved.map(|(body, _)| *body).collect();
+    Obstacles::new(after, components, &start, &moved)?.collide(&now)
+}
+
 fn play(
     problem: Problem<'_>,
     start: Placements,

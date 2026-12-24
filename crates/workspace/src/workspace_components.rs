@@ -11,24 +11,13 @@ use oblikovati_part::PartDocument;
 use std::collections::BTreeSet;
 
 impl WorkspaceState {
-    /// Evaluate each open component. One without a result stays out of the registry, and a
-    /// relationship on it is then refused or sick by name.
+    /// Evaluate each open component. One without a result stays out of the registry: the
+    /// evaluation tells it as unresolved, and a relationship on it is refused or sick by name.
     pub(crate) fn evaluate_open_components(&mut self, consumer: DocumentId) {
         let mut visited = BTreeSet::from([consumer]);
         for source in self.direct_sources(consumer) {
             let _ = self.ensure_component_evaluated_rec(source, &mut visited);
         }
-    }
-
-    pub(crate) fn ensure_linked_parts_evaluated(
-        &mut self,
-        consumer: DocumentId,
-    ) -> Result<(), WorkspaceError> {
-        let mut visited = BTreeSet::from([consumer]);
-        for src in self.direct_sources(consumer) {
-            self.ensure_component_evaluated_rec(src, &mut visited)?;
-        }
-        Ok(())
     }
 
     pub(crate) fn ensure_component_evaluated(
@@ -66,8 +55,9 @@ impl WorkspaceState {
         id: DocumentId,
         visited: &mut BTreeSet<DocumentId>,
     ) -> Result<(), WorkspaceError> {
+        // A source without a result is an unresolved component of this assembly.
         for src in self.direct_sources(id) {
-            self.ensure_component_evaluated_rec(src, visited)?;
+            let _ = self.ensure_component_evaluated_rec(src, visited);
         }
         if self.dependencies.assembly_snapshot(id).is_none() {
             let _ = self.evaluate_assembly(id)?;

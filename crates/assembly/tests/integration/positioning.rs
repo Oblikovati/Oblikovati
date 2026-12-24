@@ -327,3 +327,21 @@ fn a_limit_of_a_constraint_moves_the_component_to_the_bound() {
     let _: ConstraintResult = assembly.call(METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, limits);
     near(position(&assembly.component(2)), [5.0, 3.0, 3.0]);
 }
+
+/// A later solve does not search a known contradiction again, and it gives the same answer (#4428).
+#[test]
+fn a_contradiction_stays_with_its_relationship_until_that_goes_away() {
+    let (mut assembly, [top, bottom]) = blocks(&[[5.0, 3.0, 7.0], [2.0, 3.0, 9.0]]);
+    for i in 1..3 {
+        mate(&mut assembly, on(i, &top), on(i + 1, &bottom), 0.0);
+    }
+    let wrong = mate(&mut assembly, on(1, &top), on(3, &bottom), 2.0);
+    assert_eq!(wrong.health, "inconsistent");
+    let good = mate(&mut assembly, on(2, &top), on(3, &bottom), 0.0);
+    assert_eq!(good.health, "healthy");
+    assert_eq!(health(&mut assembly).status, "inconsistent");
+    let first = json!({"id": 1});
+    let _: Value = assembly.call(METHOD_ASSEMBLY_CONSTRAINTS_DELETE, first);
+    let state = health(&mut assembly);
+    assert_ne!(state.status, "inconsistent", "the gap has a place now");
+}

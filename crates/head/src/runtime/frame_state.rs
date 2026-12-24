@@ -17,6 +17,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) scene_dirty: bool,
     /// The section cuts of the last scene that have no cap.
     pub(super) cap_defects: Vec<Defect>,
+    /// The feature whose sizes the open panel changes.
+    pub(super) edited_assembly_feature: Option<u64>,
+    /// The last told problem of each component; the user reads the same one a single time.
+    pub(super) component_problems: Vec<String>,
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,
@@ -66,6 +70,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,
     pub(super) motion: super::relationships::Motion,
+    pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
+    pub(super) pattern: Option<super::component_pattern::PatternWindow>,
     pub(super) free_move: Option<super::free_move::FreeMove>,
     pub(super) placement: shell_actions::place_component::Placement,
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,

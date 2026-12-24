@@ -64,6 +64,10 @@ pub struct GuiModelBrowser {
     /// 2D equation curves owned by each planar sketch.
     pub equation_curves: Vec<GuiBrowserEquationCurve>,
     pub features: Vec<GuiBrowserFeature>,
+    /// The features that the assembly itself has.
+    pub assembly_features: Vec<GuiAssemblyFeature>,
+    /// The component patterns of the assembly.
+    pub component_patterns: Vec<GuiComponentPattern>,
     /// The attached point clouds.
     pub scans: Vec<crate::GuiBrowserScan>,
     /// Authored datum features currently marked hidden in the model.
@@ -129,6 +133,7 @@ pub struct GuiBrowserOccurrence {
     /// The file of its document; empty for a document that has no file.
     pub file: String,
     pub deferred: bool,
+    /// Why the picture of the component is not complete, for example a missing file.
     pub error: Option<String>,
     pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,

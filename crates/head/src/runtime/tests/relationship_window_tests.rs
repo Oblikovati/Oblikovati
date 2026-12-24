@@ -12,9 +12,9 @@ use super::{
 use oblikovati_api::wire::*;
 use oblikovati_command_core::OriginItem;
 use oblikovati_gui::{
-    GuiBrowserChoice, GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiJointKind,
-    GuiRelationshipAction as Action, GuiRelationshipChoice as Choice, GuiRelationshipId,
-    GuiRelationshipWindow, GuiShellAction,
+    GuiAnalysisAction, GuiAnalysisChoices, GuiBrowserChoice, GuiConflictAnswer, GuiConstraintDraft,
+    GuiConstraintKind, GuiJointKind, GuiRelationshipAction as Action,
+    GuiRelationshipChoice as Choice, GuiRelationshipId, GuiRelationshipWindow, GuiShellAction,
 };
 use serde_json::{Value, json};
 
@@ -373,4 +373,66 @@ fn the_menu_of_a_joint_locks_it() {
     );
     let guards = browser(&mut rt).assembly_relationships[0].guards.unwrap();
     assert!(guards.locked && !guards.protected);
+}
+
+/// An assembly with two offsets that no position can hold, and with the analysis open.
+fn diagnosed() -> Runtime {
+    let mut rt = runtime_over_two_boxes();
+    for offset in ["15 mm", "40 mm"] {
+        flush(&mut rt, OriginItem::XyPlane, offset);
+        act(&mut rt, Action::Accept);
+    }
+    act(&mut rt, Action::Answer(GuiConflictAnswer::Diagnose));
+    frame(&mut rt);
+    rt
+}
+
+fn analyse(rt: &mut Runtime, action: GuiAnalysisAction) {
+    rt.handle_shell_action(&GuiShellAction::Analysis(action));
+    frame(rt);
+}
+
+#[test]
+fn the_analysis_shows_the_broken_relationship_below_both_components() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = diagnosed();
+    let shown = rt.build_frame_commands().conflict_analysis.unwrap();
+    assert_eq!(shown.components.len(), 2);
+    for component in &shown.components {
+        let mut broken = component.relationships.iter().map(|(_, broken)| *broken);
+        assert!(broken.any(|broken| broken), "{component:?}");
+    }
+    analyse(&mut rt, GuiAnalysisAction::Close);
+    assert_eq!(rt.build_frame_commands().conflict_analysis, None);
+    assert_eq!(constraints(&mut rt).len(), 2, "the relationship stays");
+    assert!(
+        browser(&mut rt)
+            .assembly_relationships
+            .iter()
+            .any(|row| !row.healthy)
+    );
+}
+
+#[test]
+fn the_analysis_removes_the_conflict_in_one_step() {
+    let _lease = crate::test_context::acquire();
+    for deletes in [false, true] {
+        let mut rt = diagnosed();
+        let choices = GuiAnalysisChoices {
+            deletes,
+            only_conflicting: true,
+        };
+        analyse(&mut rt, GuiAnalysisAction::Change(choices));
+        analyse(&mut rt, GuiAnalysisAction::Accept);
+        let rows = browser(&mut rt).assembly_relationships;
+        assert!(
+            rows.iter().all(|row| row.suppressed || row.healthy),
+            "{rows:?}"
+        );
+        assert_eq!(rows.len() < 2, deletes, "{}", rt.status_message());
+        rt.start_command("Edit.Undo").expect("undo");
+        frame(&mut rt);
+        let rows = browser(&mut rt).assembly_relationships;
+        assert_eq!(rows.iter().filter(|row| !row.suppressed).count(), 2);
+    }
 }

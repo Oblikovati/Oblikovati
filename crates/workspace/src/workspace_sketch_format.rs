@@ -24,12 +24,12 @@ impl<F: DocumentFiles> Workspace<F> {
                 "center point: expected an open sketch, got none for {entities:?}"
             ))
         })?;
-        let edited = self.state.edit_part(document, "Center Point", |part| {
-            part.edit_sketches(|sketches, _, _| {
-                let changed = sketches.toggle_center_points(sketch, &entities);
-                changed.map_err(sketch_error)
+        self.state
+            .edit_sketch_owner(document, "Center Point", |part| {
+                part.edit_sketches(|sketches, _, _| {
+                    let changed = sketches.toggle_center_points(sketch, &entities);
+                    changed.map_err(sketch_error)
+                })
             })
-        })?;
-        Ok(edited.0)
     }
 }

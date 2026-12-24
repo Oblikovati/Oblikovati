@@ -6,6 +6,7 @@ use crate::{
     document_ops::StoredAssemblyFeatureOp,
     slices::{
         wire::{decode_json, encode_json, wire_err},
+        wire_extrude::handle_add_extrude,
         wire_features_edit::{try_edit_feature, validate_edge_refs, validate_face_refs},
         wire_occurrences::normalize_vec3,
     },
@@ -116,26 +117,6 @@ fn box_scalars(min: &[f64; 3], max: &[f64; 3]) -> Vec<FeatureScalar> {
         make_scalar(1, "Depth", "cm", max[1] - min[1]),
         make_scalar(2, "Height", "cm", max[2] - min[2]),
     ]
-}
-
-fn handle_add_extrude(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE;
-    let args: AddAssemblyExtrudeArgs = decode_json(METHOD, json)?;
-    let operation = validate_sketch_op(
-        METHOD,
-        &args.operation,
-        args.sketch_index,
-        args.profile_index,
-    )?;
-    require_positive(METHOD, "distance", args.distance)?;
-    let scalars = vec![make_scalar(0, "Distance", "cm", args.distance)];
-    let op = StoredAssemblyFeatureOp::Extrude {
-        operation,
-        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
-        profile_index: args.profile_index,
-        distance: args.distance,
-    };
-    push_active_feature(doc, ("extrude", "Extrusion"), scalars, op)
 }
 
 fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -300,7 +281,7 @@ fn handle_add_proxy_cut(doc: &mut AssemblyDocument, json: &str) -> Result<String
 }
 
 /// Records a feature whose participants are every unsuppressed occurrence.
-fn push_active_feature(
+pub(super) fn push_active_feature(
     doc: &mut AssemblyDocument,
     kind_and_prefix: (&str, &str),
     scalars: Vec<FeatureScalar>,
@@ -387,7 +368,7 @@ fn validate_revolve_angle(method: &str, angle: f64) -> Result<(), DomainError> {
 
 /// The identity of the sketch at a position of the API. The feature stores the identity, thus it
 /// keeps its sketch when an earlier sketch is deleted (#4437).
-fn sketch_of(
+pub(super) fn sketch_of(
     doc: &AssemblyDocument,
     method: &str,
     index: i64,
@@ -399,7 +380,7 @@ fn sketch_of(
 }
 
 /// Validates the boolean operation and sketch profile shared by sketch-based features.
-fn validate_sketch_op(
+pub(super) fn validate_sketch_op(
     method: &str,
     operation: &str,
     sketch_index: i64,
@@ -445,7 +426,7 @@ pub(super) fn build_eof_result(doc: &AssemblyDocument) -> EndOfFeaturesResult {
     }
 }
 
-fn make_scalar(index: i64, label: &str, unit: &str, value: f64) -> FeatureScalar {
+pub(super) fn make_scalar(index: i64, label: &str, unit: &str, value: f64) -> FeatureScalar {
     FeatureScalar {
         index,
         label: label.into(),

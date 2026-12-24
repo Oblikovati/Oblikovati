@@ -53,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_selection_command(command_id)?
             || self.try_component_creation_command(command_id)?
             || self.try_relationship_command(command_id)?
+            || self.try_pattern_command(command_id)?
             || self.try_free_move_command(command_id)?
             || self.try_place_command(command_id)?
         {
