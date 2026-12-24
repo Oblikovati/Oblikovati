@@ -65,14 +65,9 @@ fn draw_body(ui: &Ui, panel: &GuiMeasurePanel) -> Option<GuiMeasureChoice> {
         ui.plain_text(row);
     }
     ui.separator();
-    let button = |label| {
-        let pressed = ui.button(label);
-        crate::accessibility::record_button(ui, label, true);
-        pressed
-    };
-    let cleared = button("Clear Selections");
+    let cleared = ui.push_button("Clear Selections");
     ui.same_line();
-    let done = button("Done");
+    let done = ui.push_button("Done");
     let clear = cleared.then_some(GuiMeasureChoice::ClearSelections);
     done.then_some(GuiMeasureChoice::Done).or(clear)
 }
