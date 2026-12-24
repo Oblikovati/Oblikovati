@@ -13,7 +13,7 @@ impl GuiFrameEngine {
         let seed_asset_dock = self.prepare_workspace_frame(&request.commands);
         let keys = self.prepare_control_inputs(request);
         self.sync_tool_visibility(&request.commands);
-        let had_browser = self.workspace.tool_visibility.appearance;
+        let was_open = self.workspace.tool_visibility;
         let mut selected = std::mem::take(&mut self.requested_actions);
         self.prepare_dock_owners(&request.commands, &mut selected);
         let ptr = workspace_layout::workspace_pointer(&self.context, request);
@@ -51,9 +51,13 @@ impl GuiFrameEngine {
         );
         let visibility = self.workspace.tool_visibility;
         selected.extend(crate::GuiAppearanceAction::toggled(
-            had_browser,
+            was_open.appearance,
             visibility.appearance,
         ));
+        selected.extend(
+            crate::ShellPanelKind::MaterialAppearanceBrowser
+                .toggled(was_open.material, visibility.material),
+        );
         self.parameter_editor.set_open(visibility.parameters);
         self.selection_filter.set_open(visibility.selection_filter);
         self.history_browser.set_open(visibility.history);

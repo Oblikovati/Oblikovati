@@ -15,13 +15,27 @@ pub(super) fn draw(
     browser_available: bool,
     workspace_area: Option<crate::application::document_creation::workspaces::WorkspaceArea>,
     owners: DockTabOwners<'_>,
-) {
+) -> Option<crate::GuiShellAction> {
     let (tab_action, ink_changed) = crate::widget_abi::dock_tab_action(ui);
     owners.workspace.pending_layout |= ink_changed;
     let launcher_action = workspace_area
         .filter(|_| browser_available)
         .and_then(|area| owners.workspace.empty_browser_menu(ui, area));
-    apply(tab_action.or(launcher_action), browser_available, owners);
+    let action = tab_action.or(launcher_action);
+    let request = action.and_then(asset_window);
+    apply(action, browser_available, owners);
+    request
+}
+
+/// The host owns the windows for assets, thus a tab menu asks for them.
+fn asset_window(action: DockTabAction) -> Option<crate::GuiShellAction> {
+    match action {
+        DockTabAction::MaterialBrowser => {
+            Some(crate::ShellPanelKind::MaterialAppearanceBrowser.open_action())
+        }
+        DockTabAction::AppearanceBrowser => Some(crate::GuiAppearanceAction::OPEN),
+        _ => None,
+    }
 }
 
 pub(super) struct DocumentPanels<'a> {
@@ -75,12 +89,12 @@ pub(super) fn draw_document_properties_and_dock_tabs(
     }
     panels.tabs.menu.properties.panel(ui, &request.commands)?;
     panels.files.closing_panel(ui, &request.commands, selected);
-    draw(
+    selected.extend(draw(
         ui,
         request.commands.browser.is_some(),
         (!panels.home_active).then_some(area),
         owners,
-    );
+    ));
     Ok(())
 }
 
@@ -95,6 +109,7 @@ pub(super) fn apply(
         DockTabAction::ModelBrowser => owners.workspace.panels.open_panel(DockPanel::Model),
         DockTabAction::LogPanel => owners.workspace.panels.open_panel(DockPanel::Log),
         DockTabAction::Favorites => owners.workspace.panels.open_panel(DockPanel::Favorites),
+        // `asset_window` asks the host for these two.
         DockTabAction::MaterialBrowser | DockTabAction::AppearanceBrowser => {}
         DockTabAction::Parameters => owners.parameters.set_open(true),
         DockTabAction::SelectionFilter => owners.selection.open(),
@@ -108,6 +123,16 @@ pub(super) fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rows_for_assets_ask_the_host_for_their_window() {
+        let material = asset_window(DockTabAction::MaterialBrowser);
+        let wanted = crate::GuiShellAction::RunCommand("Shell.MaterialAppearanceBrowser".into());
+        assert_eq!(material, Some(wanted));
+        let appearance = asset_window(DockTabAction::AppearanceBrowser);
+        assert_eq!(appearance, Some(crate::GuiAppearanceAction::OPEN));
+        assert_eq!(asset_window(DockTabAction::Parameters), None);
+    }
 
     #[test]
     fn opens_the_selected_browser_panel_and_tool() {

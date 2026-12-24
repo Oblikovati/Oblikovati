@@ -129,6 +129,18 @@ impl ShellPanelKind {
         Self::ImportBodies,
     ];
 
+    /// The action of a button that opens this panel; the runtime starts it as a command.
+    pub(crate) fn open_action(self) -> crate::GuiShellAction {
+        crate::GuiShellAction::RunCommand(self.command_id().into())
+    }
+
+    /// The request when a check row changes the state of this panel.
+    pub(crate) fn toggled(self, was_open: bool, is_open: bool) -> Option<crate::GuiShellAction> {
+        let close = || crate::GuiShellAction::RunCommand("Tool.Cancel".into());
+        let ask = if is_open { self.open_action() } else { close() };
+        (was_open != is_open).then_some(ask)
+    }
+
     /// Canonical command ID for this application shell panel.
     ///
     /// # Example
