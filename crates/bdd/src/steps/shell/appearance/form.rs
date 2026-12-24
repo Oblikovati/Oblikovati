@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// More turns of the wheel than the longest form needs.
 const TURNS: usize = 25;
-const REST: Duration = Duration::from_millis(60);
+pub(super) const REST: Duration = Duration::from_millis(60);
 
 /// The controls of a window: they follow the window in the tree until the next window.
 pub(super) fn part_of(nodes: &[A11yNode], window: &str) -> Vec<A11yNode> {

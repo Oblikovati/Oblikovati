@@ -297,6 +297,13 @@ fn open_and_leave(world: &mut BddWorld) {
     drive::click_free_space(world);
 }
 
+#[given("the Shell command is active with its properties and preview visible")]
+fn shell_is_active(world: &mut BddWorld) {
+    drive::show_tab(world, "3D Model");
+    start_shell(world);
+    crate::steps::expect::panel_open(world, &["Shell"], true);
+}
+
 /// The block shows a vertical edge at the center of the view, and a face to the left of it.
 #[when("the user clicks a visible solid face outside the expanded area")]
 #[when("the user selects a solid face for Shell")]

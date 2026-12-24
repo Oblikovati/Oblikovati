@@ -144,6 +144,9 @@ fn wheel_on_form(world: &mut BddWorld) {
     let [left, top, _, height] = title.bounds.expect("a title on the screen");
     world.shell.appearance.places = places(world);
     let [x, y] = [left - 12, top + height / 2];
+    // The form follows the wheel when the pointer is no longer on the number.
+    world.hover_at([x, y]).expect("point at the form");
+    std::thread::sleep(form::REST);
     world
         .scroll_at(x, y, -4)
         .expect("turn the wheel on the form");
