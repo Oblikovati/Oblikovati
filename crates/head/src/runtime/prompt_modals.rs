@@ -31,7 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         match action {
             GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
-            GuiShellAction::DismissConstraintDialog => self.frame.constraint_dialog = None,
+            GuiShellAction::DismissConstraintDialog => self.dismiss_constraint_dialog(),
             GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
             GuiShellAction::ConstrainSketch(c) => {
                 self.start_sketch_relation(constraint_command(*c))
@@ -39,6 +39,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => return false,
         }
         true
+    }
+
+    /// The user read the cause in the notice, thus the status bar does not keep it.
+    fn dismiss_constraint_dialog(&mut self) {
+        if self.frame.constraint_dialog.take().is_some() {
+            self.status_message = "Ready".into();
+        }
     }
 
     pub(super) fn clear_sketch_operation_prompts(&mut self) {

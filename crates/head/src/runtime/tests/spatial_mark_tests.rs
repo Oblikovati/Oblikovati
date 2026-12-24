@@ -185,3 +185,32 @@ fn the_menu_of_a_fixed_line_removes_only_its_fix() {
     let refused = rt.remove_relations(&[999]).expect_err("no such relation");
     assert!(refused.contains("999"), "{refused}");
 }
+
+#[test]
+fn the_menu_on_empty_space_is_for_the_selected_mark() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    let relation = rt.spatial_relation_rows().next().expect("a relation").0;
+    rt.choose_spatial_mark(relation);
+    let empty = rt.select_in_spatial_sketch([1, 1], ClickMode::Keep);
+    assert_eq!(empty, Ok(false));
+    let labels: Vec<_> = rt
+        .spatial_mark_rows()
+        .into_iter()
+        .map(|row| row.label)
+        .collect();
+    assert_eq!(labels[..2], ["Hide", "Delete"]);
+    act(&mut rt, GuiShellAction::SetSketchConstraintMarks(false));
+    assert_eq!(rt.selected_spatial_mark(), None);
+}
+
+#[test]
+fn show_constraints_outlines_the_two_related_lines() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_relations();
+    rt.start_command("Sketch3D.ShowConstraints").expect("start");
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.items_of_spatial_mark().expect("lines").len(), 2);
+    assert!(rt.end_spatial_marks());
+    assert_eq!(rt.items_of_spatial_mark(), None);
+}

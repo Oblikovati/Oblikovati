@@ -21,6 +21,8 @@ pub(in crate::runtime) struct SpatialMarks {
     selected: Option<u64>,
     /// Show Constraints runs, and a click shows the marks of an item.
     choosing: bool,
+    /// The relations of the last item that Show Constraints took; their marks are red.
+    explained: BTreeSet<u64>,
     filters: GuiConstraintFilters,
     dialog_open: bool,
 }
@@ -34,7 +36,11 @@ impl SpatialMarks {
     }
 
     pub(in crate::runtime) fn is_selected(&self, sketch: u64, constraint: u64) -> bool {
-        self.sketch.is_some_and(|(_, id)| id.0 == sketch) && self.selected == Some(constraint)
+        self.sketch.is_some_and(|(_, id)| id.0 == sketch) && self.has_focus(constraint)
+    }
+
+    fn has_focus(&self, constraint: u64) -> bool {
+        self.selected == Some(constraint) || self.explained.contains(&constraint)
     }
 
     fn show_all(&mut self, all: bool) {
@@ -46,6 +52,7 @@ impl SpatialMarks {
 
     pub(in crate::runtime) fn end_choice(&mut self) {
         self.choosing = false;
+        self.explained.clear();
     }
 }
 
@@ -109,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn show_spatial_marks(&mut self, all: bool) {
         self.frame.spatial_marks.show_all(all);
+        self.clear_model_items();
         let state = if all { "visible" } else { "hidden" };
         self.status_message = format!("Constraint marks are {state}");
     }
@@ -117,7 +125,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn end_spatial_marks(&mut self) -> bool {
         let marks = &mut self.frame.spatial_marks;
         let (chose, open) = (marks.choosing, marks.dialog_open);
-        (marks.choosing, marks.dialog_open) = (false, false);
+        marks.end_choice();
+        marks.dialog_open = false;
         if !chose && !open && marks.selected.take().is_none() {
             return false;
         }
@@ -136,7 +145,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let count = found.len();
                 let marks = &mut self.frame.spatial_marks;
                 marks.hidden.retain(|id| !found.contains(id));
-                marks.shown.extend(found);
+                marks.shown.extend(&found);
+                marks.explained = found;
                 format!("{count} constraints")
             }
             Ok(None) => format!("{CHOOSE_PROMPT}: nothing suitable at this point"),
@@ -152,7 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The identity and the items of each relation of the open 3D sketch.
-    fn spatial_relation_rows(&self) -> impl Iterator<Item = (u64, &[u64])> {
+    pub(in crate::runtime) fn spatial_relation_rows(&self) -> impl Iterator<Item = (u64, &[u64])> {
         let open = self.frame.spatial_marks.sketch.map(|(_, id)| id.0);
         self.frame
             .annotations
@@ -200,11 +210,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The items of the selected relation, as the view outlines them.
     pub(in crate::runtime) fn items_of_spatial_mark(&self) -> Option<Vec<String>> {
-        let selected = self.frame.spatial_marks.selected?;
-        let mut rows = self.spatial_relation_rows();
-        let (_, related) = rows.find(|(id, _)| *id == selected)?;
-        let curves = related.iter().filter(|id| self.is_spatial_curve(**id));
-        Some(curves.map(|id| format!("entity:{id}")).collect())
+        let marks = &self.frame.spatial_marks;
+        let rows = self.spatial_relation_rows();
+        let rows = rows.filter(|(id, _)| marks.has_focus(*id));
+        let items: BTreeSet<u64> = rows.flat_map(|(_, items)| items).copied().collect();
+        let curves = items.into_iter().filter(|id| self.is_spatial_curve(*id));
+        let curves: Vec<String> = curves.map(|id| format!("entity:{id}")).collect();
+        (!curves.is_empty()).then_some(curves)
     }
 
     fn is_spatial_curve(&self, id: u64) -> bool {

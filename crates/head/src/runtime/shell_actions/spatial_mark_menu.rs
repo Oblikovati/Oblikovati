@@ -9,7 +9,8 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
     pub(in crate::runtime) fn spatial_mark_rows(&self) -> Vec<GuiViewportMenuRow> {
-        let mut rows = match self.frame.viewport_menu.relation {
+        let clicked = self.frame.viewport_menu.relation;
+        let mut rows = match clicked.or(self.selected_spatial_mark()) {
             Some(relation) => vec![
                 row("Hide", GuiShellAction::HideSketchConstraint(relation)),
                 row(

@@ -31,7 +31,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel: [i32; 2],
         mode: ClickMode,
     ) -> Result<bool, String> {
-        self.frame.spatial_pick = None;
         if self.open_spatial_sketch().is_none() || self.panel_takes_items() {
             return Ok(false);
         }
@@ -39,7 +38,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let kept = items.iter().position(|(item, _)| self.is_chosen(item));
         let active = kept.filter(|_| mode == ClickMode::Keep).unwrap_or(0);
         let Some((item, _)) = items.get(active).cloned() else {
-            self.drop_spatial_mark();
+            // The context menu on empty space is for the selected item.
+            if mode != ClickMode::Keep {
+                self.frame.spatial_pick = None;
+                self.drop_spatial_mark();
+            }
             return Ok(false);
         };
         self.choose_spatial_item(item, mode);
