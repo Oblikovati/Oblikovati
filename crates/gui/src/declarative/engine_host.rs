@@ -37,6 +37,7 @@ impl EngineDeclarativeDocks {
             command_window: closed_command_window(),
             model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
+            measure: Default::default(),
             command_search: CatalogCommandSearch::default(),
             quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),

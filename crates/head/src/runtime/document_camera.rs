@@ -59,6 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.scene_bounds = super::origin_items::scene_bounds(&self.current_scene);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();
+        self.refresh_measure_report();
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.name_front_window();

@@ -129,6 +129,11 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Validation prompts are transient modals; their owning tools remain dockable.
     (
         "declarative/operation_dialogs/constraint_dialog.rs",
+        "modal:<unknown>",
+    ),
+    // The filters of the constraint glyphs wait for OK or Cancel (#4431).
+    (
+        "declarative/operation_dialogs/constraint_visibility.rs",
         "modal:TITLE",
     ),
     // A question that waits for its answer; the panel of the view stays dockable (#4434).
@@ -175,6 +180,8 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:EXISTING_PROMPT_TITLE",
     ),
     // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
+    // The cue follows the click that it belongs to.
+    ("declarative/sketch_pick_cue.rs", "WINDOW"),
     // 3D Sketch Line transient error modal and viewport overlays.
     // Interpolation spline transient tension dialog, completion mini-toolbar, and creation error modal.
     // Dimension Properties failure modal and Parameters Export to XML modals.

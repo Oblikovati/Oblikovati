@@ -65,7 +65,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn pixel_is_over_ui(&self, position: [i32; 2]) -> bool {
-        self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
+        self.frame.popup_open || self.widget_covers(position)
+    }
+
+    /// A relation mark is drawn on the model, thus it does not take a click from a tool.
+    fn widget_covers(&self, position: [i32; 2]) -> bool {
+        let is_mark = |bounds| {
+            let mut marks = self.frame.marks.shown.iter();
+            marks.any(|mark| !mark.dimension && mark.bounds == bounds)
+        };
+        let mut widgets = self.frame.accessible_widgets.iter();
+        widgets.any(|widget| {
+            point_hits_any_widget(std::slice::from_ref(widget), position) && !is_mark(widget.bounds)
+        })
     }
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
@@ -87,7 +99,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn give_sketch_click(&mut self, position: [i32; 2]) {
         match self.sketch_position(position) {
-            Ok((point, radius)) => self.give_sketch_point(point, radius),
+            Ok((point, radius)) => {
+                let near = self.workspace.sketch_entities_near(point, radius);
+                self.give_sketch_point(point, radius);
+                self.note_sketch_pick(position, &near);
+            }
             Err(reason) => self.status_message = reason,
         }
     }
@@ -95,18 +111,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The position on the plane of the edited sketch and the pick radius there, in centimeters.
     pub(super) fn sketch_position(&mut self, pixel: [i32; 2]) -> Result<([f64; 2], f64), String> {
         let plane = self.edited_sketch_plane()?;
-        let extent = self.frame.pick.extent.unwrap_or_default();
-        let on_plane = |pixel: [i32; 2]| -> Result<[f64; 2], String> {
-            let ray = self.current_camera.pixel_ray(pixel, extent)?;
-            let cosine = VIEWPORT_PROJECTION_MIN_NORMAL_COSINE;
-            let point = plane.project_ray(ray.origin, ray.direction, cosine)?;
-            point.ok_or_else(|| {
-                "sketch pick: expected a view that is not parallel to the sketch plane".into()
-            })
-        };
-        let point = on_plane(pixel)?;
-        let beside = on_plane([pixel[0] + PICK_RADIUS_PIXELS, pixel[1]])?;
+        let point = self.sketch_plane_point(plane, pixel)?;
+        let beside = self.sketch_plane_point(plane, [pixel[0] + PICK_RADIUS_PIXELS, pixel[1]])?;
         Ok((point, (beside[0] - point[0]).hypot(beside[1] - point[1])))
+    }
+
+    pub(super) fn sketch_plane_point(
+        &self,
+        plane: ViewportPlaneFrame,
+        pixel: [i32; 2],
+    ) -> Result<[f64; 2], String> {
+        let extent = self.frame.pick.extent.unwrap_or_default();
+        let ray = self.current_camera.pixel_ray(pixel, extent)?;
+        let cosine = VIEWPORT_PROJECTION_MIN_NORMAL_COSINE;
+        let point = plane.project_ray(ray.origin, ray.direction, cosine)?;
+        point.ok_or_else(|| {
+            "sketch pick: expected a view that is not parallel to the sketch plane".into()
+        })
     }
 
     /// The document state for the plane of the edited sketch.
@@ -148,6 +169,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let (sizes, picks) = (self.kept_sizes(), self.sketch_picks("").len());
+        let newest = self.newest_dimension().map(|label| label.constraint);
         let step = self.workspace.pick_with_sketch_tool(point, radius);
         // The document refused the finished tool: its picks are used, and the next click must not
         // add to them.
@@ -155,10 +177,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.restart_sketch_tool(&command, Some(sizes.clone()));
         }
         self.follow_sketch_step(&command, &step, Some(sizes));
+        if self.dimension_tool_is_active() {
+            self.edit_placed_dimension(newest);
+        }
     }
 
     /// The picks in `field` of the active tool, or all picks when `field` is empty.
-    fn sketch_picks(&self, field: &str) -> Vec<String> {
+    pub(super) fn sketch_picks(&self, field: &str) -> Vec<String> {
         let tool = self.workspace.repl().active_tool();
         let values = tool.map(|tool| tool.commit_values()).unwrap_or_default();
         let picks = values.into_iter().filter_map(|(id, value)| match value {

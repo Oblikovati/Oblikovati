@@ -66,7 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixels.reduce(|corner, pixel| [corner[0].min(pixel[0]), corner[1].min(pixel[1])])
     }
 
-    fn view_pixel(&self, point: [f64; 3]) -> Option<[i32; 2]> {
+    pub(super) fn view_pixel(&self, point: [f64; 3]) -> Option<[i32; 2]> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let pixel = self.current_camera.model_pixel(point, extent);
         pixel.ok().flatten()

@@ -70,7 +70,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let environment = self.menu_environment();
         if let Some(environment) = environment.filter(|it| *it != SKETCH_ENVIRONMENT) {
             let menu = OpenMenu::Environment(environment);
-            self.frame.viewport_menu.show(menu, None);
+            let relation = self.selected_spatial_mark();
+            self.frame.viewport_menu.show(menu, relation);
         }
     }
 
@@ -162,6 +163,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .collect();
         if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH_ENVIRONMENT {
             rows.extend(self.sketch_menu_rows());
+        }
+        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH3_D_ENVIRONMENT {
+            rows.extend(self.spatial_mark_rows());
         }
         rows
     }

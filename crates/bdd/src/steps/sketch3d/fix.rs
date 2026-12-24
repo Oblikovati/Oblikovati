@@ -2,11 +2,10 @@
 //! Black-box Cucumber steps for 3D Sketch -> Fix (`features/sketch3d/fix`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_arc3d, add_constraint3d, add_entity3d, add_line3d, assert_status_contains,
-    assert_ui_contains, constraints3d, drag_viewport, entities3d, first_entity_of_kind,
-    search_commands, start_tool,
+    active_sketch3d, add_arc3d, add_constraint3d, add_entity3d, add_line3d,
+    aim_and_click_nth_entity, assert_status_contains, assert_ui_contains, constraints3d,
+    drag_viewport, entities3d, first_entity_of_kind, search_commands, start_tool,
 };
-use crate::steps::expect;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -83,9 +82,14 @@ fn free_point_visible_in_sketch3d(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the point")]
+fn click_the_free_point(world: &mut BddWorld) {
+    // The free point is the first item of the sketch.
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+}
+
 #[when("the user clicks the fixed segment")]
-fn click_fix_viewport_target(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+fn click_the_fixed_segment(world: &mut BddWorld) {
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
 }
 
 #[then("the point marker appears as a small white cross")]
@@ -100,7 +104,6 @@ fn point_marker_is_white_cross(world: &mut BddWorld) {
 }
 
 #[given("the active 3D sketch contains a free straight segment")]
-#[then("the Fix lock glyph disappears")]
 fn segment_is_not_fixed(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(!has_fix_on_kind(
@@ -110,14 +113,29 @@ fn segment_is_not_fixed(world: &mut BddWorld) {
     ));
 }
 
+#[then("the Fix lock glyph disappears")]
+fn lock_glyph_disappears(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Fix", false);
+    let sid = active_sketch3d(world);
+    let line = SKETCH3_D_ENTITY_LINE.0.as_ref();
+    assert!(
+        !has_fix_on_kind(world, sid, line),
+        "Fix: expected no relation on the segment"
+    );
+}
+
+#[then("a lock glyph appears beside the segment")]
+#[then("the lock glyph remains visible")]
+fn lock_glyph_is_visible(world: &mut BddWorld) {
+    super::marks::is_shown(world, "Fix", true);
+}
+
 #[then("the segment appears white")]
 #[then("the fixed segment remains white")]
 #[then("the segment returns to white")]
 #[given("the active 3D sketch contains a fixed straight segment")]
 #[given("the active 3D sketch contains a straight segment with a Fix relation")]
 #[then("the segment remains at its original position")]
-#[then("a lock glyph appears beside the segment")]
-#[then("the lock glyph remains visible")]
 fn segment_is_fixed_and_visible(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_fix_on_kind(
@@ -146,15 +164,21 @@ fn apply_fix_to_segment_and_exit(world: &mut BddWorld) {
 }
 
 #[when("the user drags the fixed segment toward another location")]
+fn drag_fixed_segment(world: &mut BddWorld) {
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
+    drag_viewport(world);
+}
+
 #[when("the user drags the fixed arc toward another location")]
-fn drag_fixed_entity(world: &mut BddWorld) {
+fn drag_fixed_arc(world: &mut BddWorld) {
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_ARC.0.as_ref(), 0);
     drag_viewport(world);
 }
 
 #[then("the segment is highlighted blue while under the pointer")]
 #[then("the arc is highlighted blue while under the pointer")]
-fn fixed_entity_blue_under_pointer(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    expect::not_implemented(&step.value);
+fn fixed_entity_blue_under_pointer(world: &mut BddWorld) {
+    super::pick_colour::is_highlighted(world);
 }
 
 #[given("the active 3D sketch contains a free arc")]
@@ -191,18 +215,13 @@ fn click_command_search_and_type_fix(world: &mut BddWorld) {
 }
 
 #[then("a command result appears under \"3D Sketch > Constrain > Fix\"")]
-fn command_result_3d_fix(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Fix"))
-    );
+fn command_result_3d_fix(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user right-clicks the fixed segment")]
 fn right_click_fixed_segment(world: &mut BddWorld) {
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
     super::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
@@ -236,7 +255,8 @@ fn context_menu_offers_show_constraints(world: &mut BddWorld) {
 
 #[when("the user clicks Show Constraints")]
 fn click_show_constraints_context_item(world: &mut BddWorld) {
-    start_tool(world, "Show Constraints", "Show Constraints");
+    let row = world.click_widget("Show Constraints");
+    row.expect("click Show Constraints in the context menu");
 }
 
 #[then("the status prompt reads \"Select curve or point to show constraints\"")]

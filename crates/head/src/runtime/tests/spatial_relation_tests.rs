@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The relation commands of the 3D sketch with clicks in the view (#4431).
+//!
+//! The view looks down on a box from (0, 0) to (2, 1), and the lines are beside it.
+
+use super::{
+    call_wire,
+    part_panel_picks_tests::{click_at, frame, runtime_over_box},
+};
+use crate::runtime::DesktopRuntime;
+use oblikovati_api::wire::*;
+use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::{Value, json};
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+/// Two lines from (3, -1) to (3, 2) and from (4, -1) to (5, 2), and a free point.
+fn runtime_with_lines() -> Runtime {
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    let shapes = [
+        ("line", json!([[3.0, -1.0, 0.0], [3.0, 2.0, 0.0]])),
+        ("line", json!([[4.0, -1.0, 0.0], [5.0, 2.0, 0.0]])),
+        ("point", json!([[3.5, 0.5, 0.0]])),
+    ];
+    for (kind, points) in shapes {
+        let shape = json!({"sketchIndex": 0, "kind": kind, "points": points});
+        call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, shape);
+    }
+    frame(&mut rt);
+    rt
+}
+
+fn start(rt: &mut Runtime, command: &str) {
+    rt.start_command(command).expect("relation command");
+    frame(rt);
+}
+
+fn relations(rt: &mut Runtime) -> Vec<Value> {
+    let sketch = json!({"sketchIndex": 0});
+    let reply = call_wire(rt, METHOD_SKETCH3_D_CONSTRAINTS, sketch);
+    reply["constraints"].as_array().cloned().unwrap_or_default()
+}
+
+#[test]
+fn two_clicks_make_two_lines_parallel_and_the_command_asks_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.Parallel");
+    assert_eq!(rt.status_message(), "Select line");
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.status_message(), "Select line, plane or axis");
+    assert!(relations(&mut rt).is_empty());
+    click_at(&mut rt, [4.5, 0.5]);
+    assert_eq!(rt.status_message(), "Select line");
+    let found = relations(&mut rt);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["kind"], "parallel", "{found:?}");
+    rt.start_command("Edit.Undo").expect("undo");
+    assert!(relations(&mut rt).is_empty(), "one undo step");
+}
+
+#[test]
+fn the_point_of_a_coincidence_can_be_the_second_click() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.Coincident");
+    assert_eq!(
+        rt.status_message(),
+        "Select sketch geometry to be constrained"
+    );
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.status_message(), "Select geometry to constrain to");
+    click_at(&mut rt, [3.5, 0.5]);
+    let found = relations(&mut rt);
+    assert_eq!(found.len(), 1, "{}: {found:?}", rt.status_message());
+    click_at(&mut rt, [3.0, 1.0]);
+    click_at(&mut rt, [4.5, 0.5]);
+    let refused = "Coincident: expected a point as one of the two items";
+    assert_eq!(rt.status_message(), refused);
+    assert_eq!(relations(&mut rt).len(), 1);
+}
+
+#[test]
+fn a_click_on_the_model_or_beside_the_lines_selects_nothing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.ParallelX");
+    click_at(&mut rt, [1.0, 0.0]);
+    let refused = "Select line: nothing suitable at this point";
+    assert_eq!(rt.status_message(), refused);
+    assert!(relations(&mut rt).is_empty());
+    click_at(&mut rt, [3.0, 1.0]);
+    assert_eq!(relations(&mut rt).len(), 1, "{}", rt.status_message());
+}
+
+#[test]
+fn escape_and_a_different_command_end_the_relation_command() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    start(&mut rt, "Sketch3D.Fix");
+    assert!(rt.end_spatial_relation());
+    assert_eq!(rt.status_message(), "Ready");
+    click_at(&mut rt, [3.0, 1.0]);
+    assert!(relations(&mut rt).is_empty());
+    start(&mut rt, "Sketch3D.Fix");
+    start(&mut rt, "Sketch3D.Line");
+    assert!(!rt.end_spatial_relation(), "the line command replaced it");
+}
+
+#[test]
+fn a_relation_command_needs_an_open_3d_sketch() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let refused = rt.start_command("Sketch3D.Equal").unwrap_err();
+    assert_eq!(refused, "Equal: expected an open 3D sketch");
+}

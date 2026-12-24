@@ -156,7 +156,7 @@ fn helix_and_axis_unselected(_world: &mut BddWorld) {
 )]
 fn click_endpoint_and_choose_point(world: &mut BddWorld) {
     click_viewport(world, 30, 40);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
     click_control(world, "Point");
 }
 
@@ -214,7 +214,7 @@ fn view_shows_helix_crossing_axis(world: &mut BddWorld) {
 #[when("the user clicks that crossing and opens the selection candidate list")]
 fn click_crossing_and_open_candidates(world: &mut BddWorld) {
     click_viewport(world, 0, 10);
-    click_control(world, "Select Other");
+    click_control(world, "Show candidates");
 }
 
 #[then("the list contains two Curve entries for 3D Sketch1")]

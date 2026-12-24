@@ -49,7 +49,7 @@ pub(super) fn click(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-fn hover(rt: &mut Runtime, at: [f64; 2]) {
+pub(super) fn hover(rt: &mut Runtime, at: [f64; 2]) {
     let position = pixel(rt, at);
     let modifiers = ViewportModifiers::default();
     let motion = ViewportInput::Motion {

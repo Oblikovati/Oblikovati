@@ -38,6 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_free_move_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
+            || self.try_route_relation_click(event)
             || self.try_route_sketch3d_pointer_event(event)
     }
 
@@ -228,7 +229,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
-        if self.close_viewport_menu()
+        if self.dismiss_constraint_dialog()
+            || self.close_viewport_menu()
             || self.cancel_drawing_prompt()
             || self.cancel_text()
             || self.cancel_viewport_pick()
@@ -239,6 +241,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.escape_placement()
             || self.close_select_other()
             || self.cancel_label_drag()
+            || self.end_measure()
+            || self.end_spatial_relation()
+            || self.close_spatial_pick_list()
+            || self.end_spatial_marks()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
             || self.clear_selection_without_tool()

@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-radius` part 4 (#4306).
 
-use super::ops;
+use super::super::{measure_tool, pick::Target};
+use super::{annotation, ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a circle exists in the active sketch")]
 fn circle_exists(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[when("D selects its circumference and Dimension Type is opened")]
 fn d_selects_circle_opens_type(world: &mut BddWorld) {
-    ops::type_value(world, "25");
+    round_tool::select(world, Target::CirclePerimeter);
+    round_tool::open_types(world);
 }
 
 #[then("Diameter is checked and Radius is offered")]
 fn diameter_checked_radius_offered(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Diameter"], true);
-    expect::text_shown(world, &["Radius"]);
+    round_tool::types_offered(world, "Diameter", &["Radius"]);
 }
 
 #[then("Arc Length is not listed")]
@@ -29,77 +30,81 @@ fn arc_length_not_listed(world: &mut BddWorld) {
 
 #[when("Radius is selected")]
 fn select_radius_for_circle(world: &mut BddWorld) {
-    ops::add_dimension(world, "radius", "", "25 mm", false);
+    annotation::choose_row(world, "Radius");
 }
 
 #[then("the preview becomes a radial leader rounded 16.771")]
-fn preview_radial_leader_16_771(_world: &mut BddWorld) {
-    expect::not_implemented("the preview becomes a radial leader rounded 16.771");
+fn preview_radial_leader_16_771(world: &mut BddWorld) {
+    round_tool::preview_shown(world, "16.771");
 }
 
 #[when("placement is performed")]
 fn perform_circle_placement(world: &mut BddWorld) {
-    ops::add_dimension(world, "radius", "", "25 mm", false);
+    annotation::place_text(world);
 }
 
 #[then("d74 opens with 16.7706943 mm selected")]
-fn d74_opens_16_7706943(_world: &mut BddWorld) {
-    expect::not_implemented("d74 opens with 16.7706943 mm selected");
+fn d74_opens_16_7706943(world: &mut BddWorld) {
+    round_tool::editor_holds(world, "d74", "16.7706943 mm");
 }
 
 #[given(
     "the user opens General Dimension, selects the circle, chooses Radius and places its preview to open the editor"
 )]
 fn open_circle_radius_editor(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Dimension");
+    round_tool::place_size(world, Target::CirclePerimeter, "Radius");
 }
 
 #[given("the circle Radius editor")]
 fn circle_radius_editor_open(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    round_tool::editor_holds(world, "d74", "16.7706943 mm");
 }
 
 #[when("separate keys 1 then 5 then Return are performed")]
 fn keys_1_5_return(world: &mut BddWorld) {
-    ops::add_dimension(world, "radius", "", "25 mm", false);
+    annotation::type_value(world, "15");
 }
 
 #[then("annotation 15 remains and the circle shrinks")]
-fn annotation_15_circle_shrinks(_world: &mut BddWorld) {
-    expect::not_implemented("annotation 15 remains and the circle shrinks");
+fn annotation_15_circle_shrinks(world: &mut BddWorld) {
+    round_tool::shows_size(world, "15", ("circle", 15.0));
 }
 
 #[when("the command is exited and Measure selects the circle")]
 fn exit_and_measure_circle(world: &mut BddWorld) {
-    ops::add_dimension(world, "radius", "", "25 mm", false);
+    round_tool::measure(world, Target::CirclePerimeter);
 }
 
 #[then("Curve Radius is 15.000 mm and Diameter is 30.000 mm")]
 fn measure_circle_15_30(world: &mut BddWorld) {
-    expect::text_shown(
+    measure_tool::reports(
         world,
-        &["Curve Radius", "15.000 mm", "Diameter", "30.000 mm"],
+        &[
+            "Selection 1: Curve",
+            "Radius 15.000 mm",
+            "Diameter 30.000 mm",
+        ],
     );
 }
 
 #[then("Length is 94.248 mm and Angle is 360.00 deg")]
 fn measure_circle_94_248_360(world: &mut BddWorld) {
-    expect::text_shown(world, &["Length", "94.248 mm", "Angle", "360.00"]);
+    measure_tool::reports(world, &["Length 94.248 mm", "Angle 360.00 deg"]);
 }
 
 #[given("the user edits d74 from 16.7706943 mm to 15 mm and accepts it in this session")]
 fn edit_d74_to_15_in_session(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    round_tool::change(world, "16.771", "15");
 }
 
 #[then("the larger circle and annotation 16.771 return")]
-fn larger_circle_and_16_771_return(_world: &mut BddWorld) {
-    expect::not_implemented("the larger circle and annotation 16.771 return");
+fn larger_circle_and_16_771_return(world: &mut BddWorld) {
+    round_tool::shows_size(world, "16.771", ("circle", 16.770_694_3));
 }
 
 #[then("the smaller circle and annotation 15 return")]
-fn smaller_circle_and_15_return(_world: &mut BddWorld) {
-    expect::not_implemented("the smaller circle and annotation 15 return");
+fn smaller_circle_and_15_return(world: &mut BddWorld) {
+    round_tool::shows_size(world, "15", ("circle", 15.0));
 }
 
 #[given(

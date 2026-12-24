@@ -10,6 +10,8 @@ pub enum GuiAccessibleRole {
     Tab,
     TreeItem,
     Dialog,
+    /// A dialog that stops the rest of the window until the user answers it.
+    ModalDialog,
     StaticText,
     TextInput,
     CheckBox,
@@ -171,6 +173,20 @@ pub(crate) fn record_widget(
     record_widget_with_checked(role, label, bounds, enabled, focused, None);
 }
 
+/// Tell a text of the viewport with its unit, and if it is selected. `selected` is `None` for a
+/// text that nobody can select.
+pub(crate) fn record_annotation(text: &str, value: &str, bounds: [f32; 4], selected: Option<bool>) {
+    record_raw_widget(GuiAccessibleWidget {
+        role: GuiAccessibleRole::StaticText,
+        label: text.trim().to_owned(),
+        bounds,
+        enabled: true,
+        focused: false,
+        checked: selected,
+        value: Some(value.to_owned()),
+    });
+}
+
 /// Append `widget`, or refresh the state of the previous entry when the same item is
 /// recorded twice in a row (a draw helper and its caller both record the last item).
 /// A row of a tree is drawn as a row of a list, thus both reports are for one control.
@@ -245,6 +261,11 @@ pub(crate) fn record_dialog(ui: &imgui::Ui, title: &str) {
 /// The caption is the same for each menu, because the owner knows only an internal id.
 pub(crate) fn record_menu(ui: &imgui::Ui) {
     record_current_window(ui, GuiAccessibleRole::Menu, "Menu");
+}
+
+/// Example: `record_modal(ui, "Create Linear Dimension")` in the modal popup.
+pub(crate) fn record_modal(ui: &imgui::Ui, title: &str) {
+    record_current_window(ui, GuiAccessibleRole::ModalDialog, title);
 }
 
 pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {

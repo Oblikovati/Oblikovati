@@ -17,11 +17,6 @@ fn both_ellipses(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
-#[when("Done is clicked")]
-fn done(world: &mut BddWorld) {
-    ops::run_transform(world, "move", [10.0, 0.0], "");
-}
-
 #[given("Move Copy has created the displaced ellipse and Move is closed")]
 fn copied_ellipse(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);

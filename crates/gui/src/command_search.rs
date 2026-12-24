@@ -75,7 +75,9 @@ impl CommandSearch {
         let mut kw_enabled = Vec::new();
         let mut kw_disabled = Vec::new();
         for entry in COMMANDS {
-            let label_hit = needle.is_empty() || entry.label.to_ascii_lowercase().contains(&needle);
+            // "X Parallel" also finds "XY Parallel", as the search of the catalog does.
+            let label = entry.label.to_ascii_lowercase();
+            let label_hit = needle.split_whitespace().all(|word| label.contains(word));
             let kw_hit = !label_hit && entry.keywords.to_ascii_lowercase().contains(&needle);
             if !label_hit && !kw_hit {
                 continue;

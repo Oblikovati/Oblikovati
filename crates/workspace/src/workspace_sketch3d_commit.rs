@@ -3,7 +3,7 @@
 
 use crate::{
     host::sketch3d::commit_sketch3d_batch, types::WorkspaceError, workspace::Workspace,
-    workspace_state::WorkspaceState,
+    workspace_sketch_commit::sketch_error, workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
     types::{
@@ -15,7 +15,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::DocumentFiles;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 // tol:numerical — minimum positive radius accepted for REPL 3D Circle creation.
 const CIRCLE_RADIUS_MIN_TOL: f64 = 1e-9;
@@ -49,6 +49,32 @@ impl<F: DocumentFiles> Workspace<F> {
             needs_host_context,
             build_commands,
         )
+    }
+
+    /// Remove relations of the open 3D sketch by identity, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.remove_spatial_relations(&[7].into()).is_err());
+    /// ```
+    pub fn remove_spatial_relations(
+        &mut self,
+        relations: &BTreeSet<u64>,
+    ) -> Result<usize, WorkspaceError> {
+        let document = self.state.active_document_id().ok_or_else(|| {
+            let refused = format!("relations {relations:?}: expected an active part document");
+            WorkspaceError::Invalid(refused)
+        })?;
+        let label = "Delete 3D Sketch Constraints";
+        let edited = self.state.edit_part(document, label, |part| {
+            part.edit_sketches(|sketches, _, _| {
+                let removed = sketches.remove_spatial_relations(relations);
+                removed.map_err(sketch_error)
+            })
+        });
+        Ok(edited?.0)
     }
 }
 

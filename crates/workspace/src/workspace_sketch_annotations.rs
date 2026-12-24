@@ -2,8 +2,11 @@
 
 //! Dimension labels and marks of the sketches in the active part (#4308).
 
-use crate::{types::WorkspaceError, workspace::Workspace};
-use oblikovati_command_core::SketchAnnotation;
+use crate::{
+    types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::preview_dimension,
+    workspace_sketch_selection::DIMENSION_TOOL,
+};
+use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_foundation::DomainError;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::DocumentSketchId;
@@ -31,6 +34,24 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(part.map_or_else(Vec::new, |part| {
             evaluated.sketch_annotations(part.document())
         }))
+    }
+
+    /// The label that the running Dimension tool shows at `place` before the click there. The
+    /// positions are on the plane of the open sketch, in centimeters. `None` when the selected
+    /// entities do not make a dimension yet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.dimension_preview([0.0, 0.0]).is_none());
+    /// ```
+    pub fn dimension_preview(&self, place: [f64; 2]) -> Option<SketchDimensionLabel> {
+        let tool = self.state.repl.active_tool()?;
+        let tool = (tool.command_id() == DIMENSION_TOOL).then_some(tool)?;
+        let (document, sketch) = self.open_sketch()?;
+        let part = self.state.require_part(document).ok()?.document();
+        preview_dimension(part, sketch, (tool.commit_values(), place)).ok()
     }
 
     /// Change the visibility of the relation marks (`Sketch.ShowConstraints`) or of the freedom

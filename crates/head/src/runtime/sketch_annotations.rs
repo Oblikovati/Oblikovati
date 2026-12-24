@@ -2,7 +2,7 @@
 
 //! Dimension labels, relation marks, and freedom marks of the sketches at their pixels (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, shell_actions::spatial_marks::SpatialMarks};
 use oblikovati_api::wire::{METHOD_PARAMETERS_SET, ParameterSetArgs};
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEntityId};
@@ -17,6 +17,7 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Read the labels and marks of the document state that the window shows now.
     pub(super) fn refresh_sketch_annotations(&mut self) {
+        self.follow_spatial_marks();
         let read = self.workspace.sketch_annotations();
         self.frame.annotations = match read {
             Ok(annotations) => annotations,
@@ -36,8 +37,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn apply_sketch_annotations(&self, commands: &mut GuiCommandState) {
+        let marks = self.mark_projection();
+        let chosen = marks.chosen.iter();
+        commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {
+            chosen.map(|constraint| (sketch, *constraint)).collect()
+        });
+        let rows = &self.frame.annotations;
+        let preview = self.dimension_under_cursor();
+        let preview = preview.and_then(|label| marks.preview(label));
+        let labels = rows.iter().filter_map(|row| marks.label(row));
+        commands.dimension_labels = labels.chain(preview).collect();
+        commands.constraint_glyphs = rows.iter().filter_map(|row| marks.glyph(row)).collect();
+        commands.freedom_marks = rows.iter().filter_map(|row| marks.freedom(row)).collect();
+        [
+            commands.sketch_constraints_shown,
+            commands.degrees_of_freedom_shown,
+        ] = self.workspace.sketch_marks_shown();
+    }
+
+    fn mark_projection(&self) -> MarkProjection<'_> {
         let open = self.active_sketch();
-        let marks = MarkProjection {
+        MarkProjection {
             camera: self.current_camera,
             extent: self.frame.pick.extent.unwrap_or_default(),
             open: open.map(|sketch| sketch.0),
@@ -45,19 +65,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             chosen: self.workspace.selected_sketch_constraints(),
             hovered: self.hovered_mark(),
             dragged: self.dragged_label(),
-        };
-        let chosen = marks.chosen.iter();
-        commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {
-            chosen.map(|constraint| (sketch, *constraint)).collect()
-        });
-        let rows = &self.frame.annotations;
-        commands.dimension_labels = rows.iter().filter_map(|row| marks.label(row)).collect();
-        commands.constraint_glyphs = rows.iter().filter_map(|row| marks.glyph(row)).collect();
-        commands.freedom_marks = rows.iter().filter_map(|row| marks.freedom(row)).collect();
-        [
-            commands.sketch_constraints_shown,
-            commands.degrees_of_freedom_shown,
-        ] = self.workspace.sketch_marks_shown();
+            spatial: &self.frame.spatial_marks,
+        }
+    }
+
+    /// The relation marks of the open sketch that the window shows now.
+    pub(super) fn sketch_relation_glyphs(&self) -> Vec<GuiConstraintGlyph> {
+        let marks = self.mark_projection();
+        let rows = self.frame.annotations.iter();
+        rows.filter_map(|row| marks.glyph(row)).collect()
     }
 
     /// The entities whose relations are visible because the user selected them.
@@ -88,6 +104,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let name = &label.parameter;
             return Err(format!("dimension {name}: expected a driving dimension"));
         }
+        // The same text is no change, thus Undo must remove the dimension and not this step.
+        if value.expression.trim() == label.expression.trim() {
+            return Ok(());
+        }
         let change = ParameterSetArgs {
             name: label.parameter.clone(),
             expression: value.expression.clone(),
@@ -115,7 +135,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 /// The view that shows the marks, and the conditions for the marks of the open sketch.
-struct MarkProjection {
+struct MarkProjection<'a> {
     camera: ViewportCamera,
     extent: [u32; 2],
     open: Option<u64>,
@@ -124,9 +144,10 @@ struct MarkProjection {
     chosen: Vec<u64>,
     hovered: Option<u64>,
     dragged: Option<(u64, [i32; 2])>,
+    spatial: &'a SpatialMarks,
 }
 
-impl MarkProjection {
+impl MarkProjection<'_> {
     fn pixel(&self, point: [f64; 3]) -> Option<[i32; 2]> {
         self.camera.model_pixel(point, self.extent).ok().flatten()
     }
@@ -170,6 +191,16 @@ impl MarkProjection {
         })
     }
 
+    /// A dimension that is not in the document has no value to edit.
+    fn preview(&self, label: SketchDimensionLabel) -> Option<GuiDimensionLabel> {
+        let shown = self.label(&SketchAnnotation::Dimension(Box::new(label)))?;
+        Some(GuiDimensionLabel {
+            role: GuiDimensionLabelRole::Preview,
+            edit: None,
+            ..shown
+        })
+    }
+
     fn owns(&self, label: &SketchDimensionLabel, dimension: u64) -> bool {
         self.open == Some(label.sketch) && label.constraint == dimension
     }
@@ -198,7 +229,8 @@ impl MarkProjection {
             return None;
         };
         let of_selection = related.iter().any(|id| self.selected.contains(id));
-        if self.open != Some(*sketch) || !(*shown || of_selection) {
+        let in_open = self.open == Some(*sketch) && (*shown || of_selection);
+        if !in_open && !self.spatial.shows(*sketch, *constraint, text) {
             return None;
         }
         Some(GuiConstraintGlyph {
@@ -207,7 +239,8 @@ impl MarkProjection {
             related: related.iter().copied().map(SketchLocalEntityId).collect(),
             pixel: self.pixel(*at)?,
             text: (*text).to_owned(),
-            selected: self.chosen.contains(constraint),
+            selected: self.chosen.contains(constraint)
+                || self.spatial.is_selected(*sketch, *constraint),
             hovered: self.hovered == Some(*constraint),
         })
     }

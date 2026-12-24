@@ -277,6 +277,27 @@ fn the_user_chooses_what_the_dimension_measures() {
 }
 
 #[test]
+fn the_place_of_the_text_chooses_the_distance() {
+    let at = |entities: &[u64], measure, place: &str| {
+        let mut values = measure_values(entities, measure);
+        values.insert("text_place".into(), PanelValue::Text(place.into()));
+        let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
+        let sketch = sketch_of_each_shape();
+        let (_, body) = slice.contract_request(1, &values, &sketch).expect("place");
+        body["orientation"].as_str().unwrap_or_default().to_owned()
+    };
+    let ends = [1, FREE_POINT];
+    assert_eq!(at(&ends, "Automatic", "1,40"), "horizontal", "above");
+    assert_eq!(at(&ends, "Automatic", "40,1"), "vertical", "beside");
+    assert_eq!(at(&ends, "Automatic", "-29,41"), "aligned", "square to it");
+    assert_eq!(at(&ends, "Aligned", "1,40"), "aligned", "the user chose it");
+    let level = [[0.0, 0.0], [4.0, 0.0]];
+    let beside = super::dimension_measure::placed_orientation(level, [40.0, 0.0]);
+    assert_eq!(beside, "aligned", "a level line has no height");
+    assert_eq!(at(&[BIG_CIRCLE], "Automatic", "40,0"), "", "a diameter");
+}
+
+#[test]
 fn a_measure_that_does_not_fit_the_selection_is_refused_by_name() {
     for (entities, measure) in [(&[FLAT_LINE][..], "Radius"), (&[CIRCLE], "Arc Length")] {
         let reason = measured(entities, measure).expect_err(measure);

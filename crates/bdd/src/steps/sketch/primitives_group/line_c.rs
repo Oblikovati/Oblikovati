@@ -50,7 +50,7 @@ fn second_back(_world: &mut BddWorld) {
 #[when("I press Ctrl+Y")]
 #[when("the user press Ctrl+Y")]
 fn ctrl_y(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Line");
+    common::redo_step(world);
 }
 
 #[when("the user choose OK in the marking menu")]

@@ -2,26 +2,26 @@
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with Y Axis (`features/sketch3d/parallel-y`) (#4303).
 
 use super::constraint_ops::{
-    assert_command_active, assert_search_hit, command_tooltip, constraints3d, current_sketch3d,
-    first_line_endpoints, has_constraint, start_tool,
+    assert_command_active, command_tooltip, constraints3d, current_sketch3d, first_line_endpoints,
+    has_constraint, start_tool,
 };
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::GEO3_D_PARALLEL_TO_Y_AXIS;
 
 #[then("the first command result appears under \"3D Sketch > Constrain > Y Parallel\"")]
-fn first_result_y_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "Y Parallel");
+fn first_result_y_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[then("the third command result appears under \"3D Sketch > Constrain > YZ Parallel\"")]
-fn third_result_yz_parallel(world: &mut BddWorld) {
-    assert_search_hit(world, "YZ Parallel");
+fn third_result_yz_parallel(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    super::command_search::step_names_a_row(world, &step.value);
 }
 
 #[when("the user hovers over Y Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_y_parallel_in_ribbon(world: &mut BddWorld) {
-    let _ = world.find_widget("Y Parallel").expect("find Y Parallel");
+    let _ = world.hover_widget("Y Parallel").expect("find Y Parallel");
 }
 
 #[then("the tooltip says selected linear geometry is constrained parallel to the Y axis")]

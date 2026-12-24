@@ -72,6 +72,7 @@ mod workspace_sketch_annotations;
 mod workspace_sketch_choice;
 mod workspace_sketch_commit;
 mod workspace_sketch_format;
+mod workspace_sketch_measure;
 mod workspace_sketch_pick;
 mod workspace_sketch_queries;
 mod workspace_sketch_reports;

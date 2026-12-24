@@ -69,6 +69,7 @@ pub(crate) struct WorkspaceSessionScalars {
     pub(crate) next_move_token: u64,
     pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
     pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
+    pub(crate) sketch_measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
 }
 
 impl Default for WorkspaceSessionScalars {
@@ -92,6 +93,7 @@ impl Default for WorkspaceSessionScalars {
             next_move_token: 0,
             sketch_wire_sessions: BTreeMap::new(),
             refused_dimension: None,
+            sketch_measure: None,
         }
     }
 }

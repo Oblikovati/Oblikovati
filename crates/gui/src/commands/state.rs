@@ -107,8 +107,14 @@ pub struct GuiCommandState {
     pub extrude_available: bool,
     /// The Dimension tool runs: one click on a label opens its value.
     pub dimension_tool_active: bool,
+    /// The new dimension whose value the user can type now.
+    pub dimension_value_request: Option<crate::GuiDimensionValueRequest>,
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
+    /// The items at the place of the last click in a sketch.
+    pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The report of the running Measure command.
+    pub measure_panel: Option<crate::GuiMeasurePanel>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.
@@ -132,6 +138,8 @@ pub struct GuiCommandState {
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    /// The types of relation marks that the open Constraint Visibility dialog changes.
+    pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

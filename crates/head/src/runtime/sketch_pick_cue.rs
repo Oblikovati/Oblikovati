@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The items at the place of a click in the open sketch. The window names the selected one beside
+//! the click, and its list offers the others (#4430).
+
+use super::{DesktopRuntime, part_panels::bounds_contain};
+use oblikovati_api::types::SketchEntityKind;
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiSketchPickCue};
+use oblikovati_workspace::DocumentFiles;
+
+/// A relation mark stands beside its point, thus the click on the point also finds the mark.
+const MARK_RADIUS_PIXELS: f64 = 8.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PickedItem {
+    Entity(u64),
+    /// A dimension or a relation.
+    Constraint(u64),
+}
+
+pub(super) struct SketchPick {
+    /// An edit or an undo can remove the items, thus the cue is only for this document state.
+    state: (DocumentId, u64),
+    pixel: [i32; 2],
+    items: Vec<(PickedItem, String)>,
+    list_open: bool,
+}
+
+/// The number and the kind of each entity at the click, the nearest one first.
+pub(super) type NearEntities = [(u64, SketchEntityKind)];
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Keep what is at `pixel` for the cue of the selection that the click made.
+    pub(super) fn note_sketch_pick(&mut self, pixel: [i32; 2], entities: &NearEntities) {
+        let sketch = self.open_sketch_name();
+        let entity = |(id, kind): &(u64, SketchEntityKind)| {
+            let label = format!("{} ({sketch})", entity_word(kind));
+            (PickedItem::Entity(*id), label)
+        };
+        let points = entities.iter().take_while(|(_, kind)| is_point(kind));
+        let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
+        // A tool cannot use a mark, thus the marks are no candidates for it.
+        let [covering, beside] = match self.active_sketch_tool() {
+            Some(_) => Default::default(),
+            None => self.marks_around(pixel),
+        };
+        let mut items = covering;
+        items.extend(points.map(entity));
+        items.extend(beside);
+        items.extend(curves.map(entity));
+        self.frame.sketch_pick = self.document_state().map(|state| SketchPick {
+            state,
+            pixel,
+            items,
+            list_open: false,
+        });
+    }
+
+    /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
+    fn marks_around(&self, pixel: [i32; 2]) -> [Vec<(PickedItem, String)>; 2] {
+        let item = |id: u64, dimension: bool| {
+            let word = if dimension { "Dimension" } else { "Constraint" };
+            (PickedItem::Constraint(id), word.to_owned())
+        };
+        let shown = self.frame.marks.shown.iter();
+        let covering = shown.filter(|mark| mark.constraint != 0);
+        let covering = covering.filter(|mark| bounds_contain(mark.bounds, pixel));
+        let covering: Vec<_> = covering
+            .map(|mark| item(mark.constraint, mark.dimension))
+            .collect();
+        let glyphs = self.sketch_relation_glyphs().into_iter();
+        let beside = glyphs.filter(|glyph| glyph.constraint.0 != 0 && is_beside(glyph, pixel));
+        let beside = beside.map(|glyph| item(glyph.constraint.0, false));
+        let beside = beside.filter(|found| !covering.contains(found)).collect();
+        [covering, beside]
+    }
+
+    pub(super) fn document_state(&self) -> Option<(DocumentId, u64)> {
+        let document = self.workspace.active_document()?;
+        Some((document.id(), document.generation()))
+    }
+
+    fn open_sketch_name(&self) -> String {
+        let open = self.active_sketch();
+        let browser = self.frame.projection.browser();
+        let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
+        let row = rows.find(|row| Some(row.id.0) == open.map(|sketch| sketch.0));
+        row.map_or_else(|| "Sketch".into(), |row| row.name.clone())
+    }
+
+    /// The candidate that is the only selected item; without it the cue tells nothing.
+    fn selected_candidate(&self, pick: &SketchPick) -> Option<usize> {
+        let entities = self.workspace.selected_sketch_entities();
+        let constraints = self.workspace.selected_sketch_constraints();
+        let selected = match (entities.as_slice(), constraints.as_slice()) {
+            ([entity], []) => PickedItem::Entity(*entity),
+            ([], [constraint]) => PickedItem::Constraint(*constraint),
+            _ => return None,
+        };
+        pick.items.iter().position(|(item, _)| *item == selected)
+    }
+
+    /// The candidate that the active tool took last.
+    fn tool_candidate(&self, pick: &SketchPick) -> Option<usize> {
+        let taken = self.sketch_picks("entities").pop()?;
+        let id = taken.split('@').next()?.parse().ok()?;
+        let is_taken = |(item, _): &(PickedItem, String)| *item == PickedItem::Entity(id);
+        pick.items.iter().position(is_taken)
+    }
+
+    fn shown_pick(&self) -> Option<(&SketchPick, usize)> {
+        let pick = self.frame.sketch_pick.as_ref()?;
+        if Some(pick.state) != self.document_state() {
+            return None;
+        }
+        let active = if self.active_sketch_tool().is_some() {
+            self.tool_candidate(pick)?
+        } else {
+            let free = self.marks_take_the_mouse();
+            self.selected_candidate(pick).filter(|_| free)?
+        };
+        Some((pick, active))
+    }
+
+    pub(super) fn apply_sketch_pick(&self, commands: &mut GuiCommandState) {
+        let numbered =
+            |(index, (_, label)): (usize, &(PickedItem, String))| format!("{}. {label}", index + 1);
+        let planar = self.shown_pick().map(|(pick, active)| GuiSketchPickCue {
+            pixel: pick.pixel,
+            candidates: pick.items.iter().enumerate().map(numbered).collect(),
+            active,
+            list_open: pick.list_open,
+        });
+        commands.sketch_pick_cue = planar.or_else(|| self.spatial_pick_cue());
+    }
+
+    pub(super) fn use_sketch_pick_cue(&mut self, choice: GuiPickCueChoice) -> Result<(), String> {
+        if let Some(done) = self.use_spatial_pick_cue(choice) {
+            return done;
+        }
+        match choice {
+            GuiPickCueChoice::ShowList(open) => {
+                self.set_pick_list_open(open);
+                Ok(())
+            }
+            GuiPickCueChoice::Choose(index) => self.choose_candidate(index),
+        }
+    }
+
+    fn choose_candidate(&mut self, index: usize) -> Result<(), String> {
+        let pick = self.shown_pick().map(|(pick, _)| &pick.items);
+        let count = pick.map_or(0, Vec::len);
+        let item = pick
+            .and_then(|items| items.get(index))
+            .map(|(item, _)| *item);
+        let item = item
+            .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))?;
+        if self.active_sketch_tool().is_some() {
+            return self.give_tool_candidate(item);
+        }
+        match item {
+            PickedItem::Entity(id) => self.workspace.select_sketch_entity(id, false),
+            PickedItem::Constraint(id) => self.workspace.select_sketch_constraint(id, false),
+        };
+        self.set_pick_list_open(false);
+        self.report_sketch_selection();
+        Ok(())
+    }
+
+    /// Put the candidate in the place of the last pick of the active tool.
+    fn give_tool_candidate(&mut self, item: PickedItem) -> Result<(), String> {
+        let PickedItem::Entity(id) = item else {
+            return Err(format!(
+                "sketch candidate {item:?}: expected an entity for a tool"
+            ));
+        };
+        let mut picks = self.sketch_picks("entities");
+        picks.pop();
+        picks.push(id.to_string());
+        let changed = PanelValue::Selection(picks);
+        let step = self.workspace.edit_active_tool_field("entities", changed);
+        if !step.error.is_empty() {
+            return Err(step.error);
+        }
+        self.set_pick_list_open(false);
+        self.show_sketch_tool_panel();
+        Ok(())
+    }
+
+    fn set_pick_list_open(&mut self, open: bool) {
+        if let Some(pick) = self.frame.sketch_pick.as_mut() {
+            pick.list_open = open;
+        }
+    }
+
+    /// Escape closes the list before it clears the selection; false when no list is open.
+    pub(super) fn close_sketch_pick_list(&mut self) -> bool {
+        let open = self.shown_pick().is_some_and(|(pick, _)| pick.list_open);
+        self.set_pick_list_open(false);
+        open
+    }
+}
+
+fn is_point(kind: &SketchEntityKind) -> bool {
+    kind.0 == "point"
+}
+
+fn entity_word(kind: &SketchEntityKind) -> &'static str {
+    match kind.0.as_ref() {
+        "point" => "Point",
+        "ellipse" | "ellipticalArc" => "Ellipse",
+        "text" => "Text",
+        "image" => "Image",
+        other if other.to_ascii_lowercase().contains("spline") => "Spline",
+        _ => "Curve",
+    }
+}
+
+fn is_beside(glyph: &GuiConstraintGlyph, pixel: [i32; 2]) -> bool {
+    let [x, y] = [0, 1].map(|axis| f64::from(glyph.pixel[axis] - pixel[axis]));
+    x.hypot(y) <= MARK_RADIUS_PIXELS
+}

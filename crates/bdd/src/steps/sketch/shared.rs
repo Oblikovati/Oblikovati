@@ -2,9 +2,12 @@
 //! Deduplicated black-box wire RPC, fixture, and OS-input helpers shared across all
 //! 9 2D Sketch BDD step groups (#4306).
 
-use crate::mm_point;
 use crate::{
-    steps::shell::{open_document_wire, open_pinned_in_live_window},
+    KEYSYM_CONTROL_L, KEYSYM_SHIFT_L, mm_point,
+    steps::{
+        expect,
+        shell::{open_document_wire, open_pinned_in_live_window},
+    },
     world::BddWorld,
 };
 use oblikovati_api::{
@@ -15,17 +18,23 @@ use oblikovati_api::{
     },
 };
 
+/// Time for the window to use one shortcut before the next key.
+const KEY_TIME: std::time::Duration = std::time::Duration::from_millis(150);
+
+/// The position of the sketch that the scenario edits, else of the first sketch. Positions start
+/// at 0, thus 0 is a sketch and not a missing value.
 pub(crate) fn active_sketch_index(world: &BddWorld) -> i64 {
-    if let Some(id) = world.sketch.active_sketch_index.filter(|&id| id > 0) {
-        return id;
+    if let Some(index) = world.sketch.active_sketch_index {
+        return index;
     }
-    world
-        .client()
-        .ok()
-        .and_then(|c| c.sketch().list().ok())
-        .and_then(|l| l.sketches?.first().map(|s| s.index))
-        .filter(|&id| id > 0)
-        .unwrap_or(1)
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list").sketches;
+    let first = listed.as_ref().and_then(|sketches| sketches.first());
+    first
+        .unwrap_or_else(|| {
+            panic!("active sketch: expected a sketch in the document, got {listed:?}")
+        })
+        .index
 }
 
 pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
@@ -143,6 +152,8 @@ pub(super) fn set_view_orientation(world: &BddWorld, view: &str) {
             ..Default::default()
         })
         .unwrap_or_else(|e| panic!("view.setOrientation({view}) failed: {e}"));
+    // The orientation frames the whole model, and a click needs the sketch at a good size.
+    super::pick::look_at_sketch(world);
 }
 
 fn edit_and_sync(world: &mut BddWorld, idx: i64) {
@@ -153,6 +164,7 @@ fn edit_and_sync(world: &mut BddWorld, idx: i64) {
         .edit(&SketchArgs { sketch_index: idx })
         .expect("sketch.edit");
     sync_sketch_metrics(world, idx);
+    super::pick::look_at_sketch(world);
 }
 
 pub(super) fn open_sketch_fixture(world: &mut BddWorld, relative: &str) -> i64 {
@@ -199,11 +211,7 @@ pub(super) fn resolve_or_create_sketch(world: &BddWorld) -> i64 {
     let client = world.client().expect("wire client");
     let listed = client.sketch().list().expect("sketch.list");
     if let Some(first) = listed.sketches.as_deref().and_then(|s| s.first()) {
-        return world
-            .sketch
-            .active_sketch_index
-            .filter(|&id| id > 0)
-            .unwrap_or(first.index);
+        return world.sketch.active_sketch_index.unwrap_or(first.index);
     }
     client
         .sketch()
@@ -244,6 +252,17 @@ pub(super) fn invoke_tool(world: &mut BddWorld, command_id: &str) {
     invoke_command(world, command_id);
 }
 
+/// Open the ribbon tab `tab` and click the button `button`, as the user does.
+///
+/// # Example
+/// `open_ribbon_tool(world, "Constrain", "Dimension")`
+pub(super) fn open_ribbon_tool(world: &mut BddWorld, tab: &str, button: &str) {
+    expect::text_shown(world, &[tab]);
+    click_ui(world, tab);
+    expect::text_shown(world, &[button]);
+    click_ui(world, button);
+}
+
 pub(super) fn click_ui(world: &mut BddWorld, label: &str) {
     world
         .click_widget(label)
@@ -266,26 +285,41 @@ pub(super) fn type_value(world: &mut BddWorld, text: &str) {
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
 }
 
+/// Press Ctrl+Z in the live window.
+///
+/// # Example
+/// `undo(world)`
 pub(super) fn undo(world: &mut BddWorld) {
+    press_ctrl(world, 'z');
+}
+
+/// Press Shift+F10 in the live window.
+///
+/// # Example
+/// `press_shift_f10(world)`
+pub(super) fn press_shift_f10(world: &mut BddWorld) {
+    let f10 = crate::named_key_keysym("F10").expect("F10");
+    let pressed = world.key_combo(&[KEYSYM_SHIFT_L], f10);
+    pressed.expect("press Shift+F10");
+}
+
+fn press_ctrl(world: &mut BddWorld, key: char) {
     world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .undo()
-        .expect("transactions.undo");
+        .key_combo(&[KEYSYM_CONTROL_L], key as u32)
+        .unwrap_or_else(|cause| panic!("press Ctrl+{key}: {cause}"));
+    std::thread::sleep(KEY_TIME);
 }
 
 pub(super) fn undo_step(world: &mut BddWorld) {
     undo(world);
 }
 
+/// Press Ctrl+Y in the live window.
+///
+/// # Example
+/// `redo(world)`
 pub(super) fn redo(world: &mut BddWorld) {
-    world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .redo()
-        .expect("transactions.redo");
+    press_ctrl(world, 'y');
 }
 
 pub(super) fn redo_step(world: &mut BddWorld) {

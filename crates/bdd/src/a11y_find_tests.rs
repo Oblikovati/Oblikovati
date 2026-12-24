@@ -11,6 +11,7 @@ fn node(role: &str, name: &str, bounds: [i16; 4]) -> A11yNode {
         checked: false,
         focused: false,
         value: String::new(),
+        modal: false,
     }
 }
 
@@ -66,5 +67,40 @@ fn a_part_of_a_word_is_not_a_name() {
     assert_eq!(
         find_widget_by_name(&nodes, "Browse").unwrap().name,
         "Browse..."
+    );
+}
+
+#[test]
+fn a_modal_dialog_is_in_front_of_a_panel_that_the_tree_gives_later() {
+    let notice = A11yNode {
+        modal: true,
+        ..node("dialog", "Create Linear Dimension", [600, 400, 180, 90])
+    };
+    let nodes = [
+        notice,
+        node("button", "Cancel", [640, 460, 50, 24]),
+        node("dialog", "General Dimension", [370, 160, 310, 420]),
+        node("button", "Cancel", [475, 545, 50, 24]),
+    ];
+    let found = find_widget_by_name(&nodes, "Cancel").unwrap();
+    assert_eq!(found.bounds, Some([640, 460, 50, 24]));
+}
+
+/// The list of a combo box in a modal dialog is open in front of that dialog.
+#[test]
+fn an_open_menu_covers_a_modal_dialog_too() {
+    let dialog = A11yNode {
+        modal: true,
+        ..node("dialog", "Save As", [0, 0, 400, 300])
+    };
+    let nodes = [
+        dialog,
+        node("menu", "Menu", [5, 5, 100, 60]),
+        node("list item", "Part", [10, 10, 80, 20]),
+        node("button", "Part", [20, 200, 60, 20]),
+    ];
+    assert_eq!(
+        find_widget_by_name(&nodes, "Part").unwrap().role,
+        "list item"
     );
 }

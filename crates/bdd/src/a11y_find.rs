@@ -12,7 +12,7 @@ use crate::a11y::A11yNode;
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, focused: false, value: String::new() }];
+/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false, focused: false, value: String::new(), modal: false }];
 /// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
 /// ```
 pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
@@ -75,13 +75,16 @@ impl Rank {
     }
 }
 
-/// A menu is above each dialog, also when a dialog comes later in the tree.
-const MENU_LAYER: usize = 1_000;
+/// A modal dialog is in front of all other dialogs, also when one of them comes later.
+const MODAL_LAYER: usize = 1_000;
+/// A menu is above each dialog, because a dialog can open a menu.
+const MENU_LAYER: usize = 1_000_000;
 
 /// The areas of the dialogs and the open menus that the tree walk has found, in draw order.
 #[derive(Default)]
 struct Layers {
-    dialogs: Vec<[i16; 4]>,
+    /// The area of a dialog, and whether it stops the rest of the window.
+    dialogs: Vec<([i16; 4], bool)>,
     menus: Vec<[i16; 4]>,
 }
 
@@ -89,7 +92,7 @@ impl Layers {
     /// The layer of `node`: 0 is the window, a higher number is nearer to the user.
     fn enter(&mut self, node: &A11yNode) -> usize {
         match (&*node.role, node.bounds) {
-            ("dialog", Some(area)) => self.dialogs.push(area),
+            ("dialog", Some(area)) => self.dialogs.push((area, node.modal)),
             ("menu", Some(area)) => self.menus.push(area),
             _ => {}
         }
@@ -98,10 +101,16 @@ impl Layers {
         if let Some(index) = self.menus.iter().rposition(covers) {
             return MENU_LAYER + index;
         }
-        self.dialogs
-            .iter()
-            .rposition(covers)
-            .map_or(0, |index| index + 1)
+        let owner = self.dialogs.iter().rposition(|(area, _)| covers(area));
+        owner.map_or(0, |index| {
+            index
+                + 1
+                + if self.dialogs[index].1 {
+                    MODAL_LAYER
+                } else {
+                    0
+                }
+        })
     }
 }
 

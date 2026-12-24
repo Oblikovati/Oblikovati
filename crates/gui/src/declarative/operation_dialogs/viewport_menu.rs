@@ -284,8 +284,6 @@ fn draw_row(
     if item.enabled(enabled).build() {
         actions.push(row.action.clone());
     }
-    let role = crate::GuiAccessibleRole::Button;
-    crate::accessibility::record_last_item(ui, role, &row.label, enabled);
 }
 
 /// A row that opens more rows beside it.

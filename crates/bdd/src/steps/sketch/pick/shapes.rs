@@ -8,9 +8,11 @@ type Segment = [Pixel; 2];
 
 /// Two ends nearer than this are one corner of the sketch, in pixels.
 const SAME_PLACE: f64 = 1.5;
-/// Part of a line from its first end to the pick: away from the ends, and away from the
-/// constraint glyph at the middle.
-const PICK_PART: f64 = 0.35;
+/// Part of a line from its first end to the pick: as far from the end as from the middle, because
+/// each of them takes a click of its own, also on a short line.
+const PICK_PART: f64 = 0.25;
+/// Space between the lowest curve and a pick below it, in pixels.
+const BELOW: f64 = 60.0;
 /// Direction from the center of a circle to the pick: away from the axes of the sketch.
 const PERIMETER_ANGLE: f64 = 0.7;
 
@@ -30,6 +32,8 @@ pub(super) struct ScreenSketch {
     pub(super) circles: Vec<Segment>,
     /// The center and the middle of the arc.
     pub(super) arcs: Vec<Segment>,
+    /// The center and a place near the start of the arc.
+    arc_starts: Vec<Segment>,
     pub(super) points: Vec<Pixel>,
 }
 
@@ -56,6 +60,8 @@ impl ScreenSketch {
             ("arc", [center, start, end]) => {
                 let middle = middle_of_arc(*center, *start, *end, entity.radius);
                 self.arcs.extend(pair(*center, middle));
+                let start = near_start(*center, *start, middle, entity.radius);
+                self.arc_starts.extend(pair(*center, start));
             }
             ("point", [at]) => self.points.extend(view.pixel(*at)),
             _ => {}
@@ -149,8 +155,24 @@ impl ScreenSketch {
         first.ok_or_else(|| self.missing("a circle"))
     }
 
+    /// The radius in pixels of the first curve of the wire kind `kind`.
+    pub(super) fn radius_of(&self, kind: &str) -> Option<f64> {
+        let curves = if kind == "circle" {
+            &self.circles
+        } else {
+            &self.arcs
+        };
+        let [center, outline] = *curves.first()?;
+        Some(distance(center, outline))
+    }
+
     pub(super) fn arc(&self) -> Result<Pixel, String> {
         let first = self.arcs.first().map(|[_, middle]| *middle);
+        first.ok_or_else(|| self.missing("an arc"))
+    }
+
+    pub(super) fn arc_near_start(&self) -> Result<Pixel, String> {
+        let first = self.arc_starts.first().map(|[_, start]| *start);
         first.ok_or_else(|| self.missing("an arc"))
     }
 
@@ -167,20 +189,37 @@ impl ScreenSketch {
         ))
     }
 
-    /// The place of a coarse net over the middle of `window` that is farthest from each
-    /// curve and from `taken`.
+    /// The place of a coarse net over the free part of `window` that is farthest from each
+    /// curve and from `taken`. The panels of the tools cover the left half.
     pub(super) fn empty_place(&self, window: [f64; 4], taken: &[Pixel]) -> Pixel {
         let [left, top, width, height] = window;
         let net = (0..9).flat_map(|row| (0..9).map(move |column| [column, row]));
         let places = net.map(|[column, row]| {
             [
-                left + width * (0.35 + 0.04 * f64::from(column)),
+                left + width * (0.52 + 0.04 * f64::from(column)),
                 top + height * (0.35 + 0.05 * f64::from(row)),
             ]
         });
         let room = |at: &Pixel| self.clearance(*at, taken);
         let best = places.max_by(|a, b| room(a).total_cmp(&room(b)));
         best.unwrap_or([left + width * 0.5, top + height * 0.5])
+    }
+
+    /// The place in `bounds` that is farthest from each curve.
+    pub(super) fn clear_place(&self, [x, y, width, height]: [f64; 4]) -> Pixel {
+        let parts = [0.5, 0.15, 0.3, 0.7, 0.85];
+        let places = parts.map(|part| [x + width * part, y + height * 0.5]);
+        let room = |at: &Pixel| self.clearance(*at, &[]);
+        let better = |best: Pixel, at: Pixel| if room(&at) > room(&best) { at } else { best };
+        places.into_iter().fold(places[0], better)
+    }
+
+    /// Straight below the middle of the first line, away from all curves.
+    pub(super) fn below_line(&self) -> Result<Pixel, String> {
+        let line = self.lines.first().ok_or_else(|| self.missing("a line"))?;
+        let lowest = self.lines.iter().flatten().map(|at| at[1]);
+        let lowest = lowest.fold(f64::NEG_INFINITY, f64::max);
+        Ok([part_of(*line, 0.5)[0], lowest + BELOW])
     }
 
     fn clearance(&self, at: Pixel, taken: &[Pixel]) -> f64 {
@@ -222,6 +261,13 @@ fn along(center: Pixel, angle: f64, radius: f64) -> Pixel {
 fn middle_of_arc(center: Pixel, start: Pixel, end: Pixel, radius: f64) -> Pixel {
     let [dx, dy] = [0, 1].map(|i| start[i] + end[i] - 2.0 * center[i]);
     along(center, dy.atan2(dx), radius)
+}
+
+/// A place on the arc between its start and its middle, nearer to the start.
+fn near_start(center: Pixel, start: Pixel, middle: Pixel, radius: f64) -> Pixel {
+    let [from, to] = [start, middle].map(|at| (at[1] - center[1]).atan2(at[0] - center[0]));
+    let turn = (to - from).sin().atan2((to - from).cos());
+    along(center, from + turn * PICK_PART, radius)
 }
 
 fn part_of([from, to]: Segment, part: f64) -> Pixel {

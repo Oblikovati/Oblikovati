@@ -89,7 +89,7 @@ fn a_modal_dialog_a_tooltip_and_a_submenu_row_are_told() {
         (Role::ListItem, "Button Size", true, None),
         (Role::Menu, "Menu", true, None),
         (Role::ListItem, "Close", true, None),
-        (Role::Dialog, "Save As", true, None),
+        (Role::ModalDialog, "Save As", true, None),
         (Role::StaticText, "File name", true, None),
     ];
     assert_eq!(states(&widgets), expected);

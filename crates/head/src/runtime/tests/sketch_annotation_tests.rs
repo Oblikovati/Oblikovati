@@ -57,6 +57,15 @@ fn a_label_stands_at_its_text_point_and_edits_the_value() {
     rt.handle_shell_action(&GuiShellAction::EditDimensionValue(value.clone()));
     assert_eq!(label(&rt).text, "25");
 
+    let negative = GuiDimensionValue {
+        expression: "-5 mm".into(),
+        ..value.clone()
+    };
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(negative));
+    let refusal = rt.status_message();
+    assert!(refusal.contains("nonnegative"), "{refusal}");
+    assert_eq!(label(&rt).text, "25", "a refused value changes nothing");
+
     let missing = GuiDimensionValue {
         constraint: 9999,
         ..value

@@ -85,12 +85,14 @@ pub(crate) fn draw_dimension_labels(
         let top_left = std::array::from_fn(|axis| position.center[axis] - position.size[axis] / 2.);
         let lower = std::array::from_fn(|axis| top_left[axis] + position.size[axis] + 2.);
         let bounds = [top_left[0] - 2., top_left[1] - 2., lower[0], lower[1]];
-        crate::accessibility::record_widget(
-            crate::GuiAccessibleRole::StaticText,
+        crate::accessibility::record_annotation(
             &label.text,
+            &label.caption(),
             bounds,
-            true,
-            false,
+            label
+                .edit
+                .is_some()
+                .then(|| is_dimension_selected(request, label)),
         );
         marks.extend(label.mark(bounds, scale));
         draw.add_rect(

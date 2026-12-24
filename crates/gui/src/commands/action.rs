@@ -59,8 +59,17 @@ pub enum GuiShellAction {
     MakeRefusedDimensionDriven,
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
+    /// Remove relations of the open 3D sketch by their identity.
+    RemoveSpatialRelations(Vec<u64>),
+    /// Use the cue beside the last click in a sketch.
+    SketchPickCue(crate::GuiPickCueChoice),
+    /// Use a button of the Measure panel.
+    Measure(crate::GuiMeasureChoice),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
+    /// Show only the marks of these relation types in the 3D sketches.
+    SetConstraintFilters(crate::GuiConstraintFilters),
+    CloseConstraintFilters,
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {

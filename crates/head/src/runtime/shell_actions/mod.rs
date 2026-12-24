@@ -19,7 +19,12 @@ pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
 pub(in crate::runtime) mod sheet_tools;
+mod sketch_measure;
 mod sketch_selection;
+mod spatial_mark_menu;
+pub(in crate::runtime) mod spatial_marks;
+pub(in crate::runtime) mod spatial_pick_cue;
+pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
 mod themes;
 mod view_commands;
@@ -145,7 +150,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(())
             }
             GuiShellAction::RunCommand(command) => self.start_command(command),
-            GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
+            GuiShellAction::EditDimensionValue(value) => {
+                let edited = self.edit_dimension_value(value);
+                // The editor closed when it sent the value; the user corrects the text there.
+                edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause))
+            }
             _ => self.run_file_action(action),
         }
     }

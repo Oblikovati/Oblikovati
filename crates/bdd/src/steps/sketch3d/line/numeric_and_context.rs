@@ -103,7 +103,7 @@ fn removed_segment_reappears(world: &mut BddWorld) {
 
 #[when("the user clicks the segment")]
 fn click_the_segment(world: &mut BddWorld) {
-    click_viewport(world, 15, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[then("the segment is highlighted blue")]

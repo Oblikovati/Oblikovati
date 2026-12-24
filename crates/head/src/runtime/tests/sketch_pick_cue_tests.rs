@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+//! The cue beside a click names the selected item, and its list selects the others (#4430).
+
+use super::{
+    sketch_annotation_tests::dimensioned_line,
+    sketch_marks_tests::{center, mark, marked_line},
+    sketch_tool_input_tests::{Runtime, click, frame, press},
+};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchPickCue};
+use oblikovati_viewport::ViewportPhysicalKey;
+
+fn cue(rt: &Runtime) -> Option<GuiSketchPickCue> {
+    rt.build_frame_commands().sketch_pick_cue
+}
+
+fn give(rt: &mut Runtime, choice: GuiPickCueChoice) {
+    rt.handle_shell_action(&GuiShellAction::SketchPickCue(choice));
+    frame(rt);
+}
+
+/// A click on the end of the line, where a point covers the line.
+fn picked_end() -> Runtime {
+    let mut rt = dimensioned_line();
+    click(&mut rt, [4.0, 1.0]);
+    rt
+}
+
+#[test]
+fn a_click_on_an_end_names_the_point_and_offers_the_line() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = picked_end();
+    let shown = cue(&rt).expect("a cue beside the click");
+    assert_eq!(
+        shown.candidates,
+        ["1. Point (Sketch1)", "2. Curve (Sketch1)"]
+    );
+    assert_eq!((shown.active, shown.list_open), (0, false));
+    let point = rt.workspace.selected_sketch_entities();
+    give(&mut rt, GuiPickCueChoice::ShowList(true));
+    assert!(cue(&rt).expect("cue").list_open);
+    give(&mut rt, GuiPickCueChoice::Choose(1));
+    let shown = cue(&rt).expect("cue");
+    assert_eq!((shown.active, shown.list_open), (1, false));
+    let line = rt.workspace.selected_sketch_entities();
+    assert_eq!((point.len(), line.len()), (1, 1));
+    assert_ne!(point, line);
+}
+
+#[test]
+fn escape_closes_the_list_and_then_clears_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = picked_end();
+    give(&mut rt, GuiPickCueChoice::ShowList(true));
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert!(!cue(&rt).expect("the selection stays").list_open);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert_eq!(cue(&rt), None);
+    assert!(rt.workspace.selected_sketch_entities().is_empty());
+}
+
+#[test]
+fn a_tool_removes_the_cue() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = picked_end();
+    rt.start_command("Sketch.Trim").expect("tool");
+    assert_eq!(cue(&rt), None);
+}
+
+#[test]
+fn a_click_on_nothing_removes_the_cue_and_its_candidates() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = picked_end();
+    click(&mut rt, [4.0, 3.0]);
+    assert_eq!(cue(&rt), None);
+    give(&mut rt, GuiPickCueChoice::Choose(0));
+    let refused = "sketch candidate 0: expected a number below 0";
+    assert!(
+        rt.status_message().contains(refused),
+        "{}",
+        rt.status_message()
+    );
+}
+
+#[test]
+fn a_relation_mark_is_a_constraint_and_does_not_cover_the_sketch_for_a_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = marked_line();
+    let place = center(mark(&rt, "H"));
+    assert!(!rt.pixel_is_over_ui(place), "a tool gets this click");
+    assert!(rt.try_route_sketch_click(place, false));
+    let shown = cue(&rt).expect("cue");
+    assert_eq!(shown.candidates[shown.active], "1. Constraint");
+}
+
+#[test]
+fn the_dimension_tool_names_its_pick_and_takes_the_other_candidate() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    rt.start_command("Sketch.Dimension").expect("tool");
+    frame(&mut rt);
+    click(&mut rt, [4.0, 1.0]);
+    let shown = cue(&rt).expect("a cue for the pick of the tool");
+    assert_eq!(shown.candidates[shown.active], "1. Point (Sketch1)");
+    let point = rt.sketch_picks("entities");
+    give(&mut rt, GuiPickCueChoice::Choose(1));
+    let shown = cue(&rt).expect("cue");
+    assert_eq!(shown.candidates[shown.active], "2. Curve (Sketch1)");
+    let line = rt.sketch_picks("entities");
+    assert_eq!((point.len(), line.len()), (1, 1));
+    assert_ne!(point, line);
+}

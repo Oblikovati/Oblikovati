@@ -84,7 +84,7 @@ fn expect_denser(_world: &mut BddWorld) {
 #[when("the user click Cancel")]
 #[when("the user click Cancel without making changes")]
 fn cancel(world: &mut BddWorld) {
-    common::tap_key_step(world, "Escape");
+    common::click_ui(world, "Cancel");
 }
 
 #[when("the user click Apply")]
