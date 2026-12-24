@@ -37,6 +37,7 @@ impl UiNodeCollector {
             enabled: true,
             checked: None,
             value: None,
+            focused: false,
         });
     }
 
@@ -74,6 +75,7 @@ pub(crate) fn collect_gui_widgets_ui_nodes(
             enabled: widget.enabled,
             checked: widget.checked,
             value: widget.value.clone(),
+            focused: widget.focused,
         });
     }
     out.finish()
