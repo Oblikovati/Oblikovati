@@ -5,7 +5,6 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        embedded_file::EmbeddedFile,
         imported_model::{
             ImportMode, ImportedFileKind, ImportedModelDefinition, ImportedModelRecipe,
             StlImportUnits,
@@ -20,6 +19,7 @@ use crate::{
     },
 };
 use oblikovati_foundation::DomainError;
+use oblikovati_storage::EmbeddedFile;
 use serde_json::{Value, json};
 use std::path::Path;
 

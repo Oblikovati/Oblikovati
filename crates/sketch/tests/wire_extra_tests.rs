@@ -315,3 +315,39 @@ fn assert_ascii_dxf_import(h: &mut Harness, dir: &std::path::Path) {
     );
     assert!(res.entity_count >= 5, "got count {}", res.entity_count);
 }
+
+#[test]
+fn a_font_file_comes_into_the_document_and_a_missing_file_is_refused() {
+    let mut h = Harness::new();
+    let sketch_index = h.sketch_id.0 as i64;
+    let text: AddEntityIDResult = h.call(
+        METHOD_SKETCH_ADD_TEXT,
+        &AddTextArgs {
+            sketch_index,
+            text: "Hello".into(),
+            ..AddTextArgs::default()
+        },
+    );
+    let path = "../gui/assets/fonts/LiberationSans-Regular.ttf";
+    let mut args = SetTextFontArgs {
+        sketch_index,
+        entity_id: text.entity_id,
+        family: String::new(),
+        path: path.into(),
+    };
+    let font: SetTextFontResult = h.call(METHOD_SKETCH_SET_TEXT_FONT, &args);
+    assert_eq!(font.family, "Liberation Sans");
+    assert!(font.resource.starts_with("font-"), "{}", font.resource);
+    let saved = serde_yaml_ng::to_string(&h.sketches.recipe()).expect("saved sketches");
+    assert_eq!(
+        saved.matches("fontFiles").count() + saved.matches("font_files").count(),
+        1
+    );
+
+    args.path = "missing.ttf".into();
+    let refused = call_raw_err(&mut h, METHOD_SKETCH_SET_TEXT_FONT, &args);
+    assert!(refused.contains("missing.ttf"), "{refused}");
+    args.path.clear();
+    let refused = call_raw_err(&mut h, METHOD_SKETCH_SET_TEXT_FONT, &args);
+    assert!(refused.contains("expected a font file"), "{refused}");
+}

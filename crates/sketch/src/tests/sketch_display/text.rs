@@ -169,13 +169,7 @@ fn authored_text(style: SketchTextStyle, anchor: [f64; 2]) -> Sketch2D {
     let mut sketch = Sketch2D::default();
     sketch.add_defining_point(Id(1), anchor).unwrap();
     sketch
-        .add_text(SketchText2D {
-            id: Id(2),
-            anchor: Id(1),
-            style,
-            parameter_bindings: Vec::new(),
-            geometry_path: None,
-        })
+        .add_text(SketchText2D::new(Id(2), Id(1), style))
         .unwrap();
     sketch
 }

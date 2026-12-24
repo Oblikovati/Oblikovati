@@ -6,6 +6,8 @@ use crate::tests::martensite_compat::planar_curve::sketch::{
 #[cfg(target_os = "linux")]
 #[path = "sketch_display/text.rs"]
 mod text;
+#[path = "sketch_display/text_font.rs"]
+mod text_font;
 use crate::tests::model_compat::sketch::{
     Sketch2D, SketchEllipse2D, SketchEntityId as Id, SketchSpline2D, SketchSplineKind,
 };

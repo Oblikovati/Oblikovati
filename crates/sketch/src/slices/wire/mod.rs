@@ -103,7 +103,6 @@ pub struct SketchWireSession {
     pub(super) settings: SketchSettings,
     pub(super) format_modes: SketchFormatModes,
     pub(super) inference_scopes: BTreeMap<u64, (SketchInferenceScope, Vec<u64>)>,
-    pub(super) text_fonts: BTreeMap<(u64, u64), (String, String)>,
     pub(super) shared_sketches: BTreeSet<u64>,
     pub(super) deferred_sketches: BTreeSet<u64>,
     #[serde(skip)]
@@ -128,7 +127,6 @@ impl Default for SketchWireSession {
             settings: SketchSettingsService::default_settings(),
             format_modes: SketchFormatModes::default(),
             inference_scopes: BTreeMap::new(),
-            text_fonts: BTreeMap::new(),
             shared_sketches: BTreeSet::new(),
             deferred_sketches: BTreeSet::new(),
             transient: SketchWireTransient::default(),
