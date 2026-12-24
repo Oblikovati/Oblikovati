@@ -63,7 +63,20 @@ pub(super) fn chosen(choice: &str) -> PanelValue {
 pub(super) const ON: PanelValue = PanelValue::Toggle(true);
 pub(super) const OFF: PanelValue = PanelValue::Toggle(false);
 
+/// The identity that the reference of a new work feature has: 7 for "plane/7".
+pub(super) fn identity_in(reply: &Value) -> u64 {
+    let reference = reply["ref"].as_str().expect("a reference");
+    let (_, identity) = reference.rsplit_once('/').expect("kind/identity");
+    identity.parse().expect("a number")
+}
+
 impl Fixture {
+    /// The API index of a sketch that a test knows by its identity.
+    pub(super) fn position(&self, sketch: u64) -> i64 {
+        let sketch = oblikovati_sketch::DocumentSketchId(sketch);
+        self.doc.sketches().wire_index(sketch).unwrap()
+    }
+
     /// Commit a panel that has these values and the defaults of the other fields.
     pub(super) fn try_panel(
         &mut self,

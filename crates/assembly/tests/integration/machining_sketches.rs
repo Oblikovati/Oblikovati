@@ -10,17 +10,23 @@ use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
 
-/// Two blocks, and a sketch with one rectangle from `min` to `max` on `plane`.
-fn with_rectangle(plane: SketchPlane, min: [f64; 2], max: [f64; 2]) -> WireAssembly {
+/// A rectangle whose points and lines have the 8 identities from `first`.
+fn rectangle(first: u64, min: [f64; 2], max: [f64; 2]) -> Sketch2D {
     let mut outline = Sketch2D::default();
     let corners = [min, [max[0], min[1]], max, [min[0], max[1]]];
-    for (id, at) in (1..).zip(corners) {
+    for (id, at) in (first..).zip(corners) {
         outline.add_point(SketchEntityId(id), at).unwrap();
     }
-    for (id, ends) in (5..).zip([[1, 2], [2, 3], [3, 4], [4, 1]]) {
-        let ends = ends.map(SketchEntityId);
+    for (id, ends) in (first + 4..).zip([[0, 1], [1, 2], [2, 3], [3, 0]]) {
+        let ends = ends.map(|corner| SketchEntityId(first + corner));
         outline.add_line(SketchEntityId(id), ends).unwrap();
     }
+    outline
+}
+
+/// Two blocks, and a sketch with one rectangle from `min` to `max` on `plane`.
+fn with_rectangle(plane: SketchPlane, min: [f64; 2], max: [f64; 2]) -> WireAssembly {
+    let outline = rectangle(1, min, max);
     let mut assembly = two_blocks();
     let added = assembly.document.add_sketch("Sketch1", plane, outline);
     let _ = added.unwrap();
@@ -32,6 +38,15 @@ fn profile(more: Value) -> Value {
     let fields = more.as_object().unwrap().clone();
     request.as_object_mut().unwrap().extend(fields);
     request
+}
+
+fn delete_first_sketch(assembly: &mut WireAssembly) {
+    let (mut sketches, parameters, last_id) = assembly.document.lend_sketches();
+    let first = sketches.at_wire_index(0).unwrap().id();
+    let _ = sketches.remove(first).unwrap();
+    assembly
+        .document
+        .return_sketches((sketches, parameters, last_id));
 }
 
 fn failure(assembly: &WireAssembly, feature: u64) -> Option<String> {
@@ -99,7 +114,27 @@ fn a_profile_that_is_not_there_is_named() {
     let reason = failure(&assembly, id).unwrap();
     assert!(reason.contains('4'), "{reason}");
     cut["sketchIndex"] = json!(7);
+    let refused = assembly.refusal(METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, cut);
+    assert!(
+        refused.contains("sketchIndex 7: expected a position below 1"),
+        "{refused}"
+    );
+}
+
+/// The API gives a position, and the feature keeps the sketch itself (#4437).
+#[test]
+fn a_cut_keeps_its_sketch_when_an_earlier_sketch_is_deleted() {
+    let mut assembly = with_rectangle(SketchPlane::xy(), [10.0, 10.0], [11.0, 11.0]);
+    let geometry = rectangle(101, [1.0, 0.0], [11.0, 1.0]);
+    let added = assembly
+        .document
+        .add_sketch("Sketch2", SketchPlane::xy(), geometry);
+    let _ = added.unwrap();
+    let mut cut = profile(json!({"distance": 1.5}));
+    cut["sketchIndex"] = json!(1);
     let id = add(&mut assembly, METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, cut);
-    let reason = failure(&assembly, id).unwrap();
-    assert!(reason.contains("sketchIndex 7"), "{reason}");
+    assert_volumes(&assembly, &[6.5, 6.5]);
+    delete_first_sketch(&mut assembly);
+    assert_eq!(failure(&assembly, id), None);
+    assert_volumes(&assembly, &[6.5, 6.5]);
 }

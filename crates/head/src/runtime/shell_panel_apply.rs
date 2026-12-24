@@ -185,21 +185,12 @@ fn parse_document_kind(label: &str) -> Result<DocumentKind, String> {
     }
 }
 
-fn control_id(control: &PanelControlSpec) -> Option<&str> {
-    match control {
-        PanelControlSpec::EnumChoice { id, .. }
-        | PanelControlSpec::Toggle { id, .. }
-        | PanelControlSpec::TextInput { id, .. } => Some(id.as_str()),
-        _ => None,
-    }
-}
-
 fn find_control<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a PanelControlSpec> {
     spec?
         .sections
         .iter()
         .flat_map(|s| &s.controls)
-        .find(|c| control_id(c) == Some(id))
+        .find(|c| c.id() == id)
 }
 
 pub(super) fn spec_choice<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a str> {

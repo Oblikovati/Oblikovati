@@ -276,6 +276,20 @@ impl WorkspaceState {
         })
     }
 
+    /// The editor window of a command that changes the complete part.
+    pub(crate) fn part_editor(
+        &mut self,
+        command: &str,
+    ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
+        let id = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!("{command}: expected an active part"))
+        })?;
+        self.require_part(id)?;
+        let evaluated = self.evaluate_part(id)?;
+        let part = self.require_part(id)?.document();
+        Ok(part.editor(command, &evaluated)?)
+    }
+
     fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {
         let ToolLaunchMode::Edit { target_id } = mode else {
             return None;

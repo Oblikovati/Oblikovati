@@ -1,69 +1,44 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exact SubD-to-NURBS conversion of regular Catmull-Clark quad faces into
+//! SubD-to-NURBS conversion of the quad faces of a Catmull-Clark cage into
 //! clamped bicubic B-spline `NurbsSurfacePatch`es and multi-patch ADR-0044 `BrepBodyModel`
 //! (Milestone M49 P4, #4257).
 
 use super::{
     SubdCage, SubdError, catmull_clark_subdivide,
-    stencil::{HalfEdgeTopology, Stencil},
+    patch_points::{BezierNet, PatchPoints},
 };
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
-/// Exact 1D uniform cubic B-spline to cubic Bezier basis-conversion matrix on `[0, 1]`.
-const BSPLINE_TO_BEZIER: [[f64; 4]; 4] = [
-    [1.0 / 6.0, 4.0 / 6.0, 1.0 / 6.0, 0.0],
-    [0.0, 4.0 / 6.0, 2.0 / 6.0, 0.0],
-    [0.0, 2.0 / 6.0, 4.0 / 6.0, 0.0],
-    [0.0, 1.0 / 6.0, 4.0 / 6.0, 1.0 / 6.0],
-];
-
-/// Output of converting a SubD cage into exact bicubic NURBS patches and an ADR-0044 B-Rep body.
+/// Output of converting a SubD cage into bicubic NURBS patches, one for each face, and an ADR-0044 B-Rep body.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SubdNurbsConversion {
     pub patches: Vec<NurbsSurfacePatch>,
     pub brep_body: BrepBodyModel,
-    pub regular_face_count: usize,
-    pub skipped_irregular_faces: usize,
 }
 
-/// Convert regular quad faces, also those on an open border, of `cage` (after `pre_subdiv_levels` of
-/// Catmull-Clark pre-subdivision to isolate extraordinary vertices) into exact bicubic B-spline
-/// `NurbsSurfacePatch`es and an assembled multi-patch ADR-0044 `BrepBodyModel`.
+/// Convert each face of `cage`, after `pre_subdiv_levels` of Catmull-Clark subdivision, into a
+/// bicubic `NurbsSurfacePatch`, and assemble them into one ADR-0044 `BrepBodyModel`.
+///
+/// A patch is exact, but not beside a point with a number of faces other than four; there it is
+/// close to the surface and joins its neighbors without a gap. More levels make that area smaller.
+/// A cage with creases gets at least one level, because a crease is a rule of the subdivision.
 ///
 /// Example: `let conv = subd_to_nurbs_patches(&cage, 2)?;`
 pub fn subd_to_nurbs_patches(
     cage: &SubdCage,
     pre_subdiv_levels: usize,
 ) -> Result<SubdNurbsConversion, SubdError> {
-    let refined = catmull_clark_subdivide(cage, pre_subdiv_levels)?;
-    let topo = HalfEdgeTopology::build(&refined);
-
-    let mut patches = Vec::new();
-    let mut skipped_irregular_faces = 0usize;
-
-    for fi in 0..refined.faces.len() {
-        let Some(stencil) = topo.regular_stencil(&refined, fi) else {
-            skipped_irregular_faces += 1;
-            continue;
-        };
-        let patch = build_bicubic_patch(&stencil)?;
-        patches.push(patch);
-    }
-
-    if patches.is_empty() {
-        return Err(SubdError::NoRegularPatches { pre_subdiv_levels });
-    }
-
+    let has_creases = !cage.edge_creases.is_empty() || !cage.vertex_creases.is_empty();
+    let levels = pre_subdiv_levels.max(usize::from(has_creases));
+    let refined = catmull_clark_subdivide(cage, levels)?;
+    let points = PatchPoints::new(&refined)?;
+    let patches = points.nets().map(|net| bicubic_patch(&net));
+    let patches = patches.collect::<Result<Vec<_>, _>>()?;
     let brep_body = patches_to_brep_body(&patches)?;
-    Ok(SubdNurbsConversion {
-        regular_face_count: patches.len(),
-        patches,
-        brep_body,
-        skipped_irregular_faces,
-    })
+    Ok(SubdNurbsConversion { patches, brep_body })
 }
 
 /// Assemble a non-empty slice of `NurbsSurfacePatch`es into a single-shell ADR-0044
@@ -72,9 +47,7 @@ pub fn subd_to_nurbs_patches(
 /// Example: `let body = patches_to_brep_body(&patches)?;`
 pub fn patches_to_brep_body(patches: &[NurbsSurfacePatch]) -> Result<BrepBodyModel, SubdError> {
     if patches.is_empty() {
-        return Err(SubdError::NoRegularPatches {
-            pre_subdiv_levels: 0,
-        });
+        return Err(SubdError::NoPatches);
     }
     let faces = patches
         .iter()
@@ -101,45 +74,9 @@ pub fn patches_to_brep_body(patches: &[NurbsSurfacePatch]) -> Result<BrepBodyMod
     })
 }
 
-fn build_bicubic_patch(stencil: &Stencil) -> Result<NurbsSurfacePatch, SubdError> {
-    // Convert uniform bicubic B-spline 4x4 control net P into clamped bicubic Bezier net Q = M * P * M^T.
-    let mut temp = [[[0.0; 3]; 4]; 4];
-    for iu in 0..4 {
-        for j in 0..4 {
-            let mut acc = [0.0; 3];
-            for k in 0..4 {
-                let w = BSPLINE_TO_BEZIER[iu][k];
-                let p = stencil[k][j];
-                acc[0] += w * p[0];
-                acc[1] += w * p[1];
-                acc[2] += w * p[2];
-            }
-            temp[iu][j] = acc;
-        }
-    }
-
-    let mut cv_grid = vec![vec![[0.0; 3]; 4]; 4];
-    for iu in 0..4 {
-        for iv in 0..4 {
-            let mut acc = [0.0; 3];
-            for k in 0..4 {
-                let w = BSPLINE_TO_BEZIER[iv][k];
-                let p = temp[iu][k];
-                acc[0] += w * p[0];
-                acc[1] += w * p[1];
-                acc[2] += w * p[2];
-            }
-            cv_grid[iu][iv] = acc;
-        }
-    }
-
+fn bicubic_patch(net: &BezierNet) -> Result<NurbsSurfacePatch, SubdError> {
     let clamped = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
-    Ok(NurbsSurfacePatch::new(
-        3,
-        3,
-        clamped.clone(),
-        clamped,
-        cv_grid,
-        None,
-    )?)
+    let net = net.iter().map(|row| row.to_vec()).collect();
+    let patch = NurbsSurfacePatch::new(3, 3, clamped.clone(), clamped, net, None)?;
+    Ok(patch)
 }

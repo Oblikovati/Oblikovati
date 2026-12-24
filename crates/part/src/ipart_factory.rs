@@ -132,6 +132,28 @@ pub enum IpartColumnKind {
     Other { default_value: String },
 }
 
+impl IpartColumnKind {
+    /// The identity of the column in the table and in its rows.
+    /// Example: `IpartColumnKind::Parameter { parameter_id: 3 }.column_id()` -> `"param:3"`.
+    pub fn column_id(&self) -> String {
+        match self {
+            Self::Parameter { parameter_id } => format!("param:{parameter_id}"),
+            Self::Suppression { feature_id } => format!("suppress:{feature_id}"),
+            Self::Property { set, name } => format!("prop:{set}:{name}"),
+            Self::Other { default_value } => format!("other:{default_value}"),
+        }
+    }
+}
+
+/// The text of a suppression cell. Example: `suppression_text(true)` -> `"Suppress"`.
+pub(crate) fn suppression_text(suppressed: bool) -> &'static str {
+    if suppressed {
+        IPART_SUPPRESS
+    } else {
+        IPART_COMPUTE
+    }
+}
+
 /// One authored column in the iPart member table.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -217,79 +239,35 @@ impl IpartFactory {
         Ok(())
     }
 
-    /// Add a parameter column if not already present and seed every row with `initial_value`.
-    /// Example: `factory.add_parameter_column(3, "d0", "8 mm")`.
-    pub fn add_parameter_column(
-        &mut self,
-        parameter_id: u64,
-        name: &str,
-        initial_value: &str,
-    ) -> bool {
-        let col_id = format!("param:{parameter_id}");
-        if self.columns.iter().any(|col| col.id == col_id) {
+    /// Add a column with the same value in each row, if the table does not have it.
+    /// Example: `factory.add_column(IpartColumnKind::Parameter { parameter_id: 3 }, "d0", "8 mm")`.
+    pub fn add_column(&mut self, kind: IpartColumnKind, header: &str, value: &str) -> bool {
+        let id = kind.column_id();
+        if self.columns.iter().any(|column| column.id == id) {
             return false;
         }
-        self.columns.push(IpartColumn {
-            id: col_id.clone(),
-            header: name.to_owned(),
-            kind: IpartColumnKind::Parameter { parameter_id },
-        });
         for member in &mut self.members {
-            member
-                .values
-                .insert(col_id.clone(), initial_value.to_owned());
+            member.values.insert(id.clone(), value.to_owned());
         }
+        self.columns.push(IpartColumn {
+            id,
+            header: header.to_owned(),
+            kind,
+        });
         true
     }
 
-    /// Add a feature suppression column if not already present.
-    /// Example: `factory.add_suppression_column(2, "Fillet1", false)`.
-    pub fn add_suppression_column(
-        &mut self,
-        feature_id: u64,
-        name: &str,
-        initially_suppressed: bool,
-    ) -> bool {
-        let col_id = format!("suppress:{feature_id}");
-        if self.columns.iter().any(|col| col.id == col_id) {
+    /// Store the suppression of a feature in the active row; `false` when it has no column.
+    /// Example: `factory.set_suppressed(2, true)`.
+    pub fn set_suppressed(&mut self, feature_id: u64, suppressed: bool) -> bool {
+        let id = IpartColumnKind::Suppression { feature_id }.column_id();
+        let has_column = self.columns.iter().any(|column| column.id == id);
+        let active = self.active_member;
+        let mut members = self.members.iter_mut();
+        let Some(row) = members.find(|row| has_column && row.id == active) else {
             return false;
-        }
-        let state = if initially_suppressed {
-            IPART_SUPPRESS
-        } else {
-            IPART_COMPUTE
         };
-        self.columns.push(IpartColumn {
-            id: col_id.clone(),
-            header: name.to_owned(),
-            kind: IpartColumnKind::Suppression { feature_id },
-        });
-        for member in &mut self.members {
-            member.values.insert(col_id.clone(), state.to_owned());
-        }
-        true
-    }
-
-    /// Add a document property column if not already present.
-    /// Example: `factory.add_property_column("Summary Information", "Category", "")`.
-    pub fn add_property_column(&mut self, set: &str, name: &str, initial_value: &str) -> bool {
-        let col_id = format!("prop:{set}:{name}");
-        if self.columns.iter().any(|col| col.id == col_id) {
-            return false;
-        }
-        self.columns.push(IpartColumn {
-            id: col_id.clone(),
-            header: name.to_owned(),
-            kind: IpartColumnKind::Property {
-                set: set.to_owned(),
-                name: name.to_owned(),
-            },
-        });
-        for member in &mut self.members {
-            member
-                .values
-                .insert(col_id.clone(), initial_value.to_owned());
-        }
+        row.values.insert(id, suppression_text(suppressed).into());
         true
     }
 
@@ -299,13 +277,14 @@ impl IpartFactory {
         let idx = self.next_other_index;
         self.next_other_index = self.next_other_index.saturating_add(1);
         let default_name = format!("New Item{idx}");
-        let col_id = format!("other:{idx}");
+        let kind = IpartColumnKind::Other {
+            default_value: default_name.clone(),
+        };
+        let col_id = kind.column_id();
         self.columns.push(IpartColumn {
             id: col_id.clone(),
             header: default_name.clone(),
-            kind: IpartColumnKind::Other {
-                default_value: default_name.clone(),
-            },
+            kind,
         });
         for member in &mut self.members {
             member.values.insert(col_id.clone(), default_name.clone());

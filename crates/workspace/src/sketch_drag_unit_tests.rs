@@ -48,12 +48,7 @@ fn call_wire<A: Serialize, R: DeserializeOwned>(
 
 fn read_point_cm(ws: &Workspace<MemoryDocumentFiles>, sketch_idx: i64, point_id: u64) -> [f64; 2] {
     let part = ws.active_document().unwrap().as_part().unwrap().document();
-    let sk = part
-        .sketches()
-        .sketches()
-        .iter()
-        .find(|s| s.id().0 == sketch_idx as u64)
-        .unwrap();
+    let sk = part.sketches().at_wire_index(sketch_idx).unwrap();
     sk.geometry()
         .point(SketchEntityId(point_id))
         .unwrap()
@@ -408,9 +403,7 @@ fn plan_move_certifies_nonlinear_circle_drag_and_declines_singular_and_stale_tok
         .unwrap()
         .document()
         .sketches()
-        .sketches()
-        .iter()
-        .find(|s| s.id().0 == sk.sketch_index as u64)
+        .at_wire_index(sk.sketch_index)
         .unwrap()
         .geometry()
         .points()[0]

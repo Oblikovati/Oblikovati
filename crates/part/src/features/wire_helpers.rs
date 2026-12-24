@@ -254,7 +254,7 @@ pub(crate) fn json_str_list(v: &Value, key: &str) -> Result<Vec<String>, DomainE
         .collect()
 }
 
-/// Find the sketch of a `sketchIndex` argument by saved ID or by position.
+/// Find the sketch of a `sketchIndex` argument, which is a position.
 pub(crate) fn sketch_at_index(
     doc: &PartDocument,
     raw: u64,
@@ -404,5 +404,5 @@ fn parse_datum_id(raw: &str, prefix: &str) -> Result<FeatureId, DomainError> {
 pub(crate) use self::dto::vec3_from;
 
 pub(crate) use crate::features::wire_plane_ref::{
-    ResolvedPlaneRef, origin_plane_ref, resolve_origin_or_work_plane, resolve_work_plane_id,
+    ResolvedPlaneRef, origin_plane_ref, plane_at_index, resolve_origin_or_work_plane,
 };

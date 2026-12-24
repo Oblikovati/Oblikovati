@@ -100,7 +100,7 @@ fn cutting_tool(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     let tool = input.single_pick("tool")?;
     if tool.starts_with("sketch:") {
         let (sketch, number) = input.curve_number("tool", &tool)?;
-        return Ok(json!({ "toolSketchIndex": sketch, "toolLineIndex": number }));
+        return Ok(json!({ "toolSketchIndex": sketch.index, "toolLineIndex": number }));
     }
     if tool.contains("plane/") {
         return Ok(json!({ "toolRef": tool }));

@@ -22,6 +22,8 @@ pub(crate) struct DerivedSource {
     /// feature that selects a body, a face, or an edge fails (#4424).
     pub(crate) document: DocumentGuid,
     pub(crate) snapshot: PartEvalSnapshot,
+    /// The reference keys of the solids that the source does not export.
+    pub(crate) withheld: BTreeSet<String>,
     /// The sources of the source, because it can be a derived part too.
     pub(crate) sources: Arc<DerivedSources>,
 }
@@ -40,6 +42,7 @@ impl PartDocument {
         let loaded = DerivedSource {
             document: source.guid(),
             snapshot: source.to_eval_snapshot(),
+            withheld: source.withheld_solids(),
             sources: Arc::clone(&source.derived_sources),
         };
         Arc::make_mut(&mut self.derived_sources).insert(path.into(), loaded);

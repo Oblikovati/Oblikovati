@@ -11,7 +11,10 @@ use crate::{
         part::PartFeatureDefinition,
         work_geometry::{DatumAngle, WorkPlaneLineAngle},
     },
-    features::wire_helpers::{scalar, wire_err},
+    features::{
+        wire_helpers::{scalar, wire_err},
+        wire_index::WorkList,
+    },
 };
 use oblikovati_api::{
     types::{
@@ -42,7 +45,7 @@ pub(crate) fn create(
     }
     let evaluated = eval.evaluate(doc)?;
     Ok(CreateWorkPlaneResult {
-        index: id.0 as i64,
+        index: WorkList::Planes.index_of(doc, id)?,
         ref_: format!("plane/{}", id.0),
         name,
         healthy: evaluated.datum_plane(id).is_ok(),
@@ -55,7 +58,7 @@ pub(crate) fn redefine(
     eval: &mut PartEvaluationService,
     req: &RedefineWorkPlaneArgs,
 ) -> Result<RedefineWorkPlaneResult, DomainError> {
-    let id = FeatureId(req.index as u64);
+    let id = WorkList::Planes.feature_at(doc, req.index)?;
     let current = doc
         .features()
         .get(id)
@@ -76,7 +79,7 @@ pub(crate) fn flip_normal(
     eval: &mut PartEvaluationService,
     req: &FlipWorkPlaneArgs,
 ) -> Result<FlipWorkPlaneResult, DomainError> {
-    let id = FeatureId(req.index as u64);
+    let id = WorkList::Planes.feature_at(doc, req.index)?;
     doc.flip_work_plane_normal(id)?;
     let evaluated = eval.evaluate(doc)?;
     Ok(FlipWorkPlaneResult {
@@ -166,6 +169,7 @@ fn plane_info(
         .get(id)
         .map_err(|e| wire_err("workPlane", e))?;
     Ok(WorkPlaneInfo {
+        index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
     })
@@ -179,7 +183,6 @@ fn build_plane_info(
 ) -> WorkPlaneInfo {
     let (origin, normal, healthy, reason) = plane_eval_fields(eval, id);
     WorkPlaneInfo {
-        index: id.0 as i64,
         name: name.into(),
         ref_: format!("plane/{}", id.0),
         origin,

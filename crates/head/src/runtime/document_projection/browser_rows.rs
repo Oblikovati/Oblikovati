@@ -37,15 +37,15 @@ fn browser_kind(label: &'static str) -> &'static str {
     label
 }
 
-/// The wire index of a sketch is its identity in the document.
+/// The 2D sketches with their identities; both lists are in the order of the document.
 pub(super) fn sketches(
-    infos: Vec<SketchInfo>,
+    infos: Vec<(DocumentSketchId, SketchInfo)>,
     features: &[GuiBrowserFeature],
 ) -> Vec<GuiBrowserSketch> {
     infos
         .into_iter()
-        .map(|info| GuiBrowserSketch {
-            id: DocumentSketchId(info.index.unsigned_abs()),
+        .map(|(id, info)| GuiBrowserSketch {
+            id,
             name: info.name.clone(),
             visible: info.visible,
             consumed_by: consumer(&info, features),

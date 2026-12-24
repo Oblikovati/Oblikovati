@@ -86,38 +86,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         wire_count(place).ok()
     }
 
-    /// The call of a browser action on a 3D sketch; `None` for a 2D sketch and other actions.
-    pub(super) fn spatial_request(&self, action: &GuiShellAction) -> Option<Request> {
+    /// The call that shows or hides a 2D or 3D sketch; `None` for other actions.
+    pub(super) fn sketch_visibility_request(&self, action: &GuiShellAction) -> Option<Request> {
         let GuiShellAction::SetSketchVisibility {
             sketch, visible, ..
         } = action
         else {
             return None;
         };
+        let Some(sketch_index) = self.spatial_index(*sketch) else {
+            let index = self.sketch_index(*sketch);
+            let value = visible.to_string();
+            return Some(
+                index.and_then(|index| requests::sketch_property(index, "visible", value)),
+            );
+        };
         let args = SetSketch3DPropertyArgs {
-            sketch_index: self.spatial_index(*sketch)?,
+            sketch_index,
             property: "visible".into(),
             value: visible.to_string(),
         };
         Some(WireRequest::new(METHOD_SKETCH3_D_SET_PROPERTY, &args))
     }
 
-    /// The calls that delete these 2D and 3D sketches. The API counts the 3D sketches, thus the
-    /// last one goes first and the numbers of the others stay correct.
+    /// The calls that delete these 2D and 3D sketches. The API counts the sketches, thus the last
+    /// one goes first and the numbers of the others stay correct.
     pub(super) fn sketch_deletions(&self, sketches: &[DocumentSketchId]) -> Vec<Request> {
-        let mut spatial: Vec<i64> = sketches
-            .iter()
-            .filter_map(|id| self.spatial_index(*id))
-            .collect();
-        spatial.sort_unstable_by(|a, b| b.cmp(a));
-        let planar = sketches
-            .iter()
-            .filter(|id| self.spatial_index(**id).is_none());
-        let planar = planar.map(|id| {
-            let sketch_index = requests::wire_index(id.0);
+        let last_first = |mut indexes: Vec<i64>| {
+            indexes.sort_unstable_by(|a, b| b.cmp(a));
+            indexes.into_iter()
+        };
+        let spatial = sketches.iter().filter_map(|id| self.spatial_index(*id));
+        let planar = sketches.iter().filter_map(|id| self.sketch_index(*id).ok());
+        let planar = last_first(planar.collect()).map(|sketch_index| {
             WireRequest::new(METHOD_SKETCH_DELETE, &SketchArgs { sketch_index })
         });
-        let spatial = spatial.into_iter().map(|sketch_index| {
+        let spatial = last_first(spatial.collect()).map(|sketch_index| {
             WireRequest::new(METHOD_SKETCH3_D_DELETE, &Sketch3DArgs { sketch_index })
         });
         // A 3D sketch can use a 2D sketch, thus it goes first.

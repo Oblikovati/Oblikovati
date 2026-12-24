@@ -6,7 +6,7 @@ use crate::world::BddWorld;
 use oblikovati_api::{
     types::{SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_PROMPT},
     wire::{
-        CommitSketchMoveArgs, PlanSketchMoveArgs, SelectArgs, SubmitCommandLineArgs,
+        CommitSketchMoveArgs, PlanSketchMoveArgs, SelectArgs, SketchArgs, SubmitCommandLineArgs,
         TransformSketchArgs,
     },
 };
@@ -42,9 +42,13 @@ pub(super) fn run_transform(world: &mut BddWorld, op: &str, vector: [f64; 2], an
 
 fn run_on_all_geometry(world: &mut BddWorld, line: &str) {
     let idx = ensure_active_sketch(world);
-    let refs = collect_entity_ids(world, idx).into_iter();
-    let refs = refs.map(|id| format!("sketch:{idx}/entity/{id}")).collect();
     let client = world.client().expect("wire client");
+    let listed = client.sketch().entities(&SketchArgs { sketch_index: idx });
+    let listed = listed
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default();
+    let refs = listed.into_iter().map(|item| item.reference_key).collect();
     let selection = SelectArgs {
         refs: Some(refs),
         mode: "replace".into(),

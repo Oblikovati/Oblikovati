@@ -2,9 +2,9 @@
 //! Make a feature from the values of its property panel.
 use super::{
     PartFeatureSlice, panel_input::PanelInput, spec::InitialPanelValues, spec_for,
-    wire_helpers::wire_err,
+    wire_helpers::wire_err, wire_index::WorkList,
 };
-use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
+use crate::{document::PartDocument, eval::PartEvaluationService};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
@@ -54,7 +54,8 @@ fn require_healthy(
         return Err(wire_err(command, reason));
     }
     // The reply for a work plane has no reason.
-    let plane = FeatureId(reply["index"].as_u64().unwrap_or_default());
+    let index = reply["index"].as_i64().unwrap_or(-1);
+    let plane = WorkList::Planes.feature_at(doc, index)?;
     let part = eval.evaluate(doc)?;
     let cause = part.feature_health_summary(plane);
     match cause.is_empty() {

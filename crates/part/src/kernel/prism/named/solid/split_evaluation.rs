@@ -34,7 +34,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             };
             let solid = NamedSolid::Derived(Box::new(named));
             results.push(if multi_body {
-                self.keep_face_colors(body, solid)
+                self.keep_display(body, solid)
                     .map_err(PartFeatureFailure::BodyReference)?
             } else {
                 self.verify_and_return(body, solid)?

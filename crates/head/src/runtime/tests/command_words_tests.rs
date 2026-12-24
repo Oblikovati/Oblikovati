@@ -68,7 +68,8 @@ fn a_sketch_word_scales_the_selected_geometry() {
     let sketch = listed["sketches"][0]["index"].clone();
     let line = json!({"sketchIndex": sketch, "kind": "line", "points": [[1.0, 1.0], [2.0, 1.0]]});
     let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
-    let refs = [format!("sketch:{sketch}/entity/{line}")];
+    let identity = rt.workspace().sketch_at_wire_index(0).unwrap();
+    let refs = [format!("sketch:{identity}/entity/{line}")];
     call_wire(&mut rt, METHOD_MODEL_SELECT, json!({"refs": refs}));
     let reply = rt.submit_repl_line("SCALE 3 0,0");
     assert_eq!((reply.error.as_str(), reply.awaiting), ("", false));

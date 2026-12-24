@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Create iPart (part 2: Properties, Other, cancel rollback) (#4305).
 
+use super::create_ipart::{accept_table, choose_option, edit_table};
 use crate::{
     steps::part::shared::{
-        assert_text_absent, assert_text_visible, click_part_widget, execute_part_command,
-        right_click_part_widget, tap_part_key, type_part_text,
+        assert_text_absent, assert_text_visible, click_part_widget, replace_part_field_text,
+        tap_part_key,
     },
     world::BddWorld,
 };
@@ -12,7 +13,7 @@ use cucumber::{given, then, when};
 
 #[when("Category is selected and added with >>")]
 fn add_category_property(world: &mut BddWorld) {
-    click_part_widget(world, "Category");
+    choose_option(world, "Category");
     click_part_widget(world, ">>");
 }
 
@@ -23,8 +24,7 @@ fn table_shows_category_blank(world: &mut BddWorld) {
 
 #[given("the iPart table is open on Other")]
 fn open_other_tab(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
-    click_part_widget(world, "Other");
+    choose_option(world, "Other");
 }
 
 #[when("the add-value entry is clicked")]
@@ -39,7 +39,7 @@ fn new_item0_column_and_rows_appear(world: &mut BddWorld) {
 
 #[when("the item name is changed to CaptureCode and committed")]
 fn rename_other_item_to_capture_code(world: &mut BddWorld) {
-    type_part_text(world, "CaptureCode");
+    replace_part_field_text(world, "Item Name", "CaptureCode");
     tap_part_key(world, "Return");
 }
 
@@ -51,19 +51,18 @@ fn header_capture_code_rows_new_item0(world: &mut BddWorld) {
 
 #[given("the user adds the width parameter, accepts the table and reopens it for editing")]
 fn add_width_accept_and_reopen(world: &mut BddWorld) {
-    execute_part_command(world, "Part.CreateIPart");
-    click_part_widget(world, "width");
+    choose_option(world, "Parameters");
+    choose_option(world, "width");
     click_part_widget(world, ">>");
-    click_part_widget(world, "OK");
-    right_click_part_widget(world, "Table");
-    click_part_widget(world, "Edit Table");
+    accept_table(world);
+    edit_table(world);
 }
 
 #[given("the user adds Category and CaptureCode during the table edit")]
 fn add_category_and_capture_code_during_edit(world: &mut BddWorld) {
-    click_part_widget(world, "Properties");
+    choose_option(world, "Properties");
     add_category_property(world);
-    click_part_widget(world, "Other");
+    choose_option(world, "Other");
     click_add_value_entry(world);
     rename_other_item_to_capture_code(world);
 }
@@ -71,8 +70,7 @@ fn add_category_and_capture_code_during_edit(world: &mut BddWorld) {
 #[when("Cancel is clicked and Edit Table is opened again")]
 fn cancel_and_reopen_edit_table(world: &mut BddWorld) {
     click_part_widget(world, "Cancel");
-    right_click_part_widget(world, "Table");
-    click_part_widget(world, "Edit Table");
+    edit_table(world);
 }
 
 #[then("those two columns are absent")]

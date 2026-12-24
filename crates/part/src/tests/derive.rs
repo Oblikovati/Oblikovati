@@ -141,6 +141,7 @@ fn derive_imports_scales_mirrors_and_reopens_v47() {
     let source = DerivedSource {
         document,
         snapshot: source_history.snapshot().to_part_eval_snapshot(),
+        withheld: Default::default(),
         sources: Default::default(),
     };
     sources.insert(SOURCE_PATH.to_string(), source);

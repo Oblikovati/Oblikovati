@@ -130,7 +130,7 @@ impl SketchToolSlice {
     /// ```
     pub fn contract_request(
         &self,
-        sketch_index: u64,
+        sketch_index: i64,
         values: &BTreeMap<String, PanelValue>,
         sketch: &crate::Sketch2D,
         parameters: &ParameterSheet,
