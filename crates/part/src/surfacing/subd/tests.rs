@@ -197,8 +197,7 @@ fn subd_to_nurbs_plane_grid_and_extruded_box_have_c2_adjacent_patches() {
 
     let conv0 = subd_to_nurbs_patches(&grid, 0).expect("level 0 patches");
     // The faces on the open border are regular too (#4395).
-    assert_eq!(conv0.regular_face_count, 16);
-    assert_eq!(conv0.skipped_irregular_faces, 0);
+    assert_eq!(conv0.patches.len(), 16);
     assert_eq!(conv0.brep_body.faces.len(), 16);
     let first = conv0.patches[0].eval(0.0, 0.0);
     assert!(vec_dist(first, grid.vertices[grid.faces[0][0]]) < 1e-12);
@@ -223,7 +222,7 @@ fn subd_to_nurbs_plane_grid_and_extruded_box_have_c2_adjacent_patches() {
     // Exact bicubic B-spline limit point at center (0.5, 0.5) of a flat 4x4 grid has z == 0.
     let flat = SubdCage::plane_grid(4, 4, 8.0, 8.0).expect("flat");
     let flat_conv = subd_to_nurbs_patches(&flat, 1).expect("flat level 1");
-    assert_eq!(flat_conv.regular_face_count, 64);
+    assert_eq!(flat_conv.patches.len(), 64);
     for patch in &flat_conv.patches {
         let mid = patch.eval(0.5, 0.5);
         assert!(mid[2].abs() < 1e-12);
@@ -234,8 +233,9 @@ fn subd_to_nurbs_plane_grid_and_extruded_box_have_c2_adjacent_patches() {
     let bx = SubdCage::box_cage(4.0, 4.0, 4.0).expect("box");
     let ext = subd_extrude_face(&bx, 1, [0.0, 0.0, 3.0]).expect("extrude");
     let ext_conv = subd_to_nurbs_patches(&ext, 2).expect("extruded box to NURBS");
-    assert!(ext_conv.regular_face_count >= 100);
-    assert_eq!(ext_conv.brep_body.faces.len(), ext_conv.regular_face_count);
+    let faces = catmull_clark_subdivide(&ext, 2).unwrap().faces.len();
+    assert_eq!(ext_conv.patches.len(), faces, "no face goes away");
+    assert_eq!(ext_conv.brep_body.faces.len(), faces);
 }
 
 /// A level of subdivision does not change the smooth surface, thus the faces on the border must
