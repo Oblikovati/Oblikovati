@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_gizmo_event(event)
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
+            || self.try_route_relation_click(event)
             || self.try_route_sketch3d_pointer_event(event)
     }
 
@@ -228,6 +229,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_viewport_pick()
             || self.cancel_label_drag()
             || self.end_measure()
+            || self.end_spatial_relation()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()
             || self.clear_selection_without_tool()

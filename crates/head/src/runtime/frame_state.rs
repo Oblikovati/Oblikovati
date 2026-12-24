@@ -35,6 +35,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
+    /// The running relation command of the 3D sketch.
+    pub(super) spatial_relation: Option<shell_actions::spatial_relations::SpatialRelationTool>,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     /// The window has a renderer that can draw a picture of the model.
     pub(super) takes_pictures: bool,
@@ -105,6 +107,13 @@ pub(super) struct RuntimeFrameState {
 }
 
 impl RuntimeFrameState {
+    /// End the tools that work in the view without a panel, because a new command starts.
+    pub(super) fn end_canvas_tools(&mut self) {
+        self.sheet_tool.end();
+        self.spatial_relation = None;
+        self.sketch3d_selector_explicit = false;
+    }
+
     pub(super) fn from_env() -> Self {
         let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
             .map(|v| v != "1")

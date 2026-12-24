@@ -63,6 +63,7 @@ mod sketch_pick_cue_tests;
 mod sketch_report_tests;
 pub(super) mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
+mod spatial_relation_tests;
 mod spatial_sketch_tests;
 mod surface_shading_tests;
 mod template_catalog_tests;
