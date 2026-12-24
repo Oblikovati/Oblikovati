@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Combine core workflows (`solid-model/combine`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_visible, cancel_part_panel, click_part_widget, double_click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel,
+        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
+        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -29,9 +29,8 @@ fn open_combine(world: &mut BddWorld) {
 }
 
 #[then("Basebody and Toolbodies require selections and OK is unavailable")]
-fn base_and_tool_require_selections(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn base_and_tool_require_selections(_world: &mut BddWorld) {
+    expect::not_implemented("Basebody and Toolbodies require selections and OK is unavailable");
 }
 
 #[when("I select the block as base and the cylindrical body as tool")]
@@ -40,9 +39,8 @@ fn select_block_and_cylinder(world: &mut BddWorld) {
 }
 
 #[then("each selector shows 1 Solid and OK becomes available")]
-fn each_selector_shows_one_solid_and_ok_available(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn each_selector_shows_one_solid_and_ok_available(_world: &mut BddWorld) {
+    expect::not_implemented("each selector shows 1 Solid and OK becomes available");
 }
 
 #[given("Combine is open with the block as base and the cylindrical body as tool")]
@@ -63,14 +61,12 @@ fn accept_combine(world: &mut BddWorld) {
 
 #[then("Combine1 appears in the browser")]
 fn combine1_appears_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Combine1"], true);
 }
 
 #[then("the browser still shows two solid bodies")]
-fn browser_still_shows_two_solid_bodies(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn browser_still_shows_two_solid_bodies(_world: &mut BddWorld) {
+    expect::not_implemented("the browser still shows two solid bodies");
 }
 
 #[given(
@@ -88,9 +84,10 @@ fn double_click_combine1_step(world: &mut BddWorld) {
 #[then(
     "the Combine1 properties open with one base body, one tool body, and Keep Toolbodies checked"
 )]
-fn verify_combine1_reopened_properties(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn verify_combine1_reopened_properties(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Combine1 properties open with one base body, one tool body, and Keep Toolbodies checked",
+    );
 }
 
 #[given("Combine1 is open for editing")]
@@ -117,7 +114,6 @@ fn cancel_combine_error_modal(world: &mut BddWorld) {
 
 #[then("the model and Combine1 return to view")]
 #[then("the previous Combine1 result returns to view")]
-fn previous_combine1_returns_to_view(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn previous_combine1_returns_to_view(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

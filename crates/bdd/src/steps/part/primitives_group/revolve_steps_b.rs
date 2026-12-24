@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `revolve` (revolve_steps_b) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed, assert_widget_visible,
-        click_part_widget, ensure_live_sketch_rect,
+        assert_panel_closed, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
     },
     world::BddWorld,
 };
@@ -38,7 +38,6 @@ fn profile_and_axis_full_turn(world: &mut BddWorld) {
 
 #[then("Revolution1 and Solid Bodies(1) appear with a cylinder")]
 #[then("Revolution1 and the solid return")]
-fn revolution1_and_cylinder_appear(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn revolution1_and_cylinder_appear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

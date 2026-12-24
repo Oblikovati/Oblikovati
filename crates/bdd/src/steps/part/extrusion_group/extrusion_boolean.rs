@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion boolean join, cut, intersect, and new-solid steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
+        assert_panel_closed, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
         ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
-        undo_part_wire, verify_live_viewport,
+        undo_part_wire,
     },
     world::BddWorld,
 };
@@ -76,8 +76,7 @@ fn then_joined_result(world: &mut BddWorld) {
 
 #[then("the browser still shows Solid Bodies(1)")]
 fn then_still_one_body(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Solid Bodies(1)"], true);
 }
 
 #[then("the circular sketch returns and the boss disappears")]
@@ -102,20 +101,17 @@ fn when_accept_named_solid(world: &mut BddWorld) {
 
 #[then("the browser shows Solid Bodies(2)")]
 fn then_two_solid_bodies(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Solid Bodies(2)"], true);
 }
 
 #[then("expanding it shows the original body and b")]
-fn then_solid_names_and_history(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_solid_names_and_history(_world: &mut BddWorld) {
+    expect::not_implemented("expanding it shows the original body and b");
 }
 
 #[then("expanding it shows Solid1 and b")]
-fn then_solid_names_and_history_2(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_solid_names_and_history_2(_world: &mut BddWorld) {
+    expect::not_implemented("expanding it shows Solid1 and b");
 }
 
 #[when("Extrude opens in Default direction and Cut is selected")]
@@ -124,8 +120,8 @@ fn when_choose_cut(world: &mut BddWorld) {
 }
 
 #[then("Direction changes to Flipped and the preview shows an opening")]
-fn then_flipped_cut_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-flipped-cut-preview");
+fn then_flipped_cut_preview(_world: &mut BddWorld) {
+    expect::not_implemented("Direction changes to Flipped and the preview shows an opening");
 }
 
 #[when("OK is clicked with Distance A 8 mm and zero taper")]
@@ -134,9 +130,8 @@ fn when_accept_eight_millimeter_draft(world: &mut BddWorld) {
 }
 
 #[then("Extrusion2 and the opening are retained in one solid body")]
-fn then_cut_result(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_cut_result(_world: &mut BddWorld) {
+    expect::not_implemented("Extrusion2 and the opening are retained in one solid body");
 }
 
 #[then("the opening disappears then returns")]
@@ -155,14 +150,13 @@ fn when_choose_intersect(world: &mut BddWorld) {
 }
 
 #[then("Direction changes to Flipped and a cylindrical region is previewed")]
-fn then_intersect_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-intersect-preview");
+fn then_intersect_preview(_world: &mut BddWorld) {
+    expect::not_implemented("Direction changes to Flipped and a cylindrical region is previewed");
 }
 
 #[then("the browser retains one solid body")]
-fn then_one_intersected_body(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_one_intersected_body(_world: &mut BddWorld) {
+    expect::not_implemented("the browser retains one solid body");
 }
 
 #[then("the cylinder replaces the visible rectangular base result")]
@@ -193,9 +187,8 @@ fn when_measure_intersection_faces(world: &mut BddWorld) {
 }
 
 #[then("the top face area is 7.069 square mm")]
-fn then_circular_cap_area(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_circular_cap_area(_world: &mut BddWorld) {
+    expect::not_implemented("the top face area is 7.069 square mm");
 }
 
 #[then("the cylindrical face diameter is 3.000 mm and radius 1.500 mm")]

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion priority option steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_volume_reduced,
-        assert_widget_visible, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        type_part_text, verify_live_viewport,
+        assert_volume_reduced, assert_widget_visible, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel, type_part_text,
     },
     world::BddWorld,
 };
@@ -22,8 +22,8 @@ fn when_extrude_up_to_second_body(world: &mut BddWorld) {
 }
 
 #[then("the preview ends on the surface of the selected body")]
-fn then_assert_up_to_body_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-up-to-body-preview");
+fn then_assert_up_to_body_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview ends on the surface of the selected body");
 }
 
 #[then("accepting creates the feature and the model reports healthy")]
@@ -46,8 +46,10 @@ fn when_start_flip_side_cut_with_taper(world: &mut BddWorld) {
 #[then(
     "the preview removes the material outside the profile within the depth and keeps the material inside"
 )]
-fn then_assert_flip_side_cut_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-flip-side-cut-preview");
+fn then_assert_flip_side_cut_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview removes the material outside the profile within the depth and keeps the material inside",
+    );
 }
 
 #[then("accepting reduces the part volume by the outside region only")]
@@ -90,12 +92,15 @@ fn when_start_symmetric_tapered_extrude(world: &mut BddWorld) {
 #[then(
     "the preview extends 9.7 mm to each side of the sketch plane with both walls leaning inward by 4 degrees"
 )]
-fn then_assert_symmetric_tapered_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-symmetric-tapered-preview");
+fn then_assert_symmetric_tapered_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview extends 9.7 mm to each side of the sketch plane with both walls leaning inward by 4 degrees",
+    );
 }
 
 #[then("accepting creates one feature whose volume equals the volume of the two tapered halves")]
-fn then_accept_symmetric_tapered_and_check_volume(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_accept_symmetric_tapered_and_check_volume(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "accepting creates one feature whose volume equals the volume of the two tapered halves",
+    );
 }

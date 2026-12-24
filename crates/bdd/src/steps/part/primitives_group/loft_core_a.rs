@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `loft` (loft_core_a) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
         ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_edge,
-        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -34,9 +33,8 @@ fn open_loft(world: &mut BddWorld) {
 }
 
 #[then("a tip says Loft requires a body or at least two visible sketches")]
-fn loft_geometry_tip(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn loft_geometry_tip(_world: &mut BddWorld) {
+    expect::not_implemented("a tip says Loft requires a body or at least two visible sketches");
 }
 
 #[then("the tip closes")]
@@ -72,8 +70,10 @@ fn pick_both_circles(world: &mut BddWorld) {
 }
 
 #[then("the Sections list contains both sketches and a tapered solid preview appears")]
-fn tapped_circles_display_a_frustum(world: &mut BddWorld) {
-    verify_live_viewport(world, "tapped-circles-display-a-frustum");
+fn tapped_circles_display_a_frustum(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Sections list contains both sketches and a tapered solid preview appears",
+    );
 }
 
 #[when("OK is clicked with the default settings")]
@@ -83,8 +83,8 @@ fn accept_loft(world: &mut BddWorld) {
 
 #[then("Loft1 appears in the browser and the part contains one solid body")]
 fn committed_loft_owns_one_solid(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Loft1"], true);
+    expect::solid_count(world, 1);
 }
 
 #[given(
@@ -134,14 +134,13 @@ fn pick_the_straight_center_line(world: &mut BddWorld) {
 }
 
 #[then("a solid preview appears and OK is enabled")]
-fn guided_solid_preview_is_ready(world: &mut BddWorld) {
-    verify_live_viewport(world, "guided-solid-preview-is-ready");
+fn guided_solid_preview_is_ready(_world: &mut BddWorld) {
+    expect::not_implemented("a solid preview appears and OK is enabled");
 }
 
 #[then("Loft1 and Solid Bodies(1) appear in the browser")]
 fn guided_loft_replays_its_authored_line(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Loft1", "Solid Bodies(1)"], true);
 }
 
 #[given("a surface Loft made from two circular sections")]

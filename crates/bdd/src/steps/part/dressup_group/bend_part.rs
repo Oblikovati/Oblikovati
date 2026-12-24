@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Bend Part (`solid-model/bend_part`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
-        verify_live_viewport,
+        assert_panel_closed, assert_widget_visible, click_part_widget, double_click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -37,22 +36,19 @@ fn open_bend_part_expand_advanced(world: &mut BddWorld) {
 }
 
 #[then("Bend Line and Solid selectors and bend settings are displayed")]
-fn bend_selectors_and_settings_displayed(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn bend_selectors_and_settings_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("Bend Line and Solid selectors and bend settings are displayed");
 }
 
 #[then("OK is disabled before the required selections.")]
 #[then("OK remains disabled while Bend Line is empty.")]
-fn ok_disabled_in_bend_part(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn ok_disabled_in_bend_part(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the panel displays “1 Solid”")]
-fn panel_displays_one_solid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn panel_displays_one_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the panel displays “1 Solid”");
 }
 
 #[when("Radius and Arc Length is selected")]
@@ -96,9 +92,8 @@ fn open_bend_part_and_select_line(world: &mut BddWorld) {
 }
 
 #[then("the panel displays “1 Line” and “1 Solid” and enables OK")]
-fn panel_displays_line_and_solid_and_enables_ok(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn panel_displays_line_and_solid_and_enables_ok(_world: &mut BddWorld) {
+    expect::not_implemented("the panel displays “1 Line” and “1 Solid” and enables OK");
 }
 
 #[when("OK is clicked with the 10 mm radius and 90 deg angle")]
@@ -135,8 +130,8 @@ fn choose_second_side_and_direction(world: &mut BddWorld) {
 }
 
 #[then("the preview changes after each selection")]
-fn preview_changes_after_each_selection(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-changes-after-each-selection");
+fn preview_changes_after_each_selection(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes after each selection");
 }
 
 #[then("the panel closes and the previously committed bend is displayed.")]

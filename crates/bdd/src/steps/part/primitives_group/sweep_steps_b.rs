@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `sweep` (sweep_steps_b) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
     },
     world::BddWorld,
 };
@@ -26,8 +26,8 @@ fn select_sweep_region(world: &mut BddWorld) {
 }
 
 #[then("1 Profile and the solid preview return")]
-fn sweep_profile_preview_returns(world: &mut BddWorld) {
-    verify_live_viewport(world, "sweep-profile-preview-returns");
+fn sweep_profile_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("1 Profile and the solid preview return");
 }
 
 #[when("orientation selector style is changed to Dropdown")]
@@ -57,8 +57,8 @@ fn select_fixed(world: &mut BddWorld) {
 }
 
 #[then("a solid preview returns and OK is enabled")]
-fn fixed_preview_returns(world: &mut BddWorld) {
-    verify_live_viewport(world, "fixed-preview-returns");
+fn fixed_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("a solid preview returns and OK is enabled");
 }
 
 #[then("the Taper and Twist fields are absent")]
@@ -67,7 +67,6 @@ fn fixed_hides_angle_fields(world: &mut BddWorld) {
 }
 
 #[then("Sweep1 and one solid body remain")]
-fn accepted_orientation_is_fixed(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn accepted_orientation_is_fixed(_world: &mut BddWorld) {
+    expect::not_implemented("Sweep1 and one solid body remain");
 }

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Chamfer core dialog workflows (`solid-model/chamfer`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, select_first_body_edge, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_panel_closed, assert_widget_visible, click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_edge,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -82,9 +83,8 @@ fn create_2mm_equal_chamfer_on_upper_edge(world: &mut BddWorld) {
 }
 
 #[then("a bevel appears and Chamfer1 is added to the browser")]
-fn verify_chamfer1_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn verify_chamfer1_in_browser(_world: &mut BddWorld) {
+    expect::not_implemented("a bevel appears and Chamfer1 is added to the browser");
 }
 
 #[when("I reopen Chamfer1 and change Distance to 1 mm")]
@@ -93,8 +93,8 @@ fn reopen_chamfer1_and_change_to_1mm(world: &mut BddWorld) {
 }
 
 #[then("the preview narrows and accepting it updates the bevel")]
-fn accept_narrowed_chamfer1(world: &mut BddWorld) {
-    verify_live_viewport(world, "accept-narrowed-chamfer1");
+fn accept_narrowed_chamfer1(_world: &mut BddWorld) {
+    expect::not_implemented("the preview narrows and accepting it updates the bevel");
 }
 
 #[given("a writable copy of `fixtures/cad/chamfer-first-candidate.opd` is open with Chamfer1")]
@@ -114,8 +114,8 @@ fn choose_distance_angle_face_and_edge(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software previews the chamfer with 2 mm and 45 degrees")]
-fn verify_2mm_45deg_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "verify-2mm-45deg-preview");
+fn verify_2mm_45deg_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software previews the chamfer with 2 mm and 45 degrees");
 }
 
 #[when("I accept it")]
@@ -150,8 +150,10 @@ fn set_two_distances_and_reverse(world: &mut BddWorld) {
 }
 
 #[then("the displayed values swap to 2 mm and 1 mm and the preview changes orientation")]
-fn verify_reversed_two_distances(world: &mut BddWorld) {
-    verify_live_viewport(world, "verify-reversed-two-distances");
+fn verify_reversed_two_distances(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the displayed values swap to 2 mm and 1 mm and the preview changes orientation",
+    );
 }
 
 #[then("the MCAD Software creates Chamfer3 on the block")]

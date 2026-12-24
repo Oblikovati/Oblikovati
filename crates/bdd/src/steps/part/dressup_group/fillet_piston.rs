@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet tangent propagation and piston workflows (`solid-model/fillet`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_edge, type_part_text, verify_live_viewport,
+        select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -22,8 +23,8 @@ fn open_fillet_and_select_rim_edge(world: &mut BddWorld) {
 
 #[then("all eight tangent-continuous edges are highlighted as the selection set")]
 #[then("the tangent-continuous chain is selected again")]
-fn eight_tangent_edges_selected(world: &mut BddWorld) {
-    verify_live_viewport(world, "eight-tangent-edges-selected");
+fn eight_tangent_edges_selected(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a 3 mm constant radius accepted once rounds all eight edges")]
@@ -84,8 +85,8 @@ fn enter_half_mm_radius(world: &mut BddWorld) {
 }
 
 #[then("the preview shows the blend and accepting creates it")]
-fn preview_shows_blend_and_accepting_creates_it(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-shows-blend-and-accepting-create");
+fn preview_shows_blend_and_accepting_creates_it(_world: &mut BddWorld) {
+    expect::not_implemented("the preview shows the blend and accepting creates it");
 }
 
 #[given("a solid with two sets of edges")]
@@ -118,8 +119,10 @@ fn open_fillet_and_select_short_edge(world: &mut BddWorld) {
 }
 
 #[then("all four tangent-continuous edges are highlighted as the selection set")]
-fn four_tangent_edges_selected(world: &mut BddWorld) {
-    verify_live_viewport(world, "four-tangent-edges-selected");
+fn four_tangent_edges_selected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "all four tangent-continuous edges are highlighted as the selection set",
+    );
 }
 
 #[then("a 10 mm constant radius accepted once rounds the entire tangent chain")]

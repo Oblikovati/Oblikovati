@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `sweep` (sweep_settings) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel,
     },
     world::BddWorld,
 };
@@ -103,9 +104,8 @@ fn cancel_twist_draft(world: &mut BddWorld) {
 }
 
 #[then("the existing Sweep1 solid remains")]
-fn accepted_twist_survives_cancel(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn accepted_twist_survives_cancel(_world: &mut BddWorld) {
+    expect::not_implemented("the existing Sweep1 solid remains");
 }
 
 #[then("OK and Help are available")]

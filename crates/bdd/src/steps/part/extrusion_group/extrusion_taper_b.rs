@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion taper apex, through-all taper, tangent arc loop, and two-arc profile steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -23,15 +24,15 @@ fn when_add_inward_tapered_cut_through_bridge(world: &mut BddWorld) {
 }
 
 #[then("the cut ends at the cone apex 1.1 mm deep and removes about 4.2 mm3, as in SolidWorks")]
-fn then_assert_cone_apex_volume_removed(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_assert_cone_apex_volume_removed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the cut ends at the cone apex 1.1 mm deep and removes about 4.2 mm3, as in SolidWorks",
+    );
 }
 
 #[then("the result is one healthy solid with a conical face")]
-fn then_assert_one_healthy_solid_with_conical_face(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_assert_one_healthy_solid_with_conical_face(_world: &mut BddWorld) {
+    expect::not_implemented("the result is one healthy solid with a conical face");
 }
 
 #[then("a following extrude-to-offset-from-surface cut can reference that conical face")]
@@ -52,9 +53,10 @@ fn when_add_tapered_through_all_cut_through_bridge(world: &mut BddWorld) {
 #[then(
     "the cut is created as in SolidWorks, where a draft is allowed with the Through All end condition"
 )]
-fn then_assert_tapered_through_all_cut_created(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_assert_tapered_through_all_cut_created(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the cut is created as in SolidWorks, where a draft is allowed with the Through All end condition",
+    );
 }
 
 #[then("the error \"Extrude Taper A requires a distance extent\" is not raised")]

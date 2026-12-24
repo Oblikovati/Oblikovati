@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `coil` (coil_a) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::patterns_work_group::ops::{assert_body_count, assert_feature_exists},
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_widget_disabled, assert_widget_visible,
         cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, verify_live_viewport,
+        open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -43,8 +44,10 @@ fn select_origin_y_axis(world: &mut BddWorld) {
 }
 
 #[then("a helical preview appears with Pitch and Revolution, 15 mm pitch and 2.5 revolutions")]
-fn helical_preview_defaults_appear(world: &mut BddWorld) {
-    verify_live_viewport(world, "helical-preview-defaults-appear");
+fn helical_preview_defaults_appear(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a helical preview appears with Pitch and Revolution, 15 mm pitch and 2.5 revolutions",
+    );
 }
 
 #[when("New Solid is chosen and accepted")]
@@ -120,8 +123,10 @@ fn select_spiral_method(world: &mut BddWorld) {
 }
 
 #[then("Pitch and Revolution fields remain and the preview becomes an outward spiral")]
-fn spiral_fields_and_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "spiral-fields-and-preview");
+fn spiral_fields_and_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Pitch and Revolution fields remain and the preview becomes an outward spiral",
+    );
 }
 
 #[when("I accept and reopen Coil1")]
@@ -140,8 +145,8 @@ fn select_right_hand_rotation(world: &mut BddWorld) {
 }
 
 #[then("the helix preview changes direction")]
-fn helix_preview_changes_direction(world: &mut BddWorld) {
-    verify_live_viewport(world, "helix-preview-changes-direction");
+fn helix_preview_changes_direction(_world: &mut BddWorld) {
+    expect::not_implemented("the helix preview changes direction");
 }
 
 #[when("I enable Close Start and Close End")]

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion profile reuse, multi-profile, and breadcrumb steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, open_part_fixture, open_part_panel, verify_live_viewport,
+        ensure_live_sketch_rect, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -106,8 +107,10 @@ fn when_select_rect_and_circle(world: &mut BddWorld) {
 }
 
 #[then("Profiles reports two selections and both regions have an extrusion preview")]
-fn then_rect_and_circle_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-rect-and-circle-preview");
+fn then_rect_and_circle_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Profiles reports two selections and both regions have an extrusion preview",
+    );
 }
 
 #[when("the user clears Profiles")]
@@ -126,8 +129,8 @@ fn when_pick_rectangle_again(world: &mut BddWorld) {
 }
 
 #[then("exactly one profile and its preview return")]
-fn then_rectangle_only(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-rectangle-only");
+fn then_rectangle_only(_world: &mut BddWorld) {
+    expect::not_implemented("exactly one profile and its preview return");
 }
 
 #[given("the finished sketch has two separate visible closed regions")]
@@ -151,8 +154,8 @@ fn then_two_profiles_reported(world: &mut BddWorld) {
 }
 
 #[then("the extrusion preview includes both regions")]
-fn then_two_rectangles_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-two-rectangles-preview");
+fn then_two_rectangles_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion preview includes both regions");
 }
 
 #[given("a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with Sketch1 being edited")]

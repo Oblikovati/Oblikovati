@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Direct Edit non-uniform scale, solids, and rotate (`solid-model/direct_edit`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        click_part_widget, ensure_live_solid_box, open_part_panel,
+        assert_panel_closed, assert_widget_visible, click_part_widget, ensure_live_solid_box,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -75,9 +76,8 @@ fn select_the_solid(world: &mut BddWorld) {
 }
 
 #[then("the solid is highlighted and the move manipulator appears")]
-fn solid_highlighted_and_move_manipulator_appears(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn solid_highlighted_and_move_manipulator_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the solid is highlighted and the move manipulator appears");
 }
 
 #[given("the cylindrical solid is selected in Rotate mode and Local is displayed")]

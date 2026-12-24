@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion distance editor and tolerance steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel,
+        assert_panel_closed, assert_widget_visible, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -138,9 +138,10 @@ fn when_start_dimension_selection(world: &mut BddWorld) {
 }
 
 #[then("the status area asks the user to select a feature and then one of its dimensions")]
-fn then_status_prompts_for_dimension(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_status_prompts_for_dimension(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the status area asks the user to select a feature and then one of its dimensions",
+    );
 }
 
 #[when("the user cancels the extrusion edit")]

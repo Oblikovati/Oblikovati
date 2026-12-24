@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `revolve` (revolve_edit_b) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_edge, type_part_text, verify_live_viewport,
+        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -32,8 +32,8 @@ fn click_rectangle_edge_to_restore_profile(world: &mut BddWorld) {
 }
 
 #[then("Profiles displays 4 Curves and the valid preview returns")]
-fn profiles_4_curves_and_preview_return(world: &mut BddWorld) {
-    verify_live_viewport(world, "profiles-4-curves-and-preview-return");
+fn profiles_4_curves_and_preview_return(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles displays 4 Curves and the valid preview returns");
 }
 
 #[then("the panel closes and the accepted surface remains")]
@@ -78,8 +78,8 @@ fn select_asymmetric_direction(world: &mut BddWorld) {
 }
 
 #[then("Angle B 45,00 deg is displayed with a changed preview")]
-fn angle_b_with_changed_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "angle-b-with-changed-preview");
+fn angle_b_with_changed_preview(_world: &mut BddWorld) {
+    expect::not_implemented("Angle B 45,00 deg is displayed with a changed preview");
 }
 
 #[when("OK is clicked and the feature is reopened")]
@@ -115,9 +115,8 @@ fn switch_full_off_set_neg_90(world: &mut BddWorld) {
 }
 
 #[then("a red validation indicator appears and OK is disabled")]
-fn red_validation_and_ok_disabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn red_validation_and_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("a red validation indicator appears and OK is disabled");
 }
 
 #[when(expr = "Angle A is set to {string}")]
@@ -158,7 +157,6 @@ fn indicator_clears_ok_enabled(world: &mut BddWorld) {
 }
 
 #[then("a validation indicator appears and OK is disabled")]
-fn validation_indicator_ok_disabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn validation_indicator_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("a validation indicator appears and OK is disabled");
 }

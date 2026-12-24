@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet setbacks and selection modes (`solid-model/fillet`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_panel_closed, assert_valid_solid_body,
-        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -105,14 +106,15 @@ fn choose_solid_selection_and_click_body(world: &mut BddWorld) {
 }
 
 #[then("the panel lists 1 Solid and displays separate edge groups with radius fields")]
-fn panel_lists_1_solid_and_edge_groups(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn panel_lists_1_solid_and_edge_groups(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the panel lists 1 Solid and displays separate edge groups with radius fields",
+    );
 }
 
 #[then("the selected body is highlighted in the preview")]
-fn selected_body_highlighted_in_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "selected-body-highlighted-in-preview");
+fn selected_body_highlighted_in_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the selected body is highlighted in the preview");
 }
 
 #[when("I cancel the Fillet command")]
@@ -159,9 +161,10 @@ fn create_fillet_reports_1_of_4_failed(world: &mut BddWorld) {
 }
 
 #[then("accepting successful blends and changing the body selection to edge selection is checked")]
-fn accept_successful_blends_is_checked(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn accept_successful_blends_is_checked(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "accepting successful blends and changing the body selection to edge selection is checked",
+    );
 }
 
 #[when("I accept that option and reopen Fillet1")]

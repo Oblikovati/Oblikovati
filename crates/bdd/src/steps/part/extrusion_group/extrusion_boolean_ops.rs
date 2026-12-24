@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion boolean prediction, selector, and through-all steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
+        open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -35,8 +35,8 @@ fn when_choose_manual_cut(world: &mut BddWorld) {
 }
 
 #[then("the preview uses the specified operation and direction")]
-fn then_preview_uses_explicit_cut(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-preview-uses-explicit-cut");
+fn then_preview_uses_explicit_cut(_world: &mut BddWorld) {
+    expect::not_implemented("the preview uses the specified operation and direction");
 }
 
 #[given(
@@ -59,8 +59,7 @@ fn when_open_dropdown(world: &mut BddWorld) {
 
 #[then("it offers Join, Cut, Intersect and New Solid")]
 fn then_named_options(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    expect::text_shown(world, &["Join", "Cut", "Intersect", "New Solid"]);
 }
 
 #[then("switching the selector style has not changed the currently selected operation")]
@@ -120,12 +119,13 @@ fn then_only_cut(world: &mut BddWorld) {
 }
 
 #[then("the preview crosses the complete thickness")]
-fn then_through_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-through-preview");
+fn then_through_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview crosses the complete thickness");
 }
 
 #[then("the circular opening exits the opposite face and the part still has one solid body")]
-fn then_accepted_through_cut(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_accepted_through_cut(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the circular opening exits the opposite face and the part still has one solid body",
+    );
 }

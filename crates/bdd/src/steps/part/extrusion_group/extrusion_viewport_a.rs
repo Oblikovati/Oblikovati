@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion viewport chamfer and fillet steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_edge, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -28,13 +28,13 @@ fn then_chamfer_edge_is_selected(world: &mut BddWorld) {
 }
 
 #[then("a bevel preview appears")]
-fn then_bevel_preview_is_visible(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-bevel-preview-is-visible");
+fn then_bevel_preview_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a bevel preview appears");
 }
 
 #[then("the model can be updated by accepting the preview")]
-fn then_commit_chamfer_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-commit-chamfer-preview");
+fn then_commit_chamfer_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the model can be updated by accepting the preview");
 }
 
 #[when("the user cancels the chamfer preview")]
@@ -43,8 +43,8 @@ fn when_cancel_chamfer_preview(world: &mut BddWorld) {
 }
 
 #[then("the chamfer preview is discarded without changing the solid")]
-fn then_chamfer_cancel_restores_solid(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-chamfer-cancel-restores-solid");
+fn then_chamfer_cancel_restores_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the chamfer preview is discarded without changing the solid");
 }
 
 #[given("a committed chamfer is open for editing")]
@@ -59,8 +59,8 @@ fn when_change_chamfer_to_two(world: &mut BddWorld) {
 }
 
 #[then("the chamfer edit preview does not change the committed distance")]
-fn then_chamfer_edit_preview_is_private(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-chamfer-edit-preview-is-private");
+fn then_chamfer_edit_preview_is_private(_world: &mut BddWorld) {
+    expect::not_implemented("the chamfer edit preview does not change the committed distance");
 }
 
 #[then("the committed chamfer distance is still 3 mm")]
@@ -117,8 +117,10 @@ fn then_selected_edge_is_identified(world: &mut BddWorld) {
 }
 
 #[then("the feature preview reflects the selected geometry and current parameters")]
-fn then_selected_fillet_is_previewed(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-selected-fillet-is-previewed");
+fn then_selected_fillet_is_previewed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the feature preview reflects the selected geometry and current parameters",
+    );
 }
 
 #[then("the tool's confirmation state reflects whether its required inputs are complete")]
@@ -138,12 +140,11 @@ fn when_confirm_fillet(world: &mut BddWorld) {
 }
 
 #[then("the preview is committed to the model")]
-fn then_fillet_is_committed(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-fillet-is-committed");
+fn then_fillet_is_committed(_world: &mut BddWorld) {
+    expect::not_implemented("the preview is committed to the model");
 }
 
 #[then("a feature entry appears in the model browser")]
-fn then_fillet_is_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_fillet_is_in_browser(_world: &mut BddWorld) {
+    expect::not_implemented("a feature entry appears in the model browser");
 }

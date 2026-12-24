@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `sweep-helical-spring` (helical_spring) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        type_part_text, verify_live_viewport,
+        accept_part_panel, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, type_part_text,
     },
     world::BddWorld,
 };
@@ -29,8 +29,8 @@ fn set_helix_parameters(world: &mut BddWorld) {
 }
 
 #[then("the viewport shows a five-turn helical preview and OK is enabled")]
-fn verify_five_turn_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "verify-five-turn-preview");
+fn verify_five_turn_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport shows a five-turn helical preview and OK is enabled");
 }
 
 #[when("the user clicks OK and finishes the 3D sketch")]
@@ -78,22 +78,22 @@ fn sweep_shows_one_profile_and_curve(world: &mut BddWorld) {
 }
 
 #[then("a solid spring preview appears with OK enabled")]
-fn solid_spring_preview_appears(world: &mut BddWorld) {
-    verify_live_viewport(world, "solid-spring-preview-appears");
+fn solid_spring_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a solid spring preview appears with OK enabled");
 }
 
 #[then("a spring-shaped solid and Solid Bodies(1) appear")]
-fn spring_solid_and_body_appear(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn spring_solid_and_body_appear(_world: &mut BddWorld) {
+    expect::not_implemented("a spring-shaped solid and Solid Bodies(1) appear");
 }
 
 #[then(
     "expanding the Sweep in the Model browser shows the 3D path sketch and 2D profile sketch as children"
 )]
-fn sweep_children_show_3d_and_2d_sketches(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn sweep_children_show_3d_and_2d_sketches(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "expanding the Sweep in the Model browser shows the 3D path sketch and 2D profile sketch as children",
+    );
 }
 
 #[given("the user creates a 20 mm diameter 5-turn helix with a 6 mm pitch in a 3D sketch")]
@@ -139,7 +139,6 @@ fn verify_spring_recomputed_larger(world: &mut BddWorld) {
 }
 
 #[then("the Model browser still shows Sweep1 and Solid Bodies(1)")]
-fn verify_browser_still_shows_sweep_and_body(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn verify_browser_still_shows_sweep_and_body(_world: &mut BddWorld) {
+    expect::not_implemented("the Model browser still shows Sweep1 and Solid Bodies(1)");
 }

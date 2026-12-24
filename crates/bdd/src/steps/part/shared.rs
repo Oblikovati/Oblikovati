@@ -11,7 +11,7 @@ use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
         AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, MeasureArgs,
-        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
+        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs,
     },
 };
 use serde_json::Value;
@@ -253,40 +253,6 @@ fn primary_body_vol_and_area_mm(world: &BddWorld) -> (f64, f64) {
         })
         .expect("body.physicalProperties");
     (props.volume_mm3, props.surface_area_mm2)
-}
-
-/// Assert the primary solid body exists, validates cleanly, and has positive analytic volume/area.
-pub(super) fn assert_valid_solid_body(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    let first = bodies
-        .bodies
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .expect("solid body");
-    assert!(first.faces > 0 && first.shells >= 1, "invalid body counts");
-    validate_primary_body(world);
-    snapshot_primary_body_metrics(world);
-    assert!(world.part.last_volume_cm3.unwrap_or(0.0) > 0.0);
-}
-
-fn validate_primary_body(world: &BddWorld) {
-    let args = ValidateBodyArgs {
-        body_index: 0,
-        check_level: 1,
-    };
-    let res = world
-        .client()
-        .expect("wire client")
-        .body()
-        .validate(&args)
-        .expect("body.validate");
-    assert!(res.valid, "body.validate reported invalid solid");
 }
 
 /// Assert the primary body volume strictly decreased relative to the last recorded baseline.

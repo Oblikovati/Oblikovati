@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Split face-split workflows (`solid-model/split`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_disabled, assert_widget_visible, click_part_widget,
-        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
+        click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -48,9 +48,10 @@ fn accept_split(world: &mut BddWorld) {
 }
 
 #[then("Split1 appears in the model browser and new edges are visible on the model")]
-fn split1_appears_with_new_edges(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn split1_appears_with_new_edges(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Split1 appears in the model browser and new edges are visible on the model",
+    );
 }
 
 #[when("the user double-clicks Split1")]
@@ -109,9 +110,8 @@ fn click_mode_switch_beside_faces(world: &mut BddWorld) {
 }
 
 #[then("the selector changes to Solid")]
-fn selector_changes_to_solid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn selector_changes_to_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the selector changes to Solid");
 }
 
 #[then("three Keep Side options appear")]

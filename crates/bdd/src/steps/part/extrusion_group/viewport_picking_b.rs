@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport feature picking steps (part B) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        cancel_part_panel, click_part_widget, verify_live_viewport,
+        assert_panel_closed, assert_widget_visible, cancel_part_panel, click_part_widget,
     },
     world::BddWorld,
 };
@@ -31,13 +31,13 @@ fn then_face_remains_selected_away_2(world: &mut BddWorld) {
 }
 
 #[then("the viewport context menu appears")]
-fn then_viewport_context_menu_appears(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-viewport-context-menu-appears");
+fn then_viewport_context_menu_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport context menu appears");
 }
 
 #[then("the edge remains highlighted blue while the pointer is away")]
-fn then_edge_remains_highlighted_away(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-edge-remains-highlighted-away");
+fn then_edge_remains_highlighted_away(_world: &mut BddWorld) {
+    expect::not_implemented("the edge remains highlighted blue while the pointer is away");
 }
 
 #[then("the selected edge remains blue while the pointer is away")]
@@ -81,8 +81,8 @@ fn then_fillet_panel_reports_one_edge_and_2mm(world: &mut BddWorld) {
 }
 
 #[then("a fillet preview appears on the selected edge")]
-fn then_fillet_preview_appears_on_edge(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-fillet-preview-appears-on-edge");
+fn then_fillet_preview_appears_on_edge(_world: &mut BddWorld) {
+    expect::not_implemented("a fillet preview appears on the selected edge");
 }
 
 #[when("the user cancels the Fillet panel")]
@@ -97,8 +97,7 @@ fn then_fillet_panel_closes_without_feature(world: &mut BddWorld) {
 
 #[then("the original solid remains visible")]
 fn then_original_solid_remains_visible(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    expect::solid_visible(world);
 }
 
 #[then("the face returns to its neutral appearance")]

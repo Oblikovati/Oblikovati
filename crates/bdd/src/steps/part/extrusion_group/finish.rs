@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Solid-model finish feature steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
         assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, verify_live_viewport,
+        open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -18,9 +18,8 @@ fn given_finish_open_without_geometry(world: &mut BddWorld) {
 }
 
 #[then("the displayed area is zero and OK is disabled.")]
-fn then_displayed_area_zero_and_ok_disabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_displayed_area_zero_and_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("the displayed area is zero and OK is disabled.");
 }
 
 #[when("the user selects the 40 by 25 mm top planar face")]
@@ -29,9 +28,8 @@ fn when_user_selects_40_by_25_top_face(world: &mut BddWorld) {
 }
 
 #[then("Include shows 1 Entity, the area is 1000 mm^2, and OK is enabled.")]
-fn then_include_one_entity_area_1000_ok_enabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_include_one_entity_area_1000_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Include shows 1 Entity, the area is 1000 mm^2, and OK is enabled.");
 }
 
 #[given("the user opens Finish, selects the top planar face and activates the second type")]
@@ -51,8 +49,8 @@ fn then_appearance_turquoise_thickness_12_micron(world: &mut BddWorld) {
 }
 
 #[then("the face preview updates.")]
-fn then_face_preview_updates(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-face-preview-updates");
+fn then_face_preview_updates(_world: &mut BddWorld) {
+    expect::not_implemented("the face preview updates.");
 }
 
 #[given("the user opens Finish and selects the top planar face")]
@@ -92,9 +90,8 @@ fn then_properties_close_and_face_appears_red(world: &mut BddWorld) {
 }
 
 #[then("expanding Finishes in the browser shows Finish1.")]
-fn then_expanding_finishes_shows_finish1(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_expanding_finishes_shows_finish1(_world: &mut BddWorld) {
+    expect::not_implemented("expanding Finishes in the browser shows Finish1.");
 }
 
 #[given(
@@ -137,9 +134,8 @@ fn when_select_visible_entity(world: &mut BddWorld) {
 }
 
 #[then("Include shows 1 Entity, an area is displayed, and OK is enabled")]
-fn then_include_one_entity_area_and_ok_enabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_include_one_entity_area_and_ok_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("Include shows 1 Entity, an area is displayed, and OK is enabled");
 }
 
 #[when("I activate Exclude and click the visible face")]

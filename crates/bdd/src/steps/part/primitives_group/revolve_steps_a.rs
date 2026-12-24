@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `revolve` (revolve_steps_a) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_widget_visible, click_part_widget, ensure_live_sketch_rect, open_part_fixture,
-        open_part_panel, select_first_body_edge, verify_live_viewport,
+        open_part_panel, select_first_body_edge,
     },
     world::BddWorld,
 };
@@ -82,8 +83,8 @@ fn axis_selector_shows_one_axis(world: &mut BddWorld) {
 }
 
 #[then("a full cylindrical preview appears")]
-fn full_cylindrical_preview_appears(world: &mut BddWorld) {
-    verify_live_viewport(world, "full-cylindrical-preview-appears");
+fn full_cylindrical_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a full cylindrical preview appears");
 }
 
 #[given("a valid profile and the long rectangle edge at Y=0 are selected with editable Angle A")]
@@ -102,8 +103,8 @@ fn red_error_marker_appears(world: &mut BddWorld) {
 }
 
 #[then("the preceding preview remains visible")]
-fn preceding_preview_remains_visible(world: &mut BddWorld) {
-    verify_live_viewport(world, "preceding-preview-remains-visible");
+fn preceding_preview_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the preceding preview remains visible");
 }
 
 #[given("the profile and axis are selected, Angle A is zero and OK is disabled")]
@@ -122,8 +123,8 @@ fn angle_field_shows_90(world: &mut BddWorld) {
 }
 
 #[then("the preview changes to a partial revolution")]
-fn preview_is_partial_revolution(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-is-partial-revolution");
+fn preview_is_partial_revolution(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes to a partial revolution");
 }
 
 #[given("the profile and axis are selected and a 90 degree preview uses the first direction icon")]
@@ -138,8 +139,8 @@ fn select_second_direction_icon(world: &mut BddWorld) {
 }
 
 #[then("the preview moves to the opposite side of the sketch")]
-fn preview_moves_opposite_side(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-moves-opposite-side");
+fn preview_moves_opposite_side(_world: &mut BddWorld) {
+    expect::not_implemented("the preview moves to the opposite side of the sketch");
 }
 
 #[when("the third direction icon is selected")]
@@ -148,8 +149,8 @@ fn select_third_direction_icon(world: &mut BddWorld) {
 }
 
 #[then("a different preview placement appears")]
-fn symmetric_preview_placement_appears(world: &mut BddWorld) {
-    verify_live_viewport(world, "symmetric-preview-placement-appears");
+fn symmetric_preview_placement_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a different preview placement appears");
 }
 
 #[given("the profile and axis are selected and Angle A is 90 degrees")]
@@ -181,6 +182,6 @@ fn profile_axis_and_preferences_menu_open(world: &mut BddWorld) {
 }
 
 #[then("the Revolution panel and preview close")]
-fn revolution_panel_and_preview_close(world: &mut BddWorld) {
-    verify_live_viewport(world, "revolution-panel-and-preview-close");
+fn revolution_panel_and_preview_close(_world: &mut BddWorld) {
+    expect::not_implemented("the Revolution panel and preview close");
 }

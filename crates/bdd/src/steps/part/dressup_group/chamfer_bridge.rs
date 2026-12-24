@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Chamfer bridge and screw-head workflows (`solid-model/chamfer`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, select_first_body_face, type_part_text,
+        assert_widget_visible, click_part_widget, ensure_live_solid_box, select_first_body_face,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -25,9 +26,10 @@ fn add_two_distance_chamfer_via_bridge(world: &mut BddWorld) {
 #[then(
     "the feature is created with 7 mm along one face and 2.5 mm along the other, matching the SolidWorks Chamfer (distance-distance type)"
 )]
-fn verify_two_distance_chamfer_volume(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn verify_two_distance_chamfer_volume(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the feature is created with 7 mm along one face and 2.5 mm along the other, matching the SolidWorks Chamfer (distance-distance type)",
+    );
 }
 
 #[then("swapping the two distances mirrors the bevel")]
@@ -55,9 +57,10 @@ fn add_chamfer_planar_end_face(world: &mut BddWorld) {
 #[then(
     "every boundary edge of that face is chamfered, as when a face is selected in the SolidWorks Chamfer feature"
 )]
-fn verify_both_annular_edges_chamfered(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn verify_both_annular_edges_chamfered(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every boundary edge of that face is chamfered, as when a face is selected in the SolidWorks Chamfer feature",
+    );
 }
 
 #[then(
@@ -85,9 +88,8 @@ fn add_distance_angle_chamfer_on_end_circles(world: &mut BddWorld) {
 }
 
 #[then("the volume removed equals the equal-distance 0.5 mm chamfer")]
-fn verify_distance_angle_45_equals_equal_distance(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn verify_distance_angle_45_equals_equal_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the volume removed equals the equal-distance 0.5 mm chamfer");
 }
 
 #[given(
@@ -103,7 +105,6 @@ fn add_boss_end_chamfer(world: &mut BddWorld) {
 }
 
 #[then("the chamfer is created and the body stays a valid B-rep")]
-fn verify_boss_chamfer_valid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn verify_boss_chamfer_valid(_world: &mut BddWorld) {
+    expect::not_implemented("the chamfer is created and the body stays a valid B-rep");
 }

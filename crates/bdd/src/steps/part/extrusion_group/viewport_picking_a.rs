@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport feature picking steps (part A) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
         assert_widget_visible, click_part_viewport_center, ensure_live_solid_box,
         open_part_fixture, open_part_panel, select_first_body_edge, select_first_body_face,
-        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -30,15 +29,15 @@ fn when_click_solid_body_for_bend_part(world: &mut BddWorld) {
 }
 
 #[then("the selector reports 1 Solid")]
-fn then_bend_part_selector_reports_one_solid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_bend_part_selector_reports_one_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the selector reports 1 Solid");
 }
 
 #[then("the Bend Line selector remains unfilled until a bend line is selected")]
-fn then_bend_line_remains_unfilled(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_bend_line_remains_unfilled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Bend Line selector remains unfilled until a bend line is selected",
+    );
 }
 
 #[given("`fixtures/cad/revolve/revolve-profile.opd` is open with its rectangular sketch visible")]
@@ -63,8 +62,8 @@ fn then_boundary_patch_collects_four_edges(world: &mut BddWorld) {
 }
 
 #[then("the preview appears")]
-fn then_boundary_patch_preview_appears(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-boundary-patch-preview-appears");
+fn then_boundary_patch_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the preview appears");
 }
 
 #[given("`fixtures/cad/new-sketch/solid-10.opd` is open")]

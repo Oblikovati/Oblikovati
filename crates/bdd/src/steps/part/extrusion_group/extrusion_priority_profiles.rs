@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion priority profile, feature history, and edit latency steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -33,9 +34,10 @@ fn then_assert_extrusion_accepted_healthy(world: &mut BddWorld) {
 }
 
 #[then("the added volume equals the profile area times 32 mm within 0.01 percent")]
-fn then_assert_added_volume_within_0_01_percent(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_assert_added_volume_within_0_01_percent(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the added volume equals the profile area times 32 mm within 0.01 percent",
+    );
 }
 
 #[given("a sketch closes a loop from an ellipse arc, two spline segments and two lines")]
@@ -96,9 +98,10 @@ fn when_when_adds_four_lines(world: &mut BddWorld) {
 }
 
 #[then("every unrelated sketch edit avoids rebuilding or remeshing existing solids")]
-fn then_then_no_remeshing(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_then_no_remeshing(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every unrelated sketch edit avoids rebuilding or remeshing existing solids",
+    );
 }
 
 #[then("every unrelated sketch edit stays within the latency budget")]

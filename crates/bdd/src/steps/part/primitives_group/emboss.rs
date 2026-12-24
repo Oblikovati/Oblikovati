@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `emboss` (emboss) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
-        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
+        cancel_part_panel, click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -50,8 +50,7 @@ fn raised_circular_feature_appears(world: &mut BddWorld) {
 
 #[then("Emboss1 appears in the model browser")]
 fn emboss1_appears_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Emboss1"], true);
 }
 
 #[given("Emboss1 is a raised circular feature")]

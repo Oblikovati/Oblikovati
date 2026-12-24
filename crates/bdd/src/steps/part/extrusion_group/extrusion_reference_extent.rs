@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion reference extent steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, verify_live_viewport,
+        ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -64,8 +65,8 @@ fn then_both_faces_required(world: &mut BddWorld) {
 }
 
 #[then("OK is disabled without a shaded solid preview")]
-fn then_missing_faces_disable_extrusion(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-missing-faces-disable-extrusion");
+fn then_missing_faces_disable_extrusion(_world: &mut BddWorld) {
+    expect::not_implemented("OK is disabled without a shaded solid preview");
 }
 
 #[then("no reference means disabled OK")]
@@ -79,8 +80,8 @@ fn when_restore_numeric(world: &mut BddWorld) {
 }
 
 #[then("Sketch Plane and the numeric distance preview return")]
-fn then_numeric_preview_returns(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-numeric-preview-returns");
+fn then_numeric_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch Plane and the numeric distance preview return");
 }
 
 #[when("the user activates the termination control")]

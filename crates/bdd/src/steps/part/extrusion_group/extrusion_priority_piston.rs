@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion priority piston steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_volume_reduced, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
         ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
-        type_part_text, verify_live_viewport,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -44,8 +45,10 @@ fn when_enter_offset_55mm(world: &mut BddWorld) {
 #[then(
     "the preview ends on a plane parallel to the selected face and 55 mm from it, on the side away from the sketch"
 )]
-fn then_assert_offset_preview_55mm(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-offset-preview-55mm");
+fn then_assert_offset_preview_55mm(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview ends on a plane parallel to the selected face and 55 mm from it, on the side away from the sketch",
+    );
 }
 
 #[then("accepting creates a Join extrusion whose end face is 55 mm from the selected face")]

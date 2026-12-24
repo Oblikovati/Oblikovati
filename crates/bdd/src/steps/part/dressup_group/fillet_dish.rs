@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet variable radius, continuity, and revolved dish (`solid-model/fillet`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_solid_box,
-        open_part_panel, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_widget_disabled, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_solid_box, open_part_panel, type_part_text,
     },
     world::BddWorld,
 };
@@ -28,9 +28,8 @@ fn verify_dish_fillet_created_and_healthy(world: &mut BddWorld) {
 }
 
 #[then("the result matches the SolidWorks volume")]
-fn verify_dish_fillet_volume(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn verify_dish_fillet_volume(_world: &mut BddWorld) {
+    expect::not_implemented("the result matches the SolidWorks volume");
 }
 
 #[given("I open Fillet, choose Variable Radius Fillets and select a circular end edge")]
@@ -105,8 +104,8 @@ fn select_smooth_g2_accept_reopen(world: &mut BddWorld) {
 }
 
 #[then("Smooth G2 is highlighted in the continuity menu")]
-fn smooth_g2_highlighted(world: &mut BddWorld) {
-    verify_live_viewport(world, "smooth-g2-highlighted");
+fn smooth_g2_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("Smooth G2 is highlighted in the continuity menu");
 }
 
 #[when("I enter zero as the radius")]

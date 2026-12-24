@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Split solid-split and clearing (`solid-model/split`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_panel_closed, assert_valid_solid_body,
-        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
+        open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -44,9 +45,8 @@ fn select_work_plane1_and_rectangular_solid(world: &mut BddWorld) {
 }
 
 #[then("the selectors show 1 Work Plane and 1 Solid")]
-fn selectors_show_1_work_plane_and_1_solid(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn selectors_show_1_work_plane_and_1_solid(_world: &mut BddWorld) {
+    expect::not_implemented("the selectors show 1 Work Plane and 1 Solid");
 }
 
 #[when("the user accepts with the first Keep Side option selected")]
@@ -55,15 +55,15 @@ fn accept_with_first_keep_side(world: &mut BddWorld) {
 }
 
 #[then("the Solid Bodies folder shows three bodies, including Solid4 and Solid5")]
-fn solid_bodies_shows_three_with_solid4_and_solid5(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn solid_bodies_shows_three_with_solid4_and_solid5(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Solid Bodies folder shows three bodies, including Solid4 and Solid5",
+    );
 }
 
 #[then("the Solid Bodies folder shows two bodies")]
 fn solid_bodies_shows_two_bodies(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    expect::solid_count(world, 2);
 }
 
 #[given(
@@ -95,9 +95,8 @@ fn verify_third_keep_side_selected(world: &mut BddWorld) {
 }
 
 #[then("the work plane and solid selections are still present")]
-fn verify_work_plane_and_solid_retained(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn verify_work_plane_and_solid_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the work plane and solid selections are still present");
 }
 
 #[given(

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Profile selection steps (part B) (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, verify_live_viewport,
+        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_sketch_rect,
     },
     world::BddWorld,
 };
@@ -21,8 +22,8 @@ fn then_loop_regions_selected_together(world: &mut BddWorld) {
 }
 
 #[then("the profile count and preview reflect the selected regions")]
-fn then_profile_count_and_preview_reflect_loop(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-profile-count-and-preview-reflect-l");
+fn then_profile_count_and_preview_reflect_loop(_world: &mut BddWorld) {
+    expect::not_implemented("the profile count and preview reflect the selected regions");
 }
 
 #[given(
@@ -67,13 +68,13 @@ fn then_first_region_deselected_other_remains(world: &mut BddWorld) {
 }
 
 #[then("the profile count and preview update")]
-fn then_profile_count_and_preview_update(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-profile-count-and-preview-update");
+fn then_profile_count_and_preview_update(_world: &mut BddWorld) {
+    expect::not_implemented("the profile count and preview update");
 }
 
 #[then("the intersecting sketch paths are visible without a feature preview")]
-fn then_sketch_paths_visible_without_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-sketch-paths-visible-without-previe");
+fn then_sketch_paths_visible_without_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the intersecting sketch paths are visible without a feature preview");
 }
 
 #[then("the pointer shows an add cue")]
@@ -109,19 +110,20 @@ fn when_move_from_region_to_circle_perimeter(world: &mut BddWorld) {
 }
 
 #[then("the full circle outline is highlighted bright green")]
-fn then_full_circle_outline_highlighted(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-full-circle-outline-highlighted");
+fn then_full_circle_outline_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the full circle outline is highlighted bright green");
 }
 
 #[then("the area inside the circle is prehighlighted across its internal sketch boundaries")]
-fn then_circle_interior_prehighlighted(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_circle_interior_prehighlighted(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the area inside the circle is prehighlighted across its internal sketch boundaries",
+    );
 }
 
 #[then("a pale shaded solid preview is visible for the selected region")]
-fn then_pale_shaded_solid_preview_visible(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-pale-shaded-solid-preview-visible");
+fn then_pale_shaded_solid_preview_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a pale shaded solid preview is visible for the selected region");
 }
 
 #[then("an on-canvas distance control is displayed")]
@@ -130,16 +132,16 @@ fn then_on_canvas_distance_control_displayed(world: &mut BddWorld) {
 }
 
 #[then("that adjacent region is prehighlighted green")]
-fn then_adjacent_region_prehighlighted_green(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-adjacent-region-prehighlighted-gree");
+fn then_adjacent_region_prehighlighted_green(_world: &mut BddWorld) {
+    expect::not_implemented("that adjacent region is prehighlighted green");
 }
 
 #[then("the existing solid preview remains visible")]
-fn then_existing_solid_preview_remains_visible(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-existing-solid-preview-remains-visi");
+fn then_existing_solid_preview_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the existing solid preview remains visible");
 }
 
 #[then("the solid preview and on-canvas distance control disappear")]
-fn then_solid_preview_and_handle_disappear(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-solid-preview-and-handle-disappear");
+fn then_solid_preview_and_handle_disappear(_world: &mut BddWorld) {
+    expect::not_implemented("the solid preview and on-canvas distance control disappear");
 }

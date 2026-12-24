@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for internal Thread workflows (`solid-model/thread`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_thread_resolves, assert_thread_table_has_size, assert_widget_visible,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        accept_part_panel, assert_panel_closed, assert_thread_resolves,
+        assert_thread_table_has_size, assert_widget_visible, click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
     },
     world::BddWorld,
 };
@@ -53,9 +54,8 @@ fn depth_shown_2_000_mm(world: &mut BddWorld) {
 
 #[then("Thread1 appears in the browser and the upper wall displays a thread")]
 #[then("Thread1 appears in the browser and the inside wall displays a thread")]
-fn thread1_appears_and_wall_displays_thread(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn thread1_appears_and_wall_displays_thread(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the same specification and full depth are shown")]

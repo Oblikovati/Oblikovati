@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `mark` (mark) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_part, ensure_live_solid_box,
-        open_part_panel, select_first_body_face,
+        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_part, ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -24,9 +24,10 @@ fn user_opens_mark(world: &mut BddWorld) {
 #[then(
     "the MCAD Software displays a tip that Mark is not supported when multiple solid bodies exist."
 )]
-fn displays_multi_body_mark_tip(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn displays_multi_body_mark_tip(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software displays a tip that Mark is not supported when multiple solid bodies exist.",
+    );
 }
 
 #[given("the single-solid part has a visible open-line sketch")]

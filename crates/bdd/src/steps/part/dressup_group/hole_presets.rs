@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Hole presets and sketch placement (`solid-model/hole`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, verify_live_viewport,
+        assert_panel_closed, assert_widget_disabled, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
+        open_part_panel,
     },
     world::BddWorld,
 };
@@ -35,8 +36,7 @@ fn dismiss_menu_and_cancel_hole(world: &mut BddWorld) {
 
 #[then("the existing solid remains visible")]
 fn existing_solid_remains_visible(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    expect::solid_visible(world);
 }
 
 #[given(
@@ -150,8 +150,8 @@ fn choose_other_direction(world: &mut BddWorld) {
 }
 
 #[then("the red preview changes sides")]
-fn red_preview_changes_sides(world: &mut BddWorld) {
-    verify_live_viewport(world, "red-preview-changes-sides");
+fn red_preview_changes_sides(_world: &mut BddWorld) {
+    expect::not_implemented("the red preview changes sides");
 }
 
 #[when("the user restores the first direction and clear Extend Start")]
@@ -160,8 +160,8 @@ fn restore_direction_and_clear_extend_start(world: &mut BddWorld) {
 }
 
 #[then("the red preview is reduced on one side of the sketch plane")]
-fn red_preview_reduced_on_start_side(world: &mut BddWorld) {
-    verify_live_viewport(world, "red-preview-reduced-on-start-side");
+fn red_preview_reduced_on_start_side(_world: &mut BddWorld) {
+    expect::not_implemented("the red preview is reduced on one side of the sketch plane");
 }
 
 #[when("the user checks Extend Start again")]
@@ -170,8 +170,8 @@ fn check_extend_start_again(world: &mut BddWorld) {
 }
 
 #[then("the larger preview returns")]
-fn larger_preview_returns(world: &mut BddWorld) {
-    verify_live_viewport(world, "larger-preview-returns");
+fn larger_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the larger preview returns");
 }
 
 #[when("the user cancels the command")]

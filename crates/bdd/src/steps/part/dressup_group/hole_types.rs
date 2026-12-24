@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Hole types, threads, drill point, and layout (`solid-model/hole`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -133,8 +133,10 @@ fn start_hole_command(world: &mut BddWorld) {
 #[then(
     "the Hole Properties panel opens at 280px width anchored upper-left at 14px viewport inset clear of the ViewCube, Navigation Bar, and XYZ Triad"
 )]
-fn hole_panel_layout_contract(world: &mut BddWorld) {
-    verify_live_viewport(world, "hole-panel-layout-contract");
+fn hole_panel_layout_contract(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Hole Properties panel opens at 280px width anchored upper-left at 14px viewport inset clear of the ViewCube, Navigation Bar, and XYZ Triad",
+    );
 }
 
 #[then(

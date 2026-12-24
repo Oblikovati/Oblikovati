@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion taper angle and preview steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_valid_solid_body, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, undo_part_wire, verify_live_viewport,
+        accept_part_panel, assert_widget_visible, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, undo_part_wire,
     },
     world::BddWorld,
 };
@@ -98,15 +98,13 @@ fn given_setup_pinned_taper(world: &mut BddWorld) {
 }
 
 #[then("the edited solid visibly widens toward the far end")]
-fn then_check_accepted_shape(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_check_accepted_shape(_world: &mut BddWorld) {
+    expect::not_implemented("the edited solid visibly widens toward the far end");
 }
 
 #[then("the solid visibly widens toward its far end")]
-fn then_check_accepted_shape_2(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_check_accepted_shape_2(_world: &mut BddWorld) {
+    expect::not_implemented("the solid visibly widens toward its far end");
 }
 
 #[when("Undo then Redo are invoked and Edit Feature is opened")]
@@ -135,13 +133,13 @@ fn when_reverse_taper_2(world: &mut BddWorld) {
 }
 
 #[then("Taper A shows -5 degrees and the preview narrows")]
-fn then_check_reversed_draft(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-check-reversed-draft");
+fn then_check_reversed_draft(_world: &mut BddWorld) {
+    expect::not_implemented("Taper A shows -5 degrees and the preview narrows");
 }
 
 #[then("Taper A is -5 degrees and the preview narrows")]
-fn then_check_reversed_draft_2(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-check-reversed-draft-2");
+fn then_check_reversed_draft_2(_world: &mut BddWorld) {
+    expect::not_implemented("Taper A is -5 degrees and the preview narrows");
 }
 
 #[when("Cancel is clicked and Edit Feature is reopened")]

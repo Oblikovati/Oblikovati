@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `coil` (coil_b) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
-        verify_live_viewport,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
+        cancel_part_panel, click_part_widget,
     },
     world::BddWorld,
 };
@@ -23,9 +23,8 @@ fn set_taper_5_deg_and_accept(world: &mut BddWorld) {
 }
 
 #[then("reopening Coil1 shows a 5 degree taper")]
-fn reopen_shows_5_deg_taper(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn reopen_shows_5_deg_taper(_world: &mut BddWorld) {
+    expect::not_implemented("reopening Coil1 shows a 5 degree taper");
 }
 
 #[when("I reverse the axis direction")]
@@ -34,13 +33,13 @@ fn reverse_coil_axis(world: &mut BddWorld) {
 }
 
 #[then("the preview extends to the opposite side of the profile")]
-fn preview_extends_opposite_side(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-extends-opposite-side");
+fn preview_extends_opposite_side(_world: &mut BddWorld) {
+    expect::not_implemented("the preview extends to the opposite side of the profile");
 }
 
 #[then("the reversed preview and 5 degree taper remain")]
-fn reversed_and_5_deg_taper_remain(world: &mut BddWorld) {
-    verify_live_viewport(world, "reversed-and-5-deg-taper-remain");
+fn reversed_and_5_deg_taper_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the reversed preview and 5 degree taper remain");
 }
 
 #[when("I clear the profile selection")]

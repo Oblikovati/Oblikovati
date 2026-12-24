@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Core extrusion creation, acceptance, and apply-next steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
         assert_widget_disabled, assert_widget_enabled, assert_widget_visible, cancel_part_panel,
         click_part_viewport_center, click_part_widget, ensure_live_part, ensure_live_sketch_rect,
         first_body_edge_lengths_mm, open_part_fixture, open_part_panel, replace_part_field_text,
-        select_first_body_face, tap_part_key, undo_part_wire, verify_live_viewport,
+        select_first_body_face, tap_part_key, undo_part_wire,
     },
     world::BddWorld,
 };
@@ -50,8 +51,8 @@ fn then_waiting_extrusion_shows_profile(world: &mut BddWorld) {
 }
 
 #[then("a solid preview displays Distance A of 10 mm")]
-fn then_waiting_extrusion_shows_default_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-waiting-extrusion-shows-default-pre");
+fn then_waiting_extrusion_shows_default_preview(_world: &mut BddWorld) {
+    expect::not_implemented("a solid preview displays Distance A of 10 mm");
 }
 
 #[given("Default direction with a selected profile")]
@@ -138,9 +139,8 @@ fn when_accept_and_replay(world: &mut BddWorld) {
 }
 
 #[then("Extrusion1 and Solid Bodies(1) return with the shaded solid")]
-fn then_restored_solid_is_visible(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_restored_solid_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("Extrusion1 and Solid Bodies(1) return with the shaded solid");
 }
 
 #[then("the subsequent Measure result lists two extrusion edges of length 8.000 mm")]
@@ -168,9 +168,10 @@ fn when_apply_in_footer(world: &mut BddWorld) {
 }
 
 #[then("the current feature is committed once and appears in the model browser")]
-fn then_first_extrusion_committed(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_first_extrusion_committed(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the current feature is committed once and appears in the model browser",
+    );
 }
 
 #[then(

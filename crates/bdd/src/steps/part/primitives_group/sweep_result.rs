@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `sweep` (sweep_result) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, cancel_part_panel, click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, type_part_text,
-        verify_live_viewport,
+        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -29,14 +29,13 @@ fn create_separate_solid(world: &mut BddWorld) {
 
 #[then("Body Name shows Solid2 and OK is enabled")]
 fn new_solid_name_is_shown(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+    expect::text_shown(world, &["Solid2"]);
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[then("Sweep1 and Solid Bodies(2) appear")]
 fn two_solid_bodies_are_shown(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::text_shown(world, &["Sweep1", "Solid Bodies(2)"]);
 }
 
 #[when("Sweep1 is edited to Join and accepted")]
@@ -45,9 +44,8 @@ fn edit_sweep_to_join(world: &mut BddWorld) {
 }
 
 #[then("the raised boss remains and Solid Bodies(1) is shown")]
-fn joined_part_has_one_body_with_the_boss(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn joined_part_has_one_body_with_the_boss(_world: &mut BddWorld) {
+    expect::not_implemented("the raised boss remains and Solid Bodies(1) is shown");
 }
 
 #[given(
@@ -78,9 +76,8 @@ fn cancel_unchanged_cut(world: &mut BddWorld) {
 }
 
 #[then("the joined boss and one solid body return")]
-fn the_previous_join_is_retained(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn the_previous_join_is_retained(_world: &mut BddWorld) {
+    expect::not_implemented("the joined boss and one solid body return");
 }
 
 #[given("Sweep1 is open for editing with its path and zero taper")]
@@ -95,13 +92,13 @@ fn change_join_taper(world: &mut BddWorld, degrees: i32) {
 }
 
 #[then("the preview narrows toward its upper end")]
-fn joined_boss_narrows(world: &mut BddWorld) {
-    verify_live_viewport(world, "joined-boss-narrows");
+fn joined_boss_narrows(_world: &mut BddWorld) {
+    expect::not_implemented("the preview narrows toward its upper end");
 }
 
 #[then("the preview widens toward its upper end")]
-fn joined_boss_widens(world: &mut BddWorld) {
-    verify_live_viewport(world, "joined-boss-widens");
+fn joined_boss_widens(_world: &mut BddWorld) {
+    expect::not_implemented("the preview widens toward its upper end");
 }
 
 #[then("the edit closes")]
@@ -126,9 +123,8 @@ fn select_surface_output(world: &mut BddWorld) {
 }
 
 #[then("Profiles shows 1 Curve and Body Name shows Srf1")]
-fn surface_inputs_and_name(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn surface_inputs_and_name(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles shows 1 Curve and Body Name shows Srf1");
 }
 
 #[when("the Sweep is accepted")]
@@ -147,9 +143,8 @@ fn the_surface_body_has_its_own_name(world: &mut BddWorld) {
 }
 
 #[then("Solid Bodies(1) remains")]
-fn the_original_solid_is_retained(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn the_original_solid_is_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Solid Bodies(1) remains");
 }
 
 #[given("a surface Sweep is started with Guide orientation and no path or guide selected")]
@@ -168,9 +163,8 @@ fn guided_surface_profile_is_retained(world: &mut BddWorld) {
 }
 
 #[then("Path and Guide still request geometry")]
-fn both_guided_inputs_remain_empty(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn both_guided_inputs_remain_empty(_world: &mut BddWorld) {
+    expect::not_implemented("Path and Guide still request geometry");
 }
 
 #[when("the path sketch is clicked in the browser")]

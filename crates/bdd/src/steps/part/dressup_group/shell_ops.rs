@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Shell type, validation, and face sets (`solid-model/shell`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, verify_live_viewport,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
+        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -30,14 +30,13 @@ fn select_second_shell_type(world: &mut BddWorld) {
 }
 
 #[then("the preview changes and the panel shows the basic behavior controls")]
-fn preview_changes_and_basic_controls_shown(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-changes-and-basic-controls-shown");
+fn preview_changes_and_basic_controls_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes and the panel shows the basic behavior controls");
 }
 
 #[then("the previously accepted Shell1 remains")]
-fn previously_accepted_shell1_remains(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn previously_accepted_shell1_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the previously accepted Shell1 remains");
 }
 
 #[when("the user selects the second Shell Type and accepts the preview")]
@@ -46,9 +45,8 @@ fn select_second_shell_type_and_accept(world: &mut BddWorld) {
 }
 
 #[then("the model updates and reopening Shell1 shows that type selected")]
-fn model_updates_and_reopen_shows_second_type(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn model_updates_and_reopen_shows_second_type(_world: &mut BddWorld) {
+    expect::not_implemented("the model updates and reopening Shell1 shows that type selected");
 }
 
 #[given("the user edits Shell1, selects the second Shell Type and accepts")]

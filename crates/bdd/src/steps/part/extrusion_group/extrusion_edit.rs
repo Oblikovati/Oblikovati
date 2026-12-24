@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion property editing, enter preference, preview visibility, and focus steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, double_click_part_widget, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, verify_live_viewport,
+        assert_panel_closed, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        double_click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -44,9 +44,8 @@ fn then_input_restored(world: &mut BddWorld) {
 }
 
 #[then("Distance A is 20 mm and a body name is displayed")]
-fn then_output_restored(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_output_restored(_world: &mut BddWorld) {
+    expect::not_implemented("Distance A is 20 mm and a body name is displayed");
 }
 
 #[then("Match Shape is visible and disabled")]
@@ -60,8 +59,8 @@ fn then_fixed_shape_and_taper(world: &mut BddWorld) {
 }
 
 #[then("a 20 mm viewport preview appears")]
-fn then_depth_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-depth-preview");
+fn then_depth_preview(_world: &mut BddWorld) {
+    expect::not_implemented("a 20 mm viewport preview appears");
 }
 
 #[then("the panel closes and the committed solid remains unchanged")]
@@ -90,8 +89,8 @@ fn then_confirm_extrusion_on_enter(world: &mut BddWorld) {
 }
 
 #[then("the value is applied to the preview and Properties remains open")]
-fn then_retain_extrude_preview_on_enter(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-retain-extrude-preview-on-enter");
+fn then_retain_extrude_preview_on_enter(_world: &mut BddWorld) {
+    expect::not_implemented("the value is applied to the preview and Properties remains open");
 }
 
 #[given("a valid feature is being edited and its Properties breadcrumb offers preview visibility")]

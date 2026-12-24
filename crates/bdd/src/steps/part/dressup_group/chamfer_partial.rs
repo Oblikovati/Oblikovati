@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Chamfer partial and layout workflows (`solid-model/chamfer`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_edge,
-        type_part_text, verify_live_viewport,
+        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
+        open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -34,8 +34,8 @@ fn partial_table_shows_1_selected(world: &mut BddWorld) {
 }
 
 #[then("the preview shows endpoints along the edge")]
-fn preview_shows_endpoints_along_edge(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-shows-endpoints-along-edge");
+fn preview_shows_endpoints_along_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the preview shows endpoints along the edge");
 }
 
 #[then("Chamfer4 is added and the bevel stops short of one end")]
@@ -85,14 +85,15 @@ fn verify_partial_recalculates_to_6mm(world: &mut BddWorld) {
 }
 
 #[then("accepting the dialog updates the feature")]
-fn accept_partial_update(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn accept_partial_update(_world: &mut BddWorld) {
+    expect::not_implemented("accepting the dialog updates the feature");
 }
 
 #[then("the Chamfer dialog opens anchored near the upper-left corner of the active viewport")]
-fn chamfer_anchored_upper_left(world: &mut BddWorld) {
-    verify_live_viewport(world, "chamfer-anchored-upper-left");
+fn chamfer_anchored_upper_left(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Chamfer dialog opens anchored near the upper-left corner of the active viewport",
+    );
 }
 
 #[then("the ViewCube and Navigation Bar remain completely unobstructed")]
@@ -106,6 +107,8 @@ fn chamfer_height_fits_controls(world: &mut BddWorld) {
 }
 
 #[then("resizing the main window keeps the Chamfer dialog clamped inside the viewport bounds")]
-fn resizing_keeps_chamfer_clamped(world: &mut BddWorld) {
-    verify_live_viewport(world, "resizing-keeps-chamfer-clamped");
+fn resizing_keeps_chamfer_clamped(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "resizing the main window keeps the Chamfer dialog clamped inside the viewport bounds",
+    );
 }

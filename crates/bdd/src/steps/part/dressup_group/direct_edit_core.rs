@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Direct Edit toolbar and Scale workflows (`solid-model/direct_edit`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_checked, assert_widget_visible, click_part_widget,
+        assert_panel_closed, assert_widget_checked, assert_widget_visible, click_part_widget,
         ensure_live_solid_box, open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
@@ -32,8 +32,8 @@ fn select_circular_face_in_move(world: &mut BddWorld) {
 }
 
 #[then("the face is highlighted and a manipulator appears")]
-fn face_highlighted_and_manipulator_appears(world: &mut BddWorld) {
-    verify_live_viewport(world, "face-highlighted-and-manipulator-appears");
+fn face_highlighted_and_manipulator_appears(_world: &mut BddWorld) {
+    expect::not_implemented("the face is highlighted and a manipulator appears");
 }
 
 #[given("a planar end face is selected in Direct Edit")]
@@ -99,8 +99,8 @@ fn focus_uniform_factor_and_enter_2(world: &mut BddWorld) {
 }
 
 #[then("the solid preview enlarges")]
-fn solid_preview_enlarges(world: &mut BddWorld) {
-    verify_live_viewport(world, "solid-preview-enlarges");
+fn solid_preview_enlarges(_world: &mut BddWorld) {
+    expect::not_implemented("the solid preview enlarges");
 }
 
 #[when("I click the green plus")]
@@ -110,12 +110,10 @@ fn click_green_plus(world: &mut BddWorld) {
 
 #[then("Direct Edit1 and Scale1 appear in the browser")]
 fn direct_edit1_and_scale1_appear_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Direct Edit1", "Scale1"], true);
 }
 
 #[then("the enlarged solid remains after I close Direct Edit")]
-fn enlarged_solid_remains_after_close(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn enlarged_solid_remains_after_close(_world: &mut BddWorld) {
+    expect::not_implemented("the enlarged solid remains after I close Direct Edit");
 }

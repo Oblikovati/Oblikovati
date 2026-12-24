@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `slot` (slot_a) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_face, type_part_text,
     },
     world::BddWorld,
 };
@@ -27,14 +27,13 @@ fn click_face_to_place_slot(world: &mut BddWorld) {
 }
 
 #[then("the panel shows one position and a cut preview")]
-fn slot_panel_shows_position_and_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "slot-panel-shows-position-and-preview");
+fn slot_panel_shows_position_and_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the panel shows one position and a cut preview");
 }
 
 #[then("Slot1 appears in the browser and the cut is visible")]
-fn slot1_appears_and_cut_visible(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn slot1_appears_and_cut_visible(_world: &mut BddWorld) {
+    expect::not_implemented("Slot1 appears in the browser and the cut is visible");
 }
 
 #[given("the user starts Slot and enters a 6 mm width")]
@@ -48,9 +47,8 @@ fn change_slot_length_to_4mm(world: &mut BddWorld) {
 }
 
 #[then("red validation indicators appear")]
-fn red_validation_indicators_appear(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn red_validation_indicators_appear(_world: &mut BddWorld) {
+    expect::not_implemented("red validation indicators appear");
 }
 
 #[when("the user changes the width to 2 mm")]
@@ -93,8 +91,10 @@ fn select_distance_termination(world: &mut BddWorld) {
 }
 
 #[then("the preview is rectangular and rotated and the Depth field shows 8 mm")]
-fn preview_rect_rotated_8mm(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-rect-rotated-8mm");
+fn preview_rect_rotated_8mm(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview is rectangular and rotated and the Depth field shows 8 mm",
+    );
 }
 
 #[when("the user accepts and reopens Slot1")]

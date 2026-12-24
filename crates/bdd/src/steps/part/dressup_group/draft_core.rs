@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Part Modify Face Draft workflows (`solid-model/draft`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, verify_live_viewport,
+        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -74,8 +74,7 @@ fn accept_2_5_degree_preview(world: &mut BddWorld) {
 #[then("FaceDraft1 appears in the model browser")]
 #[then("FaceDraft1 appears in the browser")]
 fn face_draft1_appears_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["FaceDraft1"], true);
 }
 
 #[when("I reopen it and change Draft Angle to 5 degrees")]
@@ -84,8 +83,8 @@ fn reopen_face_draft1_and_change_to_5_deg(world: &mut BddWorld) {
 }
 
 #[then("the preview changes and accepting the edit updates the face")]
-fn preview_changes_and_accepting_updates_face(world: &mut BddWorld) {
-    verify_live_viewport(world, "preview-changes-and-accepting-updates-fa");
+fn preview_changes_and_accepting_updates_face(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes and accepting the edit updates the face");
 }
 
 #[given("the user opens the Draft command and selects the second Draft mode")]

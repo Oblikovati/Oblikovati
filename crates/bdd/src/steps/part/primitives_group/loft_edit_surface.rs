@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `loft` (loft_edit_surface) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
-        assert_widget_visible, cancel_part_panel, click_part_widget, double_click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_edge,
-        select_first_body_face, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
+        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        select_first_body_edge, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -25,8 +25,8 @@ fn double_click_loft(world: &mut BddWorld) {
 }
 
 #[then("its Loft dialog displays both sections and a preview")]
-fn shows_saved_sections_and_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "shows-saved-sections-and-preview");
+fn shows_saved_sections_and_preview(_world: &mut BddWorld) {
+    expect::not_implemented("its Loft dialog displays both sections and a preview");
 }
 
 #[when("Closed Loop and Merge Tangent Faces are checked and Cancel is clicked")]
@@ -36,8 +36,7 @@ fn cancel_dirty_loft_options(world: &mut BddWorld) {
 
 #[then("Loft1 remains visible")]
 fn committed_loft_remains_visible(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::text_shown(world, &["Loft1"]);
 }
 
 #[then("both options are unchecked")]
@@ -77,8 +76,8 @@ fn restore_rails_mode(world: &mut BddWorld) {
 }
 
 #[then("the Rails list and solid preview return")]
-fn rails_and_preview_return(world: &mut BddWorld) {
-    verify_live_viewport(world, "rails-and-preview-return");
+fn rails_and_preview_return(_world: &mut BddWorld) {
+    expect::not_implemented("the Rails list and solid preview return");
 }
 
 #[when("Loft is opened and surface output is selected")]
@@ -92,14 +91,13 @@ fn pick_surface_sections(world: &mut BddWorld) {
 }
 
 #[then("a tapered surface preview appears and OK is enabled")]
-fn surface_loft_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "surface-loft-preview");
+fn surface_loft_preview(_world: &mut BddWorld) {
+    expect::not_implemented("a tapered surface preview appears and OK is enabled");
 }
 
 #[then("LoftSrf1 and Surface Bodies(1) appear in the browser")]
 fn surface_loft_is_committed_and_reopened(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["LoftSrf1", "Surface Bodies(1)"], true);
 }
 
 #[given(
