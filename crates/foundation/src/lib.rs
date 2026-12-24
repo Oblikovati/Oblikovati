@@ -7,7 +7,6 @@ mod application_prompts;
 mod attachment;
 mod attribute;
 mod clock;
-mod datum_ref;
 mod datum_refs;
 mod dependency;
 mod diagnostic_shader;
@@ -39,8 +38,6 @@ mod allocation_tests;
 #[cfg(test)]
 mod application_prompts_tests;
 #[cfg(test)]
-mod datum_ref_tests;
-#[cfg(test)]
 mod datum_refs_tests;
 #[cfg(test)]
 mod dependency_tests;
@@ -58,15 +55,11 @@ mod vec3_tests;
 pub use allocation::{RecipeIdAllocator, RecipeIdError};
 pub use application_prompts::{ApplicationPrompt, PromptFrequency, PromptPreferences};
 pub use attachment::{
-    AttachmentContents, AttachmentError, AttachmentStatus, DocumentAttachments,
-    ExternalAttachmentFiles, FileAttachment, ResolvedAttachmentSource,
+    AttachmentContents, DocumentAttachments, ExternalAttachmentFiles, FileAttachment,
+    ResolvedAttachmentSource,
 };
-pub use attribute::{
-    AttributeAnchor, AttributeError, AttributeMatch, AttributeTarget, DocumentAttributes,
-    ObjectAttribute, ObjectAttributeSet,
-};
+pub use attribute::{AttributeMatch, AttributeTarget, DocumentAttributes, ObjectAttribute};
 pub use clock::{Instant, system_time_now};
-pub use datum_ref::DatumReference;
 pub use datum_refs::{
     DatumFeatureId, DocumentSketchId, FeatureReadFootprint, FeatureReadKey, SharedCause,
     SketchConstraintId, SketchLocalEntityId, WorkAxisReference, WorkPlaneFaceReference,
@@ -87,21 +80,19 @@ pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError};
 pub use identity::{
     CheckedParent, DerivedReferenceName, DocumentIdentityIndex, FileIdentity, FileIdentityRecord,
-    GuidSource, IdentityRecordError, IdentityRegistration, IdentityRegistrationError,
-    IdentityTransitionError, OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope,
-    ReferenceEnvelopeError, ReferenceScheme, SemanticReferenceName, SystemGuidSource,
-    topology_reference_document,
+    GuidSource, IdentityRegistration, IdentityRegistrationError, IdentityTransitionError,
+    OccurrencePath, OccurrenceReference, RecipeDigest, ReferenceEnvelope, ReferenceEnvelopeError,
+    ReferenceScheme, SemanticReferenceName, SystemGuidSource, topology_reference_document,
 };
 pub use ids::{
-    BodyKey, DocumentId, EdgeKey, FaceKey, FeatureId, OccurrenceId, ParameterId, ProvenanceRecord,
-    ReferenceKey, SketchEntityId, SketchId, VertexKey,
+    BodyKey, DocumentId, FaceKey, FeatureId, ParameterId, ProvenanceRecord, ReferenceKey,
+    SketchEntityId,
 };
-pub use interest::{DocumentInterests, InterestError};
+pub use interest::DocumentInterests;
 pub use metadata_value::{same as same_metadata_value, validate as validate_metadata_value};
 pub use named_view::{NamedViewCamera, NamedViews};
 pub use property::{
-    DESIGN_TRACKING, DOCUMENT_SUMMARY, DocumentProperties, DocumentProperty, DocumentPropertySet,
-    PropertyError, SUMMARY_INFORMATION, USER_DEFINED,
+    DESIGN_TRACKING, DOCUMENT_SUMMARY, DocumentProperties, SUMMARY_INFORMATION, USER_DEFINED,
 };
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};

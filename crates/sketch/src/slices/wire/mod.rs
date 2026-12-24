@@ -186,9 +186,15 @@ pub(super) fn dispatch_extra_wire(
         return None;
     }
     let mut host = take_host_context(session, &units);
-    let result = run_wire_context(
-        sketches, allocator, guid, units, session, &mut host, method, request,
-    );
+    let mut context = SketchWireContext {
+        sketches,
+        allocator,
+        guid,
+        units,
+        session,
+        host: &mut host,
+    };
+    let result = route_extra_wire(&mut context, method, request);
     store_host_context(session, host);
     Some(result)
 }
@@ -217,28 +223,6 @@ fn store_host_context(session: &mut SketchWireSession, host: SketchWireHostConte
     session.transient.host_feature_dependents = host.feature_dependents;
     session.transient.pending_expression_updates = host.updated_expressions;
     session.transient.pending_added_parameters = host.added_parameters;
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_wire_context(
-    sketches: &mut DocumentSketches,
-    allocator: &mut RecipeIdAllocator,
-    guid: DocumentGuid,
-    units: UnitsOfMeasure,
-    session: &mut SketchWireSession,
-    host: &mut SketchWireHostContext,
-    method: &str,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let mut ctx = SketchWireContext {
-        sketches,
-        allocator,
-        guid,
-        units,
-        session,
-        host,
-    };
-    route_extra_wire(&mut ctx, method, request)
 }
 
 fn route_extra_wire(

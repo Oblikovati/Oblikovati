@@ -209,7 +209,6 @@ fn project_segment_endpoints(
     Ok(vec![pa, pb])
 }
 
-#[allow(clippy::too_many_arguments)]
 fn push_projected_curve(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
