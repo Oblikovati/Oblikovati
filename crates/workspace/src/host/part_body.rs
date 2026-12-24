@@ -12,7 +12,6 @@ const METHOD_SURFACE_CONTINUITY: &str = "surface.continuity";
 const METHOD_SURFACE_WORLD_TO_UV: &str = "surface.worldToUv";
 
 pub(super) const METHODS: &[&str] = &[
-    METHOD_DOCUMENTS_IMPORT,
     METHOD_FEATURES_LIST,
     METHOD_FEATURES_ADD,
     METHOD_FEATURES_GET,
@@ -208,6 +207,22 @@ pub(super) fn dispatch_prepared(
     Ok(reply.into_bytes())
 }
 
+/// Add the bodies of an exchange file to a copy of the part; a refusal leaves the part as it was.
+pub(super) fn import_file(
+    ws: &mut WorkspaceState,
+    request: &[u8],
+    file: Vec<u8>,
+) -> Result<Vec<u8>, Error> {
+    let id = active_part_id(ws)?;
+    let json = request_str(request)?;
+    let mut candidate = clone_active_part(ws, id)?;
+    let svc = ws.part_service_mut(id);
+    let reply = PartFeatureSlice::import_file(&mut candidate, svc, json, file)
+        .map_err(|e| Error(e.to_string()))?;
+    commit_part_candidate(ws, id, METHOD_DOCUMENTS_IMPORT, candidate)?;
+    Ok(reply.into_bytes())
+}
+
 fn clone_active_part(
     ws: &WorkspaceState,
     id: DocumentId,
@@ -233,7 +248,6 @@ fn commit_part_candidate(
 }
 
 const MUTATING_PART_METHODS: &[&str] = &[
-    METHOD_DOCUMENTS_IMPORT,
     METHOD_DOCUMENT_SET_END_OF_PART,
     METHOD_MODEL_STATES_CREATE,
     METHOD_MODEL_STATES_RENAME,

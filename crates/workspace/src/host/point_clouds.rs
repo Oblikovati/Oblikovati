@@ -34,22 +34,19 @@ pub(super) fn try_dispatch(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     match method {
-        METHOD_POINT_CLOUDS_ATTACH => Some(attach(ws, request)),
         METHOD_POINT_CLOUDS_FIT_PLANE => Some(fit_plane(ws, request)),
         _ if METHODS.contains(&method) => Some(query_or_edit(ws, method, request)),
         _ => None,
     }
 }
 
-fn attach(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: AttachPointCloudArgs = decode_wire_arguments(METHOD_POINT_CLOUDS_ATTACH, request)?;
+pub(super) fn attach(
+    ws: &mut WorkspaceState,
+    args: &AttachPointCloudArgs,
+    bytes: Vec<u8>,
+) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
     let source = args.full_file_name.trim();
-    let bytes = std::fs::read(source).map_err(|cause| {
-        Error(format!(
-            "{METHOD_POINT_CLOUDS_ATTACH} fullFileName {source:?}: expected a scan file: {cause}"
-        ))
-    })?;
     let attached = ws.edit_part(id, "Attach Point Cloud", |part| {
         part.attach_point_cloud(&args.name, source, bytes)
     });

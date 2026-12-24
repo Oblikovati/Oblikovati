@@ -4,7 +4,7 @@
 use crate::{
     document_import_host::{export_block, scratch_file},
     host_caller::{call, call_err},
-    part_harness::{TestPart, part_mm},
+    part_harness::{TestPart, part_beside_file},
 };
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
@@ -16,7 +16,7 @@ const SAVED: &str = "imported.opd";
 fn part_without_its_source(format: &str) -> (TestPart, PathBuf) {
     let path = scratch_file(&format!("owned.{format}"));
     export_block(&path, format);
-    let mut part = part_mm();
+    let mut part = part_beside_file(&path, std::fs::read(&path).unwrap());
     let args = json!({"path": path, "format": format});
     call(&part.host(), METHOD_DOCUMENTS_IMPORT, args);
     std::fs::remove_file(&path).unwrap();

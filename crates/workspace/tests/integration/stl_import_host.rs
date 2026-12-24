@@ -2,7 +2,7 @@
 //! `documents.import` of STL files whose shape or header once lost the body.
 use crate::{
     host_caller::{call, call_err},
-    part_harness::part_mm,
+    part_harness::part_beside_file,
 };
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
@@ -54,17 +54,15 @@ fn ascii(facets: &[Facet]) -> Vec<u8> {
     text.into_bytes()
 }
 
-fn scratch_file(label: &str, bytes: &[u8]) -> PathBuf {
-    let name = format!("oblikovati_stl_{}_{label}.stl", std::process::id());
-    let path = std::env::temp_dir().join(name);
-    std::fs::write(&path, bytes).unwrap();
-    path
+/// The place of the file in the workspace.
+fn stl_path(label: &str) -> PathBuf {
+    format!("/scans/{label}.stl").into()
 }
 
 /// The reply of the import and the body list after it.
 fn import(bytes: &[u8], label: &str) -> (Value, Value) {
-    let path = scratch_file(label, bytes);
-    let mut part = part_mm();
+    let path = stl_path(label);
+    let mut part = part_beside_file(&path, bytes.to_vec());
     let host = part.host();
     let reply = call(
         &host,
@@ -72,7 +70,6 @@ fn import(bytes: &[u8], label: &str) -> (Value, Value) {
         json!({"path": path, "format": "stl"}),
     );
     let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"].clone();
-    std::fs::remove_file(&path).unwrap();
     (reply, bodies)
 }
 
@@ -103,12 +100,11 @@ fn a_binary_file_without_a_high_byte_is_not_read_as_text() {
 
 /// The body volume in cubic millimeters and its shells.
 fn volume_and_shells(facets: &[Facet], label: &str) -> (f64, Value) {
-    let path = scratch_file(label, &binary(facets));
-    let mut part = part_mm();
+    let path = stl_path(label);
+    let mut part = part_beside_file(&path, binary(facets));
     let host = part.host();
     let args = json!({"path": path, "format": "stl"});
     call(&host, METHOD_DOCUMENTS_IMPORT, args);
-    std::fs::remove_file(&path).unwrap();
     let size = call(&host, METHOD_BODY_PHYSICAL_PROPS, json!({"bodyIndex": 0}));
     let shells = call(&host, METHOD_BODY_SHELLS, json!({"bodyIndex": 0}));
     (
@@ -148,23 +144,21 @@ fn a_shell_inside_another_one_is_a_void() {
 
 #[test]
 fn a_file_with_a_hole_stays_a_surface() {
-    let path = scratch_file("hole", &binary(&small_solid()[..3]));
-    let mut part = part_mm();
+    let path = stl_path("hole");
+    let mut part = part_beside_file(&path, binary(&small_solid()[..3]));
     let host = part.host();
     let args = json!({"path": path, "format": "stl"});
     let reply = call(&host, METHOD_DOCUMENTS_IMPORT, args);
-    std::fs::remove_file(&path).unwrap();
     assert_eq!(reply["solid"], false, "{reply}");
 }
 
 #[test]
 fn a_file_without_facets_gives_an_error_and_no_feature() {
-    let path = scratch_file("empty", &binary(&[]));
-    let mut part = part_mm();
+    let path = stl_path("empty");
+    let mut part = part_beside_file(&path, binary(&[]));
     let host = part.host();
     let args = json!({"path": path, "format": "stl"});
     let error = call_err(&host, METHOD_DOCUMENTS_IMPORT, args);
-    std::fs::remove_file(&path).unwrap();
     assert!(error.contains("empty.stl"), "{error}");
     let tree = call(&host, METHOD_MODEL_TREE, json!({}));
     assert_eq!(tree["features"].as_array().map_or(0, Vec::len), 0, "{tree}");

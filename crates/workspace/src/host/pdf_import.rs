@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `import.pdf`: straight path segments of uncompressed PDF page content as a new 2D sketch.
 
-use super::{decode_wire_arguments, documents::active_id, encode_wire_reply};
+use super::{documents::active_id, encode_wire_reply};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{Document, DomainError};
@@ -13,11 +13,14 @@ const CM_PER_PDF_UNIT: f64 = 2.54 / 72.0;
 
 type Segment = [[f64; 2]; 2];
 
-pub(super) fn import_pdf(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: ImportPDFArgs = decode_wire_arguments(METHOD_IMPORT_PDF, request)?;
-    let raw = read_pdf(args.path.trim())?;
+pub(super) fn import_pdf(
+    ws: &mut WorkspaceState,
+    args: &ImportPDFArgs,
+    file: &[u8],
+) -> Result<Vec<u8>, Error> {
+    require_pdf(&args.path, file)?;
     let plane = sketch_plane(&args.plane)?;
-    let segments = path_segments(&raw);
+    let segments = path_segments(file);
     if segments.is_empty() {
         return Err(Error(format!(
             "import.pdf: file {:?}: expected straight paths in uncompressed page content; compressed content and curves are not supported yet",
@@ -35,15 +38,13 @@ pub(super) fn import_pdf(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
     })
 }
 
-fn read_pdf(path: &str) -> Result<Vec<u8>, Error> {
-    let raw = std::fs::read(path)
-        .map_err(|cause| Error(format!("import.pdf: reading {path:?}: {cause}")))?;
-    if !raw.starts_with(b"%PDF") {
-        return Err(Error(format!(
-            "import.pdf: file {path:?}: expected a PDF document that starts with %PDF"
-        )));
+fn require_pdf(path: &str, file: &[u8]) -> Result<(), Error> {
+    if file.starts_with(b"%PDF") {
+        return Ok(());
     }
-    Ok(raw)
+    Err(Error(format!(
+        "import.pdf: file {path:?}: expected a PDF document that starts with %PDF"
+    )))
 }
 
 fn sketch_plane(raw: &str) -> Result<SketchPlane, Error> {
