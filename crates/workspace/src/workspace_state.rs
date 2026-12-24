@@ -325,7 +325,7 @@ impl WorkspaceState {
         self.tell_selection_change();
     }
 
-    fn tell_selection_change(&mut self) {
+    pub(crate) fn tell_selection_change(&mut self) {
         self.sync_catalog_state();
         let count = self.selection.items().len();
         self.events.publish(DomainEvent::SelectionChanged { count });

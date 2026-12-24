@@ -103,6 +103,28 @@ fn a_feature_row_stays_selected_until_escape_and_has_an_outline() {
     assert!(rt.take_work_overlay().expect("no outline").lines.is_empty());
 }
 
+/// An add-in read an empty selection while the window showed "1 item selected" (#4429).
+#[test]
+fn the_selection_of_the_window_is_the_selection_of_an_add_in() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    assert_eq!(wire_selection(&mut rt), [format!("feature:{extrusion}")]);
+    rt.escape_active_interaction();
+    assert!(wire_selection(&mut rt).is_empty());
+}
+
+fn wire_selection(rt: &mut Runtime) -> Vec<String> {
+    let mut no_picture = || Err("no picture in this test".into());
+    let reply = rt.dispatch_wire("model.selection", b"{}", &mut no_picture);
+    let reply: serde_json::Value = serde_json::from_slice(&reply.expect("reply")).expect("json");
+    let refs = reply["refs"].as_array().cloned().unwrap_or_default();
+    refs.iter()
+        .map(|it| it.as_str().expect("text").into())
+        .collect()
+}
+
 #[test]
 fn control_click_selects_more_rows_and_a_body_row_marks_its_body() {
     let _lease = crate::test_context::acquire();

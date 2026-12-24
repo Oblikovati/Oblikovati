@@ -32,6 +32,25 @@ pub(crate) struct SelectionItem {
     pub(crate) label: String,
 }
 
+impl SelectionItem {
+    /// The item for a text of the window ("face:3") or for a reference ("face/3").
+    pub(crate) fn from_text(document: DocumentId, text: String) -> Self {
+        let kind = match text.split(['/', ':']).next() {
+            Some("face") => SelectionKind::Face,
+            Some("edge") => SelectionKind::Edge,
+            Some("vertex") => SelectionKind::Vertex,
+            Some("body") => SelectionKind::Body,
+            _ => SelectionKind::Any,
+        };
+        Self {
+            document,
+            kind,
+            label: text.clone(),
+            reference_key: text,
+        }
+    }
+}
+
 /// The selection of the workspace. The open tool decides itself which items it takes.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SelectionEngine {

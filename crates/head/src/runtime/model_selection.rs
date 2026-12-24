@@ -195,7 +195,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn clear_model_items(&mut self) {
-        self.frame.selection = ModelSelection::default();
+        let before = std::mem::take(&mut self.frame.selection);
+        // The curves of an open sketch are also a selection; without a choice here they stay.
+        if !before.items.is_empty() {
+            self.workspace.show_window_selection(&[]);
+        }
     }
 
     /// A click beside the model selects nothing, but the browser keeps its place.
@@ -230,6 +234,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             1 => "1 item selected".into(),
             count => format!("{count} items selected"),
         };
+        let items = self.selected_model_items().to_vec();
+        self.workspace.show_window_selection(&items);
     }
 
     /// Mark the selected rows in the browser of this frame.

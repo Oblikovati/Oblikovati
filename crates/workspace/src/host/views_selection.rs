@@ -51,7 +51,7 @@ fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
 }
 
 fn apply_select_ref(ws: &mut WorkspaceState, doc_id: DocumentId, r: String, is_toggle: bool) {
-    let item = selection_item_from_ref(doc_id, r);
+    let item = SelectionItem::from_text(doc_id, r);
     if is_toggle {
         ws.selection.toggle(item);
     } else {
@@ -91,26 +91,6 @@ fn selection_items(ws: &WorkspaceState, refs: Option<Vec<String>>) -> Result<Vec
     let part = part.document();
     let items = part.sketches().selection_items(part.guid(), refs);
     items.map_err(|cause| Error(cause.to_string()))
-}
-
-fn selection_item_from_ref(doc_id: DocumentId, reference_key: String) -> SelectionItem {
-    let kind = if reference_key.starts_with("face/") {
-        SelectionKind::Face
-    } else if reference_key.starts_with("edge/") {
-        SelectionKind::Edge
-    } else if reference_key.starts_with("vertex/") {
-        SelectionKind::Vertex
-    } else if reference_key.starts_with("body/") {
-        SelectionKind::Body
-    } else {
-        SelectionKind::Any
-    };
-    SelectionItem {
-        document: doc_id,
-        kind,
-        label: reference_key.clone(),
-        reference_key,
-    }
 }
 
 fn selection_snapshot(ws: &WorkspaceState) -> SelectionResult {
