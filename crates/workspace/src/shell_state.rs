@@ -221,7 +221,8 @@ fn default_display_options() -> DisplayOptionsView {
 
 fn default_part_options() -> PartOptionsView {
     PartOptionsView {
-        chamfer_flat_corners: false,
+        // The kernel makes a flat face where three chamfers meet, and no pointed corner.
+        chamfer_flat_corners: true,
         look_at_sketch_plane: Some(Box::new(true)),
         startup_sketch_plane: None,
     }
