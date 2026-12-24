@@ -23,6 +23,7 @@ fn recipe_with_a_note() -> DrawingRecipe {
         sheets: vec![sheet],
         sheet_formats: Vec::new(),
         dimension_styles: Vec::new(),
+        length_unit: None,
     }
 }
 

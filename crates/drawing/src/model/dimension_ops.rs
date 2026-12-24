@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! DrawingDocument operations for general dimensions and local dimension styles.
 use super::dimension::DrawingDimensionDefinition;
-use super::dimension_style::DrawingDimensionStyle;
+use super::dimension_style::{DrawingDimensionStyle, DrawingLinearUnit};
 use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingError};
 
 impl DrawingDocument {
     /// Return local dimension styles, seeding the drafting standard default when empty.
     pub fn dimension_styles(&self) -> Vec<DrawingDimensionStyle> {
         if self.recipe().dimension_styles.is_empty() {
-            vec![DrawingDimensionStyle::for_standard(self.recipe().standard)]
+            vec![self.default_dimension_style()]
         } else {
             self.recipe().dimension_styles.clone()
         }
@@ -27,7 +27,47 @@ impl DrawingDocument {
             .find(|s| s.is_standard)
             .or_else(|| styles.first())
             .cloned()
-            .unwrap_or_else(|| DrawingDimensionStyle::for_standard(self.recipe().standard))
+            .unwrap_or_else(|| self.default_dimension_style())
+    }
+
+    /// The style of the drafting standard, in the length unit of the drawing.
+    fn default_dimension_style(&self) -> DrawingDimensionStyle {
+        let mut style = DrawingDimensionStyle::for_standard(self.recipe().standard);
+        style.linear_unit = self.recipe().length_unit.unwrap_or(style.linear_unit);
+        style
+    }
+
+    /// The symbol of the unit of the lengths that this drawing shows.
+    ///
+    /// # Example
+    /// ```
+    /// assert_eq!(oblikovati_drawing::DrawingDocument::new().length_unit(), "mm");
+    /// ```
+    pub fn length_unit(&self) -> &'static str {
+        self.default_dimension_style().linear_unit.suffix()
+    }
+
+    /// Set the unit of the lengths that this drawing shows. A dimension style that the user saved
+    /// keeps its own unit.
+    ///
+    /// # Example
+    /// ```
+    /// let mut drawing = oblikovati_drawing::DrawingDocument::new();
+    /// drawing.set_length_unit("in").unwrap();
+    /// assert_eq!(drawing.length_unit(), "in");
+    /// assert!(drawing.set_length_unit("ft").is_err());
+    /// ```
+    pub fn set_length_unit(&mut self, symbol: &str) -> Result<(), DrawingError> {
+        let known = DrawingLinearUnit::ALL;
+        let unit = known.iter().find(|unit| unit.suffix() == symbol);
+        let unit = unit.ok_or_else(|| {
+            let expected = known.map(DrawingLinearUnit::suffix);
+            DrawingError(format!(
+                "drawing length unit {symbol:?}: expected one of {expected:?}"
+            ))
+        })?;
+        self.recipe_mut().length_unit = Some(*unit);
+        Ok(())
     }
 
     /// Return all general dimensions placed on a sheet.
@@ -177,10 +217,10 @@ impl DrawingDocument {
                 "dimension style name \"\": expected a non-empty name".into(),
             ));
         }
-        let standard = self.recipe().standard;
+        let default_style = self.default_dimension_style();
         let styles = &mut self.recipe_mut().dimension_styles;
         if styles.is_empty() {
-            styles.push(DrawingDimensionStyle::for_standard(standard));
+            styles.push(default_style);
         }
         if let Some(existing) = styles.iter_mut().find(|s| s.name == style.name) {
             *existing = style;
@@ -203,10 +243,10 @@ impl DrawingDocument {
                 "copied dimension style name \"\": expected a non-empty name".into(),
             ));
         }
-        let standard = self.recipe().standard;
+        let default_style = self.default_dimension_style();
         let styles = &mut self.recipe_mut().dimension_styles;
         if styles.is_empty() {
-            styles.push(DrawingDimensionStyle::for_standard(standard));
+            styles.push(default_style);
         }
         if styles.iter().any(|s| s.name == trimmed) {
             return Err(DrawingError(format!(

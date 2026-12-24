@@ -46,6 +46,8 @@ pub use dimension::{
 };
 pub use dimension_anchor::{DrawingEdgeAnchor, DrawingEdgeSpot};
 pub use dimension_style::DrawingDimensionStyle;
+#[cfg(test)]
+mod dimension_unit_tests;
 pub(crate) use general_table::TableSortKey;
 pub use general_table::{
     DrawingGeneralTableDefinition, TableAutoWrapMode, TableColumnDefinition, TableDirection,
