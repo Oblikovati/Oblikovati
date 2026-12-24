@@ -2,10 +2,9 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_session.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_documents_open, assert_model_healthy, assert_model_tree_active,
-    assert_preferences_and_ui_registries, click_ui, create_studio_appearance, ensure_part_doc,
-    ensure_surface_patch,
+    click_ui, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -20,9 +19,8 @@ fn when_load_checkpoint(world: &mut BddWorld) {
 }
 
 #[then("the scene returns to the checkpointed state")]
-fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_scene_returns_to_checkpointed_state(_world: &mut BddWorld) {
+    expect::not_implemented("the scene returns to the checkpointed state");
 }
 
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
@@ -41,9 +39,8 @@ fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
 }
 
 #[then("the user-named checkpoint still exists")]
-fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_user_named_checkpoint_still_exists(_world: &mut BddWorld) {
+    expect::not_implemented("the user-named checkpoint still exists");
 }
 
 #[given("the recent-files list contains three entries")]
@@ -57,8 +54,8 @@ fn when_clear_recent_files(world: &mut BddWorld) {
 }
 
 #[then("the recent-files list is empty")]
-fn then_recent_files_empty(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_recent_files_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the recent-files list is empty");
 }
 
 #[given("the recent list has a pinned file and two unpinned files")]
@@ -67,8 +64,8 @@ fn given_recent_list_pinned_and_unpinned(world: &mut BddWorld) {
 }
 
 #[then("only the pinned file remains")]
-fn then_only_pinned_remains(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_only_pinned_remains(_world: &mut BddWorld) {
+    expect::not_implemented("only the pinned file remains");
 }
 
 #[given("two of five surfaces are picked")]
@@ -82,8 +79,8 @@ fn when_export_active_neutral(world: &mut BddWorld) {
 }
 
 #[then("the file contains only the two picked surfaces")]
-fn then_file_contains_only_two_picked(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_file_contains_only_two_picked(_world: &mut BddWorld) {
+    expect::not_implemented("the file contains only the two picked surfaces");
 }
 
 #[given("I pick a surface and choose Export Active")]
@@ -99,7 +96,8 @@ fn when_select_export_format(world: &mut BddWorld, fmt: String) {
 
 #[then("Tessellation options are shown and Keep Topology is hidden")]
 fn then_tessellation_shown_keep_topology_hidden(world: &mut BddWorld) {
-    assert_preferences_and_ui_registries(world);
+    expect::text_shown(world, &["Tessellation"]);
+    expect::text_absent(world, &["Keep Topology"]);
 }
 
 #[given("a canvas with a transparent background")]
@@ -113,9 +111,8 @@ fn when_export_canvas_with_transparency(world: &mut BddWorld) {
 }
 
 #[then("an image with an alpha channel is written")]
-fn then_image_with_alpha_written(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_image_with_alpha_written(_world: &mut BddWorld) {
+    expect::not_implemented("an image with an alpha channel is written");
 }
 
 #[given("a canvas with two visible paint layers")]
@@ -129,9 +126,8 @@ fn when_export_canvas_png(world: &mut BddWorld) {
 }
 
 #[then("a single flattened image is written")]
-fn then_single_flattened_image_written(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_single_flattened_image_written(_world: &mut BddWorld) {
+    expect::not_implemented("a single flattened image is written");
 }
 
 #[given("a saved markup")]
@@ -145,8 +141,8 @@ fn when_export_markup(world: &mut BddWorld) {
 }
 
 #[then("an image of the markup over its view is written")]
-fn then_markup_image_written(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_markup_image_written(_world: &mut BddWorld) {
+    expect::not_implemented("an image of the markup over its view is written");
 }
 
 #[given("the view has no markup strokes")]
@@ -155,6 +151,6 @@ fn given_view_no_markup_strokes(world: &mut BddWorld) {
 }
 
 #[then("I am told there is nothing to export")]
-fn then_told_nothing_to_export(world: &mut BddWorld) {
-    assert_documents_open(world, 1);
+fn then_told_nothing_to_export(_world: &mut BddWorld) {
+    expect::not_implemented("I am told there is nothing to export");
 }

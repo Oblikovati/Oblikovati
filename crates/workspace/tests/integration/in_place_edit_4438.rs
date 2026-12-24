@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! A component is edited in its assembly on several levels, and Undo goes through the levels (#4438).
+
+use crate::{
+    host_caller::call,
+    mass_rollup_host::{IDENTITY, at_x, create_block_part, create_document, place},
+    seq_guids::SeqGuids,
+};
+use oblikovati_api::wire::*;
+use oblikovati_foundation::DocumentId;
+use oblikovati_storage::MemoryDocumentFiles;
+use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde_json::{Value, json};
+
+const NEAR: f64 = 1e-9; // tol:test
+
+/// Top has Sub at x = 10 and a loose Block at x = 0; Sub has the same Block at x = 4.
+struct Bench {
+    ws: Workspace<MemoryDocumentFiles>,
+    guids: SeqGuids,
+    part: u64,
+    sub: u64,
+    top: u64,
+    leaf_row: u64,
+    sub_row: u64,
+    loose_row: u64,
+}
+
+impl Bench {
+    fn new() -> Self {
+        let mut ws = Workspace::new(MemoryDocumentFiles::default());
+        let mut guids = SeqGuids::default();
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+        let part = create_block_part(&host, "Block", None);
+        let sub = create_document(&host, "assembly", "Sub");
+        let leaf_row = place(&host, part, "Leaf:1", at_x(4.0));
+        let top = create_document(&host, "assembly", "Top");
+        let sub_row = place(&host, sub, "Sub:1", at_x(10.0));
+        let loose_row = place(&host, part, "Loose:1", IDENTITY);
+        Self {
+            ws,
+            guids,
+            part,
+            sub,
+            top,
+            leaf_row,
+            sub_row,
+            loose_row,
+        }
+    }
+
+    fn call(&mut self, method: &str, arguments: Value) -> Value {
+        let host = WorkspaceHost::new(&mut self.ws, &mut self.guids, "test");
+        call(&host, method, arguments)
+    }
+
+    fn front(&self) -> (u64, usize) {
+        let front = self.ws.active_document_id().unwrap().raw();
+        (front, self.ws.in_place_depth())
+    }
+
+    fn undo(&mut self) -> (u64, usize) {
+        self.call(METHOD_TRANSACTION_UNDO, json!({}));
+        self.front()
+    }
+
+    fn redo(&mut self) -> (u64, usize) {
+        self.call(METHOD_TRANSACTION_REDO, json!({}));
+        self.front()
+    }
+
+    fn enter_leaf(&mut self) {
+        let path = [self.sub_row, self.leaf_row];
+        self.ws.edit_in_place(&path).unwrap();
+        assert_eq!(self.front(), (self.part, 2));
+    }
+
+    /// The second block goes from x = 2 to x = 5 in the part.
+    fn grow_part(&mut self) {
+        let block = json!({"kind": "block", "min": [2, 0, 0], "max": [5, 2, 2]});
+        let handle = self.call(METHOD_BREP_CREATE_PRIMITIVE, block)["handle"].clone();
+        let feature = json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": handle}});
+        self.call(METHOD_FEATURES_ADD, feature);
+    }
+
+    fn top_volume(&mut self) -> f64 {
+        let top = DocumentId::new(self.top).unwrap();
+        self.ws.evaluate_assembly(top).unwrap().total_volume()
+    }
+}
+
+fn x_range(triangles: &[[[f64; 3]; 3]]) -> [f64; 2] {
+    let xs = triangles.iter().flatten().map(|point| point[0]);
+    xs.fold([f64::MAX, f64::MIN], |[low, high], x| {
+        [low.min(x), high.max(x)]
+    })
+}
+
+fn assert_near<const N: usize>(actual: [f64; N], expected: [f64; N]) {
+    let pairs = actual.iter().zip(&expected);
+    let largest = pairs.map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+    assert!(largest < NEAR, "{actual:?}, expected {expected:?}");
+}
+
+#[test]
+fn a_return_goes_one_level_up_or_to_the_top() {
+    let mut bench = Bench::new();
+    let (sub, top) = (bench.sub, bench.top);
+    assert!(bench.ws.return_to_parent().is_err());
+    bench.ws.edit_in_place(&[bench.sub_row]).unwrap();
+    assert_eq!(bench.front(), (sub, 1));
+    let refused = bench.ws.return_to_top();
+    assert!(refused.unwrap_err().to_string().contains("got level 1"));
+    bench.ws.edit_in_place(&[bench.leaf_row]).unwrap();
+    assert_eq!(bench.front(), (bench.part, 2));
+    bench.ws.return_to_parent().unwrap();
+    assert_eq!(bench.front(), (sub, 1));
+    bench.ws.edit_in_place(&[bench.leaf_row]).unwrap();
+    bench.ws.return_to_top().unwrap();
+    assert_eq!(bench.front(), (top, 0));
+}
+
+#[test]
+fn undo_and_redo_go_through_the_levels_and_the_changes_in_order() {
+    let mut bench = Bench::new();
+    let (part, top) = (bench.part, bench.top);
+    bench.enter_leaf();
+    bench.grow_part();
+    bench.ws.return_to_top().unwrap();
+    let grown = bench.top_volume();
+    let state = bench.call(METHOD_TRANSACTION_STATE, json!({}));
+    assert_eq!(state["nextUndo"], "Return to Top", "{state}");
+
+    assert_eq!(bench.undo(), (part, 2), "the return");
+    assert_eq!(bench.undo(), (part, 2), "the new block");
+    assert!(bench.top_volume() < grown);
+    let state = bench.call(METHOD_TRANSACTION_STATE, json!({}));
+    assert_eq!(state["nextUndo"], "Edit In-Place: Leaf:1", "{state}");
+    assert_eq!(bench.undo(), (top, 0), "the edit in place");
+
+    assert_eq!(bench.redo(), (part, 2));
+    assert_eq!(bench.redo(), (part, 2));
+    assert_eq!(bench.redo(), (top, 0));
+    assert_eq!(bench.top_volume(), grown);
+}
+
+#[test]
+fn a_new_change_ends_the_redo_of_a_level() {
+    let mut bench = Bench::new();
+    let (top, row) = (bench.top, bench.loose_row);
+    bench.enter_leaf();
+    assert_eq!(bench.undo(), (top, 0));
+    bench.call(
+        METHOD_ASSEMBLY_SET_VISIBLE,
+        json!({"id": row, "visible": false}),
+    );
+    bench.undo();
+    assert_eq!(bench.redo(), (top, 0), "the change of the assembly is next");
+    let state = bench.call(METHOD_TRANSACTION_STATE, json!({}));
+    assert_eq!(state["canRedo"], false, "{state}");
+}
+
+#[test]
+fn an_edit_of_the_part_changes_the_top_assembly() {
+    let mut bench = Bench::new();
+    let before = bench.top_volume();
+    bench.enter_leaf();
+    bench.grow_part();
+    // The part is in the top assembly two times; the new block is 3 x 2 x 2.
+    assert_near([bench.top_volume()], [before + 24.0]);
+}
+
+#[test]
+fn the_view_does_not_move_and_shows_the_other_components() {
+    let mut bench = Bench::new();
+    let camera = bench.ws.camera().clone();
+    bench.enter_leaf();
+    let inside = bench.ws.camera().clone();
+    let [x, y, z] = camera.eye;
+    assert_near(inside.eye, [x - 14.0, y, z]);
+    assert_near(inside.up, camera.up);
+    let shown = bench.ws.active_display_snapshot().unwrap().unwrap();
+    // The loose block fills x = 0 to 2 of the top assembly, and the edited one starts at x = 14.
+    assert_near(x_range(&shown.surroundings), [-14.0, -12.0]);
+
+    bench.ws.return_to_top().unwrap();
+    assert_near(bench.ws.camera().eye, camera.eye);
+    let shown = bench.ws.active_display_snapshot().unwrap().unwrap();
+    assert!(shown.surroundings.is_empty());
+}
+
+#[test]
+fn a_document_that_comes_to_the_front_by_itself_is_not_edited_in_place() {
+    let mut bench = Bench::new();
+    let [part, sub] = [bench.part, bench.sub].map(|id| DocumentId::new(id).unwrap());
+    bench.ws.set_active_document(part).unwrap();
+    let own_eye = [1.0, 2.0, 30.0];
+    bench.ws.camera_mut().eye = own_eye;
+    bench
+        .ws
+        .set_active_document(DocumentId::new(bench.top).unwrap())
+        .unwrap();
+    bench.enter_leaf();
+    bench.ws.set_active_document(sub).unwrap();
+    assert_eq!(bench.ws.in_place_depth(), 0);
+    bench.ws.set_active_document(part).unwrap();
+    assert_eq!(bench.ws.in_place_depth(), 2, "the edit in place waited");
+    bench.ws.return_to_top().unwrap();
+    bench.ws.set_active_document(part).unwrap();
+    assert_eq!(bench.ws.in_place_depth(), 0);
+    assert_eq!(bench.ws.camera().eye, own_eye);
+}
+
+#[test]
+fn a_closed_component_ends_the_edit_in_place() {
+    let mut bench = Bench::new();
+    bench.enter_leaf();
+    bench
+        .ws
+        .close_document(DocumentId::new(bench.part).unwrap(), true)
+        .unwrap();
+    assert_eq!(bench.ws.in_place_depth(), 0);
+    assert_eq!(bench.ws.in_place_steps(), [None, None]);
+}
+
+#[test]
+fn a_component_that_cannot_be_edited_is_refused_by_name() {
+    let mut bench = Bench::new();
+    let grease = json!({"name": "Grease", "transform": IDENTITY});
+    let made = bench.call(METHOD_ASSEMBLY_ADD_VIRTUAL, grease);
+    let grease = made["occurrence"]["id"].as_u64().unwrap();
+    let loose = bench.loose_row;
+    bench.call(
+        METHOD_ASSEMBLY_SUPPRESS,
+        json!({"id": loose, "suppressed": true}),
+    );
+    let rows: [(&[u64], &str); 4] = [
+        (&[], "empty path"),
+        (&[99], "component 99"),
+        (&[grease], "not a virtual one"),
+        (
+            &[loose],
+            "\"Loose:1\": expected a component that is not suppressed",
+        ),
+    ];
+    for (path, cause) in rows {
+        let refused = bench.ws.edit_in_place(path).unwrap_err().to_string();
+        assert!(refused.contains(cause), "{refused}");
+        assert_eq!(bench.front(), (bench.top, 0));
+    }
+    bench.call(METHOD_TRANSACTION_BEGIN, json!({"label": "Open work"}));
+    let refused = bench.ws.edit_in_place(&[bench.sub_row]).unwrap_err();
+    assert!(refused.to_string().contains("Open work"), "{refused}");
+}

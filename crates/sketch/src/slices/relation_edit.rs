@@ -4,6 +4,7 @@
 
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
+    dimension_measure::chosen_measure,
     dimension_operands::dimensional_creation,
     relation_operands::{Operand, Shape, geometric_creation, operands},
 };
@@ -232,7 +233,7 @@ fn keep_line_place(
     Ok(converged.then(|| outcome.into_candidate()))
 }
 
-fn selected_ids(values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, DomainError> {
+pub(super) fn selected_ids(values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, DomainError> {
     let Some(PanelValue::Selection(ids)) = values.get("entities") else {
         return Ok(Vec::new());
     };
@@ -285,13 +286,16 @@ fn dimension_request(
             expected: "one curve, two points, two lines, a point and a line, a line and a circle, or three points".into(),
         }
     })?;
+    let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
+    let (chosen, orientation) = chosen_measure(values, &shapes)?.unwrap_or_default();
     let typed = match values.get("value") {
         Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim(),
         _ => "",
     };
     let mut request = AddDimensionArgs {
         sketch_index,
-        kind: kind.0.into_owned(),
+        kind: chosen.unwrap_or(kind).0.into_owned(),
+        orientation,
         entities: Some(entities),
         expression: typed.into(),
         driven: matches!(values.get("driven"), Some(PanelValue::Toggle(true))),

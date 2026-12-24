@@ -17,9 +17,11 @@ mod assembly_panels_helpers;
 mod builtin_commands;
 mod client_graphics;
 mod command_words;
+mod component_creation;
 mod desktop_open;
 pub mod display_host;
 mod document_camera;
+mod document_loading;
 mod document_projection;
 mod drawing_canvas;
 mod gizmos;
@@ -31,7 +33,8 @@ mod express_producer;
 mod frame_state;
 mod gui_documents;
 mod guid_source;
-pub mod input_routing;
+pub mod in_place_edit;
+mod input_routing;
 mod key_routing;
 mod live_clipping;
 #[cfg(target_os = "macos")]
@@ -65,6 +68,7 @@ mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
 mod sketch3d_picks;
 mod sketch_annotations;
+mod sketch_dimension_menu;
 mod sketch_grid;
 mod sketch_marks;
 mod sketch_menu;
@@ -234,6 +238,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
+        self.frame.sheet_tool.end();
         self.frame.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());
@@ -327,12 +332,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
+        self.open_shown_file();
         self.sync_window_extent(extent);
         self.poll_background_update_check();
         let gui_events = self.prepare_frame_inputs()?;
-        let output =
+        let loads = self.loading_file().is_some();
+        let mut output =
             self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
         self.apply_frame_output(&output);
+        self.count_loading_frame(loads, &mut output);
         Ok(output)
     }
 
@@ -417,7 +425,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.handle_gui_event(event);
         }
         for action in &output.actions {
-            self.handle_shell_action(action);
+            match action {
+                oblikovati_gui::GuiShellAction::OpenDocument(request) => {
+                    self.show_and_open(request.clone())
+                }
+                _ => self.handle_shell_action(action),
+            }
         }
         for action in &output.parameter_actions {
             self.handle_parameter_action(action);

@@ -2,6 +2,7 @@
 //! Home and recent documents black-box Cucumber steps (part 1 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,21 +22,13 @@ fn when_date_filter_filter_today_2(world: &mut BddWorld) {
 }
 
 #[then("the recent list includes the parts and assembly modified today")]
-fn then_date_filter_today_list(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Recent", "Assembly", "List"],
-        "then_date_filter_today_list",
-    );
+fn then_date_filter_today_list(_world: &mut BddWorld) {
+    expect::not_implemented("the recent list includes the parts and assembly modified today");
 }
 
 #[then("the list displays the parts and assembly modified today")]
-fn then_date_filter_today_list_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Assembly", "List"],
-        "then_date_filter_today_list_2",
-    );
+fn then_date_filter_today_list_2(_world: &mut BddWorld) {
+    expect::not_implemented("the list displays the parts and assembly modified today");
 }
 
 #[when("the user selects Part under File Types")]
@@ -49,13 +42,13 @@ fn when_date_filter_select_part_type_2(world: &mut BddWorld) {
 }
 
 #[then("the filter control indicates two active filters")]
-fn then_date_filter_two_filters(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Filter"], "then_date_filter_two_filters");
+fn then_date_filter_two_filters(_world: &mut BddWorld) {
+    expect::not_implemented("the filter control indicates two active filters");
 }
 
 #[then("the list displays the parts modified today")]
-fn then_date_filter_parts_today(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["List"], "then_date_filter_parts_today");
+fn then_date_filter_parts_today(_world: &mut BddWorld) {
+    expect::not_implemented("the list displays the parts modified today");
 }
 
 #[then("the assembly is not displayed")]
@@ -74,35 +67,23 @@ fn when_date_filter_also_assembly_2(world: &mut BddWorld) {
 }
 
 #[then("the filter control indicates three active filters")]
-fn then_date_filter_three_filters(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Filter"], "then_date_filter_three_filters");
+fn then_date_filter_three_filters(_world: &mut BddWorld) {
+    expect::not_implemented("the filter control indicates three active filters");
 }
 
 #[then("All is selected for Date Modified")]
-fn then_date_filter_all_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["selected", "Date", "Modified"],
-        "then_date_filter_all_selected",
-    );
+fn then_date_filter_all_selected(_world: &mut BddWorld) {
+    expect::not_implemented("All is selected for Date Modified");
 }
 
 #[then("All is selected under Date Modified")]
-fn then_date_filter_all_selected_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["selected", "under", "Date"],
-        "then_date_filter_all_selected_2",
-    );
+fn then_date_filter_all_selected_2(_world: &mut BddWorld) {
+    expect::not_implemented("All is selected under Date Modified");
 }
 
 #[then("the file-type checkboxes are clear")]
-fn then_date_filter_types_clear(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["file-type", "checkboxes", "clear"],
-        "then_date_filter_types_clear",
-    );
+fn then_date_filter_types_clear(_world: &mut BddWorld) {
+    expect::not_implemented("the file-type checkboxes are clear");
 }
 
 #[given(
@@ -143,17 +124,13 @@ fn when_history_and_checks_choose_term_2(world: &mut BddWorld) {
 }
 
 #[then(regex = r#"^the search field contains "Part26"$"#)]
-fn then_history_and_checks_field_contains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Search"], "then_history_and_checks_field_contains");
+fn then_history_and_checks_field_contains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r#"^the search field still contains "Part26"$"#)]
-fn then_history_and_checks_field_contains_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Search"],
-        "then_history_and_checks_field_contains_2",
-    );
+fn then_history_and_checks_field_contains_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user checks the list header checkbox")]
@@ -187,13 +164,13 @@ fn when_history_and_checks_header_box_6(world: &mut BddWorld) {
 }
 
 #[then("all visible recent-document rows are checked and highlighted")]
-fn then_history_and_checks_all_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_history_and_checks_all_checked");
+fn then_history_and_checks_all_checked(_world: &mut BddWorld) {
+    expect::not_implemented("all visible recent-document rows are checked and highlighted");
 }
 
 #[then("all visible recent-document rows are checked again")]
-fn then_history_and_checks_all_checked_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_history_and_checks_all_checked_2");
+fn then_history_and_checks_all_checked_2(_world: &mut BddWorld) {
+    expect::not_implemented("all visible recent-document rows are checked again");
 }
 
 #[when("the user clears one visible row's checkbox")]
@@ -207,10 +184,6 @@ fn when_history_and_checks_clear_one_2(world: &mut BddWorld) {
 }
 
 #[then("that row is unchecked while the other visible rows remain checked")]
-fn then_history_and_checks_others_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["unchecked", "while", "other"],
-        "then_history_and_checks_others_checked",
-    );
+fn then_history_and_checks_others_checked(_world: &mut BddWorld) {
+    expect::not_implemented("that row is unchecked while the other visible rows remain checked");
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-angular` part 1 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -44,24 +45,24 @@ fn editor_closes_120_and_rotates(world: &mut BddWorld) {
 }
 
 #[then("annotation 145.33 and the preceding line orientation return")]
-fn annotation_145_33_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_145_33_returns(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 145.33 and the preceding line orientation return");
 }
 
 #[then("annotation 120.00 and the steeper line return")]
-fn annotation_120_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_120_returns(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 120.00 and the steeper line return");
 }
 
 #[then("annotation and angular witnesses disappear while both curves remain visible")]
 #[then("the annotation and witnesses disappear with both curves retained")]
-fn annotation_and_witnesses_disappear(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_and_witnesses_disappear(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("120.00 and its witnesses return")]
-fn annotation_120_and_witnesses_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn annotation_120_and_witnesses_return(_world: &mut BddWorld) {
+    expect::not_implemented("120.00 and its witnesses return");
 }
 
 #[when("the user redo again")]
@@ -70,8 +71,8 @@ fn redo_again(world: &mut BddWorld) {
 }
 
 #[then("the annotation remains visible")]
-fn annotation_remains_visible(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_remains_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation remains visible");
 }
 
 #[when("the user close Measure and press Ctrl+Z")]
@@ -80,13 +81,13 @@ fn close_measure_and_ctrl_z(world: &mut BddWorld) {
 }
 
 #[then("the value-edit transaction restores the original angle")]
-fn restores_original_angle(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn restores_original_angle(_world: &mut BddWorld) {
+    expect::not_implemented("the value-edit transaction restores the original angle");
 }
 
 #[then("the 30.00 annotation and rotated line return")]
-fn annotation_30_and_rotated_return(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_30_and_rotated_return(_world: &mut BddWorld) {
+    expect::not_implemented("the 30.00 annotation and rotated line return");
 }
 
 #[given(
@@ -169,8 +170,8 @@ fn move_pointer_between_sectors(world: &mut BddWorld) {
 
 #[then("the preview changes from an acute sector to supplementary 145.33")]
 #[then("an acute preview changes to supplementary 145.33")]
-fn then_preview_changes_to_145_33(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_preview_changes_to_145_33(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("Escape cancels the preview and General Dimension is invoked again")]

@@ -3,22 +3,16 @@
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
 use crate::{
-    derived_sources::LoadedSource,
-    panel_values::{choice_value, text_value},
-    types::WorkspaceError,
-    workspace::Workspace,
-    workspace_assembly_commit::commit_assembly_tool,
-    workspace_state::WorkspaceState,
+    derived_sources::LoadedSource, types::WorkspaceError, workspace::Workspace,
+    workspace_assembly_commit::commit_assembly_tool, workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{CommandLineResult, SubmitCommandLineArgs};
 use oblikovati_command_core::{
     InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
 };
-use oblikovati_drawing::DrawingCommandSlice;
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
 use oblikovati_part::PartDocument;
 use oblikovati_storage::DocumentFiles;
-use serde_json::json;
 use std::collections::BTreeMap;
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -172,6 +166,17 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
         state.repl.restore_active_tool(fresh);
         return;
     }
+    // The clicks of a sheet command are used up; a second OK must not make the same view again.
+    let is_drawing = state
+        .active_document()
+        .is_some_and(|doc| doc.kind() == DocumentKind::Drawing);
+    if is_drawing
+        && fallback.launch_mode() == ToolLaunchMode::Create
+        && let Ok(fresh) = state.start_command_tool(fallback.command_id(), ToolLaunchMode::Create)
+    {
+        state.repl.restore_active_tool(fresh);
+        return;
+    }
     state.repl.restore_active_tool(fallback);
 }
 
@@ -198,7 +203,7 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
         }
         DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),
         DocumentKind::Drawing => {
-            commit_drawing_tool(&mut ws.state, doc_id, tool.command_id(), &values)
+            crate::workspace_drawing_commit::commit_drawing_tool(ws, doc_id, tool, &values)
         }
         DocumentKind::Presentation => Err(WorkspaceError::Invalid(format!(
             "commit {:?}: expected a part, an assembly, or a drawing, got a presentation",
@@ -249,36 +254,6 @@ fn commit_part_tool(
         values,
         source,
     )
-}
-
-fn commit_drawing_tool(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    command_id: &str,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    if command_id != "Drawing.AddSheet" {
-        return Err(WorkspaceError::Invalid(format!(
-            "commit {command_id:?}: expected Drawing.AddSheet; place this item on the sheet instead"
-        )));
-    }
-    let name = text_value(values, "name").unwrap_or_default();
-    let size = choice_value(values, "size")
-        .unwrap_or("a3")
-        .to_ascii_lowercase();
-    let orientation = choice_value(values, "orientation")
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let payload = encode_json(&json!({ "name": name, "size": size, "orientation": orientation }))?;
-    let method = oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET;
-    let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
-        DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)
-    })?;
-    Ok("Added drawing sheet".into())
-}
-
-fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {
-    serde_json::to_string(val).map_err(|e| WorkspaceError::Codec(e.to_string()))
 }
 
 pub(crate) fn domain_err(subject: &str, expected: impl Into<String>) -> DomainError {

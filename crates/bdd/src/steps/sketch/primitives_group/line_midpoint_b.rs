@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch `line-midpoint` (line_midpoint_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the sketch reports Fully Constrained in this fixture")]
-fn fully_constrained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn fully_constrained(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch reports Fully Constrained in this fixture");
 }
 
 #[given("the origin-centered midpoint line has a driving length dimension of 10 mm")]
@@ -38,7 +39,7 @@ fn cancel_and_reopen_length(world: &mut BddWorld) {
 
 #[then("its stored expression remains 10 mm")]
 fn original_length_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["10 mm"]);
 }
 
 #[when("the user select the sketch origin as the midpoint")]
@@ -50,23 +51,23 @@ fn click_sketch_origin(world: &mut BddWorld) {
 
 #[then("the prompt requests the end of the line")]
 #[then("Select end of line remains active")]
-fn asks_for_endpoint(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn asks_for_endpoint(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("no segment is added")]
-fn no_segment_added(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_segment_added(_world: &mut BddWorld) {
+    expect::not_implemented("no segment is added");
 }
 
 #[then("the displayed length is 0.000 mm")]
 fn zero_length_displayed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["length", "0.000 mm"]);
 }
 
 #[then("no error dialog or new segment appears")]
-fn no_error_or_segment(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_error_or_segment(_world: &mut BddWorld) {
+    expect::not_implemented("no error dialog or new segment appears");
 }
 
 #[given("a separate target point lies 7.673 mm along positive sketch X from the origin")]
@@ -87,18 +88,18 @@ fn choose_origin_and_exact_endpoint(world: &mut BddWorld) {
 }
 
 #[then("a segment extends to both sides of the chosen midpoint")]
-fn symmetric_segment_is_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn symmetric_segment_is_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a segment extends to both sides of the chosen midpoint");
 }
 
 #[then("the segment is retained")]
 fn remember_retained_segment(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::sketch_has(world, "line", 1);
 }
 
 #[then("the segment is removed")]
-fn segment_is_removed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn segment_is_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the segment is removed");
 }
 
 #[when("the user measure the restored segment")]
@@ -108,5 +109,5 @@ fn measure_restored_segment(world: &mut BddWorld) {
 
 #[then("Measure displays Curve length 15.346 mm")]
 fn measure_exact_segment_length(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["Curve length", "15.346 mm"]);
 }

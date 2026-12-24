@@ -14,7 +14,10 @@ impl GuiShellAction {
             return enabled;
         }
         match self {
-            Self::Command(_) => state.document.is_some() && !state.transaction_open,
+            Self::Command(id) => {
+                let target = crate::declarative::in_place_return::has_target(id, state);
+                state.document.is_some() && !state.transaction_open && target.unwrap_or(true)
+            }
             Self::OpenTeamWebInBrowser(_) => true,
             Self::OpenDocumentFolder(document) => state
                 .document_storage
@@ -207,6 +210,7 @@ impl GuiShellAction {
             | Self::SetKeymap(_)
             | Self::RunCommand(_)
             | Self::PickSheet(_)
+            | Self::PointAtSheet(..)
             | Self::NewPart
             | Self::Home => true,
             _ => false,

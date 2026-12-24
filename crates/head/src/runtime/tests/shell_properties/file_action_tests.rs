@@ -4,9 +4,7 @@
 use super::*;
 use crate::runtime::desktop_open::DesktopOpener;
 use oblikovati_api::wire::*;
-use oblikovati_gui::{
-    GuiDimensionAction, GuiDrawingSheetAction, GuiRecentAction, GuiShellAction, GuiTemplateKind,
-};
+use oblikovati_gui::{GuiDrawingSheetAction, GuiRecentAction, GuiShellAction, GuiTemplateKind};
 use std::{
     path::Path,
     sync::{Arc, Mutex},
@@ -122,19 +120,6 @@ fn the_open_dialog_gets_an_answer_for_a_file_without_a_picture() {
     assert!(shown.picture.is_none() && shown.properties.is_empty());
 }
 
-#[test]
-fn a_dimension_action_without_an_implementation_is_named() {
-    let _guard = lock_gui_runtime();
-    let mut rt = runtime();
-    let action = GuiShellAction::Dimension(GuiDimensionAction::ToggleSelectedDriven);
-    rt.handle_shell_action(&action);
-    let status = rt.status_message();
-    assert!(
-        status.starts_with("ToggleSelectedDriven is not"),
-        "{status}"
-    );
-}
-
 fn runtime_with_drawing() -> (Runtime, u64) {
     let mut rt = runtime();
     let template = oblikovati_gui::GuiDocumentTemplate {
@@ -186,5 +171,16 @@ fn the_browser_shows_the_real_sheets_and_changes_the_active_one() {
     };
     assert_eq!(run(&mut rt, delete).0, first);
     run(&mut rt, GuiDrawingSheetAction::PasteSheet { drawing });
-    assert!(rt.status_message().starts_with("PasteSheet is not"));
+    assert!(rt.status_message().contains("expected a copied sheet"));
+    let sheet_index = 0;
+    let copy = GuiDrawingSheetAction::CopySheet {
+        drawing,
+        sheet_index,
+    };
+    run(&mut rt, copy);
+    let (pasted, active) = run(&mut rt, GuiDrawingSheetAction::PasteSheet { drawing });
+    assert_eq!((pasted.len(), active), (2, 0));
+    assert!(pasted[1].starts_with("Copy of"), "{pasted:?}");
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(sheets(&mut rt, drawing).0, first);
 }

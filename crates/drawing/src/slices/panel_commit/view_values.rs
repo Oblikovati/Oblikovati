@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read a view into its panel, thus OK without a change keeps the view as it is (#4399).
+
+use crate::{
+    model::{
+        DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingDocument,
+        DrawingSectionSpec, HALF_SECTION, SectionDepthMode,
+    },
+    slices::{
+        DrawingCommandKind,
+        spec_table::spec_for,
+        spec_view_fields::STYLES,
+        tool::DrawingInteractiveTool,
+        wire::{find_view, orientation_name, style_name, wire_err},
+    },
+};
+use oblikovati_api::types::{
+    DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED,
+    DRAWING_VIEW_SECTION,
+};
+use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
+use oblikovati_foundation::{DomainError, FeatureId};
+use std::collections::BTreeMap;
+
+type Values = BTreeMap<String, PanelValue>;
+
+pub(in crate::slices) fn view_tool(
+    doc: &DrawingDocument,
+    ordinal: u64,
+) -> Result<Box<dyn InteractiveTool>, DomainError> {
+    let (sheet, view) = view_at(doc, ordinal)?;
+    let kind = match view.kind {
+        DRAWING_VIEW_BASE => DrawingCommandKind::BaseView,
+        DRAWING_VIEW_PROJECTED => DrawingCommandKind::ProjectedView,
+        DRAWING_VIEW_SECTION => DrawingCommandKind::SectionView,
+        DRAWING_VIEW_DETAIL => DrawingCommandKind::DetailView,
+        DRAWING_VIEW_AUXILIARY => DrawingCommandKind::AuxiliaryView,
+        other => {
+            return Err(wire_err(
+                "editView",
+                format!("a view with a panel, got {other:?}"),
+            ));
+        }
+    };
+    let target_id = FeatureId::new(ordinal)?;
+    let mode = ToolLaunchMode::Edit { target_id };
+    let tool = DrawingInteractiveTool::new(spec_for(kind), mode);
+    Ok(Box::new(tool.with_values(view_values(doc, sheet, view)?)))
+}
+
+/// The view at a one-based position that counts through all sheets, with the index of its sheet.
+pub(super) fn view_at(
+    doc: &DrawingDocument,
+    ordinal: u64,
+) -> Result<(usize, &DrawingBaseViewDefinition), DomainError> {
+    let sheets = doc.sheets().iter().enumerate();
+    let views = sheets.flat_map(|(index, sheet)| sheet.views.iter().map(move |view| (index, view)));
+    let found = (1..).zip(views).find(|(position, _)| *position == ordinal);
+    let missing = || {
+        wire_err(
+            "editView",
+            format!("a view of the drawing, got number {ordinal}"),
+        )
+    };
+    found.map(|(_, view)| view).ok_or_else(missing)
+}
+
+fn view_values(
+    doc: &DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+) -> Result<Values, DomainError> {
+    let mut values = Values::new();
+    let api_style = style_name(view.style);
+    if let Some((label, _)) = STYLES.iter().find(|(_, name)| *name == api_style) {
+        values.insert("style".into(), choice(label));
+    }
+    values.insert(
+        "name".into(),
+        PanelValue::Text(view.display_identifier().into()),
+    );
+    let center = [view.center_x_mm, view.center_y_mm];
+    let Some(parent) = view.parent_view.as_deref() else {
+        let orientation = orientation_name(view.orientation);
+        values.insert("orientation".into(), choice(&capitalized(orientation)));
+        values.insert(
+            "scale".into(),
+            PanelValue::Expression(view.scale.to_string()),
+        );
+        values.insert("placement".into(), location(center));
+        return Ok(values);
+    };
+    if !view.scale_from_base() {
+        values.insert("scale".into(), PanelValue::Text(view.scale.to_string()));
+    }
+    values.insert("parent".into(), selection(format!("view:{parent}")));
+    values.insert("location".into(), location(center));
+    let parent = find_view(doc, sheet, parent)?;
+    let on_sheet = |[x, y]: [f64; 2]| [x + parent.center_x_mm, y + parent.center_y_mm];
+    if let Some(section) = &view.section {
+        let kind = view.section_type.as_deref();
+        section_values(&mut values, (section, kind), on_sheet);
+    } else if let Some(detail) = &view.detail {
+        fence_values(&mut values, detail, on_sheet);
+    } else {
+        // The view keeps only its direction; its edge is not a value that the panel can change.
+        values.insert("edge".into(), selection("edge:kept".into()));
+    }
+    Ok(values)
+}
+
+fn section_values(
+    values: &mut Values,
+    (section, section_type): (&DrawingSectionSpec, Option<&str>),
+    on_sheet: impl Fn([f64; 2]) -> [f64; 2],
+) {
+    let line = &section.line_points_mm;
+    let depth = match section.depth_mode {
+        SectionDepthMode::Full => "Full",
+        SectionDepthMode::Distance => "Distance",
+    };
+    let distance = section.depth_distance_mm.to_string();
+    let kind = match section_type {
+        Some(HALF_SECTION) => "Half",
+        _ if line.len() > 2 => "Stepped",
+        _ => "Full",
+    };
+    values.extend(
+        [
+            ("start", location(on_sheet(line[0]))),
+            ("end", location(on_sheet(line[line.len() - 1]))),
+            ("line", choice(kind)),
+            ("reverse", PanelValue::Toggle(section.reversed)),
+            ("depth", choice(depth)),
+            ("depth_mm", PanelValue::Expression(distance)),
+            ("only_cut", PanelValue::Toggle(section.slice_whole_part)),
+        ]
+        .map(|(id, value)| (id.to_owned(), value)),
+    );
+}
+
+fn fence_values(
+    values: &mut Values,
+    detail: &DrawingDetailSpec,
+    on_sheet: impl Fn([f64; 2]) -> [f64; 2],
+) {
+    let ([x, y], [wide, high]) = (detail.fence_center_mm, detail.fence_extents_mm);
+    let (shape, rim) = match detail.fence_shape {
+        DetailFenceShape::Circular => ("Circular", [x + wide, y]),
+        DetailFenceShape::Rectangular => ("Rectangular", [x + wide, y + high]),
+    };
+    values.insert("center".into(), location(on_sheet([x, y])));
+    values.insert("rim".into(), location(on_sheet(rim)));
+    values.insert("fence".into(), choice(shape));
+}
+
+fn choice(label: &str) -> PanelValue {
+    PanelValue::Choice(label.to_owned())
+}
+
+fn selection(tag: String) -> PanelValue {
+    PanelValue::Selection(vec![tag])
+}
+
+fn location([x, y]: [f64; 2]) -> PanelValue {
+    selection(format!("pt2:{x},{y}"))
+}
+
+fn capitalized(word: &str) -> String {
+    let mut letters = word.chars();
+    let first = letters.next().map(|letter| letter.to_ascii_uppercase());
+    first.into_iter().chain(letters).collect()
+}

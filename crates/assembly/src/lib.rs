@@ -49,6 +49,7 @@ pub use express::{
     AssemblyLoadMode, AssemblySourceRecord, ExpressSourceState, SavedAssemblyTriangle,
     SavedAssemblyView,
 };
+pub use occurrence_frame::inverse_placement;
 pub use slices::{
     ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandKind, AssemblyCommandSlice,
     AssemblySources,

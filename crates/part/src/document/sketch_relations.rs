@@ -10,7 +10,7 @@ use oblikovati_api::types::{
 use oblikovati_api::wire::{
     AddConstraintArgs, AddConstraintResult, AddDimensionArgs, AddDimensionResult,
 };
-use oblikovati_foundation::{Document, DomainError, ParameterId, SketchConstraintId};
+use oblikovati_foundation::{Dimension, Document, DomainError, ParameterId, SketchConstraintId};
 use oblikovati_sketch::{
     DocumentSketchId, Sketch2D, SketchConstraintSlice, SketchError, SketchPoint2D,
 };
@@ -206,6 +206,66 @@ impl PartDocument {
         over_constrained: OverConstrainedDimensionBehavior,
     ) -> Result<AddDimensionResult, DomainError> {
         self.add_dimension(sketch, request, over_constrained)
+    }
+
+    /// Make a dimension driven, or make it set its size again. A dimension that sets its size
+    /// again starts with the measured size, thus the sketch does not move.
+    ///
+    /// # Errors
+    /// Refuses a dimension that would over-constrain the sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn measure_only(part: &mut PartDocument, sketch: DocumentSketchId, dimension: u64) {
+    ///     part.set_sketch_dimension_driven(sketch, dimension, true).unwrap();
+    /// }
+    /// ```
+    pub fn set_sketch_dimension_driven(
+        &mut self,
+        sketch: DocumentSketchId,
+        dimension: u64,
+        driven: bool,
+    ) -> Result<(), DomainError> {
+        let id = SketchConstraintId(dimension);
+        let mut geometry = self.sketch_geometry(sketch)?.clone();
+        geometry
+            .set_dimension_reference(id, driven)
+            .map_err(invalid)?;
+        if !driven {
+            self.keep_measured_size(&geometry, id)?;
+            if self.adds_redundancy(sketch, &geometry)? {
+                let subject = format!("sketch dimension {dimension}");
+                return Err(refused(subject, OVER_CONSTRAINS));
+            }
+        }
+        self.replace_sketch_geometry(sketch, geometry)?;
+        self.require_solved_sketch(sketch)
+    }
+
+    fn keep_measured_size(
+        &mut self,
+        geometry: &Sketch2D,
+        id: SketchConstraintId,
+    ) -> Result<(), DomainError> {
+        let size = geometry.measure_dimension(id).map_err(invalid)?;
+        let mut owners = geometry.dimension_parameters().into_iter();
+        let owner = owners.find(|(owner, _)| *owner == id.0);
+        let (_, parameter) = owner.ok_or_else(|| {
+            refused(
+                format!("sketch dimension {}", id.0),
+                "a dimension with a parameter",
+            )
+        })?;
+        let unit = match size.dimension {
+            Dimension::Angle => "rad",
+            _ => "cm",
+        };
+        self.parameters
+            .set_expression(parameter, &format!("{} {unit}", size.value))
+            .map_err(|cause| validation_err("sketch dimension expression", cause))?;
+        self.on_parameters_changed(&[ParameterId::new(parameter)?])
     }
 
     /// True for the refusal of a dimension that over-constrains the sketch. The user can make this

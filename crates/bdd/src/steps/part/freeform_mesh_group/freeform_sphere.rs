@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Sphere (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_count_at_least, select_refs},
         shared::{
-            assert_text_visible, assert_widget_disabled, assert_widget_visible, click_part_widget,
-            execute_part_command, right_click_part_widget, tap_part_key, type_part_text,
+            assert_text_visible, assert_widget_disabled, click_part_widget, execute_part_command,
+            right_click_part_widget, tap_part_key, type_part_text,
         },
     },
     world::BddWorld,
@@ -43,8 +44,8 @@ fn ff_sphere_then_longitude_and_latitude_are_4(world: &mut BddWorld) {
 }
 
 #[then("X, Y and Z symmetry are cleared")]
-fn ff_sphere_then_xyz_symmetry_are_cleared(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sphere");
+fn ff_sphere_then_xyz_symmetry_are_cleared(_world: &mut BddWorld) {
+    expect::not_implemented("X, Y and Z symmetry are cleared");
 }
 
 #[then("OK is disabled before placement")]
@@ -59,8 +60,11 @@ fn ff_sphere_when_selects_xy_plane_and_center(world: &mut BddWorld) {
 
 #[then("a sphere preview appears and OK becomes available")]
 #[then("a sphere preview appears and OK is enabled")]
-fn ff_sphere_then_sphere_preview_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_sphere_then_sphere_preview_and_ok_enabled(
+    _world: &mut BddWorld,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("a sphere preview is placed on XY Plane with Longitude and Latitude set to 4")]
@@ -84,8 +88,8 @@ fn ff_sphere_then_preview_subdivisions_change(world: &mut BddWorld) {
 }
 
 #[then("a blue symmetry plane appears")]
-fn ff_sphere_then_blue_symmetry_plane_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sphere");
+fn ff_sphere_then_blue_symmetry_plane_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a blue symmetry plane appears");
 }
 
 #[given("a configured sphere preview is placed on XY Plane")]
@@ -140,6 +144,6 @@ fn ff_sphere_when_enables_y_and_z_symmetry(world: &mut BddWorld) {
 }
 
 #[then("both controls are checked and symmetry indicators appear")]
-fn ff_sphere_then_both_controls_checked_and_indicators_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sphere");
+fn ff_sphere_then_both_controls_checked_and_indicators_appear(_world: &mut BddWorld) {
+    expect::not_implemented("both controls are checked and symmetry indicators appear");
 }

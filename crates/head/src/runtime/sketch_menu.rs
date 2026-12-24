@@ -2,7 +2,7 @@
 
 //! The menu of the right mouse button in the open sketch, and the Sketch Options panel (#4308).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, marking_menu::OpenMenu};
 use oblikovati_api::types::SKETCH_ENVIRONMENT;
 use oblikovati_api::wire::{
     AllConstraintGlyphsVisibilityArgs, ConstraintGlyphVisibilityArgs,
@@ -19,11 +19,13 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open the menu for the mark, the entity, or the free position under the cursor.
     pub(super) fn open_sketch_menu(&mut self, position: [i32; 2]) {
-        if !self.marks_take_the_mouse() {
+        if self.open_measure_menu(position) || !self.marks_take_the_mouse() {
             return;
         }
-        let mark = self.marks_at(position).first().copied();
-        if mark.is_none() && self.pixel_is_over_ui(position) {
+        let entity_first = self.entity_has_priority(position);
+        let mut marks = self.marks_at(position).into_iter();
+        let mark = marks.find(|mark| !(entity_first && mark.dimension));
+        if mark.is_none() && !entity_first && self.pixel_is_over_ui(position) {
             return;
         }
         self.note_cursor(position);
@@ -38,7 +40,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let relation = mark.filter(|mark| !mark.dimension);
         let relation = relation.map(|mark| mark.constraint);
-        self.frame.viewport_menu.show(SKETCH_ENVIRONMENT, relation);
+        let menu = OpenMenu::Environment(SKETCH_ENVIRONMENT);
+        self.frame.viewport_menu.show(menu, relation);
     }
 
     fn select_mark_for_menu(&mut self, constraint: u64) {
@@ -59,6 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.has_sketch_selection() {
             rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
         }
+        rows.extend(self.driven_row());
         if let Some(relation) = self.frame.viewport_menu.relation {
             rows.push(row("Hide", GuiShellAction::HideSketchConstraint(relation)));
         }
@@ -90,6 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(self.set_all_constraint_marks(*visible))
             }
             GuiShellAction::MakeRefusedDimensionDriven => Some(self.make_dimension_driven()),
+            GuiShellAction::Dimension(action) => Some(self.dimension_action(action)),
             _ => None,
         }
     }

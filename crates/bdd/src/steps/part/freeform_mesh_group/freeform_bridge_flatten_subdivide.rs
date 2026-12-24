@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Bridge, Flatten, and Subdivide (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{assert_body_valid, select_refs},
@@ -44,13 +45,13 @@ fn ff_bridge_when_selects_both_sides(world: &mut BddWorld) {
 }
 
 #[then("both selections are highlighted")]
-fn ff_bridge_then_both_selections_highlighted(world: &mut BddWorld) {
-    assert_widget_visible(world, "Bridge");
+fn ff_bridge_then_both_selections_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("both selections are highlighted");
 }
 
 #[then("preview controls appear")]
-fn ff_bridge_then_preview_controls_appear(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_bridge_then_preview_controls_appear(_world: &mut BddWorld) {
+    expect::not_implemented("preview controls appear");
 }
 
 #[given("both sides are selected and the Bridge preview is valid")]
@@ -142,8 +143,8 @@ fn ff_flatten_when_selects_xy_plane(world: &mut BddWorld) {
 }
 
 #[then("the selected-vertex preview changes")]
-fn ff_flatten_then_selected_vertex_preview_changes(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_flatten_then_selected_vertex_preview_changes(_world: &mut BddWorld) {
+    expect::not_implemented("the selected-vertex preview changes");
 }
 
 #[given("Flatten is reopened without selected vertices")]
@@ -175,8 +176,8 @@ fn ff_subdivide_when_user_selects_freeform_face(world: &mut BddWorld) {
 }
 
 #[then("OK is enabled and a subdivision preview appears")]
-fn ff_subdivide_then_ok_enabled_and_subdivision_preview_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn ff_subdivide_then_ok_enabled_and_subdivision_preview_appears(_world: &mut BddWorld) {
+    expect::not_implemented("OK is enabled and a subdivision preview appears");
 }
 
 #[when("the user increases Width to 3")]

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `construction` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -12,13 +13,13 @@ fn click_top_edge_body(world: &mut BddWorld) {
 
 #[then("the top edge is the only selected object")]
 fn top_edge_is_only_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::selected(world, 1);
 }
 
 #[then("the rectangle remains in place")]
 #[then("the rectangle and dimension remain in place")]
-fn rectangle_remains_in_place(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn rectangle_remains_in_place(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user selects the top edge and applies Construction")]
@@ -33,7 +34,7 @@ fn right_click_parallel_glyph(world: &mut BddWorld) {
 
 #[then("the marking menu offers Hide and Hide All Constraints")]
 fn marking_menu_offers_hide_constraints(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Hide", "Hide All Constraints"]);
 }
 
 #[when("the user right-clicks the top edge body away from its endpoints and glyphs")]
@@ -42,8 +43,8 @@ fn right_click_top_edge_body(world: &mut BddWorld) {
 }
 
 #[then("its marking menu shows Construction checked and offers Centerline")]
-fn edge_marking_menu_construction_and_centerline(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn edge_marking_menu_construction_and_centerline(_world: &mut BddWorld) {
+    expect::not_implemented("its marking menu shows Construction checked and offers Centerline");
 }
 
 #[given("the user creates a Two Point Rectangle and a linear length dimension for its top edge")]
@@ -68,7 +69,7 @@ fn click_edge_dimension_text(world: &mut BddWorld) {
 
 #[then("the linear dimension is the only selected object")]
 fn linear_dimension_only_selected(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::selected(world, 1);
 }
 
 #[given("the regular circle is selected")]
@@ -83,8 +84,8 @@ fn choose_construction_from_menu_and_clear(world: &mut BddWorld) {
 
 #[then("the circle uses a broken construction outline")]
 #[then("the circle uses a broken outline")]
-fn circle_uses_broken_outline(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn circle_uses_broken_outline(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("no geometry is selected and Construction is off")]
@@ -98,13 +99,13 @@ fn enable_construction_and_create_line(world: &mut BddWorld) {
 }
 
 #[then("the new line uses construction geometry")]
-fn new_line_is_construction(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn new_line_is_construction(_world: &mut BddWorld) {
+    expect::not_implemented("the new line uses construction geometry");
 }
 
 #[then("pre-existing regular curves remain regular")]
-fn preexisting_curves_remain_regular(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn preexisting_curves_remain_regular(_world: &mut BddWorld) {
+    expect::not_implemented("pre-existing regular curves remain regular");
 }
 
 #[given("the circle has been converted to Construction and is selected")]
@@ -119,8 +120,8 @@ fn toggle_construction_and_clear(world: &mut BddWorld) {
 
 #[then("the curve returns to regular sketch geometry")]
 #[then("the circle returns to a continuous regular outline")]
-fn circle_returns_to_regular(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn circle_returns_to_regular(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the user converts the circle to Construction in this session as the last committed edit")]
@@ -134,8 +135,8 @@ fn undo_and_redo_conversion(world: &mut BddWorld) {
 }
 
 #[then("regular and construction appearances are restored respectively")]
-fn regular_and_construction_restored(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn regular_and_construction_restored(_world: &mut BddWorld) {
+    expect::not_implemented("regular and construction appearances are restored respectively");
 }
 
 #[given("the circle is regular sketch geometry")]
@@ -161,8 +162,10 @@ fn set_extrusion_distance_10mm(world: &mut BddWorld) {
 }
 
 #[then("1 Profile from 1 Sketch Plane is selected with a 10 mm cylindrical preview and OK enabled")]
-fn extrude_profile_selected_and_preview_active(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn extrude_profile_selected_and_preview_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "1 Profile from 1 Sketch Plane is selected with a 10 mm cylindrical preview and OK enabled",
+    );
 }
 
 #[when("the user cancel Extrude, edit the sketch and convert that circle to Construction")]
@@ -171,8 +174,10 @@ fn cancel_extrude_and_convert_circle(world: &mut BddWorld) {
 }
 
 #[then("Select Profiles remains unchanged with no solid preview and OK disabled")]
-fn extrude_no_profile_and_ok_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn extrude_no_profile_and_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Select Profiles remains unchanged with no solid preview and OK disabled",
+    );
 }
 
 #[when("the user cancel Extrude and edit the sketch")]
@@ -181,8 +186,8 @@ fn cancel_extrude_and_edit_sketch(world: &mut BddWorld) {
 }
 
 #[then("the circle context menu shows Construction checked")]
-fn circle_menu_shows_construction_checked(world: &mut BddWorld) {
-    ops::assert_format_modes_readable(world);
+fn circle_menu_shows_construction_checked(_world: &mut BddWorld) {
+    expect::not_implemented("the circle context menu shows Construction checked");
 }
 
 #[when("the user toggle Construction off")]

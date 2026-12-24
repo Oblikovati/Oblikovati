@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-saving` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,12 +25,8 @@ fn dialog_navigation_choose_active_window(world: &mut BddWorld) {
 }
 
 #[then("a capture control appears beside Active Window")]
-fn dialog_navigation_capture_beside(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["capture", "control", "beside"],
-        "dialog_navigation_capture_beside",
-    );
+fn dialog_navigation_capture_beside(_world: &mut BddWorld) {
+    expect::not_implemented("a capture control appears beside Active Window");
 }
 
 #[when("I activate the capture control")]
@@ -39,12 +36,8 @@ fn dialog_navigation_activate_capture(world: &mut BddWorld) {
 }
 
 #[then("the preview area displays a dark image matching the empty workspace")]
-fn dialog_navigation_dark_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Preview", "Workspace"],
-        "dialog_navigation_dark_preview",
-    );
+fn dialog_navigation_dark_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview area displays a dark image matching the empty workspace");
 }
 
 #[given("the current folder contains an existing part file")]
@@ -60,22 +53,18 @@ fn dialog_navigation_select_existing(world: &mut BddWorld) {
 }
 
 #[then("the selected file row is highlighted")]
-fn dialog_navigation_row_highlighted(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File"], "dialog_navigation_row_highlighted");
+fn dialog_navigation_row_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the selected file row is highlighted");
 }
 
 #[then("the file name field displays the selected file's name")]
-fn dialog_navigation_name_follows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File", "Name"], "dialog_navigation_name_follows");
+fn dialog_navigation_name_follows(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field displays the selected file's name");
 }
 
 #[then("the status area reports one selected item")]
-fn dialog_navigation_one_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["status", "area", "reports"],
-        "dialog_navigation_one_selected",
-    );
+fn dialog_navigation_one_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the status area reports one selected item");
 }
 
 #[given("the initial folder contains a subfolder")]
@@ -95,17 +84,13 @@ fn dialog_navigation_open_subfolder(world: &mut BddWorld) {
 }
 
 #[then("the location breadcrumb and file list show the subfolder")]
-fn dialog_navigation_subfolder_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["File"], "dialog_navigation_subfolder_shown");
+fn dialog_navigation_subfolder_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the location breadcrumb and file list show the subfolder");
 }
 
 #[then("the proposed file name remains in the file name field")]
-fn dialog_navigation_proposal_remains(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name"],
-        "dialog_navigation_proposal_remains",
-    );
+fn dialog_navigation_proposal_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the proposed file name remains in the file name field");
 }
 
 #[when("I choose Back")]
@@ -115,12 +100,8 @@ fn dialog_navigation_choose_back(world: &mut BddWorld) {
 }
 
 #[then("the initial folder and its file list are displayed")]
-fn dialog_navigation_initial_folder(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Folder"],
-        "dialog_navigation_initial_folder",
-    );
+fn dialog_navigation_initial_folder(_world: &mut BddWorld) {
+    expect::not_implemented("the initial folder and its file list are displayed");
 }
 
 #[given("I have navigated from the initial folder into a subfolder")]
@@ -136,35 +117,23 @@ fn dialog_navigation_save_again(world: &mut BddWorld) {
 }
 
 #[then("the Save As dialog opens in the initial folder")]
-fn dialog_navigation_reopened_initial(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save As", "Save", "Folder"],
-        "dialog_navigation_reopened_initial",
-    );
+fn dialog_navigation_reopened_initial(_world: &mut BddWorld) {
+    expect::not_implemented("the Save As dialog opens in the initial folder");
 }
 
 #[then("the original proposed file name is selected")]
-fn dialog_navigation_original_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name"],
-        "dialog_navigation_original_selected",
-    );
+fn dialog_navigation_original_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the original proposed file name is selected");
 }
 
 #[then("Save Preview Picture is selected")]
-fn dialog_navigation_preview_still_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save Preview Picture", "Save", "Preview"],
-        "dialog_navigation_preview_still_selected",
-    );
+fn dialog_navigation_preview_still_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Save Preview Picture is selected");
 }
 
 #[then("the preview source choices are displayed")]
-fn dialog_navigation_sources_displayed(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Preview"], "dialog_navigation_sources_displayed");
+fn dialog_navigation_sources_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the preview source choices are displayed");
 }
 
 #[given("Active Component Iso View on Save is selected")]
@@ -182,8 +151,6 @@ fn dialog_navigation_window_not_selected(world: &mut BddWorld) {
 }
 
 #[given("the navigation pane shows libraries and recent folders")]
-#[then("the navigation pane displays libraries and recent folders")]
-#[then("the navigation pane shows libraries and recent folders")]
 fn dialog_navigation_pane_recent(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     ops::assert_ui_contains_any(
@@ -191,6 +158,12 @@ fn dialog_navigation_pane_recent(world: &mut BddWorld) {
         &["Libraries", "Recent", "Save"],
         "dialog_navigation_pane_recent",
     );
+}
+
+#[then("the navigation pane displays libraries and recent folders")]
+#[then("the navigation pane shows libraries and recent folders")]
+fn dialog_navigation_pane_recent_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given("the dialog displays a current folder and proposed file name")]
@@ -206,30 +179,18 @@ fn dialog_navigation_switch_system(world: &mut BddWorld) {
 }
 
 #[then("the navigation pane displays system locations and drives")]
-fn dialog_navigation_pane_system(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["navigation", "pane", "system"],
-        "dialog_navigation_pane_system",
-    );
+fn dialog_navigation_pane_system(_world: &mut BddWorld) {
+    expect::not_implemented("the navigation pane displays system locations and drives");
 }
 
 #[then("the current folder and proposed file name remain displayed")]
-fn dialog_navigation_folder_and_name_remain(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name", "Folder"],
-        "dialog_navigation_folder_and_name_remain",
-    );
+fn dialog_navigation_folder_and_name_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the current folder and proposed file name remain displayed");
 }
 
 #[then("the preview settings remain displayed")]
-fn dialog_navigation_preview_settings_remain(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Preview"],
-        "dialog_navigation_preview_settings_remain",
-    );
+fn dialog_navigation_preview_settings_remain(_world: &mut BddWorld) {
+    expect::not_implemented("the preview settings remain displayed");
 }
 
 #[when("I switch back to recent-folder navigation")]
@@ -256,12 +217,8 @@ fn dialog_navigation_choose_listed_part(world: &mut BddWorld) {
 }
 
 #[then("the file is highlighted and its name appears in the file name field")]
-fn dialog_navigation_listed_part_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name"],
-        "dialog_navigation_listed_part_selected",
-    );
+fn dialog_navigation_listed_part_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the file is highlighted and its name appears in the file name field");
 }
 
 #[when("the user selects the subfolder with a single click")]

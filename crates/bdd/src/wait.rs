@@ -30,6 +30,29 @@ impl std::fmt::Display for PumpTimeoutError {
 
 impl std::error::Error for PumpTimeoutError {}
 
+/// Time between two reads of the live state in [`wait_for`].
+const LIVE_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+/// Repeat `probe` until it gives a value; `None` after `timeout`. It runs one time at minimum.
+///
+/// # Example
+/// ```
+/// use std::time::Duration;
+/// assert_eq!(oblikovati_bdd::wait::wait_for(Duration::ZERO, || Some(4)), Some(4));
+/// ```
+pub fn wait_for<T>(timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(value) = probe() {
+            return Some(value);
+        }
+        if Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(LIVE_POLL_INTERVAL);
+    }
+}
+
 /// Pump at most `max_frames` iterations until `predicate()` returns `Ok(true)`.
 pub fn pump_until<S, P>(
     label: impl Into<String>,

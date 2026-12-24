@@ -184,6 +184,7 @@ fn emboss_raises_engraves_wraps_planar_refuses_flush_plane_and_reopens_v46() {
 
     // 1. Raised emboss (+0.1 cm)
     let raised_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(2),
         selection: circle.clone(),
@@ -207,6 +208,7 @@ fn emboss_raises_engraves_wraps_planar_refuses_flush_plane_and_reopens_v46() {
 
     // 2. Engraved recess (-0.1 cm)
     let cut_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(2),
         selection: circle.clone(),
@@ -232,6 +234,7 @@ fn emboss_raises_engraves_wraps_planar_refuses_flush_plane_and_reopens_v46() {
 
     // 3. Wrap to planar face
     let wrap_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(2),
         selection: circle.clone(),
@@ -257,6 +260,7 @@ fn emboss_raises_engraves_wraps_planar_refuses_flush_plane_and_reopens_v46() {
 
     // 4. Third operation (fromPlane) on flush planar face must fail cleanly
     let plane_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(2),
         selection: circle,

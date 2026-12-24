@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection, Center Point conversion, F8/F9, double-click, and menu steps for `sketch3d/point` (#4303).
 
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
-        add_line_mm, add_point_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-        click_control, click_viewport, count_kind, double_click_viewport, ensure_active_sketch3d,
+        add_line_mm, add_point_mm, assert_a11y_absent, assert_a11y_contains, click_control,
+        click_viewport, count_kind, double_click_viewport, ensure_active_sketch3d,
         open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport,
-        tap_key_checked, verify_frame,
+        tap_key_checked,
     },
     world::BddWorld,
 };
@@ -45,8 +46,8 @@ fn when_click_the_point_marker(world: &mut BddWorld) {
 }
 
 #[then("the selected marker is blue and cross-shaped")]
-fn then_selected_marker_blue_and_cross(world: &mut BddWorld) {
-    verify_frame(world, "point-selected-cross");
+fn then_selected_marker_blue_and_cross(_world: &mut BddWorld) {
+    expect::not_implemented("the selected marker is blue and cross-shaped");
 }
 
 #[then("the marking menu offers 3D Transform and a checked Center Point option")]
@@ -64,8 +65,10 @@ fn when_click_center_point_in_marking_menu(world: &mut BddWorld) {
 }
 
 #[then("the selected marker becomes a small blue square at the same viewport position")]
-fn then_selected_marker_becomes_small_blue_square(world: &mut BddWorld) {
-    verify_frame(world, "point-converted-square");
+fn then_selected_marker_becomes_small_blue_square(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the selected marker becomes a small blue square at the same viewport position",
+    );
 }
 
 #[then("Center Point is unchecked in the marking menu")]
@@ -76,12 +79,12 @@ fn then_center_point_unchecked_in_marking_menu(world: &mut BddWorld) {
 
 #[then("the point remains selected")]
 fn then_point_remains_selected(world: &mut BddWorld) {
-    verify_frame(world, "point-remains-selected");
+    expect::selected(world, 1);
 }
 
 #[then("the marking menu offers 3D Transform")]
-fn then_marking_menu_offers_3d_transform(world: &mut BddWorld) {
-    assert_widget_visible(world, "3D Transform");
+fn then_marking_menu_offers_3d_transform(_world: &mut BddWorld) {
+    expect::not_implemented("the marking menu offers 3D Transform");
 }
 
 #[given("the user creates and edits a 3D sketch with a line and a separate center point")]
@@ -103,19 +106,22 @@ fn when_click_separate_center_point(world: &mut BddWorld) {
 }
 
 #[then("the center-point marker is selected in blue and the line is in its unselected color")]
-fn then_center_point_blue_and_line_unselected(world: &mut BddWorld) {
-    verify_frame(world, "point-center-blue-line-unselected");
+fn then_center_point_blue_and_line_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the center-point marker is selected in blue and the line is in its unselected color",
+    );
 }
 
 #[then("the context menu offers Edit 3D Sketch")]
 fn then_context_menu_offers_edit_3d_sketch(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edit 3D Sketch");
+    expect::text_shown(world, &["Edit 3D Sketch"]);
 }
 
 #[then("the menus close and the center point remains selected in blue")]
 #[then("the menus close and the center-point marker remains selected in blue")]
 fn then_menus_close_and_center_point_selected_blue(world: &mut BddWorld) {
-    verify_frame(world, "point-menus-closed-selected");
+    expect::menu_open(world, false);
+    expect::selected(world, 1);
 }
 
 #[when(
@@ -127,8 +133,10 @@ fn when_click_line_and_right_click_empty(world: &mut BddWorld) {
 }
 
 #[then("the line is selected in blue and the center point returns to its unselected color")]
-fn then_line_selected_blue_and_point_unselected(world: &mut BddWorld) {
-    verify_frame(world, "point-line-blue-center-unselected");
+fn then_line_selected_blue_and_point_unselected(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the line is selected in blue and the center point returns to its unselected color",
+    );
 }
 
 #[then("the marking menu offers Construction and Finish 3D Sketch")]
@@ -189,13 +197,17 @@ fn given_select_the_center_point(world: &mut BddWorld) {
 #[then("the center point remains visible in its unselected color")]
 #[then("the marker returns to its unselected color")]
 #[then("the center point returns to its unselected color")]
-fn then_center_point_unselected_color(world: &mut BddWorld) {
-    verify_frame(world, "point-center-unselected");
+fn then_center_point_unselected_color(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r"^the line's constraint glyph is (shown|hidden)$")]
-fn then_assert_line_constraint_glyph_visibility(world: &mut BddWorld, vis: String) {
-    verify_frame(world, &format!("point-constraint-glyph-{vis}"));
+fn then_assert_line_constraint_glyph_visibility(
+    _world: &mut BddWorld,
+    _vis: String,
+    step: &cucumber::gherkin::Step,
+) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the generic 3D sketch marking menu offers Line and Finish 3D Sketch")]
@@ -234,7 +246,7 @@ fn then_sketch_remains_ready(world: &mut BddWorld) {
 
 #[then("the center-point marker is selected in blue")]
 fn then_center_point_marker_selected_blue(world: &mut BddWorld) {
-    verify_frame(world, "point-center-selected-blue");
+    expect::selected(world, 1);
 }
 
 #[then("the point remains in place")]

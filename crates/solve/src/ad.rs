@@ -89,12 +89,27 @@ impl DualNumber {
                 "{operation} gradient lengths {a}, {b}: expected equal seeded dimensions or a constant"
             )));
         }
-        let gradient = (0..a.max(b))
-            .map(|i| {
-                let first = self.gradient.get(i).map_or(0.0, |entry| left * entry);
-                first + other.gradient.get(i).map_or(0.0, |entry| right * entry)
-            })
-            .collect();
+        let gradient = combined_gradient([&self.gradient, &other.gradient], [left, right]);
         Self::checked(value, gradient, operation)
     }
+}
+
+/// Every step of every solve comes through here, thus the loops have no lookup for each entry. The
+/// zero of a constant stays in the sum, because it changes the sign of a negative zero.
+fn combined_gradient([first, second]: [&[f64]; 2], [left, right]: [f64; 2]) -> Vec<f64> {
+    let mut gradient = Vec::with_capacity(first.len().max(second.len()));
+    if second.is_empty() {
+        for entry in first {
+            gradient.push(left * entry + 0.0);
+        }
+    } else if first.is_empty() {
+        for entry in second {
+            gradient.push(0.0 + right * entry);
+        }
+    } else {
+        for (index, entry) in first.iter().enumerate() {
+            gradient.push(left * entry + right * second[index]);
+        }
+    }
+    gradient
 }

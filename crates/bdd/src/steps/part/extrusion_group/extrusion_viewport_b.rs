@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion viewport interaction, feature interaction, and projection fixture steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, cancel_part_panel, click_part_widget,
+        accept_part_panel, assert_panel_closed, cancel_part_panel, click_part_widget,
         ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
-        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -45,8 +44,8 @@ fn given_open_published_edit(world: &mut BddWorld) {
 }
 
 #[then("its current selection and parameters are displayed")]
-fn then_restored_parameters(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_restored_parameters(_world: &mut BddWorld) {
+    expect::not_implemented("its current selection and parameters are displayed");
 }
 
 #[when("the user changes a parameter or requested viewport selection")]
@@ -66,8 +65,8 @@ fn given_change_and_check_published_distance(world: &mut BddWorld) {
 }
 
 #[then("the preview reflects the pending modification")]
-fn then_changed_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-changed-preview");
+fn then_changed_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview reflects the pending modification");
 }
 
 #[when("the user confirms the modification")]
@@ -76,20 +75,18 @@ fn when_accept_edit(world: &mut BddWorld) {
 }
 
 #[then("the existing feature is updated in the model browser")]
-fn then_updated_feature(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_updated_feature(_world: &mut BddWorld) {
+    expect::not_implemented("the existing feature is updated in the model browser");
 }
 
 #[then("the existing extrusion remains in the model browser")]
-fn then_updated_feature_2(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+fn then_updated_feature_2(_world: &mut BddWorld) {
+    expect::not_implemented("the existing extrusion remains in the model browser");
 }
 
 #[then("the updated result appears in the viewport")]
-fn then_updated_result(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-updated-result");
+fn then_updated_result(_world: &mut BddWorld) {
+    expect::not_implemented("the updated result appears in the viewport");
 }
 
 #[given("an existing solid feature is open for modification with a changed preview")]
@@ -109,8 +106,8 @@ fn then_edit_closed(world: &mut BddWorld) {
 }
 
 #[then("the previously committed model remains visible")]
-fn then_original_result(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_original_result(_world: &mut BddWorld) {
+    expect::not_implemented("the previously committed model remains visible");
 }
 
 #[given("the user opens Fillet with its edge selector empty")]
@@ -141,13 +138,13 @@ fn when_pick_upper_front_edge_2(world: &mut BddWorld) {
 }
 
 #[then("the field reports 1 Edge")]
-fn then_field_reports_one_edge(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edge");
+fn then_field_reports_one_edge(_world: &mut BddWorld) {
+    expect::not_implemented("the field reports 1 Edge");
 }
 
 #[then("the selected region and preview are highlighted in the viewport")]
-fn then_selected_region_and_preview_highlighted(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-selected-region-and-preview-highlig");
+fn then_selected_region_and_preview_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the selected region and preview are highlighted in the viewport");
 }
 
 #[given("the user opens Fillet, sets a 2 mm radius and selects the fixture's upper front edge")]
@@ -178,9 +175,8 @@ fn when_accept_fifty_millimetre_offset(world: &mut BddWorld) {
 }
 
 #[then("Work Plane1 is available for a sketch outside the source solid")]
-fn then_inspect_projection_offset(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_inspect_projection_offset(_world: &mut BddWorld) {
+    expect::not_implemented("Work Plane1 is available for a sketch outside the source solid");
 }
 
 #[given("a standard millimetre part template is selected")]

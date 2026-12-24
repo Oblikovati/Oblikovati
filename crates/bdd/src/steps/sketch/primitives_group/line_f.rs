@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `line` (line_f) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -16,18 +17,18 @@ fn numeric_accepted(world: &mut BddWorld) {
 }
 
 #[then("its numeric annotations disappear")]
-fn annotations_gone(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn annotations_gone(_world: &mut BddWorld) {
+    expect::not_implemented("its numeric annotations disappear");
 }
 
 #[then("the numeric annotations return")]
-fn annotations_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn annotations_back(_world: &mut BddWorld) {
+    expect::not_implemented("the numeric annotations return");
 }
 
 #[then("the sketch is Ready")]
 fn is_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Ready"]);
 }
 
 #[when("I undo its creation")]
@@ -63,8 +64,8 @@ fn return_then_escape(world: &mut BddWorld) {
 }
 
 #[then("the retained annotations show 10 and 30.00 degrees")]
-fn retained_ten_thirty(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn retained_ten_thirty(_world: &mut BddWorld) {
+    expect::not_implemented("the retained annotations show 10 and 30.00 degrees");
 }
 
 #[when("the user dismiss the transient selector and undo then redo the creation")]
@@ -73,8 +74,8 @@ fn undo_then_redo(world: &mut BddWorld) {
 }
 
 #[then("the numeric annotations disappear and return")]
-fn annotations_there_and_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn annotations_there_and_back(_world: &mut BddWorld) {
+    expect::not_implemented("the numeric annotations disappear and return");
 }
 
 #[given("a horizontal source segment in an editable YZ sketch")]
@@ -93,8 +94,8 @@ fn drag_with_toolbar(world: &mut BddWorld) {
 }
 
 #[then("the pending preview remains straight")]
-fn preview_straight(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn preview_straight(_world: &mut BddWorld) {
+    expect::not_implemented("the pending preview remains straight");
 }
 
 #[when("the user open the Line context menu and press Escape to dismiss it")]
@@ -104,8 +105,10 @@ fn menu_and_escape(world: &mut BddWorld) {
 }
 
 #[then("the menu closes while Line and the pending straight preview remain active")]
-fn menu_closes_preview_active(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn menu_closes_preview_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the menu closes while Line and the pending straight preview remain active",
+    );
 }
 
 #[when("the user press Escape again to end Line")]
@@ -115,8 +118,8 @@ fn escape_again_ends(world: &mut BddWorld) {
 }
 
 #[then("Line ends and the horizontal source remains")]
-fn line_ends_source_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn line_ends_source_remains(_world: &mut BddWorld) {
+    expect::not_implemented("Line ends and the horizontal source remains");
 }
 
 #[when("the user restart Line and close Precise Input through its toolbar options")]
@@ -130,8 +133,8 @@ fn acquire_and_drag(world: &mut BddWorld) {
 }
 
 #[then("only the accepted horizontal source remains")]
-fn only_source(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn only_source(_world: &mut BddWorld) {
+    expect::not_implemented("only the accepted horizontal source remains");
 }
 
 #[given("the recorded YZ sketch fixture contains an isolated horizontal reference curve")]

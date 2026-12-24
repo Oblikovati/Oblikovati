@@ -6,14 +6,14 @@ use crate::{
     document_ops::StoredAssemblyFeatureOp,
     slices::{
         wire::{decode_json, encode_json, wire_err},
-        wire_features_edit::{
-            MAX_REVOLVE_DEG, try_edit_feature, validate_edge_refs, validate_face_refs,
-        },
+        wire_features_edit::{try_edit_feature, validate_edge_refs, validate_face_refs},
         wire_occurrences::normalize_vec3,
     },
 };
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
+use oblikovati_sketch::DocumentSketchId;
+use std::f64::consts::TAU;
 
 pub(super) struct NewFeatureSpec<'a> {
     pub(super) kind: &'a str,
@@ -112,9 +112,9 @@ fn validate_box_axis(i: usize, min: f64, max: f64) -> Result<(), DomainError> {
 
 fn box_scalars(min: &[f64; 3], max: &[f64; 3]) -> Vec<FeatureScalar> {
     vec![
-        make_scalar(0, "Width", "mm", max[0] - min[0]),
-        make_scalar(1, "Depth", "mm", max[1] - min[1]),
-        make_scalar(2, "Height", "mm", max[2] - min[2]),
+        make_scalar(0, "Width", "cm", max[0] - min[0]),
+        make_scalar(1, "Depth", "cm", max[1] - min[1]),
+        make_scalar(2, "Height", "cm", max[2] - min[2]),
     ]
 }
 
@@ -128,10 +128,10 @@ fn handle_add_extrude(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
         args.profile_index,
     )?;
     require_positive(METHOD, "distance", args.distance)?;
-    let scalars = vec![make_scalar(0, "Distance", "mm", args.distance)];
+    let scalars = vec![make_scalar(0, "Distance", "cm", args.distance)];
     let op = StoredAssemblyFeatureOp::Extrude {
         operation,
-        sketch_index: args.sketch_index,
+        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
         profile_index: args.profile_index,
         distance: args.distance,
     };
@@ -149,11 +149,12 @@ fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
     )?;
     let axis = normalize_vec3(args.axis, METHOD)?;
     validate_revolve_angle(METHOD, args.angle)?;
-    let scalars = vec![make_scalar(0, "Angle", "deg", args.angle)];
+    let scalars = vec![make_scalar(0, "Angle", "deg", args.angle.to_degrees())];
     let op = StoredAssemblyFeatureOp::Revolve {
         operation,
-        sketch_index: args.sketch_index,
+        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
         profile_index: args.profile_index,
+        origin: args.origin,
         axis,
         angle: args.angle,
     };
@@ -173,7 +174,7 @@ fn handle_add_sweep(doc: &mut AssemblyDocument, json: &str) -> Result<String, Do
     let scalars = vec![make_scalar(0, "Twist", "deg", 0.0)];
     let op = StoredAssemblyFeatureOp::Sweep {
         operation,
-        sketch_index: args.sketch_index,
+        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
         profile_index: args.profile_index,
         path,
         twist: 0.0,
@@ -199,8 +200,8 @@ fn handle_add_hole(doc: &mut AssemblyDocument, json: &str) -> Result<String, Dom
     require_positive(METHOD, "diameter", args.diameter)?;
     require_positive(METHOD, "depth", args.depth)?;
     let scalars = vec![
-        make_scalar(0, "Diameter", "mm", args.diameter),
-        make_scalar(1, "Depth", "mm", args.depth),
+        make_scalar(0, "Diameter", "cm", args.diameter),
+        make_scalar(1, "Depth", "cm", args.depth),
     ];
     let op = StoredAssemblyFeatureOp::Hole {
         origin: args.center,
@@ -215,8 +216,9 @@ fn handle_add_fillet(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
     const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_FILLET;
     let args: AddAssemblyFilletArgs = decode_json(METHOD, json)?;
     require_positive(METHOD, "radius", args.radius)?;
+    require_miter_corner(METHOD, &args.corner_type)?;
     let (participants, edges) = validate_edge_refs(doc, METHOD, args.edges.as_deref())?;
-    let scalars = vec![make_scalar(0, "Radius", "mm", args.radius)];
+    let scalars = vec![make_scalar(0, "Radius", "cm", args.radius)];
     let op = StoredAssemblyFeatureOp::Fillet {
         radius: args.radius,
         edges,
@@ -225,12 +227,23 @@ fn handle_add_fillet(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
     push_feature(doc, spec)
 }
 
+/// The fillet of the kernel makes the miter corner only, as the fillet of a part (#4428).
+fn require_miter_corner(method: &str, corner: &str) -> Result<(), DomainError> {
+    match corner {
+        "" | "miter" => Ok(()),
+        other => Err(wire_err(
+            method,
+            format!("cornerType \"miter\", the one that the fillet makes, got {other:?}"),
+        )),
+    }
+}
+
 fn handle_add_chamfer(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER;
     let args: AddAssemblyChamferArgs = decode_json(METHOD, json)?;
     require_positive(METHOD, "distance", args.distance)?;
     let (participants, edges) = validate_edge_refs(doc, METHOD, args.edges.as_deref())?;
-    let scalars = vec![make_scalar(0, "Distance", "mm", args.distance)];
+    let scalars = vec![make_scalar(0, "Distance", "cm", args.distance)];
     let op = StoredAssemblyFeatureOp::Chamfer {
         distance: args.distance,
         edges,
@@ -260,9 +273,9 @@ fn handle_add_move_face(doc: &mut AssemblyDocument, json: &str) -> Result<String
 
 fn move_face_scalars(t: &[f64; 3]) -> Vec<FeatureScalar> {
     vec![
-        make_scalar(0, "DX", "mm", t[0]),
-        make_scalar(1, "DY", "mm", t[1]),
-        make_scalar(2, "DZ", "mm", t[2]),
+        make_scalar(0, "DX", "cm", t[0]),
+        make_scalar(1, "DY", "cm", t[1]),
+        make_scalar(2, "DZ", "cm", t[2]),
     ]
 }
 
@@ -361,14 +374,28 @@ fn validate_boolean_op(method: &str, raw: &str) -> Result<String, DomainError> {
     }
 }
 
-pub(super) fn validate_revolve_angle(method: &str, angle: f64) -> Result<(), DomainError> {
-    if !angle.is_finite() || angle <= 0.0 || angle > MAX_REVOLVE_DEG {
-        return Err(wire_err(
-            method,
-            format!("angle in (0, {MAX_REVOLVE_DEG}], got {angle}"),
-        ));
+/// The angle in the request is in radians.
+fn validate_revolve_angle(method: &str, angle: f64) -> Result<(), DomainError> {
+    if angle > 0.0 && angle <= TAU {
+        return Ok(());
     }
-    Ok(())
+    Err(wire_err(
+        method,
+        format!("angle in radians in (0, 2π], got {angle}"),
+    ))
+}
+
+/// The identity of the sketch at a position of the API. The feature stores the identity, thus it
+/// keeps its sketch when an earlier sketch is deleted (#4437).
+fn sketch_of(
+    doc: &AssemblyDocument,
+    method: &str,
+    index: i64,
+) -> Result<DocumentSketchId, DomainError> {
+    let sketch = doc.sketches().at_wire_index(index);
+    sketch
+        .map(|sketch| sketch.id())
+        .map_err(|cause| wire_err(method, cause.to_string()))
 }
 
 /// Validates the boolean operation and sketch profile shared by sketch-based features.

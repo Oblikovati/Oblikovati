@@ -61,6 +61,28 @@ impl DrawingCenterlines {
         }
     }
 
+    /// The dashes and the dots of the two axes on the sheet.
+    /// Example: `DrawingCenterlines::strokes_mm([[0., 0.], [40., 20.]])`.
+    pub fn strokes_mm([lower, upper]: [[f64; 2]; 2]) -> Vec<[[f64; 2]; 2]> {
+        let lengths = Self::from_view_bounds([lower, upper]).length;
+        let mut strokes = Vec::new();
+        for axis in 0..2 {
+            let start = lower[axis] - CENTERLINE_OVERSHOOT_MM;
+            let across = 0.5 * (lower[1 - axis] + upper[1 - axis]);
+            let place = |along: f64| {
+                let mut point = [across; 2];
+                point[axis] = start + along.min(lengths[axis]);
+                point
+            };
+            let periods = (lengths[axis] / PERIOD_MM).ceil() as usize;
+            let all = (0..periods)
+                .flat_map(|k| STROKES_MM.map(|on| on.map(|s| s + k as f64 * PERIOD_MM)));
+            let inside = all.filter(|on| on[0] < lengths[axis]);
+            strokes.extend(inside.map(|on| on.map(place)));
+        }
+        strokes
+    }
+
     /// Count nominal dashes and dots, e.g. `centerlines.curve_count()`.
     pub fn curve_count(&self) -> usize {
         self.length

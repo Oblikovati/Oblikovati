@@ -357,6 +357,17 @@ pub fn query_accessible_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
 
 #[cfg(target_os = "linux")]
 fn query_linux_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    let mut nodes = query_atspi_tree(pid)?;
+    if crate::nested_weston::is_active()
+        && let Some(window) = crate::nested_weston::find_window(pid)?
+    {
+        crate::nested_weston::move_to_display(&mut nodes, &window);
+    }
+    Ok(nodes)
+}
+
+#[cfg(target_os = "linux")]
+fn query_atspi_tree(pid: u32) -> Result<Vec<A11yNode>, String> {
     run_a11y_probe(
         "python3",
         &["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()],

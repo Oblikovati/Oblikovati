@@ -33,7 +33,6 @@ const FAMILIES: [&str; 22] = [
 ];
 
 /// Commands of the scenario steps that this version does not have, in sorted order (#4395).
-/// `View.Navigate` is not a product command: those steps use it in place of a click on the sketch.
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Inspect.Measure",
     "Part.Decal",
@@ -44,7 +43,6 @@ const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Surface.CenterPivot",
     "Surface.LocalAxes",
     "Surface.Symmetry",
-    "View.Navigate",
 ];
 
 /// Command names in the sources of a crate, such as `"../gui/src"`.

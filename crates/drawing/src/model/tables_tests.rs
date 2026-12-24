@@ -9,10 +9,7 @@ use super::general_table_types::{
     TableDecimalMarker, TableLengthUnit, TableNumberFormat, TableUnitType,
 };
 use super::{DrawingAnnotationDefinition, DrawingDocument, DrawingRevisionRow};
-use super::{
-    parts_list::{DrawingPartsListRow, DrawingPartsListSource},
-    table::DrawingTableLabel,
-};
+use super::{parts_list::DrawingPartsListRow, table::DrawingTableLabel};
 
 fn assert_pt_near(actual: [f64; 2], expected: [f64; 2]) {
     assert!((actual[0] - expected[0]).abs() < 1e-6);
@@ -21,14 +18,6 @@ fn assert_pt_near(actual: [f64; 2], expected: [f64; 2]) {
 
 fn texts(labels: &[DrawingTableLabel]) -> Vec<&str> {
     labels.iter().map(|label| label.text.as_str()).collect()
-}
-
-struct StubBom(Result<Vec<DrawingPartsListRow>, String>);
-
-impl DrawingPartsListSource for StubBom {
-    fn parts_list_rows(&self, _model_reference: &str) -> Result<Vec<DrawingPartsListRow>, String> {
-        self.0.clone()
-    }
 }
 
 fn populated_table(rows: &[&[&str]]) -> DrawingGeneralTableDefinition {
@@ -48,7 +37,7 @@ fn populated_table(rows: &[&[&str]]) -> DrawingGeneralTableDefinition {
     table
 }
 
-fn bom_row(item: u32, pn: &str, desc: &str, quantity: u32) -> DrawingPartsListRow {
+fn bom_row(item: i64, pn: &str, desc: &str, quantity: i64) -> DrawingPartsListRow {
     DrawingPartsListRow {
         item,
         part_number: pn.into(),
@@ -285,17 +274,12 @@ fn custom_table_presentation_unique_naming_and_validation() {
 }
 
 #[test]
-fn parts_list_evaluation_validation_and_model_reference_enforcement() {
+fn a_parts_list_needs_a_model_and_shows_the_rows_of_the_bom() {
     let mut doc = DrawingDocument::new();
-    let ok_bom = StubBom(Ok(vec![
+    let bom = [
         bom_row(1, "BRK-01", "Bracket", 2),
         bom_row(2, "BLT-M6", "Hex Bolt", 4),
-    ]));
-    let err_bom = StubBom(Err("assembly not loaded".into()));
-
-    assert!(doc.evaluate_parts_lists(0, &ok_bom).unwrap().is_empty());
-    assert!(doc.evaluate_parts_lists(5, &ok_bom).is_err());
-
+    ];
     let pl = DrawingAnnotationDefinition::parts_list("BOM:1", [20.0, 220.0]).unwrap();
     assert!(pl.requires_model());
     assert!(DrawingAnnotationDefinition::parts_list("", [0.0, 0.0]).is_err());
@@ -306,22 +290,12 @@ fn parts_list_evaluation_validation_and_model_reference_enforcement() {
     doc.add_annotation_definition(0, pl.clone()).unwrap();
     assert!(doc.set_model_reference("").is_err());
 
-    let pres = pl.evaluate_parts_list("asm.oba", &ok_bom).unwrap();
+    let pres = pl.parts_list_presentation(&bom).unwrap();
     assert_eq!((pres.row_count, pres.lines.len()), (2, 9));
     let expected = "ITEM,PART NUMBER,DESCRIPTION,QTY,1,BRK-01,Bracket,2,2,BLT-M6,Hex Bolt,4";
     assert_eq!(texts(&pres.labels).join(","), expected);
-
     let note = doc.add_note("Note", [5.0, 5.0], "hi", [0.0, 0.0]).unwrap();
-    assert!(note.evaluate_parts_list("asm.oba", &ok_bom).is_err());
-    assert!(pl.evaluate_parts_list("", &ok_bom).is_err());
-    assert!(pl.evaluate_parts_list("asm.oba", &err_bom).is_err());
-
-    let pl2 = DrawingAnnotationDefinition::parts_list("BOM:2", [150.0, 220.0]).unwrap();
-    doc.add_annotation_definition(0, pl2).unwrap();
-    let evaluated = doc.evaluate_parts_lists(0, &ok_bom).unwrap();
-    let names: Vec<&str> = evaluated.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(names, ["BOM:1", "BOM:2"]);
-    assert!(doc.evaluate_parts_lists(0, &err_bom).is_err());
+    assert!(note.parts_list_presentation(&bom).is_none());
 }
 
 #[test]

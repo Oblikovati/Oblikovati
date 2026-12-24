@@ -1,0 +1,31 @@
+# Fixtures that steps name, and that the pinned MCAD-Scenarios snapshot does not have (#4402).
+# The harness cannot make them, because the scenario does not describe their content.
+# Add them to MCAD-Scenarios, and then remove them from this list.
+features/application/appearance-editor/fixtures/checker-blue-gold.png
+features/application/viewport-entity-selection/spatial-line-and-point.opd
+features/sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd
+features/sketch3d/shared-tool-lifecycle/curve-solid-edge-overlap.opd
+features/sketch3d/shared-tool-lifecycle/point-curve-on-solid-face.opd
+features/sketch3d/shared-tool-lifecycle/rectangular-solid-candidates.opd
+features/sketch3d/shared-tool-lifecycle/spatial-sketch7-cross-candidates.opd
+fixtures/cad/advanced-surfacing/bridge-three-sets.opd
+fixtures/cad/advanced-surfacing/five-sided-hole.opd
+fixtures/cad/advanced-surfacing/half-hood.opd
+fixtures/cad/advanced-surfacing/noisy-patch.opd
+fixtures/cad/advanced-surfacing/panel-with-cos.opd
+fixtures/cad/advanced-surfacing/patch-and-scan.opd
+fixtures/cad/advanced-surfacing/planar-loops.opd
+fixtures/cad/advanced-surfacing/rail-gen-curves.opd
+fixtures/cad/advanced-surfacing/rational-patch.opd
+fixtures/cad/advanced-surfacing/square-four-boundaries.opd
+fixtures/cad/advanced-surfacing/three-fillet-corner.opd
+fixtures/cad/advanced-surfacing/three-section-curves.opd
+fixtures/cad/advanced-surfacing/two-patch-g0-gap.opd
+fixtures/cad/advanced-surfacing/two-sets-intersecting.opd
+fixtures/cad/advanced-surfacing/two-surfaces-gap-profile.opd
+fixtures/cad/advanced-surfacing/two-surfaces-gap.opd
+fixtures/cad/document-creation-native-candidate/Metric/Standard Presentation.ord
+fixtures/cad/import/stage-single-solid-native.py
+fixtures/cad/import/stage-tetrahedron-native.py
+fixtures/cad/import/stage-two-bodies-plus-import.py
+fixtures/preferences/snap-to-grid-scenario03

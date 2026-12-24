@@ -79,13 +79,16 @@ pub(crate) struct StepsOptions {
 /// Options for `cargo xtask bdd run`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunOptions {
-    pub(crate) area: BddArea,
+    /// Without an area, `test` selects the tests of the package.
+    pub(crate) area: Option<BddArea>,
+    pub(crate) test: Option<String>,
     pub(crate) feature: Option<String>,
     pub(crate) scenario: Option<String>,
     pub(crate) diagnostic: bool,
     pub(crate) compositor: Compositor,
     pub(crate) taskbar: bool,
     pub(crate) software_vulkan: bool,
+    pub(crate) desktop: bool,
     pub(crate) root_override: Option<String>,
 }
 
@@ -145,12 +148,14 @@ fn consume_steps_arg(
 #[derive(Default)]
 struct RunParseState {
     area: Option<BddArea>,
+    test: Option<String>,
     feature: Option<String>,
     scenario: Option<String>,
     diagnostic: bool,
     compositor: Compositor,
     taskbar: bool,
     software_vulkan: bool,
+    desktop: bool,
     root_override: Option<String>,
 }
 
@@ -160,19 +165,34 @@ pub(crate) fn parse_run(args: &[&str]) -> BuildResult<RunOptions> {
     while idx < args.len() {
         idx = consume_run_arg(args, idx, &mut state)?;
     }
-    let area = state.area.ok_or(
-        "bdd run: expected --area <application|assembly|drawing|sketch|sketch3d|solid-model>",
-    )?;
+    require_area_or_test(&state)?;
     Ok(RunOptions {
-        area,
+        area: state.area,
+        test: state.test,
         feature: state.feature,
         scenario: state.scenario,
         diagnostic: state.diagnostic,
         compositor: state.compositor,
         taskbar: state.taskbar,
         software_vulkan: state.software_vulkan,
+        desktop: state.desktop,
         root_override: state.root_override,
     })
+}
+
+/// A test name selects its own scenarios, thus a second selection has no meaning.
+fn require_area_or_test(state: &RunParseState) -> BuildResult<()> {
+    let scoped = state.area.is_some() || state.feature.is_some() || state.scenario.is_some();
+    match (&state.test, state.area) {
+        (Some(test), _) if scoped => Err(format!(
+            "bdd run --test {test:?}: expected no --area, --feature, or --scenario with it"
+        )),
+        (None, None) => Err(
+            "bdd run: expected --test <name> or --area <application|assembly|drawing|sketch|sketch3d|solid-model>"
+                .into(),
+        ),
+        _ => Ok(()),
+    }
 }
 
 fn consume_run_arg(args: &[&str], idx: usize, state: &mut RunParseState) -> BuildResult<usize> {
@@ -188,6 +208,7 @@ fn consume_run_arg(args: &[&str], idx: usize, state: &mut RunParseState) -> Buil
         }),
         "--feature" => assign_opt(args, idx, "--feature", &mut state.feature),
         "--scenario" => assign_opt(args, idx, "--scenario", &mut state.scenario),
+        "--test" => assign_opt(args, idx, "--test", &mut state.test),
         "--root" => assign_opt(args, idx, "--root", &mut state.root_override),
         other => Err(format!("bdd run {other:?}: unexpected flag")),
     }
@@ -209,6 +230,7 @@ fn consume_run_bool(flag: &str, state: &mut RunParseState) -> bool {
         "--diagnostic" => state.diagnostic = true,
         "--taskbar" => state.taskbar = true,
         "--software-vulkan" => state.software_vulkan = true,
+        "--desktop" => state.desktop = true,
         _ => return false,
     }
     true

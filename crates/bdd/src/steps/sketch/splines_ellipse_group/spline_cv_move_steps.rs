@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Control-vertex spline steps (`sketch/spline-control-vertex/move_steps.rs`, #4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn click_interior_vertex_region(world: &mut BddWorld) {
 }
 
 #[then("a Point Sketch1 chooser appears")]
-fn point_sketch1_selected(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn point_sketch1_selected(_world: &mut BddWorld) {
+    expect::not_implemented("a Point Sketch1 chooser appears");
 }
 
 #[when("the user drags from (1450, 920) to (1450, 880) and releases")]
@@ -23,8 +24,8 @@ fn drag_interior_vertex_no_displacement(world: &mut BddWorld) {
 
 #[then("the post-release view does not establish visible vertex displacement or curve reshaping")]
 #[then("no visible vertex displacement or loop reshaping is established after release")]
-fn no_visible_displacement(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn no_visible_displacement(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(regex = r"^the chooser clears and Ready shows (\d+) dimensions needed$")]
@@ -39,23 +40,25 @@ fn right_click_off_curve_vertex(world: &mut BddWorld) {
 }
 
 #[then("a point-style menu shows Center Point and checked Polygon Visibility")]
-fn point_menu_center_and_poly(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn point_menu_center_and_poly(_world: &mut BddWorld) {
+    expect::not_implemented("a point-style menu shows Center Point and checked Polygon Visibility");
 }
 
 #[then("Properties and Measure are available")]
 fn props_and_measure_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::widget_enabled(world, &["Properties", "Measure"], true);
 }
 
 #[then("no degree selector or numeric coordinate field is visible in that menu")]
-fn no_degree_or_coord_in_menu(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_degree_or_coord_in_menu(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "no degree selector or numeric coordinate field is visible in that menu",
+    );
 }
 
 #[then("the menu closes and a Point Sketch1 chooser is visible")]
-fn menu_closes_point_selected(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn menu_closes_point_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes and a Point Sketch1 chooser is visible");
 }
 
 #[given(
@@ -95,12 +98,12 @@ fn choose_move_destination(world: &mut BddWorld) {
 #[then("the interior vertex and the left endpoint visibly move down")]
 #[then("the spline changes shape while the right-side points remain at their initial locations")]
 #[then("the coupled deformation returns")]
-fn coupled_deformation_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn coupled_deformation_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the deformation remains and Ready returns")]
 #[then("the initial control polygon and curve return")]
-fn deformation_or_initial_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn deformation_or_initial_ready(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }

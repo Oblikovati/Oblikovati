@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `revolve` (revolve_edit_b) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_edge, type_part_text, verify_live_viewport,
+        assert_panel_closed, assert_widget_disabled, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_edge, type_part_text,
     },
     world::BddWorld,
 };
@@ -22,8 +22,8 @@ fn select_profiles_required(world: &mut BddWorld) {
 }
 
 #[then("1 Axis remains selected")]
-fn one_axis_remains_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn one_axis_remains_selected(_world: &mut BddWorld) {
+    expect::not_implemented("1 Axis remains selected");
 }
 
 #[when("the rectangle edge is clicked")]
@@ -32,8 +32,8 @@ fn click_rectangle_edge_to_restore_profile(world: &mut BddWorld) {
 }
 
 #[then("Profiles displays 4 Curves and the valid preview returns")]
-fn profiles_4_curves_and_preview_return(world: &mut BddWorld) {
-    verify_live_viewport(world, "profiles-4-curves-and-preview-return");
+fn profiles_4_curves_and_preview_return(_world: &mut BddWorld) {
+    expect::not_implemented("Profiles displays 4 Curves and the valid preview returns");
 }
 
 #[then("the panel closes and the accepted surface remains")]
@@ -53,8 +53,8 @@ fn switch_direction_to_dropdown(world: &mut BddWorld) {
 }
 
 #[then("Direction displays Default in a dropdown")]
-fn direction_displays_default_dropdown(world: &mut BddWorld) {
-    assert_widget_visible(world, "Default");
+fn direction_displays_default_dropdown(_world: &mut BddWorld) {
+    expect::not_implemented("Direction displays Default in a dropdown");
 }
 
 #[when("that dropdown is opened")]
@@ -64,7 +64,7 @@ fn open_direction_dropdown(world: &mut BddWorld) {
 
 #[then("Default Flipped Symmetric and Asymmetric choices are visible")]
 fn all_four_directions_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Asymmetric");
+    expect::text_shown(world, &["Default", "Flipped", "Symmetric", "Asymmetric"]);
 }
 
 #[given("Angle A shows 90 degrees")]
@@ -78,8 +78,8 @@ fn select_asymmetric_direction(world: &mut BddWorld) {
 }
 
 #[then("Angle B 45,00 deg is displayed with a changed preview")]
-fn angle_b_with_changed_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "angle-b-with-changed-preview");
+fn angle_b_with_changed_preview(_world: &mut BddWorld) {
+    expect::not_implemented("Angle B 45,00 deg is displayed with a changed preview");
 }
 
 #[when("OK is clicked and the feature is reopened")]
@@ -88,13 +88,13 @@ fn ok_and_reopen_surface(world: &mut BddWorld) {
 }
 
 #[then("Asymmetric and both angle values are retained")]
-fn asymmetric_and_angles_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Asymmetric");
+fn asymmetric_and_angles_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Asymmetric and both angle values are retained");
 }
 
 #[then("4 Curves and 1 Axis remain selected")]
-fn four_curves_and_one_axis_remain(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolve");
+fn four_curves_and_one_axis_remain(_world: &mut BddWorld) {
+    expect::not_implemented("4 Curves and 1 Axis remain selected");
 }
 
 #[given("I reopen Revolution1 for editing")]
@@ -115,9 +115,8 @@ fn switch_full_off_set_neg_90(world: &mut BddWorld) {
 }
 
 #[then("a red validation indicator appears and OK is disabled")]
-fn red_validation_and_ok_disabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn red_validation_and_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("a red validation indicator appears and OK is disabled");
 }
 
 #[when(expr = "Angle A is set to {string}")]
@@ -153,12 +152,11 @@ fn field_reports_out_of_range(world: &mut BddWorld) {
 
 #[then("the error indicator clears and OK is enabled")]
 #[then("the indicator clears and OK is enabled")]
-fn indicator_clears_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+fn indicator_clears_ok_enabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("a validation indicator appears and OK is disabled")]
-fn validation_indicator_ok_disabled(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn validation_indicator_ok_disabled(_world: &mut BddWorld) {
+    expect::not_implemented("a validation indicator appears and OK is disabled");
 }

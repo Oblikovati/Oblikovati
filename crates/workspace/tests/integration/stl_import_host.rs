@@ -76,20 +76,20 @@ fn import(bytes: &[u8], label: &str) -> (Value, Value) {
     (reply, bodies)
 }
 
-fn assert_one_sheet(bytes: &[u8], faces: usize, label: &str) {
+/// Each closed file is a solid with the volume that its facets enclose.
+fn assert_one_solid(bytes: &[u8], faces: usize, label: &str) {
     let (reply, bodies) = import(bytes, label);
     assert_eq!(bodies.as_array().map_or(0, Vec::len), 1, "{label}");
     assert_eq!(bodies[0]["faces"], faces, "{label}");
-    // The reply describes the body of the list: loose facets are not a solid.
     assert_eq!(reply["bodyCount"], 1, "{label}");
-    assert_eq!(reply["solid"], bodies[0]["solid"], "{label}");
+    assert_eq!([&reply["solid"], &bodies[0]["solid"]], [true; 2], "{label}");
 }
 
 #[test]
 fn a_vertex_with_many_edges_gives_a_body() {
     for sides in [16, 17, 64] {
         let label = format!("{sides} sides");
-        assert_one_sheet(&binary(&cylinder(sides)), 4 * sides, &label);
+        assert_one_solid(&binary(&cylinder(sides)), 4 * sides, &label);
     }
 }
 
@@ -97,8 +97,64 @@ fn a_vertex_with_many_edges_gives_a_body() {
 fn a_binary_file_without_a_high_byte_is_not_read_as_text() {
     let bytes = binary(&small_solid());
     assert!(bytes[..134].iter().all(|byte| *byte <= 127));
-    assert_one_sheet(&bytes, 4, "binary");
-    assert_one_sheet(&ascii(&small_solid()), 4, "ASCII");
+    assert_one_solid(&bytes, 4, "binary");
+    assert_one_solid(&ascii(&small_solid()), 4, "ASCII");
+}
+
+/// The body volume in cubic millimeters and its shells.
+fn volume_and_shells(facets: &[Facet], label: &str) -> (f64, Value) {
+    let path = scratch_file(label, &binary(facets));
+    let mut part = part_mm();
+    let host = part.host();
+    let args = json!({"path": path, "format": "stl"});
+    call(&host, METHOD_DOCUMENTS_IMPORT, args);
+    std::fs::remove_file(&path).unwrap();
+    let size = call(&host, METHOD_BODY_PHYSICAL_PROPS, json!({"bodyIndex": 0}));
+    let shells = call(&host, METHOD_BODY_SHELLS, json!({"bodyIndex": 0}));
+    (
+        size["volumeMm3"].as_f64().unwrap(),
+        shells["shells"].clone(),
+    )
+}
+
+/// A right-angled tetrahedron with three sides of `size` from the point (`at`, `at`, `at`).
+fn tetrahedron(at: f32, size: f32) -> Vec<Facet> {
+    let place = |facet: Facet| facet.map(|point| point.map(|value| at + value * size / 2.0));
+    small_solid().into_iter().map(place).collect()
+}
+
+#[test]
+fn separate_shells_of_one_file_are_solids() {
+    let two = [tetrahedron(0.0, 6.0), tetrahedron(20.0, 12.0)].concat();
+    let (volume, shells) = volume_and_shells(&two, "two shells");
+    assert_eq!(shells.as_array().unwrap().len(), 2, "{shells}");
+    assert!(
+        shells
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|shell| shell["closed"] == true)
+    );
+    assert!((volume - (36.0 + 288.0)).abs() < 1e-3, "{volume}");
+}
+
+#[test]
+fn a_shell_inside_another_one_is_a_void() {
+    let hollow = [tetrahedron(0.0, 60.0), tetrahedron(5.0, 6.0)].concat();
+    let (volume, shells) = volume_and_shells(&hollow, "void");
+    assert_eq!(shells.as_array().unwrap().len(), 2, "{shells}");
+    assert!((volume - (36_000.0 - 36.0)).abs() < 1e-1, "{volume}");
+}
+
+#[test]
+fn a_file_with_a_hole_stays_a_surface() {
+    let path = scratch_file("hole", &binary(&small_solid()[..3]));
+    let mut part = part_mm();
+    let host = part.host();
+    let args = json!({"path": path, "format": "stl"});
+    let reply = call(&host, METHOD_DOCUMENTS_IMPORT, args);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(reply["solid"], false, "{reply}");
 }
 
 #[test]

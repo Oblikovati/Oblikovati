@@ -2,12 +2,18 @@
 //! Black-box 2D Sketch `line` (line_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("radius is 2.580 mm, diameter is 5.160 mm, length is 4.200 mm and sweep is 93.27 degrees")]
 fn then_arc_rows_commas(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(
+        world,
+        &[
+            "radius", "2.580 mm", "diameter", "5.160 mm", "length", "4.200 mm", "sweep", "93.27",
+        ],
+    );
 }
 
 #[when("the user closes Measure and opens Undo history")]
@@ -50,13 +56,13 @@ fn upper_source_separate_28(world: &mut BddWorld) {
 }
 
 #[then("a straight pending preview remains")]
-fn straight_pending_preview_remains(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn straight_pending_preview_remains(_world: &mut BddWorld) {
+    expect::not_implemented("a straight pending preview remains");
 }
 
 #[then("the status bar displays length 10.271 mm and angle 229.88 degrees")]
-fn status_bar_length_angle(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn status_bar_length_angle(_world: &mut BddWorld) {
+    expect::not_implemented("the status bar displays length 10.271 mm and angle 229.88 degrees");
 }
 
 #[given(
@@ -104,8 +110,8 @@ fn escape_before_end(world: &mut BddWorld) {
 }
 
 #[then("no new segment is visible at the canceled location")]
-fn no_segment(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn no_segment(_world: &mut BddWorld) {
+    expect::not_implemented("no new segment is visible at the canceled location");
 }
 
 #[given("an editable sketch is Ready")]
@@ -114,8 +120,8 @@ fn sketch_ready(world: &mut BddWorld) {
 }
 
 #[then("the dynamic input closes and Ready returns")]
-fn input_closed(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn input_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the dynamic input closes and Ready returns");
 }
 
 #[given("Line is active and a start point has been selected")]
@@ -130,13 +136,14 @@ fn endpoint_accepted(world: &mut BddWorld) {
 }
 
 #[then("Line offers the next connected segment from that endpoint")]
-fn offers_next(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn offers_next(_world: &mut BddWorld) {
+    expect::not_implemented("Line offers the next connected segment from that endpoint");
 }
 
 #[then("Ready returns and the accepted segment remains")]
 fn ready_segment_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Ready"]);
+    expect::sketch_has(world, "line", 1);
 }
 
 #[given("Line has a newly chosen start point")]
@@ -151,8 +158,8 @@ fn double_click_end(world: &mut BddWorld) {
 }
 
 #[then("the straight segment is accepted and Line requests a new start")]
-fn accepted_new_start(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn accepted_new_start(_world: &mut BddWorld) {
+    expect::not_implemented("the straight segment is accepted and Line requests a new start");
 }
 
 #[when("I exit Line then undo once")]
@@ -162,13 +169,13 @@ fn exit_and_undo(world: &mut BddWorld) {
 }
 
 #[then("only that last segment disappears")]
-fn last_segment_gone(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn last_segment_gone(_world: &mut BddWorld) {
+    expect::not_implemented("only that last segment disappears");
 }
 
 #[then("the segment returns")]
-fn segment_back(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn segment_back(_world: &mut BddWorld) {
+    expect::not_implemented("the segment returns");
 }
 
 #[when("the user redo")]

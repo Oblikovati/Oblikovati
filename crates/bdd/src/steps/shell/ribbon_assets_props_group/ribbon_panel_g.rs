@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_g` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -24,9 +25,10 @@ fn select_home_document(world: &mut BddWorld) {
 }
 
 #[then("Home is displayed and the Modify additional command area is no longer visible")]
-fn home_without_expansion(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn home_without_expansion(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Home is displayed and the Modify additional command area is no longer visible",
+    );
 }
 
 #[when("the user returns to the part document tab")]
@@ -35,15 +37,15 @@ fn return_to_part(world: &mut BddWorld) {
 }
 
 #[then("the 3D Model ribbon is visible and the Modify additional command area is closed")]
-fn model_without_expansion(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn model_without_expansion(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the 3D Model ribbon is visible and the Modify additional command area is closed",
+    );
 }
 
 #[then("the Modify additional command area closes")]
-fn modify_closes(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn modify_closes(_world: &mut BddWorld) {
+    expect::not_implemented("the Modify additional command area closes");
 }
 
 #[given("the 3D Model Modify panel's unpinned additional command area is open")]
@@ -59,40 +61,34 @@ fn open_simplification(world: &mut BddWorld) {
 }
 
 #[then("the Simplification additional command area opens")]
-fn simplification_opens(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn simplification_opens(_world: &mut BddWorld) {
+    expect::not_implemented("the Simplification additional command area opens");
 }
 
 #[then("it displays \"Remove Details\", \"Fill Voids\", and \"Define Envelopes\"")]
 fn simplification_commands(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Remove Details", "Fill Voids", "Define Envelopes"]);
 }
 
 #[then("the Simplification additional command area closes")]
-fn simplification_closes(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn simplification_closes(_world: &mut BddWorld) {
+    expect::not_implemented("the Simplification additional command area closes");
 }
 
 #[then("the part and 3D Model ribbon remain visible")]
-fn part_and_model(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn part_and_model(_world: &mut BddWorld) {
+    expect::not_implemented("the part and 3D Model ribbon remain visible");
 }
 
 #[then("both the Modify and Simplification additional command areas are visible")]
 #[then("both additional command areas remain visible")]
-fn both_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn both_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the pinned Modify additional command area remains visible")]
-fn modify_still_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn modify_still_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the pinned Modify additional command area remains visible");
 }
 
 #[when("the user opens and pins the Simplification additional command area")]
@@ -134,27 +130,23 @@ fn select_browser_extrusion(world: &mut BddWorld) {
 }
 
 #[then("the additional-command area closes")]
-fn browser_expansion_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn browser_expansion_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the additional-command area closes");
 }
 
 #[then("the additional-command area remains open")]
-fn browser_expansion_open(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn browser_expansion_open(_world: &mut BddWorld) {
+    expect::not_implemented("the additional-command area remains open");
 }
 
 #[then("the extrusion is selected in the browser")]
-fn browser_extrusion_selected(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn browser_extrusion_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the extrusion is selected in the browser");
 }
 
 #[then("its geometry is highlighted in the viewport")]
-fn browser_geometry_highlighted(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn browser_geometry_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("its geometry is highlighted in the viewport");
 }
 
 #[when("the user unpins the additional-command area and clicks empty viewport space")]
@@ -176,58 +168,49 @@ fn click_model_tab_again(world: &mut BddWorld) {
 
 #[then("the additional area shows Move Bodies, Bend Part and Copy Object")]
 #[then("the area shows Move Bodies, Bend Part, and Copy Object")]
-fn temporary_commands(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_commands(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the additional area and the temporary command area close")]
 #[then("both command areas close")]
-fn temporary_and_additional_close(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_and_additional_close(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the Modify additional-command area remains closed")]
-fn temporary_expansion_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_expansion_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the Modify additional-command area remains closed");
 }
 
 #[then("the temporary command area remains visible")]
-fn temporary_remains(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the temporary command area remains visible");
 }
 
 #[then("the Modify additional-command area remains visible")]
-fn temporary_expansion_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_expansion_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the Modify additional-command area remains visible");
 }
 
 #[then("the temporary command area closes")]
-fn temporary_area_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_area_closed(_world: &mut BddWorld) {
+    expect::not_implemented("the temporary command area closes");
 }
 
 #[then("the Modify additional-command area closes")]
-fn temporary_modify_closes(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_modify_closes(_world: &mut BddWorld) {
+    expect::not_implemented("the Modify additional-command area closes");
 }
 
 #[then("the temporary command area displays the Tools panels")]
-fn temporary_tools(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_tools(_world: &mut BddWorld) {
+    expect::not_implemented("the temporary command area displays the Tools panels");
 }
 
 #[then("the temporary command area displays the 3D Model panels")]
-fn temporary_model(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn temporary_model(_world: &mut BddWorld) {
+    expect::not_implemented("the temporary command area displays the 3D Model panels");
 }
 
 #[when("the user opens the Modify additional command area and pins it")]
@@ -238,7 +221,8 @@ fn open_and_pin_modify(world: &mut BddWorld) {
 }
 
 #[then("the ribbon context menu appears and the additional commands remain visible")]
-fn title_menu_with_expansion(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn title_menu_with_expansion(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the ribbon context menu appears and the additional commands remain visible",
+    );
 }

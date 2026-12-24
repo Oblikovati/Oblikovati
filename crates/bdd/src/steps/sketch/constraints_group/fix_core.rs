@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `fix` (fix_core) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -47,8 +48,8 @@ fn padlock_glyph_and_fix_active(world: &mut BddWorld) {
 }
 
 #[then("the applied constraint remains")]
-fn applied_fix_constraint_remains(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn applied_fix_constraint_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the applied constraint remains");
 }
 
 #[when("Fix selects the line interior")]
@@ -58,12 +59,12 @@ fn fix_selects_line_interior(world: &mut BddWorld) {
 
 #[then("a Tip dialog reports Sketch constraint already exists")]
 fn tip_dialog_already_exists(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["Sketch constraint already exists"]);
 }
 
 #[then("OK and Help are visible")]
 fn ok_and_help_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["OK", "Help"]);
 }
 
 #[when("OK and Escape are pressed")]
@@ -72,8 +73,10 @@ fn ok_and_escape_pressed(world: &mut BddWorld) {
 }
 
 #[then("the curve-or-point prompt precedes Ready and the original lock remains")]
-fn prompt_precedes_ready_and_lock_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_precedes_ready_and_lock_remains(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the curve-or-point prompt precedes Ready and the original lock remains",
+    );
 }
 
 #[when("Fix is invoked")]
@@ -82,8 +85,8 @@ fn fix_is_invoked(world: &mut BddWorld) {
 }
 
 #[then("Ready returns with the existing lock and geometry retained")]
-fn ready_retains_existing_lock_and_geometry(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_retains_existing_lock_and_geometry(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the existing lock and geometry retained");
 }
 
 #[then("its padlock glyph appears")]
@@ -117,13 +120,15 @@ fn right_click_line_lock(world: &mut BddWorld) {
 }
 
 #[then("the associated line highlights blue and the lock red")]
-fn line_lock_context_highlights(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn line_lock_context_highlights(_world: &mut BddWorld) {
+    expect::not_implemented("the associated line highlights blue and the lock red");
 }
 
 #[then("the lock disappears and the line becomes purple without visibly moving")]
-fn lock_disappears_line_purple(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn lock_disappears_line_purple(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the lock disappears and the line becomes purple without visibly moving",
+    );
 }
 
 #[when("Undo and Redo are used")]
@@ -132,13 +137,15 @@ fn undo_and_redo_used(world: &mut BddWorld) {
 }
 
 #[then("the white line and lock return followed by the purple line without the lock")]
-fn white_line_lock_then_purple_without_lock(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn white_line_lock_then_purple_without_lock(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the white line and lock return followed by the purple line without the lock",
+    );
 }
 
 #[then("a lock returns and the curve-or-point prompt remains active")]
-fn lock_returns_prompt_active(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn lock_returns_prompt_active(_world: &mut BddWorld) {
+    expect::not_implemented("a lock returns and the curve-or-point prompt remains active");
 }
 
 #[when("Escape, Undo, and Redo are used")]
@@ -147,8 +154,8 @@ fn escape_undo_redo_used(world: &mut BddWorld) {
 }
 
 #[then("Ready retains the lock before history removes and restores it")]
-fn ready_retains_lock_history_removes_restores(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_retains_lock_history_removes_restores(_world: &mut BddWorld) {
+    expect::not_implemented("Ready retains the lock before history removes and restores it");
 }
 
 #[when("Fix is invoked and the circle edge is selected")]
@@ -157,8 +164,10 @@ fn fix_invoked_circle_edge_selected(world: &mut BddWorld) {
 }
 
 #[then("Create Constraint reports that adding the constraint would over-constrain the sketch")]
-fn create_constraint_reports_over_constrained(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn create_constraint_reports_over_constrained(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Create Constraint reports that adding the constraint would over-constrain the sketch",
+    );
 }
 
 #[when("the warning is canceled and the circle center is selected")]
@@ -172,16 +181,16 @@ fn lock_glyph_at_circle_center(world: &mut BddWorld) {
 }
 
 #[then("the circle outline remains white in the recorded view")]
-fn circle_outline_remains_white(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn circle_outline_remains_white(_world: &mut BddWorld) {
+    expect::not_implemented("the circle outline remains white in the recorded view");
 }
 
 #[then("Fix remains active")]
-fn fix_remains_active(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn fix_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented("Fix remains active");
 }
 
 #[then("the circle and its accepted center lock remain visible")]
-fn circle_and_center_lock_remain_visible(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn circle_and_center_lock_remain_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the circle and its accepted center lock remain visible");
 }

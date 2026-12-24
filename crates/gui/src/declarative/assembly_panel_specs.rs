@@ -333,11 +333,6 @@ fn in_place_edit_sections() -> Vec<PanelSection> {
                 "Normal",
             ),
             toggle("virtual_component", "Virtual Component", false),
-            toggle(
-                "constrain_to_plane",
-                "Constrain Sketch Plane to Selected Face",
-                true,
-            ),
         ],
     )]
 }

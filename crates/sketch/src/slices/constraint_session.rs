@@ -2,7 +2,11 @@
 //! The interactive session of one sketch constraint. It holds the entities that the user selected,
 //! so the constraint always applies to them (#4308).
 
-use super::{SketchConstraintKind, constraint_meta::constraint_meta};
+use super::{
+    SketchConstraintKind,
+    constraint_meta::constraint_meta,
+    dimension_measure::{AUTOMATIC, MEASURE_FIELD, MEASURES},
+};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
     SelectorKind, ToolLaunchMode, ToolPick, ToolStepOutcome,
@@ -23,6 +27,7 @@ pub(super) fn create_constraint_tool(
         points: 0,
         value: String::new(),
         driven: false,
+        measure: AUTOMATIC.into(),
         dim_focused: false,
     })
 }
@@ -37,6 +42,8 @@ struct SketchConstraintTool {
     value: String,
     /// The dimension shows the size and does not set it.
     driven: bool,
+    /// The size that the dimension measures, such as the radius of a circle.
+    measure: String,
     dim_focused: bool,
 }
 
@@ -106,9 +113,16 @@ impl SketchConstraintTool {
         if self.is_dimension() {
             controls.push(PanelControlSpec::TextInput {
                 id: "value".into(),
-                label: "Dimension (empty: measured size)".into(),
+                label: "Size (optional)".into(),
                 value: self.value.clone(),
                 required: false,
+            });
+            controls.push(PanelControlSpec::EnumChoice {
+                id: MEASURE_FIELD.into(),
+                label: "Measure".into(),
+                options: MEASURES.map(String::from).to_vec(),
+                selected: self.measure.clone(),
+                radio: false,
             });
             controls.push(PanelControlSpec::Toggle {
                 id: "driven".into(),
@@ -156,6 +170,10 @@ impl InteractiveTool for SketchConstraintTool {
         let mut values = BTreeMap::from([("entities".to_owned(), entities)]);
         if self.is_dimension() {
             values.insert("value".into(), PanelValue::Expression(self.value.clone()));
+            values.insert(
+                MEASURE_FIELD.into(),
+                PanelValue::Choice(self.measure.clone()),
+            );
             values.insert("driven".into(), PanelValue::Toggle(self.driven));
         }
         values
@@ -188,6 +206,12 @@ impl InteractiveTool for SketchConstraintTool {
                 if self.is_dimension() =>
             {
                 self.set_value(raw)
+            }
+            (MEASURE_FIELD, PanelValue::Choice(measure))
+                if self.is_dimension() && MEASURES.contains(&measure.as_str()) =>
+            {
+                self.measure = measure;
+                self.proceed("Option changed")
             }
             ("driven", PanelValue::Toggle(on)) if self.is_dimension() => {
                 self.driven = on;

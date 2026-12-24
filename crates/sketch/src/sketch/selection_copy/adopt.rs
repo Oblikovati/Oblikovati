@@ -58,8 +58,6 @@ fn append_curve(
         OwnedSketchGeometry::Text(text) => target.add_text(SketchText2D {
             id,
             anchor: ids.get(text.anchor)?,
-            style: text.style.clone(),
-            parameter_bindings: text.parameter_bindings.clone(),
             geometry_path: text.geometry_path.as_ref().and_then(|layout| {
                 ids.get(layout.path).ok().map(|path| {
                     let mut copy = layout.clone();
@@ -67,6 +65,7 @@ fn append_curve(
                     copy
                 })
             }),
+            ..text.clone()
         }),
         OwnedSketchGeometry::EquationCurve(curve) => {
             let endpoints = match curve.endpoints {

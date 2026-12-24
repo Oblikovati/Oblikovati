@@ -89,9 +89,12 @@ pub(super) fn planar_outward_normal(face: &Shape) -> Result<Option<[f64; 3]>, St
     }
     let plane = adaptor.plane().map_err(|cause| cause.to_string())?;
     let dir = *plane.position().direction().coordinates();
-    let sign = match face.orientation() {
-        Orientation::Reversed => -1.0,
-        _ => 1.0,
+    // The normal of a mirrored plane is against its main direction.
+    let direct = plane.position().direct();
+    let is_mirrored = !direct.map_err(|cause| cause.to_string())?;
+    let sign = match (face.orientation() == Orientation::Reversed) != is_mirrored {
+        true => -1.0,
+        false => 1.0,
     };
     Ok(Some([dir[0] * sign, dir[1] * sign, dir[2] * sign]))
 }

@@ -79,12 +79,15 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     fn active_sketches(&self) -> Option<&DocumentSketches> {
-        let document = self.state.active_document_id()?;
-        let part = self.state.require_part(document).ok()?;
-        Some(part.document().sketches())
+        let document = self.state.document(self.state.active_document_id()?)?;
+        let part = document.as_part().map(|part| part.document().sketches());
+        part.or_else(|| {
+            let assembly = document.as_assembly()?;
+            Some(assembly.document().sketches())
+        })
     }
 
-    /// The API index of a 2D sketch of the active part: its position in the list of sketches.
+    /// The API index of a 2D sketch of the active part or assembly: its position in the list of sketches.
     ///
     /// # Example
     /// ```
@@ -98,12 +101,12 @@ impl<F: DocumentFiles> Workspace<F> {
         let index = sketches.map(|sketches| sketches.wire_index(DocumentSketchId(sketch)));
         let index = index.and_then(Result::ok);
         index.ok_or_else(|| {
-            let expected = "expected a 2D sketch of the active part";
+            let expected = "expected a 2D sketch of the active part or assembly";
             WorkspaceError::Invalid(format!("sketch {sketch}: {expected}"))
         })
     }
 
-    /// The identity of the 2D sketch at an API index of the active part.
+    /// The identity of the 2D sketch at an API index of the active part or assembly.
     ///
     /// # Example
     /// ```

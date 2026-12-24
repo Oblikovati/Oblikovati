@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `circle-tangent` (circle_tangent_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,8 +33,8 @@ fn circle_inside_profile(world: &mut BddWorld) {
 }
 
 #[then("the first-line prompt returns with three tangent glyphs visible")]
-fn first_line_with_three_glyphs(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_line_with_three_glyphs(_world: &mut BddWorld) {
+    expect::not_implemented("the first-line prompt returns with three tangent glyphs visible");
 }
 
 #[when("the user choose Circle Tangent from its dropdown")]
@@ -62,20 +63,24 @@ fn select_bottom_edge(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the first line")]
+fn prompt_first_line(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the first line");
+}
+
 #[then("Select first line is requested again")]
-fn prompt_first_line(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_first_line_2(world: &mut BddWorld) {
+    expect::status(world, &["Select first line"]);
 }
 
 #[then("the prompt requests the second line")]
-fn prompt_second_line(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_second_line(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the second line");
 }
 
 #[then("the prompt requests the third line to create a circle")]
 #[then("the prompt requests the third line")]
-fn prompt_third_line(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn prompt_third_line(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user invoke Tangent Circle and select its top edge")]
@@ -89,8 +94,8 @@ fn click_same_top_again(world: &mut BddWorld) {
 }
 
 #[then("Select second line remains active without an error dialog")]
-fn second_line_without_error(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn second_line_without_error(_world: &mut BddWorld) {
+    expect::not_implemented("Select second line remains active without an error dialog");
 }
 
 #[when("the user select the distinct left edge and then the right edge")]
@@ -99,13 +104,13 @@ fn select_left_then_right(world: &mut BddWorld) {
 }
 
 #[then("three tangent glyphs appear")]
-fn three_tangent_glyphs(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn three_tangent_glyphs(_world: &mut BddWorld) {
+    expect::not_implemented("three tangent glyphs appear");
 }
 
 #[then("the circle remains visible")]
 fn circle_remains_visible(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::sketch_has(world, "circle", 1);
 }
 
 #[given(
@@ -116,8 +121,8 @@ fn create_square_tangent_circle(world: &mut BddWorld) {
 }
 
 #[then("the circle disappears and its support square remains")]
-fn circle_disappears_square_remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn circle_disappears_square_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the circle disappears and its support square remains");
 }
 
 #[when("the user open Measure and select the circle")]
@@ -127,12 +132,12 @@ fn open_measure_select_circle(world: &mut BddWorld) {
 
 #[then("its displayed diameter is 11.862 mm and radius is 5.931 mm")]
 fn square_circle_diameter_radius(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["diameter", "11.862 mm", "radius", "5.931 mm"]);
 }
 
 #[then("its center is X 0.000 mm, Y -28.770 mm, Z -36.120 mm")]
-fn square_circle_center(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn square_circle_center(_world: &mut BddWorld) {
+    expect::not_implemented("its center is X 0.000 mm, Y -28.770 mm, Z -36.120 mm");
 }
 
 #[given("the ellipse has annotations 8 and 4")]
@@ -146,13 +151,15 @@ fn click_ellipse_bottom(world: &mut BddWorld) {
 }
 
 #[then("Select first line remains active without an error dialog or new circle")]
-fn first_line_remains_active(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn first_line_remains_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Select first line remains active without an error dialog or new circle",
+    );
 }
 
 #[then("Ready appears with the ellipse retained")]
-fn ready_with_ellipse_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_with_ellipse_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready appears with the ellipse retained");
 }
 
 #[given("the sketch contains a rectangle and a separate ellipse")]

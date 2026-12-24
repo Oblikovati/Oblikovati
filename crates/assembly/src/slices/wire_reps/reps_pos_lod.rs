@@ -3,7 +3,7 @@
 
 use super::{
     RepsMutContext, RepsReadContext, decode, encode, err,
-    reps::{alloc_rep_id, find_occ_name, rep_name},
+    reps::{alloc_rep_id, change_occurrence, find_occ_name, rep_name},
     state::{StoredLod, StoredPositional},
 };
 use oblikovati_api::wire::*;
@@ -74,20 +74,7 @@ fn pos_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, Do
                 args.id
             ))
         })?;
-    for (id, value) in ctx.constraints.iter_mut() {
-        if let Some(&val) = found.constraint_values.get(id) {
-            *value = val;
-        }
-    }
-    for (id, kind, _, linear, angular) in ctx.joints.iter_mut() {
-        if let Some(&val) = found.joint_values.get(id) {
-            if kind == "slider" {
-                *linear = val;
-            } else {
-                *angular = val;
-            }
-        }
-    }
+    drive_relations(ctx, &found);
     for row in ctx.occurrences.iter_mut() {
         if let Some(&flex) = found.flexible.get(&row.name) {
             row.flexible = flex;
@@ -105,6 +92,17 @@ fn pos_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, Do
     encode(&PositionalResult {
         representation: positional_info(&activated),
     })
+}
+
+/// The solver runs after the command and moves the components to these values.
+fn drive_relations(ctx: &mut RepsMutContext<'_>, rep: &StoredPositional) {
+    for (id, value) in ctx.constraints.iter_mut() {
+        *value = rep.constraint_values.get(id).copied().unwrap_or(*value);
+    }
+    for (id, kind, _, linear, angular) in ctx.joints.iter_mut() {
+        let driven = if kind == "slider" { linear } else { angular };
+        *driven = rep.joint_values.get(id).copied().unwrap_or(*driven);
+    }
 }
 
 fn pos_delete(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
@@ -135,6 +133,9 @@ fn pos_set_override(
         rep.constraint_values.insert(args.relationship, args.value);
     }
     let updated = rep.clone();
+    if updated.active {
+        drive_relations(ctx, &updated);
+    }
     encode(&PositionalResult {
         representation: positional_info(&updated),
     })
@@ -162,6 +163,9 @@ fn pos_set_flexible(
         })?;
     rep.flexible.insert(occ_name, args.flexible);
     let updated = rep.clone();
+    if updated.active {
+        change_occurrence(ctx, args.occurrence, |row| row.flexible = args.flexible);
+    }
     encode(&PositionalResult {
         representation: positional_info(&updated),
     })
@@ -255,6 +259,9 @@ fn lod_set_suppressed(
         rep.suppressed.remove(&occ_name);
     }
     let updated = rep.clone();
+    if updated.active {
+        change_occurrence(ctx, args.occurrence, |row| row.suppressed = args.suppressed);
+    }
     encode(&LODResult {
         representation: lod_info(&updated),
     })

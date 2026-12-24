@@ -124,19 +124,6 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "modal:MISSING_FILE",
     ),
     ("sketch/dimension-edit/mod.rs", "modal:WARNING"),
-    // The same dimension choice modal is also opened to close it when its draft ends.
-    ("sketch/dimension-edit/mod.rs", "modal:title"),
-    ("sketch/dimension-edit/mod.rs", "modal:title"),
-    (
-        "sketch/dimension-edit/linear_menus.rs",
-        "modal:STYLE_ERROR_TITLE",
-    ),
-    (
-        "sketch/dimension-edit/linear_menus.rs",
-        "modal:STYLE_ERROR_TITLE",
-    ),
-    ("sketch/dimension-edit/linear_menus.rs", "modal:title"),
-    ("sketch/dimension-edit/linear_menus.rs", "modal:title"),
     // Validation prompts are transient modals; their owning tools remain dockable.
     (
         "declarative/operation_dialogs/constraint_dialog.rs",

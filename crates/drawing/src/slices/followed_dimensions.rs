@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Dimensions that follow the model: positions and values from the edges as they are now (#4399).
+//!
+//! The document keeps the anchors and the last known values. Each reader (the wire API, the DXF
+//! file, the sheet) asks here, thus a change of the model needs no edit of the drawing and no undo
+//! step in it.
+
+use super::{
+    wire_dimensions_ext::angle_between_picked_segments,
+    wire_dimensions_fmt::{measure_linear_mm, wire_kind_str},
+    wire_view_geom::ViewSegment,
+};
+use crate::{
+    model::{
+        DrawingBaseViewDefinition, DrawingDimensionDefinition, DrawingDimensionKind,
+        DrawingDocument, DrawingEdgeAnchor,
+    },
+    presentation::ModelEdges,
+};
+use oblikovati_foundation::PlanarCurve;
+use oblikovati_part::EvaluatedPart;
+use std::collections::BTreeMap;
+
+/// A dimension as the sheet shows it now.
+pub(super) struct FollowedDimension {
+    pub dimension: DrawingDimensionDefinition,
+    /// Why the dimension shows its last known value and not the model.
+    pub lost: Option<String>,
+}
+
+/// The edges of the views that have a dimension with an anchor; each view is projected one time.
+type EdgesByView<'a> = BTreeMap<&'a str, Result<ModelEdges<'a>, String>>;
+
+/// All general dimensions of a sheet, in the order of the document.
+pub(super) fn followed_dimensions(
+    doc: &DrawingDocument,
+    sheet: usize,
+    part: Option<&EvaluatedPart>,
+) -> Vec<FollowedDimension> {
+    let mut edges = EdgesByView::new();
+    let dimensions = doc.dimensions_on_sheet(sheet).into_iter();
+    dimensions
+        .map(|dimension| {
+            if dimension.start_on.is_none() && dimension.end_on.is_none() {
+                return kept(dimension, None);
+            }
+            let views = &doc.sheets()[sheet].views;
+            let name = dimension.view_name.as_str();
+            let edges = edges
+                .entry(name)
+                .or_insert_with(|| edges_of(views, name, part));
+            match edges {
+                Ok(edges) => follow(dimension, edges),
+                Err(cause) => kept(dimension, Some(cause.clone())),
+            }
+        })
+        .collect()
+}
+
+/// One dimension of a sheet as it is now.
+pub(super) fn followed_dimension(
+    doc: &DrawingDocument,
+    sheet: usize,
+    part: Option<&EvaluatedPart>,
+    dimension: &DrawingDimensionDefinition,
+) -> DrawingDimensionDefinition {
+    let mut all = followed_dimensions(doc, sheet, part).into_iter();
+    all.find_map(|now| (now.dimension.name == dimension.name).then_some(now.dimension))
+        .unwrap_or_else(|| dimension.clone())
+}
+
+fn edges_of<'a>(
+    views: &'a [DrawingBaseViewDefinition],
+    name: &str,
+    part: Option<&EvaluatedPart>,
+) -> Result<ModelEdges<'a>, String> {
+    let view = views.iter().find(|view| view.name == name);
+    let view = view.ok_or_else(|| format!("view {name:?}: expected a view on the sheet"))?;
+    let part = part.ok_or("model of the drawing: expected an open part")?;
+    ModelEdges::of_view(views, view, part).map_err(|cause| cause.to_string())
+}
+
+fn kept(dimension: &DrawingDimensionDefinition, lost: Option<String>) -> FollowedDimension {
+    let dimension = dimension.clone();
+    FollowedDimension { dimension, lost }
+}
+
+fn follow(dimension: &DrawingDimensionDefinition, edges: &ModelEdges<'_>) -> FollowedDimension {
+    let mut now = dimension.clone();
+    let result = match wire_kind_str(dimension) {
+        "radius" | "diameter" => follow_circle(&mut now, edges),
+        "angular" => follow_angle(&mut now, edges),
+        _ => follow_length(&mut now, edges),
+    };
+    match result {
+        Ok(()) => {
+            move_text(&mut now, dimension);
+            FollowedDimension {
+                dimension: now,
+                lost: None,
+            }
+        }
+        Err(cause) => kept(dimension, Some(cause)),
+    }
+}
+
+/// The two ends on the view plane give the length of the model. An end without an edge has only a
+/// sheet position, thus the length is then the distance on the sheet.
+fn follow_length(
+    now: &mut DrawingDimensionDefinition,
+    edges: &ModelEdges<'_>,
+) -> Result<(), String> {
+    let start = move_end(&mut now.anchor_start_mm, now.start_on.as_ref(), edges)?;
+    let end = move_end(&mut now.anchor_end_mm, now.end_on.as_ref(), edges)?;
+    now.model_value_mm = match (start, end) {
+        (Some(start), Some(end)) => measure_linear_mm(now.kind, start, end, 0.1),
+        _ => measure_linear_mm(
+            now.kind,
+            now.anchor_start_mm,
+            now.anchor_end_mm,
+            edges.scale(),
+        ),
+    };
+    Ok(())
+}
+
+/// Returns the point on the view plane, in model centimetres. A point in a removed part of a break
+/// has no sheet position; its last position stays, but its value is still correct.
+fn move_end(
+    end: &mut [f64; 2],
+    anchor: Option<&DrawingEdgeAnchor>,
+    edges: &ModelEdges<'_>,
+) -> Result<Option<[f64; 2]>, String> {
+    let Some(anchor) = anchor else {
+        return Ok(None);
+    };
+    let point = edges.point_of(anchor).ok_or_else(|| lost_edge(anchor))?;
+    *end = edges.place(point).unwrap_or(*end);
+    Ok(Some(point))
+}
+
+fn follow_circle(
+    now: &mut DrawingDimensionDefinition,
+    edges: &ModelEdges<'_>,
+) -> Result<(), String> {
+    let Some(anchor) = now.start_on.as_ref() else {
+        return Ok(());
+    };
+    let circle = match edges.curve(anchor) {
+        Some(PlanarCurve::Arc(arc)) if arc.is_circular() => *arc,
+        Some(_) => {
+            return Err(format!(
+                "edge {:?}: expected a circle in the view",
+                anchor.edge_key
+            ));
+        }
+        None => return Err(lost_edge(anchor)),
+    };
+    let from = [0, 1].map(|k| now.anchor_end_mm[k] - now.anchor_start_mm[k]);
+    let length = from[0].hypot(from[1]);
+    let center = edges.place(circle.center).unwrap_or(now.anchor_start_mm);
+    let radius = circle.radii[0] * 10.0;
+    now.anchor_start_mm = center;
+    now.anchor_end_mm = [0, 1].map(|k| center[k] + from[k] / length * radius * edges.scale());
+    let is_diameter = wire_kind_str(now) == "diameter";
+    now.model_value_mm = if is_diameter { 2.0 * radius } else { radius };
+    Ok(())
+}
+
+fn follow_angle(
+    now: &mut DrawingDimensionDefinition,
+    edges: &ModelEdges<'_>,
+) -> Result<(), String> {
+    let (Some(first), Some(second)) = (now.start_on.clone(), now.end_on.clone()) else {
+        return Ok(());
+    };
+    let sides = [straight(edges, &first)?, straight(edges, &second)?];
+    let start = move_end(&mut now.anchor_start_mm, Some(&first), edges)?;
+    let end = move_end(&mut now.anchor_end_mm, Some(&second), edges)?;
+    if let (Some(start), Some(end)) = (start, end) {
+        let angle = angle_between_picked_segments(sides[0], sides[1], start, end);
+        now.value_deg = angle.map_err(|cause| cause.to_string())?;
+    }
+    Ok(())
+}
+
+fn straight(edges: &ModelEdges<'_>, anchor: &DrawingEdgeAnchor) -> Result<ViewSegment, String> {
+    match edges.curve(anchor) {
+        Some(PlanarCurve::Segment { start, end }) => Ok(ViewSegment {
+            start: *start,
+            end: *end,
+            hidden: false,
+        }),
+        Some(_) => Err(format!(
+            "edge {:?}: expected a straight edge",
+            anchor.edge_key
+        )),
+        None => Err(lost_edge(anchor)),
+    }
+}
+
+fn lost_edge(anchor: &DrawingEdgeAnchor) -> String {
+    format!("edge {:?}: expected an edge of the model", anchor.edge_key)
+}
+
+/// The text keeps its position relative to the middle of the two ends.
+fn move_text(now: &mut DrawingDimensionDefinition, before: &DrawingDimensionDefinition) {
+    for k in 0..2 {
+        let start = now.anchor_start_mm[k] - before.anchor_start_mm[k];
+        let end = now.anchor_end_mm[k] - before.anchor_end_mm[k];
+        // The text of a radius is at its arrow and not between the centre and the arrow.
+        now.text_position_mm[k] += match now.kind {
+            DrawingDimensionKind::Radius => end,
+            _ => 0.5 * (start + end),
+        };
+    }
+}

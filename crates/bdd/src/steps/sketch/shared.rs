@@ -15,7 +15,7 @@ use oblikovati_api::{
     },
 };
 
-pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
+pub(crate) fn active_sketch_index(world: &BddWorld) -> i64 {
     if let Some(id) = world.sketch.active_sketch_index.filter(|&id| id > 0) {
         return id;
     }
@@ -33,6 +33,17 @@ pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
     world.sketch.active_sketch_index = None;
     let idx = resolve_or_create_sketch(world);
     edit_and_sync(world, idx);
+}
+
+/// Put a copy of a file that is not a document, such as a line type file, in the folder of the
+/// scenario. The application opens it only through a file dialog.
+///
+/// # Example
+/// `stage_file(world, "fixtures/cad/geometry-format/scenario-lines.lin")`
+pub(super) fn stage_file(world: &mut BddWorld, relative: &str) {
+    ensure_active_sketch(world);
+    let copied = world.copy_pinned_fixture(relative);
+    copied.unwrap_or_else(|cause| panic!("copy {relative:?}: {cause}"));
 }
 
 /// Open the pinned fixture `relative` and edit the sketch the step names, failing when

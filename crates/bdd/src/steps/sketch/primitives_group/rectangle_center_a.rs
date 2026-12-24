@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `rectangle-center` (rectangle_center_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,8 +12,8 @@ fn enter_four_tab(world: &mut BddWorld) {
 }
 
 #[then("the second field briefly displays a pointer-derived 0.368 mm preview")]
-fn second_field_preview(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn second_field_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the second field briefly displays a pointer-derived 0.368 mm preview");
 }
 
 #[when("the user replace that field with 0 and press Return")]
@@ -27,7 +28,7 @@ fn open_measure_center(world: &mut BddWorld) {
 
 #[then("its Point coordinates are (0,-17.513,4.675) mm")]
 fn center_point_coords(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::text_shown(world, &["0", "-17.513", "4.675"]);
 }
 
 #[when("the user select the upper-left corner")]
@@ -41,18 +42,20 @@ fn select_lower_right(world: &mut BddWorld) {
 }
 
 #[then("their Point coordinates are (0,-14.513,6.675) and (0,-20.513,2.675) mm")]
-fn opposite_corner_coords(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn opposite_corner_coords(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "their Point coordinates are (0,-14.513,6.675) and (0,-20.513,2.675) mm",
+    );
 }
 
 #[then("the bottom edge remains visibly in place")]
-fn bottom_edge_in_place(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn bottom_edge_in_place(_world: &mut BddWorld) {
+    expect::not_implemented("the bottom edge remains visibly in place");
 }
 
 #[then("its Y coordinate has increased by 1.000 mm at displayed precision")]
-fn center_y_increased(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn center_y_increased(_world: &mut BddWorld) {
+    expect::not_implemented("its Y coordinate has increased by 1.000 mm at displayed precision");
 }
 
 #[when(
@@ -65,13 +68,15 @@ fn center_and_corner(world: &mut BddWorld) {
 #[then(
     "the rectangle is centered on the first point and includes the observed diagonal construction geometry"
 )]
-fn centered(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn centered(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the rectangle is centered on the first point and includes the observed diagonal construction geometry",
+    );
 }
 
 #[then("Ready returns with the rectangle and construction diagonals retained")]
-fn ready_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_retained(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with the rectangle and construction diagonals retained");
 }
 
 #[given("Two Point Center Rectangle is active in an editable sketch")]
@@ -92,8 +97,8 @@ fn click_field(world: &mut BddWorld) {
 }
 
 #[then("no rectangle is committed and corner selection remains active")]
-fn nothing_committed(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn nothing_committed(_world: &mut BddWorld) {
+    expect::not_implemented("no rectangle is committed and corner selection remains active");
 }
 
 #[when("I click a distinct corner outside the input fields")]
@@ -106,15 +111,19 @@ fn distinct_corner(world: &mut BddWorld) {
 
 #[then("a rectangle with construction diagonals is committed")]
 #[then("the rectangle and diagonal construction geometry are committed")]
-fn shape_committed(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn shape_committed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the command requests another center")]
+fn asks_center(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests another center");
+}
+
 #[then("the prompt returns to Select center")]
 #[then("the command returns to Select center")]
-fn asks_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn asks_center_2(world: &mut BddWorld) {
+    expect::status(world, &["Select center"]);
 }
 
 #[when("I select Two Point Center Rectangle and click its center")]
@@ -125,12 +134,12 @@ fn tool_and_center(world: &mut BddWorld) {
 
 #[then("the prompt changes to Select corner and two size fields appear")]
 fn two_fields(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select corner and two size fields appear"]);
 }
 
 #[then("Ready returns without a new rectangle or construction diagonals")]
-fn ready_empty(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_empty(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns without a new rectangle or construction diagonals");
 }
 
 #[when("I click the identical location as the corner")]
@@ -140,13 +149,13 @@ fn identical(world: &mut BddWorld) {
 }
 
 #[then("Select corner remains and both size fields show zero")]
-fn both_zero(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn both_zero(_world: &mut BddWorld) {
+    expect::not_implemented("Select corner remains and both size fields show zero");
 }
 
 #[then("no error dialog appears")]
 fn no_dialog(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::dialog_open(world, false);
 }
 
 #[given("a mouse-created centered rectangle")]
@@ -155,6 +164,6 @@ fn mouse_rectangle(world: &mut BddWorld) {
 }
 
 #[then("its sides and construction diagonals disappear")]
-fn shape_gone(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn shape_gone(_world: &mut BddWorld) {
+    expect::not_implemented("its sides and construction diagonals disappear");
 }

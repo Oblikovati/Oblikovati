@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -30,8 +31,8 @@ fn replace_i_bmp_with_updated(world: &mut BddWorld) {
 }
 
 #[then("the next reference already shows cyan before explicit Update")]
-fn next_reference_shows_cyan(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn next_reference_shows_cyan(_world: &mut BddWorld) {
+    expect::not_implemented("the next reference already shows cyan before explicit Update");
 }
 
 #[when("the user invoke Image1 Update")]
@@ -40,8 +41,8 @@ fn invoke_image1_update(world: &mut BddWorld) {
 }
 
 #[then("the menu closes with the cyan image still visible")]
-fn menu_closes_cyan_visible(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn menu_closes_cyan_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the menu closes with the cyan image still visible");
 }
 
 #[given(
@@ -67,8 +68,10 @@ fn reopen_working_native_doc(world: &mut BddWorld) {
 }
 
 #[then("Resolve Link identifies i.bmp and its containing saved native document")]
-fn resolve_link_identifies_missing_i_bmp(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn resolve_link_identifies_missing_i_bmp(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Resolve Link identifies i.bmp and its containing saved native document",
+    );
 }
 
 #[when("the user click Skip")]
@@ -77,8 +80,8 @@ fn click_resolve_link_skip(world: &mut BddWorld) {
 }
 
 #[then("the native document opens and the saved cyan image remains visible")]
-fn document_opens_saved_cyan_visible(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn document_opens_saved_cyan_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the native document opens and the saved cyan image remains visible");
 }
 
 #[given(
@@ -99,6 +102,6 @@ fn verify_bmp_available_png_withheld(world: &mut BddWorld) {
 }
 
 #[then("it opens directly with both image renderings")]
-fn opens_directly_with_both_images(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn opens_directly_with_both_images(_world: &mut BddWorld) {
+    expect::not_implemented("it opens directly with both image renderings");
 }

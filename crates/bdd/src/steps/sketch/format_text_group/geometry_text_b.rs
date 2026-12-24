@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch `geometry-text` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn verify_closed_x_remains_ready(world: &mut BddWorld) {
 }
 
 #[then("the applied x is removed")]
-fn verify_x_removed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_x_removed(_world: &mut BddWorld) {
+    expect::not_implemented("the applied x is removed");
 }
 
 #[then("x returns to the same visible line-path position")]
-fn verify_x_returned_same_position(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_x_returned_same_position(_world: &mut BddWorld) {
+    expect::not_implemented("x returns to the same visible line-path position");
 }
 
 #[given(
@@ -38,8 +39,8 @@ fn invoke_and_select_horizontal(world: &mut BddWorld) {
 }
 
 #[then("Geometry-Text opens with an empty editor")]
-fn verify_empty_editor(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_empty_editor(_world: &mut BddWorld) {
+    expect::not_implemented("Geometry-Text opens with an empty editor");
 }
 
 #[when("the user focus the editor and type y")]
@@ -48,13 +49,13 @@ fn focus_and_type_y(world: &mut BddWorld) {
 }
 
 #[then("y appears in the editor and OK and Update become enabled")]
-fn verify_y_in_editor_enabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_y_in_editor_enabled(_world: &mut BddWorld) {
+    expect::not_implemented("y appears in the editor and OK and Update become enabled");
 }
 
 #[then("y is not yet displayed on the line")]
-fn verify_y_not_yet_on_line(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_y_not_yet_on_line(_world: &mut BddWorld) {
+    expect::not_implemented("y is not yet displayed on the line");
 }
 
 #[when("the user click Cancel without Update or OK")]
@@ -63,13 +64,13 @@ fn click_cancel_without_update(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns Ready with no visible y text")]
-fn verify_ready_no_y(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_ready_no_y(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns Ready with no visible y text");
 }
 
 #[then("the previously applied x remains")]
-fn verify_x_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_x_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the previously applied x remains");
 }
 
 #[given(
@@ -90,13 +91,13 @@ fn replace_start_angle_30(world: &mut BddWorld) {
 }
 
 #[then("the canvas remains at its previous placement")]
-fn verify_canvas_still_angle0(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_canvas_still_angle0(_world: &mut BddWorld) {
+    expect::not_implemented("the canvas remains at its previous placement");
 }
 
 #[then("a moves along the arc toward its top")]
-fn verify_a_moved_toward_top(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_a_moved_toward_top(_world: &mut BddWorld) {
+    expect::not_implemented("a moves along the arc toward its top");
 }
 
 #[when("the user select second Position and click Update")]
@@ -105,8 +106,8 @@ fn select_second_position_and_update(world: &mut BddWorld) {
 }
 
 #[then("the glyph appears inside the arc with changed orientation")]
-fn verify_glyph_inside_arc(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_glyph_inside_arc(_world: &mut BddWorld) {
+    expect::not_implemented("the glyph appears inside the arc with changed orientation");
 }
 
 #[given(
@@ -127,8 +128,10 @@ fn replace_stretch_with_zero_and_tab(world: &mut BddWorld) {
 }
 
 #[then("a warning states that the expression evaluates out of the expected range")]
-fn verify_stretch_warning_modal(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_stretch_warning_modal(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "a warning states that the expression evaluates out of the expected range",
+    );
 }
 
 #[when("the user acknowledge the warning and correct the selected zero to 1")]
@@ -148,12 +151,12 @@ fn reopen_arc_text(world: &mut BddWorld) {
 
 #[then("Start Angle displays 30.00 degrees and Stretch displays 100")]
 fn verify_reopened_angle30_stretch100(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Start Angle", "30.00", "Stretch", "100"]);
 }
 
 #[then("the second Position remains selected")]
-fn verify_second_position_remains(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_second_position_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the second Position remains selected");
 }
 
 #[given(
@@ -179,8 +182,10 @@ fn select_bold_italic_underline(world: &mut BddWorld) {
 }
 
 #[then("the selected editor text changes while the applied canvas remains unchanged")]
-fn verify_editor_changed_canvas_unchanged(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn verify_editor_changed_canvas_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the selected editor text changes while the applied canvas remains unchanged",
+    );
 }
 
 #[when("the user select the observed 6.10 mm size row")]
@@ -194,11 +199,13 @@ fn choose_red_color(world: &mut BddWorld) {
 }
 
 #[then("the editor is enlarged and the color swatch is red")]
-fn verify_editor_enlarged_and_red(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_editor_enlarged_and_red(_world: &mut BddWorld) {
+    expect::not_implemented("the editor is enlarged and the color swatch is red");
 }
 
 #[then("the canvas displays the combined larger red emphasized and underlined glyphs")]
-fn verify_canvas_red_bold_italic_underlined(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn verify_canvas_red_bold_italic_underlined(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the canvas displays the combined larger red emphasized and underlined glyphs",
+    );
 }

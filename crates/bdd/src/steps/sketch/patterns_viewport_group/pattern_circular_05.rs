@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 5) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("reopening retains 6 ul and 360,00 deg with Fitted cleared")]
-fn reopening_retains_6_360_unfitted(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn reopening_retains_6_360_unfitted(_world: &mut BddWorld) {
+    expect::not_implemented("reopening retains 6 ul and 360,00 deg with Fitted cleared");
 }
 
 #[given(
@@ -28,18 +29,18 @@ fn enable_fitted_and_accept(world: &mut BddWorld) {
 }
 
 #[then("six separated line positions appear around the origin")]
-fn six_separated_lines(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn six_separated_lines(_world: &mut BddWorld) {
+    expect::not_implemented("six separated line positions appear around the origin");
 }
 
 #[then("the seed-side appearance returns")]
-fn seed_side_appearance_returns(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn seed_side_appearance_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the seed-side appearance returns");
 }
 
 #[then("the distributed line positions return")]
-fn distributed_lines_return(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn distributed_lines_return(_world: &mut BddWorld) {
+    expect::not_implemented("the distributed line positions return");
 }
 
 #[given("the user opens Circular Pattern with no geometry or axis selected")]
@@ -59,8 +60,8 @@ fn select_circle_and_interior_point(world: &mut BddWorld) {
 }
 
 #[then("count6 and angle360 become enabled with six distinct circle previews")]
-fn count_6_angle_360_six_distinct_circles(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn count_6_angle_360_six_distinct_circles(_world: &mut BddWorld) {
+    expect::not_implemented("count6 and angle360 become enabled with six distinct circle previews");
 }
 
 #[given("the recorded circular pattern has count 4 and angle 180 degrees")]
@@ -90,7 +91,7 @@ fn reopen_edit_pattern(world: &mut BddWorld) {
 
 #[then("the count is 5 ul and the angle remains 180 degrees")]
 fn count_5_angle_180(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "5 ul", "angle", "180"]);
 }
 
 #[when("the user click Cancel without changing properties")]
@@ -101,8 +102,8 @@ fn cancel_unchanged(world: &mut BddWorld) {
 
 #[then("the edited pattern remains in the sketch")]
 #[then("the persisted pattern remains in the sketch")]
-fn pattern_remains_in_sketch(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn pattern_remains_in_sketch(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -124,7 +125,7 @@ fn undo_and_open_edit(world: &mut BddWorld) {
 
 #[then("the count is 4 ul and the angle is 180 degrees")]
 fn count_4_angle_180(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["count", "4 ul", "angle", "180"]);
 }
 
 #[when("the user click Cancel and press Ctrl+Y")]

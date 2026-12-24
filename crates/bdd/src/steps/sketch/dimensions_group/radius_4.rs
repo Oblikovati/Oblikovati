@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-radius` part 4 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,12 +18,13 @@ fn d_selects_circle_opens_type(world: &mut BddWorld) {
 
 #[then("Diameter is checked and Radius is offered")]
 fn diameter_checked_radius_offered(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Diameter"], true);
+    expect::text_shown(world, &["Radius"]);
 }
 
 #[then("Arc Length is not listed")]
 fn arc_length_not_listed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_absent(world, &["Arc Length"]);
 }
 
 #[when("Radius is selected")]
@@ -31,8 +33,8 @@ fn select_radius_for_circle(world: &mut BddWorld) {
 }
 
 #[then("the preview becomes a radial leader rounded 16.771")]
-fn preview_radial_leader_16_771(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn preview_radial_leader_16_771(_world: &mut BddWorld) {
+    expect::not_implemented("the preview becomes a radial leader rounded 16.771");
 }
 
 #[when("placement is performed")]
@@ -41,8 +43,8 @@ fn perform_circle_placement(world: &mut BddWorld) {
 }
 
 #[then("d74 opens with 16.7706943 mm selected")]
-fn d74_opens_16_7706943(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn d74_opens_16_7706943(_world: &mut BddWorld) {
+    expect::not_implemented("d74 opens with 16.7706943 mm selected");
 }
 
 #[given(
@@ -63,8 +65,8 @@ fn keys_1_5_return(world: &mut BddWorld) {
 }
 
 #[then("annotation 15 remains and the circle shrinks")]
-fn annotation_15_circle_shrinks(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn annotation_15_circle_shrinks(_world: &mut BddWorld) {
+    expect::not_implemented("annotation 15 remains and the circle shrinks");
 }
 
 #[when("the command is exited and Measure selects the circle")]
@@ -74,12 +76,15 @@ fn exit_and_measure_circle(world: &mut BddWorld) {
 
 #[then("Curve Radius is 15.000 mm and Diameter is 30.000 mm")]
 fn measure_circle_15_30(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(
+        world,
+        &["Curve Radius", "15.000 mm", "Diameter", "30.000 mm"],
+    );
 }
 
 #[then("Length is 94.248 mm and Angle is 360.00 deg")]
 fn measure_circle_94_248_360(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["Length", "94.248 mm", "Angle", "360.00"]);
 }
 
 #[given("the user edits d74 from 16.7706943 mm to 15 mm and accepts it in this session")]
@@ -88,13 +93,13 @@ fn edit_d74_to_15_in_session(world: &mut BddWorld) {
 }
 
 #[then("the larger circle and annotation 16.771 return")]
-fn larger_circle_and_16_771_return(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn larger_circle_and_16_771_return(_world: &mut BddWorld) {
+    expect::not_implemented("the larger circle and annotation 16.771 return");
 }
 
 #[then("the smaller circle and annotation 15 return")]
-fn smaller_circle_and_15_return(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn smaller_circle_and_15_return(_world: &mut BddWorld) {
+    expect::not_implemented("the smaller circle and annotation 15 return");
 }
 
 #[given(
@@ -121,17 +126,12 @@ fn select_arc_radius_dimension(world: &mut BddWorld) {
 
 #[then("geometric constraint glyphs are hidden")]
 fn glyphs_are_hidden(world: &mut BddWorld) {
-    if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
-            world,
-        );
-    }
-    ops::assert_sketch_healthy(world);
+    expect::constraint_glyphs(world, false);
 }
 
 #[then("geometric constraint glyphs are shown")]
 fn glyphs_are_shown(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::constraint_glyphs(world, true);
 }
 
 #[then("no sketch object is selected")]
@@ -139,12 +139,12 @@ fn no_sketch_object_selected(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::common_steps::then_sketch3d_selection_empty(world);
     }
-    ops::assert_sketch_healthy(world);
+    expect::not_implemented("no sketch object is selected");
 }
 
 #[then("the radius dimension and arc remain visible in place")]
-fn radius_and_arc_remain_in_place(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn radius_and_arc_remain_in_place(_world: &mut BddWorld) {
+    expect::not_implemented("the radius dimension and arc remain visible in place");
 }
 
 #[given(

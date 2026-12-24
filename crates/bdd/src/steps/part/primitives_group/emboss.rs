@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `emboss` (emboss) Cucumber steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
-        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
-        select_first_body_face,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, cancel_part_panel,
+        click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -24,13 +24,13 @@ fn emboss_is_started(world: &mut BddWorld) {
 }
 
 #[then("Sketch Doctor identifies an open loop in the profile")]
-fn sketch_doctor_identifies_open_loop(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+fn sketch_doctor_identifies_open_loop(_world: &mut BddWorld) {
+    expect::not_implemented("Sketch Doctor identifies an open loop in the profile");
 }
 
 #[then("Cancel is selected to return to the model")]
-fn cancel_sketch_doctor_returns_to_model(world: &mut BddWorld) {
-    assert_widget_visible(world, "Cancel");
+fn cancel_sketch_doctor_returns_to_model(_world: &mut BddWorld) {
+    expect::not_implemented("Cancel is selected to return to the model");
 }
 
 #[given("a circular sketch on a planar face of a solid body")]
@@ -44,14 +44,13 @@ fn start_emboss_accept_first_op_1mm(world: &mut BddWorld) {
 }
 
 #[then("a raised circular feature appears on the face")]
-fn raised_circular_feature_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+fn raised_circular_feature_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a raised circular feature appears on the face");
 }
 
 #[then("Emboss1 appears in the model browser")]
 fn emboss1_appears_in_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Emboss1"], true);
 }
 
 #[given("Emboss1 is a raised circular feature")]
@@ -65,8 +64,8 @@ fn double_click_emboss1_choose_second_op(world: &mut BddWorld) {
 }
 
 #[then("the face displays a circular recess")]
-fn face_displays_circular_recess(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+fn face_displays_circular_recess(_world: &mut BddWorld) {
+    expect::not_implemented("the face displays a circular recess");
 }
 
 #[given("the circular profile is selected in Emboss")]
@@ -80,8 +79,8 @@ fn choose_third_operation(world: &mut BddWorld) {
 }
 
 #[then("the dialog shows a Taper field initially displaying 0,0")]
-fn dialog_shows_taper_0_0(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+fn dialog_shows_taper_0_0(_world: &mut BddWorld) {
+    expect::not_implemented("the dialog shows a Taper field initially displaying 0,0");
 }
 
 #[when("I return to the first operation and reverse direction")]
@@ -90,8 +89,8 @@ fn return_to_first_op_and_reverse(world: &mut BddWorld) {
 }
 
 #[then("the direction marker reverses on the selected profile")]
-fn direction_marker_reverses(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+fn direction_marker_reverses(_world: &mut BddWorld) {
+    expect::not_implemented("the direction marker reverses on the selected profile");
 }
 
 #[given("Emboss1 is a circular recess on a planar face")]
@@ -106,12 +105,12 @@ fn edit_to_third_op_zero_taper_and_accept(world: &mut BddWorld) {
 
 #[then("the MCAD Software reports \"Edit Emboss Feature Failed\"")]
 fn reports_edit_emboss_feature_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+    expect::text_shown(world, &["Edit Emboss Feature Failed"]);
 }
 
 #[then("Edit returns to the Emboss settings")]
-fn edit_returns_to_emboss_settings(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+fn edit_returns_to_emboss_settings(_world: &mut BddWorld) {
+    expect::not_implemented("Edit returns to the Emboss settings");
 }
 
 #[given("Emboss1 is open for editing with a circular profile")]
@@ -147,8 +146,10 @@ fn replace_depth_zero_and_click_ok(world: &mut BddWorld) {
 }
 
 #[then("the MCAD Software reports that the expression is out of the expected range")]
-fn reports_expression_out_of_range(world: &mut BddWorld) {
-    assert_widget_visible(world, "Emboss");
+fn reports_expression_out_of_range(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the MCAD Software reports that the expression is out of the expected range",
+    );
 }
 
 #[when("I dismiss the warning, replace zero with 1 and click Cancel")]

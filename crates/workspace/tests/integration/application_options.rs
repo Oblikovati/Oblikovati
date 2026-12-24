@@ -55,7 +55,7 @@ fn an_option_that_nothing_reads_is_refused_by_name() {
             ("display", "lockToSelection", json!(true)),
             ("display", "cubeSizePx", json!(5)),
             ("display", "cubeInactiveOpacity", json!(1.5)),
-            ("part", "chamferFlatCorners", json!(true)),
+            ("part", "chamferFlatCorners", json!(false)),
             ("sketch", "autoProjectOrigin", json!(true)),
             ("save", "thumbnail", json!(77)),
             ("save", "oldVersionsToKeep", json!(-1)),
@@ -186,4 +186,13 @@ fn the_options_stay_after_a_restart() {
     let refusal = next.restore_options(with(saved, "display", display));
     assert!(refusal.unwrap_err().contains("cubeSizePx 3"));
     assert_eq!(next.display_options().cube_size_px, 200);
+}
+
+#[test]
+fn an_old_options_file_does_not_turn_the_flat_chamfer_corners_off() {
+    let mut desktop = Workspace::new(MemoryDocumentFiles::default());
+    let saved = desktop.saved_options().unwrap();
+    let part = with(saved["part"].clone(), "chamferFlatCorners", json!(false));
+    desktop.restore_options(with(saved, "part", part)).unwrap();
+    assert!(desktop.part_options().chamfer_flat_corners);
 }

@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `concentric` (concentric_core_b) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{then, when};
 
@@ -11,18 +12,18 @@ fn concentric_select_only_first_circle(world: &mut BddWorld) {
 }
 
 #[then("the command requests its second arc, circle, or ellipse")]
-fn expect_second_curve_prompt(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_second_curve_prompt(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests its second arc, circle, or ellipse");
 }
 
 #[then("the first circle is highlighted blue")]
-fn expect_first_circle_highlighted(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_first_circle_highlighted(_world: &mut BddWorld) {
+    expect::not_implemented("the first circle is highlighted blue");
 }
 
 #[then("both circles remain at their separate original locations")]
-fn expect_circles_at_original_locations(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_circles_at_original_locations(_world: &mut BddWorld) {
+    expect::not_implemented("both circles remain at their separate original locations");
 }
 
 #[when("the user invoke Concentric again and select the first then second circle edge")]
@@ -37,8 +38,8 @@ fn expect_first_moves_to_second_with_glyphs(world: &mut BddWorld) {
 }
 
 #[then("the command requests the first curve for another relation")]
-fn expect_first_curve_for_another(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_first_curve_for_another(_world: &mut BddWorld) {
+    expect::not_implemented("the command requests the first curve for another relation");
 }
 
 #[when("the user exit the command and measure both distinct circle edges")]
@@ -48,17 +49,17 @@ fn exit_and_measure_both_circles(world: &mut BddWorld) {
 
 #[then("their center distance is 0.000 mm")]
 fn expect_their_center_distance_zero(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000 mm"]);
 }
 
 #[then("both original diameters and radii are retained")]
-fn expect_diameters_and_radii_retained(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_diameters_and_radii_retained(_world: &mut BddWorld) {
+    expect::not_implemented("both original diameters and radii are retained");
 }
 
 #[then("the unequal-radius curves have minimum distance 0.159 mm")]
-fn expect_unequal_min_distance(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn expect_unequal_min_distance(_world: &mut BddWorld) {
+    expect::not_implemented("the unequal-radius curves have minimum distance 0.159 mm");
 }
 
 #[when("the user exit the command")]
@@ -67,8 +68,8 @@ fn exit_concentric_command(world: &mut BddWorld) {
 }
 
 #[then("the first circle shares the second circle center")]
-fn expect_first_shares_second_center(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_first_shares_second_center(_world: &mut BddWorld) {
+    expect::not_implemented("the first circle shares the second circle center");
 }
 
 #[when("the user press Control Z once")]
@@ -83,13 +84,13 @@ fn open_measure_pick_circles(world: &mut BddWorld) {
 }
 
 #[then("Measure reports center distance 15.198 mm")]
-fn expect_center_distance_15198(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_center_distance_15198(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports center distance 15.198 mm");
 }
 
 #[then("the first center is (0.000, -36.678, -3.569) mm")]
 fn expect_first_center_separated(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::text_shown(world, &["0.000", "-36.678", "-3.569"]);
 }
 
 #[when("the user close Measure and press Control Y once")]
@@ -98,11 +99,11 @@ fn close_measure_and_redo(world: &mut BddWorld) {
 }
 
 #[then("Measure reports center distance 0.000 mm and curve distance 0.159 mm")]
-fn expect_zero_center_and_curve_distance(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_zero_center_and_curve_distance(_world: &mut BddWorld) {
+    expect::not_implemented("Measure reports center distance 0.000 mm and curve distance 0.159 mm");
 }
 
 #[then("the diameters 4.095 mm and 4.413 mm remain unchanged")]
-fn expect_diameters_unchanged(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn expect_diameters_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the diameters 4.095 mm and 4.413 mm remain unchanged");
 }

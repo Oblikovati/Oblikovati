@@ -14,6 +14,7 @@ mod preferences;
 pub(in crate::runtime) mod properties;
 mod representations;
 mod requests;
+pub(in crate::runtime) mod sheet_tools;
 mod sketch_selection;
 mod spatial_sketches;
 mod themes;
@@ -127,6 +128,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.workspace.set_sketch_options(options.clone())
             }
             GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
+            GuiShellAction::PointAtSheet(drawing, at) => {
+                self.require_active(*drawing)?;
+                self.frame.sheet_tool.point_at(*at);
+                Ok(())
+            }
             GuiShellAction::RunCommand(command) => self.start_command(command),
             GuiShellAction::EditDimensionValue(value) => self.edit_dimension_value(value),
             _ => self.run_file_action(action),

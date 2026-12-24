@@ -24,7 +24,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         choice: &GuiBrowserChoice,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        let request = model_state_request(choice).or_else(|| visibility_request(choice));
+        let request = model_state_request(choice)
+            .or_else(|| visibility_request(choice))
+            .or_else(|| scan_request(choice));
         if let Some(request) = request {
             return self.run_request(&request?);
         }
@@ -61,6 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let item = format!("occurrence/{}", self.occurrence_id(path)?);
                 self.click_row(document, item, ClickMode::Replace)
             }
+            GuiBrowserChoice::EditOccurrence(path) => self.edit_browser_component(path),
             GuiBrowserChoice::Nothing => {
                 self.clear_model_items();
                 Ok(())
@@ -156,6 +159,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 fn decode<T: serde::de::DeserializeOwned>(method: &str, reply: &[u8]) -> Result<T, String> {
     serde_json::from_slice(reply)
         .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))
+}
+
+fn scan_request(choice: &GuiBrowserChoice) -> Option<Request> {
+    Some(match choice {
+        GuiBrowserChoice::ScanVisible { name, visible } => {
+            let args = SetPointCloudVisibleArgs {
+                name: name.clone(),
+                visible: *visible,
+            };
+            WireRequest::new(METHOD_POINT_CLOUDS_SET_VISIBLE, &args)
+        }
+        GuiBrowserChoice::DeleteScan(name) => WireRequest::new(
+            METHOD_POINT_CLOUDS_DELETE,
+            &PointCloudNameArgs { name: name.clone() },
+        ),
+        _ => return None,
+    })
 }
 
 fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {

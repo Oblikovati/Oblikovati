@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `body_properties` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -72,8 +73,8 @@ fn open_list(world: &mut BddWorld) {
 }
 
 #[then("a scrollable list of named appearances is displayed")]
-fn named_list(world: &mut BddWorld) {
-    assert_appearances_listed(world);
+fn named_list(_world: &mut BddWorld) {
+    expect::not_implemented("a scrollable list of named appearances is displayed");
 }
 
 #[when("I choose Black")]
@@ -84,12 +85,12 @@ fn choose_black(world: &mut BddWorld) {
 
 #[then("Body Appearance displays Black")]
 fn displays_black(world: &mut BddWorld) {
-    assert_appearances_listed(world);
+    expect::text_shown(world, &["Black"]);
 }
 
 #[then("Body Appearance displays As Part")]
 fn displays_as_part(world: &mut BddWorld) {
-    assert_appearances_listed(world);
+    expect::text_shown(world, &["As Part"]);
 }
 
 #[when("I select Black in Body Appearance")]
@@ -105,18 +106,18 @@ fn select_as_part(world: &mut BddWorld) {
 }
 
 #[then("the solid is displayed with the Black appearance")]
-fn solid_black(world: &mut BddWorld) {
-    assert_appearances_listed(world);
+fn solid_black(_world: &mut BddWorld) {
+    expect::not_implemented("the solid is displayed with the Black appearance");
 }
 
 #[then("the solid is displayed with the part appearance")]
-fn solid_part(world: &mut BddWorld) {
-    assert_appearances_listed(world);
+fn solid_part(_world: &mut BddWorld) {
+    expect::not_implemented("the solid is displayed with the part appearance");
 }
 
 #[then("the body row remains selected in the model browser")]
-fn row_selected(world: &mut BddWorld) {
-    assert_a11y_active(world);
+fn row_selected(_world: &mut BddWorld) {
+    expect::not_implemented("the body row remains selected in the model browser");
 }
 
 #[when("I close the dialog using its title-bar close control")]

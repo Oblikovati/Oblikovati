@@ -2,6 +2,7 @@
 //! Document tabs black-box Cucumber steps (part 5 of 10) (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,17 +22,13 @@ fn when_home_and_previews_click_left_arrow_2(world: &mut BddWorld) {
 }
 
 #[then("earlier tabs, including Home, become visible")]
-fn then_home_and_previews_earlier_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Home"], "then_home_and_previews_earlier_visible");
+fn then_home_and_previews_earlier_visible(_world: &mut BddWorld) {
+    expect::not_implemented("earlier tabs, including Home, become visible");
 }
 
 #[then("the presentation remains active in the workspace")]
-fn then_home_and_previews_presentation_stays(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["presentation", "workspace"],
-        "then_home_and_previews_presentation_stays",
-    );
+fn then_home_and_previews_presentation_stays(_world: &mut BddWorld) {
+    expect::not_implemented("the presentation remains active in the workspace");
 }
 
 #[given("an open part's tab is outside the visible portion of the strip")]

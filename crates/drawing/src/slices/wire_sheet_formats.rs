@@ -4,6 +4,7 @@
 use crate::{
     model::{DrawingDocument, DrawingSheetFormat, DrawingSheetRecipe},
     slices::{
+        DrawingSheetModel,
         wire::{decode_json, encode_json, wire_err},
         wire_dxf::build_active_sheet_dxf,
         wire_sheets::{list_sheets_result, to_sheet_info},
@@ -26,7 +27,8 @@ pub(super) fn try_dispatch_sheet_format_query(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     if method == METHOD_DRAWING_EXPORT_DXF {
-        return Some(handle_export_dxf(doc, source_part, json));
+        let model = DrawingSheetModel::of_part(doc, source_part);
+        return Some(model.and_then(|model| export_dxf(doc, &model, json)));
     }
     None
 }
@@ -96,9 +98,9 @@ fn next_unique_sheet_name(doc: &DrawingDocument, requested: String) -> String {
     }
 }
 
-fn handle_export_dxf(
+pub(super) fn export_dxf(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    model: &DrawingSheetModel<'_>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: ExportDrawingDXFArgs = decode_json(METHOD_DRAWING_EXPORT_DXF, json)?;
@@ -108,7 +110,7 @@ fn handle_export_dxf(
             format!("non-empty DXF file path, got {:?}", args.path),
         ));
     }
-    let exported = build_active_sheet_dxf(doc, source_part, &args.version)?;
+    let exported = build_active_sheet_dxf(doc, model, &args.version)?;
     write_dxf_file(&args.path, &exported.content)?;
     encode_json(&ExportDrawingDXFResult {
         path: args.path,

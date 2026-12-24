@@ -77,13 +77,13 @@ fn drag_tab_into_the_workspace(rt: &mut Runtime, name: &str) {
 fn a_double_click_on_a_view_of_the_sheet_edits_it() {
     let _guard = lock_gui_runtime();
     let (mut rt, [part, drawing]) = part_and_drawing();
-    let sheet = rt.frame.shown_sheets[&drawing].sheet.clone();
-    assert_eq!(sheet.issue, None);
+    let sheet = rt.frame.shown_sheets[&drawing].sheet.clone().unwrap();
     // The border has four lines, thus more lines are the view of the part.
     assert!(sheet.strokes.len() > 4, "{sheet:?}");
     let mut pick = GuiSheetPick {
         drawing,
         sheet_mm: [150.0, 100.0],
+        mm_per_pixel: 0.5,
         double_click: true,
     };
     rt.run_action(&GuiShellAction::PickSheet(pick)).unwrap();
@@ -101,14 +101,14 @@ fn a_double_click_on_a_view_of_the_sheet_edits_it() {
 fn a_sheet_is_laid_out_again_only_after_a_change() {
     let _guard = lock_gui_runtime();
     let (mut rt, [_, drawing]) = part_and_drawing();
-    let first = rt.frame.shown_sheets[&drawing].sheet.clone();
+    let first = rt.frame.shown_sheets[&drawing].sheet.clone().unwrap();
     frames(&mut rt, 2);
-    let same = &rt.frame.shown_sheets[&drawing].sheet;
-    assert!(std::sync::Arc::ptr_eq(&first, same));
+    let same = rt.active_sheet().unwrap();
+    assert!(std::sync::Arc::ptr_eq(&first, &same));
     let view = json!({"name": "Second", "scale": 1.0, "centerXmm": 250.0, "centerYmm": 100.0});
     call_wire(&mut rt, METHOD_DRAWING_VIEWS_ADD_BASE, view);
     frames(&mut rt, 1);
-    let changed = &rt.frame.shown_sheets[&drawing].sheet;
+    let changed = rt.active_sheet().unwrap();
     assert!(changed.strokes.len() > first.strokes.len());
 }
 

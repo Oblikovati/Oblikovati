@@ -55,8 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         let base_scene = scene_upload::build_viewport_scene(snapshot);
-        let sectioned = self.clip_scene_for_active_section(base_scene);
-        self.current_scene = self.clip_scene_for_live_planes(sectioned);
+        self.current_scene = self.clip_display_scene(base_scene);
         self.frame.scene_bounds = super::origin_items::scene_bounds(&self.current_scene);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();
@@ -162,7 +161,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
+    pub(super) fn open_document_shell_action(&mut self, req: &OpenDocumentArgs) {
         let path = Path::new(&req.full_document_name);
         let opened = self.workspace.open_document_with_options(
             path,
@@ -196,7 +195,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn finish_active_sketch_shell_action(&mut self) {
+    pub(super) fn finish_active_sketch_shell_action(&mut self) {
         let left = self.leave_edited_sketch();
         self.frame.sketch_move = None;
         self.clear_sketch_operation_prompts();

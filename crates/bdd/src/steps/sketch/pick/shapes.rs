@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The sketch curves at their screen positions, and the places that the steps name (#4401).
+
+use super::view::{Pixel, SketchView};
+use oblikovati_api::wire::SketchEntityInfo;
+
+type Segment = [Pixel; 2];
+
+/// Two ends nearer than this are one corner of the sketch, in pixels.
+const SAME_PLACE: f64 = 1.5;
+/// Part of a line from its first end to the pick: away from the ends, and away from the
+/// constraint glyph at the middle.
+const PICK_PART: f64 = 0.35;
+/// Direction from the center of a circle to the pick: away from the axes of the sketch.
+const PERIMETER_ANGLE: f64 = 0.7;
+
+/// One side of a rectangle, as the user sees it.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::steps::sketch) enum Side {
+    Top,
+    Left,
+    Right,
+}
+
+/// Lines, round curves, and points of the active sketch, in screen pixels.
+#[derive(Default)]
+pub(super) struct ScreenSketch {
+    pub(super) lines: Vec<Segment>,
+    /// The center and one place of the perimeter.
+    pub(super) circles: Vec<Segment>,
+    /// The center and the middle of the arc.
+    pub(super) arcs: Vec<Segment>,
+    pub(super) points: Vec<Pixel>,
+}
+
+impl ScreenSketch {
+    /// # Example
+    /// `ScreenSketch::new(&entities, &view).edge(Side::Top)?`
+    pub(super) fn new(entities: &[SketchEntityInfo], view: &SketchView) -> Self {
+        let mut shapes = Self::default();
+        for entity in entities {
+            shapes.add(entity, view);
+        }
+        shapes
+    }
+
+    fn add(&mut self, entity: &SketchEntityInfo, view: &SketchView) {
+        let places = sketch_points(entity);
+        let pair = |a, b| Some([view.pixel(a)?, view.pixel(b)?]);
+        match (entity.kind.as_str(), places.as_slice()) {
+            ("line", [from, to]) => self.lines.extend(pair(*from, *to)),
+            ("circle", [center]) => {
+                let edge = along(*center, PERIMETER_ANGLE, entity.radius);
+                self.circles.extend(pair(*center, edge));
+            }
+            ("arc", [center, start, end]) => {
+                let middle = middle_of_arc(*center, *start, *end, entity.radius);
+                self.arcs.extend(pair(*center, middle));
+            }
+            ("point", [at]) => self.points.extend(view.pixel(*at)),
+            _ => {}
+        }
+    }
+
+    /// A place on the side `side` of the rectangle of the sketch.
+    pub(super) fn edge(&self, side: Side) -> Result<Pixel, String> {
+        self.edge_line(side).map(|line| part_of(line, PICK_PART))
+    }
+
+    fn edge_line(&self, side: Side) -> Result<Segment, String> {
+        let rank = |line: &Segment| {
+            let [x, y] = part_of(*line, 0.5);
+            match side {
+                Side::Top => y,
+                Side::Left => x,
+                Side::Right => -x,
+            }
+        };
+        let edges = self
+            .lines
+            .iter()
+            .filter(|line| self.is_rectangle_edge(line));
+        let found = edges.min_by(|a, b| rank(a).total_cmp(&rank(b)));
+        found.copied().ok_or_else(|| self.missing("a rectangle"))
+    }
+
+    fn is_rectangle_edge(&self, line: &Segment) -> bool {
+        line.iter().all(|end| {
+            let others = self.lines.iter().filter(|other| *other != line);
+            others.flatten().any(|at| distance(*at, *end) <= SAME_PLACE)
+        })
+    }
+
+    pub(super) fn upper_left_corner(&self) -> Result<Pixel, String> {
+        let [a, b] = self.edge_line(Side::Top)?;
+        Ok(if a[0] <= b[0] { a } else { b })
+    }
+
+    fn loose_line(&self) -> Result<Segment, String> {
+        let mut lines = self.lines.iter();
+        let found = lines.find(|line| !self.is_rectangle_edge(line));
+        let missing = || self.missing("a line that is not a rectangle side");
+        found.copied().ok_or_else(missing)
+    }
+
+    /// A place on the separate line, away from its ends.
+    pub(super) fn line(&self) -> Result<Pixel, String> {
+        self.loose_line().map(|line| part_of(line, PICK_PART))
+    }
+
+    pub(super) fn line_end(&self) -> Result<Pixel, String> {
+        self.loose_line().map(|[_, end]| end)
+    }
+
+    /// The place where the separate line crosses the left side of the rectangle.
+    pub(super) fn crossing(&self) -> Result<Pixel, String> {
+        let [line, edge] = [self.loose_line()?, self.edge_line(Side::Left)?];
+        crossing_of(line, edge).ok_or_else(|| {
+            format!("sketch crossing: expected {line:?} to cross the left side {edge:?}")
+        })
+    }
+
+    /// The end of a branch line that is on a side of the rectangle.
+    pub(super) fn junction(&self) -> Result<Pixel, String> {
+        let sides: Vec<&Segment> = self.rectangle_sides().collect();
+        let branches = self
+            .lines
+            .iter()
+            .filter(|line| !self.is_rectangle_edge(line));
+        let on_side = |end: &&Pixel| sides.iter().any(|side| gap(**end, **side) <= SAME_PLACE);
+        let found = branches.flatten().find(on_side);
+        let missing = || self.missing("a branch line that starts on a rectangle side");
+        found.copied().ok_or_else(missing)
+    }
+
+    fn rectangle_sides(&self) -> impl Iterator<Item = &Segment> {
+        self.lines
+            .iter()
+            .filter(|line| self.is_rectangle_edge(line))
+    }
+
+    pub(super) fn circle_center(&self) -> Result<Pixel, String> {
+        let first = self.circles.first().map(|[center, _]| *center);
+        first.ok_or_else(|| self.missing("a circle"))
+    }
+
+    pub(super) fn circle_perimeter(&self) -> Result<Pixel, String> {
+        let first = self.circles.first().map(|[_, edge]| *edge);
+        first.ok_or_else(|| self.missing("a circle"))
+    }
+
+    pub(super) fn arc(&self) -> Result<Pixel, String> {
+        let first = self.arcs.first().map(|[_, middle]| *middle);
+        first.ok_or_else(|| self.missing("an arc"))
+    }
+
+    /// The end of the radius leader on the arc, for a value at `text`.
+    pub(super) fn leader_end(&self, text: Pixel) -> Result<Pixel, String> {
+        let first = self.arcs.first().ok_or_else(|| self.missing("an arc"))?;
+        let [center, middle] = *first;
+        let part = distance(center, middle) / distance(center, text);
+        if part.is_finite() {
+            return Ok(part_of([center, text], part));
+        }
+        Err(format!(
+            "radius leader: expected a value away from {center:?}"
+        ))
+    }
+
+    /// The place of a coarse net over the middle of `window` that is farthest from each
+    /// curve and from `taken`.
+    pub(super) fn empty_place(&self, window: [f64; 4], taken: &[Pixel]) -> Pixel {
+        let [left, top, width, height] = window;
+        let net = (0..9).flat_map(|row| (0..9).map(move |column| [column, row]));
+        let places = net.map(|[column, row]| {
+            [
+                left + width * (0.35 + 0.04 * f64::from(column)),
+                top + height * (0.35 + 0.05 * f64::from(row)),
+            ]
+        });
+        let room = |at: &Pixel| self.clearance(*at, taken);
+        let best = places.max_by(|a, b| room(a).total_cmp(&room(b)));
+        best.unwrap_or([left + width * 0.5, top + height * 0.5])
+    }
+
+    fn clearance(&self, at: Pixel, taken: &[Pixel]) -> f64 {
+        let lines = self.lines.iter().map(|line| gap(at, *line));
+        let round = self.circles.iter().chain(&self.arcs);
+        let round = round.map(|[center, edge]| distance(at, *center) - distance(*center, *edge));
+        let places = self.points.iter().chain(taken);
+        let places = places.map(|place| distance(at, *place));
+        let all = lines.chain(round.map(f64::abs)).chain(places);
+        all.fold(f64::INFINITY, f64::min)
+    }
+
+    fn missing(&self, wanted: &str) -> String {
+        format!(
+            "active sketch: expected {wanted}, got {} line(s), {} circle(s), {} arc(s)",
+            self.lines.len(),
+            self.circles.len(),
+            self.arcs.len()
+        )
+    }
+}
+
+fn sketch_points(entity: &SketchEntityInfo) -> Vec<Pixel> {
+    let points = entity.points.iter().flatten().flatten();
+    points
+        .filter_map(|point| <Pixel>::try_from(point.as_slice()).ok())
+        .collect()
+}
+
+fn along(center: Pixel, angle: f64, radius: f64) -> Pixel {
+    [
+        center[0] + radius * angle.cos(),
+        center[1] + radius * angle.sin(),
+    ]
+}
+
+/// The contract does not give the direction of an arc, thus this is the middle of the
+/// shorter arc between the two ends.
+fn middle_of_arc(center: Pixel, start: Pixel, end: Pixel, radius: f64) -> Pixel {
+    let [dx, dy] = [0, 1].map(|i| start[i] + end[i] - 2.0 * center[i]);
+    along(center, dy.atan2(dx), radius)
+}
+
+fn part_of([from, to]: Segment, part: f64) -> Pixel {
+    [0, 1].map(|i| from[i] + (to[i] - from[i]) * part)
+}
+
+fn distance(a: Pixel, b: Pixel) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// Distance from `at` to the nearest place of `line`.
+fn gap(at: Pixel, line: Segment) -> f64 {
+    let [from, to] = line;
+    let [x, y] = [0, 1].map(|i| to[i] - from[i]);
+    let length = x * x + y * y;
+    if length == 0.0 {
+        return distance(at, from);
+    }
+    let part = ((at[0] - from[0]) * x + (at[1] - from[1]) * y) / length;
+    distance(at, part_of(line, part.clamp(0.0, 1.0)))
+}
+
+/// The common place of two lines, if it is on each of them.
+fn crossing_of([a, b]: Segment, [c, d]: Segment) -> Option<Pixel> {
+    let [r, s, q] = [[a, b], [c, d], [a, c]].map(|[from, to]| [to[0] - from[0], to[1] - from[1]]);
+    let turn = |u: Pixel, v: Pixel| u[0] * v[1] - u[1] * v[0];
+    let across = turn(r, s);
+    let parts = [turn(q, s) / across, turn(q, r) / across];
+    let inside = parts.iter().all(|part| (0.0..=1.0).contains(part));
+    inside.then(|| part_of([a, b], parts[0]))
+}

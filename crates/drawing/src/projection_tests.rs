@@ -4,13 +4,8 @@
 use crate::{
     DrawingBaseViewDefinition as View, DrawingCodec as Codec, DrawingCommandKind as CmdKind,
     DrawingCommandSlice as Slice, DrawingDocument as Doc, DrawingProjectionService as Proj,
-    SavedDrawingLine, SavedDrawingView, SavedDrawingViews, ShadedDrawingTriangle,
-    apply_view_breaks,
-    codec::DRAWING_VIEWS_SECTION,
-    model::{
-        DrawingBreakOrientation as BO, DrawingBreakSpec, DrawingBreakStyle as BS,
-        DrawingSectionSpec, SectionDepthMode, auxiliary_frame_from_parent_edge,
-    },
+    SavedDrawingView, SavedDrawingViews, codec::DRAWING_VIEWS_SECTION,
+    model::auxiliary_frame_from_parent_edge,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{types::*, wire::*};
@@ -43,7 +38,12 @@ fn add_feat(p: &mut PartDocument, ev: &mut PartEvaluationService, kind: &str, v:
     let resp = PartFeatureSlice::dispatch_wire(p, ev, METHOD_FEATURES_ADD, &req).unwrap();
     serde_json::from_str::<FeatureInfo>(&resp).unwrap().id
 }
-fn add_box(p: &mut PartDocument, ev: &mut PartEvaluationService, id: u64, b: [f64; 6]) -> u64 {
+pub(super) fn add_box(
+    p: &mut PartDocument,
+    ev: &mut PartEvaluationService,
+    id: u64,
+    b: [f64; 6],
+) -> u64 {
     let ([z, x0, y0, w, h, d], o) = (b, SketchPlaneOptions::default());
     let plane = SketchPlane::new([0., 0., z], [1., 0., 0.], [0., 1., 0.], o).unwrap();
     let [p1, p2, p3, p4, l1, l2, l3, l4] = std::array::from_fn(|k| id + k as u64);
@@ -105,29 +105,6 @@ fn box_tris() -> Vec<[[f64; 3]; 3]> {
         .flat_map(|[a, b, c, d]| [[v(a), v(b), v(c)], [v(a), v(c), v(d)]])
         .collect()
 }
-fn sec(dist: Option<f64>, rev: bool, slice: bool) -> DrawingSectionSpec {
-    let j =
-        json!({"identifier": "A", "sketchName": "SecSk", "linePointsMm": [[0., -25.], [0., 25.]]});
-    let mut s: DrawingSectionSpec = serde_json::from_value(j).unwrap();
-    if let Some(d) = dist {
-        (s.depth_mode, s.depth_distance_mm) = (SectionDepthMode::Distance, d);
-    }
-    (s.reversed, s.include_slice, s.slice_whole_part) = (rev, slice, slice);
-    s
-}
-fn brk(style: BS, orient: BO, span: [f64; 2], symbols: u8) -> DrawingBreakSpec {
-    let j = json!({"name": "B", "startOffsetMm": span[0], "endOffsetMm": span[1], "gapMm": 4.});
-    let mut b: DrawingBreakSpec = serde_json::from_value(j).unwrap();
-    (b.style, b.orientation, b.symbols) = (style, orient, symbols);
-    b
-}
-
-fn line(pts: &[[f64; 2]], hidden: bool) -> SavedDrawingLine {
-    SavedDrawingLine {
-        points: pts.to_vec(),
-        hidden,
-    }
-}
 fn wire(doc: &mut Doc, method: &str, body: &str) -> Result<String, DomainError> {
     Slice::dispatch_wire(doc, None, method, body)
 }
@@ -171,7 +148,12 @@ fn projection_errors_orientations_rotations_styles_and_aux() {
     }
 
     let mut aux = base.clone();
-    let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 1.], 1.).unwrap();
+    let frame = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [1., 1.],
+        1.,
+    )
+    .unwrap();
     aux.auxiliary_frame = Some(frame);
     assert!(Proj::project_part(&aux, &part).unwrap().visible_count > 0);
 
@@ -206,9 +188,7 @@ fn projection_errors_orientations_rotations_styles_and_aux() {
         assert!(ok);
     }
 
-    let spec = sec(None, false, false);
-    let sp = Proj::project_section_part(&base, 1., &spec, HIDDEN_LINE_VIEW_STYLE, &part).unwrap();
-    assert!(!sp.lines.is_empty());
+    let alone = Proj::project_part(&base, &part).unwrap();
     let mut asm_doc = AssemblyDocument::new(DocumentId::new(811).unwrap(), "OneAsm");
     asm_doc
         .place_occurrence("P1", "box.opd", identity_transform())
@@ -216,33 +196,17 @@ fn projection_errors_orientations_rotations_styles_and_aux() {
     let mut reg = ComponentSnapshotRegistry::new();
     reg.insert_part("box.opd", Arc::new(part));
     let eval_asm = asm_ev.evaluate_full(&asm_doc, &reg).unwrap();
-    let sa = Proj::project_section_assembly(&base, 1., &spec, HIDDEN_LINE_VIEW_STYLE, &eval_asm);
-    assert!(!sa.unwrap().lines.is_empty());
+    let shown = Proj::project_assembly(&base, &eval_asm).unwrap();
+    assert_eq!(
+        shown.lines, alone.lines,
+        "one occurrence in place is the part"
+    );
 }
 
 #[test]
-fn section_shaded_and_break_view_geometry() {
+fn shaded_facets_follow_the_view_frame() {
     let tris = box_tris();
-    let mut view = View::new("Sec", BASE_VIEW_FRONT, 1., [200., 140.]).unwrap();
-    let full = sec(None, false, false);
-    let emp =
-        Proj::project_section_from_meshes(&view, 1., &full, HIDDEN_LINE_VIEW_STYLE, &[]).unwrap();
-    assert!(emp.lines.is_empty() && emp.shaded_triangles.is_empty() && emp.max_depth_mm == 0.);
-
-    let cases = [
-        (sec(None, false, false), HIDDEN_LINE_VIEW_STYLE),
-        (sec(Some(8.), true, false), HIDDEN_LINE_REMOVED_VIEW_STYLE),
-        (sec(None, false, false), WIREFRAME_VIEW_STYLE),
-        (sec(None, false, false), SHADED_VIEW_STYLE),
-        (sec(None, false, true), HIDDEN_LINE_VIEW_STYLE),
-    ];
-    for (spec, st) in cases {
-        view.rotation_deg = 25.;
-        let out = Proj::project_section_from_meshes(&view, 1., &spec, st, &tris).unwrap();
-        assert!(!out.lines.is_empty());
-        assert!(!(spec.include_slice && spec.slice_whole_part) || out.shaded_triangles.is_empty());
-    }
-
+    let view = View::new("Sec", BASE_VIEW_FRONT, 1., [200., 140.]).unwrap();
     assert!(
         Proj::sample_shaded_from_meshes(&view, &[])
             .unwrap()
@@ -255,7 +219,12 @@ fn section_shaded_and_break_view_geometry() {
         assert!(!sampled.is_empty() && sampled.iter().all(|t| (0.4..=1.).contains(&t.shade)));
     }
     let mut aux_v = view.clone();
-    let fr = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [1., 0.5], -1.).unwrap();
+    let fr = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [1., 0.5],
+        -1.,
+    )
+    .unwrap();
     aux_v.auxiliary_frame = Some(fr);
     assert!(
         !Proj::sample_shaded_from_meshes(&aux_v, &tris)
@@ -265,39 +234,6 @@ fn section_shaded_and_break_view_geometry() {
     let mut bad_o = view;
     bad_o.orientation = BaseViewOrientation(999);
     assert!(Proj::sample_shaded_from_meshes(&bad_o, &tris).is_err());
-
-    let (mut el, mut es) = (Vec::new(), Vec::new());
-    let deg = brk(BS::Rectangular, BO::Horizontal, [10., 5.], 1);
-    assert!(
-        apply_view_breaks([200., 150.], std::slice::from_ref(&deg), &mut el, &mut es).is_empty()
-    );
-
-    let mut lines = vec![
-        line(
-            &[
-                [140., 140.],
-                [260., 140.],
-                [260., 160.],
-                [140., 160.],
-                [140., 140.],
-            ],
-            false,
-        ),
-        line(&[[150., 145.], [250., 155.]], true),
-    ];
-    let tri = ShadedDrawingTriangle {
-        points: [[140., 140.], [260., 140.], [200., 160.]],
-        shade: 0.75,
-    };
-    let mut shaded = vec![tri];
-    let hb = brk(BS::Structural, BO::Horizontal, [-20., 20.], 3);
-    let b1 = apply_view_breaks([200., 150.], &[deg, hb], &mut lines, &mut shaded);
-    assert!(b1.len() == 1 && b1[0].polylines[0].len() == 14);
-    assert!(shaded.len() >= 2 && lines.iter().any(|l| l.hidden));
-
-    let vb = brk(BS::Rectangular, BO::Vertical, [-5., 5.], 1);
-    let b2 = apply_view_breaks([200., 150.], &[vb], &mut lines, &mut shaded);
-    assert!(b2.len() == 1 && !shaded.is_empty());
 }
 
 #[test]
@@ -444,7 +380,10 @@ fn wire_dispatch_errors_defaults_and_codec_tamper() {
     let sv = SavedDrawingView {
         sheet: "Sheet:1".into(),
         view: "VIEW:1".into(),
-        lines: vec![line(&[[0., 0.], [10., 10.]], false)],
+        lines: vec![crate::SavedDrawingLine {
+            points: vec![[0., 0.], [10., 10.]],
+            hidden: false,
+        }],
     };
     let good = SavedDrawingViews {
         version: SavedDrawingViews::VERSION,

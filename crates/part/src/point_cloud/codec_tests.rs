@@ -69,4 +69,6 @@ fn a_scan_without_its_content_keeps_the_cloud() {
         "{cloud}"
     );
     assert!(crops.contains("Crop1"));
+    let (_, issue) = opened.point_cloud_reports().remove(0);
+    assert!(issue.unwrap().contains("no content"));
 }

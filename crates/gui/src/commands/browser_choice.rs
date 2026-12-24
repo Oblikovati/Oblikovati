@@ -38,11 +38,20 @@ pub enum GuiBrowserChoice {
         sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
+    /// Show or hide an attached point cloud.
+    ScanVisible {
+        name: String,
+        visible: bool,
+    },
+    /// Remove an attached point cloud from the part.
+    DeleteScan(String),
     Root,
     /// Choose a plane, an axis, or the center point of the origin.
     Origin(oblikovati_command_core::OriginItem),
     /// Choose a placed component by its generation-scoped owner path.
     Occurrence(crate::GuiOccurrencePath),
+    /// Edit a component in its assembly; the path can go through subassemblies.
+    EditOccurrence(crate::GuiOccurrencePath),
     /// Change the suppression state of an assembly-owned occurrence.
     SetOccurrenceSuppressed {
         path: crate::GuiOccurrencePath,

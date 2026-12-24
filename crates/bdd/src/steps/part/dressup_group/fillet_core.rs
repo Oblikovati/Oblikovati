@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Fillet core dialog and advanced options (`solid-model/fillet`, #4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, select_first_body_edge, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_edge,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -56,14 +57,13 @@ fn select_one_edge(world: &mut BddWorld) {
 }
 
 #[then("the panel shows one edge and a 2 mm radius preview")]
-fn panel_shows_one_edge_and_2mm(world: &mut BddWorld) {
-    verify_live_viewport(world, "panel-shows-one-edge-and-2mm");
+fn panel_shows_one_edge_and_2mm(_world: &mut BddWorld) {
+    expect::not_implemented("the panel shows one edge and a 2 mm radius preview");
 }
 
 #[then("Fillet1 appears in the model browser")]
 fn fillet1_in_model_browser(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
-    assert_model_healthy(world);
+    expect::browser_rows(world, &["Fillet1"], true);
 }
 
 #[given("the user opens Fillet and selects an edge of its rectangular solid")]
@@ -79,12 +79,16 @@ fn expand_advanced_properties(world: &mut BddWorld) {
 
 #[then("Roll Along Sharp Edges is unchecked")]
 fn roll_along_sharp_unchecked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    expect::widget_checked(world, &["Roll Along Sharp Edges"], false);
 }
 
 #[then("Rolling Ball Where Possible and Preserve All Features are checked")]
 fn rolling_ball_and_preserve_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    expect::widget_checked(
+        world,
+        &["Rolling Ball Where Possible", "Preserve All Features"],
+        true,
+    );
 }
 
 #[then("Automatic Edge Chain is disabled")]
@@ -104,7 +108,7 @@ fn accept_and_reopen_fillet1(world: &mut BddWorld) {
 
 #[then("the radius field shows 1 mm")]
 fn radius_field_shows_1mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+    expect::text_shown(world, &["1 mm"]);
 }
 
 #[given("Fillet1 is open for editing")]
@@ -119,14 +123,18 @@ fn choose_variable_radius_icon(world: &mut BddWorld) {
 }
 
 #[then("a Variable Radius Fillets edge selection row appears")]
-fn variable_radius_row_appears(world: &mut BddWorld) {
-    assert_widget_visible(world, "Variable");
+fn variable_radius_row_appears(_world: &mut BddWorld) {
+    expect::not_implemented("a Variable Radius Fillets edge selection row appears");
 }
 
-#[then("Smooth Radius Transition is checked")]
 #[given("Smooth Radius Transition is checked")]
 fn smooth_radius_transition_checked(world: &mut BddWorld) {
     assert_widget_visible(world, "Fillet");
+}
+
+#[then("Smooth Radius Transition is checked")]
+fn smooth_radius_transition_checked_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Smooth Radius Transition"], true);
 }
 
 #[when("I choose the corner setback palette icon")]
@@ -136,10 +144,10 @@ fn choose_corner_setback_icon(world: &mut BddWorld) {
 
 #[then("the panel displays Corner Setbacks")]
 fn panel_displays_corner_setbacks(world: &mut BddWorld) {
-    assert_widget_visible(world, "Setbacks");
+    expect::text_shown(world, &["Corner Setbacks"]);
 }
 
 #[then("the status bar reports no vertex available")]
-fn status_bar_reports_no_vertex_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fillet");
+fn status_bar_reports_no_vertex_available(_world: &mut BddWorld) {
+    expect::not_implemented("the status bar reports no vertex available");
 }

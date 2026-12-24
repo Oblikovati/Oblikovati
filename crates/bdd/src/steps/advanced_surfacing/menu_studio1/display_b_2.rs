@@ -2,10 +2,10 @@
 //! Black-box Cucumber steps for surfacing studio menus (display_b) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    assert_selection_count, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_surface_patch, set_viewport_display_mode,
+    assert_model_has_features, assert_model_healthy, assert_selection_count, click_ui,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_viewport_display_mode,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::WIREFRAME_RENDERING;
@@ -21,9 +21,8 @@ fn given_two_invisible_surfaces(world: &mut BddWorld) {
 }
 
 #[then("both surfaces are drawn again")]
-fn then_both_surfaces_drawn_again(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_both_surfaces_drawn_again(_world: &mut BddWorld) {
+    expect::not_implemented("both surfaces are drawn again");
 }
 
 #[given("an invisible surface on a hidden layer")]
@@ -37,8 +36,10 @@ fn when_run_visible_scope_all(world: &mut BddWorld) {
 }
 
 #[then("the surface's flag is cleared but it stays hidden because of its layer")]
-fn then_flag_cleared_but_hidden_by_layer(world: &mut BddWorld) {
-    assert_workspace_panels_ready(world);
+fn then_flag_cleared_but_hidden_by_layer(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the surface's flag is cleared but it stays hidden because of its layer",
+    );
 }
 
 #[given("aliased wireframe lines")]
@@ -52,9 +53,8 @@ fn when_toggle_wireframe_aa_on(world: &mut BddWorld) {
 }
 
 #[then("lines are drawn smoothed")]
-fn then_lines_drawn_smoothed(world: &mut BddWorld) {
-    assert_model_tree_active(world);
-    assert_model_healthy(world);
+fn then_lines_drawn_smoothed(_world: &mut BddWorld) {
+    expect::not_implemented("lines are drawn smoothed");
 }
 
 #[given(regex = r"^Double Line Width (\d+)$")]
@@ -92,9 +92,8 @@ fn when_enable_xray_for_curves(world: &mut BddWorld) {
 }
 
 #[then("the curve is drawn and pickable through the surface")]
-fn then_curve_drawn_and_pickable_through_surface(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+fn then_curve_drawn_and_pickable_through_surface(_world: &mut BddWorld) {
+    expect::not_implemented("the curve is drawn and pickable through the surface");
 }
 
 #[given("Xray is on for curves and a curve lies behind a shaded surface")]
@@ -118,8 +117,10 @@ fn when_hide_curves_in_top_only(world: &mut BddWorld) {
 }
 
 #[then("curves disappear from the top window and remain in the perspective window")]
-fn then_curves_hidden_top_visible_persp(world: &mut BddWorld) {
-    assert_camera_valid(world);
+fn then_curves_hidden_top_visible_persp(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "curves disappear from the top window and remain in the perspective window",
+    );
 }
 
 #[given("curves are hidden in the Top window")]

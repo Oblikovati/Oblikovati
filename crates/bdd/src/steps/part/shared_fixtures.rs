@@ -11,7 +11,7 @@ use crate::{
 };
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs},
+    wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs, ImportRequest},
 };
 use serde_json::json;
 
@@ -165,4 +165,23 @@ fn add_sketch_lines(world: &BddWorld, sid: i64, segs: &[([f64; 2], [f64; 2])]) {
             })
             .expect("sketch.addEntity(line)");
     }
+}
+
+/// Import `relative` as a body of the active part, with the format of its file extension.
+pub(in crate::steps::part) fn import_into_part(world: &mut BddWorld, relative: &str) {
+    let source = world.copy_pinned_fixture(relative).expect("stage import");
+    let format = match source.extension().and_then(|extension| extension.to_str()) {
+        Some("stl") => "stl",
+        Some("stp" | "step") => "step",
+        other => panic!("import {relative:?}: expected an .stl or .stp file, got {other:?}"),
+    };
+    let request = ImportRequest {
+        path: source.to_string_lossy().into_owned(),
+        format: format.into(),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let imported = client.documents().import(&request);
+    let imported = imported.expect("documents.import");
+    assert!(imported.body_count > 0, "import {relative:?}: {imported:?}");
 }

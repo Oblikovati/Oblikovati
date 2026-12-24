@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-to-3d-sketch` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -33,8 +34,8 @@ fn when_select_project_from_sketch3(world: &mut BddWorld) {
 }
 
 #[then("both remaining circular outlines highlight")]
-fn then_both_circular_outlines_highlight(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_both_circular_outlines_highlight(_world: &mut BddWorld) {
+    expect::not_implemented("both remaining circular outlines highlight");
 }
 
 #[when("the user measures the outer and inner curves")]
@@ -44,17 +45,19 @@ fn when_measure_outer_and_inner_curves(world: &mut BddWorld) {
 
 #[then("their diameters are 8.000 mm and 4.000 mm")]
 fn then_diameters_8_and_4(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::text_shown(world, &["8.000 mm", "4.000 mm"]);
 }
 
 #[then("both global centers are (5.000, 6.200, -9.617) mm within displayed precision")]
-fn then_global_centers_match(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_global_centers_match(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both global centers are (5.000, 6.200, -9.617) mm within displayed precision",
+    );
 }
 
 #[then("center distance is 0.000 mm and minimum curve distance is 2.000 mm")]
-fn then_center_and_min_distance(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_center_and_min_distance(_world: &mut BddWorld) {
+    expect::not_implemented("center distance is 0.000 mm and minimum curve distance is 2.000 mm");
 }
 
 #[given("the user is editing 3D Sketch2")]
@@ -74,8 +77,8 @@ fn when_choose_break_link_from_context_menu(world: &mut BddWorld) {
 
 #[then("the child disappears and both circular curves remain visible")]
 #[then("the child disappears again while the curves remain visible")]
-fn then_child_disappears_curves_remain(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_child_disappears_curves_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user undoes the change")]
@@ -85,8 +88,8 @@ fn when_undo_change(world: &mut BddWorld) {
 
 #[then("the projection child returns")]
 #[then("`Project from Sketch3` is present again")]
-fn then_projection_child_returns(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_projection_child_returns(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user undoes the change and expands `3D Sketch2`")]
@@ -95,6 +98,8 @@ fn when_undo_and_expand_3d_sketch2(world: &mut BddWorld) {
 }
 
 #[then("the restored linked output remains visible with the source sketch and body hidden")]
-fn then_restored_linked_output_visible_with_sources_hidden(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_restored_linked_output_visible_with_sources_hidden(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the restored linked output remains visible with the source sketch and body hidden",
+    );
 }

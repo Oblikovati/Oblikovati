@@ -76,10 +76,11 @@ impl DrawingDetailSpec {
 }
 
 /// Editable detail-fence and cutout properties for an existing detail view.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DrawingDetailPropertiesEdit {
     pub fence_shape: Option<DetailFenceShape>,
     pub cutout_shape: Option<DetailCutoutShape>,
+    pub fence_extents_mm: Option<[f64; 2]>,
     pub attach_fence: Option<bool>,
     pub full_boundary: Option<bool>,
     pub connection_line: Option<bool>,

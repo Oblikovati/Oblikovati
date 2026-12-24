@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The cards with the color bar of a scalar result, over the 3D view (#4389).
 
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiFrameEngine, addin_ui::layout_viewport_legend, widget_abi};
 use imgui::{Condition, ImColor32, Ui, WindowFlags};
 use oblikovati_api::{types::LEGEND_UPPER_LEFT, wire::ViewportLegendSpec};
@@ -54,11 +55,9 @@ impl ViewportLegends {
 }
 
 fn draw_content(ui: &Ui, legend: &GuiViewportLegend, ticks: &[f64], card: [f32; 2]) {
-    ui.text(heading(&legend.spec));
-    record(ui, &heading(&legend.spec));
+    ui.plain_text(heading(&legend.spec));
     for line in extremes(&legend.spec) {
-        ui.text(&line);
-        record(ui, &line);
+        ui.plain_text(&line);
     }
     let line = ui.text_line_height();
     let [left, top] = ui.cursor_screen_pos();
@@ -84,10 +83,6 @@ fn draw_bar(ui: &Ui, colors: &[[f32; 4]], left: f32, [top, bottom]: [f32; 2]) {
         let to = [left + BAR_WIDTH, from + height];
         widget_abi::filled_rect(ui, [left, from], to, ImColor32::from(*color));
     }
-}
-
-fn record(ui: &Ui, text: &str) {
-    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, text, true);
 }
 
 fn heading(spec: &ViewportLegendSpec) -> String {

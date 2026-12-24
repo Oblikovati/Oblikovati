@@ -5,6 +5,7 @@ use crate::{
     a11y::A11yNode,
     input::InputChannelProvenance,
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
+    wait::wait_for,
     world::BddWorld,
 };
 use oblikovati_api::{
@@ -15,10 +16,9 @@ use oblikovati_api::{
         SheetInfo,
     },
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
-const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -238,19 +238,12 @@ pub(crate) fn add_projected_view_wire(
 }
 
 pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        let last_err = match world.find_widget(query) {
-            Ok(node) => return node,
-            Err(err) => err,
-        };
-        assert!(
-            Instant::now() < deadline,
-            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {})",
+    wait_for(WIDGET_WAIT_TIMEOUT, || world.find_widget(query).ok()).unwrap_or_else(|| {
+        panic!(
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
             super::canvas_coords::visible_widget_summary(world)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 fn find_matching_dialog(world: &BddWorld, titles: &[&str]) -> Option<A11yNode> {
@@ -263,35 +256,27 @@ fn find_matching_dialog(world: &BddWorld, titles: &[&str]) -> Option<A11yNode> {
 /// Wait until a dialog (`role == "dialog"`) whose name matches one of `titles` is exposed;
 /// panics naming every title when none appears, so a shared step accepts only a real dialog.
 pub(crate) fn wait_for_any_dialog(world: &BddWorld, titles: &[&str]) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Some(node) = find_matching_dialog(world, titles) {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    wait_for(WIDGET_WAIT_TIMEOUT, || find_matching_dialog(world, titles)).unwrap_or_else(|| {
+        panic!(
             "none of the accessible dialogs {titles:?} appeared within {WIDGET_WAIT_TIMEOUT:?} (nodes: {})",
             super::canvas_coords::visible_widget_summary(world)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Ok(node) = world.find_widget(query)
-            && node.enabled == expected
-        {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    let reached = || {
+        world
+            .find_widget(query)
+            .ok()
+            .filter(|node| node.enabled == expected)
+    };
+    wait_for(WIDGET_WAIT_TIMEOUT, reached).unwrap_or_else(|| {
+        panic!(
             "accessible widget {query:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
             world.find_widget(query)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
@@ -316,14 +301,9 @@ pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11
 }
 
 pub(crate) fn assert_widget_absent(world: &BddWorld, query: &str) {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    while Instant::now() < deadline {
-        if world.find_widget(query).is_err() {
-            return;
-        }
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
-    panic!("expected accessible widget {query:?} to be absent");
+    let absent = || world.find_widget(query).is_err().then_some(());
+    wait_for(WIDGET_WAIT_TIMEOUT, absent)
+        .unwrap_or_else(|| panic!("expected accessible widget {query:?} to be absent"));
 }
 
 pub(crate) fn open_ribbon_tab(world: &mut BddWorld, tab: &str) {
@@ -358,15 +338,9 @@ pub(crate) fn find_bounds(
 
 /// Click a popup menu item (`role == "list item"`) so it never collides with ribbon buttons.
 pub(crate) fn click_menu_item_live(world: &mut BddWorld, label: &str) {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    while Instant::now() < deadline {
-        if let Some(pos) = find_menu_item_center(world, label) {
-            world.click_at(pos).expect("click menu item");
-            return;
-        }
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
-    panic_missing_menu_item(world, label);
+    let center = wait_for(WIDGET_WAIT_TIMEOUT, || find_menu_item_center(world, label))
+        .unwrap_or_else(|| panic_missing_menu_item(world, label));
+    world.click_at(center).expect("click menu item");
 }
 
 fn find_menu_item_center(world: &BddWorld, label: &str) -> Option<[i16; 2]> {
@@ -396,16 +370,12 @@ fn panic_missing_menu_item(world: &BddWorld, label: &str) -> ! {
 
 /// Click a dialog button or tab below the Ribbon (`role == "button" | "tab"`), polling up to 3s.
 pub(crate) fn click_dialog_button_live(world: &mut BddWorld, name: &str) {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    while Instant::now() < deadline {
-        if let Some(pos) = find_dialog_button_center(world, name) {
-            world.click_at(pos).expect("click dialog button");
-            std::thread::sleep(Duration::from_millis(80));
-            return;
-        }
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
-    panic!("dialog button {name:?} not found");
+    let center = wait_for(WIDGET_WAIT_TIMEOUT, || {
+        find_dialog_button_center(world, name)
+    })
+    .unwrap_or_else(|| panic!("dialog button {name:?} not found"));
+    world.click_at(center).expect("click dialog button");
+    std::thread::sleep(Duration::from_millis(80));
 }
 
 fn below_ribbon_y(world: &BddWorld, nodes: &[A11yNode]) -> i16 {
@@ -426,20 +396,13 @@ pub(crate) fn wait_for_dialog_button_enabled(
     name: &str,
     expected: bool,
 ) -> A11yNode {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    loop {
-        if let Some(node) = find_dialog_button_node(world, name)
-            && node.enabled == expected
-        {
-            return node;
-        }
-        assert!(
-            Instant::now() < deadline,
+    let reached = || find_dialog_button_node(world, name).filter(|node| node.enabled == expected);
+    wait_for(WIDGET_WAIT_TIMEOUT, reached).unwrap_or_else(|| {
+        panic!(
             "dialog button {name:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
             find_dialog_button_node(world, name)
-        );
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
+        )
+    })
 }
 
 fn find_dialog_button_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {
@@ -463,16 +426,10 @@ fn find_dialog_button_node(world: &BddWorld, name: &str) -> Option<A11yNode> {
 
 /// Click a dialog checkbox matching `name`, polling up to 3s.
 pub(crate) fn click_dialog_checkbox_live(world: &mut BddWorld, name: &str) {
-    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
-    while Instant::now() < deadline {
-        if let Some(pos) = find_checkbox_center(world, name) {
-            world.click_at(pos).expect("click checkbox");
-            std::thread::sleep(Duration::from_millis(80));
-            return;
-        }
-        std::thread::sleep(WIDGET_POLL_INTERVAL);
-    }
-    panic!("checkbox {name:?} not found");
+    let center = wait_for(WIDGET_WAIT_TIMEOUT, || find_checkbox_center(world, name))
+        .unwrap_or_else(|| panic!("checkbox {name:?} not found"));
+    world.click_at(center).expect("click checkbox");
+    std::thread::sleep(Duration::from_millis(80));
 }
 
 fn find_checkbox_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {

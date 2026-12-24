@@ -247,7 +247,8 @@ fn opening_the_chooser_does_not_create_a_document_and_escape_cancels() {
         key: crate::GuiKey::N,
         pressed: true,
     }];
-    assert!(engine.frame(&request).unwrap().actions.is_empty());
+    let opened = engine.frame(&request).unwrap().actions;
+    assert_eq!(opened, [crate::GuiShellAction::ReadProjectTemplates]);
     request.events = vec![
         crate::GuiInputEvent::Key {
             key: crate::GuiKey::N,

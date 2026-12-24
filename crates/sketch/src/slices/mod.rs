@@ -8,6 +8,7 @@ mod constraint_slice;
 mod curve_picks;
 #[cfg(test)]
 mod dimension_edit_tests;
+mod dimension_measure;
 mod dimension_operands;
 mod doctor;
 mod line_inference;
@@ -21,6 +22,7 @@ mod sketch3d_slice;
 #[cfg(test)]
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
+mod text_markup;
 mod tool_eval;
 mod tool_fields;
 mod tool_format;

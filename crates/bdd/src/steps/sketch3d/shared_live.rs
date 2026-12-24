@@ -2,6 +2,7 @@
 //! Canonical shared live 3D Sketch steps and black-box helpers (`oblikovati-api` + AccessKit +
 //! cross-platform OS input) (#4303).
 
+use crate::steps::expect;
 use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
@@ -450,8 +451,8 @@ fn then_file_picker_open_controls(world: &mut BddWorld) {
 }
 
 #[then("a help control is visible")]
-fn then_help_control_visible(world: &mut BddWorld) {
-    assert_widget_visible(world, "Help");
+fn then_help_control_visible(_world: &mut BddWorld) {
+    expect::not_implemented("a help control is visible");
 }
 
 #[then("the error dialog offers Edit and Cancel")]

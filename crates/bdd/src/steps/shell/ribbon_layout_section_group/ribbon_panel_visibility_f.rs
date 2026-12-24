@@ -2,13 +2,13 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-panel-visibility` part F (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the remaining ribbon panels reflow and Finish remains visible")]
-fn sketch_pattern_sketch_reflows(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn sketch_pattern_sketch_reflows(_world: &mut BddWorld) {
+    expect::not_implemented("the remaining ribbon panels reflow and Finish remains visible");
 }
 
 #[when("the user reopens Show Panels from the Sketch tab context menu")]
@@ -19,20 +19,17 @@ fn sketch_pattern_sketch_show_panels(world: &mut BddWorld) {
 
 #[then("Pattern is unchecked")]
 fn sketch_pattern_pattern_unchecked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Pattern"], false);
 }
 
 #[then("the Pattern panel returns to the Sketch ribbon")]
-fn sketch_pattern_pattern_returns(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn sketch_pattern_pattern_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the Pattern panel returns to the Sketch ribbon");
 }
 
 #[then("Finish remains visible")]
 fn sketch_pattern_finish_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Finish"]);
 }
 
 #[when("the user hides Pattern using Show Panels in the Sketch tab context menu")]
@@ -52,12 +49,20 @@ fn sketch_pattern_reopen_same_sketch(world: &mut BddWorld) {
 
 #[given("the Parameters panel is hidden")]
 #[given("Parameters is hidden")]
-#[then("the Parameters panel disappears from the ribbon")]
-#[then("the Parameters group button disappears")]
-#[then("the Parameters panel is absent from the expanded ribbon")]
 fn parameters_hidden(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
+}
+
+#[then("the Parameters panel disappears from the ribbon")]
+#[then("the Parameters panel is absent from the expanded ribbon")]
+fn parameters_hidden_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the Parameters group button disappears")]
+fn parameters_hidden_3(world: &mut BddWorld) {
+    expect::text_absent(world, &["Parameters"]);
 }
 
 #[when("I open the ribbon context menu and expand Show Panels")]
@@ -78,14 +83,12 @@ fn show_panels(world: &mut BddWorld) {
 
 #[then("Parameters is unchecked")]
 fn parameters_unchecked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Parameters"], false);
 }
 
 #[then("visible panels including Create and Modify are checked")]
-fn visible_checked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn visible_checked(_world: &mut BddWorld) {
+    expect::not_implemented("visible panels including Create and Modify are checked");
 }
 
 #[when("I select Parameters in Show Panels")]
@@ -96,18 +99,20 @@ fn toggle_parameters(world: &mut BddWorld) {
 }
 
 #[then("the Parameters panel appears in the ribbon")]
+fn parameters_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the Parameters panel appears in the ribbon");
+}
+
 #[then("the Parameters panel is still visible")]
 #[then("its 3D Model ribbon also shows the Parameters panel")]
 #[then("its Parameters panel remains visible")]
-fn parameters_shown(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn parameters_shown_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Parameters"]);
 }
 
 #[then("Parameters is checked")]
 fn parameters_checked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Parameters"], true);
 }
 
 #[given("two part documents are open in the MCAD Software")]
@@ -148,8 +153,11 @@ fn activate_first(world: &mut BddWorld) {
 
 #[then("Visibility, Appearance, Windows and Navigate are checked")]
 fn view_panels_checked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_checked(
+        world,
+        &["Visibility", "Appearance", "Windows", "Navigate"],
+        true,
+    );
 }
 
 #[when("I select Navigate in Show Panels")]
@@ -159,10 +167,13 @@ fn toggle_navigate(world: &mut BddWorld) {
 }
 
 #[then("the Navigate panel disappears from the View ribbon")]
+fn navigate_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the Navigate panel disappears from the View ribbon");
+}
+
 #[then("the Navigate panel remains hidden")]
-fn navigate_hidden(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn navigate_hidden_2(world: &mut BddWorld) {
+    expect::text_absent(world, &["Navigate"]);
 }
 
 #[when("I switch to 3D Model and return to View")]
@@ -173,14 +184,12 @@ fn switch_and_return(world: &mut BddWorld) {
 
 #[then("Navigate is unchecked")]
 fn navigate_unchecked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Navigate"], false);
 }
 
 #[then("the Navigate panel reappears on the View ribbon")]
-fn navigate_back(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn navigate_back(_world: &mut BddWorld) {
+    expect::not_implemented("the Navigate panel reappears on the View ribbon");
 }
 
 #[given("the 3D Model ribbon shows compact group buttons")]
@@ -197,19 +206,26 @@ fn return_expanded(world: &mut BddWorld) {
 
 #[given("the Modify group is visible")]
 #[given("the 3D Model ribbon is docked at the top with Modify visible")]
-#[then("the Modify group returns to the left-docked ribbon")]
-#[then("the Modify panel is visible in the top ribbon")]
-#[then("the Modify group appears in the floating ribbon")]
-#[then("the Modify panel is visible again")]
 fn modify_visible(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
 }
 
+#[then("the Modify group returns to the left-docked ribbon")]
+#[then("the Modify panel is visible in the top ribbon")]
+#[then("the Modify group appears in the floating ribbon")]
+fn modify_visible_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the Modify panel is visible again")]
+fn modify_visible_3(world: &mut BddWorld) {
+    expect::text_shown(world, &["Modify"]);
+}
+
 #[then("Modify is checked")]
 fn modify_checked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Modify"], true);
 }
 
 #[when("I select Modify in Show Panels")]

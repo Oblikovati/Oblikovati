@@ -39,16 +39,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_selection_view(&mut commands);
         commands.section_view = self.frame.section_view.clone();
         commands.constraint_dialog = self.frame.constraint_dialog;
+        commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();
         commands.view_axes = self.view_axes();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
         self.apply_document_projection(&mut commands);
-        let sheets = self.frame.shown_sheets.iter();
-        commands.drawing_sheets = sheets
-            .map(|(id, shown)| (*id, shown.sheet.clone()))
-            .collect();
+        self.apply_shown_sheets(&mut commands);
         self.apply_model_selection(&mut commands);
         self.apply_selection_place(&mut commands);
         self.apply_sketch_state(&mut commands);
@@ -59,6 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_addin_menu(&mut commands);
         self.apply_window_state(&mut commands);
         self.apply_document_windows(&mut commands);
+        self.apply_in_place_edit(&mut commands);
         commands
     }
 

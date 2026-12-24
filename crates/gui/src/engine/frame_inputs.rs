@@ -102,11 +102,8 @@ impl GuiFrameEngine {
             &mut self.context,
             request,
             &mut self.modifiers_held,
-            self.popup_was_open,
-            self.ribbon.tips.active(),
             self.ribbon.display.retain_appearance_on_escape
                 && request.commands.authoring == crate::GuiAuthoringContext::Sketch,
-            &mut self.widget_keys,
         )
     }
 }
@@ -153,19 +150,17 @@ impl super::GuiFrameEngine {
         &self,
         capture: &mut crate::GuiInputCapture,
         request: &crate::GuiFrameRequest,
-        flags: [bool; 3],
+        flags: [bool; 2],
     ) {
-        let [tool_kb, popup, pending_nav] = flags;
+        let [popup, pending_nav] = flags;
         let browser_arrow = self.workspace.browser_consumed_arrow();
-        capture.keyboard =
-            (capture.keyboard & !tool_kb & (capture.text || self.context.io().nav_visible))
-                || popup
-                || self.ribbon.tips.consumed
-                || browser_arrow
-                || self.ribbon.customization.navigation_consumed;
+        capture.keyboard = (capture.keyboard & (capture.text || self.context.io().nav_visible))
+            || popup
+            || self.ribbon.tips.consumed
+            || browser_arrow
+            || self.ribbon.customization.navigation_consumed;
         if has_arrow_press(request) {
-            capture.keyboard |=
-                (pending_nav && !tool_kb) || self.workspace.feature_keyboard_focus();
+            capture.keyboard |= pending_nav || self.workspace.feature_keyboard_focus();
             if self.ribbon.tips.active() && !capture.text && !popup && !browser_arrow {
                 capture.keyboard = false;
             }

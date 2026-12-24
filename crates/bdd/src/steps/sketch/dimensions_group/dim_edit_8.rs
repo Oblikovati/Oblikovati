@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-edit` part 8 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,18 +12,18 @@ fn press_control_y(world: &mut BddWorld) {
 }
 
 #[then("the earlier span and its expression annotation return")]
-fn earlier_span_returns(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn earlier_span_returns(_world: &mut BddWorld) {
+    expect::not_implemented("the earlier span and its expression annotation return");
 }
 
 #[then("the dimension annotation displays 0")]
 fn annotation_displays_zero(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "0");
 }
 
 #[then("no modal error appears")]
-fn no_modal_error(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn no_modal_error(_world: &mut BddWorld) {
+    expect::not_implemented("no modal error appears");
 }
 
 #[given("the 20 mm arc-length dimension is named d73")]
@@ -46,13 +47,13 @@ fn reopen_dim_props(world: &mut BddWorld) {
 }
 
 #[then("the Name field contains d73")]
-fn name_field_contains_d73(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn name_field_contains_d73(_world: &mut BddWorld) {
+    expect::not_implemented("the Name field contains d73");
 }
 
 #[then("the nominal value remains 20.000 mm")]
 fn nominal_remains_20(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::text_shown(world, &["20.000 mm"]);
 }
 
 #[when("click Apply")]
@@ -62,7 +63,8 @@ fn click_apply_in_props(world: &mut BddWorld) {
 
 #[then("the dialog remains open and Apply becomes disabled")]
 fn dialog_open_apply_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::dialog_open(world, true);
+    expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[when("the user close with Cancel and reopen the annotation in General Dimension")]
@@ -76,8 +78,8 @@ fn editor_title_is(world: &mut BddWorld, name: String) {
 }
 
 #[then(regex = r"^the selected value (?:remains|is) 20 mm$")]
-fn selected_value_20_mm(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn selected_value_20_mm(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[given(
@@ -129,6 +131,6 @@ fn escape_editor_and_dim(world: &mut BddWorld) {
 }
 
 #[then("the sketch returns to Ready without an accepted value edit")]
-fn sketch_returns_ready(world: &mut BddWorld) {
-    ops::assert_status_ready(world);
+fn sketch_returns_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch returns to Ready without an accepted value edit");
 }

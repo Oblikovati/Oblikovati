@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for 2D Sketch Rectangular Pattern (part 4) (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("that occurrence remains suppressed at its redistributed position")]
-fn then_remains_suppressed(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_remains_suppressed(_world: &mut BddWorld) {
+    expect::not_implemented("that occurrence remains suppressed at its redistributed position");
 }
 
 #[when("the user select its suppressed outline again")]
@@ -16,8 +17,8 @@ fn when_select_suppressed_again(world: &mut BddWorld) {
 }
 
 #[then("its continuous preview returns")]
-fn then_continuous_preview_returns(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_continuous_preview_returns(_world: &mut BddWorld) {
+    expect::not_implemented("its continuous preview returns");
 }
 
 #[when("the user open Edit Pattern and replace Direction 1 count with 4")]
@@ -26,8 +27,8 @@ fn when_edit_pattern_dir1_4(world: &mut BddWorld) {
 }
 
 #[then("the preview includes an additional column")]
-fn then_preview_additional_col(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_preview_additional_col(_world: &mut BddWorld) {
+    expect::not_implemented("the preview includes an additional column");
 }
 
 #[then("the edit dialog closes")]
@@ -36,18 +37,18 @@ fn then_edit_dialog_closes(world: &mut BddWorld) {
 }
 
 #[then("Direction 1 count is 4 ul and spacing is 10 mm")]
-fn then_dir1_4_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_dir1_4_10(_world: &mut BddWorld) {
+    expect::not_implemented("Direction 1 count is 4 ul and spacing is 10 mm");
 }
 
 #[then("Direction 2 count is 2 ul and spacing is 5 mm")]
-fn then_dir2_2_5(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_dir2_2_5(_world: &mut BddWorld) {
+    expect::not_implemented("Direction 2 count is 2 ul and spacing is 5 mm");
 }
 
 #[then("the accepted pattern remains in the sketch")]
-fn then_pattern_remains(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn then_pattern_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the accepted pattern remains in the sketch");
 }
 
 #[when("Rectangular Pattern is opened and the circle is selected as geometry")]
@@ -56,8 +57,10 @@ fn when_open_pattern_select_circle(world: &mut BddWorld) {
 }
 
 #[then("both direction count and spacing columns are disabled and OK is unavailable")]
-fn then_both_dirs_disabled(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_both_dirs_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "both direction count and spacing columns are disabled and OK is unavailable",
+    );
 }
 
 #[when("the straight segment is selected as Direction 1")]
@@ -67,17 +70,18 @@ fn when_select_dir1_segment(world: &mut BddWorld) {
 
 #[then("Direction 1 is enabled with count 2 and spacing 10 mm")]
 fn then_dir1_enabled_2_10(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_enabled(world, &["Direction 1"], true);
+    expect::text_shown(world, &["count", "2", "spacing", "10 mm"]);
 }
 
 #[then("one additional circle is previewed and OK is available")]
-fn then_one_additional_preview(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_one_additional_preview(_world: &mut BddWorld) {
+    expect::not_implemented("one additional circle is previewed and OK is available");
 }
 
 #[then("Direction 2 remains unset with its fields disabled")]
-fn then_dir2_unset(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_dir2_unset(_world: &mut BddWorld) {
+    expect::not_implemented("Direction 2 remains unset with its fields disabled");
 }
 
 #[given(
@@ -100,13 +104,15 @@ fn when_reopen_and_edit(world: &mut BddWorld) {
 #[then(
     "the editor shows Direction 1 count 4 ul and spacing 10 mm; Direction 2 count 2 ul and spacing 5 mm; Associative checked and Fitted unchecked"
 )]
-fn then_editor_4_10_2_5(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn then_editor_4_10_2_5(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the editor shows Direction 1 count 4 ul and spacing 10 mm; Direction 2 count 2 ul and spacing 5 mm; Associative checked and Fitted unchecked",
+    );
 }
 
 #[then("the preview shows the four by two circle preview")]
-fn then_preview_4x2(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_preview_4x2(_world: &mut BddWorld) {
+    expect::not_implemented("the preview shows the four by two circle preview");
 }
 
 #[given(
@@ -128,6 +134,6 @@ fn when_replace_dir1_spacing_0(world: &mut BddWorld) {
 }
 
 #[then("the spacing field is red and additional preview circles disappear")]
-fn then_spacing_red_no_preview(world: &mut BddWorld) {
-    ops::assert_camera_valid(world);
+fn then_spacing_red_no_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the spacing field is red and additional preview circles disappear");
 }

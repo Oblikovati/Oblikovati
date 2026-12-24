@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the chooser closes without a visible new image")]
-fn chooser_closed_no_image(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn chooser_closed_no_image(_world: &mut BddWorld) {
+    expect::not_implemented("the chooser closes without a visible new image");
 }
 
 #[given(
@@ -35,13 +36,13 @@ fn initial_checkerboard_at_ready(world: &mut BddWorld) {
 }
 
 #[then("the image disappears")]
-fn image_disappears(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn image_disappears(_world: &mut BddWorld) {
+    expect::not_implemented("the image disappears");
 }
 
 #[then("the checkerboard is restored")]
-fn checkerboard_restored(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn checkerboard_restored(_world: &mut BddWorld) {
+    expect::not_implemented("the checkerboard is restored");
 }
 
 #[given("Sketch2 is Ready with 52 dimensions needed")]
@@ -65,13 +66,15 @@ fn click_lower_right_and_escape(world: &mut BddWorld) {
 }
 
 #[then("Image1 is retained and 56 dimensions needed is displayed")]
-fn image1_retained_56_dof(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn image1_retained_56_dof(_world: &mut BddWorld) {
+    expect::not_implemented("Image1 is retained and 56 dimensions needed is displayed");
 }
 
 #[then("the colored corners distinguish its orientation from the symmetric earlier fixture")]
-fn colored_corners_distinguish_orientation(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn colored_corners_distinguish_orientation(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the colored corners distinguish its orientation from the symmetric earlier fixture",
+    );
 }
 
 #[when("the user open Image and enable Link without selecting a file")]
@@ -81,12 +84,14 @@ fn open_image_enable_link_no_file(world: &mut BddWorld) {
 
 #[then("Link is checked in the file dialog")]
 fn link_checked_in_dialog(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+    expect::widget_checked(world, &["Link"], true);
 }
 
 #[then("Open closes and the sketch returns Ready without a new image or placement outline")]
-fn open_closes_ready_no_image(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
+fn open_closes_ready_no_image(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Open closes and the sketch returns Ready without a new image or placement outline",
+    );
 }
 
 #[when("the user reopen Image")]
@@ -95,6 +100,6 @@ fn reopen_image(world: &mut BddWorld) {
 }
 
 #[then("Link is unchecked and the filename is blank")]
-fn link_unchecked_filename_blank(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn link_unchecked_filename_blank(_world: &mut BddWorld) {
+    expect::not_implemented("Link is unchecked and the filename is blank");
 }

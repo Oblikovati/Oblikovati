@@ -2,12 +2,13 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-expression` part 2 (#4306).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the completed expression 2*6 is black")]
-fn complete_normal(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn complete_normal(_world: &mut BddWorld) {
+    expect::not_implemented("the completed expression 2*6 is black");
 }
 
 #[then("the editor closes and the reframed height annotation reads 12")]
@@ -29,8 +30,8 @@ fn accept_self_reference(world: &mut BddWorld) {
 }
 
 #[then("the prior arithmetic expression and height 12 remain")]
-fn prior_expression_and_height(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn prior_expression_and_height(_world: &mut BddWorld) {
+    expect::not_implemented("the prior arithmetic expression and height 12 remain");
 }
 
 #[given("d50 retains 2 mm * 6 ul and evaluates to 12")]
@@ -49,8 +50,10 @@ fn reopen_arithmetic(world: &mut BddWorld) {
 }
 
 #[then("the original normalized expression remains and the annotation still reads 12")]
-fn normalized_expression_and_height(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn normalized_expression_and_height(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the original normalized expression remains and the annotation still reads 12",
+    );
 }
 
 #[when("the user invoke General Dimension with d and single-click the existing annotation")]
@@ -61,8 +64,8 @@ fn open_d50_from_dimension_tool(world: &mut BddWorld) {
 
 #[then("Edit Dimension d50 shows 2 mm * 6 ul")]
 #[then("the retained expression is 2 mm * 6 ul")]
-fn normalized_arithmetic(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn normalized_arithmetic(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the unchanged editor closes and General Dimension exits")]
@@ -71,13 +74,13 @@ fn unchanged_editor_exits(world: &mut BddWorld) {
 }
 
 #[then("the annotation reads 10 and the rectangle is shorter")]
-fn undo_shorter(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn undo_shorter(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation reads 10 and the rectangle is shorter");
 }
 
 #[then("the annotation reads 12 and the rectangle is taller")]
-fn redo_taller(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn redo_taller(_world: &mut BddWorld) {
+    expect::not_implemented("the annotation reads 12 and the rectangle is taller");
 }
 
 #[when("the user replace its selected expression with 9")]
@@ -86,8 +89,8 @@ fn propose_nine(world: &mut BddWorld) {
 }
 
 #[then("the uncommitted value is black")]
-fn proposal_normal(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn proposal_normal(_world: &mut BddWorld) {
+    expect::not_implemented("the uncommitted value is black");
 }
 
 #[when("the user press Escape and reopen d50")]
@@ -101,13 +104,13 @@ fn enter_self_reference(world: &mut BddWorld) {
 }
 
 #[then("the completed reference appears black")]
-fn self_reference_normal(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn self_reference_normal(_world: &mut BddWorld) {
+    expect::not_implemented("the completed reference appears black");
 }
 
 #[then("Edit Dimension Value reports Failed to edit dimension value")]
-fn self_reference_rejected(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+fn self_reference_rejected(_world: &mut BddWorld) {
+    expect::not_implemented("Edit Dimension Value reports Failed to edit dimension value");
 }
 
 #[when("the user cancel the failed edit and reopen d50")]
@@ -116,13 +119,13 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("the previous arithmetic expression is retained")]
-fn previous_expression(world: &mut BddWorld) {
-    ops::assert_sketch_healthy(world);
+fn previous_expression(_world: &mut BddWorld) {
+    expect::not_implemented("the previous arithmetic expression is retained");
 }
 
 #[then("the height annotation remains 12")]
 fn height_remains(world: &mut BddWorld) {
-    ops::assert_dimensions_present(world);
+    expect::label_shown(world, "12");
 }
 
 #[when("the user press Escape twice")]

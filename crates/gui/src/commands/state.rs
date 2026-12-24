@@ -28,7 +28,6 @@ pub struct GuiCommandState {
     pub document_units: Option<oblikovati_api::wire::DocumentUnitsInfo>,
     pub ui_scale: Option<oblikovati_command_core::UiScaleOptions>,
     pub dimension_labels: Vec<crate::GuiDimensionLabel>,
-    pub dimension_draft: Option<crate::GuiDimensionDraft>,
     pub sketch_selection: oblikovati_command_core::ViewportSketchSelection,
     /// Selected sketch dimensional constraints `(sketch_id, constraint_id)` for highlight and menus.
     pub selected_sketch_dimensions: Vec<(u64, u64)>,
@@ -36,8 +35,6 @@ pub struct GuiCommandState {
     pub document_sketch_settings: Option<oblikovati_api::types::SketchSettings>,
     /// Applied scope for the active sketch session, if available.
     pub sketch_inference_scope: Option<oblikovati_api::wire::SketchInferenceScopeView>,
-    /// Transient type cue for a checked canvas pick.
-    pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
     /// The pixel of the click that selected a face; the face label and the toolbar are beside it.
     pub face_toolbar_anchor: Option<[i32; 2]>,
     /// The host provides the rectangular sketch-pattern command.
@@ -63,7 +60,7 @@ pub struct GuiCommandState {
     /// Current drawing recipes, including drawings in detached windows.
     pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
     /// The sheets that a window shows: of the active drawing and of each drawing in its own window.
-    pub drawing_sheets: std::collections::BTreeMap<u64, std::sync::Arc<crate::GuiDrawingSheet>>,
+    pub drawing_sheets: std::collections::BTreeMap<u64, crate::GuiDrawingSheet>,
     pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
     /// Native template files in the selected project, if it supplies a catalog.
@@ -88,21 +85,12 @@ pub struct GuiCommandState {
     /// Every step that can be undone, oldest first.
     pub undo_labels: Vec<String>,
     pub transaction_open: bool,
+    /// Where Return can go from a component that is edited in its assembly.
+    pub in_place_returns: crate::declarative::GuiInPlaceReturns,
     /// The owner has a certified extrusion service.
     pub extrude_available: bool,
-    /// The running Line command reads the keyboard before any GUI widget does.
-    pub sketch_tool_keyboard: bool,
+    /// The Dimension tool runs: one click on a label opens its value.
     pub dimension_tool_active: bool,
-    /// Active linear orientation choice while General Dimension awaits placement.
-    pub dimension_orientation: Option<String>,
-    /// Active circular curve type choice while General Dimension awaits placement.
-    pub dimension_type: Option<crate::GuiDimensionTypeMenu>,
-    /// Diagnostic when converting a driven dimension to Normal would over-constrain the sketch.
-    pub driven_style_error: Option<String>,
-    /// Active sketch-mode selection priority (Shift+F10).
-    pub sketch_selection_priority: crate::GuiSketchSelectionPriority,
-    /// Monotonic token incremented whenever Shift+F10 opens the selection priority popup.
-    pub sketch_selection_priority_menu: u64,
     /// The edited sketch's remaining freedom; `None` outside a sketch.
     pub dimensions_needed: Option<usize>,
     /// Projected by the frame, which owns the camera.
@@ -115,14 +103,16 @@ pub struct GuiCommandState {
     pub addin_menu_rows: Vec<(String, oblikovati_api::wire::ContextMenuItemSpec)>,
     /// The lines of the add-in gizmos: window pixels, a color, and a name at the first pixel.
     pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
+    /// The running command of the drawing in front.
+    pub sheet_tool: crate::GuiSheetTool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
+    /// The relation that the active tool adds; the cursor shows its mark.
     pub active_sketch_constraint: Option<crate::GuiSketchConstraint>,
-    pub sketch_ellipse_axis_preview: Option<[[i32; 2]; 2]>,
     /// New points are center points.
     pub center_point_format: bool,
     pub sketch_options: Option<oblikovati_command_core::SketchApplicationOptions>,
@@ -131,8 +121,6 @@ pub struct GuiCommandState {
     pub sketch_at_ready: bool,
     /// Whether all 2D sketch constraint glyphs are currently shown (F8 / Show Constraints).
     pub sketch_constraints_shown: bool,
-    /// Surrounding part bodies are temporarily hidden for the active sketch.
-    pub sketch_isolated: bool,
     /// The host can take a picture of a document and keep it in the file.
     pub document_pictures_available: bool,
     /// The categories that the window shows; `None` before the host reports them.
@@ -166,6 +154,7 @@ pub struct GuiCommandState {
     pub sketch_format_available: bool,
     pub sketch_formats: oblikovati_api::types::SketchFormatModes,
     pub active_spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
+    /// The file that the host reads after this frame.
     pub document_loading: Option<crate::GuiDocumentLoadingState>,
 }
 #[path = "state_methods.rs"]

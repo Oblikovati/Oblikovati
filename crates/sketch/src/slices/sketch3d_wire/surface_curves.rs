@@ -124,6 +124,7 @@ fn add_on_face(
         closed: false,
         link_broken: false,
         construction: false,
+        path: Vec::new(),
     });
     commit_surface_curve(sketches, &recipe, cid.0, request.kind)
 }
@@ -192,24 +193,18 @@ fn project_segment_endpoints(
     frame: ResolvedPlane,
     proj_dir: [f64; 3],
 ) -> Result<Vec<[f64; 3]>, Error> {
-    let pa = project_point_onto_plane_along_vector(a, frame.origin, frame.normal, proj_dir)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
-                frame.normal
-            ))
-        })?;
-    let pb = project_point_onto_plane_along_vector(b, frame.origin, frame.normal, proj_dir)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
-                frame.normal
-            ))
-        })?;
-    Ok(vec![pa, pb])
+    let on_plane = |point| {
+        project_point_onto_plane_along_vector(point, frame.origin, frame.normal, proj_dir)
+            .ok_or_else(|| {
+                Error(format!(
+                    "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
+                    frame.normal
+                ))
+            })
+    };
+    Ok(vec![on_plane(a)?, on_plane(b)?])
 }
 
-#[allow(clippy::too_many_arguments)]
 fn push_projected_curve(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,

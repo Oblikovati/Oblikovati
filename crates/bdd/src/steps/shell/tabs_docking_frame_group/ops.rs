@@ -51,15 +51,6 @@ pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool
         .expect("dockableWindows.setVisible should succeed");
 }
 
-pub(super) fn assert_tab_count_at_least(world: &BddWorld, min: usize, context: &str) {
-    let tabs = list_tabs(world);
-    assert!(
-        tabs.len() >= min,
-        "{context}: expected at least {min} tab(s), got {}",
-        tabs.len()
-    );
-}
-
 pub(super) fn assert_frame_count_at_least(world: &BddWorld, min: usize, context: &str) {
     let frames = world
         .client()

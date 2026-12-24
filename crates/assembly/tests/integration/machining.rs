@@ -10,16 +10,16 @@ use serde_json::{Value, json};
 use std::{f64::consts::PI, sync::Arc};
 
 /// Blocks of 2 cm at x = 0 and x = 10.
-fn two_blocks() -> WireAssembly {
+pub fn two_blocks() -> WireAssembly {
     WireAssembly::with_part(block([2.0; 3]), &[[0.0; 3], [10.0, 0.0, 0.0]])
 }
 
-fn add(assembly: &mut WireAssembly, method: &str, request: Value) -> u64 {
+pub fn add(assembly: &mut WireAssembly, method: &str, request: Value) -> u64 {
     let added: AssemblyFeatureResult = assembly.call(method, request);
     added.feature.id
 }
 
-fn evaluate(
+pub fn evaluate(
     assembly: &WireAssembly,
     service: &mut AssemblyEvaluationService,
 ) -> Arc<EvaluatedAssembly> {
@@ -41,7 +41,7 @@ fn volumes(assembly: &WireAssembly) -> Vec<f64> {
     of_bodies.collect()
 }
 
-fn assert_volumes(assembly: &WireAssembly, expected: &[f64]) {
+pub fn assert_volumes(assembly: &WireAssembly, expected: &[f64]) {
     let actual = volumes(assembly);
     let mut pairs = actual.iter().zip(expected);
     let is_near = pairs.all(|(a, b)| (a - b).abs() < 1e-9);
@@ -134,10 +134,7 @@ fn a_feature_that_cannot_run_says_why_and_the_next_one_runs() {
     let keep = add(&mut assembly, METHOD_ASSEMBLY_FEATURES_ADD, keep);
     let evaluated = evaluate(&assembly, &mut AssemblyEvaluationService::new());
     let reason = evaluated.feature_failure(fillet).unwrap();
-    assert!(
-        reason.contains("a fillet in an assembly is not evaluated"),
-        "{reason}"
-    );
+    assert!(reason.contains("Bolt:1"), "{reason}");
     // Nothing of the second block is in the box, and a component cannot become empty.
     let reason = evaluated.feature_failure(keep).unwrap();
     assert!(reason.contains("Bolt:2"), "{reason}");

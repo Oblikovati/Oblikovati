@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `arc-three-point` (arc_three_point_f) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,13 +12,13 @@ fn tool_and_start(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests the end of the arc")]
-fn asks_end(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn asks_end(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests the end of the arc");
 }
 
 #[then("156 dimensions are still needed")]
 fn still_156(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::dimensions_needed(world, 156);
 }
 
 #[when("the user invoke Three Point Arc")]
@@ -31,8 +32,8 @@ fn start_and_end(world: &mut BddWorld) {
 }
 
 #[then("the prompt requests a point on the arc")]
-fn asks_point(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn asks_point(_world: &mut BddWorld) {
+    expect::not_implemented("the prompt requests a point on the arc");
 }
 
 #[when("the user press Escape before selecting the third point")]
@@ -46,19 +47,24 @@ fn all_three(world: &mut BddWorld) {
 }
 
 #[then("an arc opening to the right appears")]
-fn opens_right(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn opens_right(_world: &mut BddWorld) {
+    expect::not_implemented("an arc opening to the right appears");
 }
 
 #[then("the arc remains and 161 dimensions are needed")]
-#[then("the arc returns and 161 dimensions are needed")]
 fn arc_161(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+    expect::sketch_has(world, "arc", 1);
+    expect::dimensions_needed(world, 161);
+}
+
+#[then("the arc returns and 161 dimensions are needed")]
+fn arc_161_2(_world: &mut BddWorld) {
+    expect::not_implemented("the arc returns and 161 dimensions are needed");
 }
 
 #[then("the arc disappears and 156 dimensions are needed")]
-fn gone_156(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn gone_156(_world: &mut BddWorld) {
+    expect::not_implemented("the arc disappears and 156 dimensions are needed");
 }
 
 #[given("the sketch is Ready with 161 dimensions needed")]
@@ -77,8 +83,8 @@ fn repeated_end(world: &mut BddWorld) {
 }
 
 #[then("Select end of arc remains active without an error dialog")]
-fn end_stays(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn end_stays(_world: &mut BddWorld) {
+    expect::not_implemented("Select end of arc remains active without an error dialog");
 }
 
 #[when("the user click the distinct endpoint 1530,660")]
@@ -87,16 +93,16 @@ fn distinct_end(world: &mut BddWorld) {
 }
 
 #[then("Select point on arc becomes active")]
-fn point_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn point_active(_world: &mut BddWorld) {
+    expect::not_implemented("Select point on arc becomes active");
 }
 
 #[then("the MCAD Software returns to Ready without adding an arc")]
-fn ready_no_arc(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_no_arc(_world: &mut BddWorld) {
+    expect::not_implemented("the MCAD Software returns to Ready without adding an arc");
 }
 
 #[then("161 dimensions are still needed")]
 fn still_161(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::dimensions_needed(world, 161);
 }

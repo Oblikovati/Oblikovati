@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `rectangle-two-point` (rectangle_two_point_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,12 +14,12 @@ fn complete_zero_first(world: &mut BddWorld) {
 
 #[then("the immediate status temporarily shows 24 dimensions needed")]
 fn transient_twenty_four(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+    expect::dimensions_needed(world, 24);
 }
 
 #[then("Ready returns with 22 dimensions needed and no new rectangle visible")]
-fn fixture_unchanged(world: &mut BddWorld) {
-    common::verify_dof_queried(world, None);
+fn fixture_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns with 22 dimensions needed and no new rectangle visible");
 }
 
 #[when("I enter 0, press Tab, enter 4 and press Return")]
@@ -29,12 +30,12 @@ fn zero_first(world: &mut BddWorld) {
 
 #[then("the command returns to Select first corner without a warning dialog")]
 fn back_quietly(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select first corner without a warning dialog"]);
 }
 
 #[then("Ready returns and no new rectangle is visible")]
-fn ready_none(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn ready_none(_world: &mut BddWorld) {
+    expect::not_implemented("Ready returns and no new rectangle is visible");
 }
 
 #[given("a fresh Two Point Rectangle command in the recorded sketch view")]
@@ -54,21 +55,21 @@ fn typed_six_four(world: &mut BddWorld) {
 }
 
 #[then("the rectangle shows height 6 and width 4")]
-fn six_four(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn six_four(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle shows height 6 and width 4");
 }
 
 #[then("the rectangle extends upward and rightward in the recorded view")]
-fn extends_up_and_right(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn extends_up_and_right(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle extends upward and rightward in the recorded view");
 }
 
 #[then("it overlaps part of the existing ellipse")]
-fn overlaps_ellipse(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn overlaps_ellipse(_world: &mut BddWorld) {
+    expect::not_implemented("it overlaps part of the existing ellipse");
 }
 
 #[then("the rectangle remains and Ready returns")]
-fn remains(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn remains(_world: &mut BddWorld) {
+    expect::not_implemented("the rectangle remains and Ready returns");
 }

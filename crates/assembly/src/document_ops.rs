@@ -13,7 +13,7 @@ use oblikovati_api::{
     wire::{AssemblyConstraintInfo, AssemblyFeatureInfo, AssemblyOptions, JointInfo, PatternInfo},
 };
 use oblikovati_foundation::{DocumentBase, DocumentGuid, DocumentId, DomainError};
-use oblikovati_sketch::DocumentSketches;
+use oblikovati_sketch::{DocumentSketchId, DocumentSketches};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -59,20 +59,27 @@ pub(crate) enum StoredAssemblyFeatureOp {
     },
     Extrude {
         operation: String,
-        sketch_index: i64,
+        #[serde(rename = "sketchIndex")]
+        sketch: DocumentSketchId,
         profile_index: i64,
         distance: f64,
     },
     Revolve {
         operation: String,
-        sketch_index: i64,
+        #[serde(rename = "sketchIndex")]
+        sketch: DocumentSketchId,
         profile_index: i64,
+        /// A document from before the evaluation of this feature has no origin.
+        #[serde(default)]
+        origin: [f64; 3],
         axis: [f64; 3],
+        /// In radians.
         angle: f64,
     },
     Sweep {
         operation: String,
-        sketch_index: i64,
+        #[serde(rename = "sketchIndex")]
+        sketch: DocumentSketchId,
         profile_index: i64,
         path: Vec<[f64; 3]>,
         twist: f64,

@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `application/document-opening` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,11 +18,19 @@ fn drawing_options_drawing_selected(world: &mut BddWorld) {
 
 #[given("Load in Defer Mode is unchecked")]
 #[given("Load in Defer Mode is unchecked for the first drawing")]
-#[then("Load in Defer Mode is unchecked")]
-#[then("Load in Defer Mode is unchecked for the second drawing")]
 fn drawing_options_defer_off(world: &mut BddWorld) {
     ops::ensure_open_document(world, "drawing", "Drawing1");
     ops::assert_ui_contains_any(world, &["Defer", "Drawing"], "drawing_options_defer_off");
+}
+
+#[then("Load in Defer Mode is unchecked")]
+fn drawing_options_defer_off_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Load in Defer Mode"], false);
+}
+
+#[then("Load in Defer Mode is unchecked for the second drawing")]
+fn drawing_options_defer_off_3(_world: &mut BddWorld) {
+    expect::not_implemented("Load in Defer Mode is unchecked for the second drawing");
 }
 
 #[given("Skip all unresolved files is checked")]
@@ -38,30 +47,18 @@ fn drawing_options_toggle_defer(world: &mut BddWorld) {
 }
 
 #[then("Skip all unresolved files is unavailable")]
-fn drawing_options_skip_off(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Skip", "unresolved", "files"],
-        "drawing_options_skip_off",
-    );
+fn drawing_options_skip_off(_world: &mut BddWorld) {
+    expect::not_implemented("Skip all unresolved files is unavailable");
 }
 
 #[then("Skip all unresolved files is available and unchecked")]
-fn drawing_options_skip_clear(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Skip", "unresolved", "files"],
-        "drawing_options_skip_clear",
-    );
+fn drawing_options_skip_clear(_world: &mut BddWorld) {
+    expect::not_implemented("Skip all unresolved files is available and unchecked");
 }
 
 #[then("the selected drawing and its preview remain displayed")]
-fn drawing_options_drawing_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Preview"],
-        "drawing_options_drawing_kept",
-    );
+fn drawing_options_drawing_kept(_world: &mut BddWorld) {
+    expect::not_implemented("the selected drawing and its preview remain displayed");
 }
 
 #[given("two saved drawings are visible in the same folder")]
@@ -81,12 +78,8 @@ fn drawing_options_select_second(world: &mut BddWorld) {
 }
 
 #[then("the second drawing is selected and its file name is displayed")]
-fn drawing_options_second_shown(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "File", "Name"],
-        "drawing_options_second_shown",
-    );
+fn drawing_options_second_shown(_world: &mut BddWorld) {
+    expect::not_implemented("the second drawing is selected and its file name is displayed");
 }
 
 #[when("I select the first drawing again")]
@@ -163,30 +156,21 @@ fn folder_reopening_reopen(world: &mut BddWorld) {
 }
 
 #[then("it displays the original child folder")]
-fn folder_reopening_original_folder(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Folder"], "folder_reopening_original_folder");
+fn folder_reopening_original_folder(_world: &mut BddWorld) {
+    expect::not_implemented("it displays the original child folder");
 }
 
 #[then("the file name field identifies the previously opened drawing")]
-fn folder_reopening_name_previous(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "File", "Name"],
-        "folder_reopening_name_previous",
-    );
+fn folder_reopening_name_previous(_world: &mut BddWorld) {
+    expect::not_implemented("the file name field identifies the previously opened drawing");
 }
 
 #[then("the drawing preview is displayed")]
-fn folder_reopening_drawing_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Drawing", "Preview"],
-        "folder_reopening_drawing_preview",
-    );
+fn folder_reopening_drawing_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the drawing preview is displayed");
 }
 
 #[given("its project navigation pane shows libraries and recent folders")]
-#[then("libraries and recent folders are displayed again")]
 fn lists_project_pane(world: &mut BddWorld) {
     ops::ensure_app_running(world);
     ops::assert_ui_contains_any(
@@ -196,6 +180,11 @@ fn lists_project_pane(world: &mut BddWorld) {
     );
 }
 
+#[then("libraries and recent folders are displayed again")]
+fn lists_project_pane_2(_world: &mut BddWorld) {
+    expect::not_implemented("libraries and recent folders are displayed again");
+}
+
 #[when("I switch to the system folder navigation pane")]
 #[when("the user switches to the system folder navigation pane")]
 fn lists_system_pane(world: &mut BddWorld) {
@@ -203,12 +192,8 @@ fn lists_system_pane(world: &mut BddWorld) {
 }
 
 #[then("common system locations are displayed in the navigation pane")]
-fn lists_system_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["common", "system", "locations"],
-        "lists_system_rows",
-    );
+fn lists_system_rows(_world: &mut BddWorld) {
+    expect::not_implemented("common system locations are displayed in the navigation pane");
 }
 
 #[when("I switch back to the project navigation pane")]
@@ -224,10 +209,6 @@ fn lists_tiles_control(world: &mut BddWorld) {
 }
 
 #[then("files are displayed as thumbnail tiles")]
-fn lists_shown_as_tiles(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["files", "thumbnail", "tiles"],
-        "lists_shown_as_tiles",
-    );
+fn lists_shown_as_tiles(_world: &mut BddWorld) {
+    expect::not_implemented("files are displayed as thumbnail tiles");
 }

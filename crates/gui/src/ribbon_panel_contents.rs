@@ -110,7 +110,9 @@ pub(crate) fn draw_panel_content(
                 actions,
             );
         }
-        RibbonPanel::InPlaceReturn => {}
+        RibbonPanel::InPlaceReturn => {
+            crate::declarative::in_place_return::draw_panel(ui, state, owners.icons, actions)
+        }
         RibbonPanel::UserCommands => {
             let right = owners.customization.draw_panel(
                 ui,

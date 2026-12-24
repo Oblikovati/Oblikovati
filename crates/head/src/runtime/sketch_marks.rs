@@ -10,7 +10,7 @@ use super::{
     part_panels::{bounds_contain, point_hits_any_widget},
 };
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::GuiSketchMark;
+use oblikovati_gui::{GuiSketchMark, GuiSketchSelectionPriority};
 use oblikovati_workspace::DocumentFiles;
 
 /// A shorter movement during a click is not a drag.
@@ -21,6 +21,10 @@ pub(super) struct SketchMarkState {
     /// The marks of the last frame.
     pub(super) shown: Vec<GuiSketchMark>,
     drag: Option<LabelDrag>,
+    /// What a click selects first where an entity is under a dimension label.
+    pub(super) priority: GuiSketchSelectionPriority,
+    /// The entity under the cursor gets the click, not the label.
+    pub(super) entity_first: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -78,6 +82,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn press_sketch_mark(&mut self, position: [i32; 2], extend: bool) -> Option<bool> {
         if !self.marks_take_the_mouse() {
             return None;
+        }
+        if self.entity_has_priority(position) {
+            return Some(self.select_in_sketch(position, extend));
         }
         let mark = self.mark_to_select(position)?;
         if self
@@ -148,7 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The mark under the cursor; a click selects it.
     pub(super) fn hovered_mark(&self) -> Option<u64> {
-        if !self.marks_take_the_mouse() {
+        if !self.marks_take_the_mouse() || self.frame.marks.entity_first {
             return None;
         }
         let mark = self.mark_to_select(self.sketch_cursor()?)?;

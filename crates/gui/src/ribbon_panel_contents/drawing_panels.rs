@@ -60,7 +60,7 @@ pub(super) fn annotate_dimension(env: PanelEnv<'_, '_>) {
     draw_entries(
         env,
         &[
-            ("Dimension", "Drawing.Dimension"),
+            ("General Dimension", "Drawing.GeneralDimension"),
             ("Baseline", "Drawing.BaselineDimension"),
             ("Ordinate", "Drawing.OrdinateDimension"),
             ("Chain", "Drawing.ChainDimension"),
@@ -84,6 +84,7 @@ pub(super) fn annotate_table(env: PanelEnv<'_, '_>) {
     draw_entries(
         env,
         &[
+            ("General Table", "Drawing.GeneralTable"),
             ("Parts List", "Drawing.PartsList"),
             ("Balloon", "Drawing.Balloon"),
             ("Hole Table", "Drawing.HoleTable"),

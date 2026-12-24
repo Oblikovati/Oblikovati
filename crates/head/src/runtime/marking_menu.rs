@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The configured marking menu at the right mouse button in a part and in its sketch (#4422).
+//! The configured marking menu at the right mouse button in a part and in its sketches (#4422).
 
 use super::{DesktopRuntime, shell_actions::command_names};
 use oblikovati_api::{
-    types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT},
+    types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::MarkingMenuView,
 };
 use oblikovati_command_core::{MarkingMenuDisplay, MarkingMenuOverflow};
@@ -13,19 +13,31 @@ use oblikovati_gui::{
 use oblikovati_workspace::DocumentFiles;
 use std::sync::Arc;
 
+/// What the menu at the cursor is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenMenu {
+    Environment(Environment),
+    /// The sizes that the active Dimension tool can measure.
+    Measure,
+    /// What a click in the open sketch selects first.
+    Priority,
+}
+
 /// The menu that is open, or that was open last.
 #[derive(Default)]
 pub(super) struct ViewportMenuState {
     token: u64,
-    open: Option<Environment>,
+    open: Option<OpenMenu>,
+    /// Where the user pressed the right button. A drag to a command must not change the item.
+    pub(super) pressed_at: Option<[i32; 2]>,
     /// The relation under the cursor when the menu opened.
     pub(super) relation: Option<u64>,
 }
 
 impl ViewportMenuState {
-    pub(super) fn show(&mut self, environment: Environment, relation: Option<u64>) {
+    pub(super) fn show(&mut self, menu: OpenMenu, relation: Option<u64>) {
         self.token += 1;
-        self.open = Some(environment);
+        self.open = Some(menu);
         self.relation = relation;
     }
 
@@ -36,10 +48,13 @@ impl ViewportMenuState {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Open the menu of the part, after the click selected the item under the cursor.
+    /// Open the menu of the part or of its 3D sketch, after the click selected the item under the
+    /// cursor. The menu of a 2D sketch opens when the user lets go of the button.
     pub(super) fn open_part_menu(&mut self) {
-        if self.menu_environment() == Some(BASE_ENVIRONMENT) {
-            self.frame.viewport_menu.show(BASE_ENVIRONMENT, None);
+        let environment = self.menu_environment();
+        if let Some(environment) = environment.filter(|it| *it != SKETCH_ENVIRONMENT) {
+            let menu = OpenMenu::Environment(environment);
+            self.frame.viewport_menu.show(menu, None);
         }
     }
 
@@ -50,21 +65,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let is_free = self.workspace.repl().active_tool().is_none()
             && !self.shell.property_panel().is_open()
+            && self.sketch3d_panels.active_panel().is_none()
             && self.active_sketch().is_none();
-        let in_part = self.workspace.active_environment() == BASE_ENVIRONMENT;
-        (is_free && in_part && self.is_active_part()).then_some(BASE_ENVIRONMENT)
+        let environment = self.workspace.active_environment();
+        let has_menu = [BASE_ENVIRONMENT, SKETCH3_D_ENVIRONMENT].contains(&environment);
+        (is_free && has_menu && self.is_active_part()).then_some(environment)
     }
 
     pub(super) fn viewport_menu(&self) -> Option<GuiViewportMenu> {
-        let state = &self.frame.viewport_menu;
-        let environment = state.open?;
+        let rows = match self.frame.viewport_menu.open? {
+            OpenMenu::Environment(environment) => return self.environment_menu(environment),
+            OpenMenu::Measure => self.measure_rows(),
+            OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
+            OpenMenu::Priority => Vec::new(),
+        };
+        (!rows.is_empty()).then(|| GuiViewportMenu {
+            token: self.frame.viewport_menu.token,
+            sectors: Vec::new(),
+            rows,
+        })
+    }
+
+    fn environment_menu(&self, environment: Environment) -> Option<GuiViewportMenu> {
         if self.menu_environment() != Some(environment) {
             return None;
         }
         let preferences = self.workspace.preferences();
         let menu = preferences.marking_menus.get(environment);
         Some(GuiViewportMenu {
-            token: state.token,
+            token: self.frame.viewport_menu.token,
             sectors: self.marking_sectors(&menu),
             rows: self.menu_rows(&menu, preferences.marking_menu_display.overflow),
         })

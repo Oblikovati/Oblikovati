@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Rectangular Pattern (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
@@ -54,13 +55,13 @@ fn select_origin_axis_direction_a(world: &mut BddWorld) {
 }
 
 #[then("a patterned occurrence and direction indicator are previewed")]
-fn patterned_occurrence_and_direction_previewed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rectangular Pattern");
+fn patterned_occurrence_and_direction_previewed(_world: &mut BddWorld) {
+    expect::not_implemented("a patterned occurrence and direction indicator are previewed");
 }
 
 #[then("OK becomes available")]
 fn ok_becomes_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    expect::widget_enabled(world, &["OK"], true);
 }
 
 #[given("Rectangular Pattern is open with Emboss1 selected and two occurrences along the Y axis")]
@@ -147,8 +148,8 @@ fn set_direction_b_x_2_5mm(world: &mut BddWorld) {
 
 #[then("additional occurrences appear in the preview")]
 #[then("the preview displays additional occurrences")]
-fn additional_occurrences_in_preview(world: &mut BddWorld) {
-    assert_widget_visible(world, "Rectangular Pattern");
+fn additional_occurrences_in_preview(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user accepts and reopens the pattern")]

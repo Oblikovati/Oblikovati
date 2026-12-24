@@ -34,9 +34,17 @@ impl NamedPrismSnapshot {
 }
 
 pub(super) fn shape_bounds_center(shape: &Shape) -> Result<[f64; 3], String> {
+    shapes_bounds_center(&[shape])
+}
+
+/// The analytic center of the box around all shapes.
+pub(crate) fn shapes_bounds_center(shapes: &[&Shape]) -> Result<[f64; 3], String> {
     let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(shape, &mut bounds, false, false)
-        .map_err(|cause| format!("selection bounds: expected analytic B-rep bounds: {cause}"))?;
+    for shape in shapes {
+        BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|cause| {
+            format!("selection bounds: expected analytic B-rep bounds: {cause}")
+        })?;
+    }
     let center = bounds
         .center()
         .ok_or("selection bounds: expected nonempty finite bounds")?;

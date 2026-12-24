@@ -35,12 +35,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let views = views.and_then(|reply| reply.views).unwrap_or_default();
             let rows = views.into_iter().map(view_row);
             sheet.views = rows.filter_map(|row| note(row, issues)).collect();
+            self.name_the_letters(&mut sheet.views);
         }
         Some(GuiDrawingDocument {
             sheets,
             active_sheet,
             model_reference: listed.model_reference,
         })
+    }
+
+    /// The API does not give the letter of a section or a detail, thus it comes from the drawing.
+    fn name_the_letters(&self, rows: &mut [GuiDrawingBaseViewDefinition]) {
+        for view in self.workspace.active_drawing_views().unwrap_or_default() {
+            if let Some(row) = rows.iter_mut().find(|row| row.name == view.name) {
+                row.identifier = view.identifier;
+            }
+        }
     }
 }
 

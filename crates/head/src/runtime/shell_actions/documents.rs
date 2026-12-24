@@ -26,6 +26,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::CreateProjectTemplate(template) => {
                 self.create_from_project_template(template)
             }
+            GuiShellAction::ReadProjectTemplates => {
+                self.read_template_catalog();
+                Ok(())
+            }
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
             GuiShellAction::NewDocumentWindow => self.open_document_window(),

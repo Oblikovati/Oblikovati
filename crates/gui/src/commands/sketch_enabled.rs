@@ -16,35 +16,13 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::Start => {
             state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
         }
-        crate::GuiDimensionAction::SetOrientation(_) => {
-            !state.transaction_open && state.dimension_orientation.is_some()
-        }
-        crate::GuiDimensionAction::SetType(_) => {
-            !state.transaction_open && state.dimension_type.is_some()
+        crate::GuiDimensionAction::SetMeasure(_) => {
+            state.dimension_tool_active && !state.transaction_open
         }
         crate::GuiDimensionAction::ToggleSelectedDriven
-        | crate::GuiDimensionAction::OpenProperties => {
+        | crate::GuiDimensionAction::SetSelectionPriority(_) => {
             state.sketch_at_ready && !state.transaction_open
         }
-        crate::GuiDimensionAction::DismissStyleError => state.driven_style_error.is_some(),
-        crate::GuiDimensionAction::SetSelectionPriority(_) => {
-            state.sketch_at_ready && !state.transaction_open
-        }
-        crate::GuiDimensionAction::CloseProperties => false,
-        crate::GuiDimensionAction::SetDisplayType(_) => {
-            state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
-        }
-        crate::GuiDimensionAction::Apply { id, .. } => {
-            !state.transaction_open
-                && state
-                    .dimension_draft
-                    .as_ref()
-                    .is_some_and(|draft| draft.id == *id)
-        }
-        crate::GuiDimensionAction::Cancel { id } => state
-            .dimension_draft
-            .as_ref()
-            .is_some_and(|draft| draft.id == *id),
     }
 }
 

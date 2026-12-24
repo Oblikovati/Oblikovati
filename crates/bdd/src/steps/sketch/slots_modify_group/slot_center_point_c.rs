@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `slot-center-point` (slot_center_point_c) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -13,12 +14,12 @@ fn select_distinct_second_point(world: &mut BddWorld) {
 
 #[then("the prompt changes to Select point on slot with one distance field")]
 fn prompt_point_on_slot_one_field(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select point on slot with one distance field"]);
 }
 
 #[then("the partial slot is discarded and Ready returns")]
-fn partial_slot_discarded_and_ready(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn partial_slot_discarded_and_ready(_world: &mut BddWorld) {
+    expect::not_implemented("the partial slot is discarded and Ready returns");
 }
 
 #[when("the user starts Center Point Slot and select the center and second point")]
@@ -28,13 +29,15 @@ fn start_center_slot_select_center_and_second(world: &mut BddWorld) {
 }
 
 #[then("the oblique slot and construction centerline are committed with annotation 4")]
-fn oblique_slot_committed_with_4(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn oblique_slot_committed_with_4(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the oblique slot and construction centerline are committed with annotation 4",
+    );
 }
 
 #[then("the slot, centerline, and annotation return")]
-fn slot_centerline_and_annotation_return(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn slot_centerline_and_annotation_return(_world: &mut BddWorld) {
+    expect::not_implemented("the slot, centerline, and annotation return");
 }
 
 #[when("the user presses 1 and then 0 for the longitudinal value")]
@@ -48,8 +51,8 @@ fn press_0_angle_and_return(world: &mut BddWorld) {
 }
 
 #[then("the centered slot and construction centerline appear")]
-fn centered_slot_and_centerline_appear(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn centered_slot_and_centerline_appear(_world: &mut BddWorld) {
+    expect::not_implemented("the centered slot and construction centerline appear");
 }
 
 #[when("the user types 0 and press Return")]
@@ -58,8 +61,10 @@ fn type_0_and_return(world: &mut BddWorld) {
 }
 
 #[then("the longitudinal expression remains red and Select second point remains active")]
-fn longitudinal_red_second_point_active(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn longitudinal_red_second_point_active(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the longitudinal expression remains red and Select second point remains active",
+    );
 }
 
 #[when("the user presses Ctrl+A, enter 3 and press Tab")]
@@ -68,8 +73,10 @@ fn ctrl_a_enter_3_tab(world: &mut BddWorld) {
 }
 
 #[then("the longitudinal value is locked at 3.000 mm and direction is focused")]
-fn longitudinal_locked_3_direction_focused(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn longitudinal_locked_3_direction_focused(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the longitudinal value is locked at 3.000 mm and direction is focused",
+    );
 }
 
 #[when("the user types direction 90 with separate keys and press Return")]
@@ -79,7 +86,7 @@ fn type_direction_90_and_return(world: &mut BddWorld) {
 
 #[then("the prompt advances to Select point on slot")]
 fn prompt_advances_to_point_on_slot(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+    expect::status(world, &["Select point on slot"]);
 }
 
 #[given(
@@ -100,16 +107,18 @@ fn ctrl_a_replace_width_3_return(world: &mut BddWorld) {
 }
 
 #[then("the slot appears and Select center is offered again")]
-fn slot_appears_select_center_again(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn slot_appears_select_center_again(_world: &mut BddWorld) {
+    expect::not_implemented("the slot appears and Select center is offered again");
 }
 
 #[then("its centerline is horizontal in the recorded Right view")]
-fn centerline_horizontal_right_view(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn centerline_horizontal_right_view(_world: &mut BddWorld) {
+    expect::not_implemented("its centerline is horizontal in the recorded Right view");
 }
 
 #[then("the profile and construction centerline remain with two 3 annotations")]
-fn profile_and_centerline_with_two_3s(world: &mut BddWorld) {
-    common::verify_entities_min(world, 1);
+fn profile_and_centerline_with_two_3s(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the profile and construction centerline remain with two 3 annotations",
+    );
 }

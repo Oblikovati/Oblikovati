@@ -8,26 +8,18 @@ mod attachments;
 use crate::PartCodec;
 use attachments::{restore_attachments, restore_resources, write_attachments, write_resources};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use oblikovati_api::{
-    json::Bytes,
-    types::{DocumentInterestRecord, INTEREST_NONE, INTERESTED, ProjectionTypeEnum, VariantValue},
+use oblikovati_api::types::{
+    DocumentInterestRecord, INTEREST_NONE, INTERESTED, ProjectionTypeEnum,
 };
 use oblikovati_foundation::{
     DocumentBase, DocumentGuid, DocumentInterests, DocumentProperties, NamedViewCamera, NamedViews,
 };
-use oblikovati_storage::{PackageCodecError, RawDocumentPackage, decode_base64};
+use oblikovati_storage::{
+    PackageCodecError, RawDocumentPackage, decode_base64, read_document_properties,
+    write_document_properties,
+};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct PropertyRecipe {
-    set: String,
-    name: String,
-    #[serde(rename = "type")]
-    kind: String,
-    value: String,
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +83,7 @@ fn populate_base_metadata(
     let meta = base.metadata_mut();
     meta.display_name = pkg.manifest().display_name.clone();
     meta.sub_type = pkg.manifest().sub_type.clone();
-    meta.properties = restore_properties(pkg)?;
+    meta.properties = read_document_properties(pkg)?;
     meta.interests = restore_interests(pkg)?;
     meta.attachments = restore_attachments(pkg)?;
     meta.resources = restore_resources(pkg)?;
@@ -123,7 +115,7 @@ fn write_base_sections(
     properties: &DocumentProperties,
 ) -> Result<(), PackageCodecError> {
     write_manifest_fields(root, base);
-    write_properties(root, properties)?;
+    write_document_properties(root, properties)?;
     write_interests(root, &base.metadata().interests)?;
     write_attachments(root, &base.metadata().attachments)?;
     write_resources(root, &base.metadata().resources)
@@ -167,112 +159,6 @@ fn restore_guid(pkg: &RawDocumentPackage) -> Result<Option<DocumentGuid>, Packag
         .parse::<DocumentGuid>()
         .map(Some)
         .map_err(codec_err)
-}
-
-fn restore_properties(pkg: &RawDocumentPackage) -> Result<DocumentProperties, PackageCodecError> {
-    let section = pkg
-        .root()
-        .get("model")
-        .and_then(Value::as_mapping)
-        .and_then(|m| m.get("properties"));
-    let records: Vec<PropertyRecipe> = decode_opt_vec(section)?;
-    let mut props = DocumentProperties::default();
-    for rec in records {
-        let val = decode_property_value(&rec)?;
-        props.put(&rec.set, &rec.name, val).map_err(codec_err)?;
-    }
-    Ok(props)
-}
-
-fn write_properties(
-    root: &mut Mapping,
-    props: &DocumentProperties,
-) -> Result<(), PackageCodecError> {
-    let records = collect_property_records(props)?;
-    let mut model = root
-        .get("model")
-        .and_then(Value::as_mapping)
-        .cloned()
-        .unwrap_or_default();
-    if records.is_empty() {
-        // The package still has the section of the file, and a removed property must not come back.
-        if model.remove("properties").is_some() {
-            root.insert("model".into(), Value::Mapping(model));
-        }
-        return Ok(());
-    }
-    model.insert(
-        "properties".into(),
-        serde_yaml_ng::to_value(records).map_err(codec_err)?,
-    );
-    root.insert("model".into(), Value::Mapping(model));
-    Ok(())
-}
-
-fn collect_property_records(
-    props: &DocumentProperties,
-) -> Result<Vec<PropertyRecipe>, PackageCodecError> {
-    let mut records = Vec::new();
-    for set in props.sets() {
-        for prop in set.properties() {
-            let (kind, value) = encode_property_value(&prop.value)?;
-            records.push(PropertyRecipe {
-                set: set.name.clone(),
-                name: prop.name.clone(),
-                kind: kind.into(),
-                value,
-            });
-        }
-    }
-    Ok(records)
-}
-
-fn decode_property_value(rec: &PropertyRecipe) -> Result<VariantValue, PackageCodecError> {
-    let parsed = match rec.kind.as_str() {
-        "boolean" => parse_bool(&rec.value).map(VariantValue::Boolean),
-        "integer" => rec.value.parse().ok().map(VariantValue::Integer),
-        "double" => rec
-            .value
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite())
-            .map(VariantValue::Double),
-        "string" => Some(VariantValue::String(rec.value.clone())),
-        "bytes" => Some(decode_bytes_property(&rec.name, &rec.value)?),
-        _ => None,
-    };
-    parsed
-        .ok_or_else(|| PackageCodecError::new(format!("invalid property {}/{}", rec.set, rec.name)))
-}
-
-fn decode_bytes_property(name: &str, value: &str) -> Result<VariantValue, PackageCodecError> {
-    let bytes = decode_base64(name, value)?;
-    Ok(VariantValue::Bytes(Bytes(
-        (!bytes.is_empty()).then_some(bytes),
-    )))
-}
-
-fn encode_property_value(val: &VariantValue) -> Result<(&'static str, String), PackageCodecError> {
-    match val {
-        VariantValue::Boolean(b) => Ok(("boolean", b.to_string())),
-        VariantValue::Integer(i) => Ok(("integer", i.to_string())),
-        VariantValue::Double(d) if d.is_finite() => Ok(("double", d.to_string())),
-        VariantValue::String(s) => Ok(("string", s.clone())),
-        VariantValue::Bytes(b) => {
-            Ok(("bytes", STANDARD.encode(b.0.as_deref().unwrap_or_default())))
-        }
-        other => Err(PackageCodecError::new(format!(
-            "unsupported property {other:?}"
-        ))),
-    }
-}
-
-fn parse_bool(text: &str) -> Option<bool> {
-    match text {
-        "1" | "t" | "T" | "TRUE" | "true" | "True" => Some(true),
-        "0" | "f" | "F" | "FALSE" | "false" | "False" => Some(false),
-        _ => None,
-    }
 }
 
 fn restore_named_views(pkg: &RawDocumentPackage) -> Result<NamedViews, PackageCodecError> {
@@ -376,8 +262,10 @@ fn restore_preview_picture(
     let Some(val) = pkg.root().get("previewPicture").filter(|v| !v.is_null()) else {
         return Ok((None, None));
     };
-    if let Some(rgb) = val.get("rgb").and_then(Value::as_str) {
-        let bytes = decode_base64("previewPicture", rgb)?;
+    // The storage crate writes a small picture as `rgb` and a large one as `png`.
+    let pixels = val.get("rgb").or_else(|| val.get("png"));
+    if let Some(pixels) = pixels.and_then(Value::as_str) {
+        let bytes = decode_base64("previewPicture", pixels)?;
         return Ok((Some(bytes), Some(val.clone())));
     }
     if let Some(text) = val.as_str() {

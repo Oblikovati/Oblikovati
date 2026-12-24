@@ -14,15 +14,19 @@ mod client_graphics_tests;
 mod close_prompt_tests;
 mod color_scheme_tests;
 mod command_words_tests;
+mod design_view_tests;
+mod document_loading_tests;
 mod document_projection_tests;
 mod document_window_tests;
 mod drawing_canvas_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod drawing_window_tests;
 mod express_producer_tests;
+mod frame_command_guard_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
 mod gizmo_tests;
+mod in_place_edit_tests;
 mod keymap_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
@@ -37,6 +41,8 @@ mod part_panels_tests;
 mod point_cloud_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
+mod runtime_source_tests;
+pub(super) mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
@@ -47,11 +53,12 @@ mod sketch3d_picks_tests;
 mod sketch3d_selector_tests;
 mod sketch3d_sync_tests;
 mod sketch_annotation_tests;
+mod sketch_dimension_menu_tests;
 mod sketch_grid_tests;
 mod sketch_marks_tests;
 mod sketch_overlay_tests;
 mod sketch_report_tests;
-mod sketch_tool_input_tests;
+pub(super) mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
 mod spatial_sketch_tests;
 mod surface_shading_tests;
@@ -100,7 +107,7 @@ pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     })
 }
 
-pub(super) fn call_wire<F: oblikovati_workspace::DocumentFiles>(
+pub(in crate::runtime) fn call_wire<F: oblikovati_workspace::DocumentFiles>(
     rt: &mut DesktopRuntime<F>,
     method: &str,
     args: Value,
@@ -261,28 +268,6 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     rt.push_viewport_event(ViewportEvent::CloseRequested);
     let _ = rt.step_frame([1024, 640], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert!(rt.exit_requested());
-}
-
-#[test]
-fn desktop_runtime_module_has_zero_martensite_or_legacy_desktop_owner_references() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/runtime");
-    for entry in std::fs::read_dir(&dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
-            continue;
-        }
-        let source = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            !source.contains("oblikovati_martensite"),
-            "{} must not import oblikovati_martensite",
-            path.display()
-        );
-        assert!(
-            !source.contains("DesktopOwner"),
-            "{} must not reference legacy DesktopOwner",
-            path.display()
-        );
-    }
 }
 
 struct DummySurface;

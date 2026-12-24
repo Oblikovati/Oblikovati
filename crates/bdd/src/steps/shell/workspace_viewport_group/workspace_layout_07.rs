@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `workspace_layout_07` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,20 +37,21 @@ fn given_native_part_edit_named_sketch(world: &mut BddWorld) {
 
 #[then("InspectionPointA, InspectionPointB and InspectionPointC are shown in the browser")]
 fn then_native_part_filtered_point_rows(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    expect::browser_rows(
+        world,
+        &["InspectionPointA", "InspectionPointB", "InspectionPointC"],
+        true,
+    );
 }
 
 #[then("the axis row retains a focus outline")]
-fn then_origin_focus_nativ_axis_focus_outline(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_origin_focus_nativ_axis_focus_outline(_world: &mut BddWorld) {
+    expect::not_implemented("the axis row retains a focus outline");
 }
 
 #[then("the Center Point row retains a focus outline")]
-fn then_origin_focus_nativ_center_focus_outline(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_origin_focus_nativ_center_focus_outline(_world: &mut BddWorld) {
+    expect::not_implemented("the Center Point row retains a focus outline");
 }
 
 #[given("a part document is open in the MCAD Software")]
@@ -71,22 +73,23 @@ fn when_steps_select_view(world: &mut BddWorld) {
 }
 
 #[then("the ribbon displays view, appearance, window and navigation controls")]
+fn then_steps_view_groups(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon displays view, appearance, window and navigation controls");
+}
+
 #[then("the ribbon displays Visibility, Appearance and Windows panels")]
-fn then_steps_view_groups(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_view_groups_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Visibility", "Appearance", "Windows"]);
 }
 
 #[then("the viewport navigation controls remain at the right edge")]
-fn then_steps_navigation_controls_on_r(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_navigation_controls_on_r(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport navigation controls remain at the right edge");
 }
 
 #[then("the active document remains displayed")]
-fn then_steps_document_displayed(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_document_displayed(_world: &mut BddWorld) {
+    expect::not_implemented("the active document remains displayed");
 }
 
 #[given("the model browser is visible at the left of the workspace")]
@@ -117,42 +120,36 @@ fn when_steps_toggle_browser(world: &mut BddWorld) {
 }
 
 #[then("the model browser is hidden")]
-fn then_steps_browser_hidden(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_browser_hidden(_world: &mut BddWorld) {
+    expect::not_implemented("the model browser is hidden");
 }
 
 #[then("the viewport extends into the space it occupied")]
 #[then("the drawing area extends into the space it occupied")]
 #[then("the viewport occupies the space previously used by the docked browser")]
-fn then_steps_left_space_free(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_left_space_free(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the sketch viewport extends into the freed space")]
-fn then_steps_sketch_left_space_free(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_sketch_left_space_free(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch viewport extends into the freed space");
 }
 
 #[then("the Model Browser option is unchecked")]
 fn then_steps_option_unchecked(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Model Browser"], false);
 }
 
 #[then("the Model Browser option is checked")]
 fn then_steps_option_checked(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    expect::widget_checked(world, &["Model Browser"], true);
 }
 
 #[then("the model browser returns to the left of the workspace")]
 #[then("the model browser docks at the left edge")]
-fn then_steps_browser_returned(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_browser_returned(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user drags the model browser by its header into the viewport")]
@@ -162,9 +159,8 @@ fn when_steps_drag_into_viewport(world: &mut BddWorld) {
 }
 
 #[then("the model browser becomes a floating panel over the viewport")]
-fn then_steps_browser_floating(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_browser_floating(_world: &mut BddWorld) {
+    expect::not_implemented("the model browser becomes a floating panel over the viewport");
 }
 
 #[when("the user drags the floating browser by its header to the left edge of the workspace")]
@@ -184,21 +180,18 @@ fn when_steps_drag_right(world: &mut BddWorld) {
 }
 
 #[then("the viewport occupies the remaining workspace")]
-fn then_steps_right_space_free(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_right_space_free(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the remaining workspace");
 }
 
 #[then("the model browser docks at the right edge")]
-fn then_steps_browser_right(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_browser_right(_world: &mut BddWorld) {
+    expect::not_implemented("the model browser docks at the right edge");
 }
 
 #[then("the viewport occupies the workspace to its left")]
-fn then_steps_view_left_of_browser(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_view_left_of_browser(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport occupies the workspace to its left");
 }
 
 #[given("the model browser is docked to the left of the viewport")]
@@ -214,21 +207,18 @@ fn when_steps_drag_right_boundary(world: &mut BddWorld) {
 }
 
 #[then("the model browser becomes wider")]
-fn then_steps_browser_wider(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_browser_wider(_world: &mut BddWorld) {
+    expect::not_implemented("the model browser becomes wider");
 }
 
 #[then("the viewport becomes narrower")]
-fn then_steps_viewport_narrower(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_viewport_narrower(_world: &mut BddWorld) {
+    expect::not_implemented("the viewport becomes narrower");
 }
 
 #[then("the document and model tree remain displayed")]
-fn then_steps_tree_remains(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_tree_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the document and model tree remain displayed");
 }
 
 #[when("I drag the boundary back to its original position")]
@@ -238,13 +228,11 @@ fn when_steps_drag_back(world: &mut BddWorld) {
 }
 
 #[then("the model browser and viewport return to their previous widths")]
-fn then_steps_widths_back(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_steps_widths_back(_world: &mut BddWorld) {
+    expect::not_implemented("the model browser and viewport return to their previous widths");
 }
 
 #[then("the application controls occupy the top row")]
-fn then_wireframe_ribbon_application_controls_top(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+fn then_wireframe_ribbon_application_controls_top(_world: &mut BddWorld) {
+    expect::not_implemented("the application controls occupy the top row");
 }

@@ -49,7 +49,7 @@ impl EvaluatedPart {
                 SketchKernelService::sample_curves(it, DEFLECTION)
             }),
             SelectedItem::Curve(sketch, curve) => self.sketch_lines(part, sketch, |it| {
-                SketchKernelService::sample_curve(it, curve, DEFLECTION).map(|path| vec![path])
+                SketchKernelService::sample_entity(it, curve, DEFLECTION)
             }),
             SelectedItem::Profile(sketch, index) => self.profile_lines(part, sketch, index),
         }

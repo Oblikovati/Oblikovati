@@ -222,8 +222,10 @@ fn dispatch_assembly(
         let reply = dispatch_assembly_query(ws, id, &sources, method, json)?;
         return feature_reply(ws, id, method, reply);
     }
+    let look = super::design_views::appearance_of_request(ws, id, method, request)?;
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
+            super::design_views::keep_appearance(doc, look)?;
             AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
@@ -269,6 +271,11 @@ fn dispatch_drawing(
 ) -> Result<Vec<u8>, Error> {
     let id = active_drawing_id(ws)?;
     let json = request_str(request)?;
+    if method == METHOD_DRAWING_EXPORT_DXF {
+        let reply = crate::drawing_sheet_scene::export_sheet_dxf(ws, id, json);
+        let reply = reply.map_err(|cause| Error(cause.to_string()))?;
+        return Ok(reply.into_bytes());
+    }
     let source_part = resolve_drawing_source_part(ws, id)?;
     let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
@@ -385,6 +392,7 @@ fn scaled_positive_quantity(
     Some(scaled)
 }
 
+/// The model of a drawing when it is a part, evaluated as its document is now.
 pub(crate) fn resolve_drawing_source_part(
     ws: &mut WorkspaceState,
     drawing_id: DocumentId,

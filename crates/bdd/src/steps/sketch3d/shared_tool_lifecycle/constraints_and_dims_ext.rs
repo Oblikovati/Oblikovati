@@ -6,6 +6,7 @@ use super::state::{
     assert_menu_absent, assert_menu_has, open_fixture, right_click_viewport_offset,
     setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
+use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, click_viewport_offset, ensure_active_sketch3d,
@@ -66,21 +67,26 @@ fn when_click_spline_body(world: &mut BddWorld) {
 #[then("the geometric constraint glyphs are visible without a selected relation highlight")]
 #[then("the segment remains in its unselected color and the relation reference line is absent")]
 #[then("the line remains in its unselected color and the dimension value is unchanged")]
-#[then("the context menu closes and the dimension remains selected in blue")]
-#[then("the menus close and the dimension remains selected")]
 #[then("the dimension and line segment remain visible in their original positions")]
 #[then("the segment and its dimension remain visible")]
 #[then("the context menu closes and the relation highlights remain")]
 #[then("the context actions close and the first relation remains selected")]
 #[then("the selection highlights clear and the constraint glyph remains visible")]
 #[then("the associated reference line is no longer displayed")]
+fn then_active_sketch_entities_present(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the context menu closes and the dimension remains selected in blue")]
+#[then("the menus close and the dimension remains selected")]
+fn then_active_sketch_entities_present_2(world: &mut BddWorld) {
+    expect::menu_open(world, false);
+    expect::selected(world, 1);
+}
+
 #[then("the constraint glyphs are shown")]
-fn then_active_sketch_entities_present(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected entities in active 3D sketch"
-    );
+fn then_active_sketch_entities_present_3(world: &mut BddWorld) {
+    expect::constraint_glyphs(world, true);
 }
 
 #[then("the context controls include Construction and Display Curvature")]

@@ -14,11 +14,12 @@ use crate::{
             list_views, refresh_drawing_state, wait_for_widget,
         },
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::ViewCurvesArgs;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const PROMPT_SELECT_PARENT: &str = "Select a parent view";
 const PROMPT_SELECT_EDGE: &str = "Select a linear model edge for view orientation";
@@ -147,14 +148,8 @@ fn clear_left_sheet_point(world: &BddWorld, parent_x: f64, parent_y: f64) -> [i1
 }
 
 fn widget_absent_within(world: &BddWorld, name: &str) -> bool {
-    let deadline = Instant::now() + Duration::from_millis(1500);
-    while Instant::now() < deadline {
-        if world.find_widget(name).is_err() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    false
+    let absent = || world.find_widget(name).is_err().then_some(());
+    wait_for(Duration::from_millis(1500), absent).is_some()
 }
 
 #[when("I click a location to the left of the sheet")]

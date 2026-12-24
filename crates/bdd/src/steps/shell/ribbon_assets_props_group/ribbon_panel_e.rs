@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_e` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -76,51 +77,43 @@ fn open_constrain(world: &mut BddWorld) {
 }
 
 #[then("an additional command area opens below that panel over the workspace")]
-fn create_below_ribbon(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn create_below_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented("an additional command area opens below that panel over the workspace");
 }
 
 #[then("an additional command area opens below the panel over the workspace")]
-fn constrain_below_ribbon(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn constrain_below_ribbon(_world: &mut BddWorld) {
+    expect::not_implemented("an additional command area opens below the panel over the workspace");
 }
 
 #[then("the Create Block command is visible")]
 fn create_block_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Create Block"]);
 }
 
 #[then("Precise Input is visible but unavailable in this captured state")]
-fn precise_unavailable(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn precise_unavailable(_world: &mut BddWorld) {
+    expect::not_implemented("Precise Input is visible but unavailable in this captured state");
 }
 
 #[then("the sketch and model browser remain visible")]
-fn sketch_and_browser(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn sketch_and_browser(_world: &mut BddWorld) {
+    expect::not_implemented("the sketch and model browser remain visible");
 }
 
 #[then("the Create additional command area remains open")]
-fn create_open(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn create_open(_world: &mut BddWorld) {
+    expect::not_implemented("the Create additional command area remains open");
 }
 
 #[then("the Create additional command area closes")]
-fn create_closes(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn create_closes(_world: &mut BddWorld) {
+    expect::not_implemented("the Create additional command area closes");
 }
 
 #[then("the Constrain additional command area closes")]
-fn constrain_closes(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn constrain_closes(_world: &mut BddWorld) {
+    expect::not_implemented("the Constrain additional command area closes");
 }
 
 #[given("`fixtures/cad/construction/regular-circle-12mm.opd` is open with Sketch1 being edited")]
@@ -140,11 +133,19 @@ fn hidden_layout_in_full_ribbon(world: &mut BddWorld) {
 }
 
 #[given("the Layout panel is hidden")]
-#[then("the Layout panel is hidden from the Sketch ribbon")]
-#[then("the Layout panel is hidden again")]
 fn layout_hidden(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);
+}
+
+#[then("the Layout panel is hidden from the Sketch ribbon")]
+fn layout_hidden_2(_world: &mut BddWorld) {
+    expect::not_implemented("the Layout panel is hidden from the Sketch ribbon");
+}
+
+#[then("the Layout panel is hidden again")]
+fn layout_hidden_3(world: &mut BddWorld) {
+    expect::text_absent(world, &["Layout"]);
 }
 
 #[when("the user opens Show Panels from the Create panel title context menu")]
@@ -153,10 +154,13 @@ fn open_create_show_panels(world: &mut BddWorld) {
 }
 
 #[then("Layout is listed as unchecked in the panel visibility submenu")]
+fn layout_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Layout is listed as unchecked in the panel visibility submenu");
+}
+
 #[then("Layout is unchecked in the panel list")]
-fn layout_unchecked(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn layout_unchecked_2(world: &mut BddWorld) {
+    expect::widget_checked(world, &["Layout"], false);
 }
 
 #[when("the user selects Layout")]
@@ -166,23 +170,20 @@ fn select_layout(world: &mut BddWorld) {
 }
 
 #[then("the Layout panel appears on the Sketch ribbon")]
-fn layout_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn layout_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the Layout panel appears on the Sketch ribbon");
 }
 
 #[then("Make Part and Make Components are unavailable")]
 #[then("Make Part and Make Components are disabled")]
 fn layout_unavailable_commands(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Make Part", "Make Components"], false);
 }
 
 #[then("Create Block is available")]
 #[then("Create Block is enabled")]
 fn layout_create_available(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Create Block"], true);
 }
 
 #[given("a part containing a solid is active in the MCAD Software")]

@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `customization_11` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,22 +18,19 @@ fn add_sketches_to_current_target(world: &mut BddWorld) {
 
 #[then("\"2D Sketches\" is still in its custom panel list")]
 #[then("\"2D Sketches\" remains in the Part Tools target list")]
-fn target_retains_sketches(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_retains_sketches(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the target selector indicates a pending change")]
-fn current_target_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn current_target_pending(_world: &mut BddWorld) {
+    expect::not_implemented("the target selector indicates a pending change");
 }
 
 #[then("the target selector no longer indicates a pending change")]
 #[then("the target selector does not indicate a pending change")]
-fn current_target_clean(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn current_target_clean(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks \"OK\"")]
@@ -54,22 +52,19 @@ fn double_click_source_separator(world: &mut BddWorld) {
 #[then("the custom panel list contains one separator")]
 #[then("the Part Tools custom panel list contains one separator")]
 #[then("one separator row remains in the custom panel list")]
-fn single_separator(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn single_separator(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the custom panel list contains two separator rows")]
-fn two_separators(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn two_separators(_world: &mut BddWorld) {
+    expect::not_implemented("the custom panel list contains two separator rows");
 }
 
 #[then("\"<Separator>\" remains in the available commands list")]
 #[then("the separator remains available in the source list")]
-fn reusable_separator(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn reusable_separator(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user double-clicks the first separator row in the custom panel list")]
@@ -101,29 +96,29 @@ fn part_tools_is_empty(world: &mut BddWorld) {
 #[then(
     "the visible part targets include Tools, Manage, View, Environments, Collaborate and Fusion"
 )]
-fn primary_part_targets(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn primary_part_targets(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then(
     "they also include 3D Sketch, Construction, Edit Base Solid, Repair, Route, Render, Analysis, 3D Print, Freeform, Hidden Tab and BIM Content"
 )]
-fn secondary_part_targets(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn secondary_part_targets(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "they also include 3D Sketch, Construction, Edit Base Solid, Repair, Route, Render, Analysis, 3D Print, Freeform, Hidden Tab and BIM Content",
+    );
 }
 
 #[then("the visible assembly targets include Mold Layout, Core/Cavity, Mold Assembly and Assemble")]
-fn assembly_targets(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn assembly_targets(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the visible assembly targets include Mold Layout, Core/Cavity, Mold Assembly and Assemble",
+    );
 }
 
 #[then("Part | Tools remains the selected target")]
-fn tools_remains_selected(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_remains_selected(_world: &mut BddWorld) {
+    expect::not_implemented("Part | Tools remains the selected target");
 }
 
 #[when("the user closes the selector with Escape")]
@@ -132,15 +127,14 @@ fn escape_target_selector(world: &mut BddWorld) {
 }
 
 #[then("the selector closes without changing the target or custom panel list")]
-fn tools_target_unchanged(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_target_unchanged(_world: &mut BddWorld) {
+    expect::not_implemented("the selector closes without changing the target or custom panel list");
 }
 
 #[then("the dialog closes and the part remains active")]
 fn original_part_remains_active(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::dialog_open(world, false);
+    expect::active_document(world, "part");
 }
 
 #[given("the Part Manage target is empty")]
@@ -160,21 +154,18 @@ fn open_target_selector(world: &mut BddWorld) {
 
 #[then("the target list is not open")]
 #[then("the target list closes")]
-fn target_menu_closed(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_menu_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the target list opens with Part Tools selected")]
-fn menu_shows_tools(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn menu_shows_tools(_world: &mut BddWorld) {
+    expect::not_implemented("the target list opens with Part Tools selected");
 }
 
 #[then("the ribbon customization target is \"Part | Tools\"")]
-fn target_is_tools(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_is_tools(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon customization target is \"Part | Tools\"");
 }
 
 #[when("the user presses Down and Enter to select Part Manage")]
@@ -193,21 +184,18 @@ fn select_tools_by_keyboard(world: &mut BddWorld) {
 }
 
 #[then("the Part Manage custom panel list is empty")]
-fn manage_target_is_empty(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn manage_target_is_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the Part Manage custom panel list is empty");
 }
 
 #[then("Apply and Cancel are enabled")]
 fn pending_actions_enabled(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Apply", "Cancel"], true);
 }
 
 #[then("the Part Tools target has a pending-change marker")]
-fn tools_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn tools_pending(_world: &mut BddWorld) {
+    expect::not_implemented("the Part Tools target has a pending-change marker");
 }
 
 #[given("the source category is All Commands")]
@@ -219,25 +207,22 @@ fn all_commands(world: &mut BddWorld) {
 }
 
 #[then("the target has a pending-change marker")]
-fn target_remains_pending(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn target_remains_pending(_world: &mut BddWorld) {
+    expect::not_implemented("the target has a pending-change marker");
 }
 
 #[then("Apply and cancels are enabled")]
 #[then("Apply and cancels remain enabled")]
 #[then("Apply and cancels are available")]
 #[then("Apply and cancels are available in the customization dialog")]
-fn edits_enabled(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn edits_enabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("Apply and cancels are disabled")]
 #[then("Apply and cancels remain disabled")]
-fn edits_disabled(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn edits_disabled(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user clicks Apply")]
@@ -274,15 +259,13 @@ fn staged_on_model(world: &mut BddWorld) {
 }
 
 #[then("no custom panel appears in the visible ribbon")]
-fn no_panel(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn no_panel(_world: &mut BddWorld) {
+    expect::not_implemented("no custom panel appears in the visible ribbon");
 }
 
 #[then("the \"Part | 3D Model\" custom panel list is empty")]
-fn model_panel_empty(world: &mut BddWorld) {
-    assert_commands_available(world);
-    assert_a11y_active(world);
+fn model_panel_empty(_world: &mut BddWorld) {
+    expect::not_implemented("the \"Part | 3D Model\" custom panel list is empty");
 }
 
 #[given("the Part Tools and Part Manage custom panel lists are initially empty")]

@@ -122,6 +122,7 @@ impl BrowserTree<'_> {
         self.parameters();
         self.sketches(view, actions);
         self.features(view, actions);
+        self.scans(actions);
         crate::declarative::browser_components::ComponentRows {
             ui: self.ui,
             state: self.state,
@@ -208,6 +209,8 @@ impl BrowserTree<'_> {
                         .selected(selected)
                         .build();
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);
+                    let shown = (drawing, self.state.document);
+                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
                     let min = self.ui.item_rect_min();
                     browser_art::prefix(
                         self.ui,
@@ -282,6 +285,18 @@ impl BrowserTree<'_> {
             {
                 sketch_row(self.ui, self.state, row, view, actions);
             }
+        }
+    }
+    fn scans(&self, actions: &mut Vec<GuiShellAction>) {
+        let scans = &self.browser.scans;
+        if !scans.is_empty()
+            && let Some(_scans) = self.branch(&format!("Point Clouds ({})", scans.len()), true)
+        {
+            crate::declarative::browser_scans::ScanRows {
+                ui: self.ui,
+                state: self.state,
+            }
+            .draw(scans, actions);
         }
     }
     fn features(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {

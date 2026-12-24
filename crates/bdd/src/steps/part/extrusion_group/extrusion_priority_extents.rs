@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Extrusion priority extent steps (#4305).
 
+use crate::steps::expect;
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible,
         ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_face,
-        type_part_text, verify_live_viewport,
+        type_part_text,
     },
     world::BddWorld,
 };
@@ -34,16 +34,19 @@ fn when_select_both_cylindrical_faces(world: &mut BddWorld) {
 }
 
 #[then("the preview extends the profile from the sketch plane to each selected face")]
-fn then_assert_asymmetric_to_to_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-asymmetric-to-to-preview");
+fn then_assert_asymmetric_to_to_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview extends the profile from the sketch plane to each selected face",
+    );
 }
 
 #[then(
     "accepting creates a Join whose volume equals the profile area times the two distances to the faces, within 0.01 percent"
 )]
-fn then_accept_asymmetric_to_to_and_check_volume(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_accept_asymmetric_to_to_and_check_volume(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "accepting creates a Join whose volume equals the profile area times the two distances to the faces, within 0.01 percent",
+    );
 }
 
 #[given(
@@ -64,13 +67,15 @@ fn when_set_distance_b_blind_4mm(world: &mut BddWorld) {
 }
 
 #[then("the preview extends to the face in one direction and 4 mm in the other")]
-fn then_assert_to_and_blind_4mm_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-to-and-blind-4mm-preview");
+fn then_assert_to_and_blind_4mm_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview extends to the face in one direction and 4 mm in the other",
+    );
 }
 
 #[then("accepting creates one feature that reports healthy")]
-fn then_accept_one_healthy_feature(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+fn then_accept_one_healthy_feature(_world: &mut BddWorld) {
+    expect::not_implemented("accepting creates one feature that reports healthy");
 }
 
 #[given("a solid with a cylindrical outer face and a sketch whose profile faces the cylinder axis")]
@@ -84,12 +89,15 @@ fn when_extrude_to_cylindrical_face(world: &mut BddWorld) {
 }
 
 #[then("the preview ends on the cylinder surface, so the end face of the extrusion is curved")]
-fn then_assert_cylindrical_to_preview(world: &mut BddWorld) {
-    verify_live_viewport(world, "then-assert-cylindrical-to-preview");
+fn then_assert_cylindrical_to_preview(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the preview ends on the cylinder surface, so the end face of the extrusion is curved",
+    );
 }
 
 #[then("accepting creates a Join whose added volume is bounded by the cylinder")]
-fn then_accept_cylindrical_to_join(world: &mut BddWorld) {
-    assert_valid_solid_body(world);
-    assert_model_healthy(world);
+fn then_accept_cylindrical_to_join(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "accepting creates a Join whose added volume is bounded by the cylinder",
+    );
 }

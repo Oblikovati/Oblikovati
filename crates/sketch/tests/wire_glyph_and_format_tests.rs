@@ -170,7 +170,7 @@ fn entity_format_modes_custom_line_type_and_inference_round_trip() {
         METHOD_SKETCH_SET_CUSTOM_LINE_TYPE,
         &SetSketchCustomLineTypeArgs {
             sketch_index: sk,
-            full_file_name: "acad.lin".into(),
+            full_file_name: String::new(),
             line_type_name: "DASHED".into(),
             replace_existing: true,
         },

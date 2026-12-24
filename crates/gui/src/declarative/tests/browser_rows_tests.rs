@@ -135,6 +135,56 @@ fn a_component_row_selects_and_its_menu_changes_the_component() {
 }
 
 #[test]
+fn a_double_click_and_the_menu_edit_a_component_in_its_assembly() {
+    let _lease = crate::test_context::acquire();
+    let edit = GuiBrowserChoice::EditOccurrence(bolt().path);
+    let mut probe = assembly();
+    assert!(!asks(&probe.press("Bolt:1", GuiPointerButton::Left), &edit));
+    assert!(asks(&probe.press("Bolt:1", GuiPointerButton::Left), &edit));
+    assert!(asks(&probe.choose("Bolt:1", "Edit"), &edit));
+}
+
+#[test]
+fn the_return_panel_shows_only_the_targets_that_there_are() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.document_type = Some(oblikovati_api::types::DOCUMENT_ASSEMBLY);
+    let shown = |probe: &mut Probe| {
+        let widgets = probe.frame(Vec::new()).accessible_widgets;
+        widgets
+            .iter()
+            .any(|widget| widget.label == "Return Targets")
+    };
+    assert!(!shown(&mut probe));
+    probe.request.commands.in_place_returns = GuiInPlaceReturns {
+        parent: true,
+        top: false,
+    };
+    probe.press("Return Targets", GuiPointerButton::Left);
+    assert!(!probe.find("Return to Top").enabled);
+    for pressed in [true, false] {
+        probe.frame(vec![GuiInputEvent::Key {
+            key: GuiKey::Escape,
+            pressed,
+        }]);
+    }
+    let widgets = probe.frame(Vec::new()).accessible_widgets;
+    let closed = widgets.iter().all(|it| it.label != "Return to Parent");
+    assert!(closed, "Escape closes the list");
+    probe.press("Return Targets", GuiPointerButton::Left);
+    let asked = probe.press("Return to Parent", GuiPointerButton::Left);
+    assert_eq!(
+        asked.last(),
+        Some(&GuiShellAction::Command("Assembly.ReturnToParent"))
+    );
+    let asked = probe.press("Return", GuiPointerButton::Left);
+    assert_eq!(
+        asked.last(),
+        Some(&GuiShellAction::Command("Assembly.Return"))
+    );
+}
+
+#[test]
 fn the_menu_waits_while_a_group_of_changes_is_open() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();
@@ -236,12 +286,11 @@ fn the_constraint_dialog_closes_with_each_of_its_buttons() {
 }
 
 #[test]
-fn the_tool_aids_draw_a_mark_at_the_pointer_and_the_axis_of_the_ellipse() {
+fn the_active_constraint_tool_draws_its_mark_at_the_pointer() {
     let _lease = crate::test_context::acquire();
-    let vertices = |choice, axis| {
+    let vertices = |choice| {
         let mut probe = Probe::new(GuiCommandState {
             active_sketch_constraint: choice,
-            sketch_ellipse_axis_preview: axis,
             ..Default::default()
         });
         let moved = vec![GuiInputEvent::PointerMoved([600., 500.])];
@@ -251,10 +300,9 @@ fn the_tool_aids_draw_a_mark_at_the_pointer_and_the_axis_of_the_ellipse() {
             .map(|batch| batch.vertices.len())
             .sum::<usize>()
     };
-    let plain = vertices(None, None);
-    assert!(vertices(Some(GuiSketchConstraint::Horizontal), None) > plain);
-    assert!(vertices(Some(GuiSketchConstraint::Vertical), None) > plain);
-    assert!(vertices(None, Some([[400, 400], [700, 500]])) > plain);
+    let plain = vertices(None);
+    assert!(vertices(Some(GuiSketchConstraint::Horizontal)) > plain);
+    assert!(vertices(Some(GuiSketchConstraint::Vertical)) > plain);
 }
 
 #[test]
@@ -268,4 +316,31 @@ fn each_shell_panel_has_controls_with_their_own_names() {
         let unique: std::collections::BTreeSet<_> = ids.iter().collect();
         assert!(!ids.is_empty() && unique.len() == ids.len(), "{kind:?}");
     }
+}
+
+#[test]
+fn a_scan_row_shows_its_points_or_that_it_cannot_be_read() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part();
+    let scan = GuiBrowserScan {
+        name: "Cloud1".into(),
+        points: 1200,
+        visible: true,
+        issue: None,
+    };
+    let lost = GuiBrowserScan {
+        name: "Cloud2".into(),
+        issue: Some("no content".into()),
+        ..scan.clone()
+    };
+    probe.request.commands.browser.as_mut().unwrap().scans = vec![scan, lost];
+    probe.find("Cloud2 (the scan cannot be read)");
+    let row = "Cloud1 (1200 points)";
+    let hide = GuiBrowserChoice::ScanVisible {
+        name: "Cloud1".into(),
+        visible: false,
+    };
+    assert!(asks(&probe.choose(row, "Visibility"), &hide));
+    let delete = GuiBrowserChoice::DeleteScan("Cloud1".into());
+    assert!(asks(&probe.choose(row, "Delete"), &delete));
 }

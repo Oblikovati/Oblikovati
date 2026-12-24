@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The drawing commands that collect clicks on the sheet and then make one call of the API.
+
+use super::{
+    dimension,
+    pick::{Need, Shape, SheetPick},
+};
+use crate::runtime::shell_actions::requests::WireRequest;
+use oblikovati_api::wire::{
+    AddDimensionSetArgs, AddHoleNotesArgs, AddHoleTableArgs, AddOrdinateDimensionsArgs,
+    AddPartsListArgs, AddRevisionTableArgs, AddViewCropArgs, AlignViewArgs,
+    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST, METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE,
+    METHOD_DRAWING_DIMENSIONS_ADD_BASELINE, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
+    METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, METHOD_DRAWING_VIEWS_ADD_CROP,
+    METHOD_DRAWING_VIEWS_ALIGN, RevisionTableRow,
+};
+use oblikovati_foundation::SheetScene;
+
+pub(super) const GENERAL_DIMENSION: &str = "Drawing.GeneralDimension";
+
+pub(super) struct SheetCommand {
+    pub(super) id: &'static str,
+    /// What each click selects, with the prompt for it.
+    pub(super) steps: &'static [(Need, &'static str)],
+    /// The last step takes clicks until the user presses Enter.
+    pub(super) repeats: bool,
+    /// The command starts again after its result, until the user presses Escape.
+    pub(super) stays: bool,
+    pub(super) request: fn(&Picked<'_>) -> Result<WireRequest, String>,
+}
+
+/// The revision of a sheet that has none yet.
+const FIRST_REVISION: &str = "1";
+
+const SET_STEPS: &[(Need, &str)] = &[
+    (Need::Point, "Select the origin point of the dimensions"),
+    (
+        Need::Point,
+        "Select the next point, or press Enter to finish",
+    ),
+];
+const PLACE_STEP: &[(Need, &str)] = &[(Need::Place, "Click a location on the sheet")];
+
+const fn point_set(
+    id: &'static str,
+    request: fn(&Picked<'_>) -> Result<WireRequest, String>,
+) -> SheetCommand {
+    SheetCommand {
+        id,
+        steps: SET_STEPS,
+        repeats: true,
+        stays: true,
+        request,
+    }
+}
+
+const fn one_shot(
+    id: &'static str,
+    steps: &'static [(Need, &'static str)],
+    request: fn(&Picked<'_>) -> Result<WireRequest, String>,
+) -> SheetCommand {
+    SheetCommand {
+        id,
+        steps,
+        repeats: false,
+        stays: false,
+        request,
+    }
+}
+
+const COMMANDS: &[SheetCommand] = &[
+    SheetCommand {
+        id: GENERAL_DIMENSION,
+        steps: &[
+            (Need::Geometry, "Select model or sketch geometry"),
+            (
+                Need::GeometryOrPlace,
+                "Select additional geometry or a dimension location",
+            ),
+            (Need::Place, "Select a dimension location"),
+        ],
+        repeats: false,
+        stays: true,
+        request: dimension::request,
+    },
+    point_set("Drawing.BaselineDimension", |it| {
+        dimension_set(it, METHOD_DRAWING_DIMENSIONS_ADD_BASELINE)
+    }),
+    point_set("Drawing.ChainDimension", |it| {
+        dimension_set(it, METHOD_DRAWING_DIMENSIONS_ADD_CHAIN)
+    }),
+    point_set("Drawing.OrdinateDimension", ordinate_set),
+    one_shot("Drawing.PartsList", PLACE_STEP, |it| {
+        let [xmm, ymm] = it.location()?.0;
+        let args = AddPartsListArgs {
+            xmm,
+            ymm,
+            ..Default::default()
+        };
+        WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST, &args)
+    }),
+    one_shot("Drawing.RevisionTable", PLACE_STEP, revision_table),
+    one_shot(
+        "Drawing.HoleTable",
+        &[
+            (Need::View, "Select the view with the holes"),
+            (
+                Need::Place,
+                "Click a location on the sheet to place the hole table",
+            ),
+        ],
+        |it| {
+            let ([xmm, ymm], view_name) = (it.location()?.0, it.view_name(0)?);
+            let args = AddHoleTableArgs {
+                view_name,
+                xmm,
+                ymm,
+                ..Default::default()
+            };
+            WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE, &args)
+        },
+    ),
+    one_shot(
+        "Drawing.HoleThreadNote",
+        &[(Need::View, "Select the view with the holes")],
+        |it| {
+            let view_name = it.view_name(0)?;
+            let args = AddHoleNotesArgs {
+                view_name,
+                ..Default::default()
+            };
+            WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, &args)
+        },
+    ),
+    one_shot(
+        "Drawing.AlignView",
+        &[
+            (Need::View, "Select the view to align"),
+            (Need::View, "Select the view to align it with"),
+        ],
+        align,
+    ),
+    one_shot(
+        "Drawing.CropView",
+        &[
+            (
+                Need::PlaceInView,
+                "Click the first corner of the crop in a view",
+            ),
+            (Need::Place, "Click the opposite corner of the crop"),
+        ],
+        crop,
+    ),
+];
+
+pub(super) fn command(id: &str) -> Option<&'static SheetCommand> {
+    COMMANDS.iter().find(|command| command.id == id)
+}
+
+/// The clicks of a finished command, with the sheet that they are on.
+pub(super) struct Picked<'a> {
+    pub(super) scene: &'a SheetScene,
+    pub(super) picks: &'a [SheetPick],
+}
+
+impl Picked<'_> {
+    /// The last click, which is a location, and the clicks before it.
+    pub(super) fn location(&self) -> Result<([f64; 2], &[SheetPick]), String> {
+        match self.picks.split_last() {
+            Some((last, before)) if last.shape == Shape::Place => Ok((last.at, before)),
+            _ => Err(format!(
+                "expected a location on the sheet, got {:?}",
+                self.picks.last()
+            )),
+        }
+    }
+
+    pub(super) fn view_name(&self, index: usize) -> Result<String, String> {
+        Ok(self.view(index)?.0.clone())
+    }
+
+    fn view(&self, index: usize) -> Result<&(String, [[f64; 2]; 2]), String> {
+        let pick = self.picks.get(index);
+        let view = pick.and_then(|pick| self.scene.views.get(pick.view?));
+        view.ok_or_else(|| format!("expected geometry of a view, got {pick:?}"))
+    }
+
+    /// The points of one view. A dimension set cannot measure between views.
+    fn points(&self) -> Result<Vec<Option<Vec<f64>>>, String> {
+        let first = self.picks.first().and_then(|pick| pick.view);
+        if self.picks.iter().any(|pick| pick.view != first) {
+            return Err("expected points of one view, got points of different views".into());
+        }
+        let points = self.picks.iter().map(|pick| Some(pick.at.to_vec()));
+        Ok(points.collect())
+    }
+}
+
+/// The first row is the revision of the sheet, as in the reference application.
+fn revision_table(picked: &Picked<'_>) -> Result<WireRequest, String> {
+    let [xmm, ymm] = picked.location()?.0;
+    let current = picked.scene.revision.as_str();
+    let first = RevisionTableRow {
+        revision: if current.is_empty() {
+            FIRST_REVISION
+        } else {
+            current
+        }
+        .into(),
+        ..Default::default()
+    };
+    let rows = Some(vec![first]);
+    let args = AddRevisionTableArgs {
+        xmm,
+        ymm,
+        rows,
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE, &args)
+}
+
+fn dimension_set(picked: &Picked<'_>, method: &'static str) -> Result<WireRequest, String> {
+    let points = picked.points()?;
+    let args = AddDimensionSetArgs {
+        view_name: picked.view_name(0)?,
+        type_: wide_direction(picked.picks).into(),
+        points: Some(points),
+    };
+    WireRequest::new(method, &args)
+}
+
+/// The members of a set measure along the direction in which the points are far apart.
+fn wide_direction(picks: &[SheetPick]) -> &'static str {
+    let width = |k: usize| {
+        let values = || picks.iter().map(|pick| pick.at[k]);
+        values().fold(f64::MIN, f64::max) - values().fold(f64::MAX, f64::min)
+    };
+    if width(0) >= width(1) {
+        "horizontal"
+    } else {
+        "vertical"
+    }
+}
+
+fn ordinate_set(picked: &Picked<'_>) -> Result<WireRequest, String> {
+    let mut points = picked.points()?;
+    let datum = points.remove(0);
+    let args = AddOrdinateDimensionsArgs {
+        view_name: picked.view_name(0)?,
+        axis: wide_direction(picked.picks).into(),
+        datum,
+        points: Some(points),
+    };
+    WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE, &args)
+}
+
+/// Views that are beside each other share their height, and views above each other their width.
+fn align(picked: &Picked<'_>) -> Result<WireRequest, String> {
+    let [name, anchor] = [picked.view(0)?, picked.view(1)?];
+    let middle = |k: usize, [min, max]: [[f64; 2]; 2]| 0.5 * (min[k] + max[k]);
+    let gap = |k: usize| (middle(k, name.1) - middle(k, anchor.1)).abs();
+    let alignment = if gap(0) >= gap(1) {
+        "horizontal"
+    } else {
+        "vertical"
+    };
+    let args = AlignViewArgs {
+        name: name.0.clone(),
+        anchor_view: anchor.0.clone(),
+        alignment: alignment.into(),
+        justification: String::new(),
+    };
+    WireRequest::new(METHOD_DRAWING_VIEWS_ALIGN, &args)
+}
+
+fn crop(picked: &Picked<'_>) -> Result<WireRequest, String> {
+    let (b, corners) = picked.location()?;
+    let a = corners
+        .first()
+        .ok_or("expected two corners of the crop, got one")?
+        .at;
+    let args = AddViewCropArgs {
+        view: picked.view_name(0)?,
+        shape: "rectangle".into(),
+        x0: a[0].min(b[0]),
+        y0: a[1].min(b[1]),
+        x1: a[0].max(b[0]),
+        y1: a[1].max(b[1]),
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_DRAWING_VIEWS_ADD_CROP, &args)
+}

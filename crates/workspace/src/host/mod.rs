@@ -7,6 +7,7 @@ pub(crate) use assembly_drawing::resolve_drawing_source_part;
 #[cfg(test)]
 mod assembly_drawing_tests;
 mod assembly_features;
+mod assembly_sketches;
 mod client_graphics;
 mod clients_and_exchange;
 pub(crate) use documents_lifecycle::HostExtState;
@@ -14,6 +15,7 @@ mod addin_commands;
 mod commands_camera;
 mod derived_parts;
 mod derived_tables;
+mod design_views;
 mod document_export;
 mod document_properties;
 mod documents;
@@ -290,7 +292,8 @@ pub(crate) fn try_dispatch_modeling_state(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    sketch::try_dispatch(ws, method, request)
+    assembly_sketches::try_dispatch(ws, method, request)
+        .or_else(|| sketch::try_dispatch(ws, method, request))
         .or_else(|| sketch_regions::try_dispatch(ws, method, request))
         .or_else(|| sketch_extra::try_dispatch(ws, method, request))
         .or_else(|| sketch3d::try_dispatch(ws, method, request))

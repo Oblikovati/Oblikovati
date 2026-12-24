@@ -5,10 +5,9 @@ use super::state::{
     BLANK_PART_FIXTURE, add_length_dim, assert_menu_absent, assert_menu_has, open_fixture,
     right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
+use crate::steps::expect;
 use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, click_viewport_offset, sketch3d_entities,
-    },
+    steps::sketch3d::shared_live::{active_sketch3d_index, click_viewport_offset},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -85,16 +84,10 @@ fn when_right_click_dim_line(world: &mut BddWorld) {
 
 #[then("the complete dimension annotation appears blue as the selected item")]
 #[then("the complete dimension annotation appears blue")]
-#[then("the complete dimension annotation is selected in blue")]
 #[then("the dimension text, line, arrows, and extension lines appear blue")]
-#[then("the dimension annotation appears selected in blue")]
 #[then(
     "the dimension annotation is selected in blue and the point returns to its unselected color"
 )]
-#[then("the complete linear dimension annotation is selected in blue")]
-#[then("the linear dimension annotation appears selected in blue")]
-#[then("the linear dimension appears selected in blue")]
-#[then("the dimension remains selected in blue")]
 #[then("both segments remain purple")]
 #[then("both segments remain in their unselected color")]
 #[then("both adjacent segments remain in their unselected color")]
@@ -119,12 +112,18 @@ fn when_right_click_dim_line(world: &mut BddWorld) {
 #[then("the geometry and dimension remain in place")]
 #[then("the connected geometry and linear dimension remain in place")]
 #[then("the other segment remains in its unselected color")]
-fn then_sketch_geometry_and_dims_present(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(
-        !sketch3d_entities(world, sid).is_empty(),
-        "expected entities in active 3D sketch"
-    );
+fn then_sketch_geometry_and_dims_present(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the complete dimension annotation is selected in blue")]
+#[then("the dimension annotation appears selected in blue")]
+#[then("the complete linear dimension annotation is selected in blue")]
+#[then("the linear dimension annotation appears selected in blue")]
+#[then("the linear dimension appears selected in blue")]
+#[then("the dimension remains selected in blue")]
+fn then_sketch_geometry_and_dims_present_2(world: &mut BddWorld) {
+    expect::selected(world, 1);
 }
 
 #[then("the context list offers Dimension Properties")]

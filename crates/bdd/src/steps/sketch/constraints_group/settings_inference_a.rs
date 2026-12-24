@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch `constraint-settings` (settings_inference_a) Cucumber steps (#4306).
 
 use super::common;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -21,8 +22,10 @@ fn reopen_inference(world: &mut BddWorld) {
 }
 
 #[then("Infer constraints is unchecked and Persist constraints is unchecked and disabled")]
-fn inference_disabled(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn inference_disabled(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Infer constraints is unchecked and Persist constraints is unchecked and disabled",
+    );
 }
 
 #[when("the user enable Infer constraints")]
@@ -31,8 +34,8 @@ fn enable_inference(world: &mut BddWorld) {
 }
 
 #[then("Persist constraints becomes available and remains unchecked")]
-fn persistence_enabled_unchecked(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn persistence_enabled_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("Persist constraints becomes available and remains unchecked");
 }
 
 #[when("the user check Persist constraints and accept")]
@@ -41,8 +44,8 @@ fn restore_persistence(world: &mut BddWorld) {
 }
 
 #[then("both settings are restored")]
-fn settings_restored(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn settings_restored(_world: &mut BddWorld) {
+    expect::not_implemented("both settings are restored");
 }
 
 #[given("Infer constraints and Persist constraints and all nine inference types are checked")]
@@ -62,8 +65,8 @@ fn clear_all_types(world: &mut BddWorld) {
 }
 
 #[then("all nine inference types are unchecked")]
-fn all_types_unchecked(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn all_types_unchecked(_world: &mut BddWorld) {
+    expect::not_implemented("all nine inference types are unchecked");
 }
 
 #[when("the user click Select All and then clear Infer constraints")]
@@ -74,13 +77,15 @@ fn select_all_and_clear_inference(world: &mut BddWorld) {
 #[then(
     "Persist constraints and the checked inference type controls and bulk-selection buttons are disabled"
 )]
-fn disabled_inference_controls(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn disabled_inference_controls(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Persist constraints and the checked inference type controls and bulk-selection buttons are disabled",
+    );
 }
 
 #[then("the priority choices remain available")]
-fn priority_stays_available(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
+fn priority_stays_available(_world: &mut BddWorld) {
+    expect::not_implemented("the priority choices remain available");
 }
 
 #[when("the user click Cancel and reopen Constraint Settings > Inference")]
@@ -89,13 +94,15 @@ fn cancel_and_reopen(world: &mut BddWorld) {
 }
 
 #[then("Infer constraints and Persist constraints and all nine inference types are checked")]
-fn all_types_restored(world: &mut BddWorld) {
-    common::verify_inference_options_queried(world, None);
+fn all_types_restored(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Infer constraints and Persist constraints and all nine inference types are checked",
+    );
 }
 
 #[then("Parallel and perpendicular priority remains selected")]
-fn relative_priority_restored(world: &mut BddWorld) {
-    common::verify_constraints_min(world, 1);
+fn relative_priority_restored(_world: &mut BddWorld) {
+    expect::not_implemented("Parallel and perpendicular priority remains selected");
 }
 
 #[given("Infer constraints and Persist constraints are checked")]

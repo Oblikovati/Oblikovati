@@ -44,6 +44,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) camera: CameraState,
     pub(crate) shell: ShellHostState,
     pub(crate) session_scalars: WorkspaceSessionScalars,
+    pub(crate) in_place: Option<crate::in_place_session::InPlaceSession>,
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
     pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
     pub(crate) guid_source: Box<dyn GuidSource>,
@@ -51,6 +52,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
     pub(crate) addin_events: crate::addin_events::AddInEventQueue,
     pub(crate) client_graphics: crate::client_graphics::ClientGraphicsStore,
+    /// The drawing as it was at Copy Sheet, with the index of the sheet.
+    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
 }
 
 impl WorkspaceState {
@@ -72,6 +75,7 @@ impl WorkspaceState {
             camera: CameraState::default(),
             shell: ShellHostState::default(),
             session_scalars: WorkspaceSessionScalars::default(),
+            in_place: None,
             studio_lighting: Default::default(),
             live_clipping: Default::default(),
             guid_source: Box::new(SystemGuidSource),
@@ -79,6 +83,7 @@ impl WorkspaceState {
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
             addin_events: Default::default(),
             client_graphics: Default::default(),
+            copied_sheet: None,
         };
         state.sync_catalog_state();
         state
@@ -412,6 +417,7 @@ impl WorkspaceState {
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
+        self.forget_in_place(id);
         self.session_scalars.document_cameras.remove(&id);
         self.session_scalars.document_modes.remove(&id);
         self.shell.stores.document_display_settings.remove(&id);

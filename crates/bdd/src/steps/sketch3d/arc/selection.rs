@@ -2,11 +2,11 @@
 //! Selection switching, overlap chooser, right-click hover, and fixture steps for 3D Sketch Arc (#4303).
 
 use super::live::{
-    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
-    click_control, click_viewport, count_kind, ensure_active_sketch3d,
-    open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport, tap_key_checked,
-    verify_frame,
+    add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, click_control,
+    click_viewport, count_kind, ensure_active_sketch3d, open_fixture_and_enter_sketch3d,
+    record_entity_baseline, right_click_viewport, tap_key_checked, verify_frame,
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
@@ -142,8 +142,10 @@ fn right_click_arc_endpoint(world: &mut BddWorld) {
 }
 
 #[then("the context menu offers Select Other for the overlapping endpoint and curve")]
-fn menu_offers_select_other(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select Other");
+fn menu_offers_select_other(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the context menu offers Select Other for the overlapping endpoint and curve",
+    );
 }
 
 #[when("the user chooses Select Other and expands its candidate list")]
@@ -179,8 +181,8 @@ fn right_click_arc_body(world: &mut BddWorld) {
 
 #[then("the arc body appears in the hover color under the pointer")]
 #[then("the arc curve is highlighted green under the pointer")]
-fn arc_body_hovered_green(world: &mut BddWorld) {
-    verify_frame(world, "arc-body-hovered");
+fn arc_body_hovered_green(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 fn open_prepared_spatial_arc_fixture(world: &mut BddWorld, with_constrained_line: bool) {

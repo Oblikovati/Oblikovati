@@ -2,6 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `model_states_params` (#4307).
 
 use super::ops;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -57,21 +58,19 @@ fn column_menu(world: &mut BddWorld) {
 
 #[then("the column context menu offers Delete Column")]
 fn column_delete(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Delete"], "column_delete");
+    expect::text_shown(world, &["Delete Column"]);
 }
 
 #[then("Key, Custom Parameter Column, range and increment commands are disabled")]
-fn disabled_parameter_column_commands(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Parameter"], "disabled_parameter_column_commands");
+fn disabled_parameter_column_commands(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "Key, Custom Parameter Column, range and increment commands are disabled",
+    );
 }
 
 #[then("file-name, appearance and material column commands are disabled")]
-fn disabled_visual_column_commands(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["file-name", "appearance", "material"],
-        "disabled_visual_column_commands",
-    );
+fn disabled_visual_column_commands(_world: &mut BddWorld) {
+    expect::not_implemented("file-name, appearance and material column commands are disabled");
 }
 
 #[when("the user presses Escape and right-clicks a d1 member cell")]
@@ -81,14 +80,16 @@ fn cell_menu(world: &mut BddWorld) {
 
 #[then("the cell context menu offers Insert Row, Delete Row, and Delete Column")]
 fn cell_actions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Delete"], "cell_actions");
+    expect::text_shown(world, &["Insert Row", "Delete Row", "Delete Column"]);
 }
 
 #[then(
     "the default-row, compare-base-row, custom-parameter, range and increment commands are disabled"
 )]
-fn disabled_cell_commands(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Parameter"], "disabled_cell_commands");
+fn disabled_cell_commands(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the default-row, compare-base-row, custom-parameter, range and increment commands are disabled",
+    );
 }
 
 #[then("the context menu closes and the table remains open")]
@@ -112,13 +113,13 @@ fn add_taper_parameter(world: &mut BddWorld) {
 }
 
 #[then("the table shows both d0 and d1 columns")]
-fn both_columns(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Table"], "both_columns");
+fn both_columns(_world: &mut BddWorld) {
+    expect::not_implemented("the table shows both d0 and d1 columns");
 }
 
 #[then("each d1 member cell shows 0 degrees")]
-fn no_member_taper(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["each", "member", "cell"], "no_member_taper");
+fn no_member_taper(_world: &mut BddWorld) {
+    expect::not_implemented("each d1 member cell shows 0 degrees");
 }
 
 #[when("the user changes the Copy State d1 cell to \"5 deg\"")]
@@ -127,27 +128,23 @@ fn set_copy_taper(world: &mut BddWorld) {
 }
 
 #[then("the chosen parameters include d0 and d1")]
-fn retained_columns(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["chosen", "parameters", "include"],
-        "retained_columns",
-    );
+fn retained_columns(_world: &mut BddWorld) {
+    expect::not_implemented("the chosen parameters include d0 and d1");
 }
 
 #[then("Copy State shows d1 as 5 degrees")]
 fn copy_taper(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Copy"], "copy_taper");
+    expect::text_shown(world, &["d1", "5"]);
 }
 
 #[then("the other three members show d1 as 0 degrees")]
-fn inherited_taper(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["other", "three", "members"], "inherited_taper");
+fn inherited_taper(_world: &mut BddWorld) {
+    expect::not_implemented("the other three members show d1 as 0 degrees");
 }
 
 #[then("the parameter tree shows d1 at 5 degrees")]
-fn active_taper(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Parameter"], "active_taper");
+fn active_taper(_world: &mut BddWorld) {
+    expect::not_implemented("the parameter tree shows d1 at 5 degrees");
 }
 
 #[given("The MCAD Software has model states Primary and Copy State")]
@@ -176,16 +173,18 @@ fn primary_table(world: &mut BddWorld) {
 }
 
 #[then("the Primary row is highlighted pale green as the active member")]
-fn active_member_green(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Primary"], "active_member_green");
+fn active_member_green(_world: &mut BddWorld) {
+    expect::not_implemented("the Primary row is highlighted pale green as the active member");
 }
 
 #[then("the parameter tree shows d0 at 1 in and d1 at 0 degrees")]
-fn primary_values(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Parameter"], "primary_values");
+fn primary_values(_world: &mut BddWorld) {
+    expect::not_implemented("the parameter tree shows d0 at 1 in and d1 at 0 degrees");
 }
 
 #[then("the Copy State row still shows its length expression and 5 degree angle")]
-fn copy_values(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Copy"], "copy_values");
+fn copy_values(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the Copy State row still shows its length expression and 5 degree angle",
+    );
 }

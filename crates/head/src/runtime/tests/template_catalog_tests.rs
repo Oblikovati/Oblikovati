@@ -62,6 +62,24 @@ fn the_new_window_gets_the_templates_of_the_first_project() {
 }
 
 #[test]
+fn the_new_window_shows_a_template_that_is_saved_during_the_session() {
+    let _guard = lock_gui_runtime();
+    let (folder, mut rt) = project_with_a_template();
+    rt.refresh_template_catalog();
+    let first = rt.build_frame_commands().project_template_revision;
+    rt.handle_shell_action(&GuiShellAction::ReadProjectTemplates);
+    // The same files keep the choice of the user in the window.
+    assert_eq!(rt.build_frame_commands().project_template_revision, first);
+    let templates = folder.path().join("templates");
+    std::fs::copy(templates.join("Plate.opd"), templates.join("Rib.opd")).unwrap();
+    rt.handle_shell_action(&GuiShellAction::ReadProjectTemplates);
+    let commands = rt.build_frame_commands();
+    let shown = commands.project_templates.iter().map(|entry| &entry.title);
+    assert_eq!(shown.collect::<Vec<_>>(), ["Plate", "Rib"]);
+    assert_ne!(commands.project_template_revision, first);
+}
+
+#[test]
 fn create_makes_a_document_from_the_template_file() {
     let _guard = lock_gui_runtime();
     let (_folder, mut rt) = project_with_a_template();

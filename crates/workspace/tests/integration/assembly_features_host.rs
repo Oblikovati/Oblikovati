@@ -77,7 +77,7 @@ fn a_feature_that_changes_nothing_says_why_in_each_reply() {
         let listed = call(host, METHOD_ASSEMBLY_FEATURES_LIST, json!({}));
         for feature in [&added["feature"], &listed["features"][0]] {
             let health = feature["health"].as_str().unwrap();
-            assert!(health.contains("is not evaluated"), "{feature}");
+            assert!(health.contains("edge or face reference \"e\""), "{feature}");
         }
         let off = json!({"ids": [1], "suppressed": true});
         let listed = call(host, METHOD_ASSEMBLY_FEATURES_SET_SUPPRESSED, off);

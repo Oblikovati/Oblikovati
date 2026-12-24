@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `appearance_editor_a` (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -28,27 +29,25 @@ fn choose_generic_duplicate(world: &mut BddWorld) {
 }
 
 #[then("the editor switches to a new appearance with a distinct name")]
-fn opens_duplicate(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn opens_duplicate(_world: &mut BddWorld) {
+    expect::not_implemented("the editor switches to a new appearance with a distinct name");
 }
 
 #[then("the new appearance retains the visible type, finish and bump settings")]
-fn duplicate_retains_settings(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn duplicate_retains_settings(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the new appearance retains the visible type, finish and bump settings",
+    );
 }
 
 #[then("the editor shows Generic appearance controls")]
-fn generic_controls(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn generic_controls(_world: &mut BddWorld) {
+    expect::not_implemented("the editor shows Generic appearance controls");
 }
 
 #[then("the preview resembles the source appearance")]
-fn preview_matches_source(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn preview_matches_source(_world: &mut BddWorld) {
+    expect::not_implemented("the preview resembles the source appearance");
 }
 
 #[given("Finish Bumps is unchecked")]
@@ -64,8 +63,7 @@ fn expand_bumps(world: &mut BddWorld) {
 
 #[then("its Type and Amount controls are disabled")]
 fn disabled_controls(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Type", "Amount"], false);
 }
 
 #[when("I enable Finish Bumps")]
@@ -75,14 +73,12 @@ fn enable_bumps(world: &mut BddWorld) {
 
 #[then("its Type and Amount controls become enabled")]
 fn enabled_controls(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::widget_enabled(world, &["Type", "Amount"], true);
 }
 
 #[then("Type offers Wavy and Custom")]
 fn bump_type_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Wavy", "Custom"]);
 }
 
 #[when("I choose Custom for the bump type")]
@@ -91,9 +87,8 @@ fn choose_custom(world: &mut BddWorld) {
 }
 
 #[then("an image file chooser opens")]
-fn chooser_open(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn chooser_open(_world: &mut BddWorld) {
+    expect::not_implemented("an image file chooser opens");
 }
 
 #[when("I cancel the file chooser")]
@@ -102,9 +97,8 @@ fn cancel_chooser(world: &mut BddWorld) {
 }
 
 #[then("the bump Type remains Wavy")]
-fn wavy_remains(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn wavy_remains(_world: &mut BddWorld) {
+    expect::not_implemented("the bump Type remains Wavy");
 }
 
 #[when("I choose Ceramic from the create-appearance menu")]
@@ -120,33 +114,28 @@ fn selected_ceramic(world: &mut BddWorld, name: String) {
 }
 
 #[then("the Appearance Editor opens with a preview and an editable name")]
-fn editor_preview(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn editor_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the Appearance Editor opens with a preview and an editable name");
 }
 
 #[then("the Ceramic section shows Type, Color and Finish")]
 fn ceramic_fields(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Type", "Color", "Finish"]);
 }
 
 #[then("Type offers Ceramic and Porcelain")]
 fn types(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Ceramic", "Porcelain"]);
 }
 
 #[then("Finish offers High Gloss / Glazed, Satin and Matte")]
 fn finishes(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["High Gloss / Glazed", "Satin", "Matte"]);
 }
 
 #[then("Finish Bumps, Relief Pattern and Tint are separate optional sections")]
-fn effects(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn effects(_world: &mut BddWorld) {
+    expect::not_implemented("Finish Bumps, Relief Pattern and Tint are separate optional sections");
 }
 
 #[when("I select Ceramic as its Type")]
@@ -160,15 +149,13 @@ fn choose_matte(world: &mut BddWorld) {
 }
 
 #[then("the selected Type and Finish are shown in their controls")]
-fn selected_fields(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn selected_fields(_world: &mut BddWorld) {
+    expect::not_implemented("the selected Type and Finish are shown in their controls");
 }
 
 #[then("the preview displays the changed finish")]
-fn changed_finish(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn changed_finish(_world: &mut BddWorld) {
+    expect::not_implemented("the preview displays the changed finish");
 }
 
 #[given("Relief Pattern is unchecked")]
@@ -183,15 +170,13 @@ fn expand_relief(world: &mut BddWorld) {
 }
 
 #[then("its Image slot and Amount control are disabled")]
-fn disabled_relief_controls(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn disabled_relief_controls(_world: &mut BddWorld) {
+    expect::not_implemented("its Image slot and Amount control are disabled");
 }
 
 #[then("the Image slot reports that no image is selected")]
-fn relief_has_no_image(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn relief_has_no_image(_world: &mut BddWorld) {
+    expect::not_implemented("the Image slot reports that no image is selected");
 }
 
 #[when("I choose Concrete from the create-appearance menu")]
@@ -206,15 +191,13 @@ fn concrete_open(world: &mut BddWorld, name: String) {
 }
 
 #[then("its Concrete section shows Color and Sealant")]
-fn fields(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn fields(_world: &mut BddWorld) {
+    expect::not_implemented("its Concrete section shows Color and Sealant");
 }
 
 #[then("Sealant offers None, Epoxy and Acrylic")]
 fn sealant_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["None", "Epoxy", "Acrylic"]);
 }
 
 #[when("I select Epoxy as Sealant")]
@@ -223,15 +206,13 @@ fn choose_epoxy(world: &mut BddWorld) {
 }
 
 #[then("the preview changes")]
-fn changed_preview(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn changed_preview(_world: &mut BddWorld) {
+    expect::not_implemented("the preview changes");
 }
 
 #[then("the editor stays open and shows Epoxy")]
-fn applied_epoxy(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn applied_epoxy(_world: &mut BddWorld) {
+    expect::not_implemented("the editor stays open and shows Epoxy");
 }
 
 #[when("I expand Finish Bumps and open its Type list")]
@@ -241,14 +222,21 @@ fn open_finish_bumps(world: &mut BddWorld) {
 
 #[then("it offers Broom Straight, Broom Curved, Smooth, Polished and Stamped/Custom")]
 fn finish_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &[
+            "Broom Straight",
+            "Broom Curved",
+            "Smooth",
+            "Polished",
+            "Stamped/Custom",
+        ],
+    );
 }
 
 #[then("Finish Bumps has no separate enable checkbox")]
-fn no_finish_toggle(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+fn no_finish_toggle(_world: &mut BddWorld) {
+    expect::not_implemented("Finish Bumps has no separate enable checkbox");
 }
 
 #[when("I expand Weathering and open its Type list")]
@@ -258,6 +246,5 @@ fn open_weathering(world: &mut BddWorld) {
 
 #[then("it offers Automatic and Custom Image")]
 fn weathering_choices(world: &mut BddWorld) {
-    assert_appearances_listed(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Automatic", "Custom Image"]);
 }

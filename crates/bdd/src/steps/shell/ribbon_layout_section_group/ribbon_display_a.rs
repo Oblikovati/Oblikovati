@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber steps for `ribbon-display` part A (#4307).
 
 use super::common::*;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -18,33 +19,37 @@ fn command_geometry_inspect_full_ribbons(world: &mut BddWorld) {
 #[then(
     "every split-button dropdown marker stays strictly inside its own command bounds without overlapping adjacent command icons"
 )]
-fn command_geometry_split_markers_fit(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn command_geometry_split_markers_fit(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "every split-button dropdown marker stays strictly inside its own command bounds without overlapping adjacent command icons",
+    );
 }
 
 #[then(
     "single-command groups use full-height large buttons rather than leaving vertical empty space below a single row"
 )]
-fn command_geometry_single_commands_use_large_icons(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn command_geometry_single_commands_use_large_icons(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "single-command groups use full-height large buttons rather than leaving vertical empty space below a single row",
+    );
 }
 
 #[then(
     "labeled ribbon combo boxes on Tools and View consistently place each label to the left of its selector"
 )]
-fn command_geometry_combo_labels_are_leading(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn command_geometry_combo_labels_are_leading(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "labeled ribbon combo boxes on Tools and View consistently place each label to the left of its selector",
+    );
 }
 
 #[then(
     "the trailing ribbon display control menu opens clamped within the application window bounds"
 )]
-fn command_geometry_display_menu_is_clamped(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn command_geometry_display_menu_is_clamped(_world: &mut BddWorld) {
+    expect::not_implemented(
+        "the trailing ribbon display control menu opens clamped within the application window bounds",
+    );
 }
 
 #[given("the Tools ribbon is minimized to panel buttons")]
@@ -61,20 +66,22 @@ fn compact_options_click_options(world: &mut BddWorld) {
 }
 
 #[then("the temporary Options command panel appears below the button strip")]
-#[then("the temporary Options command panel remains visible")]
 #[then("a temporary Options panel opens below the ribbon")]
 #[then("the Options commands appear in a temporary panel below the buttons")]
+fn compact_options_options_panel_visible(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
+}
+
+#[then("the temporary Options command panel remains visible")]
 #[then("the temporary Options panel remains visible")]
-fn compact_options_options_panel_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn compact_options_options_panel_visible_2(world: &mut BddWorld) {
+    expect::text_shown(world, &["Options"]);
 }
 
 #[then("the Options panel button is highlighted")]
 #[then("the Options panel button remains highlighted")]
-fn compact_options_options_highlighted(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn compact_options_options_highlighted(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[when("the user opens the ribbon display-mode menu")]
@@ -89,15 +96,13 @@ fn compact_options_display_mode_checked(world: &mut BddWorld, label: String) {
 
 #[then("the temporary Options command panel closes")]
 #[then("the temporary Options panel closes")]
-fn compact_options_options_panel_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn compact_options_options_panel_closed(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("the ribbon displays tabs without a permanent panel-button strip")]
-fn compact_options_tabs_without_panels(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn compact_options_tabs_without_panels(_world: &mut BddWorld) {
+    expect::not_implemented("the ribbon displays tabs without a permanent panel-button strip");
 }
 
 #[when("the user clicks the selected Tools tab")]
@@ -111,29 +116,32 @@ fn compact_options_click_options_panel_title(world: &mut BddWorld) {
 }
 
 #[then("the Tools panel buttons remain visible")]
+fn compact_options_tools_buttons_remain(world: &mut BddWorld) {
+    expect::text_shown(world, &["Tools"]);
+}
+
 #[then("the compact Tools panel buttons remain visible")]
 #[then("the compact panel buttons remain visible")]
-fn compact_options_tools_buttons_remain(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn compact_options_tools_buttons_remain_2(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    expect::not_implemented(&step.value);
 }
 
 #[then("it shows Application Options, Document Settings and Customize")]
 fn compact_options_options_main_commands(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(
+        world,
+        &["Application Options", "Document Settings", "Customize"],
+    );
 }
 
 #[then("it also shows Reset UI Layout and iLogic Configuration")]
-fn compact_options_options_additional_commands(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn compact_options_options_additional_commands(_world: &mut BddWorld) {
+    expect::not_implemented("it also shows Reset UI Layout and iLogic Configuration");
 }
 
 #[then("it also shows Reset UI Layout")]
 fn compact_options_reset_is_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::text_shown(world, &["Reset UI Layout"]);
 }
 
 #[when("the user clicks a face of the part outside the panel")]
@@ -150,9 +158,8 @@ fn context_control_compact_policy_with_full_ribbon(world: &mut BddWorld) {
 }
 
 #[then("the panel context menu opens")]
-fn context_control_context_menu_visible(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn context_control_context_menu_visible(_world: &mut BddWorld) {
+    expect::not_implemented("the panel context menu opens");
 }
 
 #[when("the user clicks the ribbon display control to restore the full ribbon")]
@@ -164,20 +171,17 @@ fn context_control_native_display_click(world: &mut BddWorld) {
 
 #[then("the context menu remains closed")]
 fn context_control_context_menu_closed(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+    expect::menu_open(world, false);
 }
 
 #[then("the 3D Model ribbon shows compact group buttons")]
-fn context_control_model_compact(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn context_control_model_compact(_world: &mut BddWorld) {
+    expect::not_implemented("the 3D Model ribbon shows compact group buttons");
 }
 
 #[then("the full 3D Model ribbon returns")]
-fn context_control_model_full(world: &mut BddWorld) {
-    assert_ribbon_populated(world);
-    assert_a11y_active(world);
+fn context_control_model_full(_world: &mut BddWorld) {
+    expect::not_implemented("the full 3D Model ribbon returns");
 }
 
 #[given("a part is active in the MCAD Software with the full Tools ribbon displayed")]

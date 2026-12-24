@@ -164,7 +164,7 @@ pub fn pick_sketch_region_index(
 }
 
 fn pick_region<T>(
-    mut sketch: ResolvedDocumentSketch<'_>,
+    sketch: ResolvedDocumentSketch<'_>,
     policy: crate::kernel::PrismResolutionPolicy,
     [origin, direction]: [[f64; 3]; 2],
     project: impl FnMut(usize, &PlanarRegion) -> T,
@@ -180,12 +180,16 @@ fn pick_region<T>(
     else {
         return Ok(None);
     };
-    let resolution = policy.for_sketch(&sketch)?;
     // Classify in canonical XY so tilted-plane arc/circle sketches avoid kernel self-join declines (#3918, #4212).
-    sketch.plane = crate::sketch::SketchPlane::xy();
-    let Some(regions) = resolved_region_list(sketch, policy)? else {
+    let flat = ResolvedDocumentSketch {
+        plane: crate::sketch::SketchPlane::xy(),
+        ..sketch
+    };
+    // A sketch without curves has no size, thus it has no resolution either (#4426).
+    let Some(regions) = resolved_region_list(flat, policy)? else {
         return Ok(None);
     };
+    let resolution = policy.for_sketch(&sketch)?;
     classify_region_list(
         &regions,
         Point3::new(point[0], point[1], 0.0),

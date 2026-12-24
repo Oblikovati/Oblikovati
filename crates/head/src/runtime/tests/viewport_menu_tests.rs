@@ -12,7 +12,7 @@ use oblikovati_gui::{GuiConstraintDialogKind, GuiShellAction, GuiViewportMenuRow
 use oblikovati_viewport::{ViewportButton, ViewportPhysicalKey};
 use serde_json::json;
 
-fn right_click(rt: &mut Runtime, position: [i32; 2]) {
+pub(super) fn right_click(rt: &mut Runtime, position: [i32; 2]) {
     push_button(rt, ViewportButton::Right, position, true);
     // The press closes an open menu, but the window reports that menu for two frames more.
     frame(rt);
@@ -20,12 +20,12 @@ fn right_click(rt: &mut Runtime, position: [i32; 2]) {
     push_button(rt, ViewportButton::Right, position, false);
 }
 
-fn rows(rt: &Runtime) -> Vec<GuiViewportMenuRow> {
+pub(super) fn rows(rt: &Runtime) -> Vec<GuiViewportMenuRow> {
     let menu = rt.build_frame_commands().viewport_menu;
     menu.map(|menu| menu.rows).unwrap_or_default()
 }
 
-fn choose(rt: &mut Runtime, label: &str) {
+pub(super) fn choose(rt: &mut Runtime, label: &str) {
     let mut rows = rows(rt).into_iter();
     let row = rows.find(|row| row.label == label);
     let action = row.unwrap_or_else(|| panic!("no row {label:?}")).action;

@@ -2,8 +2,10 @@
 //! Bring the laser scans of the active part to the view, and find the scan point that a pick
 //! hits (#4390).
 
-use super::DesktopRuntime;
-use oblikovati_api::wire::ViewportPickedEvent;
+use super::{DesktopRuntime, shell_panel_apply::spec_text};
+use oblikovati_api::wire::{AttachPointCloudArgs, METHOD_POINT_CLOUDS_ATTACH, ViewportPickedEvent};
+use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_gui::GuiBrowserScan;
 use oblikovati_viewport::ViewportCloudPoint;
 use oblikovati_workspace::DocumentFiles;
 use std::sync::Arc;
@@ -48,6 +50,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
         });
         Some(points)
+    }
+
+    /// Attach the scan file that the user typed in the panel.
+    pub(super) fn attach_typed_scan(
+        &mut self,
+        panel: Option<&PropertyPanelSpec>,
+    ) -> Result<String, String> {
+        let typed = |id| spec_text(panel, id).unwrap_or_default().trim().to_owned();
+        let args = AttachPointCloudArgs {
+            name: typed("scan_name"),
+            full_file_name: typed("scan_file"),
+        };
+        if args.full_file_name.is_empty() {
+            return Err("Attach Point Cloud, File \"\": expected the path of a scan file".into());
+        }
+        self.run_wire_change(METHOD_POINT_CLOUDS_ATTACH, &args)?;
+        Ok(format!("Attached {}", args.full_file_name))
+    }
+
+    /// The browser rows of the scans. A scan that cannot be read also goes to `issues`.
+    pub(super) fn scan_rows(&self, issues: &mut Vec<String>) -> Vec<GuiBrowserScan> {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let scans = part.map_or_else(Vec::new, |part| part.document().point_cloud_reports());
+        let rows = scans.into_iter().map(|(info, issue)| {
+            let cause = issue.iter().map(|cause| format!("{}: {cause}", info.name));
+            issues.extend(cause);
+            GuiBrowserScan {
+                name: info.name,
+                points: info.total_point_count,
+                visible: info.visible,
+                issue,
+            }
+        });
+        rows.collect()
     }
 
     pub(super) fn report_scan_failure(&mut self, cause: &str) {

@@ -31,6 +31,7 @@ fn sections_for_kind(kind: ShellPanelKind) -> Vec<PanelSection> {
         }
         ShellPanelKind::ModelStateTable => model_state_table_sections(),
         ShellPanelKind::CommandSearch => command_search_sections(),
+        ShellPanelKind::AttachPointCloud => attach_point_cloud_sections(),
         ShellPanelKind::WindowLayoutDocking => window_layout_docking_sections(),
     }
 }
@@ -173,6 +174,17 @@ fn model_state_table_sections() -> Vec<PanelSection> {
         vec![
             text("state_name", "State Name", "Primary", true),
             toggle("suppress_selected", "Suppress Selected", false),
+        ],
+    )]
+}
+
+fn attach_point_cloud_sections() -> Vec<PanelSection> {
+    vec![section(
+        "scan",
+        "Scan",
+        vec![
+            text("scan_file", "File", "", true),
+            text("scan_name", "Name (empty: automatic)", "", false),
         ],
     )]
 }

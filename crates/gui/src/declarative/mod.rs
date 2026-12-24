@@ -12,6 +12,7 @@ pub mod assembly_panels;
 mod asset_panel;
 pub(crate) mod browser_components;
 pub(crate) mod browser_representations;
+pub(crate) mod browser_scans;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
@@ -28,6 +29,7 @@ mod engine_host_shell;
 pub(crate) mod freedom_marks;
 pub(crate) mod gizmo_lines;
 pub mod icon_bank_cache;
+pub(crate) mod in_place_return;
 mod marking_commands;
 pub mod model_browser;
 pub mod operation_dialogs;
@@ -36,6 +38,7 @@ pub mod part_panels;
 pub(crate) mod part_select_other;
 pub(crate) mod preview_picture;
 pub mod property_panel;
+pub(crate) mod sheet_canvas;
 mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_interaction;
@@ -48,6 +51,7 @@ mod viewport_legends;
 pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
+pub use browser_scans::GuiBrowserScan;
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,
@@ -59,9 +63,10 @@ pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawi
 pub use drawing_panels::{
     DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
-pub use drawing_sheet::{GuiDrawingSheet, GuiSheetLabel, GuiSheetPick, GuiSheetStroke};
+pub use drawing_sheet::{GuiDrawingSheet, GuiSheetPick, GuiSheetTool};
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
+pub use in_place_return::GuiInPlaceReturns;
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};

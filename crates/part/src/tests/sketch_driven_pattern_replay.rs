@@ -175,6 +175,7 @@ fn emboss_with_points_part(
     let body_key = body.body_reference_key(&history, doc).unwrap().to_vec();
 
     let emboss_def = SketchEmbossDefinition::from_recipe(&SketchEmbossRecipe {
+        text: None,
         version: 1,
         sketch: DocumentSketchId(3),
         selection: SketchPrismSelection {
