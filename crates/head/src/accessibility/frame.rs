@@ -7,6 +7,8 @@ const MINIMIZE: NodeId = NodeId(2);
 const MAXIMIZE: NodeId = NodeId(3);
 const CLOSE: NodeId = NodeId(4);
 const UI_NODE_BASE: u64 = 1000;
+/// Above each possible UI node, thus the numbers of the two kinds never meet.
+const TEXT_RUN_BASE: u64 = 1_000_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct UiAccessibleNode {
@@ -15,6 +17,8 @@ pub(crate) struct UiAccessibleNode {
     pub bounds: [f64; 4],
     pub enabled: bool,
     pub checked: Option<bool>,
+    /// The content of a field or the chosen row of a list.
+    pub value: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,12 +89,38 @@ impl FrameSemantics {
         self.ui_nodes
             .iter()
             .enumerate()
-            .map(|(index, entry)| (ui_node_id(index), ui_accessible_node(entry)))
+            .flat_map(|(index, entry)| ui_entry_nodes(index, entry))
     }
 }
 
 fn ui_node_id(index: usize) -> NodeId {
     NodeId(UI_NODE_BASE.saturating_add(index as u64))
+}
+
+/// The node of a text field has its content in a text run, because AT-SPI on Linux reads text only
+/// from runs. A different control has no text interface there, thus its value is its description.
+fn ui_entry_nodes(index: usize, entry: &UiAccessibleNode) -> Vec<(NodeId, Node)> {
+    let id = ui_node_id(index);
+    let mut node = ui_accessible_node(entry);
+    let Some(value) = &entry.value else {
+        return vec![(id, node)];
+    };
+    node.set_value(value.as_str());
+    if entry.role != Role::TextInput {
+        node.set_description(value.as_str());
+        return vec![(id, node)];
+    }
+    let run = NodeId(TEXT_RUN_BASE.saturating_add(index as u64));
+    node.set_children(vec![run]);
+    vec![(id, node), (run, text_run(value))]
+}
+
+fn text_run(value: &str) -> Node {
+    let mut run = Node::new(Role::TextRun);
+    run.set_value(value);
+    let lengths: Vec<u8> = value.chars().map(|c| c.len_utf8() as u8).collect();
+    run.set_character_lengths(lengths);
+    run
 }
 
 fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
@@ -244,6 +274,7 @@ mod tests {
                     bounds: [10., 40., 190., 62.],
                     enabled: true,
                     checked: None,
+                    value: None,
                 },
                 UiAccessibleNode {
                     name: "OK".into(),
@@ -251,6 +282,7 @@ mod tests {
                     bounds: [200., 300., 260., 326.],
                     enabled: false,
                     checked: None,
+                    value: None,
                 },
             ],
         };
@@ -268,5 +300,24 @@ mod tests {
         assert_eq!(tree.nodes[5].0, NodeId(1001));
         assert_eq!(tree.nodes[5].1.label(), Some("OK"));
         assert_eq!(tree.nodes[5].1.role(), Role::Button);
+    }
+    #[test]
+    fn a_text_field_gives_its_content_in_a_text_run() {
+        let field = |name: &str, role: Role, value: &str| UiAccessibleNode {
+            name: name.into(),
+            role,
+            bounds: [10., 40., 190., 62.],
+            enabled: true,
+            checked: None,
+            value: Some(value.into()),
+        };
+        let distance = ui_entry_nodes(0, &field("Distance A", Role::TextInput, "8 µm"));
+        assert_eq!(distance[0].1.label(), Some("Distance A"));
+        assert_eq!(distance[0].1.children(), [distance[1].0]);
+        assert_eq!(distance[1].1.value(), Some("8 µm"));
+        assert_eq!(distance[1].1.character_lengths(), [1, 1, 2, 1]);
+        let list = ui_entry_nodes(1, &field("Direction", Role::MenuItem, "Reversed"));
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].1.description(), Some("Reversed"));
     }
 }

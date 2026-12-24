@@ -20,9 +20,9 @@ fn edited_text(pen: &mut PanelPen, control: &PanelControlSpec, width: f32) -> Op
     pen.ui.set_next_item_width(width);
     let field = pen.ui.input_text("##field", text);
     let changed = field.hint(&control.placeholder).build();
-    let text = changed.then(|| text.clone());
-    pen.record_field(Role::TextInput, control);
-    text
+    let shown = text.clone();
+    pen.record_field(Role::TextInput, control, &shown);
+    changed.then_some(shown)
 }
 
 pub(super) fn value_editor(pen: &mut PanelPen, control: &PanelControlSpec) {
@@ -128,7 +128,7 @@ pub(super) fn dropdown(pen: &mut PanelPen, control: &PanelControlSpec) {
         false => &control.value,
     };
     let list = pen.ui.begin_combo("##field", shown);
-    pen.record_field(Role::ListItem, control);
+    pen.record_field(Role::ListItem, control, shown);
     if list.is_some() {
         draw_options(pen, control);
     }
@@ -165,7 +165,7 @@ pub(super) fn slider(pen: &mut PanelPen, control: &PanelControlSpec) {
     let mut value = control.value.trim().parse::<f64>().unwrap_or(control.min);
     let track = pen.ui.slider_config("##field", control.min, control.max);
     let moved = track.display_format("%.6g").build(&mut value);
-    pen.record_field(Role::TextInput, control);
+    pen.record_field(Role::TextInput, control, &value.to_string());
     if moved {
         pen.send_value(control, on_step(control, value).to_string());
     }

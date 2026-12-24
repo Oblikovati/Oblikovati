@@ -104,6 +104,7 @@ impl<'a> RepresentationRows<'a> {
             .input_text("Rename", self.name)
             .enter_returns_true(true)
             .build();
+        crate::accessibility::record_input(self.ui, "Rename", self.name, true);
         if !entered {
             return;
         }

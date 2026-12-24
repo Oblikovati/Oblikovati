@@ -10,6 +10,7 @@ fn node(name: &str, bounds: Option<[i16; 4]>) -> A11yNode {
         bounds,
         enabled: true,
         checked: false,
+        value: String::new(),
     }
 }
 

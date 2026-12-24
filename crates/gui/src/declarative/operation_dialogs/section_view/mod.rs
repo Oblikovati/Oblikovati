@@ -235,6 +235,7 @@ fn draw_controls_row(
         .input_text("##section-value", value_text)
         .enter_returns_true(true)
         .build();
+    crate::accessibility::record_input(ui, "Section value", value_text, true);
     let deactivated = ui.is_item_deactivated_after_edit();
     if (submitted || deactivated)
         && let Some(parsed) = parse_numeric_value(value_text)

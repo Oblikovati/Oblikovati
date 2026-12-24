@@ -98,9 +98,10 @@ fn text_editor(pen: &mut PanelPen, control: &MiniToolbarControlSpec) -> Option<S
     ];
     let text = pen.drafts.text(&at, &control.value);
     let editor = pen.ui.input_text_multiline("##field", text, size);
-    let changed = editor.build().then(|| text.clone());
-    pen.record_field(Role::TextInput, &control);
-    changed
+    let edited = editor.build();
+    let shown = text.clone();
+    pen.record_field(Role::TextInput, &control, &shown);
+    edited.then_some(shown)
 }
 
 /// The other controls look and work as the controls of a panel; only their event is different.

@@ -35,6 +35,7 @@ fn widgets_move_from_the_window_to_the_display() {
         bounds: Some([10, 20, 100, 30]),
         enabled: true,
         checked: false,
+        value: String::new(),
     }];
     move_to_display(&mut nodes, &window);
     assert_eq!(nodes[0].bounds, Some([2, 52, 100, 30]));

@@ -96,6 +96,7 @@ impl DeclarativeCustomize {
         ui.set_next_item_width(240.);
         ui.input_text("Filter Commands##cust-filter", &mut self.filter)
             .build();
+        crate::accessibility::record_input(ui, "Filter Commands", &self.filter, true);
         if let Some(err) = &self.rebind_error {
             ui.text_colored([0.95, 0.36, 0.36, 1.0], err);
         }
@@ -123,6 +124,8 @@ impl DeclarativeCustomize {
             .input_text(format!("##chord-{idx}"), draft)
             .enter_returns_true(true)
             .build();
+        let caption = format!("{} shortcut", row.display_name);
+        crate::accessibility::record_input(ui, &caption, draft, true);
         let next_raw = draft.clone();
         ui.same_line();
         if entered || ui.small_button(format!("Bind##bind-{idx}")) {
