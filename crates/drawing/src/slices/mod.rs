@@ -18,6 +18,7 @@ mod spec_table_views;
 mod spec_view_fields;
 mod tool;
 mod view_panel;
+mod view_sketches;
 mod wire;
 mod wire_annotations_ext;
 mod wire_annotations_markup;

@@ -12,12 +12,16 @@ mod items;
 mod pick;
 mod section;
 mod sheet_menu;
+mod sketch_use;
 #[cfg(test)]
 mod tests;
 pub(in crate::runtime) mod text_editor;
 mod view_panels;
 #[cfg(test)]
 mod view_panels_tests;
+mod view_sketch;
+#[cfg(test)]
+mod view_sketch_tests;
 
 use crate::runtime::DesktopRuntime;
 use commands::{GENERAL_DIMENSION, Picked, SheetCommand, command};
@@ -57,6 +61,7 @@ pub(in crate::runtime) struct SheetToolState {
     selected_text: String,
     /// The view and the name of the change that the user selected in the browser.
     selected_item: Option<(String, String)>,
+    sketch: view_sketch::ViewSketch,
     /// The user picked up the view of the open panel, and the next click puts it down.
     holds_view: bool,
     /// How many times the user asked for the full sheet.
@@ -114,6 +119,9 @@ impl SheetToolState {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn start_sheet_command(&mut self, id: &str) -> Result<bool, String> {
+        if self.run_view_sketch_command(id)? {
+            return Ok(true);
+        }
         let Some(command) = command(id) else {
             return Ok(false);
         };
@@ -125,7 +133,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if id == commands::ALIGN_VIEW && self.open_alignment_menu()? {
             return Ok(true);
         }
+        self.close_view_sketch();
+        self.frame.sheet_tool.forget_picks();
         self.frame.sheet_tool.command = Some(command);
+        if id == commands::CROP_VIEW && self.crop_selected()? {
+            return Ok(true);
+        }
         self.show_sheet_prompt();
         Ok(true)
     }
@@ -140,6 +153,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn end_sheet_command(&mut self) -> bool {
         if self.workspace.repl().active_tool().is_some() {
             return false;
+        }
+        if self.end_sketch_shape() {
+            return true;
         }
         let ended = self.frame.sheet_tool.end();
         if ended {
@@ -169,6 +185,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Give a click to the running command or to the open panel.
     pub(in crate::runtime) fn give_sheet_click(&mut self, click: &GuiSheetPick) -> bool {
+        if self.give_view_sketch_click(click) || self.crop_with_clicked_sketch(click) {
+            return true;
+        }
         let at = click.sheet_mm;
         let panel = self
             .workspace
@@ -354,34 +373,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         lines.extend(self.dimension_ghost());
         lines.extend(self.panel_marks());
         lines.extend(self.leader_ghost());
-        lines.extend(self.selected_item_lines());
-        let break_guide = self.break_guide();
-        lines.extend(break_guide.iter().cloned());
+        lines.extend(self.sketch_ghost());
         let auxiliary = self.auxiliary_preview();
         lines.extend(auxiliary.iter().map(|shown| shown.guide.clone()));
+        let follows_pointer = self.runs_general_dimension()
+            || auxiliary.is_some()
+            || self.places_break()
+            || self.draws_sketch_shape();
         let mut marks = self.view_marks();
-        let follows_pointer =
-            self.runs_general_dimension() || auxiliary.is_some() || self.places_break();
         marks.extend(auxiliary.map(|shown| shown.mark));
-        marks.extend(
-            break_guide
-                .iter()
-                .map(|line| items::line_mark("Break Guide", line)),
-        );
-        let selected = self.selected_item_lines();
-        marks.extend(
-            selected
-                .iter()
-                .map(|line| items::line_mark("Selected Item", line)),
-        );
-        let lines = lines.into_iter().map(|line| (SheetInk::Dimension, line));
+        let mut preview: Vec<_> = lines
+            .into_iter()
+            .map(|line| (SheetInk::Dimension, line))
+            .collect();
+        for (ink, name, line) in self.named_lines() {
+            marks.push(items::line_mark(name, &line));
+            preview.push((ink, line));
+        }
         GuiSheetTool {
-            preview: lines.collect(),
+            preview,
             follows_pointer,
             marks,
             selected_text: self.frame.sheet_tool.selected_text.clone(),
             fits: self.frame.sheet_tool.fits,
         }
+    }
+
+    /// The lines that the sheet shows with a name.
+    fn named_lines(&self) -> Vec<(SheetInk, &'static str, Vec<[f64; 2]>)> {
+        let guide = self.break_guide().into_iter();
+        let selected = self.selected_item_lines().into_iter();
+        let sketch = self.open_sketch_lines().into_iter();
+        let used = self.used_lines().into_iter();
+        let guide = guide.map(|line| (SheetInk::Dimension, "Break Guide", line));
+        let selected = selected.map(|line| (SheetInk::Selected, "Selected Item", line));
+        let sketch = sketch.map(|line| (SheetInk::Selected, "Sketch Curve", line));
+        let used = used.map(|(name, line)| (SheetInk::Selected, name, line));
+        guide.chain(selected).chain(sketch).chain(used).collect()
     }
 
     fn runs_general_dimension(&self) -> bool {

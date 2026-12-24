@@ -46,17 +46,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The API gives no letter of a section or a detail and no change of a view, thus they come
-    /// from the drawing.
+    /// from the drawing. The scene of the sheet is not ready yet when the rows are read.
     fn complete_rows(&self, rows: &mut [GuiDrawingBaseViewDefinition]) {
-        let sheet = self.active_sheet();
-        for item in sheet.iter().flat_map(|sheet| &sheet.items) {
-            if let Some(row) = rows.iter_mut().find(|row| row.name == item.view) {
-                row.items.push(item.clone());
-            }
-        }
         for view in self.workspace.active_drawing_views().unwrap_or_default() {
             if let Some(row) = rows.iter_mut().find(|row| row.name == view.name) {
                 row.identifier = view.identifier;
+                row.items = view.items;
             }
         }
     }

@@ -218,7 +218,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Create.Decal",
     "Drawing.Balloon",
     "Drawing.ChamferNote",
-    "Drawing.StartSketch",
     "Freeform.AlignForm",
     "Freeform.Bridge",
     "Freeform.ConvertToNurbs",

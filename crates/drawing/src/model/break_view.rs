@@ -225,16 +225,9 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let target = self.sheet_mut(sheet)?;
         let view = super::document::view_index(target, view_name)?;
-        let mut breaks = target.views[view].breaks.iter_mut();
-        let found = breaks.find(|item| item.name == spec.name);
-        let Some(changed) = found else {
-            return Err(DrawingError(format!(
-                "break {:?} on view {view_name:?}: expected an existing break",
-                spec.name
-            )));
-        };
-        *changed = spec.normalized()?;
-        Ok(())
+        let spec = spec.normalized()?;
+        let breaks = &mut target.views[view].breaks;
+        super::view_items::replace_named(breaks, |item| &item.name, view_name, spec)
     }
 
     /// Remove a named break operation from a drawing view.

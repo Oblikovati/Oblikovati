@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of a change of a view, for example of a break, with the values that it has now (#4434).
 
-use super::{breaks, section_edit::view_on_sheet};
+use super::{Values, break_outs, breaks, overlays, section_edit::view_on_sheet, view_changes};
 use crate::{
     model::{DrawingBaseViewDefinition, DrawingDocument},
     slices::{
@@ -10,9 +10,6 @@ use crate::{
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue};
 use oblikovati_foundation::{DomainError, SheetItemKind};
-use std::collections::BTreeMap;
-
-type Values = BTreeMap<String, PanelValue>;
 
 pub(in crate::slices) fn item_tool(
     doc: &DrawingDocument,
@@ -23,7 +20,7 @@ pub(in crate::slices) fn item_tool(
     let kind = view
         .item_kind(item)
         .map_err(|cause| wire_err("item", cause))?;
-    let (command, mut values) = panel_of(view, item, kind)?;
+    let (command, mut values) = panel_of(doc, view, (item, kind))?;
     values.insert("item".into(), PanelValue::Text(item.into()));
     let target = PanelValue::Selection(vec![format!("view:{}", view.name)]);
     values.insert("view".into(), target);
@@ -32,9 +29,9 @@ pub(in crate::slices) fn item_tool(
 }
 
 fn panel_of(
+    doc: &DrawingDocument,
     view: &DrawingBaseViewDefinition,
-    item: &str,
-    kind: SheetItemKind,
+    (item, kind): (&str, SheetItemKind),
 ) -> Result<(DrawingCommandKind, Values), DomainError> {
     let center = [view.center_x_mm, view.center_y_mm];
     let found = match kind {
@@ -42,7 +39,25 @@ fn panel_of(
             let spec = view.breaks.iter().find(|it| it.name == item);
             spec.map(|it| (DrawingCommandKind::BreakView, breaks::values_of(it, center)))
         }
-        _ => None,
+        SheetItemKind::BreakOut => {
+            let spec = view.break_outs.iter().find(|it| it.name == item);
+            spec.map(|it| {
+                (
+                    DrawingCommandKind::BreakOutView,
+                    break_outs::values_of(doc, view, it),
+                )
+            })
+        }
+        SheetItemKind::Slice => {
+            let spec = view.slices.iter().find(|it| it.name == item);
+            spec.map(|it| (DrawingCommandKind::SliceView, view_changes::values_of(it)))
+        }
+        SheetItemKind::Overlay => {
+            let spec = view.overlays.iter().find(|it| it.name == item);
+            let values = spec.map(overlays::values_of).transpose()?;
+            values.map(|values| (DrawingCommandKind::OverlayView, values))
+        }
+        SheetItemKind::Crop | SheetItemKind::Sketch => None,
     };
     let expected = || format!("an item with a panel, got the {} {item:?}", kind.label());
     found.ok_or_else(|| wire_err("item", expected()))

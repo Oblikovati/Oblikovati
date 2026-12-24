@@ -52,6 +52,19 @@ pub struct SheetItem {
     pub marks: Vec<Vec<[f64; 2]>>,
     /// The sheet shows the lines of a crop.
     pub shows_lines: bool,
+    /// The sketch has a closed profile, thus it can be the boundary of a crop or of a break-out.
+    pub is_closed: bool,
+}
+
+/// What two clicks draw in a sketch of a view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SheetSketchShape {
+    /// From the first point to the second point.
+    Line,
+    /// Around the first point, through the second point.
+    Circle,
+    /// Between two opposite corners.
+    Rectangle,
 }
 
 impl SheetItem {
@@ -70,6 +83,7 @@ impl SheetItem {
             sketch: String::new(),
             marks: Vec::new(),
             shows_lines: false,
+            is_closed: false,
         }
     }
 }

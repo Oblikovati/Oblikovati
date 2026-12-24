@@ -4,6 +4,7 @@
 use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_drawing::DrawingCommandSlice;
+use oblikovati_foundation::SheetSketchShape;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Open the panel of a change of a view, for example of the break "Break1".
@@ -33,6 +34,62 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn delete_sheet_item(&mut self, view: &str, item: &str) -> Result<(), WorkspaceError> {
         self.change_sheet_in_front(&format!("Delete {item}"), |drawing| {
             DrawingCommandSlice::delete_item(drawing, view, item)
+        })
+    }
+
+    /// Start an empty sketch on a view. The result is the name of the sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.start_view_sketch("Front").is_err(), "no drawing is open");
+    /// ```
+    pub fn start_view_sketch(&mut self, view: &str) -> Result<String, WorkspaceError> {
+        let mut name = String::new();
+        self.change_sheet_in_front("Start Sketch", |drawing| {
+            name = DrawingCommandSlice::start_sketch(drawing, view)?;
+            Ok(())
+        })?;
+        Ok(name)
+    }
+
+    /// Add a shape to the sketch `(view, sketch)` as one step of the undo.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::SheetSketchShape;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let (place, points) = (("Front", "Sketch1"), [[0.0, 0.0], [5.0, 0.0]]);
+    /// assert!(workspace.draw_in_view_sketch(place, SheetSketchShape::Line, points).is_err());
+    /// ```
+    pub fn draw_in_view_sketch(
+        &mut self,
+        place: (&str, &str),
+        shape: SheetSketchShape,
+        points: [[f64; 2]; 2],
+    ) -> Result<(), WorkspaceError> {
+        self.change_sheet_in_front(&format!("Draw {shape:?}"), |drawing| {
+            DrawingCommandSlice::draw_in_sketch(drawing, place, shape, points)
+        })
+    }
+
+    /// Crop a view with the closed profile of one of its sketches.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.crop_with_view_sketch("Front", "Sketch1").is_err(), "no drawing is open");
+    /// ```
+    pub fn crop_with_view_sketch(
+        &mut self,
+        view: &str,
+        sketch: &str,
+    ) -> Result<(), WorkspaceError> {
+        self.change_sheet_in_front("Crop", |drawing| {
+            DrawingCommandSlice::crop_with_sketch(drawing, view, sketch)
         })
     }
 

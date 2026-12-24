@@ -330,7 +330,11 @@ fn style(
     if view.parent_view.is_some() && input.is_checked("style_link")? {
         return Ok(FROM_BASE_VIEW_STYLE);
     }
-    let label = input.shown("style")?;
+    style_named(input.shown("style")?)
+}
+
+/// The style with this label in the list of a panel.
+pub(super) fn style_named(label: &str) -> Result<DrawingViewStyle, DomainError> {
     let found = STYLES.iter().find(|(own, _)| *own == label);
     let (_, name) =
         found.ok_or_else(|| wire_err("style", format!("a style of the list, got {label:?}")))?;

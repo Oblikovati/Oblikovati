@@ -71,7 +71,8 @@ fn layer(ink: SheetInk) -> &'static str {
         SheetInk::Visible | SheetInk::Symbol => "VISIBLE",
         SheetInk::Sketch => "SKETCH",
         SheetInk::Annotation => "ANNOTATIONS",
-        SheetInk::Dimension | SheetInk::Lost => "DIMENSIONS",
+        SheetInk::Overlay => "OVERLAY",
+        SheetInk::Dimension | SheetInk::Lost | SheetInk::Selected => "DIMENSIONS",
     }
 }
 

@@ -102,6 +102,8 @@ pub(super) struct ViewGeometry {
     pub polylines: Vec<SavedDrawingLine>,
     /// Hatching and outlines: a dimension or a note must not read them as model curves.
     pub symbols: Vec<PlanarCurve>,
+    /// The curves of each overlay of the view, in the order of the overlays.
+    pub overlays: Vec<Vec<SheetCurve>>,
 }
 
 /// Extract all 2D curves (projected part HLR, draft box, and view sketches) in sheet mm.
@@ -123,6 +125,7 @@ pub(super) fn view_geometry(
         push_rect_segments(&mut geom.segments, view.center_x_mm, view.center_y_mm, w, h);
     } else if let Some(projected) = projected {
         geom.symbols.clone_from(&projected.symbols);
+        geom.overlays.clone_from(&projected.overlays);
         for placed in united_curves(projected.curves.clone()) {
             append_curve(placed, &mut geom);
         }

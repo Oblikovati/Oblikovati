@@ -54,7 +54,8 @@ fn start(world: &mut BddWorld) {
 
 #[then("the software prompts me to select a view")]
 fn prompts_for_view(world: &mut BddWorld) {
-    expect::status(world, &[SELECT_PARENT]);
+    // An auxiliary view asks for a parent view, and an overlay for a view.
+    expect::status(world, &["Select a", "view"]);
 }
 
 #[when("I select the parent view")]
@@ -218,5 +219,6 @@ fn cancel_form(world: &mut BddWorld) {
 
 #[then("the form closes")]
 fn form_closes(world: &mut BddWorld) {
-    expect::panel_open(world, &[PANEL, "Detail View"], false);
+    let panels = [PANEL, "Detail View", "Break Out", "Slice", "Overlay View"];
+    expect::panel_open(world, &panels, false);
 }

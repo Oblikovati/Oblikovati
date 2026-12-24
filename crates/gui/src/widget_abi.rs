@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::accessible_controls::AccessibleControls;
 use imgui::{ImColor32, ImString, SelectableFlags, Ui};
+pub(crate) mod focus;
 
 /// Fill adjacent quads without feathering their shared edges. The caller draws the outer stroke.
 pub(crate) fn fill_joined_quads(_: &Ui, quads: &[[[f32; 2]; 4]], color: [f32; 4]) {

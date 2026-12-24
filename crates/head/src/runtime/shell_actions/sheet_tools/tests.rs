@@ -355,6 +355,7 @@ fn crop_and_align_change_the_selected_view() {
     click_sheet(&mut rt, [200.0, 165.0]);
     click_sheet(&mut rt, [100.0, 150.0]);
     rt.start_command("Drawing.CropView").unwrap();
+    click_sheet(&mut rt, [100.0, 150.0]);
     click_sheet(&mut rt, [110.0, 145.0]);
     click_sheet(&mut rt, [90.0, 155.0]);
     let status = rt.status_message().to_owned();

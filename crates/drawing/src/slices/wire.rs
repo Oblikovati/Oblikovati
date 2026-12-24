@@ -210,10 +210,13 @@ pub(super) fn next_view_name(doc: &DrawingDocument, requested: &str) -> String {
     let views = &doc.sheets()[doc.active_sheet()].views;
     // After a delete, the number of views can be the number of a view that is still there.
     let mut number = views.len() + 1;
-    while views
-        .iter()
-        .any(|view| view.name == format!("VIEW:{number}"))
-    {
+    let is_used = |name: String| {
+        let mut names = views
+            .iter()
+            .flat_map(|view| view.overlays.iter().map(|it| &it.name).chain([&view.name]));
+        names.any(|used| *used == name)
+    };
+    while is_used(format!("VIEW:{number}")) {
         number += 1;
     }
     format!("VIEW:{number}")

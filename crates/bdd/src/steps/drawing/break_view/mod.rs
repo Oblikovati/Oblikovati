@@ -36,11 +36,15 @@ fn open_form(world: &mut BddWorld, view: &str) {
 }
 
 fn select_view(world: &mut BddWorld, view: &str) {
+    click_view(world, view);
+    expect::panel_open(world, &[PANEL], true);
+}
+
+fn click_view(world: &mut BddWorld, view: &str) {
     let at = middle(view_on_screen(world, view));
     let clicked = world.click_at(at);
     clicked.unwrap_or_else(|cause| panic!("click the view {view:?}: {cause}"));
     world.drawing.selected_view = Some(view.to_owned());
-    expect::panel_open(world, &[PANEL], true);
 }
 
 /// The view that the user selected last for a break.

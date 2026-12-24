@@ -3,7 +3,7 @@
 
 use super::{
     ENDS, GUIDE, PANEL, PROPAGATE, SELECT_END, SELECT_START, SELECT_VIEW, assert_jagged, click_end,
-    length_mm, open_form, place_along, select_view, target,
+    click_view, length_mm, open_form, place_along, target,
 };
 use crate::{
     steps::{
@@ -47,10 +47,11 @@ fn prompts_for_view(world: &mut BddWorld) {
     expect::panel_open(world, &[PANEL], false);
 }
 
+/// Crop has this step too, and then no panel opens.
 #[when("I select the projected view")]
 fn select_projected(world: &mut BddWorld) {
     let view = view_of_kind(world, "projected").name;
-    select_view(world, &view);
+    click_view(world, &view);
 }
 
 #[given("the user starts Break and selects the projected view")]

@@ -48,6 +48,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/place_component.rs",
         "modal:WINDOW",
     ),
+    // A message that the user confirms before the work goes on.
+    (
+        "declarative/operation_dialogs/sheet_notice.rs",
+        "modal:TITLE",
+    ),
     (
         "declarative/operation_dialogs/suppression_notice.rs",
         "modal:TITLE",

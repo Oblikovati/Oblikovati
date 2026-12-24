@@ -263,6 +263,8 @@ fn build_breakout_spec(
         depth_mode: DrawingBreakOutDepthMode::ThroughPart,
         depth_mm: 0.0,
         depth_point_mm: None,
+        depth_view: None,
+        depth_sketch: None,
         target_part: None,
         section_all_parts: false,
         components_within_section_cut: false,
@@ -336,7 +338,7 @@ fn handle_add_slice(
 }
 
 /// Slice `parent` along a line that is on `related`, in sheet millimetres.
-pub(super) fn add_slice(
+fn add_slice(
     doc: &mut DrawingDocument,
     parent: &DrawingBaseViewDefinition,
     related: DrawingBaseViewDefinition,

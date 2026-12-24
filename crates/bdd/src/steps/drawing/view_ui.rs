@@ -170,15 +170,23 @@ pub(crate) fn open_view(world: &mut BddWorld, view: &DrawingViewInfo) {
 
 /// The row of a view in the browser.
 pub(crate) fn browser_row(world: &BddWorld, view: &str) -> A11yNode {
-    let _ = wait_for_widget(world, view);
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let rows = nodes.into_iter().filter(|node| node.role == "tree item");
-    let rows: Vec<_> = rows.collect();
-    // The row of the detail "B" is not the row "Blank drawing"; a base view can show its model.
-    let exact = rows.iter().find(|node| node.name.trim() == view);
-    let row = exact.or_else(|| rows.iter().find(|node| node.name.starts_with(view)));
-    let row = row.cloned();
-    row.unwrap_or_else(|| panic!("browser row {view:?}: expected it in the browser"))
+    let mut rows = Vec::new();
+    let row = wait_for(SHOW_TIME, || {
+        let nodes = world.query_widgets().ok()?;
+        rows = nodes
+            .into_iter()
+            .filter(|it| it.role == "tree item")
+            .collect();
+        row_named(&rows, view).cloned()
+    });
+    let names = || rows.iter().map(|row| &row.name).collect::<Vec<_>>();
+    row.unwrap_or_else(|| panic!("browser row {view:?}: expected it in {:?}", names()))
+}
+
+/// The row of the detail "B" is not the row "Blank drawing"; a base view can show its model.
+fn row_named<'a>(rows: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
+    let exact = rows.iter().find(|row| row.name.trim() == name);
+    exact.or_else(|| rows.iter().find(|row| row.name.starts_with(name)))
 }
 
 /// The browser shows the child below its parent, with a larger indent.

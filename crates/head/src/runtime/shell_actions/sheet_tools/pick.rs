@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What a click on the sheet selects: a curve, a point of a curve, a view, or a location.
 
-use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetScene};
+use oblikovati_foundation::{PlanarArc, PlanarCurve, SheetItem, SheetItemKind, SheetScene};
 use std::f64::consts::TAU;
 
 /// What a step of a sheet command waits for.
@@ -13,8 +13,6 @@ pub(super) enum Need {
     /// An end of a curve or the centre of a circle.
     Point,
     View,
-    /// A location inside a view.
-    PlaceInView,
     Place,
 }
 
@@ -76,13 +74,6 @@ pub(super) fn find(scene: &SheetScene, need: Need, at: [f64; 2], reach: f64) -> 
             at,
             shape: Shape::View,
         }),
-        Need::PlaceInView => {
-            let place = SheetPick::place(at);
-            view().map(|view| SheetPick {
-                view: Some(view),
-                ..place
-            })
-        }
         Need::Place => Some(SheetPick::place(at)),
     }
 }
@@ -92,6 +83,21 @@ fn as_point(pick: SheetPick) -> Option<SheetPick> {
     let shape = Shape::Point;
     let is_line = matches!(pick.shape, Shape::Line(_));
     (!is_line).then_some(SheetPick { at, shape, ..pick })
+}
+
+/// The sketch of a view under a point, as its view and its name.
+pub(super) fn sketch_at(scene: &SheetScene, at: [f64; 2], reach: f64) -> Option<(String, String)> {
+    let gap = |item: &SheetItem| {
+        let segments = item.marks.iter().flat_map(|line| line.windows(2));
+        let gaps = segments.map(|ends| distance(foot_within([ends[0], ends[1]], at), at));
+        gaps.fold(f64::INFINITY, f64::min)
+    };
+    let sketches = scene.items.iter();
+    let sketches = sketches.filter(|item| item.kind == SheetItemKind::Sketch);
+    let near = sketches.map(|item| (gap(item), item));
+    let nearest = near.min_by(|a, b| a.0.total_cmp(&b.0));
+    let (_, item) = nearest.filter(|(gap, _)| *gap <= reach)?;
+    Some((item.view.clone(), item.name.clone()))
 }
 
 /// The view with the smallest box at a point; a detail view can be on its parent.

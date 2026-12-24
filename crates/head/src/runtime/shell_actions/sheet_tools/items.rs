@@ -33,6 +33,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sheet_tool.selected_item = Some((view.clone(), item.clone()));
                 return Ok(());
             }
+            Sheet::EditItem { view, item, .. } if self.is_view_sketch(view, item) => {
+                self.dismiss_all_domain_panels(true);
+                self.shell.close_property_panel();
+                self.open_view_sketch(view, item, false);
+                return Ok(());
+            }
             Sheet::EditItem { view, item, .. } => {
                 self.dismiss_all_domain_panels(true);
                 let opened = self.workspace.edit_sheet_item_in_repl(view, item);

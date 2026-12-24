@@ -20,7 +20,7 @@ pub(crate) use model_edges::ModelEdges;
 pub(crate) use window::{boundary_ring, boundary_window, circle_line};
 
 use crate::{
-    model::{DrawingBaseViewDefinition, DrawingDetailSpec},
+    model::{DrawingBaseViewDefinition, DrawingDetailSpec, DrawingOverlaySpec},
     models::PlacedPart,
     projection::{ProjectedDrawingView, SheetCurve, display_line, proj_err},
 };
@@ -69,7 +69,12 @@ impl<'a> SheetPresenter<'a> {
             magnification: 1.0,
             style: self.style_of(view),
         };
-        let shown = self.curves_of(view, look, self.views.len())?;
+        let mut shown = self.curves_of(view, look, self.views.len())?;
+        let mut overlays = Vec::new();
+        for spec in &view.overlays {
+            overlays.push(self.overlay_curves(view, spec)?);
+            shown.defects.extend(not_foreshortened(view, spec));
+        }
         let [visible_count, hidden_count] = shown.counts;
         let symbols = shown.symbols.iter().map(|curve| SheetCurve {
             curve: curve.clone(),
@@ -84,8 +89,24 @@ impl<'a> SheetPresenter<'a> {
             curves: shown.curves,
             symbols: shown.symbols,
             fills: shown.fills,
+            overlays,
             defects: shown.defects,
         })
+    }
+
+    /// An overlay shows the model of its view with a different style, at the same place.
+    fn overlay_curves(
+        &self,
+        view: &DrawingBaseViewDefinition,
+        spec: &DrawingOverlaySpec,
+    ) -> Result<Vec<SheetCurve>, DomainError> {
+        let look = Look {
+            magnification: 1.0,
+            style: spec.style,
+        };
+        let mut own = view.clone();
+        own.display_tangent_edges = spec.tangent_edges;
+        Ok(self.curves_of(&own, look, self.views.len())?.curves)
     }
 
     /// `depth` limits a chain of details of details.
@@ -197,6 +218,18 @@ impl ViewCurves {
         self.curves = self.curves.iter().flat_map(edited).collect();
         self.symbols = self.symbols.iter().flat_map(&edit).collect();
     }
+}
+
+/// The projection does not tell which curves are tangent edges, thus they keep their full length.
+fn not_foreshortened(
+    view: &DrawingBaseViewDefinition,
+    spec: &DrawingOverlaySpec,
+) -> Option<Defect> {
+    let entity = format!("{}/{}", view.name, spec.name);
+    let expected = "tangent edges with their full length";
+    let code = "drawing.overlay.foreshortened";
+    let is_asked = spec.tangent_edges && spec.foreshortened;
+    is_asked.then(|| Defect::new(code, entity, "Foreshortened", expected))
 }
 
 fn center(view: &DrawingBaseViewDefinition) -> [f64; 2] {

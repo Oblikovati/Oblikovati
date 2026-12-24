@@ -5,6 +5,24 @@
 use super::{DrawingBaseViewDefinition, DrawingDocument, DrawingError, break_view::view_index};
 use oblikovati_foundation::{SheetItem, SheetItemKind};
 
+/// Put `new` in the place of the item that has its name.
+pub(super) fn replace_named<T>(
+    items: &mut [T],
+    name_of: impl Fn(&T) -> &str,
+    view: &str,
+    new: T,
+) -> Result<(), DrawingError> {
+    let known: Vec<_> = items.iter().map(|item| name_of(item).to_owned()).collect();
+    let Some(index) = known.iter().position(|name| name == name_of(&new)) else {
+        let name = name_of(&new);
+        return Err(DrawingError(format!(
+            "item {name:?} of view {view:?}: expected one of {known:?}"
+        )));
+    };
+    items[index] = new;
+    Ok(())
+}
+
 /// The changes of a view in the order in which the browser shows them.
 pub(crate) fn items_of(view: &DrawingBaseViewDefinition) -> Vec<SheetItem> {
     let item = |name: &str, kind| SheetItem::new(&view.name, name, kind);
@@ -40,15 +58,28 @@ pub(crate) fn items_of(view: &DrawingBaseViewDefinition) -> Vec<SheetItem> {
             .iter()
             .map(|it| item(&it.name, SheetItemKind::Overlay)),
     );
-    items.extend(
-        view.sketches
-            .iter()
-            .map(|it| item(&it.name, SheetItemKind::Sketch)),
-    );
+    items.extend(view.sketches.iter().map(|it| SheetItem {
+        is_closed: it.has_closed_profile(),
+        ..item(&it.name, SheetItemKind::Sketch)
+    }));
     items
 }
 
 impl DrawingBaseViewDefinition {
+    /// The changes of the view for the browser. Only the sheet knows their lines.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::BASE_VIEW_FRONT;
+    /// use oblikovati_drawing::DrawingBaseViewDefinition;
+    /// let center = [100.0, 100.0];
+    /// let view = DrawingBaseViewDefinition::new("Front", BASE_VIEW_FRONT, 1.0, center).unwrap();
+    /// assert!(view.items().is_empty());
+    /// ```
+    pub fn items(&self) -> Vec<SheetItem> {
+        items_of(self)
+    }
+
     /// The type of the change with a name.
     pub(crate) fn item_kind(&self, name: &str) -> Result<SheetItemKind, DrawingError> {
         let items = items_of(self);

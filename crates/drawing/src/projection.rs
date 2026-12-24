@@ -32,6 +32,8 @@ pub struct ProjectedDrawingView {
     /// The surfaces of a shaded view, the farthest first: a brightness from 0 to 1, and the corners
     /// of a convex polygon.
     pub fills: Vec<(f32, Vec<[f64; 2]>)>,
+    /// The curves of each overlay of the view, in the order of the overlays.
+    pub overlays: Vec<Vec<SheetCurve>>,
     /// The edits of the view that cannot be shown, each with its reason.
     pub defects: Vec<Defect>,
     /// The points of `curves` and `symbols` for the display and for the saved view.

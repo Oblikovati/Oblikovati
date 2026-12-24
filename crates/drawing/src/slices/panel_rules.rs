@@ -2,7 +2,7 @@
 //! What one field of a panel does to the other fields: a value that follows, or a field that the
 //! user cannot change now (#4434).
 
-use super::{sheet_paper, view_panel};
+use super::{sheet_paper, spec_view_fields::DEPTH_PICKS, view_panel};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use std::collections::BTreeMap;
 
@@ -24,9 +24,51 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         "Drawing.EditSection" => view_panel::lock_section(panel),
         "Drawing.EditDetail" => view_panel::lock_detail(panel),
         "Drawing.BreakView" => adapt_break(panel, mode),
+        "Drawing.BreakOutView" => adapt_break_out(panel, values),
+        "Drawing.OverlayView" => adapt_overlay(panel, mode),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }
+}
+
+/// If a click can fill a selection field with these values. A break-out has one field for each
+/// type of depth, and only the field of the chosen type is in the panel.
+pub(super) fn takes_clicks(command: &str, field: &str, values: &Values) -> bool {
+    let owner = DEPTH_PICKS.iter().find(|(_, own)| *own == field);
+    let chosen = match values.get("depth") {
+        Some(PanelValue::Choice(depth)) => depth.as_str(),
+        _ => DEPTH_PICKS[0].0,
+    };
+    command != "Drawing.BreakOutView" || owner.is_none_or(|(depth, _)| *depth == chosen)
+}
+
+fn adapt_break_out(panel: &mut PropertyPanelSpec, values: &Values) {
+    let command = panel.command_id.clone();
+    for (_, field) in DEPTH_PICKS {
+        if !takes_clicks(&command, field, values) {
+            view_panel::remove(panel, field);
+        }
+    }
+    let from_point = view_panel::is_chosen(panel, "depth", DEPTH_PICKS[0].0);
+    panel.set_enabled("depth_mm", from_point);
+    // One part has no other parts that a break-out can leave whole.
+    panel.set_enabled("all_parts", shows_assembly(values));
+}
+
+pub(super) fn shows_assembly(values: &Values) -> bool {
+    matches!(values.get("model_kind"), Some(PanelValue::Text(kind)) if kind == view_panel::ASSEMBLY)
+}
+
+fn adapt_overlay(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
+    view_panel::add_button(panel, "label", ("edit_label", "Edit View Label"));
+    // The drawing gives the identifier, which is the name of the overlay in the browser.
+    panel.set_enabled("name", false);
+    if mode == ToolLaunchMode::Create {
+        view_panel::remove(panel, "name");
+    }
+    panel.set_enabled("work_features", false);
+    let shows_tangent = view_panel::is_checked(panel, "tangent");
+    panel.set_enabled("foreshortened", shows_tangent);
 }
 
 fn adapt_break(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {

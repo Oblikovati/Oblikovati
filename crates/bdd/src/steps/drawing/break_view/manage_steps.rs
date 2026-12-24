@@ -9,8 +9,9 @@ use crate::{
     steps::{
         drawing::{
             auxiliary_view,
+            frame_probe::has_selected_ink,
             helpers::{click_dialog_button_live, click_menu_item_live, wait_for_widget},
-            view_ui::{browser_row, view_of_kind, wait_for_marks},
+            view_ui::{browser_row, marks, view_of_kind, wait_for_marks},
         },
         expect,
         shell::shared::click_control,
@@ -138,7 +139,12 @@ fn right_click_entry(world: &mut BddWorld) {
 #[then("its break boundaries highlight in the drawing")]
 fn boundaries_are_highlighted(world: &mut BddWorld) {
     wait_for_marks(world, SELECTED, 2);
-    assert_jagged(world, SELECTED, false);
+    for place in marks(world, SELECTED) {
+        assert!(
+            has_selected_ink(world, place),
+            "{place:?}: expected green ink"
+        );
+    }
 }
 
 #[then("the context menu offers Edit Break")]

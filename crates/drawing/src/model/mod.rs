@@ -9,9 +9,7 @@ mod break_out;
 mod break_view;
 mod centerlines;
 mod crop_view;
-pub use break_out::{
-    DrawingBreakOutDepthMode, DrawingBreakOutEdit, DrawingBreakOutSpec, next_break_out_name,
-};
+pub use break_out::{DrawingBreakOutDepthMode, DrawingBreakOutSpec, next_break_out_name};
 pub use break_view::{
     DEFAULT_BREAK_DISPLAY, DEFAULT_BREAK_GAP_MM, DEFAULT_BREAK_SYMBOLS, DrawingBreakOrientation,
     DrawingBreakSpec, DrawingBreakStyle, next_break_name,
@@ -82,7 +80,7 @@ mod error;
 mod feature_control_frame;
 mod note;
 mod overlay_view;
-pub use overlay_view::DrawingOverlaySpec;
+pub use overlay_view::{DEFAULT_OVERLAY_LABEL_FORMAT, DrawingOverlayLayer, DrawingOverlaySpec};
 mod parts_list;
 pub use parts_list::DrawingPartsListRow;
 mod projected_direction;

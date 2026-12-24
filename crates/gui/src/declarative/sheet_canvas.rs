@@ -154,14 +154,20 @@ fn colour(ink: SheetInk) -> [f32; 4] {
         SheetInk::Border => [0.25, 0.25, 0.28, 1.0],
         SheetInk::Visible => [0.08, 0.08, 0.10, 1.0],
         SheetInk::Hidden | SheetInk::Symbol => [0.40, 0.40, 0.44, 1.0],
+        SheetInk::Overlay => [0.55, 0.30, 0.65, 1.0],
         SheetInk::Sketch => [0.10, 0.35, 0.85, 1.0],
         SheetInk::Annotation | SheetInk::Dimension => [0.12, 0.20, 0.45, 1.0],
+        SheetInk::Selected => [0.05, 0.62, 0.22, 1.0],
         SheetInk::Lost => [0.80, 0.10, 0.50, 1.0],
     }
 }
 
 fn thickness(ink: SheetInk) -> f32 {
-    if ink == SheetInk::Visible { 1.6 } else { 1.0 }
+    if matches!(ink, SheetInk::Visible | SheetInk::Selected) {
+        1.6
+    } else {
+        1.0
+    }
 }
 
 /// The tip and the two other corners of a triangle in a rectangle of the window. The sheet measures

@@ -9,6 +9,7 @@ use super::{
     items,
     pick::{self, Need, Shape, distance},
     section,
+    sketch_use::sketch_pick,
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::CommandLineResult;
@@ -27,8 +28,8 @@ const VIEW_PANELS: &[&str] = &[
     "Drawing.DetailView",
     "Drawing.AuxiliaryView",
     "Drawing.BreakView",
-    "Drawing.BreakOutView",
-    "Drawing.SliceView",
+    BREAK_OUT,
+    SLICE,
     "Drawing.OverlayView",
     "Drawing.AddCenterline",
 ];
@@ -40,12 +41,7 @@ const LAST_CLICKS: &[(&str, &str)] = &[
     (items::BREAK_VIEW, "end"),
 ];
 /// The commands whose panel opens after the user selected the view that they change.
-const VIEW_FIRST: &[&str] = &[
-    items::BREAK_VIEW,
-    "Drawing.BreakOutView",
-    "Drawing.SliceView",
-    "Drawing.OverlayView",
-];
+const VIEW_FIRST: &[&str] = &[items::BREAK_VIEW, BREAK_OUT, SLICE, "Drawing.OverlayView"];
 const FIRST_VIEW: &str = "Select a view or view sketch";
 pub(super) const AUXILIARY_VIEW: &str = "Drawing.AuxiliaryView";
 /// The guide for each click of a command: the command, the field, and the text.
@@ -68,14 +64,30 @@ const PROMPTS: &[(&str, &str, &str)] = &[
         "end",
         "Select the end point of material to be removed",
     ),
-    ("Drawing.BreakOutView", "view", FIRST_VIEW),
-    ("Drawing.SliceView", "view", "Select the view to slice"),
+    (BREAK_OUT, "view", FIRST_VIEW),
+    (BREAK_OUT, "profile", "Select a closed view sketch"),
+    (BREAK_OUT, "depth_point", "Select the depth point"),
+    (
+        BREAK_OUT,
+        "depth_sketch",
+        "Select a view sketch in a related view",
+    ),
+    (BREAK_OUT, "depth_hole", "Select a hole in a related view"),
+    (BREAK_OUT, "part", "Select a part to break through"),
+    (SLICE, "view", "Select the view to slice"),
+    (
+        SLICE,
+        "line_sketch",
+        "Select a view sketch in a related view",
+    ),
     ("Drawing.OverlayView", "view", "Select a view"),
     (DETAIL_VIEW, "parent", "Select a view"),
     (DETAIL_VIEW, "center", "Select the fence center"),
     (DETAIL_VIEW, "rim", "Select the end point of the fence"),
     (DETAIL_VIEW, "location", "Select the view location"),
 ];
+pub(super) const BREAK_OUT: &str = "Drawing.BreakOutView";
+const SLICE: &str = "Drawing.SliceView";
 const DETAIL_VIEW: &str = "Drawing.DetailView";
 const PROJECTED_VIEW: &str = "Drawing.ProjectedView";
 const ANOTHER_LOCATION: &str = "Select another view location or right-click and choose Create";
@@ -145,6 +157,28 @@ fn picked(
             let ends = format!("{},{};{},{}", a[0], a[1], b[0], b[1]);
             Ok(entity("line", ends))
         }
+        "profile" | "line_sketch" | "depth_sketch" => {
+            let found = pick::sketch_at(scene, at, reach);
+            let (view, name) = found.ok_or_else(|| missing("a view sketch"))?;
+            Ok(sketch_pick(&view, &name))
+        }
+        "depth_hole" => {
+            let found = pick::find(scene, Need::Geometry, at, reach);
+            let hole = found.and_then(|pick| match pick.shape {
+                Shape::Round {
+                    center,
+                    closed: true,
+                } => Some((pick.view?, center)),
+                _ => None,
+            });
+            let (view, [x, y]) = hole.ok_or_else(|| missing("the circle of a hole"))?;
+            Ok(entity("hole", format!("{}/{x},{y}", scene.views[view].0)))
+        }
+        "part" => {
+            let found = pick::find(scene, Need::Geometry, at, reach).and_then(|pick| pick.view);
+            let view = found.ok_or_else(|| missing("an edge of the part"))?;
+            Ok(entity("view", scene.views[view].0.clone()))
+        }
         "placement" | "location" => Ok(ToolPick::Point2D(at)),
         // A cutting line or a fence usually goes through the centre of a hole or through a corner.
         _ => {
@@ -176,6 +210,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let reach = super::REACH_PX * click.mm_per_pixel;
         match picked(&scene, &field, click.sheet_mm, reach) {
+            Ok(pick) if self.needs_boundary(&field) => self.start_boundary(click, pick),
             Ok(pick) => {
                 self.give_pick_to_panel(pick);
                 self.commit_after_last_click(&field);
@@ -200,6 +235,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             if !self.keeps_panel_closed() {
                 self.shell.update_property_panel(spec);
             }
+        }
+    }
+
+    /// A new value of a panel can need a different click on the sheet.
+    pub(in crate::runtime) fn show_missing_click(&mut self) {
+        let tool = self.workspace.repl().active_tool();
+        let waits = tool.is_some_and(|tool| {
+            is_view_panel(tool.command_id()) && waits_for_click(&tool.panel_spec())
+        });
+        if waits {
+            self.status_message = self.view_tool_prompt();
         }
     }
 
@@ -242,6 +288,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         self.status_message = self.view_tool_prompt();
+        if panel.command_id == BREAK_OUT && self.break_out_from_selection() {
+            return;
+        }
         let field = next_field(&panel).filter(|field| field.is_empty);
         let takes_view = field.is_some_and(|field| VIEW_FIELDS.contains(&field.id.as_str()));
         if takes_view && let Some(id) = self.selected_sheet_view() {
@@ -249,6 +298,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.drawing_canvas.select(None);
             self.give_pick_to_panel(ToolPick::Entity { id, role });
         }
+    }
+
+    /// A new break-out needs the sketch of its boundary with its view.
+    fn needs_boundary(&self, field: &SheetField) -> bool {
+        let tool = self.workspace.repl().active_tool();
+        let tool = tool.filter(|tool| tool.command_id() == BREAK_OUT);
+        tool.is_some_and(|tool| tool.launch_mode() == ToolLaunchMode::Create) && field.id == "view"
     }
 
     /// The lines that show the selections of the open panel on the sheet.
@@ -357,7 +413,7 @@ fn cross([x, y]: [f64; 2]) -> [Vec<[f64; 2]>; 2] {
     ]
 }
 
-fn fence(center: [f64; 2], rim: [f64; 2], is_box: bool) -> Vec<[f64; 2]> {
+pub(super) fn fence(center: [f64; 2], rim: [f64; 2], is_box: bool) -> Vec<[f64; 2]> {
     if is_box {
         let [dx, dy] = [0, 1].map(|k| rim[k] - center[k]);
         let corners = [

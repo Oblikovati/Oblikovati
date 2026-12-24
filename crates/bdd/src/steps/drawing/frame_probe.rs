@@ -215,6 +215,35 @@ const LINE_PROBES: i32 = 60;
 const LINE_REACH: i32 = 2;
 const PAPER_BESIDE: i32 = 7;
 
+/// The part of a level line (left, top, width, height) that is green.
+pub(crate) fn green_part(world: &mut BddWorld, place: [i16; 4]) -> f64 {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let bounds = client_bounds_from_nodes(&nodes, fallback);
+    let [x, y, width, _] = frame_rect(bounds, place, &img);
+    let hits = (0..LINE_PROBES).filter(|k| {
+        let along = x + width * k / LINE_PROBES;
+        let mut line = (-LINE_REACH..=LINE_REACH).filter_map(|off| rgb_at(&img, along, y + off));
+        line.any(is_green)
+    });
+    hits.count() as f64 / f64::from(LINE_PROBES)
+}
+
+/// A place of the screen has the green ink of a selected item.
+pub(crate) fn has_selected_ink(world: &mut BddWorld, place: [i16; 4]) -> bool {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let [x, y, width, height] = frame_rect(client_bounds_from_nodes(&nodes, fallback), place, &img);
+    let mut points = (y..=y + height).flat_map(|py| (x..=x + width).map(move |px| [px, py]));
+    points.any(|[px, py]| rgb_at(&img, px, py).is_some_and(is_green))
+}
+
+fn is_green([red, green, blue]: [u8; 3]) -> bool {
+    green > red.saturating_add(40) && green > blue.saturating_add(40)
+}
+
 /// The part of an upright line between two points of the screen that has ink.
 pub(crate) fn upright_line_part(world: &mut BddWorld, [x, top]: [i16; 2], bottom: i16) -> f64 {
     let img = capture_framebuffer(world);

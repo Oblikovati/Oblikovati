@@ -15,8 +15,12 @@ pub enum SheetInk {
     /// Hatching, break symbols, and outlines of a view.
     Symbol,
     Sketch,
+    /// The curves of an overlay, on a layer of their own.
+    Overlay,
     Annotation,
     Dimension,
+    /// What the user selected, and what the open panel uses.
+    Selected,
     /// A dimension that lost its edge of the model: it shows its last known value.
     Lost,
 }

@@ -239,6 +239,32 @@ fn a_break_out_depth_without_a_reference_is_reported() {
 }
 
 #[test]
+fn a_break_out_goes_as_deep_as_the_sketch_or_the_hole_in_a_related_view() {
+    // In the top view the back of the model is high: a line above it is behind all the material.
+    for (mode, y, is_cut) in [
+        ("toSketch", 0., true),
+        ("toSketch", 500., false),
+        ("toHole", 0., true),
+        ("toHole", 500., false),
+    ] {
+        let mut top = View::new_projected("Top", "Front", BASE_VIEW_TOP, 1., [100., 200.]).unwrap();
+        let line = json!({"kind": "line", "start_mm": [-9., y], "end_mm": [9., y]});
+        top.sketches = vec![spec(json!({"name": "Sketch2", "entities": [line]}))];
+        let mut pocket = break_out(mode, 0.);
+        pocket.depth_view = Some("Top".into());
+        match mode {
+            "toSketch" => pocket.depth_sketch = Some("Sketch2".into()),
+            _ => pocket.depth_point_mm = Some([0., y]),
+        }
+        let mut view = front();
+        view.break_outs.push(pocket);
+        let shown = show(&[view, top], "Front");
+        assert!(shown.defects.is_empty(), "{:?}", shown.defects);
+        assert_eq!(!hatching(&shown).is_empty(), is_cut, "{mode} at {y}");
+    }
+}
+
+#[test]
 fn shading_and_the_target_part_of_a_break_out_are_reported() {
     let mut view = front();
     view.style = oblikovati_api::types::SHADED_VIEW_STYLE;
@@ -288,4 +314,21 @@ fn a_draft_view_shows_its_frame_and_not_the_model() {
     let shown = show(&[view], "Front");
     assert_bounds(&shown, [[85., 90.], [115., 110.]]);
     assert_eq!(shown.visible_count, 4);
+}
+
+#[test]
+fn an_overlay_has_its_own_style_and_keeps_the_curves_of_its_view() {
+    let alone = show(&[front()], "Front");
+    let mut view = front();
+    let mut overlay = crate::model::DrawingOverlaySpec::new("VIEW:2");
+    overlay.style = oblikovati_api::types::HIDDEN_LINE_REMOVED_VIEW_STYLE;
+    (overlay.tangent_edges, overlay.foreshortened) = (true, true);
+    view.overlays.push(overlay);
+    let shown = show(&[view], "Front");
+    assert_eq!(shown.curves, alone.curves);
+    let [curves] = &shown.overlays[..] else {
+        panic!("one overlay, got {}", shown.overlays.len());
+    };
+    assert!(!curves.is_empty() && curves.iter().all(|placed| !placed.hidden));
+    assert_eq!(shown.defects[0].code, "drawing.overlay.foreshortened");
 }

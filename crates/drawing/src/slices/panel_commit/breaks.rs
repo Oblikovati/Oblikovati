@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of a break: a new one, or one that the browser opens again (#4434).
 
-use super::{PanelInput, view_changes::target, view_values::view_at};
+use super::{PanelInput, Values, view_changes::changed_view};
 use crate::{
     model::{DrawingBreakOrientation, DrawingBreakSpec, DrawingBreakStyle, DrawingDocument},
     slices::wire::wire_err,
 };
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::DomainError;
-use std::collections::BTreeMap;
 
 pub(super) fn commit(
     doc: &mut DrawingDocument,
@@ -16,10 +15,7 @@ pub(super) fn commit(
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
     let refusal = |cause| wire_err("break", cause);
-    let view = match mode {
-        ToolLaunchMode::Create => target(doc, input)?,
-        ToolLaunchMode::Edit { target_id } => view_at(doc, target_id.raw())?.1.clone(),
-    };
+    let view = changed_view(doc, input, mode)?;
     let sheet = doc.active_sheet();
     let spec = spec_of(input, [view.center_x_mm, view.center_y_mm])?;
     let name = view.name.as_str();
@@ -79,7 +75,7 @@ pub(in crate::slices) fn guide(
     Ok(lines.collect())
 }
 
-pub(super) fn values_of(spec: &DrawingBreakSpec, center: [f64; 2]) -> BTreeMap<String, PanelValue> {
+pub(super) fn values_of(spec: &DrawingBreakSpec, center: [f64; 2]) -> Values {
     let is_vertical = spec.orientation == DrawingBreakOrientation::Vertical;
     let axis = usize::from(is_vertical);
     // The offset is on both axes, thus the removed part keeps its size when the user turns the break.

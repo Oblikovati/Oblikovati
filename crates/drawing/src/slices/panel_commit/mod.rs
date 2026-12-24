@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What OK does in the panel of a drawing command (#4399).
 
+mod break_outs;
 mod breaks;
 mod detail_edit;
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod items;
 #[cfg(test)]
 mod items_tests;
 mod notes;
+mod overlays;
 mod section_edit;
 #[cfg(test)]
 mod section_edit_tests;
@@ -47,6 +49,8 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::DomainError;
 use std::collections::BTreeMap;
+
+type Values = BTreeMap<String, PanelValue>;
 
 /// The values of a panel: the defaults of its fields, the edits, and the picks.
 struct PanelInput {
@@ -127,6 +131,28 @@ impl PanelInput {
         let picked = self.picked(id);
         let name = picked.and_then(|tag| tag.strip_prefix("view:"));
         name.ok_or_else(|| wire_err(id, format!("a click on a view, got {picked:?}")))
+    }
+
+    /// The view and the name of the sketch that the user clicked for a selector.
+    fn sketch(&self, id: &str) -> Result<(&str, &str), DomainError> {
+        let picked = self.picked(id);
+        // The name of a view can contain a slash, and the name of a sketch cannot.
+        let names = picked.and_then(|tag| tag.strip_prefix("sketch:")?.rsplit_once('/'));
+        names.ok_or_else(|| wire_err(id, format!("a click on a sketch, got {picked:?}")))
+    }
+
+    /// The view, and the position on the sheet, of the hole that the user clicked for a selector.
+    fn hole(&self, id: &str) -> Result<(&str, [f64; 2]), DomainError> {
+        let picked = self.picked(id);
+        let hole = picked.and_then(|tag| {
+            let (view, at) = tag.strip_prefix("hole:")?.rsplit_once('/')?;
+            Some((view, sheet_position(at)?))
+        });
+        hole.ok_or_else(|| wire_err(id, format!("a click on a hole, got {picked:?}")))
+    }
+
+    fn shows_assembly(&self) -> bool {
+        crate::slices::panel_rules::shows_assembly(&self.picks)
     }
 
     /// The straight curve that the user clicked for a selector.
@@ -210,15 +236,12 @@ pub(super) fn commit_panel(
             section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
         }
         "Drawing.BreakView" => breaks::commit(doc, &input, tool.launch_mode()),
-        "Drawing.BreakOutView" => view_changes::add_break_out(doc, &input),
-        "Drawing.SliceView" => view_changes::slice(doc, &input),
+        "Drawing.BreakOutView" => break_outs::commit(doc, &input, tool.launch_mode()),
+        "Drawing.SliceView" => view_changes::commit_slice(doc, &input, tool.launch_mode()),
         "Drawing.AddCenterline" => add_centerlines(doc, &input),
         "Drawing.SetModelReference" => set_model(doc, &input),
         "Drawing.SetStandard" => set_standard(doc, &input),
-        "Drawing.OverlayView" => Err(wire_err(
-            "overlay",
-            "a view of one position: the sheet cannot show a positional representation",
-        )),
+        "Drawing.OverlayView" => overlays::commit(doc, &input, tool.launch_mode()),
         "Drawing.GeneralDimension" => dimension::edit(doc, &input, tool.launch_mode()),
         other => Err(wire_err(
             "commit",
