@@ -79,7 +79,9 @@ pub(super) fn close(world: &mut BddWorld) {
 
 /// Open one of the lists at the top of the dialog and choose `row`.
 fn choose(world: &mut BddWorld, list: &str, row: &str) {
-    open_list(world, list);
+    if choice_row(world, list, row).is_err() {
+        open_list(world, list);
+    }
     let choice = eventually("row of the open list", || choice_row(world, list, row));
     click_node(world, &choice);
 }

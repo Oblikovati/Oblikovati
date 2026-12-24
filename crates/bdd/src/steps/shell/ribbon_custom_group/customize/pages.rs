@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Keyboard page and the Marking Menu page of the dialog.
 
-use super::{drive, setup::ensure_open};
+use super::{drive, setup::ensure_open, view::CustomizeView};
 use crate::{
     a11y::A11yNode,
     steps::{
@@ -71,7 +71,19 @@ fn list_of(text: &str) -> &'static str {
     found.unwrap_or_else(|| panic!("step {text:?}: expected one of {LISTS:?}"))
 }
 
+/// The page starts with the environment of the open document; a user can show a different one.
 #[given(regex = r#"^(?:Environment|Sub-Environment|Marking Menu Style|Overflow Menu) is ".*"$"#)]
+fn show_in_list(world: &mut BddWorld, step: &Step) {
+    let value = step.value.split('"').nth(1).expect("a quoted value");
+    let list = list_of(&step.value);
+    let node = eventually("list of the page", || list_node(world, list));
+    if node.value != value {
+        click_node(world, &node);
+        click(world, "list item", value);
+    }
+    expect::field_value(world, list, value);
+}
+
 #[then(
     regex = r#"^(?:the )?(?:Environment|environment selector|Sub-Environment|sub-environment selector|Marking Menu Style|Overflow Menu|Categories selector|command-type selector) (?:is|shows|remains) ".*"$"#
 )]
@@ -184,6 +196,11 @@ fn clear_search(world: &mut BddWorld) {
 
 #[then("no keyboard mapping has changed")]
 fn no_mapping_changed(world: &mut BddWorld) {
+    if CustomizeView::read(world).is_err() {
+        // The application keeps the page, thus the new dialog shows what the closed one left.
+        drive::open_from(world, "Tools");
+        keyboard_list_is_full(world);
+    }
     expect::field_value(world, SEARCH, "");
     expect::widget_enabled(world, &["OK", "Apply"], false);
 }
@@ -349,15 +366,17 @@ fn open_selector(world: &mut BddWorld, step: &Step) {
     });
 }
 
-/// The rows of the open list; the page itself has no other list rows without a value.
+/// The rows of the open list directly follow the node of that list.
 fn drive_rows(world: &BddWorld) -> Result<Vec<A11yNode>, String> {
-    let nodes = world.query_widgets()?;
-    let start = nodes
-        .iter()
-        .position(|it| it.role == "dialog" && it.name == "Customize");
-    let start = start.ok_or("expected the Customize dialog")?;
+    let nodes = super::view::dialog_nodes(world)?;
+    let is_list = |it: &A11yNode| LISTS.contains(&&*it.name) && !it.value.is_empty();
     let row = |it: &&A11yNode| it.role == "list item" && it.value.is_empty();
-    Ok(nodes[start..].iter().filter(row).cloned().collect())
+    let rows = |at: usize| nodes[at + 1..].iter().take_while(row).cloned().collect();
+    let lists = (0..nodes.len()).filter(|at| is_list(&nodes[*at]));
+    let open = lists
+        .map(rows)
+        .find(|rows: &Vec<A11yNode>| !rows.is_empty());
+    Ok(open.unwrap_or_default())
 }
 
 #[when("the user selects \"3D Sketch\" in the Environment selector")]

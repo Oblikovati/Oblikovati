@@ -182,6 +182,8 @@ fn choose_offset(world: &mut BddWorld) {
 
 #[when("the user clicks the main Plane button")]
 fn click_plane(world: &mut BddWorld) {
+    // The panel of a narrow window closes when its command starts.
+    show_panel(world);
     click(world, "button", PLANE);
 }
 

@@ -115,10 +115,12 @@ fn row_highlight(world: &mut BddWorld, step: &Step) {
 fn visible_rows_highlighted(world: &mut BddWorld) {
     check(world, "visible commands", |view| {
         let plain = |row: &&&super::view::SourceRow| !row.node.checked;
-        let rows = view.source_on_screen();
+        let mut rows = view.source_on_screen();
+        // The end of the list cuts the last row, and a cut row is not a visible one.
+        let cut = rows.pop();
         let left = rows.iter().find(plain).map(|row| row.name.clone());
         same(left, None)?;
-        same(rows.len() > 1, true)
+        same(cut.is_some() && rows.len() > 1, true)
     });
 }
 

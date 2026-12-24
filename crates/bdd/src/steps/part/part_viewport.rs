@@ -5,7 +5,7 @@ use crate::world::BddWorld;
 
 /// Screen point at the centre of the Part 3D viewport: the live window minus the left
 /// browser/property dock, the ribbon, and the status bar.
-fn part_viewport_center(world: &BddWorld) -> [i16; 2] {
+pub(crate) fn part_viewport_center(world: &BddWorld) -> [i16; 2] {
     let [x, y, w, h] = world
         .shell
         .os_window

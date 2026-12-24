@@ -49,17 +49,19 @@ fn sketch_goes_on(world: &mut BddWorld) {
 #[then("sketch editing remains active and unchanged")]
 #[then("the sketch remains in edit mode")]
 fn sketch_is_unchanged(world: &mut BddWorld) {
-    let sketch_index = crate::steps::sketch::active_sketch_index(world);
     let client = world.client().expect("wire client");
+    let sketches = client.sketch().list().expect("sketch.list").sketches;
+    let sketches = sketches.unwrap_or_default();
+    let edited = sketches.iter().find(|it| it.editing);
+    let sketch_index = edited.expect("a sketch in edit mode").index;
     let listed = client.sketch().entities(&SketchArgs { sketch_index });
     let entities = listed
         .expect("sketch.entities")
         .entities
         .unwrap_or_default();
-    assert!(
-        entities.is_empty(),
-        "expected the empty sketch, got {entities:?}"
-    );
+    // Each new sketch has the projected origin of the part.
+    let own: Vec<_> = entities.iter().filter(|it| !it.reference).collect();
+    assert!(own.is_empty(), "expected the empty sketch, got {own:?}");
     let _ = eventually("sketch edit", || control(world, "button", "Finish Sketch"));
 }
 
@@ -96,6 +98,8 @@ fn start_shell(world: &mut BddWorld) {
 
 #[then("the Shell properties and model preview remain visible behind the dialog")]
 #[then("the Shell properties and model preview remain visible")]
+#[then("the Shell properties panel and model preview appear")]
+#[then("the Shell properties panel and preview remain visible")]
 fn shell_goes_on(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], true);
     expect::solid_visible(world);
@@ -104,8 +108,13 @@ fn shell_goes_on(world: &mut BddWorld) {
 
 #[given("one face is selected")]
 #[when("the user selects a face of the block")]
+#[when("the user clicks a face of the block")]
+#[when("the user clicks the same face again")]
 fn select_face(world: &mut BddWorld) {
-    crate::steps::part::click_part_viewport_center(world);
+    // The block shows a vertical edge at the center of the view, and a face to the left of it.
+    let [x, y] = crate::steps::part::part_viewport_center(world);
+    let face = [x - 45, y];
+    world.click_at(face).expect("click a face of the block");
 }
 
 #[then("the selection indicator reports one face")]
@@ -114,8 +123,10 @@ fn one_face(world: &mut BddWorld) {
 }
 
 #[then("the Shell Remove field reports 1 Face")]
+#[then("the Shell properties panel reports one selected face")]
+#[then("the Shell properties panel still reports one selected face")]
 fn shell_has_one_face(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Face"]);
+    expect::text_shown(world, &["Remove Faces: 1"]);
 }
 
 #[when("the user cancels Shell")]
@@ -125,15 +136,31 @@ fn cancel_shell(world: &mut BddWorld) {
 
 /// The preview draws the open block, thus the picture is evidence for a person only.
 #[then("the model preview shows the selected face removed")]
+#[then("the model preview reflects the selected face")]
+#[then("the selected-face preview remains visible")]
 fn preview_is_drawn(world: &mut BddWorld) {
-    expect::text_shown(world, &["1 Face"]);
+    expect::text_shown(world, &["Remove Faces: 1"]);
     capture_and_verify_vulkan_frame(world, "shell-with-removed-face");
 }
 
 #[then("the Shell properties and preview close")]
+#[then("the Shell properties panel and preview close")]
 #[then("the command properties and preview close")]
 fn shell_is_closed(world: &mut BddWorld) {
     expect::panel_open(world, &["Shell"], false);
+}
+
+#[then("the Shell face selection field still prompts for faces")]
+fn shell_has_no_face(world: &mut BddWorld) {
+    expect::panel_open(world, &["Shell"], true);
+    expect::text_shown(world, &["Remove Faces: 0"]);
+}
+
+#[then("the model preview disappears")]
+fn preview_is_gone(world: &mut BddWorld) {
+    expect::text_absent(world, &["Remove Faces"]);
+    expect::solid_visible(world);
+    capture_and_verify_vulkan_frame(world, "shell-without-preview");
 }
 
 #[given("a part document is active in The MCAD Software")]

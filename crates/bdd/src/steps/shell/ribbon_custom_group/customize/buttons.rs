@@ -248,8 +248,13 @@ fn labels_are_hidden(world: &mut BddWorld) {
 
 #[then("Shell appears as a large icon without its label")]
 fn large_icon_only(world: &mut BddWorld) {
-    let node = expect_large(world);
+    let [_, _, _, old_height] = before(world, SHELL);
+    let node = ribbon_button(world, SHELL);
     let [width, height] = size(&node);
+    assert!(
+        height > old_height,
+        "Shell: expected an icon higher than {old_height}, got {height}"
+    );
     assert!(
         width <= height + 4,
         "Shell: expected only an icon, got {width} x {height}"
