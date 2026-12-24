@@ -198,9 +198,23 @@ impl AssemblyDocument {
         if let Some(ref v) = view {
             v.validate_content()?;
         }
-        self.express_view = view;
-        self.touch();
+        self.replace_express_view(view);
         Ok(())
+    }
+
+    /// Keep a view that is valid already. The view comes from the model, thus the model does not
+    /// change.
+    ///
+    /// # Example
+    /// ```
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let mut doc = oblikovati_assembly::AssemblyDocument::new(id, "A");
+    /// let before = doc.generation();
+    /// doc.replace_express_view(None);
+    /// assert_eq!(doc.generation(), before);
+    /// ```
+    pub fn replace_express_view(&mut self, view: Option<SavedAssemblyView>) {
+        self.express_view = view;
     }
 
     /// Add an assembly-level sketch on a datum plane.

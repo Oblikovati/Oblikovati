@@ -43,6 +43,7 @@ fn detail_name(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
     let position = ui.cursor_screen_pos();
     let chosen = crate::widget_abi::dialog_selectable(ui, "##file", highlighted);
     let hit = RowHit::current(ui, chosen);
+    record_entry(ui, row, highlighted);
     if ui.is_item_visible() {
         let name = row_label(row);
         let date_x = ui.window_pos()[0] + DATE_COLUMN;
@@ -105,6 +106,14 @@ impl FileCell {
         }
     }
 }
+/// The name is a drawing on the row, thus the row must tell it to the accessibility tree.
+fn record_entry(ui: &Ui, row: &FolderEntry, highlighted: bool) {
+    if ui.is_item_visible() {
+        let role = crate::GuiAccessibleRole::ListItem;
+        let name = row_label(row);
+        crate::accessibility::record_last_item_checked(ui, role, &name, true, Some(highlighted));
+    }
+}
 /// Keep every tile in the layout, drawing pictures only where the listing can show them.
 pub(in super::super) fn cell_row(
     ui: &Ui,
@@ -119,6 +128,7 @@ pub(in super::super) fn cell_row(
         .selected(highlighted)
         .size(cell.size)
         .build();
+    record_entry(ui, row, highlighted);
     if !ui.is_item_visible() {
         return chosen;
     }

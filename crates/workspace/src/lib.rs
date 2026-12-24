@@ -50,6 +50,7 @@ mod workspace_desktop;
 mod workspace_drawing_commit;
 mod workspace_edits;
 mod workspace_express;
+mod workspace_express_save;
 mod workspace_face_mesh;
 mod workspace_gizmos;
 mod workspace_in_place;

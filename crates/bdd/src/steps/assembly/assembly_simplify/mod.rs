@@ -5,6 +5,7 @@ mod filters_envelopes_steps;
 mod output_steps;
 mod presets_steps;
 
+use crate::steps::expect;
 use crate::{
     steps::{
         assembly::helpers::{
@@ -145,7 +146,7 @@ fn message_closes(world: &mut BddWorld) {
 #[then("no Save As dialog is opened")]
 #[then("no Save As dialog opens")]
 fn no_save_as_dialog(world: &mut BddWorld) {
-    assert_widget_absent(world, "Save As");
+    expect::panel_open(world, &["Save As"], false);
 }
 
 #[then("a Simplify properties panel opens beside the assembly workspace")]

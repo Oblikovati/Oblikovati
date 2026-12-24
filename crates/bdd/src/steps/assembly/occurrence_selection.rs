@@ -72,15 +72,16 @@ fn viewport_center(world: &BddWorld) -> [i16; 2] {
 
 /// A point of the viewport that is beside the model.
 pub(super) fn empty_viewport_point(world: &BddWorld) -> [i16; 2] {
-    let [wx, wy, ww, _] = world
+    let [wx, wy, ww, wh] = world
         .shell
         .os_window
         .as_ref()
         .expect("expected live OS window bounds")
         .bounds;
     [
-        wx.saturating_add(ww.saturating_sub(48)),
-        wy.saturating_add(210),
+        // The ViewCube and the navigation bar are at the top right, thus the point is below them.
+        wx.saturating_add(ww.saturating_sub(120)),
+        wy.saturating_add(wh.saturating_sub(160)),
     ]
 }
 

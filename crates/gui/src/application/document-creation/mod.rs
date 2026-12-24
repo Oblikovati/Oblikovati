@@ -402,14 +402,9 @@ impl TemplateChooser {
         }
         if let Some(active) = state.projects.iter().find(|project| project.active) {
             ui.same_line();
-            let proj_text = format!("Project: {}", active.name);
-            ui.plain_text(&proj_text);
-            crate::accessibility::record_last_item(
-                ui,
-                crate::GuiAccessibleRole::StaticText,
-                &proj_text,
-                true,
-            );
+            ui.plain_text(format!("Project File: {}", active.name));
+            let role = crate::GuiAccessibleRole::StaticText;
+            crate::accessibility::record_last_value(ui, role, "Project File", &active.name, true);
         }
     }
 }

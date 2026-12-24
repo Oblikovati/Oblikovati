@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 const EXPRESS_CHORD_LIMIT: f64 = 0.05; // tol:tessellation display linear chord deflection
 const EXPRESS_ANGULAR_LIMIT: f64 = 0.25; // tol:tessellation display angular deflection in radians
 
+/// The color of a component without an appearance of its own.
+pub(crate) const DEFAULT_COLOR: [f32; 4] = [0.6, 0.7, 0.8, 1.0];
+
 impl<F: DocumentFiles> Workspace<F> {
     /// Inject the producer executable-digest resolver validated before Express registration (#3964).
     ///
@@ -220,13 +223,13 @@ fn wrap_saved_triangles(triangles: Vec<[[f32; 3]; 3]>) -> Vec<SavedAssemblyTrian
         .into_iter()
         .map(|positions| SavedAssemblyTriangle {
             positions,
-            color: [0.6, 0.7, 0.8, 1.0],
+            color: DEFAULT_COLOR,
             face_index: Some(0),
         })
         .collect()
 }
 
-fn build_express_view(
+pub(crate) fn build_express_view(
     asm: &oblikovati_assembly::AssemblyDocument,
     producer_digest: String,
     catalog_digest: String,

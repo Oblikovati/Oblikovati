@@ -5,12 +5,13 @@ use super::{
     active_doc_wire, clean_save_dir, expect_occurrences_visible, proposed_save_name,
     saved_assembly_path,
 };
+use crate::steps::expect;
 use crate::{
     KEYSYM_CONTROL_L,
     steps::{
         assembly::assembly_finish::place_layout_occurrence,
         assembly::helpers::{
-            activate_document_id, assert_widget_absent, capture_assembly_frame, click_widget_live,
+            activate_document_id, capture_assembly_frame, click_widget_live,
             ensure_assembly_document, list_occurrences, record_wire, refresh_assembly_state,
             wait_for_widget,
         },
@@ -123,7 +124,7 @@ fn save_as_window_closes(world: &mut BddWorld) {
         world.tap_key("Escape").expect("dismiss Save As dialog");
         world.assembly.active_dialog = None;
     }
-    assert_widget_absent(world, "Save As");
+    expect::panel_open(world, &["Save As"], false);
 }
 
 #[then("the unsaved assembly remains active")]

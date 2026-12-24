@@ -160,6 +160,7 @@ impl<F: DocumentFiles> Workspace<F> {
         copy: Option<&NewFileMetadata>,
         guids: &mut dyn GuidSource,
     ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
+        let express = self.state.refresh_express_view(id);
         let snap = self.state.linked_part_snapshot(id);
         let (cam, proj) = self.state.camera_for_document(id);
         let ctx = SaveEncodeContext {
@@ -173,7 +174,10 @@ impl<F: DocumentFiles> Workspace<F> {
             camera: (&cam, proj),
             picture: self.state.session_scalars.document_pictures.get(&id),
         };
-        encode_for_save(self.state.require_document(id)?, ctx)
+        let (identity, bytes, mut warnings) =
+            encode_for_save(self.state.require_document(id)?, ctx)?;
+        warnings.extend(express);
+        Ok((identity, bytes, warnings))
     }
 
     /// Save a copy of an open document to `destination` without changing its live path or identity.

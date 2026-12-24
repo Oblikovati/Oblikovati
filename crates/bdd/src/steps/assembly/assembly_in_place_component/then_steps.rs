@@ -9,6 +9,7 @@ use crate::{
     world::BddWorld,
 };
 
+use crate::steps::expect;
 use cucumber::then;
 use oblikovati_api::{json::EmptyObject, wire::METHOD_ASSEMBLY_CONSTRAINTS_LIST};
 
@@ -414,7 +415,7 @@ fn then_save_as_controls(world: &mut BddWorld) {
 
 #[then("the creation dialog remains open")]
 fn then_creation_dialog_remains_open(world: &mut BddWorld) {
-    assert_widget_absent(world, "Save As");
+    expect::panel_open(world, &["Save As"], false);
     let _ = wait_for_widget(world, "New Component Name");
 }
 
