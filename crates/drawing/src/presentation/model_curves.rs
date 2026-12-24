@@ -11,7 +11,9 @@ use crate::{
     tolerances::MIN_SECTION_DEPTH_CM,
     view_frame::{SheetPlacement, ViewFrame, cross, dot, normalize},
 };
-use oblikovati_api::types::WIREFRAME_VIEW_STYLE;
+use oblikovati_api::types::{
+    SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
+};
 use oblikovati_foundation::{Defect, DomainError, PlanarCurve, PlanarWindow};
 use oblikovati_part::{DrawingProjectionFrame, EvaluatedPart};
 
@@ -35,7 +37,7 @@ impl SheetPresenter<'_> {
         magnification: f64,
     ) -> Result<ViewCurves, DomainError> {
         let shown = self.model_view(view, magnification)?;
-        let mut defects = Vec::new();
+        let mut defects = not_shown(view);
         let line = match &view.section {
             Some(spec) => Some(self.section_line(&shown, spec, &mut defects)?),
             None => None,
@@ -269,6 +271,30 @@ fn middle(window: PlanarWindow) -> [f64; 2] {
         PlanarWindow::Rectangle { min, max } => [0, 1].map(|k| 0.5 * (min[k] + max[k])),
         PlanarWindow::Disc { center, .. } => center,
     }
+}
+
+/// What the drawing asks for and the view cannot show. The view shows the rest.
+fn not_shown(view: &DrawingBaseViewDefinition) -> Vec<Defect> {
+    let mut defects = Vec::new();
+    if [SHADED_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE].contains(&view.style) {
+        defects.push(Defect::new(
+            "drawing.view.shading",
+            view.name.as_str(),
+            "a shaded style",
+            "a style of lines; the view shows its lines without the shading",
+        ));
+    }
+    let limited = view.break_outs.iter();
+    let limited = limited.filter_map(|spec| Some((&spec.name, spec.target_part.as_deref()?)));
+    defects.extend(limited.map(|(name, part)| {
+        Defect::new(
+            "drawing.breakOut.targetPart",
+            format!("{}/{name}", view.name),
+            part,
+            "no target part; the break-out cuts all the parts of the view",
+        )
+    }));
+    defects
 }
 
 fn unsupported_line(view: &DrawingBaseViewDefinition, cause: String) -> Defect {

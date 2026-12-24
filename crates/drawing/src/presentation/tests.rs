@@ -239,6 +239,20 @@ fn a_break_out_depth_without_a_reference_is_reported() {
 }
 
 #[test]
+fn shading_and_the_target_part_of_a_break_out_are_reported() {
+    let mut view = front();
+    view.style = oblikovati_api::types::SHADED_VIEW_STYLE;
+    let mut pocket = break_out("fromPoint", 10.);
+    pocket.target_part = Some("Bracket:1".into());
+    view.break_outs.push(pocket);
+    let shown = show(&[view], "Front");
+    let codes = shown.defects.iter().map(|defect| defect.code.as_str());
+    let expected = ["drawing.view.shading", "drawing.breakOut.targetPart"];
+    assert!(codes.eq(expected), "{:?}", shown.defects);
+    assert!(!hatching(&shown).is_empty());
+}
+
+#[test]
 fn a_slice_shows_only_the_faces_on_its_plane() {
     let top = View::new_projected("Top", "Front", BASE_VIEW_TOP, 1., [100., 200.]).unwrap();
     let mut target = front();
