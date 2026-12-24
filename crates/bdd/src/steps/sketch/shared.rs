@@ -21,16 +21,20 @@ use oblikovati_api::{
 /// Time for the window to use one shortcut before the next key.
 const KEY_TIME: std::time::Duration = std::time::Duration::from_millis(150);
 
+/// The position of the sketch that the scenario edits, else of the first sketch. Positions start
+/// at 0, thus 0 is a sketch and not a missing value.
 pub(crate) fn active_sketch_index(world: &BddWorld) -> i64 {
     if let Some(index) = world.sketch.active_sketch_index {
         return index;
     }
-    world
-        .client()
-        .ok()
-        .and_then(|c| c.sketch().list().ok())
-        .and_then(|l| l.sketches?.first().map(|s| s.index))
-        .unwrap_or(0)
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list").sketches;
+    let first = listed.as_ref().and_then(|sketches| sketches.first());
+    first
+        .unwrap_or_else(|| {
+            panic!("active sketch: expected a sketch in the document, got {listed:?}")
+        })
+        .index
 }
 
 pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {

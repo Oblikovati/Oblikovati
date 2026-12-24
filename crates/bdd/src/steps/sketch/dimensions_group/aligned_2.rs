@@ -103,7 +103,18 @@ fn visible_line_lengthens(world: &mut BddWorld) {
 
 #[given("General Dimension is inactive")]
 fn general_dim_inactive(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    // A selected item also has a text in the status bar, thus "Ready" is not the only answer.
+    // Each prompt of the tool begins with "Select".
+    let client = world.client().expect("wire client");
+    let prompt = || client.status().text().expect("status.getText").text;
+    let ended = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        (!prompt().starts_with("Select")).then_some(())
+    });
+    assert!(
+        ended.is_some(),
+        "General Dimension: expected no prompt, got {:?}",
+        prompt()
+    );
 }
 
 #[when("Measure selects both exposed endpoints")]

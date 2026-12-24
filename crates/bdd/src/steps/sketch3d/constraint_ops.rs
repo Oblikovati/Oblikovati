@@ -267,7 +267,9 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
     let pts = ent.points.as_deref().unwrap_or(&[]);
     let first = pts.first().and_then(Option::as_deref);
     let second = pts.get(1).and_then(Option::as_deref);
+    let third = pts.get(2).and_then(Option::as_deref);
     match (first, second) {
+        (Some(center), Some(start)) if ent.kind == "arc" => middle_of_arc(center, start, third?),
         (Some(a), Some(b)) if ent.kind == "line" => Some([
             (a[0] + b[0]) * 0.5,
             (a[1] + b[1]) * 0.5,
@@ -277,6 +279,15 @@ fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
         (Some(p), None) => Some([p[0], p[1], p[2]]),
         _ => None,
     }
+}
+
+/// The place on the arc that is as far from its start as from its end.
+fn middle_of_arc(center: &[f64], start: &[f64], end: &[f64]) -> Option<[f64; 3]> {
+    let side = |axis: usize| (start[axis] + end[axis]) * 0.5 - center[axis];
+    let radius = (0..3).map(|axis| (start[axis] - center[axis]).powi(2));
+    let ratio = radius.sum::<f64>().sqrt() / side(0).hypot(side(1)).hypot(side(2));
+    let place = std::array::from_fn(|axis| center[axis] + ratio * side(axis));
+    ratio.is_finite().then_some(place)
 }
 
 pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
@@ -349,9 +360,11 @@ mod tests {
         assert_eq!(entity_click_target(&line), Some([1.0, 2.0, 3.0]));
         let arc = entity(
             "arc",
-            vec![vec![0.0; 3], vec![1.0, 1.0, 0.0], vec![2.0, 0.0, 0.0]],
+            // The interface gives the center, the start and the end.
+            vec![vec![0.0; 3], vec![5.0, 0.0, 0.0], vec![3.0, 4.0, 0.0]],
         );
-        assert_eq!(entity_click_target(&arc), Some([1.0, 1.0, 0.0]));
+        let [x, y, _] = entity_click_target(&arc).expect("arc place");
+        assert!((x - 2.0 * 5_f64.sqrt()).abs() < 1e-9 && (y - 5_f64.sqrt()).abs() < 1e-9);
         let point = entity("point", vec![vec![5.0, 6.0, 7.0]]);
         assert_eq!(entity_click_target(&point), Some([5.0, 6.0, 7.0]));
         assert_eq!(entity_click_target(&entity("point", vec![])), None);

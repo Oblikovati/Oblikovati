@@ -256,7 +256,7 @@ fn fixture_with_line_and_separate_point(world: &mut BddWorld) {
 fn constrain_point_beyond_finite_segment(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let pt = *ids_of_kind(world, sid, SKETCH3_D_ENTITY_POINT.0.as_ref())
-        .first()
+        .last()
         .expect("point");
     let line = *ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref())
         .first()
@@ -274,13 +274,13 @@ fn point_and_constraint_visible_no_command(world: &mut BddWorld) {
 
 #[then("the captured list contains a Constraint entry followed by a Point entry")]
 fn candidate_list_has_constraint_then_point(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Constraint", "Point"]);
+    assert_ui_contains(world, &["1. Constraint", "2. Point (3D Sketch1)"]);
 }
 
 #[when("the user chooses the Constraint entry")]
 fn choose_constraint_entry(world: &mut BddWorld) {
     world
-        .click_widget("Constraint")
+        .click_widget("1. Constraint")
         .expect("choose Constraint entry");
 }
 
@@ -328,7 +328,8 @@ fn point_no_longer_selected(world: &mut BddWorld) {
 
 #[when("the user chooses the Point entry")]
 fn choose_point_entry(world: &mut BddWorld) {
-    world.click_widget("Point").expect("choose Point entry");
+    let row = world.click_widget("2. Point (3D Sketch1)");
+    row.expect("choose Point entry");
 }
 
 #[then("the point context menu offers 3D Transform, Show All Constraints and Hide All Constraints")]

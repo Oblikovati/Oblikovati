@@ -145,7 +145,7 @@ fn apply_perpendicular_and_exit(world: &mut BddWorld) {
 
 #[when("the user clicks one of the related lines")]
 fn click_one_of_related_lines(world: &mut BddWorld) {
-    super::shared_live::click_viewport_offset(world, 0, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[then("the status reports one constraint")]
