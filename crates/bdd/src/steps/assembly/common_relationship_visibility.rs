@@ -3,7 +3,7 @@
 
 use super::{
     common_relationship_suppression::{last_constraint_name, last_joint_name},
-    geometry_refs::{CURVED_FACE, FACING_SIDE, OPENING_EDGE, geometry_ref},
+    geometry_refs::{CURVED_FACE, FACING_SIDE, OPENING_EDGE, add_offset_planes, geometry_ref},
 };
 use crate::{
     steps::assembly::helpers::{
@@ -97,16 +97,17 @@ fn given_create_plane_and_symmetry(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let occs = list_occurrences(world);
     let pair = [occs[0].id, occs[1].id];
-    let name = add_plane_symmetry_wire(world, pair);
+    let plane = add_offset_planes(world, &["45 mm"]).remove(0);
+    let name = add_plane_symmetry_wire(world, pair, &plane);
     world.assembly.relationship_names.push(name);
 }
 
 /// Records and sends the Symmetry about the work plane; returns the constraint name.
-fn add_plane_symmetry_wire(world: &mut BddWorld, [a, b]: [u64; 2]) -> String {
+fn add_plane_symmetry_wire(world: &mut BddWorld, [a, b]: [u64; 2], plane: &str) -> String {
     let a_side = geometry_ref(world, [a, b], FACING_SIDE);
     let b_side = geometry_ref(world, [b, a], FACING_SIDE);
     // A work plane belongs to the assembly, which has the occurrence number zero.
-    let plane = geometry_ref(world, [0, a], "Work Plane1");
+    let plane = geometry_ref(world, [0, a], plane);
     record_wire(world, "assemblyConstraints.addSymmetry");
     world
         .client()
