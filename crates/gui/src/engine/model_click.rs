@@ -7,6 +7,19 @@ impl GuiFrameEngine {
         self.ribbon.panels.has_pending_model_pick()
     }
 
+    /// The key tips of the ribbon wait for a letter; example: `engine.ribbon_key_tips_shown()`.
+    pub fn ribbon_key_tips_shown(&self) -> bool {
+        self.ribbon.tips.active()
+    }
+
+    /// The owner took a press in the view, thus the ribbon did not get it. A press beside the
+    /// open commands closes them; example: `engine.note_view_press()` after a face pick.
+    pub fn note_view_press(&mut self) {
+        self.ribbon.tips.dismiss();
+        self.ribbon.panels.close_unpinned_additional();
+        self.ribbon.display.temporary = None;
+    }
+
     /// Resolve a deferred ribbon click from the owner's model pick; example: `engine.resolve_ribbon_model_pick(true)`.
     pub fn resolve_ribbon_model_pick(&mut self, face: bool) {
         if self.ribbon.panels.resolve_model_pick(face) && !face {

@@ -72,13 +72,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
-        if self.try_route_pick_click(position)
+        let is_taken = self.try_route_pick_click(position)
             || self.try_pick_base_plane(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
-        {
-            return true;
+            || self.try_route_panel_click(position);
+        if is_taken {
+            self.shell.note_view_press();
         }
-        self.try_route_panel_click(position)
+        is_taken
     }
 
     fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {

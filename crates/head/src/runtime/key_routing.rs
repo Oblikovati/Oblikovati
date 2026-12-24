@@ -57,7 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             modal_text_focus: self.frame.want_text_input,
             popup_open: self.frame.popup_open,
             in_canvas_dimension_focus: false,
-            ribbon_keytips_active: self.shell.show_key_tips(),
+            ribbon_keytips_active: self.shell.ribbon_key_tips_shown(),
             active_tool: None,
             active_environment: self.workspace.active_environment(),
         };

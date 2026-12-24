@@ -49,6 +49,7 @@ mod point_cloud_tests;
 mod prompt_modals_tests;
 mod relationship_motion_tests;
 mod relationship_window_tests;
+mod ribbon_area_tests;
 mod ribbon_command_guard_tests;
 mod runtime_source_tests;
 pub(super) mod sheet_view_tests;
