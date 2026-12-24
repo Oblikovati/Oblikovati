@@ -38,6 +38,7 @@ mod workspace_accessors;
 mod workspace_addin_panels;
 mod workspace_assembly_commit;
 mod workspace_assembly_resolve;
+mod workspace_background;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_component_facts;

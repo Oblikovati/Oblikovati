@@ -158,7 +158,7 @@ fn open_first_candidate<F: DocumentFiles>(
     for cand in candidates {
         let res = ws.open_document_with_session_guids(cand, env!("CARGO_PKG_VERSION"));
         if let Ok(id) = res {
-            ws.set_active_document(active_asm)?;
+            ws.state.send_to_background(id, active_asm)?;
             return Ok(id);
         }
         last_err = res.err();

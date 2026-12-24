@@ -82,9 +82,7 @@ impl<F: DocumentFiles> Workspace<F> {
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<(), WorkspaceError> {
-        let (refs, parent_dir) = self.assembly_component_refs(id)?;
-        let opened_children =
-            self.open_missing_child_references(&refs, parent_dir.as_deref(), version, guids)?;
+        let opened_children = self.open_components_behind(id, version, guids)?;
         for child_id in opened_children {
             self.evaluate_child_document(child_id)?;
         }
@@ -92,7 +90,6 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     fn finalize_full_assembly_upgrade(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
-        self.state.relink_document_references(id);
         let asm_doc = self.clone_assembly_document(id)?;
         self.state.dependencies.load_full_assembly(id, &asm_doc)?;
         self.state.clear_express(id);
@@ -157,7 +154,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(id)
     }
 
-    fn assembly_component_refs(
+    pub(crate) fn assembly_component_refs(
         &self,
         id: DocumentId,
     ) -> Result<(Vec<String>, Option<PathBuf>), WorkspaceError> {
@@ -169,45 +166,9 @@ impl<F: DocumentFiles> Workspace<F> {
             ))
         })?;
         let refs =
-            crate::workspace_assembly_resolve::assembly_component_refs(session.document(), false);
+            crate::workspace_assembly_resolve::assembly_component_refs(session.document(), true);
         let parent_dir = session.path().and_then(Path::parent).map(Path::to_path_buf);
         Ok((refs, parent_dir))
-    }
-
-    fn open_missing_child_references(
-        &mut self,
-        refs: &[String],
-        parent_dir: Option<&Path>,
-        version: &str,
-        guids: &mut dyn GuidSource,
-    ) -> Result<Vec<DocumentId>, WorkspaceError> {
-        let mut child_ids = Vec::new();
-        for reference in refs {
-            if let Some(existing) = self.state.find_open_by_reference(reference, parent_dir) {
-                child_ids.push(existing);
-                continue;
-            }
-            if let Some(path) = self.resolve_existing_child_path(reference, parent_dir) {
-                let opened = self.open_document(&path, version, guids)?;
-                child_ids.push(opened);
-            }
-        }
-        Ok(child_ids)
-    }
-
-    fn resolve_existing_child_path(
-        &mut self,
-        reference: &str,
-        parent_dir: Option<&Path>,
-    ) -> Option<PathBuf> {
-        let resolved = self.state.project.resolve_reference(reference, parent_dir);
-        for candidate in resolved.candidates {
-            if self.files_mut().canonical_path(&candidate).is_ok() {
-                return Some(candidate);
-            }
-        }
-        let raw = PathBuf::from(reference);
-        self.files_mut().canonical_path(&raw).ok().map(|_| raw)
     }
 
     fn evaluate_child_document(&mut self, child_id: DocumentId) -> Result<(), WorkspaceError> {
@@ -237,6 +198,20 @@ impl<F: DocumentFiles> Workspace<F> {
                     id.raw()
                 ))
             })
+    }
+}
+
+impl crate::workspace_state::WorkspaceState {
+    pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
+        self.session_scalars.express_documents.contains(&id)
+    }
+
+    pub(crate) fn mark_express(&mut self, id: DocumentId) {
+        self.session_scalars.express_documents.insert(id);
+    }
+
+    pub(crate) fn clear_express(&mut self, id: DocumentId) {
+        self.session_scalars.express_documents.remove(&id);
     }
 }
 

@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The components that an open assembly needs in memory, without a window of their own (#4433).
+
+use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
+use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
+use oblikovati_storage::DocumentFiles;
+use std::path::{Path, PathBuf};
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Whether `id` is open only because another document uses it. The window shows no tab for it
+    /// until the user opens it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// assert!(!ws.is_background_document(id));
+    /// ```
+    pub fn is_background_document(&self, id: DocumentId) -> bool {
+        self.state.is_background(id)
+    }
+
+    /// Show the document of a file that is in memory for an assembly, in place of a second copy.
+    pub(crate) fn show_background_file(
+        &mut self,
+        path: &Path,
+    ) -> Result<Option<DocumentId>, WorkspaceError> {
+        let known = self.state.find_open_by_path(path);
+        let known = known.filter(|id| self.state.is_background(*id));
+        if let Some(id) = known {
+            self.state.set_active_document(id)?;
+        }
+        Ok(known)
+    }
+
+    /// Open the components of an assembly that are not open. A component without a file stays
+    /// unresolved, and each use of its geometry refuses it by name.
+    pub(crate) fn open_components_behind(
+        &mut self,
+        assembly: DocumentId,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<Vec<DocumentId>, WorkspaceError> {
+        let (references, folder) = self.assembly_component_refs(assembly)?;
+        let mut components = Vec::new();
+        for reference in references {
+            let folder = folder.as_deref();
+            let open = self.state.find_open_by_reference(&reference, folder);
+            let component = match (open, self.existing_component_file(&reference, folder)) {
+                (Some(id), _) => id,
+                (None, Some(path)) => {
+                    let id = self.open_document(&path, version, guids)?;
+                    self.state.send_to_background(id, assembly)?;
+                    id
+                }
+                (None, None) => continue,
+            };
+            components.push(component);
+        }
+        self.state.relink_document_references(assembly);
+        Ok(components)
+    }
+
+    fn existing_component_file(
+        &mut self,
+        reference: &str,
+        folder: Option<&Path>,
+    ) -> Option<PathBuf> {
+        let resolved = self.state.project.resolve_reference(reference, folder);
+        let raw = PathBuf::from(reference);
+        let mut files = resolved.candidates.into_iter().chain([raw]);
+        files.find(|path| self.files.canonical_path(path).is_ok())
+    }
+}
+
+impl WorkspaceState {
+    pub(crate) fn is_background(&self, id: DocumentId) -> bool {
+        self.session_scalars.background_documents.contains(&id)
+    }
+
+    /// Keep `id` in memory only, and put `front` in front again.
+    pub(crate) fn send_to_background(
+        &mut self,
+        id: DocumentId,
+        front: DocumentId,
+    ) -> Result<(), WorkspaceError> {
+        self.set_active_document(front)?;
+        let session = &mut self.session_scalars;
+        session.activation_order.retain(|known| *known != id);
+        session.background_documents.insert(id);
+        Ok(())
+    }
+
+    /// Close the documents of `sources` that nothing uses now. One with changes that are not
+    /// saved gets its window, because a close would lose them.
+    pub(crate) fn release_background(&mut self, sources: Vec<DocumentId>) {
+        for id in sources {
+            if !self.is_background(id) || self.has_consumer(id) {
+                continue;
+            }
+            self.session_scalars.background_documents.remove(&id);
+            // The refusal of a changed document is the wanted result: it stays open.
+            let closed: Result<DocumentKind, _> = self.close_document(id, false);
+            if closed.is_err() {
+                self.show_changed_component(id);
+            }
+        }
+    }
+
+    fn show_changed_component(&mut self, id: DocumentId) {
+        if self.session_scalars.active_document.is_some() {
+            self.session_scalars.activation_order.insert(0, id);
+            return;
+        }
+        let shown = self.set_active_document(id);
+        debug_assert!(shown.is_ok(), "{shown:?}: the document is open");
+    }
+
+    fn has_consumer(&self, id: DocumentId) -> bool {
+        self.dependencies
+            .edges()
+            .iter()
+            .any(|edge| edge.source == id)
+    }
+}

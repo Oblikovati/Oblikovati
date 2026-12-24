@@ -81,6 +81,9 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<DocumentId, WorkspaceError> {
         let (canonical, bytes) = self.read_canonical(path)?;
+        if let Some(id) = self.show_background_file(&canonical)? {
+            return Ok(id);
+        }
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
         let (mut session, camera) =
@@ -94,6 +97,9 @@ impl<F: DocumentFiles> Workspace<F> {
             .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
         self.state.refresh_links(id)?;
+        if kind == DocumentKind::Assembly {
+            let _ = self.open_components_behind(id, version, guids)?;
+        }
         Ok(id)
     }
 

@@ -115,7 +115,9 @@ fn the_window_follows_a_change_and_closes_with_its_component() {
             suppressed: true,
         }
     });
-    assert!(shown(&desktop).suppressed);
+    desktop.handle_shell_action(&oblikovati_gui::GuiShellAction::AnswerSuppression(true));
+    show(&mut desktop);
+    assert!(shown(&desktop).suppressed, "{}", desktop.status_message);
     for _ in 0..2 {
         desktop.start_command("Edit.Undo").unwrap();
     }

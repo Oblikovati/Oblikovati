@@ -101,6 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .documents()
             .iter()
+            .filter(|(id, _)| !self.workspace.is_background_document(**id))
             .map(|(&id, doc)| build_gui_doc_info(&self.workspace, id, doc, active_id))
             .collect();
         (

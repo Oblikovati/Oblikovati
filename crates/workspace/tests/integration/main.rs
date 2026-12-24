@@ -26,6 +26,7 @@ mod coil_4359_4360;
 mod combine_and_thin_feature;
 mod combine_kept_tool_keys;
 mod component_picks;
+mod components_behind_4433;
 mod cross_document_propagation;
 mod cube_journey_host;
 mod curvature_combs;
