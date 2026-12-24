@@ -33,7 +33,30 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "Positive",
         radio: true,
     },
+    FieldBlueprint::Choice {
+        id: OUTPUT,
+        label: "Output",
+        options: &["Join", "Cut", "Intersect", "New Solid", SURFACE],
+        default_selected: "Join",
+        radio: true,
+    },
+    FieldBlueprint::Toggle {
+        id: "automatic_face_chain",
+        label: "Automatic Face Chain",
+        default_checked: false,
+    },
+    FieldBlueprint::Toggle {
+        id: "automatic_blending",
+        label: "Automatic Blending",
+        default_checked: false,
+    },
 ];
+
+pub(crate) const COMMAND: &str = "Modify.ThickenOffset";
+/// The field that tells what becomes of the new material.
+pub(crate) const OUTPUT: &str = "output";
+/// The output that has no thickness, thus it can lie on its source face.
+pub(crate) const SURFACE: &str = "Surface";
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "thicken_offset",
@@ -43,7 +66,7 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
 }];
 
 pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
-    command_id: "Modify.ThickenOffset",
+    command_id: COMMAND,
     label: "Thicken / Offset",
     alias: "TH",
     primary_word: "THICKEN",
@@ -76,9 +99,16 @@ pub(crate) fn wire_add(
     let recipe = build_thicken_recipe(doc, target_body, faces, &args)?;
     let def = ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("thicken", e))?;
     Ok((
-        json_name(v, "Thicken"),
+        json_name(v, default_name(&def)),
         PartFeatureDefinition::ThickenOffset(Box::new(def)),
     ))
+}
+
+fn default_name(def: &ThickenOffsetDefinition) -> &'static str {
+    match def.recipe().output {
+        ThickenOutputMode::Solid => "Thicken",
+        ThickenOutputMode::Surface => "OffsetSrf",
+    }
 }
 
 fn build_thicken_recipe(
@@ -147,7 +177,26 @@ fn hydrate_edit(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPane
         ("faces", face_values(&r.faces)),
         ("distance", expr_val(r.distance, "cm")),
         ("direction", PanelValue::Choice(dir.into())),
+        (OUTPUT, choice_value(output_name(r.output, r.boolean))),
+        (
+            "automatic_face_chain",
+            PanelValue::Toggle(r.automatic_face_chain),
+        ),
+        (
+            "automatic_blending",
+            PanelValue::Toggle(r.automatic_blending),
+        ),
     ])
+}
+
+fn output_name(output: ThickenOutputMode, boolean: ThickenBoolean) -> &'static str {
+    match (output, boolean) {
+        (ThickenOutputMode::Surface, _) => SURFACE,
+        (_, ThickenBoolean::Join) => "Join",
+        (_, ThickenBoolean::Cut) => "Cut",
+        (_, ThickenBoolean::Intersect) => "Intersect",
+        (_, ThickenBoolean::NewSolid) => "New Solid",
+    }
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {

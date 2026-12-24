@@ -212,6 +212,11 @@ impl Fixture {
         bodies.iter().map(|(_, _, volume)| volume).sum()
     }
 
+    pub(super) fn body_count(&mut self) -> usize {
+        let part = self.eval.evaluate(&mut self.doc).unwrap();
+        part.all_body_volumes().unwrap().len()
+    }
+
     pub(super) fn assert_volume(&mut self, expected: f64) {
         let volume = self.volume();
         assert!((volume - expected).abs() < 1e-4, "{volume} != {expected}");

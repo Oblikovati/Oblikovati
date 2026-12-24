@@ -4,6 +4,7 @@
 use crate::features::{
     direct_edit,
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
+    thicken_offset,
 };
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
@@ -142,9 +143,20 @@ impl PartInteractiveTool {
         if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
             return self.rect_pattern_count2_gt_one();
         }
+        if self.offsets_a_surface(id) {
+            return false;
+        }
         let field = self.find_field(id);
         matches!(field, Some(FieldBlueprint::PositiveQuantity { .. }))
             || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary)
+    }
+
+    /// An offset surface can lie on its source face, but a solid must have a thickness.
+    fn offsets_a_surface(&self, id: &str) -> bool {
+        let output = PanelValue::Choice(thicken_offset::SURFACE.into());
+        self.spec.meta.command_id == thicken_offset::COMMAND
+            && id == "distance"
+            && self.values.get(thicken_offset::OUTPUT) == Some(&output)
     }
 
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
@@ -225,6 +237,15 @@ impl PartInteractiveTool {
         let positive = self.requires_positive(id);
         let err = validate_quantity_value(id, val, dimension, &self.parameters, positive);
         err.or_else(|| self.unit_interval_error(id, val))
+            .or_else(|| self.negative_offset_error(id, val))
+    }
+
+    /// The direction has its own field, thus the distance has no sign.
+    fn negative_offset_error(&self, id: &str, val: &PanelValue) -> Option<String> {
+        let (length, raw) = extract_quantity_value(val, &self.parameters)?;
+        let is_negative = self.offsets_a_surface(id) && length.is_ok_and(|q| q.value < 0.0);
+        is_negative
+            .then(|| format!("field {id:?} got {raw:?}; expected Length quantity (finite >= 0)"))
     }
 
     fn unit_interval_error(&self, id: &str, val: &PanelValue) -> Option<String> {

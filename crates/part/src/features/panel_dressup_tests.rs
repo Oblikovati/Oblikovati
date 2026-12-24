@@ -8,6 +8,7 @@ use crate::feature::{
     part::PartFeatureDefinition,
     work_plane::{WorkPlaneDistance, WorkPlaneReference},
 };
+use oblikovati_command_core::{CommandSlice, ToolLaunchMode, ToolStepOutcome};
 use oblikovati_sketch::WorkPlaneOrigin;
 use serde_json::json;
 use std::f64::consts::FRAC_PI_4;
@@ -306,4 +307,46 @@ fn a_split_without_a_tool_or_with_a_side_that_has_no_effect_is_refused() {
         .try_add("split", json!({ "faceRefs": [key] }))
         .unwrap_err();
     assert!(error.contains("split tool"), "{error}");
+}
+
+/// The panel could only join the new material to the body (#4432).
+#[test]
+fn the_thicken_panel_makes_each_kind_of_output() {
+    for (output, volume, bodies) in [("Join", 2.5, 1), ("Cut", 1.5, 1), ("New Solid", 2.5, 2)] {
+        let mut part = box_part();
+        let side = part.face([1.0, 0.5, 2.0], [0.0, 0.0, 1.0]);
+        let direction = if output == "Cut" {
+            "Negative"
+        } else {
+            "Positive"
+        };
+        let values = [
+            ("faces", selected([&side])),
+            ("distance", typed("5 mm")),
+            ("direction", chosen(direction)),
+            ("output", chosen(output)),
+        ];
+        part.panel(Kind::ThickenOffset, &values);
+        assert_eq!(part.body_count(), bodies, "{output}");
+        part.assert_volume(volume);
+        let id = part.doc.features().features().last().unwrap().id();
+        let (_, shown) = super::panel_edit::shown_values(&part.doc, id).unwrap();
+        assert_eq!(shown["output"], chosen(output));
+    }
+}
+
+/// A surface can lie on its source face, but a wall needs a thickness (#4432).
+#[test]
+fn only_a_surface_offset_can_have_a_distance_of_zero() {
+    let tool = |output: &str, distance: &str| {
+        let slice = super::PartFeatureSlice::new(Kind::ThickenOffset);
+        let tool = slice.start_tool(ToolLaunchMode::Create).into_option();
+        let mut tool = tool.unwrap();
+        let _ = tool.on_panel_edit("output", chosen(output));
+        tool.on_panel_edit("distance", typed(distance))
+    };
+    let refused = |outcome| matches!(outcome, ToolStepOutcome::Rejected { .. });
+    assert!(!refused(tool("Surface", "0 mm")));
+    assert!(refused(tool("Surface", "-1 mm")));
+    assert!(refused(tool("Join", "0 mm")));
 }
