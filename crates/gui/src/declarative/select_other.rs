@@ -46,7 +46,7 @@ pub(crate) fn draw(
 }
 
 fn chosen_row(ui: &Ui, other: &GuiPartSelectOther) -> Option<GuiBrowserChoice> {
-    let _list = ui.begin_popup(LIST)?;
+    let _list = ui.popup_menu(LIST)?;
     let mut chosen = None;
     for (index, name) in other.candidates.iter().enumerate() {
         let is_active = index == other.active_index;

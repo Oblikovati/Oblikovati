@@ -52,7 +52,7 @@ impl ComponentRows<'_> {
     }
 
     fn relationship_menu(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = self.ui.begin_popup_context_item() else {
+        let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
         let can_change = !self.state.transaction_open;

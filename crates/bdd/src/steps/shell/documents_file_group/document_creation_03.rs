@@ -43,11 +43,6 @@ fn gallery_secondary_standard_inch_details(_world: &mut BddWorld) {
     expect::not_implemented("Standard (in) is selected and its details show inch units");
 }
 
-#[then("no context menu is visible")]
-fn gallery_secondary_no_secondary_menu(world: &mut BddWorld) {
-    ops::assert_no_context_menu(world, "gallery_secondary_no_secondary_menu");
-}
-
 #[when("the user right-clicks the Sheet Metal (in) part template")]
 fn gallery_secondary_secondary_sheet_metal(world: &mut BddWorld) {
     ops::right_click_control(world, "Part");

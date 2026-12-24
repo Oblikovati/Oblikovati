@@ -323,7 +323,7 @@ fn draw_parameter_row_menu(
     editable: bool,
     actions: &mut Vec<GuiParameterAction>,
 ) {
-    let Some(_popup) = ui.begin_popup_context_with_label("##parameter-row-menu") else {
+    let Some(_popup) = ui.item_menu(Some("##parameter-row-menu")) else {
         return;
     };
     draw_parameter_row_menu_items(ui, document, row.parameter, editable, actions);

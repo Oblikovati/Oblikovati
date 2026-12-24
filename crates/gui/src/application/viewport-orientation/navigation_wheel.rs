@@ -368,7 +368,7 @@ impl NavigationWheel {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(_menu) = ui.begin_popup(MENU) else {
+        let Some(_menu) = ui.popup_menu(MENU) else {
             return;
         };
         for layout in WheelLayout::ALL {

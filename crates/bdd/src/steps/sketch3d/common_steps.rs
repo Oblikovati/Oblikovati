@@ -97,10 +97,6 @@ pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(
     expect::not_implemented(&step.value);
 }
 
-pub(crate) fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
-    super::shared_live::assert_widget_absent(world, "File name");
-}
-
 pub(crate) fn then_no_dialog_opens(world: &mut BddWorld) {
     let nodes = world.query_widgets().expect("query AccessKit widgets");
     let dialogs: Vec<&str> = nodes

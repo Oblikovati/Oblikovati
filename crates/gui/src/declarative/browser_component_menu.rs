@@ -20,7 +20,7 @@ const LATER_ROWS: [&str; 6] = [
 impl ComponentRows<'_> {
     /// Only the open assembly can change its own components.
     pub(super) fn menu(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = self.ui.begin_popup_context_item() else {
+        let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
         let owned = row.path.len() == 1;

@@ -175,7 +175,7 @@ impl BrowserView {
         self.search_field(ui);
     }
     fn menu(&mut self, ui: &Ui, drawing: bool) {
-        let Some(_menu) = ui.begin_popup(BROWSER_MENU) else {
+        let Some(_menu) = ui.popup_menu(BROWSER_MENU) else {
             return;
         };
         if !drawing {

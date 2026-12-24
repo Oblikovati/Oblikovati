@@ -38,6 +38,16 @@ const LOCATIONS: [&str; 8] = [
 ];
 
 impl RibbonCustomization {
+    /// Forget the choices of the last time that the dialog was open.
+    pub(super) fn reset_marking(&mut self) {
+        self.marking_draft = None;
+        self.marking_base = None;
+        self.marking_environment = None;
+        self.marking_search.clear();
+        self.marking_conflict = false;
+        self.marking_selector_open = false;
+    }
+
     pub(super) fn sync_marking(&mut self, state: &crate::GuiCommandState) {
         let Some(menus) = state.marking_menus.as_deref() else {
             return;

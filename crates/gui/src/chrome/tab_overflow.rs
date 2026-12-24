@@ -184,7 +184,7 @@ fn overflow_menu(ui: &Ui, ribbon: &mut DocumentRibbon, hidden: &[RibbonTab], wid
     if crate::widget_abi::button(ui, ">>##ribbon-tab-overflow", [width, 0.]) {
         ui.open_popup("##ribbon-tab-overflow-menu");
     }
-    if let Some(_menu) = ui.begin_popup("##ribbon-tab-overflow-menu") {
+    if let Some(_menu) = ui.popup_menu("##ribbon-tab-overflow-menu") {
         for tab in hidden {
             if ui.menu_row(tab.label()) {
                 ribbon.select_tab(*tab);

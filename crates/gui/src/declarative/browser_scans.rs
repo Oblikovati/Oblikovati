@@ -42,7 +42,7 @@ impl ScanRows<'_> {
     }
 
     fn menu(&self, scan: &GuiBrowserScan, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = self.ui.begin_popup_context_item() else {
+        let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
         let enabled = !self.state.transaction_open;

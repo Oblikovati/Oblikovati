@@ -121,7 +121,7 @@ impl DimensionChooser {
         if !self.valid_for(state) {
             self.choices.clear();
             self.requested = false;
-            if let Some(_popup) = ui.begin_popup(POPUP) {
+            if let Some(_popup) = ui.popup_menu(POPUP) {
                 ui.close_current_popup();
             }
             return None;
@@ -129,7 +129,7 @@ impl DimensionChooser {
         if std::mem::take(&mut self.requested) {
             ui.open_popup(POPUP);
         }
-        let Some(_popup) = ui.begin_popup(POPUP) else {
+        let Some(_popup) = ui.popup_menu(POPUP) else {
             self.choices.clear();
             return None;
         };

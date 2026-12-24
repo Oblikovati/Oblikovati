@@ -182,6 +182,7 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         bounds: Some([0, 0, 0, 10]),
         enabled: true,
         checked: false,
+        focused: false,
         value: String::new(),
     };
     assert_eq!(empty_bounds.center(), None);

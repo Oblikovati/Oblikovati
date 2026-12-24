@@ -49,7 +49,7 @@ impl CommandSearch {
         if std::mem::take(&mut self.open_requested) {
             ui.open_popup(COMMAND_SEARCH_POPUP);
         }
-        let Some(_popup) = ui.begin_popup(COMMAND_SEARCH_POPUP) else {
+        let Some(_popup) = ui.popup_menu(COMMAND_SEARCH_POPUP) else {
             return;
         };
         if ui.is_key_pressed_no_repeat(Key::Escape) {

@@ -175,7 +175,7 @@ pub(super) fn weight_row(ui: &Ui, editing: &mut Editing) {
             imgui::Condition::Always,
         );
     }
-    if let Some(_popup) = ui.begin_popup(WEIGHT_POPUP) {
+    if let Some(_popup) = ui.popup_menu(WEIGHT_POPUP) {
         let region = crate::widget_abi::scroll_region(ui, "##line-weight-scroll", [0., 360.]);
         if region.visible && weight_list_items(ui, editing) {
             ui.close_current_popup();

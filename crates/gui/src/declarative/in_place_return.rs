@@ -61,7 +61,7 @@ pub(crate) fn draw_panel(
         ui.open_popup(TARGET_MENU);
     }
     let _padding = ui.push_style_var(StyleVar::WindowPadding([8.0, 4.0]));
-    if let Some(_menu) = ui.begin_popup(TARGET_MENU) {
+    if let Some(_menu) = ui.popup_menu(TARGET_MENU) {
         target_rows(ui, state, actions);
     }
 }

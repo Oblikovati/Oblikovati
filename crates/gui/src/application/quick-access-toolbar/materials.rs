@@ -20,7 +20,7 @@ pub(super) fn button(
         ui.open_popup(MENU);
     }
     drop(disabled);
-    if let Some(_menu) = ui.begin_popup(MENU) {
+    if let Some(_menu) = ui.popup_menu(MENU) {
         choices(ui, state, actions);
         ui.dummy([0., 2.]);
     }

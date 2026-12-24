@@ -253,7 +253,7 @@ fn draw_parameter_menu(ui: &Ui, id: &str) {
     if ui.small_push_button(format!("fx##fx-{id}")) {
         ui.open_popup(format!("##fx-popup-{id}"));
     }
-    if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
+    if let Some(_popup) = ui.popup_menu(format!("##fx-popup-{id}")) {
         ui.muted_text("Enter expression or parameter name");
     }
 }
@@ -433,8 +433,10 @@ fn draw_action_button(
 ) {
     let _dis = ui.begin_disabled(!enabled);
     let clicked = ui.push_button(label);
+    // An open list, such as the one of the ribbon panels, takes the first press for itself.
+    let pressed = crate::popup_press::pressed(ui);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
-    if clicked {
+    if clicked || pressed {
         events.push(event);
     }
 }

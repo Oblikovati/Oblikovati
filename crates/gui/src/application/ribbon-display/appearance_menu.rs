@@ -18,7 +18,7 @@ impl RibbonDisplayState {
         }
         let at = [ui.item_rect_max()[0], ui.item_rect_min()[1]];
         crate::widget_abi::next_window_position(ui, at);
-        let Some(_list) = ui.begin_popup(APPEARANCE_MENU) else {
+        let Some(_list) = ui.popup_menu(APPEARANCE_MENU) else {
             return;
         };
         self.retain_appearance_on_escape = self.context_title == Some(super::RibbonPanel::Create);

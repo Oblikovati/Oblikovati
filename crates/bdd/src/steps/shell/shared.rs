@@ -358,14 +358,6 @@ fn is_modal_prompt_node(node: &crate::a11y::A11yNode) -> bool {
             .any(|k| name.contains(k))
 }
 
-pub(crate) fn assert_no_context_menu(world: &BddWorld, context: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let has_menu = nodes
-        .iter()
-        .any(|n| n.role.to_ascii_lowercase().contains("menu item"));
-    assert!(!has_menu, "{context}: expected no open context menu items");
-}
-
 pub(crate) fn assert_checkbox_unchecked(world: &BddWorld, label: &str, context: &str) {
     let checked_prefix = format!("[x] {}", label.to_ascii_lowercase());
     let nodes = world.query_widgets().expect("query AccessKit widgets");

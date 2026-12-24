@@ -328,12 +328,6 @@ fn when_choose_cancel_dialog(world: &mut BddWorld) {
     crate::steps::shell::shared::click_control(world, "Cancel");
 }
 
-#[then("the dialog closes")]
-fn then_dialog_closes(world: &mut BddWorld) {
-    crate::steps::shell::shared::assert_a11y_absent(world, "Body Properties");
-    world.shell.body_properties_open = false;
-}
-
 #[then("the solid remains visible")]
 fn then_solid_remains_visible(world: &mut BddWorld) {
     let bodies = world

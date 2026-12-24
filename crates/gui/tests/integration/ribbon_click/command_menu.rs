@@ -91,3 +91,52 @@ fn a_command_moves_to_the_expanded_part_of_its_panel() {
     );
     assert_eq!(widget(&mut engine, &mut request, "Shell"), None);
 }
+
+/// A key went to the 3D view and to the Command Window behind the dialog (#4403).
+#[test]
+fn the_customize_dialog_keeps_the_keys_while_it_is_in_front() {
+    let (mut engine, mut request) = part_ribbon();
+    assert!(!engine.frame(&request).unwrap().capture.popup);
+    press(
+        &mut engine,
+        &mut request,
+        "Create panel",
+        GuiPointerButton::Right,
+    );
+    press(
+        &mut engine,
+        &mut request,
+        "Customize User Commands",
+        GuiPointerButton::Left,
+    );
+    press(
+        &mut engine,
+        &mut request,
+        "2D Sketches",
+        GuiPointerButton::Left,
+    );
+    settle_ribbon(&mut engine, &mut request);
+    assert!(engine.frame(&request).unwrap().capture.popup);
+}
+
+/// The window below a panel had no name, and its pin did not tell that it was on (#4404).
+#[test]
+fn the_additional_commands_of_a_panel_have_a_name_and_a_pin_with_a_state() {
+    let (mut engine, mut request) = part_ribbon();
+    press(
+        &mut engine,
+        &mut request,
+        "More Modify commands",
+        GuiPointerButton::Left,
+    );
+    assert!(widget(&mut engine, &mut request, "Modify additional commands").is_some());
+    assert_eq!(
+        widget(&mut engine, &mut request, "Pin").unwrap().checked,
+        Some(false)
+    );
+    press(&mut engine, &mut request, "Pin", GuiPointerButton::Left);
+    assert_eq!(
+        widget(&mut engine, &mut request, "Pin").unwrap().checked,
+        Some(true)
+    );
+}
