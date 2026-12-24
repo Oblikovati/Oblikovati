@@ -37,7 +37,8 @@ fn format_ratio_number(value: f64) -> String {
 
 #[path = "auxiliary.rs"]
 mod auxiliary;
-pub use auxiliary::{AuxiliaryProjectionFrame, auxiliary_frame_from_parent_edge};
+pub use auxiliary::AuxiliaryProjectionFrame;
+pub(crate) use auxiliary::auxiliary_frame_from_parent_edge;
 
 /// Editable fields for updating an existing base view definition.
 #[derive(Default)]

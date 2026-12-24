@@ -58,7 +58,7 @@ fn commit_derived_view(
     def: DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<String, DomainError> {
-    let counts = project_counts(&def, source_part)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, source_part)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addDerivedView", e))?;
     encode_json(&ViewResult {
@@ -110,17 +110,8 @@ fn make_section_view(
     center: [f64; 2],
     spec: DrawingSectionSpec,
 ) -> Result<DrawingBaseViewDefinition, DomainError> {
-    DrawingBaseViewDefinition::new_section(
-        name,
-        &p.name,
-        p.orientation,
-        p.scale,
-        FROM_BASE_VIEW_STYLE,
-        center,
-        spec,
-        p.source_model.clone(),
-    )
-    .map_err(|e| wire_err("addSection", e))
+    DrawingBaseViewDefinition::new_section(name, p, p.scale, FROM_BASE_VIEW_STYLE, center, spec)
+        .map_err(|e| wire_err("addSection", e))
 }
 
 fn parse_section_type(raw: &str) -> Result<&'static str, DomainError> {

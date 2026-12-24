@@ -2,8 +2,9 @@
 //! A drawing window shows its sheet, takes the shared controls, and has the menu of its tab.
 
 use super::*;
-use crate::{GuiDrawingSheet, GuiFrameEngine, GuiFrameRequest, GuiPointerButton, GuiSheetStroke};
+use crate::{GuiFrameEngine, GuiFrameRequest, GuiPointerButton};
 use oblikovati_api::wire::CloseDocumentArgs;
+use oblikovati_foundation::{SheetInk, SheetScene};
 use std::sync::Arc;
 
 const DRAWING: u64 = 7;
@@ -25,18 +26,13 @@ fn document(id: u64, kind: &str) -> DocumentInfo {
 }
 
 fn state(active: u64) -> GuiCommandState {
-    let sheet = GuiDrawingSheet {
-        size_mm: [420., 297.],
-        strokes: vec![GuiSheetStroke {
-            points_mm: vec![[100., 100.], [300., 200.]],
-            hidden: false,
-        }],
-        ..GuiDrawingSheet::default()
-    };
+    let mut sheet = SheetScene::empty("Sheet:1", [420., 297.]);
+    let line = vec![[100., 100.], [300., 200.]];
+    sheet.strokes.push((SheetInk::Visible, line));
     GuiCommandState {
         documents: vec![document(PART, "part"), document(DRAWING, "drawing")],
         document: Some(active),
-        drawing_sheets: [(DRAWING, Arc::new(sheet))].into(),
+        drawing_sheets: [(DRAWING, Ok(Arc::new(sheet)))].into(),
         ..GuiCommandState::default()
     }
 }
@@ -78,6 +74,33 @@ fn the_first_click_takes_the_shared_controls_and_the_next_picks_on_the_sheet() {
     assert_eq!((pick.drawing, pick.double_click), (DRAWING, false));
     assert!((pick.sheet_mm[0] - 210.).abs() < 1., "{pick:?}");
     assert!((pick.sheet_mm[1] - 148.5).abs() < 12., "{pick:?}");
+}
+
+#[test]
+fn a_running_tool_gets_the_pointer_and_the_reach_of_the_zoomed_sheet() {
+    let mut drawing = GuiDetachedDrawing::new(DRAWING).unwrap();
+    let mut state = state(DRAWING);
+    let middle = [450., 310.];
+    let pick = |actions: Vec<GuiShellAction>| {
+        let mut picks = actions.into_iter().filter_map(|action| match action {
+            GuiShellAction::PickSheet(pick) => Some(pick),
+            _ => None,
+        });
+        picks.next().expect("a pick on the sheet")
+    };
+    let far = pick(click(&mut drawing, &state, middle, GuiPointerButton::Left));
+    state.sheet_tool.follows_pointer = true;
+    let wheel = GuiInputEvent::Wheel([0., 5.]);
+    drawing.frame(WINDOW, &state, &[wheel]).unwrap();
+    let actions = click(&mut drawing, &state, [460., 310.], GuiPointerButton::Left);
+    let points = actions.iter();
+    let points = points.filter(|action| matches!(action, GuiShellAction::PointAtSheet(..)));
+    assert_eq!(points.count(), 1, "{actions:?}");
+    let near = pick(actions);
+    let [far_reach, near_reach] = [far, near].map(|pick| pick.mm_per_pixel);
+    assert!(near_reach < 0.6 * far_reach, "{near_reach} and {far_reach}");
+    let moved = near.sheet_mm[0] - far.sheet_mm[0];
+    assert!((moved - 10. * near_reach).abs() < 0.01, "{moved}"); // tol:test
 }
 
 #[test]

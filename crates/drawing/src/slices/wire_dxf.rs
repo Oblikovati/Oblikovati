@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! ASCII DXF exporter for the active sheet of a [`DrawingDocument`].
 
-use super::sheet_picture::SheetPen;
 use crate::{
-    model::{
-        DrawingAnnotationDefinition, DrawingDimensionDefinition, DrawingDocument,
-        DrawingMarkupAnnotation, DrawingSheetRecipe, DrawingSheetSketchEntity,
-    },
+    model::DrawingDocument,
     slices::{
+        DrawingSheetModel,
+        followed_dimensions::followed_dimensions,
+        sheet_drawing::{
+            SheetPen, draw_annotations, draw_callouts, draw_dimension, draw_frame,
+            draw_parts_lists, draw_sheet_sketches, draw_view, rectangle,
+        },
         wire::wire_err,
-        wire_view_geom::{ViewArc, ViewGeometry, extract_view_geometry},
+        wire_view_geom::{ViewArc, view_geometry},
     },
 };
-use oblikovati_foundation::DomainError;
-use oblikovati_part::EvaluatedPart;
-use std::fmt::Write as _;
-
-const DEFAULT_TEXT_HEIGHT_MM: f64 = 3.5;
+use oblikovati_foundation::{DomainError, SheetInk, SheetText};
+use std::{collections::BTreeMap, fmt::Write as _};
 
 /// Rendered ASCII DXF document text and exact emitted entity count.
 pub(super) struct ExportedDxf {
@@ -27,29 +26,30 @@ pub(super) struct ExportedDxf {
 /// Build an ASCII DXF representation of `doc`'s active sheet.
 pub(super) fn build_active_sheet_dxf(
     doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
+    model: &DrawingSheetModel<'_>,
     version: &str,
 ) -> Result<ExportedDxf, DomainError> {
+    let index = doc.active_sheet();
+    let sheet = &doc.sheets()[index];
+    let size = sheet.dimensions_mm();
+    let size = size.map_err(|e| wire_err("exportDXF", e))?;
     let mut writer = DxfWriter::new(acad_version_code(version));
-    draw_active_sheet(&mut writer, doc, source_part)?;
+    rectangle(&mut writer, SheetInk::Border, [0.0, 0.0], size);
+    draw_frame(&mut writer, doc, index, size);
+    let mut bounds = BTreeMap::new();
+    for (index, view) in sheet.views.iter().enumerate() {
+        let geometry = view_geometry(view, model.projected.get(index));
+        let corners = draw_view(&mut writer, view, &geometry);
+        bounds.extend(corners.map(|corners| (view.name.clone(), corners)));
+    }
+    draw_callouts(&mut writer, &sheet.views);
+    draw_sheet_sketches(&mut writer, sheet);
+    draw_annotations(&mut writer, doc, index, &bounds);
+    draw_parts_lists(&mut writer, sheet, model);
+    for now in followed_dimensions(doc, index, model.part) {
+        draw_dimension(&mut writer, doc, &now.dimension, SheetInk::Dimension);
+    }
     Ok(writer.finish())
-}
-
-/// Give the active sheet to `pen`, and return the size of the sheet in millimetres.
-pub(super) fn draw_active_sheet(
-    pen: &mut dyn SheetPen,
-    doc: &DrawingDocument,
-    source_part: Option<&EvaluatedPart>,
-) -> Result<[f64; 2], DomainError> {
-    let sheet = &doc.sheets()[doc.active_sheet()];
-    let size = sheet
-        .dimensions_mm()
-        .map_err(|e| wire_err("drawing sheet", e))?;
-    pen.emit_rect("BORDER", [0.0, 0.0], size);
-    emit_sheet_views(pen, sheet, source_part)?;
-    emit_sheet_sketches(pen, sheet);
-    emit_sheet_annotations(pen, doc, sheet);
-    Ok(size)
 }
 
 fn acad_version_code(version: &str) -> &'static str {
@@ -61,166 +61,15 @@ fn acad_version_code(version: &str) -> &'static str {
     }
 }
 
-fn emit_sheet_views(
-    w: &mut dyn SheetPen,
-    sheet: &DrawingSheetRecipe,
-    source_part: Option<&EvaluatedPart>,
-) -> Result<(), DomainError> {
-    for view in &sheet.views {
-        let geom = extract_view_geometry(view, source_part)?;
-        w.begin_view(&view.name);
-        emit_view_geometry(w, &geom);
-        w.end_view();
+fn layer(ink: SheetInk) -> &'static str {
+    match ink {
+        SheetInk::Border => "BORDER",
+        SheetInk::Hidden => "HIDDEN",
+        SheetInk::Visible | SheetInk::Symbol => "VISIBLE",
+        SheetInk::Sketch => "SKETCH",
+        SheetInk::Annotation => "ANNOTATIONS",
+        SheetInk::Dimension | SheetInk::Lost => "DIMENSIONS",
     }
-    Ok(())
-}
-
-fn emit_view_geometry(w: &mut dyn SheetPen, geom: &ViewGeometry) {
-    for seg in &geom.segments {
-        let layer = if seg.hidden { "HIDDEN" } else { "VISIBLE" };
-        w.emit_line(layer, seg.start, seg.end);
-    }
-    for arc in &geom.arcs {
-        let layer = if arc.hidden { "HIDDEN" } else { "VISIBLE" };
-        emit_view_arc(w, layer, *arc);
-    }
-    for poly in &geom.polylines {
-        let layer = if poly.hidden { "HIDDEN" } else { "VISIBLE" };
-        w.emit_lwpolyline(layer, &poly.points);
-    }
-}
-
-fn emit_view_arc(w: &mut dyn SheetPen, layer: &str, arc: ViewArc) {
-    if arc.is_full_circle {
-        w.emit_circle(layer, arc.center_mm, arc.radius_mm);
-        return;
-    }
-    let start_deg = arc.start_angle_rad.to_degrees().rem_euclid(360.0);
-    let end_deg = (arc.start_angle_rad + arc.sweep_rad)
-        .to_degrees()
-        .rem_euclid(360.0);
-    w.emit_arc(layer, arc.center_mm, arc.radius_mm, [start_deg, end_deg]);
-}
-
-fn emit_sheet_sketches(w: &mut dyn SheetPen, sheet: &DrawingSheetRecipe) {
-    for sketch in &sheet.sketches {
-        for entity in &sketch.entities {
-            emit_sheet_sketch_entity(w, entity);
-        }
-    }
-}
-
-fn emit_sheet_sketch_entity(w: &mut dyn SheetPen, entity: &DrawingSheetSketchEntity) {
-    use DrawingSheetSketchEntity as E;
-    match *entity {
-        E::Line { start, end } => w.emit_line("SKETCH", start, end),
-        E::Circle { center, radius_mm } => w.emit_circle("SKETCH", center, radius_mm),
-        E::Rectangle { corner_a, corner_b } => w.emit_rect("SKETCH", corner_a, corner_b),
-        E::HatchRegion {
-            x_mm: x,
-            y_mm: y,
-            width_mm: dw,
-            height_mm: dh,
-            ..
-        } => w.emit_rect("SKETCH", [x, y], [x + dw, y + dh]),
-    }
-}
-
-fn emit_sheet_annotations(w: &mut dyn SheetPen, doc: &DrawingDocument, sheet: &DrawingSheetRecipe) {
-    for ann in &sheet.annotations {
-        emit_annotation(w, doc, ann);
-    }
-}
-
-fn emit_annotation(w: &mut dyn SheetPen, doc: &DrawingDocument, ann: &DrawingAnnotationDefinition) {
-    use DrawingAnnotationDefinition as A;
-    match ann {
-        A::Dimension(dim) => emit_dimension(w, doc, dim),
-        A::OrdinateDimension(ord) => emit_ordinate_dimension(w, doc, ord),
-        A::Note {
-            x_mm,
-            y_mm,
-            leader_x_mm,
-            leader_y_mm,
-            text,
-            ..
-        } => {
-            emit_note(w, [*x_mm, *y_mm], [*leader_x_mm, *leader_y_mm], text);
-        }
-        A::TextNote(n) => w.emit_text("ANNOTATIONS", n.position_mm, &n.text),
-        A::LeaderText(l) => emit_leader_text(w, &l.points_mm, &l.text),
-        A::Markup(m) => emit_markup(w, m),
-        _ => emit_symbol_annotation(w, ann),
-    }
-}
-
-fn emit_ordinate_dimension(
-    w: &mut dyn SheetPen,
-    doc: &DrawingDocument,
-    ord: &crate::model::DrawingOrdinateDimension,
-) {
-    let style = doc.resolve_dimension_style(ord.style_name.as_deref());
-    w.emit_text("DIMENSIONS", ord.text_position_mm, &ord.format(&style));
-}
-
-fn emit_leader_text(w: &mut dyn SheetPen, points: &[[f64; 2]], text: &str) {
-    for pair in points.windows(2) {
-        w.emit_line("ANNOTATIONS", pair[0], pair[1]);
-    }
-    if let Some(&pos) = points.last() {
-        w.emit_text("ANNOTATIONS", pos, text);
-    }
-}
-
-fn emit_dimension(w: &mut dyn SheetPen, doc: &DrawingDocument, dim: &DrawingDimensionDefinition) {
-    let style = doc.resolve_dimension_style(dim.style_name.as_deref());
-    let kind_str = crate::slices::wire_dimensions_fmt::wire_kind_str(dim);
-    let text = dim.format_wire_text(kind_str, &style);
-    w.emit_line("DIMENSIONS", dim.anchor_start_mm, dim.anchor_end_mm);
-    w.emit_text("DIMENSIONS", dim.text_position_mm, &text);
-}
-
-fn emit_note(w: &mut dyn SheetPen, pos: [f64; 2], leader: [f64; 2], text: &str) {
-    if leader != [0.0, 0.0] && leader != pos {
-        w.emit_line("ANNOTATIONS", leader, pos);
-    }
-    w.emit_text("ANNOTATIONS", pos, text);
-}
-
-fn emit_markup(w: &mut dyn SheetPen, m: &DrawingMarkupAnnotation) {
-    if m.leader_mm != [0.0, 0.0] && m.leader_mm != m.position_mm {
-        w.emit_line("ANNOTATIONS", m.leader_mm, m.position_mm);
-    }
-    if !m.tag.is_empty() {
-        w.emit_text("ANNOTATIONS", m.position_mm, &m.tag);
-        return;
-    }
-    let [cx, cy] = m.position_mm;
-    w.emit_line("ANNOTATIONS", [cx - 2.0, cy], [cx + 2.0, cy]);
-    w.emit_line("ANNOTATIONS", [cx, cy - 2.0], [cx, cy + 2.0]);
-}
-
-fn emit_symbol_annotation(w: &mut dyn SheetPen, ann: &DrawingAnnotationDefinition) {
-    use DrawingAnnotationDefinition as A;
-    let (pos, label) = match ann {
-        A::DatumFeature {
-            x_mm, y_mm, letter, ..
-        } => ([*x_mm, *y_mm], letter.as_str()),
-        A::SurfaceTexture {
-            x_mm,
-            y_mm,
-            roughness,
-            ..
-        } => ([*x_mm, *y_mm], roughness.as_str()),
-        A::RevisionTag {
-            x_mm,
-            y_mm,
-            revision,
-            ..
-        } => ([*x_mm, *y_mm], revision.as_str()),
-        _ => return,
-    };
-    w.emit_text("ANNOTATIONS", pos, label);
 }
 
 struct DxfWriter {
@@ -248,56 +97,65 @@ impl DxfWriter {
 }
 
 impl SheetPen for DxfWriter {
-    fn emit_line(&mut self, layer: &str, a: [f64; 2], b: [f64; 2]) {
+    fn line(&mut self, ink: SheetInk, a: [f64; 2], b: [f64; 2]) {
         let _ = writeln!(
             self.buf,
-            "0\nLINE\n8\n{layer}\n10\n{:.6}\n20\n{:.6}\n11\n{:.6}\n21\n{:.6}",
-            a[0], a[1], b[0], b[1]
+            "0\nLINE\n8\n{}\n10\n{:.6}\n20\n{:.6}\n11\n{:.6}\n21\n{:.6}",
+            layer(ink),
+            a[0],
+            a[1],
+            b[0],
+            b[1]
         );
         self.entities += 1;
     }
 
-    fn emit_circle(&mut self, layer: &str, center: [f64; 2], radius: f64) {
+    fn arc(&mut self, ink: SheetInk, arc: ViewArc) {
+        let kind = if arc.is_full_circle { "CIRCLE" } else { "ARC" };
+        let [x, y] = arc.center_mm;
         let _ = writeln!(
             self.buf,
-            "0\nCIRCLE\n8\n{layer}\n10\n{:.6}\n20\n{:.6}\n40\n{:.6}",
-            center[0], center[1], radius
+            "0\n{kind}\n8\n{}\n10\n{x:.6}\n20\n{y:.6}\n40\n{:.6}",
+            layer(ink),
+            arc.radius_mm
         );
+        if !arc.is_full_circle {
+            let angles = [arc.start_angle_rad, arc.start_angle_rad + arc.sweep_rad];
+            let [start, end] = angles.map(|angle| angle.to_degrees().rem_euclid(360.0));
+            let _ = writeln!(self.buf, "50\n{start:.6}\n51\n{end:.6}");
+        }
         self.entities += 1;
     }
 
-    fn emit_arc(&mut self, layer: &str, center: [f64; 2], radius: f64, degrees: [f64; 2]) {
-        let [start_deg, end_deg] = degrees;
-        let _ = writeln!(
-            self.buf,
-            "0\nARC\n8\n{layer}\n10\n{:.6}\n20\n{:.6}\n40\n{:.6}\n50\n{:.6}\n51\n{:.6}",
-            center[0], center[1], radius, start_deg, end_deg
-        );
-        self.entities += 1;
-    }
-
-    fn emit_lwpolyline(&mut self, layer: &str, points: &[[f64; 2]]) {
+    fn polyline(&mut self, ink: SheetInk, points: &[[f64; 2]]) {
         if points.len() < 2 {
             return;
         }
         let _ = writeln!(
             self.buf,
-            "0\nLWPOLYLINE\n8\n{layer}\n90\n{}\n70\n0",
+            "0\nLWPOLYLINE\n8\n{}\n90\n{}\n70\n0",
+            layer(ink),
             points.len()
         );
-        for p in points {
-            let _ = writeln!(self.buf, "10\n{:.6}\n20\n{:.6}", p[0], p[1]);
+        for [x, y] in points {
+            let _ = writeln!(self.buf, "10\n{x:.6}\n20\n{y:.6}");
         }
         self.entities += 1;
     }
 
-    fn emit_text(&mut self, layer: &str, pos: [f64; 2], text: &str) {
-        let clean = text.replace(['\r', '\n'], " ");
+    fn text(&mut self, text: SheetText) {
+        let clean = text.text.replace(['\r', '\n'], " ");
+        let [x, y] = text.position_mm;
         let _ = writeln!(
             self.buf,
-            "0\nTEXT\n8\n{layer}\n10\n{:.6}\n20\n{:.6}\n40\n{:.6}\n1\n{clean}",
-            pos[0], pos[1], DEFAULT_TEXT_HEIGHT_MM
+            "0\nTEXT\n8\n{}\n10\n{x:.6}\n20\n{y:.6}\n40\n{:.6}\n1\n{clean}",
+            layer(text.ink),
+            text.height_mm
         );
+        // Codes 72 and 73 put the middle of the text at the second point.
+        if text.centred {
+            let _ = writeln!(self.buf, "72\n1\n11\n{x:.6}\n21\n{y:.6}\n73\n2");
+        }
         self.entities += 1;
     }
 }

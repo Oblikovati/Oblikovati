@@ -5,9 +5,6 @@ use crate::{GuiCommandState, GuiShellAction};
 use imgui::{Ui, WindowFlags};
 use oblikovati_api::types::DOCUMENT_DRAWING;
 
-pub(crate) const SHEET_COLOR: [f32; 4] = [248. / 255., 249. / 255., 251. / 255., 1.];
-pub(crate) const LINE_COLOR: [f32; 4] = [0.1, 0.1, 0.12, 1.];
-
 pub(crate) const SHEET_WINDOW: &str = "##drawing-sheet";
 
 /// The screen area around the viewport that a workspace may use.
@@ -74,9 +71,7 @@ impl DocumentWorkspaces {
                 centered_text(ui, area, "The drawing is open in its own window.");
                 return;
             }
-            let sheet = state.drawing_sheets.get(&id);
-            let pick = sheet.and_then(|sheet| self.sheet.show(ui, area, id, sheet));
-            actions.extend(pick.map(GuiShellAction::PickSheet));
+            self.sheet.show(ui, (area, id), state, actions);
         });
     }
 

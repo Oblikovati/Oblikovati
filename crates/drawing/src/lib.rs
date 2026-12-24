@@ -8,32 +8,25 @@ use base64 as _;
 #[cfg(test)]
 use oblikovati_sketch as _;
 
-mod break_out;
-mod break_view;
 mod codec;
-mod crop_view;
-mod detail;
 mod model;
 mod policy;
+mod presentation;
 mod projection;
 #[cfg(test)]
 mod projection_tests;
-mod section;
 mod shaded;
-mod slice_view;
 mod slices;
 mod tolerances;
-// --- Narrow Public Bounded-Context Facade (30 items <= 30 ceiling) ---
-pub use break_out::{BreakOutBoundaryGeometry, build_break_out_boundaries};
-pub use break_view::{BreakBoundaryLines, apply_view_breaks, build_break_boundary_polyline};
+mod view_frame;
+#[cfg(test)]
+mod view_frame_tests;
+// --- Narrow Public Bounded-Context Facade (17 items <= 30 ceiling) ---
 pub use codec::{DrawingCodec, SavedDrawingLine, SavedDrawingView, SavedDrawingViews};
-pub use crop_view::{CropBoundaryGeometry, apply_view_crop, build_crop_boundary_polyline};
-pub use detail::{
-    clip_detail_lines, clip_detail_shaded, detail_extents_mm, detail_projection_view,
-};
-pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingRecipe};
+pub use model::{DrawingBaseViewDefinition, DrawingDocument, DrawingPartsListRow, DrawingRecipe};
 pub use policy::{DISPLAY_MESH, modelling_policy};
 pub use projection::{DrawingProjectionService, ProjectedDrawingView};
 pub use shaded::ShadedDrawingTriangle;
-pub use slice_view::{SliceLineGeometry, build_slice_lines};
-pub use slices::{DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice, SheetPicture};
+pub use slices::{
+    DRAWING_COMMAND_METHODS, DrawingCommandKind, DrawingCommandSlice, DrawingSheetModel,
+};

@@ -25,6 +25,9 @@ pub struct HoleFillReport {
     pub mesh: TriangleMesh,
     pub holes_filled: usize,
     pub triangles_added: usize,
+    /// The reason for each hole that stays open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes_refused: Vec<String>,
 }
 
 /// Weld duplicate vertices within Euclidean `tolerance` and drop collapsed triangles.
@@ -123,7 +126,7 @@ pub fn remove_degenerate_triangles(
     })
 }
 
-/// Detect closed open-boundary loops and ear/fan-triangulate each planar hole.
+/// Detect closed open-boundary loops and close each planar hole with triangles.
 ///
 /// Example: `let report = fill_planar_boundary_holes(&mesh)?;`
 pub fn fill_planar_boundary_holes(mesh: &TriangleMesh) -> Result<HoleFillReport, MeshError> {
@@ -131,7 +134,7 @@ pub fn fill_planar_boundary_holes(mesh: &TriangleMesh) -> Result<HoleFillReport,
 }
 
 /// Detect closed open-boundary loops with at most `max_hole_edges` border edges and
-/// ear/fan-triangulate each qualifying planar hole.
+/// close each qualifying planar hole with triangles.
 ///
 /// Example: `let report = fill_planar_boundary_holes_with_max_size(&mesh, 150)?;`
 pub fn fill_planar_boundary_holes_with_max_size(
@@ -154,6 +157,7 @@ pub fn fill_planar_boundary_holes_with_max_size(
     let mut new_tris = mesh.triangles.clone();
     let mut holes_filled = 0usize;
     let mut triangles_added = 0usize;
+    let mut holes_refused = Vec::new();
 
     let mut starts: Vec<usize> = next_map.keys().copied().collect();
     starts.sort_unstable();
@@ -171,11 +175,13 @@ pub fn fill_planar_boundary_holes_with_max_size(
                 if loop_verts.len() > max_hole_edges {
                     continue;
                 }
-                let patch = triangulate_boundary_loop(&mesh.vertices, &loop_verts);
-                if !patch.is_empty() {
-                    holes_filled += 1;
-                    triangles_added += patch.len();
-                    new_tris.extend(patch);
+                match triangulate_boundary_loop(&mesh.vertices, &loop_verts) {
+                    Ok(patch) => {
+                        holes_filled += 1;
+                        triangles_added += patch.len();
+                        new_tris.extend(patch);
+                    }
+                    Err(cause) => holes_refused.push(cause),
                 }
             }
         }
@@ -188,6 +194,7 @@ pub fn fill_planar_boundary_holes_with_max_size(
         },
         holes_filled,
         triangles_added,
+        holes_refused,
     })
 }
 

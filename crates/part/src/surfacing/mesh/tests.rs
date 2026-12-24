@@ -180,6 +180,26 @@ fn fill_planar_boundary_holes_closes_interior_quad_hole() {
     assert_eq!(second.holes_filled, 0);
 }
 
+/// A strip of facets whose border crosses itself on its plane has no flat patch (#4400).
+#[test]
+fn a_hole_that_crosses_itself_stays_open_with_a_reason() {
+    let corners = [[0.0, 0.0], [4.0, 3.0], [4.0, 0.0], [0.0, 2.0]];
+    let mut vertices: Vec<[f64; 3]> = corners.iter().map(|[x, y]| [*x, *y, 0.0]).collect();
+    vertices.extend(corners.iter().map(|[x, y]| [*x, *y, 5.0]));
+    let wall = |a: usize| {
+        let b = (a + 1) % 4;
+        [[a, b, b + 4], [a, b + 4, a + 4]]
+    };
+    let mesh = TriangleMesh::new(vertices, (0..4).flat_map(wall).collect()).unwrap();
+    let report = fill_planar_boundary_holes(&mesh).unwrap();
+    assert_eq!((report.holes_filled, report.holes_refused.len()), (0, 2));
+    assert!(
+        report.holes_refused[0].contains("cross"),
+        "{:?}",
+        report.holes_refused
+    );
+}
+
 #[test]
 fn taubin_smooth_reduces_noise_and_locks_boundary() {
     let mut mesh = make_grid_mesh(6, 6, 6.0, 6.0, |x, y| {

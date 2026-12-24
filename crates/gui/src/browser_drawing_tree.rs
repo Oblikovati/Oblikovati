@@ -168,6 +168,9 @@ pub(crate) fn nested_view_row(
         super::browser_art::tree_label_anchor(ui),
     );
     let clicked = ui.is_item_clicked() && !ui.is_item_toggled_open();
+    if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
+        edit_view(drawing_id, name.split(" (").next().unwrap_or(name), actions);
+    }
     if token.is_some() {
         let parent_raw = name.split(" (").next().unwrap_or(name);
         for (b_idx, break_name) in view_breaks(drawing, branch, parent_raw).iter().enumerate() {
@@ -214,7 +217,7 @@ pub(crate) fn nested_view_row(
                     && ui.is_item_hovered()
                     && ui.is_mouse_double_clicked(imgui::MouseButton::Left)
                 {
-                    view.edit_drawing_view = Some(internal_name.clone());
+                    edit_view(drawing_id, internal_name, actions);
                 }
                 let min = ui.item_rect_min();
                 super::browser_art::prefix(ui, view, glyph, [min[0] + 2., min[1]]);
@@ -243,7 +246,7 @@ pub(crate) fn nested_view_row(
                     view.selected_drawing_view = Some(internal_name.clone());
                 }
                 if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
-                    view.edit_drawing_view = Some(internal_name.clone());
+                    edit_view(drawing_id, internal_name, actions);
                 }
                 if ctoken.is_some() {
                     for (b_idx, break_name) in child_breaks.iter().enumerate() {
@@ -262,6 +265,33 @@ pub(crate) fn nested_view_row(
         }
     }
     clicked
+}
+
+/// Open the panel of a view after a double-click on its row.
+fn edit_view(drawing: Option<u64>, view: &str, actions: &mut Vec<crate::GuiShellAction>) {
+    let edit = |drawing| crate::GuiDrawingSheetAction::EditView {
+        drawing,
+        view: view.to_owned(),
+    };
+    actions.extend(drawing.map(edit).map(crate::GuiShellAction::DrawingSheet));
+}
+
+/// A view without children has a flat row; the other rows of a sheet are not views.
+pub(crate) fn edit_flat_view(
+    ui: &imgui::Ui,
+    (drawing, drawing_id): (Option<&DrawingDocument>, Option<u64>),
+    branch: usize,
+    name: &str,
+    actions: &mut Vec<crate::GuiShellAction>,
+) {
+    if !ui.is_item_hovered() || !ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
+        return;
+    }
+    let sheet = branch.checked_sub(1).zip(drawing);
+    let sheet = sheet.and_then(|(index, doc)| doc.sheets().get(index));
+    if sheet.is_some_and(|sheet| sheet.views.iter().any(|view| view.name == name)) {
+        edit_view(drawing_id, name, actions);
+    }
 }
 
 fn draw_break_entry(
@@ -300,7 +330,13 @@ fn draw_break_entry(
     if let Some(_popup) = ui.begin_popup(&popup_id) {
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         if crate::accessibility::menu_item(ui, "Edit Break") {
-            view.edit_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
+            actions.extend(drawing_id.map(|drawing| {
+                let view = view_name.to_owned();
+                crate::GuiShellAction::DrawingSheet(crate::GuiDrawingSheetAction::EditBreak {
+                    drawing,
+                    view,
+                })
+            }));
         }
         if crate::accessibility::menu_item(ui, "Delete") && drawing_id.is_some() {
             actions.push(crate::GuiShellAction::Command("Drawing.DeleteBreak"));

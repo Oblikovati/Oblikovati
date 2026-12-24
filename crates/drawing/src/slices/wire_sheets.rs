@@ -297,7 +297,7 @@ fn centerline_curve_count(
     let Some(view) = sheet.views.iter().find(|v| v.name == view_name) else {
         return 0;
     };
-    let Ok(proj) = DrawingProjectionService::project_part(view, part) else {
+    let Ok(proj) = DrawingProjectionService::project_part_on_sheet(&sheet.views, view, part) else {
         return 0;
     };
     drawing_view_bounds(proj.lines.iter().flat_map(|l| l.points.iter().copied()))

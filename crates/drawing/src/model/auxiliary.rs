@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::super::DrawingError;
-use oblikovati_api::types::{
-    BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
-    BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation,
-};
+use crate::view_frame::ViewFrame;
 use serde::{Deserialize, Serialize};
 
 /// Orthonormal 3D viewing frame for an auxiliary view derived from a parent edge.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuxiliaryProjectionFrame {
+    /// The direction toward the viewer.
     pub normal: [f64; 3],
+    /// The direction that the sheet shows to the left; see `ViewFrame::from_saved`.
     pub x_direction: [f64; 3],
 }
 
-/// Derive a 3D auxiliary projection frame perpendicular to a 2D straight edge on the parent view.
-pub fn auxiliary_frame_from_parent_edge(
-    parent_orientation: BaseViewOrientation,
+/// The frame of a view that looks across a straight edge of its parent. The edge has the same
+/// direction on the two views, thus a view beside a vertical edge is upright, as its parent is.
+pub(crate) fn auxiliary_frame_from_parent_edge(
+    parent: ViewFrame,
     edge_dir_sheet: [f64; 2],
     side: f64,
 ) -> Result<AuxiliaryProjectionFrame, DrawingError> {
@@ -27,53 +27,10 @@ pub fn auxiliary_frame_from_parent_edge(
         )));
     }
     let [dx, dy] = [edge_dir_sheet[0] / edge_len, edge_dir_sheet[1] / edge_len];
-    let (z_raw, x_raw) = match parent_orientation {
-        BASE_VIEW_FRONT => ([0., -1., 0.], [-1., 0., 0.]),
-        BASE_VIEW_BACK => ([0., 1., 0.], [1., 0., 0.]),
-        BASE_VIEW_TOP => ([0., 0., 1.], [-1., 0., 0.]),
-        BASE_VIEW_BOTTOM => ([0., 0., -1.], [-1., 0., 0.]),
-        BASE_VIEW_RIGHT => ([1., 0., 0.], [0., -1., 0.]),
-        BASE_VIEW_LEFT => ([-1., 0., 0.], [0., 1., 0.]),
-        BASE_VIEW_ISO => ([1., -1., 1.], [-1., -1., 0.]),
-        _ => {
-            return Err(DrawingError(format!(
-                "parent orientation {parent_orientation:?}: expected a standard base orientation"
-            )));
-        }
-    };
-    let z = normalize3(z_raw);
-    let x = normalize3(x_raw);
-    let up = normalize3(cross3(x, z));
-    let hinge = normalize3([
-        dx * x[0] + dy * up[0],
-        dx * x[1] + dy * up[1],
-        dx * x[2] + dy * up[2],
-    ]);
+    let along = parent.direction([dx, dy]);
     let sign = if side < 0. { -1. } else { 1. };
-    let normal = normalize3([
-        sign * (-dy * x[0] + dx * up[0]),
-        sign * (-dy * x[1] + dx * up[1]),
-        sign * (-dy * x[2] + dx * up[2]),
-    ]);
-    Ok(AuxiliaryProjectionFrame {
-        normal,
-        x_direction: hinge,
-    })
-}
-
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn normalize3(v: [f64; 3]) -> [f64; 3] {
-    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if len <= crate::tolerances::NORM_EPS {
-        [0., 0., 1.]
-    } else {
-        [v[0] / len, v[1] / len, v[2] / len]
-    }
+    let toward_viewer = parent.direction([-sign * dy, sign * dx]);
+    let upright = ViewFrame::new(toward_viewer, along);
+    let right = upright.direction([dx, -dy]);
+    Ok(ViewFrame { right, ..upright }.to_saved())
 }

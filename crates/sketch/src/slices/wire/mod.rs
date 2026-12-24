@@ -28,7 +28,9 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_foundation::{Dimension, DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
+use oblikovati_foundation::{
+    Dimension, DocumentGuid, PlanarCurve, RecipeIdAllocator, UnitsOfMeasure,
+};
 use oblikovati_parameters::ParameterCollection;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, BTreeSet};
@@ -116,7 +118,7 @@ struct SketchWireTransient {
     host_parameters: Option<ParameterCollection<u64>>,
     host_feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
     host_brep_polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>,
-    host_silhouette_facets: Vec<(FacetSetResult, bool)>,
+    host_silhouette: Option<Result<Vec<PlanarCurve>, String>>,
     host_planes: BTreeMap<u64, SketchPlane>,
     pending_expression_updates: Vec<(u64, String)>,
     pending_added_parameters: Vec<(u64, String, String, Dimension)>,
@@ -157,7 +159,7 @@ pub(super) struct SketchWireHostContext {
     pub parameters: ParameterCollection<u64>,
     pub feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
     pub brep_polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>,
-    pub silhouette_facets: Vec<(FacetSetResult, bool)>,
+    pub silhouette: Option<Result<Vec<PlanarCurve>, String>>,
     pub planes: BTreeMap<u64, SketchPlane>,
     pub updated_expressions: Vec<(u64, String)>,
     pub added_parameters: Vec<(u64, String, String, Dimension)>,
@@ -205,7 +207,7 @@ fn take_host_context(
             .unwrap_or_else(|| ParameterCollection::new(units.clone())),
         feature_dependents: std::mem::take(&mut t.host_feature_dependents),
         brep_polylines: std::mem::take(&mut t.host_brep_polylines),
-        silhouette_facets: std::mem::take(&mut t.host_silhouette_facets),
+        silhouette: t.host_silhouette.take(),
         planes: std::mem::take(&mut t.host_planes),
         updated_expressions: Vec::new(),
         added_parameters: Vec::new(),

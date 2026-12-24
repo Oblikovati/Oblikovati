@@ -103,7 +103,7 @@ pub(crate) fn dispatch_query(
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
-        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc),
+        METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc, source_part),
         METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE => {
             handle_list_retrievable(doc, source_params, request_json)
         }
@@ -142,7 +142,7 @@ fn try_dispatch_ext_wire(
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_sheet_formats(doc, method, request_json)
         .or_else(|| try_dispatch_views_ext(doc, source_part, method, request_json))
-        .or_else(|| try_dispatch_dimensions(doc, method, request_json))
+        .or_else(|| try_dispatch_dimensions(doc, source_part, method, request_json))
         .or_else(|| {
             try_dispatch_dimensions_ext(doc, source_part, source_params, method, request_json)
         })
@@ -185,7 +185,7 @@ fn handle_add_base_view(
 ) -> Result<String, DomainError> {
     let args: AddBaseViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_BASE, json)?;
     let def = build_base_view_def(doc, &args)?;
-    let counts = project_counts(&def, source_part)?;
+    let counts = project_counts(&doc.sheets()[doc.active_sheet()].views, &def, source_part)?;
     doc.add_base_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addBase", e))?;
     encode_json(&ViewResult {
@@ -225,7 +225,10 @@ pub(super) fn handle_list_views(
     }
     let mut views = Vec::with_capacity(sheet.views.len());
     for v in &sheet.views {
-        views.push(to_view_info(v, project_counts(v, source_part)?));
+        views.push(to_view_info(
+            v,
+            project_counts(&sheet.views, v, source_part)?,
+        ));
     }
     encode_json(&ListDrawingViewsResult { views: Some(views) })
 }
@@ -252,7 +255,10 @@ fn handle_rotate_view(
         .map_err(|e| wire_err("rotateView", e))?;
     let view = find_view(doc, sheet, &args.name)?;
     encode_json(&ViewResult {
-        view: to_view_info(view, project_counts(view, source_part)?),
+        view: to_view_info(
+            view,
+            project_counts(&doc.sheets()[doc.active_sheet()].views, view, source_part)?,
+        ),
     })
 }
 
@@ -267,7 +273,10 @@ fn handle_set_view_label(
         .map_err(|e| wire_err("setLabel", e))?;
     let view = find_view(doc, sheet, &args.name)?;
     encode_json(&ViewResult {
-        view: to_view_info(view, project_counts(view, source_part)?),
+        view: to_view_info(
+            view,
+            project_counts(&doc.sheets()[doc.active_sheet()].views, view, source_part)?,
+        ),
     })
 }
 
@@ -299,7 +308,7 @@ pub(super) fn find_view<'a>(
         .ok_or_else(|| wire_err("view", format!("existing view {name:?}")))
 }
 
-fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
+pub(super) fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
     if raw.is_empty() {
         return Ok(BASE_VIEW_FRONT);
     }
@@ -310,7 +319,7 @@ fn parse_orientation(raw: &str) -> Result<BaseViewOrientation, DomainError> {
         .ok_or_else(|| wire_err("orientation", format!("canonical orientation, got {raw:?}")))
 }
 
-fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
+pub(super) fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
     if raw.is_empty() {
         return Ok(HIDDEN_LINE_VIEW_STYLE);
     }
@@ -322,6 +331,7 @@ fn parse_style(raw: &str) -> Result<DrawingViewStyle, DomainError> {
 }
 
 pub(super) fn project_counts(
+    views: &[DrawingBaseViewDefinition],
     view: &DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<[usize; 2], DomainError> {
@@ -331,7 +341,7 @@ pub(super) fn project_counts(
     let Some(part) = source_part else {
         return Ok([0, 0]);
     };
-    let projected = DrawingProjectionService::project_part(view, part)?;
+    let projected = DrawingProjectionService::project_part_on_sheet(views, view, part)?;
     Ok([projected.visible_count, projected.hidden_count])
 }
 
@@ -384,14 +394,14 @@ fn view_type_name(kind: DrawingViewType) -> &'static str {
     .map_or("base", |(_, name)| name)
 }
 
-fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
+pub(super) fn orientation_name(orientation: BaseViewOrientation) -> &'static str {
     ORIENTATIONS
         .iter()
         .find(|(_, k)| *k == orientation)
         .map_or("front", |(n, _)| *n)
 }
 
-fn style_name(style: DrawingViewStyle) -> &'static str {
+pub(super) fn style_name(style: DrawingViewStyle) -> &'static str {
     STYLES
         .iter()
         .find(|(_, k)| *k == style)

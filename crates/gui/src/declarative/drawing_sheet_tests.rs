@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A sheet fits its window, keeps the point under the pointer, and has dashes that continue.
 
-use super::{SheetView, dashes};
+use super::SheetView;
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::declarative::sheet_canvas::dashes;
 
 const AREA: WorkspaceArea = WorkspaceArea {
     left: 100.,
@@ -10,7 +11,7 @@ const AREA: WorkspaceArea = WorkspaceArea {
     right: 948.,
     bottom: 698.,
 };
-const A3: [f32; 2] = [420., 297.];
+const A3: [f64; 2] = [420., 297.];
 
 #[test]
 fn a_new_sheet_fits_its_window_with_its_lower_left_corner_at_zero() {

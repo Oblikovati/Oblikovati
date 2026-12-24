@@ -42,6 +42,7 @@ mod point_cloud_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
 mod runtime_source_tests;
+pub(super) mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
 mod shell_panels_tests;
@@ -57,7 +58,7 @@ mod sketch_grid_tests;
 mod sketch_marks_tests;
 mod sketch_overlay_tests;
 mod sketch_report_tests;
-mod sketch_tool_input_tests;
+pub(super) mod sketch_tool_input_tests;
 mod slow_frame_click_tests;
 mod spatial_sketch_tests;
 mod surface_shading_tests;
@@ -106,7 +107,7 @@ pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     })
 }
 
-pub(super) fn call_wire<F: oblikovati_workspace::DocumentFiles>(
+pub(in crate::runtime) fn call_wire<F: oblikovati_workspace::DocumentFiles>(
     rt: &mut DesktopRuntime<F>,
     method: &str,
     args: Value,

@@ -171,5 +171,16 @@ fn the_browser_shows_the_real_sheets_and_changes_the_active_one() {
     };
     assert_eq!(run(&mut rt, delete).0, first);
     run(&mut rt, GuiDrawingSheetAction::PasteSheet { drawing });
-    assert!(rt.status_message().starts_with("PasteSheet is not"));
+    assert!(rt.status_message().contains("expected a copied sheet"));
+    let sheet_index = 0;
+    let copy = GuiDrawingSheetAction::CopySheet {
+        drawing,
+        sheet_index,
+    };
+    run(&mut rt, copy);
+    let (pasted, active) = run(&mut rt, GuiDrawingSheetAction::PasteSheet { drawing });
+    assert_eq!((pasted.len(), active), (2, 0));
+    assert!(pasted[1].starts_with("Copy of"), "{pasted:?}");
+    rt.start_command("Edit.Undo").unwrap();
+    assert_eq!(sheets(&mut rt, drawing).0, first);
 }

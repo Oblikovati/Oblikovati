@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive Drawing `FeatureSlice` / `CommandSlice` registry and `drawing.*` wire entrypoint.
 
-mod sheet_picture;
+mod followed_dimensions;
 #[cfg(test)]
-mod sheet_picture_tests;
+mod followed_dimensions_tests;
+mod panel_commit;
+mod sheet_drawing;
+mod sheet_model;
 mod spec;
 mod spec_table;
+mod spec_table_annotations;
 mod spec_table_views;
+mod spec_view_fields;
 mod tool;
 mod wire;
 mod wire_annotations_ext;
@@ -20,6 +25,7 @@ mod wire_dimensions_fmt;
 mod wire_dxf;
 #[cfg(test)]
 mod wire_dxf_tests;
+mod wire_radial_dimensions;
 mod wire_sheet_formats;
 mod wire_sheets;
 mod wire_view_geom;
@@ -27,7 +33,7 @@ mod wire_view_geom;
 mod wire_view_geom_tests;
 mod wire_views_ext;
 
-pub use sheet_picture::SheetPicture;
+pub use sheet_model::DrawingSheetModel;
 pub use wire::DRAWING_COMMAND_METHODS;
 
 use crate::{
@@ -38,7 +44,7 @@ use oblikovati_command_core::{
     BindableOperation, CommandBarGrammar, CommandDescriptor, CommandSlice, FeatureSlice,
     InteractiveTool, PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId, SheetScene};
 use oblikovati_part::EvaluatedPart;
 use spec::{build_bindings, build_descriptor, build_grammar, build_panel, drawing_recipe_codec};
 use spec_table::spec_for;
@@ -62,6 +68,9 @@ pub enum DrawingCommandKind {
     AddNote,
     AddCenterline,
     SetStandard,
+    LeaderText,
+    GeneralTable,
+    GeneralDimension,
 }
 
 impl DrawingCommandKind {
@@ -81,6 +90,9 @@ impl DrawingCommandKind {
         Self::AddNote,
         Self::AddCenterline,
         Self::SetStandard,
+        Self::LeaderText,
+        Self::GeneralTable,
+        Self::GeneralDimension,
     ];
 
     /// Return the canonical command identifier for this drawing command slice.
@@ -240,6 +252,127 @@ impl DrawingCommandSlice {
         wire::dispatch_wire(doc, source_part, source_params, method, request_json)
     }
 
+    /// Put the item of a finished panel on the active sheet. `source` is the text of the file
+    /// that the panel names. The reply tells the user what changed.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandSlice, Surface, ToolLaunchMode, ToolPick};
+    /// use oblikovati_drawing::{DrawingCommandKind, DrawingCommandSlice, DrawingDocument};
+    /// let slice = DrawingCommandSlice::new(DrawingCommandKind::GeneralTable);
+    /// let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else { return };
+    /// tool.on_viewport_pick(ToolPick::Point2D([80.0, 220.0]));
+    /// let mut drawing = DrawingDocument::new();
+    /// DrawingCommandSlice::commit_panel(&mut drawing, tool.as_ref(), None).unwrap();
+    /// assert_eq!(drawing.sheets()[0].annotations.len(), 1);
+    /// ```
+    pub fn commit_panel(
+        doc: &mut DrawingDocument,
+        tool: &dyn InteractiveTool,
+        source: Option<&str>,
+    ) -> Result<String, DomainError> {
+        panel_commit::commit_panel(doc, tool, source)
+    }
+
+    /// The panel of a dimension of the active sheet, with the values that the dimension has now.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let missing = DrawingCommandSlice::dimension_tool(&DrawingDocument::new(), "DIM1");
+    /// assert!(missing.is_err());
+    /// ```
+    pub fn dimension_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::dimension_tool(doc, name)
+    }
+
+    /// The panel of a view of the drawing, with the values that the view has now. `ordinal` is the
+    /// one-based position of the view, counted through all sheets.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::view_tool(&DrawingDocument::new(), 1).is_err());
+    /// ```
+    pub fn view_tool(
+        doc: &DrawingDocument,
+        ordinal: u64,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::view_tool(doc, ordinal)
+    }
+
+    /// The panel of the table at a point of the active sheet, or `None` where the sheet has no
+    /// table.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let tool = DrawingCommandSlice::table_tool_at(&DrawingDocument::new(), [10.0, 10.0]);
+    /// assert!(tool.unwrap().is_none(), "a new sheet has no table");
+    /// ```
+    pub fn table_tool_at(
+        doc: &DrawingDocument,
+        point_mm: [f64; 2],
+    ) -> Result<Option<Box<dyn InteractiveTool>>, DomainError> {
+        let tables = doc.general_tables_on_sheet(doc.active_sheet());
+        let found = sheet_drawing::table_at(&tables, point_mm);
+        found
+            .map(|index| panel_commit::table_tool(doc, index))
+            .transpose()
+    }
+
+    /// The panel of a sheet, with the values that the sheet has now. `ordinal` is the one-based
+    /// position of the sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let tool = DrawingCommandSlice::sheet_tool(&DrawingDocument::new(), 1).unwrap();
+    /// assert_eq!(tool.command_id(), "Drawing.AddSheet");
+    /// ```
+    pub fn sheet_tool(
+        doc: &DrawingDocument,
+        ordinal: u64,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::sheet_tool(doc, ordinal)
+    }
+
+    /// All that the active sheet shows now, in sheet millimetres.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingSheetModel};
+    /// let model = DrawingSheetModel::default();
+    /// let scene = DrawingCommandSlice::sheet_scene(&DrawingDocument::new(), &model).unwrap();
+    /// assert_eq!(scene.size_mm, [420.0, 297.0]);
+    /// ```
+    pub fn sheet_scene(
+        doc: &DrawingDocument,
+        model: &DrawingSheetModel<'_>,
+    ) -> Result<SheetScene, DomainError> {
+        sheet_drawing::sheet_scene(doc, model)
+    }
+
+    /// Answer `drawing.exportDXF`: write the active sheet, as the display shows it, to a file.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument, DrawingSheetModel};
+    /// let (drawing, model) = (DrawingDocument::new(), DrawingSheetModel::default());
+    /// let refused = DrawingCommandSlice::export_dxf(&drawing, &model, r#"{"path": ""}"#);
+    /// assert!(refused.is_err());
+    /// ```
+    pub fn export_dxf(
+        doc: &DrawingDocument,
+        model: &DrawingSheetModel<'_>,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire_sheet_formats::export_dxf(doc, model, request_json)
+    }
+
     /// Dispatch a read-only `drawing.*` wire query without mutating the document.
     ///
     /// # Example
@@ -346,6 +479,6 @@ fn evaluate_drawing_slice(
     active
         .views
         .iter()
-        .map(|view| DrawingProjectionService::project_part(view, part))
+        .map(|view| DrawingProjectionService::project_part_on_sheet(&active.views, view, part))
         .collect()
 }

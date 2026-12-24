@@ -6,7 +6,7 @@ use super::{
     section_view_modals, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
     sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{Defect, DocumentId};
 use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::ViewportEvent;
 
@@ -15,6 +15,8 @@ use oblikovati_viewport::ViewportEvent;
 pub(super) struct RuntimeFrameState {
     pub(super) last_scene_stamp: Option<(DocumentId, u64, u64)>,
     pub(super) scene_dirty: bool,
+    /// The section cuts of the last scene that have no cap.
+    pub(super) cap_defects: Vec<Defect>,
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
     pub(super) pending_events: Vec<ViewportEvent>,
@@ -74,6 +76,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) marks: sketch_marks::SketchMarkState,
     pub(super) viewport_menu: marking_menu::ViewportMenuState,
     pub(super) annotations: Vec<oblikovati_command_core::SketchAnnotation>,
+    pub(super) sheet_tool: shell_actions::sheet_tools::SheetToolState,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,

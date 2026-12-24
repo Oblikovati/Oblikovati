@@ -1,46 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The sheet of a drawing in a window: draw it, move over it, and pick a point on it (#4421).
+//! The sheet of a drawing in a window: show it, move over it, and pick a point on it (#4399, #4421).
+//!
+//! The main window and the window of a detached drawing use the same view.
 
-use crate::application::document_creation::workspaces::{
-    LINE_COLOR as INK_COLOR, SHEET_COLOR as PAPER_COLOR, WorkspaceArea,
-};
-use imgui::{DrawListMut, MouseButton, Ui};
+use super::sheet_canvas::SheetPainter;
+use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::{MouseButton, Ui};
+use oblikovati_foundation::{SheetInk, SheetScene};
+use std::sync::Arc;
 
 /// The free space around a sheet that fits its window, in logical pixels.
 const SHEET_MARGIN: f32 = 24.;
 const ZOOM_LIMITS: [f32; 2] = [0.1, 200.];
 const ZOOM_PER_NOTCH: f32 = 1.15;
-/// Length of a dash and of the space after it, in sheet millimetres.
-const DASH_MM: [f32; 2] = [2.5, 1.25];
-const LABEL_HEIGHT_MM: f32 = 3.5;
-/// Below this height a label is a smudge that costs a font scale.
-const SMALLEST_LABEL_PIXELS: f32 = 2.;
 
 #[cfg(test)]
 #[path = "drawing_sheet_tests.rs"]
 mod tests;
 
-/// One line of a sheet in millimetres from the lower left corner.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiSheetStroke {
-    pub points_mm: Vec<[f32; 2]>,
-    pub hidden: bool,
-}
-
-/// One text of a sheet; the position is its lower left corner.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiSheetLabel {
-    pub position_mm: [f32; 2],
-    pub text: String,
-}
-
 /// The active sheet of a drawing, or the reason why it cannot show.
+pub type GuiDrawingSheet = Result<Arc<SheetScene>, String>;
+
+/// The running drawing command, as the sheet shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuiDrawingSheet {
-    pub size_mm: [f32; 2],
-    pub strokes: Vec<GuiSheetStroke>,
-    pub labels: Vec<GuiSheetLabel>,
-    pub issue: Option<String>,
+pub struct GuiSheetTool {
+    /// The selected geometry and the result at the pointer, in sheet millimetres.
+    pub preview: Vec<(SheetInk, Vec<[f64; 2]>)>,
+    /// If the preview changes with the pointer; the view then reports each movement.
+    pub follows_pointer: bool,
 }
 
 /// A click on a sheet.
@@ -48,6 +36,8 @@ pub struct GuiDrawingSheet {
 pub struct GuiSheetPick {
     pub drawing: u64,
     pub sheet_mm: [f64; 2],
+    /// The length on the sheet of one logical pixel; the reach of a pick depends on the zoom.
+    pub mm_per_pixel: f64,
     pub double_click: bool,
 }
 
@@ -55,25 +45,20 @@ pub struct GuiSheetPick {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SheetPlacement {
     /// The lower left corner of the sheet, in logical pixels.
-    origin: [f32; 2],
-    pixels_per_mm: f32,
+    origin: [f64; 2],
+    pub(super) pixels_per_mm: f64,
 }
 
 impl SheetPlacement {
     /// A sheet measures upward and a window measures downward.
-    fn to_window(self, point_mm: [f32; 2]) -> [f32; 2] {
-        [
-            self.origin[0] + point_mm[0] * self.pixels_per_mm,
-            self.origin[1] - point_mm[1] * self.pixels_per_mm,
-        ]
+    pub(super) fn to_window(self, [x, y]: [f64; 2]) -> [f32; 2] {
+        let scale = self.pixels_per_mm;
+        [self.origin[0] + x * scale, self.origin[1] - y * scale].map(|value| value as f32)
     }
 
     pub(crate) fn to_sheet(self, point: [f32; 2]) -> [f64; 2] {
-        let scale = f64::from(self.pixels_per_mm);
-        [
-            f64::from(point[0] - self.origin[0]) / scale,
-            f64::from(self.origin[1] - point[1]) / scale,
-        ]
+        let [x, y] = point.map(f64::from);
+        [x - self.origin[0], self.origin[1] - y].map(|length| length / self.pixels_per_mm)
     }
 }
 
@@ -83,6 +68,7 @@ pub(crate) struct SheetView {
     drawing: Option<u64>,
     zoom: f32,
     offset: [f32; 2],
+    pointer: [f32; 2],
 }
 
 impl Default for SheetView {
@@ -91,65 +77,91 @@ impl Default for SheetView {
             drawing: None,
             zoom: 1.,
             offset: [0.; 2],
+            pointer: [0.; 2],
         }
     }
 }
 
 impl SheetView {
-    /// Draw `sheet` in `area` of the current window and return the click on it.
+    /// Show the sheet of `drawing` in `area` of the current window, with the clicks on it.
     pub(crate) fn show(
         &mut self,
         ui: &Ui,
-        area: WorkspaceArea,
-        drawing: u64,
-        sheet: &GuiDrawingSheet,
-    ) -> Option<GuiSheetPick> {
+        (area, drawing): (WorkspaceArea, u64),
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if self.drawing != Some(drawing) {
             *self = Self::default();
             self.drawing = Some(drawing);
         }
-        if let Some(issue) = &sheet.issue {
-            centered_text(ui, area, issue);
-            return None;
-        }
+        let scene = match state.drawing_sheets.get(&drawing) {
+            Some(Ok(scene)) => scene,
+            Some(Err(issue)) => return centered_text(ui, area, issue),
+            None => return centered_text(ui, area, "The sheet is not ready."),
+        };
         let under_pointer = ui.is_window_hovered() && contains(area, ui.io().mouse_pos);
         if under_pointer {
-            self.navigate(ui, area, sheet.size_mm);
+            self.navigate(ui, area, scene.size_mm);
         }
-        let placement = self.placement(area, sheet.size_mm);
+        let placement = self.placement(area, scene.size_mm);
+        // A command runs only on the drawing in front.
+        let tool = (state.document == Some(drawing)).then_some(&state.sheet_tool);
+        let preview = tool.map_or(&[][..], |tool| &tool.preview);
         let list = ui.get_window_draw_list();
-        let corners = ([area.left, area.top], [area.right, area.bottom]);
-        list.with_clip_rect_intersect(corners.0, corners.1, || {
-            draw_lines(&list, placement, sheet);
-            draw_labels(ui, placement, sheet);
+        list.with_clip_rect_intersect([area.left, area.top], [area.right, area.bottom], || {
+            SheetPainter::new(ui, &list, placement).paint(scene, preview);
         });
-        let clicked = under_pointer && ui.is_mouse_clicked(MouseButton::Left);
-        clicked.then(|| GuiSheetPick {
-            drawing,
-            sheet_mm: placement.to_sheet(ui.io().mouse_pos),
-            double_click: ui.is_mouse_double_clicked(MouseButton::Left),
-        })
+        if under_pointer && on_sheet(placement.to_sheet(ui.io().mouse_pos), scene.size_mm) {
+            let follows = tool.is_some_and(|tool| tool.follows_pointer);
+            self.report_pointer(ui, (placement, drawing), follows, actions);
+        }
     }
 
-    pub(crate) fn placement(&self, area: WorkspaceArea, size_mm: [f32; 2]) -> SheetPlacement {
+    fn report_pointer(
+        &mut self,
+        ui: &Ui,
+        (placement, drawing): (SheetPlacement, u64),
+        follows: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
+        let pointer = ui.io().mouse_pos;
+        let sheet_mm = placement.to_sheet(pointer);
+        let before = std::mem::replace(&mut self.pointer, pointer);
+        if follows && before != pointer {
+            actions.push(GuiShellAction::PointAtSheet(drawing, sheet_mm));
+        }
+        if ui.is_mouse_clicked(MouseButton::Left) {
+            actions.push(GuiShellAction::PickSheet(GuiSheetPick {
+                drawing,
+                sheet_mm,
+                mm_per_pixel: placement.pixels_per_mm.recip(),
+                double_click: ui.is_mouse_double_clicked(MouseButton::Left),
+            }));
+        }
+    }
+
+    pub(crate) fn placement(&self, area: WorkspaceArea, size_mm: [f64; 2]) -> SheetPlacement {
         let room = [area.right - area.left, area.bottom - area.top];
-        let fit = [0, 1].map(|axis| (room[axis] - 2. * SHEET_MARGIN).max(1.) / size_mm[axis]);
-        let pixels_per_mm = fit[0].min(fit[1]) * self.zoom;
+        let room = room.map(|side| f64::from((side - 2. * SHEET_MARGIN).max(1.)));
+        let fit = (room[0] / size_mm[0]).min(room[1] / size_mm[1]);
+        let pixels_per_mm = fit * f64::from(self.zoom);
         let center = [
             (area.left + area.right) * 0.5 + self.offset[0],
             (area.top + area.bottom) * 0.5 + self.offset[1],
         ];
+        let [x, y] = center.map(f64::from);
         SheetPlacement {
             origin: [
-                center[0] - size_mm[0] * pixels_per_mm * 0.5,
-                center[1] + size_mm[1] * pixels_per_mm * 0.5,
+                x - size_mm[0] * pixels_per_mm * 0.5,
+                y + size_mm[1] * pixels_per_mm * 0.5,
             ],
             pixels_per_mm,
         }
     }
 
     /// The wheel changes the zoom, the middle button moves the sheet or, with two clicks, fits it.
-    fn navigate(&mut self, ui: &Ui, area: WorkspaceArea, size_mm: [f32; 2]) {
+    fn navigate(&mut self, ui: &Ui, area: WorkspaceArea, size_mm: [f64; 2]) {
         if ui.is_mouse_double_clicked(MouseButton::Middle) {
             (self.zoom, self.offset) = (1., [0.; 2]);
             return;
@@ -168,21 +180,26 @@ impl SheetView {
     pub(crate) fn zoom_at(
         &mut self,
         area: WorkspaceArea,
-        size_mm: [f32; 2],
+        size_mm: [f64; 2],
         pointer: [f32; 2],
         notches: f32,
     ) {
         let held = self.placement(area, size_mm).to_sheet(pointer);
         let zoom = self.zoom * ZOOM_PER_NOTCH.powf(notches);
         self.zoom = zoom.clamp(ZOOM_LIMITS[0], ZOOM_LIMITS[1]);
-        let placed = self.placement(area, size_mm);
-        let moved = placed.to_window(held.map(|value| value as f32));
+        let moved = self.placement(area, size_mm).to_window(held);
         self.offset = [0, 1].map(|axis| self.offset[axis] + pointer[axis] - moved[axis]);
     }
 }
 
 fn contains(area: WorkspaceArea, point: [f32; 2]) -> bool {
     (area.left..area.right).contains(&point[0]) && (area.top..area.bottom).contains(&point[1])
+}
+
+fn on_sheet(point: [f64; 2], size_mm: [f64; 2]) -> bool {
+    [0, 1]
+        .iter()
+        .all(|k| (0.0..=size_mm[*k]).contains(&point[*k]))
 }
 
 /// Put one line of text in the middle of `area`.
@@ -194,62 +211,4 @@ pub(crate) fn centered_text(ui: &Ui, area: WorkspaceArea, text: &str) {
     ];
     let color = ui.style_color(imgui::StyleColor::Text);
     crate::widget_abi::literal_text(ui, position, color, text);
-}
-
-fn draw_lines(list: &DrawListMut<'_>, placement: SheetPlacement, sheet: &GuiDrawingSheet) {
-    let corners = [[0.; 2], sheet.size_mm].map(|corner| placement.to_window(corner));
-    list.add_rect(corners[0], corners[1], PAPER_COLOR)
-        .filled(true)
-        .build();
-    for stroke in &sheet.strokes {
-        let points = stroke.points_mm.iter();
-        let points: Vec<_> = points.map(|point| placement.to_window(*point)).collect();
-        if !stroke.hidden {
-            list.add_polyline(points, INK_COLOR).build();
-            continue;
-        }
-        let dash = DASH_MM.map(|length| length * placement.pixels_per_mm);
-        for [start, end] in dashes(&points, dash) {
-            list.add_line(start, end, INK_COLOR).build();
-        }
-    }
-}
-
-fn draw_labels(ui: &Ui, placement: SheetPlacement, sheet: &GuiDrawingSheet) {
-    let height = LABEL_HEIGHT_MM * placement.pixels_per_mm;
-    if height < SMALLEST_LABEL_PIXELS {
-        return;
-    }
-    ui.set_window_font_scale(1.);
-    ui.set_window_font_scale(height / ui.current_font_size());
-    for label in &sheet.labels {
-        let [x, bottom] = placement.to_window(label.position_mm);
-        crate::widget_abi::literal_text(ui, [x, bottom - height], INK_COLOR, &label.text);
-    }
-    ui.set_window_font_scale(1.);
-}
-
-/// The dashes along a line; the pattern continues around its corners.
-pub(crate) fn dashes(points: &[[f32; 2]], [dash, space]: [f32; 2]) -> Vec<[[f32; 2]; 2]> {
-    let period = dash + space;
-    let mut drawn = Vec::new();
-    let mut phase = 0.;
-    for pair in points.windows(2) {
-        let [start, end] = [pair[0], pair[1]];
-        let length = (end[0] - start[0]).hypot(end[1] - start[1]);
-        let at = |distance: f32| {
-            let part = distance / length;
-            [0, 1].map(|axis| start[axis] + (end[axis] - start[axis]) * part)
-        };
-        let mut from = -phase;
-        while from < length {
-            let to = (from + dash).min(length);
-            if to > 0. {
-                drawn.push([at(from.max(0.)), at(to)]);
-            }
-            from += period;
-        }
-        phase = (phase + length) % period;
-    }
-    drawn
 }

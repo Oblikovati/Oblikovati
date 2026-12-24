@@ -249,6 +249,12 @@ void oblikovati_gui_literal_text(const unsigned char* text, std::size_t length,
     ImDrawList* draw = background ? ImGui::GetBackgroundDrawList() : ImGui::GetWindowDrawList();
     draw->AddText(ImVec2(x, y), color, begin, begin + length);
 }
+void oblikovati_gui_sized_text(const unsigned char* text, std::size_t length,
+                              float x, float y, float height, unsigned int color) {
+    const char* begin = reinterpret_cast<const char*>(text);
+    ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), height, ImVec2(x, y), color,
+                                        begin, begin + length);
+}
 std::uint32_t oblikovati_gui_draw_dock_tab_actions() {
     ImGuiContext* context = ImGui::GetCurrentContext();
     if (!context) return 0;

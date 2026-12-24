@@ -4,7 +4,8 @@
 //! Dear ImGui draws one window for each context, thus each drawing window has its own context.
 //! That context is active only between two frames of the main window.
 
-use super::drawing_sheet::{SheetView, centered_text};
+use super::drawing_sheet::SheetView;
+use crate::accessible_controls::AccessibleControls;
 use crate::application::{document_creation::workspaces::WorkspaceArea, document_tabs::TabMenu};
 use crate::{GuiCommandState, GuiFrame, GuiInputEvent, GuiShellAction, GuiTextureResources};
 use imgui::{Condition, Context, SuspendedContext, Ui, WindowFlags, sys};
@@ -137,7 +138,7 @@ impl GuiDetachedDrawing {
         actions: &mut Vec<GuiShellAction>,
     ) {
         if let Some(_bar) = ui.tab_bar("##detached-tabs") {
-            let _tab = ui.tab_item(&row.name);
+            let _tab = ui.page_tab(&row.name);
             self.menu.popup(ui, state, row, actions);
         }
         let area = WorkspaceArea {
@@ -146,13 +147,9 @@ impl GuiDetachedDrawing {
             right: size[0],
             bottom: size[1],
         };
-        let pick = match state.drawing_sheets.get(&row.id) {
-            Some(sheet) => self.sheet_view.show(ui, area, row.id, sheet),
-            None => {
-                centered_text(ui, area, "The sheet is not ready.");
-                None
-            }
-        };
+        let mut on_sheet = Vec::new();
+        self.sheet_view
+            .show(ui, (area, row.id), state, &mut on_sheet);
         let clicked = ui.is_window_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
         if clicked && state.document != Some(row.id) {
             // The first click gives the browser and the ribbon to the drawing.
@@ -162,7 +159,7 @@ impl GuiDetachedDrawing {
             }));
             return;
         }
-        actions.extend(pick.map(GuiShellAction::PickSheet));
+        actions.extend(on_sheet);
     }
 }
 

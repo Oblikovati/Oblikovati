@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Paints a sheet scene in the current window (#4399).
+
+use super::drawing_sheet::SheetPlacement;
+use crate::GuiAccessibleRole;
+use imgui::{DrawListMut, Ui};
+use oblikovati_foundation::{SheetInk, SheetScene, SheetText};
+
+const PAPER: [f32; 4] = [0.97, 0.97, 0.95, 1.0];
+/// Length of a dash and of the space after it, in sheet millimetres.
+const DASH_MM: [f64; 2] = [2.5, 1.25];
+/// A drafting height is the height of a capital letter, and a font has also space for descenders.
+const FONT_PER_LETTER: f64 = 1.4;
+/// Below this height a text is a smudge that costs time.
+const SMALLEST_TEXT_PIXELS: f32 = 2.;
+const NAME: &str = "Drawing Sheet Canvas";
+
+type Line = (SheetInk, Vec<[f64; 2]>);
+
+pub(super) struct SheetPainter<'a> {
+    ui: &'a Ui,
+    list: &'a DrawListMut<'a>,
+    place: SheetPlacement,
+}
+
+impl<'a> SheetPainter<'a> {
+    pub(super) fn new(ui: &'a Ui, list: &'a DrawListMut<'a>, place: SheetPlacement) -> Self {
+        Self { ui, list, place }
+    }
+
+    pub(super) fn paint(&self, scene: &SheetScene, preview: &[Line]) {
+        self.paper(scene.size_mm);
+        for (ink, points) in scene.strokes.iter().chain(preview) {
+            self.stroke(*ink, points);
+        }
+        for text in &scene.texts {
+            self.text(text);
+        }
+    }
+
+    fn paper(&self, [width, height]: [f64; 2]) {
+        let [min, max] = [[0.0, height], [width, 0.0]].map(|corner| self.place.to_window(corner));
+        self.list.add_rect(min, max, PAPER).filled(true).build();
+        record(NAME, min, max);
+    }
+
+    fn stroke(&self, ink: SheetInk, points: &[[f64; 2]]) {
+        let points = points.iter().map(|at| self.place.to_window(*at));
+        let points: Vec<_> = points.collect();
+        if ink != SheetInk::Hidden {
+            let line = self.list.add_polyline(points, colour(ink));
+            line.thickness(thickness(ink)).build();
+            return;
+        }
+        let dash = DASH_MM.map(|length| (length * self.place.pixels_per_mm) as f32);
+        for [start, end] in dashes(&points, dash) {
+            self.list.add_line(start, end, colour(ink)).build();
+        }
+    }
+
+    fn text(&self, text: &SheetText) {
+        let height = (text.height_mm * FONT_PER_LETTER * self.place.pixels_per_mm) as f32;
+        if height < SMALLEST_TEXT_PIXELS {
+            return;
+        }
+        let factor = height / self.ui.current_font_size();
+        let size = self.ui.calc_text_size(&text.text).map(|side| side * factor);
+        let [x, y] = self.place.to_window(text.position_mm);
+        let corner = if text.centred {
+            [x - 0.5 * size[0], y - 0.5 * size[1]]
+        } else {
+            [x, y - size[1]]
+        };
+        crate::widget_abi::sized_text(self.ui, corner, height, colour(text.ink), &text.text);
+        record(
+            &text.text,
+            corner,
+            [corner[0] + size[0], corner[1] + size[1]],
+        );
+    }
+}
+
+fn record(name: &str, min: [f32; 2], max: [f32; 2]) {
+    let bounds = [min[0], min[1], max[0], max[1]];
+    let role = GuiAccessibleRole::StaticText;
+    crate::accessibility::record_widget(role, name, bounds, true, false);
+}
+
+fn colour(ink: SheetInk) -> [f32; 4] {
+    match ink {
+        SheetInk::Border => [0.25, 0.25, 0.28, 1.0],
+        SheetInk::Visible => [0.08, 0.08, 0.10, 1.0],
+        SheetInk::Hidden | SheetInk::Symbol => [0.40, 0.40, 0.44, 1.0],
+        SheetInk::Sketch => [0.10, 0.35, 0.85, 1.0],
+        SheetInk::Annotation | SheetInk::Dimension => [0.12, 0.20, 0.45, 1.0],
+        SheetInk::Lost => [0.80, 0.10, 0.50, 1.0],
+    }
+}
+
+fn thickness(ink: SheetInk) -> f32 {
+    if ink == SheetInk::Visible { 1.6 } else { 1.0 }
+}
+
+/// The dashes along a line; the pattern continues around its corners.
+pub(super) fn dashes(points: &[[f32; 2]], [dash, space]: [f32; 2]) -> Vec<[[f32; 2]; 2]> {
+    let period = dash + space;
+    let mut drawn = Vec::new();
+    let mut phase = 0.;
+    for pair in points.windows(2) {
+        let [start, end] = [pair[0], pair[1]];
+        let length = (end[0] - start[0]).hypot(end[1] - start[1]);
+        let at = |distance: f32| {
+            let part = distance / length;
+            [0, 1].map(|axis| start[axis] + (end[axis] - start[axis]) * part)
+        };
+        let mut from = -phase;
+        while from < length {
+            let to = (from + dash).min(length);
+            if to > 0. {
+                drawn.push([at(from.max(0.)), at(to)]);
+            }
+            from += period;
+        }
+        phase = (phase + length) % period;
+    }
+    drawn
+}

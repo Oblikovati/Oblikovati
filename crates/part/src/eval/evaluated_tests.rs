@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for `EvaluatedPart` queries (`bounds_center`, `sample_hlr_polylines`,
-//! `project_hlr`, `assembly_body_summaries`, ray picking, tessellation) and document invariants.
+//! Unit tests for `EvaluatedPart` queries (`bounds_center`, `hlr_curves`,
+//! `assembly_body_summaries`, ray picking, tessellation) and document invariants.
 
 use crate::{
     DrawingProjectionFrame, PartDocument, PartEvaluationService, PartFeatureDefinition,
     PrismMeshOptions, PrismResolution, PrismResolutionPolicy, SketchPrismSelection,
 };
-use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentId};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentId, PlanarCurve};
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchPlane, SketchPlaneOptions};
 
 /// Two copies that changed apart can have the same generation, but not the same result (#4308).
@@ -31,14 +31,6 @@ fn box_part(
     DocumentSketchId,
     SketchPrismSelection,
 ) {
-    let mut part = PartDocument::new(DocumentId::new(900).unwrap(), "EvalUnit");
-    let plane = SketchPlane::new(
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        SketchPlaneOptions::default(),
-    )
-    .unwrap();
     let recipe = serde_json::json!({
         "version": 5,
         "points": [
@@ -53,6 +45,27 @@ fn box_part(
         "entity_order": [1, 2, 3, 4, 5, 6, 7, 8],
         "construction_curves": [], "centerlines": [], "dimension_placements": []
     });
+    extruded(recipe, size)
+}
+
+/// A part with the first profile of a sketch on the XY plane, extruded along Z.
+pub(super) fn extruded(
+    recipe: serde_json::Value,
+    height: f64,
+) -> (
+    PartDocument,
+    FeatureId,
+    DocumentSketchId,
+    SketchPrismSelection,
+) {
+    let mut part = PartDocument::new(DocumentId::new(900).unwrap(), "EvalUnit");
+    let plane = SketchPlane::new(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        SketchPlaneOptions::default(),
+    )
+    .unwrap();
     let sk = part
         .add_sketch(
             "Base",
@@ -77,7 +90,7 @@ fn box_part(
     let fid = part
         .append_feature(
             "Box",
-            PartFeatureDefinition::extrude_new_body(sk, sel.clone(), size, 0.0).unwrap(),
+            PartFeatureDefinition::extrude_new_body(sk, sel.clone(), height, 0.0).unwrap(),
         )
         .unwrap();
     (part, fid, sk, sel)
@@ -104,11 +117,10 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
         normal: [0.0, 0.0, 1.0],
         x_direction: [1.0, 0.0, 0.0],
     };
-    let [vis, hid] = eval.sample_hlr_polylines(frame, 0.05).unwrap();
+    let [vis, hid] = eval.hlr_curves(frame, 0.05).unwrap();
     assert!(!vis.is_empty());
-    assert!(vis.iter().all(|p| p.len() >= 2));
-    assert!(hid.iter().all(|p| p.len() >= 2));
-    assert!(eval.sample_hlr_polylines(frame, -1.0).is_err());
+    let straight = |curve: &PlanarCurve| matches!(curve, PlanarCurve::Segment { .. });
+    assert!(vis.iter().chain(&hid).all(straight));
 
     let summaries = eval.assembly_body_summaries().unwrap();
     assert_eq!(summaries.len(), 1);
@@ -173,9 +185,10 @@ fn evaluated_part_hlr_bounds_center_and_body_queries() {
         normal: [0.0, 0.0, 1.0],
         x_direction: [1.0, 0.0, 0.0],
     };
-    let [mvis, _mhid] = crate::EvaluatedPart::sample_transformed_hlr_polylines(
+    let [mvis, _mhid] = crate::EvaluatedPart::transformed_hlr_curves(
         &[(&eval, id_m), (&eval, mirrored_scaled)],
         multi_frame,
+        true,
         0.05,
     )
     .unwrap();

@@ -2,23 +2,19 @@
 //! Advanced transient B-Rep operations: section, deleteFaces, silhouette, offsetFaces,
 //! ruledSurface, imprint, and identicalBodies (#4217).
 use super::{TransientBrepRegistry, brep_stats, wire_chains::assemble_wire_body, xyz_arg};
-use crate::kernel::body_queries::collect_unique_shapes;
+use crate::kernel::{body_queries::collect_unique_shapes, face_outline::face_outline};
 use martensite_tkbo::brep_algo_api::{BRepAlgoAPISection, BRepAlgoAPISplitter};
 use martensite_tkbrep::{
     brep::BRepBuilder,
-    brep_adaptor::BRepAdaptorSurface,
     topods::{self, Compound, Shape, Shell},
 };
 use martensite_tkernel::{message::ProgressRange, ncollection::List};
-use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::ShapeEnum};
-use martensite_tkmath::{
-    geom_abs::SurfaceType,
-    gp::{Axis2, Circle3, Direction3, Plane3, Point3},
-};
+use martensite_tkg3d::top_abs::ShapeEnum;
+use martensite_tkmath::gp::{Direction3, Plane3, Point3};
 use martensite_tkoffset::brep_offset_api::{
     BRepOffsetAPIMakeOffsetShape, BRepOffsetAPIThruSections,
 };
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeShape};
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 use oblikovati_api::wire::{BrepHandleResult, BrepImprintResult, BrepWiresResult};
 
 impl TransientBrepRegistry {
@@ -267,61 +263,15 @@ fn compute_face_silhouette_edges(
     view_dir: [f64; 3],
     include_boundary: bool,
 ) -> Result<Vec<Shape>, String> {
-    let mut out = Vec::new();
-    let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-    let surf = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
-    let kind = surf.get_type().map_err(|cause| cause.to_string())?;
-    match kind {
-        SurfaceType::Cylinder => {
-            let cyl = surf.cylinder().map_err(|cause| cause.to_string())?;
-            let axis = cyl.axis().direction();
-            let ax = [axis.x(), axis.y(), axis.z()];
-            let perp = cross3(ax, view_dir);
-            if let Some(side) = normalize3(perp) {
-                let loc = cyl.location();
-                let r = cyl.radius();
-                let v0 = surf
-                    .first_v_parameter()
-                    .map_err(|cause| cause.to_string())?;
-                let v1 = surf.last_v_parameter().map_err(|cause| cause.to_string())?;
-                for sign in [1.0, -1.0] {
-                    let p0 = Point3::new(
-                        loc.x() + sign * r * side[0] + v0 * ax[0],
-                        loc.y() + sign * r * side[1] + v0 * ax[1],
-                        loc.z() + sign * r * side[2] + v0 * ax[2],
-                    );
-                    let p1 = Point3::new(
-                        loc.x() + sign * r * side[0] + v1 * ax[0],
-                        loc.y() + sign * r * side[1] + v1 * ax[1],
-                        loc.z() + sign * r * side[2] + v1 * ax[2],
-                    );
-                    if let Ok(maker) = BRepBuilderAPIMakeEdge::from_points(p0, p1)
-                        && let Ok(edge) = maker.edge()
-                    {
-                        out.push(Shape::from(edge));
-                    }
-                }
-            }
-        }
-        SurfaceType::Sphere => {
-            let sph = surf.sphere().map_err(|cause| cause.to_string())?;
-            let dir = Direction3::new(view_dir[0], view_dir[1], view_dir[2])
-                .map_err(|cause| cause.to_string())?;
-            let frame = Axis2::new(sph.location(), dir).map_err(|cause| cause.to_string())?;
-            let circ = Circle3::new(frame, sph.radius()).map_err(|cause| cause.to_string())?;
-            let edge = BRepBuilderAPIMakeEdge::from_circ(circ)
-                .map_err(|cause| cause.to_string())?
-                .edge()
-                .map_err(|cause| cause.to_string())?;
-            out.push(Shape::from(edge));
-        }
-        _ => {}
-    }
+    let mut edges = face_outline(face_shape, view_dir)?.interior;
     if include_boundary {
-        let boundary = collect_unique_shapes(face_shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-        out.extend(boundary);
+        edges.extend(collect_unique_shapes(
+            face_shape,
+            ShapeEnum::Edge,
+            ShapeEnum::Shape,
+        )?);
     }
-    Ok(out)
+    Ok(edges)
 }
 
 fn build_shell_from_faces(faces: &[Shape]) -> Result<Shape, String> {
@@ -381,5 +331,3 @@ fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
     }
     Some([v[0] / len, v[1] / len, v[2] / len])
 }
-
-use crate::vec3::cross as cross3;

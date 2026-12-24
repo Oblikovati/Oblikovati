@@ -337,13 +337,13 @@ fn run_drawing_add_sheet_commit(ws: &mut Workspace<MemoryDocumentFiles>, guids: 
     let sheets = &session.document().recipe().sheets;
     let added = sheets.iter().find(|s| s.name == "DetailSheet").unwrap();
     assert_eq!(added.paper_spelling().unwrap()[1], "portrait");
-    refuse_drawing_command_without_a_commit_route(ws);
+    refuse_drawing_command_without_its_value(ws);
 }
 
 /// "Committed" without an edit was a false result, so the commit must fail.
-fn refuse_drawing_command_without_a_commit_route(ws: &mut Workspace<MemoryDocumentFiles>) {
+fn refuse_drawing_command_without_its_value(ws: &mut Workspace<MemoryDocumentFiles>) {
     ws.start_command_in_repl("Drawing.SetModelReference", ToolLaunchMode::Create)
         .unwrap();
     let error = ws.commit_active_tool(false).unwrap_err().to_string();
-    assert!(error.contains("Drawing.SetModelReference"), "{error}");
+    assert!(error.contains("the file of a part"), "{error}");
 }

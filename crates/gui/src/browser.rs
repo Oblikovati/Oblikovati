@@ -208,6 +208,8 @@ impl BrowserTree<'_> {
                         .selected(selected)
                         .build();
                     crate::accessibility::record_tree_item(self.ui, raw_name, true);
+                    let shown = (drawing, self.state.document);
+                    drawing_tree::edit_flat_view(self.ui, shown, branch, raw_name, actions);
                     let min = self.ui.item_rect_min();
                     browser_art::prefix(
                         self.ui,

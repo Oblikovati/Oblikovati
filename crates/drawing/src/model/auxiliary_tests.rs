@@ -7,13 +7,30 @@ use oblikovati_api::types::BASE_VIEW_FRONT;
 
 #[test]
 fn auxiliary_frame_is_orthonormal_and_flips_with_side() {
-    let pos = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], 1.).unwrap();
-    let neg = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], -1.).unwrap();
+    let pos = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [0., 1.],
+        1.,
+    )
+    .unwrap();
+    let neg = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [0., 1.],
+        -1.,
+    )
+    .unwrap();
     let dot = (0..3)
         .map(|i| pos.normal[i] * pos.x_direction[i])
         .sum::<f64>();
     assert!(dot.abs() < 1e-12 && (pos.normal[0] + neg.normal[0]).abs() < 1e-12);
-    assert!(auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 0.], 1.).is_err());
+    assert!(
+        auxiliary_frame_from_parent_edge(
+            crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+            [0., 0.],
+            1.
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -22,7 +39,12 @@ fn auxiliary_scale_link_follows_parent_until_detached() {
     doc.set_model_reference("part.opd").unwrap();
     let base =
         DrawingBaseViewDefinition::new("VIEW:1", BASE_VIEW_FRONT, 0.01, [150., 150.]).unwrap();
-    let frame = auxiliary_frame_from_parent_edge(BASE_VIEW_FRONT, [0., 1.], 1.).unwrap();
+    let frame = auxiliary_frame_from_parent_edge(
+        crate::view_frame::ViewFrame::standard(BASE_VIEW_FRONT).unwrap(),
+        [0., 1.],
+        1.,
+    )
+    .unwrap();
     let aux = DrawingBaseViewDefinition::new_auxiliary(
         "A",
         "VIEW:1",

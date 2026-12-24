@@ -13,7 +13,7 @@ const ON_LINE: [f64; 2] = [2.0, 5.0];
 fn circle_and_line() -> SketchBench {
     let mut bench = SketchBench::open();
     bench.add("circle", json!({"points": [[0.0, 0.0]], "radius": "20 mm"}));
-    bench.add("line", json!({"points": [[0.0, 50.0], [40.0, 50.0]]}));
+    bench.add("line", json!({"points": [[0.0, 5.0], [4.0, 5.0]]}));
     bench
 }
 

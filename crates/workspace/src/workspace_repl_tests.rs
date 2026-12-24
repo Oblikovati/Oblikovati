@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The command line uses the parameters of the live part, and a panel value keeps its kind.
 
-use crate::panel_values::{choice_value, text_value};
+use crate::panel_values::text_value;
 use crate::{MemoryDocumentFiles, Workspace};
 use oblikovati_command_core::PanelValue;
 
@@ -48,8 +48,7 @@ fn a_value_of_another_kind_is_not_read() {
         ("mode".to_owned(), PanelValue::Choice("Join".into())),
         ("name".to_owned(), PanelValue::Text("Lid".into())),
     ]);
-    assert_eq!(choice_value(&fields, "mode"), Some("Join"));
     assert_eq!(text_value(&fields, "name").as_deref(), Some("Lid"));
-    assert_eq!(choice_value(&fields, "name"), None);
+    assert_eq!(text_value(&fields, "mode"), None);
     assert_eq!(text_value(&fields, "missing"), None);
 }

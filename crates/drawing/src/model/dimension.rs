@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Drawing general dimension definitions, tolerance formatting, and ISO 286 fit deviations.
 pub use super::arrowhead::DrawingArrowheadStyle;
+use super::dimension_anchor::DrawingEdgeAnchor;
 use super::dimension_style::DrawingDimensionStyle;
 use serde::{Deserialize, Serialize};
 
@@ -172,6 +173,11 @@ pub struct DrawingDimensionDefinition {
     pub dual_unit: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retrieved_from: Option<String>,
+    /// The model edges that the two ends follow. An end without one stays on its sheet position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_on: Option<DrawingEdgeAnchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_on: Option<DrawingEdgeAnchor>,
 }
 
 /// Formatted drawing dimension text and frame metadata for sheet rendering.
@@ -244,6 +250,8 @@ impl DrawingDimensionDefinition {
             suffix: String::new(),
             dual_unit: false,
             retrieved_from: None,
+            start_on: None,
+            end_on: None,
         }
     }
 

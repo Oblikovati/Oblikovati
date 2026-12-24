@@ -149,13 +149,23 @@ fn sheet_context_menu(
     }
     ui.separator();
     if crate::accessibility::menu_item(ui, "Base View") {
-        view.request_base_view = true;
+        actions.push(GuiShellAction::Command("Drawing.BaseView"));
     }
     if crate::accessibility::menu_item(ui, "Create Sheet Format") {
-        view.open_create_sheet_format = Some(sheet_index);
+        actions.push(GuiShellAction::DrawingSheet(
+            GuiDrawingSheetAction::CreateFormat {
+                drawing: doc_id,
+                sheet_index,
+            },
+        ));
     }
     if crate::accessibility::menu_item(ui, "Edit Sheet") {
-        view.open_edit_sheet = Some(sheet_index);
+        actions.push(GuiShellAction::DrawingSheet(
+            GuiDrawingSheetAction::EditSheet {
+                drawing: doc_id,
+                sheet_index,
+            },
+        ));
     }
     ui.separator();
     if crate::accessibility::menu_item(ui, "Expand All Children") {
