@@ -4,7 +4,7 @@
 //! The reader activates the document of the component, because only an active part gives its
 //! reference keys, and activates the assembly again after that.
 
-use super::helpers::{activate_document_id, list_occurrences, record_wire};
+use super::helpers::{list_occurrences, record_wire, show_document};
 use crate::world::BddWorld;
 use oblikovati_api::{
     types::BrepSurfaceDef,
@@ -39,14 +39,14 @@ fn described_key(world: &mut BddWorld, [occurrence, other]: [u64; 2], entity: &s
     let own = placed(occurrence).unwrap_or_else(|| panic!("occurrence {occurrence}: not found"));
     let toward = placed(other).map_or([1.0, 0.0, 0.0], |other| local_direction(own, other));
     let part = component_document(world, own);
-    activate_document_id(world, part);
+    show_document(world, part);
     let key = match entity {
         FACING_SIDE => facing_face(world, toward),
         CURVED_FACE => face_of(world, |surface| surface.kind == "cylinder"),
         OPENING_EDGE => edge_of(world, |[_, _, closed]| closed == 1.0),
         _ => edge_of(world, |[x, y, closed]| closed == 0.0 && y > x),
     };
-    activate_document_id(world, assembly);
+    show_document(world, assembly);
     key.unwrap_or_else(|| panic!("{entity} of {:?}: expected one, found none", own.name))
 }
 

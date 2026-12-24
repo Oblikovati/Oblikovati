@@ -202,6 +202,12 @@ pub(crate) fn find_open_doc_id(world: &BddWorld, name: &str) -> u64 {
 }
 
 pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
+    show_document(world, id);
+    refresh_assembly_state(world);
+}
+
+/// Activate a document of each kind; a part has no occurrences to read.
+pub(crate) fn show_document(world: &mut BddWorld, id: u64) {
     record_wire(world, "documents.activate");
     world
         .client()
@@ -210,7 +216,6 @@ pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
         .activate(&ActivateDocumentArgs { id })
         .expect("documents.activate should succeed");
     world.shell.active_document_id = Some(id);
-    refresh_assembly_state(world);
 }
 
 /// Clicks the last (top-most, latest drawn) widget whose name equals `query`, or
