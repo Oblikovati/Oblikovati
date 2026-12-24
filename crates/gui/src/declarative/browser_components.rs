@@ -29,18 +29,25 @@ impl ComponentRows<'_> {
         let faded = row.suppressed || row.hidden || row.disabled;
         let color = self.ui.style_color(StyleColor::TextDisabled);
         let style = faded.then(|| self.ui.push_style_color(StyleColor::Text, color));
+        let selected = self.browser.selected_occurrence.as_ref() == Some(&row.path);
         let node = self
             .ui
             .tree_node_config(&row.name)
             .open_on_arrow(true)
             .leaf(is_leaf(row))
-            .selected(self.browser.selected_occurrence.as_ref() == Some(&row.path));
+            .selected(selected);
         let token = match self.expansion {
             Some(open) => node.opened(open, Condition::Always).push(),
             None => node.push(),
         };
         drop(style);
-        crate::accessibility::record_tree_item(self.ui, &row.name, true);
+        crate::accessibility::record_last_item_checked(
+            self.ui,
+            crate::GuiAccessibleRole::TreeItem,
+            &row.name,
+            true,
+            Some(selected),
+        );
         if self.ui.is_item_clicked() && !self.ui.is_item_toggled_open() {
             actions.push(self.action(self.clicked(row)));
         }

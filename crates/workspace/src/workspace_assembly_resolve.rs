@@ -12,6 +12,7 @@ use std::{
 };
 
 pub(crate) struct ResolvedComponent {
+    pub(crate) id: DocumentId,
     pub(crate) reference: String,
     pub(crate) display_name: String,
 }
@@ -66,6 +67,16 @@ pub(crate) fn resolve_open_component_id<F: DocumentFiles>(
     let comp_id = DocumentId::new(raw_id).map_err(|_| expected_doc_or_path(context, &raw))?;
     let mut walk = ReadyWalk::new(ws, active_asm, context);
     finalize_component(ws, &mut walk, comp_id, &raw)
+}
+
+/// The checked document of a component file; see `Workspace::open_component_file`.
+pub(crate) fn open_component_path<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    active_asm: DocumentId,
+    raw_path: &str,
+    context: &str,
+) -> Result<DocumentId, WorkspaceError> {
+    open_or_reuse_component_path(ws, active_asm, raw_path, context).map(|found| found.id)
 }
 
 fn open_or_reuse_component_path<F: DocumentFiles>(
@@ -304,6 +315,7 @@ fn build_resolved_component<F: DocumentFiles>(
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| format!("Component:{}", comp_id.raw()));
     ResolvedComponent {
+        id: comp_id,
         reference,
         display_name,
     }

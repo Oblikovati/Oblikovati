@@ -93,6 +93,10 @@ pub struct GuiCommandState {
     pub component_properties: Option<crate::GuiComponentProperties>,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// The Place Component window is open.
+    pub choosing_component: bool,
+    /// Components below the last click, for Select Other.
+    pub select_other: Option<crate::GuiPartSelectOther>,
     /// The next drag in the viewport moves a component.
     pub free_move_active: bool,
     /// The owner has a certified extrusion service.

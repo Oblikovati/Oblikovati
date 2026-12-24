@@ -131,6 +131,26 @@ impl FileTypeList {
             declared: Vec::new(),
         }
     }
+    /// The files that an assembly can place; example: `FileTypeList::components()`.
+    pub(crate) fn components() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "Component Files (*.opd;*.oad)",
+                    FileFilter::Extensions(&["opd", "oad"]),
+                ),
+                (
+                    PART_FILES.label,
+                    FileFilter::Extension(PART_FILES.extension),
+                ),
+                (
+                    ASSEMBLY_FILES.label,
+                    FileFilter::Extension(ASSEMBLY_FILES.extension),
+                ),
+            ],
+            declared: Vec::new(),
+        }
+    }
     /// Image formats accepted by the appearance image chooser.
     pub(crate) fn appearance_images() -> Self {
         Self {

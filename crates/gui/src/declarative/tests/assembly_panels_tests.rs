@@ -8,7 +8,7 @@ use oblikovati_foundation::Dimension;
 #[test]
 fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
     use oblikovati_command_core::ToolLaunchMode;
-    assert_eq!(AssemblyPanelKind::ALL.len(), 14);
+    assert_eq!(AssemblyPanelKind::ALL.len(), 11);
     for &kind in AssemblyPanelKind::ALL {
         assert_eq!(
             AssemblyPanelKind::from_command_id(kind.command_id()),

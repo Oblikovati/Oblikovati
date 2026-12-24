@@ -237,6 +237,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.assembly_viewport.cancel();
         self.end_free_move();
+        self.report_closed_placement();
         self.part_panel.cancel();
         self.sketch3d_panels.cancel();
         self.frame.sheet_tool.end();

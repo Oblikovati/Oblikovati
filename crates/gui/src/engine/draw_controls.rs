@@ -182,7 +182,7 @@ impl GuiFrameEngine {
             request.commands.document.filter(|_| !self.home.active);
         if !self.home.active {
             self.part_context_open = false;
-            crate::declarative::part_select_other::draw(ui, &request.commands, area, &mut selected);
+            crate::declarative::select_other::draw(ui, &request.commands, area, &mut selected);
             self.workspace
                 .selection_toolbar(ui, request, &mut selected, self.part_context_open);
         } else {

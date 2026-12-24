@@ -41,6 +41,7 @@ mod origin_items_tests;
 mod parameter_editor_tests;
 mod part_panel_picks_tests;
 mod part_panels_tests;
+mod place_component_tests;
 mod point_cloud_tests;
 mod prompt_modals_tests;
 mod ribbon_command_guard_tests;
@@ -182,7 +183,7 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
         "Modify.Shell",
         "WorkPlane.Offset",
         "Sketch.Line",
-        "Assembly.Place",
+        "Assembly.Joint",
         "Drawing.BaseView",
     ] {
         rt.start_command(cmd_id).unwrap();

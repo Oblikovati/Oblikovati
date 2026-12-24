@@ -193,6 +193,8 @@ pub enum GuiShellAction {
     SectionView(crate::GuiSectionViewAction),
     SketchMove(crate::GuiSketchMoveAction),
     ComponentCreation(crate::GuiComponentCreationAction),
+    /// Place Component: the file, the turn, and the end of the command.
+    Placement(crate::GuiPlacementAction),
     CloseComponentProperties,
     Dimension(crate::GuiDimensionAction),
     Save,

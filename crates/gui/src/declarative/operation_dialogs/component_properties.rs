@@ -201,7 +201,7 @@ fn display_switches(ui: &Ui, shown: &GuiComponentProperties) -> Option<GuiBrowse
 
 /// A value that this window shows but does not change.
 fn field(ui: &Ui, label: &str, value: &str) {
-    ui.text(label);
+    ui.plain_text(label);
     ui.same_line_with_pos(VALUE_COLUMN);
     let _disabled = ui.begin_disabled(true);
     ui.set_next_item_width(-1.);

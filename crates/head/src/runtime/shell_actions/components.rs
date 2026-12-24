@@ -40,6 +40,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::SetOccurrenceSuppressed { path, suppressed } => {
                 self.ask_suppression(document, path, *suppressed)
             }
+            GuiBrowserChoice::PartSelectOtherChoose(index) => self.choose_select_other(*index),
+            GuiBrowserChoice::PartSelectOtherDismiss => {
+                self.close_select_other();
+                Ok(())
+            }
             _ => return None,
         })
     }

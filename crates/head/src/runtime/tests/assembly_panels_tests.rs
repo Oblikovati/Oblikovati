@@ -160,27 +160,11 @@ fn verify_all_assembly_panel_wire_commits(
     part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    commit_place_panel(rt, part_doc_id);
     commit_constraint_panels(rt);
     commit_joint_panels(rt);
     commit_pattern_panels(rt);
     commit_body_pick_panels(rt, asm_doc_id);
     commit_replace_panel(rt, part_doc_id, asm_doc_id);
-}
-
-fn commit_place_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles>, part_doc_id: u64) {
-    open_default_asm_panel(rt, AssemblyPanelKind::Place);
-    edit_panel_field(
-        rt,
-        "component_path",
-        PanelValue::Text(part_doc_id.to_string()),
-    );
-    edit_panel_field(rt, "grounded", PanelValue::Toggle(true));
-    assert!(
-        rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Place)
-            .is_ok()
-    );
-    let _ = rt.cancel_assembly_panel();
 }
 
 fn commit_constraint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
@@ -292,37 +276,6 @@ fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
     assert!(spec.is_valid(), "panel must stay valid after field change");
 }
 
-#[test]
-fn place_and_ground_assembly_panel_records_single_undo_entry() {
-    let _guard = lock_gui_runtime();
-    let (mut rt, part_id, _) = setup_assembly_panel_runtime();
-    let before = undo_entry_count(&mut rt);
-    let spec = AssemblyPanelKind::Place.default_panel_spec(ToolLaunchMode::Create);
-    rt.shell_mut()
-        .open_assembly_panel(AssemblyPanelKind::Place, spec);
-    let _ = rt
-        .shell_mut()
-        .property_panel_mut()
-        .edit_field("component_path", PanelValue::Text(part_id.to_string()));
-    let _ = rt
-        .shell_mut()
-        .property_panel_mut()
-        .edit_field("grounded", PanelValue::Toggle(true));
-    rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Place)
-        .unwrap();
-    let after = undo_entry_count(&mut rt);
-    assert_eq!(after, before + 1, "Place + Ground must record 1 undo entry");
-}
-
-fn undo_entry_count(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> usize {
-    let res = super::call_wire(
-        rt,
-        oblikovati_api::wire::METHOD_TRANSACTION_HISTORY,
-        serde_json::json!({}),
-    );
-    usize::try_from(res["position"].as_i64().expect("history position")).unwrap()
-}
-
 fn set_panel_field(
     rt: &mut DesktopRuntime<MemoryDocumentFiles>,
     field_id: &str,
@@ -340,17 +293,15 @@ fn set_panel_field(
 fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
     let _guard = lock_gui_runtime();
     let (mut rt, _, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Place").unwrap();
-    set_panel_field(&mut rt, "component_path", PanelValue::Text(String::new()));
+    rt.start_command("Assembly.Constraint").unwrap();
+    pick_two_constraint_faces(&mut rt);
+    let offset = |text: &str| PanelValue::Expression(text.into());
+    set_panel_field(&mut rt, "offset", offset("no_such_parameter"));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     let before = rt.shell().property_panel().active_spec().unwrap();
     assert_eq!(before.diagnostics.len(), 1);
     assert!(rt.shell_mut().property_panel_mut().trigger_ok().is_none());
-    set_panel_field(
-        &mut rt,
-        "component_path",
-        PanelValue::Text("Bracket".into()),
-    );
+    set_panel_field(&mut rt, "offset", offset("1 mm"));
     let after = rt.shell().property_panel().active_spec().unwrap();
     assert!(after.diagnostics.is_empty() && after.is_valid());
     let ok = rt.shell_mut().property_panel_mut().trigger_ok();
@@ -426,23 +377,6 @@ fn sliceless_assembly_field_errors_do_not_accumulate_stale_diagnostics() {
     let field_errs: Vec<_> = diags.iter().filter(|d| d.code == "panel.field").collect();
     assert_eq!(field_errs.len(), 1);
     assert!(field_errs[0].message.contains("bogus_two"));
-}
-
-#[test]
-fn start_command_assembly_place_sets_component_path_and_commits_ok() {
-    let _guard = lock_gui_runtime();
-    let (mut rt, part_id, _) = setup_assembly_panel_runtime();
-    rt.start_command("Assembly.Place").unwrap();
-    set_panel_field(
-        &mut rt,
-        "component_path",
-        PanelValue::Text(part_id.to_string()),
-    );
-    set_panel_field(&mut rt, "grounded", PanelValue::Toggle(true));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert_eq!(rt.active_assembly_panel(), None);
-    assert!(!rt.shell().property_panel().is_open());
-    assert!(rt.status_message().contains("Placed"));
 }
 
 #[test]

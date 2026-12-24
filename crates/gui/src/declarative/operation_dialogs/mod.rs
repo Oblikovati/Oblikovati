@@ -6,6 +6,7 @@ pub mod component_properties;
 pub mod constraint_dialog;
 pub(crate) mod inference_scope;
 mod marking_flick;
+pub mod place_component;
 pub(crate) mod precise_input;
 pub mod section_view;
 pub mod sketch_move;
@@ -37,6 +38,7 @@ pub(crate) struct OperationDialogs {
     component_creation: component_creation::ComponentCreationUi,
     component_properties: component_properties::ComponentPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
+    place_component: place_component::PlaceComponentUi,
 }
 
 impl OperationDialogs {
@@ -81,6 +83,7 @@ impl OperationDialogs {
         self.component_creation.draw(ui, state, actions);
         self.component_properties.draw(ui, state, actions);
         self.suppression.draw(ui, state, actions);
+        self.place_component.draw(ui, state, actions);
     }
 }
 

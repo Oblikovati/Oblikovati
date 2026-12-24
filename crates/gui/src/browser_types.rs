@@ -76,8 +76,6 @@ pub struct GuiModelBrowser {
     pub selected_occurrence: Option<GuiOccurrencePath>,
     /// The browser-focused occurrence path, retained when empty viewport space clears shading.
     pub focused_occurrence: Option<GuiOccurrencePath>,
-    /// Active part viewport Precision Selection ("Select Other") list when overlapping entities were hit.
-    pub part_select_other: Option<GuiPartSelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
     /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
@@ -245,7 +243,7 @@ pub struct GuiBrowserLayer {
     pub member_count: usize,
 }
 
-/// Active part viewport Precision Selection ("Select Other") candidate state (#4364).
+/// The candidates of Select Other, from the front to the back (#4364, #4433).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiPartSelectOther {
     /// Human-readable labels for every overlapping entity hit at the last viewport pick.

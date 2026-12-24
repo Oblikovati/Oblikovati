@@ -74,7 +74,7 @@ fn click_input_widget_live(world: &mut BddWorld, widget: &str) {
     }
 }
 
-pub(super) fn type_into_widget(world: &mut BddWorld, widget: &str, text: &str) {
+pub(in crate::steps::assembly) fn type_into_widget(world: &mut BddWorld, widget: &str, text: &str) {
     click_input_widget_live(world, widget);
     let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
     let key_a = crate::named_key_keysym("a").expect("a keysym");

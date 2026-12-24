@@ -23,7 +23,6 @@ pub(super) fn build_assembly_panel_spec(
 
 fn sections_for_kind(kind: AssemblyPanelKind) -> Vec<PanelSection> {
     match kind {
-        AssemblyPanelKind::Place => place_sections(),
         AssemblyPanelKind::Constraint => constraint_sections(),
         AssemblyPanelKind::Joint => joint_sections(),
         AssemblyPanelKind::Pattern => pattern_sections(),
@@ -99,17 +98,6 @@ fn text_input(id: &str, label: &str, value: &str, required: bool) -> PanelContro
         value: value.into(),
         required,
     }
-}
-
-fn place_sections() -> Vec<PanelSection> {
-    vec![section(
-        "place",
-        "Component",
-        vec![
-            text_input("component_path", "Component File", "", true),
-            toggle("grounded", "Place Grounded at Origin", false),
-        ],
-    )]
 }
 
 const CONSTRAINT_TYPE_OPTIONS: &[&str] = &["Mate", "Flush", "Angle", "Tangent", "Insert"];

@@ -14,7 +14,6 @@ use std::collections::BTreeMap;
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssemblyPanelKind {
-    Place,
     Constraint,
     Joint,
     Pattern,
@@ -29,12 +28,6 @@ pub enum AssemblyPanelKind {
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
-    (
-        AssemblyPanelKind::Place,
-        "Assembly.Place",
-        "Place Component",
-        "Select component file and click viewport to place",
-    ),
     (
         AssemblyPanelKind::Constraint,
         "Assembly.Constraint",
@@ -108,7 +101,6 @@ const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len())
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly property panel kind.
     pub const ALL: &'static [Self] = &[
-        Self::Place,
         Self::Constraint,
         Self::Joint,
         Self::Pattern,

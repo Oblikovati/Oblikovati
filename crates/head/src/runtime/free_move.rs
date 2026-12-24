@@ -177,7 +177,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The point under a pixel, in the plane through `at` that is parallel to the screen.
-    fn point_beside(&self, pixel: [i32; 2], at: [f64; 3]) -> Result<[f64; 3], String> {
+    pub(super) fn point_beside(&self, pixel: [i32; 2], at: [f64; 3]) -> Result<[f64; 3], String> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let ray = self.current_camera.pixel_ray(pixel, extent)?;
         let camera = &self.current_camera;
@@ -212,7 +212,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .ok_or_else(|| format!("component {id}: expected a component of this assembly"))
     }
 
-    fn placed_components(&mut self) -> Result<Vec<OccurrenceInfo>, String> {
+    pub(super) fn placed_components(&mut self) -> Result<Vec<OccurrenceInfo>, String> {
         let none = serde_json::json!({});
         let placed: OccurrencesResult = self.assembly_reply(METHOD_ASSEMBLY_OCCURRENCES, &none)?;
         Ok(placed.occurrences.unwrap_or_default())

@@ -59,6 +59,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) free_move: Option<super::free_move::FreeMove>,
+    pub(super) placement: shell_actions::place_component::Placement,
+    pub(super) select_other: shell_actions::assembly_menu::SelectOther,
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,

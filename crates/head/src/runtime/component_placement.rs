@@ -124,17 +124,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         item: &str,
         plane: [[f64; 3]; 2],
     ) -> Result<u64, String> {
+        self.as_one_step(&format!("Create {}", component.name), |runtime| {
+            runtime.place_on_plane(document, component, item, plane)
+        })
+    }
+
+    /// Keep the changes of `work` as one undo step; a failure takes all of them back.
+    pub(super) fn as_one_step<T>(
+        &mut self,
+        label: &str,
+        work: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<T, String> {
         let label = TransactionBeginArgs {
-            label: format!("Create {}", component.name),
+            label: label.into(),
         };
         let _ = self.call_assembly_wire(METHOD_TRANSACTION_BEGIN, &label)?;
-        let placed = self.place_on_plane(document, component, item, plane);
-        let close = match placed {
+        let done = work(self);
+        let close = match done {
             Ok(_) => METHOD_TRANSACTION_END,
             Err(_) => METHOD_TRANSACTION_ABORT,
         };
         let closed = self.call_assembly_wire(close, &serde_json::json!({}));
-        placed.and_then(|id| closed.map(|_| id))
+        done.and_then(|value| closed.map(|_| value))
     }
 
     fn place_on_plane(

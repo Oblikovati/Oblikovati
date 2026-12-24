@@ -36,9 +36,9 @@ pub mod model_browser;
 pub mod operation_dialogs;
 pub mod part_panel_interaction;
 pub mod part_panels;
-pub(crate) mod part_select_other;
 pub(crate) mod preview_picture;
 pub mod property_panel;
+pub(crate) mod select_other;
 pub(crate) mod sheet_canvas;
 mod shell_panel_specs;
 pub mod shell_panels;
@@ -75,6 +75,7 @@ pub use operation_dialogs::component_properties::{
     GuiComponentMass, GuiComponentProperties, GuiPropertyTab,
 };
 pub use operation_dialogs::constraint_dialog::{GuiConstraintDialogKind, GuiConstraintDialogState};
+pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,

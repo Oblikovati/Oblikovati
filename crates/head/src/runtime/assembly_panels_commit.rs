@@ -50,7 +50,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
         match kind {
-            AssemblyPanelKind::Place => self.commit_panel_place(spec),
             AssemblyPanelKind::Constraint => self.commit_panel_constraint(spec),
             AssemblyPanelKind::Joint => self.commit_panel_joint(spec),
             AssemblyPanelKind::Pattern => self.commit_panel_pattern(spec),
@@ -77,21 +76,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 kind.command_id()
             )),
         }
-    }
-
-    fn commit_panel_place(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let mut values = BTreeMap::new();
-        values.insert(
-            "component_path".into(),
-            PanelValue::Text(spec_text(spec, "component_path")),
-        );
-        values.insert(
-            "grounded".into(),
-            PanelValue::Toggle(spec_toggle(spec, "grounded", false)),
-        );
-        self.workspace
-            .commit_assembly_panel_values("Assembly.Place", &values)
-            .map_err(|e| e.to_string())
     }
 
     fn commit_panel_constraint(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

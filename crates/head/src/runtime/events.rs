@@ -231,6 +231,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
             || self.escape_free_move()
+            || self.escape_placement()
+            || self.close_select_other()
             || self.cancel_label_drag()
             || self.dismiss_active_domain_panel()
             || self.end_sheet_command()

@@ -6,6 +6,8 @@ mod actions_commit;
 mod actions_drive;
 mod state;
 mod steps_given;
+
+pub(super) use actions::type_into_widget;
 pub(in crate::steps::assembly) mod steps_given_extra;
 mod steps_then;
 mod steps_then_drive;

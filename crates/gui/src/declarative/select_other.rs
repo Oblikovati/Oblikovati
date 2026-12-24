@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The Select Other control: it goes through the components behind the one that was clicked
+//! (#4364, #4433).
+
+use crate::accessible_controls::AccessibleControls;
+use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::{GuiBrowserChoice, GuiCommandState, GuiPartSelectOther, GuiShellAction};
+use imgui::{Condition, Ui, WindowFlags};
+
+const WINDOW: &str = "##select-other-control";
+const LIST: &str = "##select-other-list";
+
+/// Draw the control while the host has more than one candidate.
+/// Example: called from `GuiFrameEngine::draw_controls` when the document workspace is active.
+pub(crate) fn draw(
+    ui: &Ui,
+    state: &GuiCommandState,
+    area: WorkspaceArea,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(other) = &state.select_other else {
+        return;
+    };
+    let Some(active) = other.candidates.get(other.active_index) else {
+        return;
+    };
+    let middle = [(area.left + area.right) * 0.5, area.top + 24.0];
+    let flags = WindowFlags::NO_TITLE_BAR
+        | WindowFlags::NO_RESIZE
+        | WindowFlags::NO_MOVE
+        | WindowFlags::NO_SAVED_SETTINGS
+        | WindowFlags::ALWAYS_AUTO_RESIZE;
+    let window = ui.window(WINDOW).position(middle, Condition::Always);
+    window.position_pivot([0.5, 0.0]).flags(flags).build(|| {
+        crate::accessibility::record_dialog(ui, "Select Other");
+        if crate::widget_abi::button(ui, &format!("{active} v"), [0.0; 2]) {
+            ui.open_popup(LIST);
+        }
+        ui.same_line();
+        let closed = crate::widget_abi::button(ui, "X", [0.0; 2]);
+        let dismissed = closed.then_some(GuiBrowserChoice::PartSelectOtherDismiss);
+        let choice = chosen_row(ui, other).or(dismissed);
+        let document = state.document.unwrap_or(0);
+        actions.extend(choice.map(|choice| GuiShellAction::BrowserChoice { document, choice }));
+    });
+}
+
+fn chosen_row(ui: &Ui, other: &GuiPartSelectOther) -> Option<GuiBrowserChoice> {
+    let _list = ui.begin_popup(LIST)?;
+    let mut chosen = None;
+    for (index, name) in other.candidates.iter().enumerate() {
+        let is_active = index == other.active_index;
+        let label = format!("{name}##select-other-{index}");
+        if ui.choice_row_config(&label).selected(is_active).build() {
+            chosen = Some(GuiBrowserChoice::PartSelectOtherChoose(index));
+        }
+        let role = crate::GuiAccessibleRole::ListItem;
+        crate::accessibility::record_last_item_checked(ui, role, name, true, Some(is_active));
+    }
+    chosen
+}
