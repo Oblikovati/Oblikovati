@@ -33,7 +33,6 @@ fn view_remains(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }
 
-#[then("the temporary 3D Model command area opens")]
 #[then("the temporary 3D Model command area remains visible")]
 fn temporary_model(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);

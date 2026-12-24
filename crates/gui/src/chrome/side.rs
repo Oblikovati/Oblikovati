@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{RibbonDrawOwners, request_context_menu_when_clicked};
+use super::{RibbonDrawOwners, tab_click::request_context_menu_when_clicked};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplayState, RibbonPlacement};
 use crate::ribbon::{DocumentRibbon, RibbonFrame};
@@ -68,6 +68,7 @@ pub(super) fn side_ribbon(
     else {
         return;
     };
+    crate::accessibility::record_current_window(ui, crate::GuiAccessibleRole::Toolbar, "Ribbon");
     if floating {
         owners.ribbon.display.floating_title_menu(ui);
     }
@@ -114,6 +115,7 @@ fn side_tabs(
                 .choice_row_config(tab.label())
                 .selected(ribbon.active == *tab)
                 .size([width - SIDE_TABS_PADDING, 0.])
+                .tab_role()
                 .build();
             let context_press = ribbon.display.context_tab_press(ui);
             let selector_press =

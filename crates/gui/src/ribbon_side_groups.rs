@@ -100,6 +100,8 @@ fn side_group_pressed(
         [112., 48.]
     };
     let clicked = crate::widget_abi::button(ui, panel.label(), size);
+    let role = crate::GuiAccessibleRole::Button;
+    crate::accessibility::record_last_item(ui, role, &caption::panel_name(panel), true);
     group_key_tip(ui, panel, &context.owners);
     clicked
 }

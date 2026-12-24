@@ -374,7 +374,7 @@ impl HomeWorkspace {
         if ui.push_button(format!("{}##sort-direction", self.sort.mark())) {
             self.sort.descending = !self.sort.descending;
         }
-        if let Some(_popup) = ui.begin_popup(SORT_POPUP) {
+        if let Some(_popup) = ui.popup_menu(SORT_POPUP) {
             for field in SortField::MENU {
                 if ui
                     .menu_row_config(field.label())

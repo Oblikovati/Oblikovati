@@ -3,6 +3,7 @@
 use super::recent_view::{HeaderCheck, SortField, cell_text};
 use super::{GuiRecentAction, GuiRecentDocument, HomeWorkspace};
 use crate::GuiShellAction;
+use crate::accessibility::name_hidden_caption;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::match_start;
 use imgui::Ui;
@@ -114,9 +115,11 @@ impl HomeWorkspace {
         let state = self.checks.header(rows);
         let mut all = state == HeaderCheck::All;
         let disabled = ui.begin_disabled(rows.is_empty());
+        let name = name_hidden_caption("Select all recent documents");
         if checkbox(ui, "##recent-all", &mut all, state == HeaderCheck::Partial) {
             self.checks.toggle_header(rows);
         }
+        drop(name);
         drop(disabled);
         self.header_cell(ui, SortField::Name, CHECK_COLUMN + KIND_COLUMN, layout);
         let mut x = CHECK_COLUMN + KIND_COLUMN + layout.width(SortField::Name);
@@ -170,9 +173,11 @@ impl HomeWorkspace {
             accent_row(ui, ui.frame_height(), ui.content_region_avail()[0]);
         }
         let mut box_state = checked;
+        let name = name_hidden_caption(&format!("Select {}", row.name));
         if checkbox(ui, &format!("##check-{}", row.path), &mut box_state, false) {
             self.checks.set(&row.path, box_state);
         }
+        drop(name);
         ui.same_line_with_pos(CHECK_COLUMN);
         let glyph = crate::icons::document_glyph(row.kind);
         let texture = imgui::TextureId::new(icons.key(glyph, crate::icons::IconSize::Small).raw());
@@ -283,7 +288,7 @@ impl HomeWorkspace {
             ui.open_popup(&identity);
             self.menu_row = Some(row.path.clone());
         }
-        let Some(_menu) = ui.begin_popup(&identity) else {
+        let Some(_menu) = ui.popup_menu(&identity) else {
             if self.menu_row.as_deref() == Some(&row.path) {
                 self.menu_row = None;
             }

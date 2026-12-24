@@ -9,6 +9,7 @@ fn node(role: &str, name: &str, bounds: [i16; 4]) -> A11yNode {
         bounds: Some(bounds),
         enabled: true,
         checked: false,
+        focused: false,
         value: String::new(),
     }
 }
@@ -39,13 +40,14 @@ fn a_widget_beside_a_docked_panel_is_not_in_it() {
 #[test]
 fn an_open_menu_covers_the_dialog() {
     let nodes = [
-        node("menu item", "Delete", [10, 10, 80, 20]),
+        node("menu", "Menu", [5, 5, 100, 60]),
+        node("list item", "Delete", [10, 10, 80, 20]),
         node("dialog", "Table", [0, 0, 400, 300]),
         node("button", "Delete", [20, 200, 60, 20]),
     ];
     assert_eq!(
         find_widget_by_name(&nodes, "Delete").unwrap().role,
-        "menu item"
+        "list item"
     );
 }
 

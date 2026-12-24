@@ -55,7 +55,7 @@ impl<'a> RepresentationRows<'a> {
         let ui = self.ui;
         let branch = self.branch("Table", false);
         let free = !self.state.transaction_open;
-        if let Some(_menu) = ui.begin_popup_context_item()
+        if let Some(_menu) = ui.item_menu(None)
             && crate::accessibility::menu_item_enabled(ui, "Edit Table", free)
         {
             actions.push(GuiShellAction::Command("Manage.CreateIPart"));
@@ -70,7 +70,7 @@ impl<'a> RepresentationRows<'a> {
             row.selected(*active).build();
             let mut activate =
                 ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left);
-            if let Some(_menu) = ui.begin_popup_context_item() {
+            if let Some(_menu) = ui.item_menu(None) {
                 activate |=
                     crate::accessibility::menu_item_enabled(ui, "Activate", free && !active);
             }
@@ -107,7 +107,7 @@ impl<'a> RepresentationRows<'a> {
         if opened && !row.active {
             actions.push(self.action(row.activate.clone()));
         }
-        if let Some(_menu) = ui.begin_popup_context_item() {
+        if let Some(_menu) = ui.item_menu(None) {
             self.menu(row, actions);
             if let Some(view) = view {
                 self.view_menu(view, actions);

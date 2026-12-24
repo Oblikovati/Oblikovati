@@ -64,11 +64,6 @@ fn saved_part_with_tools(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/workspace-layout-native.opd");
 }
 
-#[when("the user right-clicks the Options panel title")]
-fn options_context(world: &mut BddWorld) {
-    right_click_control(world, "Ribbon");
-}
-
 #[when("the user opens Ribbon Appearance")]
 #[when("the user opens the Ribbon Appearance submenu")]
 #[when("the user opens Ribbon Appearance again")]
@@ -141,11 +136,6 @@ fn record_normal_sketch_ribbon(world: &mut BddWorld) {
 #[then("the Ribbon Appearance submenu remains open")]
 fn appearance_submenu_stays_open(world: &mut BddWorld) {
     expect::panel_open(world, &["Ribbon Appearance"], true);
-}
-
-#[when("the user clicks in the viewport outside the menu")]
-fn click_outside_appearance_menu(world: &mut BddWorld) {
-    click_control(world, "Customize");
 }
 
 #[then("the ribbon remains in Normal appearance")]
@@ -270,7 +260,6 @@ fn hide_titles(world: &mut BddWorld) {
     click_control(world, "Customize");
 }
 
-#[when("the user selects the Tools tab")]
 #[when("the user selects Tools")]
 fn tools_tab(world: &mut BddWorld) {
     click_control(world, "Customize");

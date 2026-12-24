@@ -249,7 +249,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let width = f64::from(extent[0].max(1));
         crate::accessibility::frame::FrameSemantics {
             title: self.frame.window_title.clone(),
-            maximized: false,
+            maximized: self.frame.window_maximized,
             enabled: true,
             bounds: [
                 [width - 138.0, 0.0, width - 92.0, 32.0],
@@ -445,6 +445,7 @@ fn append_close_prompt_text_nodes(
         enabled: true,
         checked: None,
         value: None,
+        focused: false,
     });
     nodes.push(crate::accessibility::frame::UiAccessibleNode {
         name: frequency_label.to_owned(),
@@ -453,6 +454,7 @@ fn append_close_prompt_text_nodes(
         enabled: true,
         checked: None,
         value: None,
+        focused: false,
     });
 }
 

@@ -28,7 +28,7 @@ pub(crate) fn highlight_new(
         let top = ui.item_rect_max()[1].max(ribbon_bottom);
         crate::widget_abi::next_window_position(ui, [ui.item_rect_min()[0], top]);
     }
-    let Some(_popup) = ui.begin_popup(MENU) else {
+    let Some(_popup) = ui.popup_menu(MENU) else {
         return trigger_hovered;
     };
     ui.plain_text("No release highlights available");

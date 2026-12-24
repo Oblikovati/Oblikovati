@@ -201,7 +201,7 @@ impl RibbonCustomization {
         if right {
             ui.open_popup("##custom-command-context");
         }
-        if let Some(_popup) = ui.begin_popup("##custom-command-context") {
+        if let Some(_popup) = ui.popup_menu("##custom-command-context") {
             let label = if expanded {
                 "Move to Main Panel"
             } else {

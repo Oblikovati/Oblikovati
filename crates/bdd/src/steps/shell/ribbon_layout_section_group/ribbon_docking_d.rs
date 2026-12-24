@@ -11,12 +11,6 @@ fn right_docked_model_top(_world: &mut BddWorld) {
     expect::not_implemented("the 3D Model ribbon is displayed above the viewport");
 }
 
-#[then("the part remains visible")]
-fn right_docked_part_remains(_world: &mut BddWorld) {
-    expect::not_implemented("the part remains visible");
-}
-
-#[given("a part is active in the MCAD Software")]
 #[given("a part is active in the MCAD Software with the full 3D Model ribbon selected")]
 fn part_active(world: &mut BddWorld) {
     ensure_live_part(world);
@@ -212,7 +206,6 @@ fn panel_closed(_world: &mut BddWorld) {
 
 #[given("the ribbon is docked on the left with the 3D Model tab selected")]
 #[given("the 3D Model ribbon is docked on the left with Modify as a compact group")]
-#[given("the 3D Model ribbon is docked on the left")]
 fn docked_left_on_model(world: &mut BddWorld) {
     ensure_live_part(world);
     assert_ribbon_populated(world);

@@ -107,11 +107,6 @@ fn cycle_checked(_world: &mut BddWorld) {
     expect::not_implemented("the cycle-through-all choice is checked");
 }
 
-#[then("the drawing workspace has more vertical space")]
-fn more_space(_world: &mut BddWorld) {
-    expect::not_implemented("the drawing workspace has more vertical space");
-}
-
 #[when("I right-click a ribbon group")]
 fn right_click_group(world: &mut BddWorld) {
     right_click_control(world, "Ribbon");
@@ -140,18 +135,6 @@ fn create_lit(_world: &mut BddWorld) {
 #[then("the Modify group is highlighted")]
 fn modify_lit(_world: &mut BddWorld) {
     expect::not_implemented("the Modify group is highlighted");
-}
-
-#[then("the other compact group buttons remain visible and close the gap")]
-fn compact_close_gap(_world: &mut BddWorld) {
-    expect::not_implemented("the other compact group buttons remain visible and close the gap");
-}
-
-#[then("the Modify group appears between Create and Explore in the floating ribbon")]
-fn modify_between(_world: &mut BddWorld) {
-    expect::not_implemented(
-        "the Modify group appears between Create and Explore in the floating ribbon",
-    );
 }
 
 #[then("the menu offers Autoscroll, Expand All and Collapse All")]

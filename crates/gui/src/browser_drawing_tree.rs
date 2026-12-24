@@ -49,7 +49,7 @@ pub(crate) fn use_sheet_format(
     if is_hovered && ui.is_mouse_released(imgui::MouseButton::Right) {
         ui.open_popup(&menu);
     }
-    if let Some(_menu) = ui.begin_popup(&menu) {
+    if let Some(_menu) = ui.popup_menu(&menu) {
         is_chosen |= crate::accessibility::menu_item(ui, "New Sheet");
     }
     if is_chosen {
@@ -366,7 +366,7 @@ fn draw_break_entry(
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         ui.open_popup(&popup_id);
     }
-    if let Some(_popup) = ui.begin_popup(&popup_id) {
+    if let Some(_popup) = ui.popup_menu(&popup_id) {
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         if crate::accessibility::menu_item(ui, "Edit Break") {
             actions.extend(drawing_id.map(|drawing| {

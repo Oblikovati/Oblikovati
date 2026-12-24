@@ -4,6 +4,7 @@
 use super::ops;
 use crate::steps::expect;
 use crate::world::BddWorld;
+use crate::{a11y::A11yNode, steps::shell::live_controls::eventually};
 use cucumber::{given, then, when};
 
 #[given("several recent documents are displayed in List View")]
@@ -98,8 +99,17 @@ fn when_steps_clear_field_2(world: &mut BddWorld) {
 }
 
 #[then("the search field is empty")]
-fn then_steps_field_empty(_world: &mut BddWorld) {
-    expect::not_implemented("the search field is empty");
+fn then_steps_field_empty(world: &mut BddWorld) {
+    eventually("search field", || {
+        let nodes = world.query_widgets()?;
+        let field = |it: &&A11yNode| it.role == "text" && it.name.starts_with("Search");
+        let mut fields = nodes.iter().filter(field).peekable();
+        fields.peek().ok_or("expected a search field")?;
+        let filled = fields.find(|it| !it.value.is_empty());
+        filled.map_or(Ok(()), |it| {
+            Err(format!("expected no text, got {:?}", it.value))
+        })
+    });
 }
 
 #[then("the filtered result remains displayed")]

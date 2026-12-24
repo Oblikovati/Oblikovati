@@ -167,6 +167,58 @@ fn ribbon_renders_every_active_tab_appearance_and_placement() {
     }
 }
 
+/// The band at the top told "Ribbon" also when the ribbon was at a side (#4404).
+#[test]
+fn the_ribbon_tells_its_own_place_and_tabs() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let request = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    engine.ribbon.select_tab(RibbonTab::Model);
+    for placement in [
+        RibbonPlacement::Top,
+        RibbonPlacement::Left,
+        RibbonPlacement::Right,
+        RibbonPlacement::Floating,
+    ] {
+        engine.ribbon.display.placement = placement;
+        let _ = engine.frame(&request).unwrap();
+        let widgets = engine.frame(&request).unwrap().accessible_widgets;
+        let named = |role, label: &str| {
+            let it = widgets
+                .iter()
+                .filter(|it| it.role == role && it.label == label);
+            it.map(|it| it.bounds).collect::<Vec<_>>()
+        };
+        let ribbon = named(crate::GuiAccessibleRole::Toolbar, "Ribbon");
+        let [[left, top, right, bottom]] = ribbon[..] else {
+            panic!("{placement:?}: expected one ribbon, got {ribbon:?}");
+        };
+        let [[x, y, ..]] = named(crate::GuiAccessibleRole::Tab, "Sketch")[..] else {
+            panic!("{placement:?}: expected one Sketch tab");
+        };
+        assert!(
+            left <= x && x < right && top <= y && y < bottom,
+            "{placement:?}"
+        );
+        assert_eq!(
+            right - left > bottom - top,
+            placement == RibbonPlacement::Top
+        );
+    }
+}
+
+/// A command can have the name of its panel, thus the small button has its own name (#4404).
+#[test]
+fn a_small_panel_button_tells_its_panel() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    let request = base_request(DOCUMENT_PART, crate::GuiAuthoringContext::Part);
+    engine.ribbon.select_tab(RibbonTab::Model);
+    engine.ribbon.display.placement = RibbonPlacement::Left;
+    let _ = engine.frame(&request).unwrap();
+    let widgets = engine.frame(&request).unwrap().accessible_widgets;
+    let names = widgets.iter().map(|it| &*it.label).collect::<Vec<_>>();
+    assert!(names.contains(&"Modify panel"), "got {names:?}");
+}
+
 #[test]
 fn ribbon_customization_and_application_options_render_headlessly() {
     let mut engine = GuiFrameEngine::new().unwrap();

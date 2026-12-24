@@ -6,7 +6,7 @@
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{
     ShownValue, record_dialog, record_input, record_last_item, record_last_item_checked,
-    record_tip, record_value,
+    record_menu, record_tip, record_value,
 };
 use imgui::{
     ComboBoxFlags, ComboBoxToken, MenuToken, PopupToken, SelectableFlags, TabItemToken, Ui,
@@ -36,6 +36,10 @@ pub(crate) trait AccessibleControls {
     fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>);
     /// A dialog that stops the rest of the window; example: `let _dialog = ui.modal_dialog("Save As")?;`.
     fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>>;
+    /// A menu at the pointer after `open_popup(id)`; example: `let _menu = ui.popup_menu("##row")?;`.
+    fn popup_menu(&self, id: impl AsRef<str>) -> Option<PopupToken<'_>>;
+    /// The menu of a right-click on the last item; example: `let _menu = ui.item_menu(None)?;`.
+    fn item_menu(&self, id: Option<&str>) -> Option<PopupToken<'_>>;
     /// The text beside the pointer; example: `ui.tip_text("Finish the sketch")`.
     fn tip_text(&self, text: impl AsRef<str>);
     /// A menu row that opens more rows; example: `if let Some(_rows) = ui.sub_menu("Size") { … }`.
@@ -50,6 +54,8 @@ pub(crate) trait AccessibleControls {
     fn sign_button(&self, label: impl AsRef<str>, name: &str, size: [f32; 2]) -> bool;
     /// A sign button without frame padding; example: `ui.small_sign_button("x##close", "Close")`.
     fn small_sign_button(&self, label: impl AsRef<str>, name: &str) -> bool;
+    /// A small button that stays pressed; example: `ui.small_toggle_button("Pin##area", pinned)`.
+    fn small_toggle_button(&self, label: impl AsRef<str>, on: bool) -> bool;
     /// Example: `if let Some(_rows) = ui.drop_list("Environment", "Part").open() { … }`.
     fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_>;
     /// Tell the text of the field that was drawn last; example: `ui.tell_field("Name", &name)`.
@@ -97,6 +103,7 @@ impl AccessibleControls for Ui {
             selected: None,
             flags: SelectableFlags::empty(),
             size: [0., 0.],
+            role: Role::ListItem,
         }
     }
 
@@ -128,6 +135,21 @@ impl AccessibleControls for Ui {
         Some(dialog)
     }
 
+    fn popup_menu(&self, id: impl AsRef<str>) -> Option<PopupToken<'_>> {
+        let menu = self.begin_popup(id)?;
+        record_menu(self);
+        Some(menu)
+    }
+
+    fn item_menu(&self, id: Option<&str>) -> Option<PopupToken<'_>> {
+        let menu = match id {
+            Some(id) => self.begin_popup_context_with_label(id),
+            None => self.begin_popup_context_item(),
+        }?;
+        record_menu(self);
+        Some(menu)
+    }
+
     fn tip_text(&self, text: impl AsRef<str>) {
         self.tooltip_text(text.as_ref());
         record_tip(self, text.as_ref());
@@ -145,6 +167,9 @@ impl AccessibleControls for Ui {
             bounds: [x, y, x + width, y + self.text_line_height()],
         };
         record_value(self, value, true);
+        if menu.is_some() {
+            record_menu(self);
+        }
         menu
     }
 
@@ -162,6 +187,12 @@ impl AccessibleControls for Ui {
     fn small_push_button(&self, label: impl AsRef<str>) -> bool {
         let clicked = self.small_button(label.as_ref());
         record_last_item(self, Role::Button, label.as_ref(), true);
+        clicked
+    }
+
+    fn small_toggle_button(&self, label: impl AsRef<str>, on: bool) -> bool {
+        let clicked = self.small_button(label.as_ref());
+        record_last_item_checked(self, Role::Button, label.as_ref(), true, Some(on));
         clicked
     }
 
@@ -308,6 +339,7 @@ pub(crate) struct ChoiceRow<'ui> {
     selected: Option<bool>,
     flags: SelectableFlags,
     size: [f32; 2],
+    role: Role,
 }
 
 impl ChoiceRow<'_> {
@@ -332,12 +364,18 @@ impl ChoiceRow<'_> {
         self
     }
 
+    /// The row shows a page, as a tab in a column does.
+    pub(crate) fn tab_role(mut self) -> Self {
+        self.role = Role::Tab;
+        self
+    }
+
     pub(crate) fn build(self) -> bool {
         let row = self.ui.selectable_config(&self.label).flags(self.flags);
         let chosen = self.selected.unwrap_or(false);
         let clicked = row.selected(chosen).size(self.size).build();
         let enabled = !self.flags.contains(SelectableFlags::DISABLED);
-        record_last_item_checked(self.ui, Role::ListItem, &self.label, enabled, self.selected);
+        record_last_item_checked(self.ui, self.role, &self.label, enabled, self.selected);
         clicked
     }
 }

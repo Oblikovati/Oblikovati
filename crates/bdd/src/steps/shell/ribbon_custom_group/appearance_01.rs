@@ -36,11 +36,6 @@ fn text_off_with_expansion(world: &mut BddWorld) {
     click_control(world, "Text Off");
 }
 
-#[then("the Modify additional command area remains open")]
-fn modify_area_stays_open(_world: &mut BddWorld) {
-    expect::not_implemented("the Modify additional command area remains open");
-}
-
 #[then("its command icons remain visible without their text labels")]
 fn expanded_icons_without_labels(_world: &mut BddWorld) {
     expect::not_implemented("its command icons remain visible without their text labels");
@@ -267,7 +262,6 @@ fn icon_only_commands(_world: &mut BddWorld) {
 }
 
 #[then("panel titles remain visible")]
-#[then("the panel titles remain visible")]
 fn panel_titles_remain(_world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     expect::not_implemented(&step.value);
 }

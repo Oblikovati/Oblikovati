@@ -117,7 +117,7 @@ fn selection_menu(ui: &Ui, draft: &mut GuiConstraintDraft) {
     if widget_abi::button(ui, "v##selection", [0.; 2]) {
         ui.open_popup(SELECTION_MENU);
     }
-    let Some(_menu) = ui.begin_popup(SELECTION_MENU) else {
+    let Some(_menu) = ui.popup_menu(SELECTION_MENU) else {
         return;
     };
     for (label, several) in [("Single Selection", false), ("Multiselect", true)] {
@@ -161,7 +161,7 @@ fn value(ui: &Ui, draft: &mut GuiConstraintDraft) {
     if widget_abi::button(ui, &format!("{caption} Menu"), [0.; 2]) {
         ui.open_popup(VALUE_MENU);
     }
-    let Some(_menu) = ui.begin_popup(VALUE_MENU) else {
+    let Some(_menu) = ui.popup_menu(VALUE_MENU) else {
         return;
     };
     for label in ["Measure", "Select Feature Dimension", "Parameters"] {

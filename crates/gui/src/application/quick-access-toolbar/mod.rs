@@ -254,7 +254,7 @@ impl QuickAccessToolbar {
         if hovered && ui.is_mouse_released(MouseButton::Right) {
             ui.open_popup(UNDO_HISTORY);
         }
-        let Some(_menu) = ui.begin_popup(UNDO_HISTORY) else {
+        let Some(_menu) = ui.popup_menu(UNDO_HISTORY) else {
             return;
         };
         if ui.menu_row("History Browser…") && GuiShellAction::OpenHistoryBrowser.enabled(state) {
@@ -309,7 +309,7 @@ impl QuickAccessToolbar {
         }
     }
     fn shortcut_menu(&mut self, ui: &Ui, state: &GuiCommandState) {
-        let Some(_menu) = ui.begin_popup(SHORTCUT_MENU) else {
+        let Some(_menu) = ui.popup_menu(SHORTCUT_MENU) else {
             return;
         };
         let Some(label) = self.shortcut_under_menu.clone() else {
@@ -328,7 +328,7 @@ impl QuickAccessToolbar {
         if ui.sign_button("...", "Quick Access options", [0.; 2]) {
             ui.open_popup(CUSTOMIZE_MENU);
         }
-        let Some(_menu) = ui.begin_popup(CUSTOMIZE_MENU) else {
+        let Some(_menu) = ui.popup_menu(CUSTOMIZE_MENU) else {
             return;
         };
         for command in STANDARD {
@@ -382,7 +382,7 @@ impl QuickAccessToolbar {
         if hovered && ui.is_mouse_released(MouseButton::Right) {
             ui.open_popup(&identity);
         }
-        let Some(_menu) = ui.begin_popup(&identity) else {
+        let Some(_menu) = ui.popup_menu(&identity) else {
             return;
         };
         self.add_shortcut_menu_item(ui, label, supported, state);
