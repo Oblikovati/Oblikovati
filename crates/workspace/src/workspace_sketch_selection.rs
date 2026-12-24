@@ -39,12 +39,9 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.selected_sketch_entities().is_empty());
     /// ```
     pub fn select_sketch_entity_at(&mut self, point: [f64; 2], radius: f64, extend: bool) {
-        let entity = self.sketch_entity_near(point, radius).map(|(id, _)| id);
-        let place = self.open_sketch();
-        match entity.zip(place) {
-            Some((entity, (document, sketch))) => {
-                self.choose_sketch_item(document, entity_prefix(sketch), entity, extend);
-            }
+        let near = self.sketch_entities_near(point, radius);
+        match near.first() {
+            Some((entity, _)) => drop(self.select_sketch_entity(*entity, extend)),
             None if !extend => drop(self.clear_selection()),
             None => {}
         }
@@ -61,7 +58,8 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.selected_sketch_entities().is_empty());
     /// ```
     pub fn select_sketch_entity_for_menu(&mut self, point: [f64; 2], radius: f64) {
-        let entity = self.sketch_entity_near(point, radius).map(|(id, _)| id);
+        let near = self.sketch_entities_near(point, radius);
+        let entity = near.first().map(|(id, _)| *id);
         let selected = self.selected_sketch_entities();
         if entity.is_some_and(|entity| !selected.contains(&entity)) {
             self.select_sketch_entity_at(point, radius, false);
@@ -80,6 +78,27 @@ impl<F: DocumentFiles> Workspace<F> {
         self.selected_sketch_items(entity_prefix, |sketch, id| {
             sketch.entity_kind(SketchEntityId(id)).is_ok()
         })
+    }
+
+    /// Select an entity of the open sketch by its number. `extend` adds it to the selection or
+    /// takes it away. False when the open sketch does not have it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.select_sketch_entity(4, false));
+    /// ```
+    pub fn select_sketch_entity(&mut self, entity: u64, extend: bool) -> bool {
+        let known = self.edited_geometry();
+        if !known.is_some_and(|sketch| sketch.entity_kind(SketchEntityId(entity)).is_ok()) {
+            return false;
+        }
+        let Some((document, sketch)) = self.open_sketch() else {
+            return false;
+        };
+        self.choose_sketch_item(document, entity_prefix(sketch), entity, extend);
+        true
     }
 
     /// Select a dimension or a relation of the open sketch by its number. `extend` adds it to the
