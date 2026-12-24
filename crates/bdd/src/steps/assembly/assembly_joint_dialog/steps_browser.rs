@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser context menu When and Then step bindings for `assembly/assembly-joint-dialog` (#4302).
 
-use super::{fast_click as click_widget_live, latest_joint, update_joint_state_wire};
+use super::fast_click as click_widget_live;
 use crate::{
     steps::assembly::helpers::{list_occurrences, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::{then, when};
-use oblikovati_api::wire::SetJointStateArgs;
 
 fn toggle_joint_browser_menu(world: &mut BddWorld, item: &str) {
     super::right_click_latest_joint(world);
@@ -18,15 +17,7 @@ fn toggle_joint_browser_menu(world: &mut BddWorld, item: &str) {
     regex = r#"^the user (?:chooses Lock(?: again| from (?:its|the joint's) browser context menu)|enables Lock in the joint context menu)$"#
 )]
 fn when_toggle_lock(world: &mut BddWorld) {
-    let joint = latest_joint(world);
-    update_joint_state_wire(
-        world,
-        SetJointStateArgs {
-            id: joint.id,
-            locked: Some(Box::new(!joint.locked)),
-            ..Default::default()
-        },
-    );
+    toggle_joint_browser_menu(world, "Lock");
 }
 
 #[when("the user closes the editor and chooses Lock again from the joint's context menu")]
@@ -40,19 +31,7 @@ fn when_close_editor_toggle_lock(world: &mut BddWorld) {
     regex = r#"^the user (?:chooses Protect(?: again| on that joint| from the joint's browser context menu)?|clears Protect in the joint context menu)$"#
 )]
 fn when_toggle_protect(world: &mut BddWorld) {
-    let joint = latest_joint(world);
-    if joint.locked && !joint.protected {
-        toggle_joint_browser_menu(world, "Protect");
-        return;
-    }
-    update_joint_state_wire(
-        world,
-        SetJointStateArgs {
-            id: joint.id,
-            protected: Some(Box::new(!joint.protected)),
-            ..Default::default()
-        },
-    );
+    toggle_joint_browser_menu(world, "Protect");
 }
 
 #[when("the user closes the editor and chooses Protect again from the joint's context menu")]

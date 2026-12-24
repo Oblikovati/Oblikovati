@@ -50,7 +50,7 @@ fn no_command_or_dialog_active(world: &mut BddWorld) {
 }
 
 /// The row shows the name of the document without the extension of its file.
-fn root_row_name(world: &BddWorld) -> String {
+pub(super) fn root_row_name(world: &BddWorld) -> String {
     let name = world.shell.active_document_name.as_deref();
     let name = name.expect("expected active document name");
     name.trim_end_matches(".oad").to_owned()

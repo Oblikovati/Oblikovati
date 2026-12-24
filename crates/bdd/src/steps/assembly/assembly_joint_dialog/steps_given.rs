@@ -3,6 +3,7 @@
 
 use super::{
     add_joint_wire, fast_click as click_widget_live, fast_right_click as right_click_widget_live,
+    joint_wire::{degrees, mm},
     latest_joint, list_joints, open_drive_joint, open_place_joint, preview_joint_drive_wire,
     replace_field_text, update_joint_limits_wire, update_joint_state_wire,
 };
@@ -318,7 +319,7 @@ fn given_state_precondition_ok(world: &mut BddWorld, step: &cucumber::gherkin::S
     if s.contains("Lock and Protect are unchecked") {
         assert!(!joint.locked && !joint.protected);
     } else if s.contains("minus 5 mm gap") {
-        assert!((joint.gap + 5.0).abs() < 1e-2);
+        assert!((joint.gap - mm(-5.0)).abs() < 1e-3);
     }
 }
 
@@ -329,7 +330,7 @@ fn given_slider_drive_open_10(world: &mut BddWorld) {
         world,
         SetJointStateArgs {
             id,
-            linear_position: Some(Box::new(10.0)),
+            linear_position: Some(Box::new(mm(10.0))),
             ..Default::default()
         },
     );
@@ -347,7 +348,7 @@ fn given_drive_neg60_and_accept(world: &mut BddWorld) {
         world,
         SetJointStateArgs {
             id,
-            angular_position: Some(Box::new(-60.0)),
+            angular_position: Some(Box::new(degrees(-60.0))),
             ..Default::default()
         },
     );
@@ -366,11 +367,11 @@ fn given_modify_neg15_conflict_canceled(world: &mut BddWorld) {
 
 fn parse_angular_limits(txt: &str, l: &mut JointLimits) {
     if txt.contains("minus 30 and 30 degrees") {
-        (l.has_angular_min, l.angular_min) = (true, -30.0);
-        (l.has_angular_max, l.angular_max) = (true, 30.0);
+        (l.has_angular_min, l.angular_min) = (true, degrees(-30.0));
+        (l.has_angular_max, l.angular_max) = (true, degrees(30.0));
     } else if txt.contains("End minus 30 degrees") {
-        (l.has_angular_min, l.angular_min) = (true, -30.0);
-        (l.has_angular_max, l.angular_max) = (true, 0.0);
+        (l.has_angular_min, l.angular_min) = (true, degrees(-30.0));
+        (l.has_angular_max, l.angular_max) = (true, degrees(0.0));
     } else if txt.contains("both Angular") && txt.contains("0 degrees") {
         (l.has_angular_min, l.has_angular_max) = (true, true);
     } else if txt.contains("disables both Angular limits")
@@ -382,14 +383,14 @@ fn parse_angular_limits(txt: &str, l: &mut JointLimits) {
 
 fn parse_linear_limits(txt: &str, l: &mut JointLimits) {
     if txt.contains("10 and 5 mm") || txt.contains("Start enabled at 10 mm") {
-        (l.has_linear_min, l.linear_min) = (true, 5.0);
-        (l.has_linear_max, l.linear_max) = (true, 10.0);
+        (l.has_linear_min, l.linear_min) = (true, mm(5.0));
+        (l.has_linear_max, l.linear_max) = (true, mm(10.0));
     } else if txt.contains("Linear End") && txt.contains("5 mm") {
-        (l.has_linear_max, l.linear_max) = (true, 5.0);
+        (l.has_linear_max, l.linear_max) = (true, mm(5.0));
     }
     if txt.contains("15 mm") {
-        (l.has_linear_min, l.linear_min) = (true, 5.0);
-        (l.has_linear_max, l.linear_max) = (true, 15.0);
+        (l.has_linear_min, l.linear_min) = (true, mm(5.0));
+        (l.has_linear_max, l.linear_max) = (true, mm(15.0));
     }
 }
 
@@ -429,8 +430,8 @@ fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber:
         world,
         SetJointStateArgs {
             id: joint.id,
-            linear_position: lin.map(Box::new),
-            angular_position: ang.map(Box::new),
+            linear_position: lin.map(mm).map(Box::new),
+            angular_position: ang.map(degrees).map(Box::new),
             locked: parse_flag_toggle(txt, "enables Lock", "clears Lock").map(Box::new),
             protected: parse_flag_toggle(txt, "enables Protect", "clears Protect").map(Box::new),
             ..Default::default()

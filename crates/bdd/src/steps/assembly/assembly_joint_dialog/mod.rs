@@ -145,12 +145,9 @@ pub(super) fn collapse_assembly_origin(world: &mut BddWorld) {
 }
 
 pub(crate) fn expand_assembly_browser(world: &mut BddWorld) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| ".oad".into());
-    fast_right_click(world, &root);
+    let root = super::assembly_root_context_menu::root_row_name(world);
+    invalidate_a11y_cache();
+    super::helpers::right_click_browser_row(world, &root);
     fast_click(world, "Expand All Children");
 }
 
@@ -342,7 +339,7 @@ pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) {
     invalidate_a11y_cache();
     show_joint_tab_if_hidden(world, &all);
     if crate::a11y::find_widget_by_name(&all, &p2).is_none() {
-        expand_browser_from_root(world, &all);
+        expand_assembly_browser(world);
     }
     click_joint_origins(world, &p1, &p2);
 }
@@ -361,20 +358,6 @@ fn show_joint_tab_if_hidden(world: &mut BddWorld, all: &[crate::a11y::A11yNode])
         world.click_at(pt).expect("click Joint tab in Edit Joint");
         std::thread::sleep(std::time::Duration::from_millis(60));
     }
-}
-
-/// Expands every browser child from the document root row, or the browser itself.
-fn expand_browser_from_root(world: &mut BddWorld, all: &[crate::a11y::A11yNode]) {
-    let root = world
-        .shell
-        .active_document_name
-        .clone()
-        .unwrap_or_else(|| ".oad".into());
-    let Some(pt) = crate::a11y::find_widget_by_name(all, &root).and_then(|n| n.center()) else {
-        return expand_assembly_browser(world);
-    };
-    world.right_click_at(pt).expect("right-click root");
-    fast_click(world, "Expand All Children");
 }
 
 /// Clicks Origin 1, the second YZ plane, Origin 2, then the first YZ plane.

@@ -53,7 +53,7 @@ pub(super) fn create_virtual_component(
 /// Replace the generated name and see the new one in the field.
 pub(super) fn enter_component_name(world: &mut BddWorld, name: &str) {
     replace_field_text(world, "New Component Name", name);
-    wait_for_field(world, "New Component Name", &name);
+    wait_for_field(world, "New Component Name", name);
 }
 
 /// Choose OK and keep the name in the field, by which the next steps find the component.
