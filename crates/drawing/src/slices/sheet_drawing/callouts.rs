@@ -3,22 +3,23 @@
 //! with its arrows and letters (ISO 128-3), and the fence of a detail.
 
 use super::{
-    SheetPen, annotations::ViewBounds, centred_text, circle, dimension_graphics::closed_arrow,
+    SheetPen,
+    annotations::ViewBounds,
+    centred_text, circle,
+    dimension_graphics::{closed_arrow, leader_arrow},
     rectangle,
 };
 use crate::model::{
-    DetailFenceShape, DrawingBaseViewDefinition, DrawingDetailSpec, DrawingSectionSpec,
-    side_of_viewer,
+    ARROW_MM, DetailFenceShape, DrawingArrowheadStyle, DrawingBaseViewDefinition,
+    DrawingDetailSpec, DrawingSectionSpec, SectionArrowheadStyle, side_of_viewer,
 };
 use oblikovati_foundation::SheetInk;
 
-/// The length of the arrow line, and the distance from its end to the letter.
-const ARROW_MM: f64 = 10.0;
+/// The distance from the end of an arrow to its letter.
 const LETTER_GAP_MM: f64 = 4.0;
 /// The space between a view and the arrow that tells from where a free view looks at it.
 const VIEW_GAP_MM: f64 = 4.0;
-/// The part of the cutting line that stays when the line is not shown whole.
-const END_MM: f64 = 8.0;
+const LABEL_ROOM_MM: f64 = 12.0;
 /// A chain line: a long dash, a space, a short dash, a space.
 const CHAIN_MM: [f64; 4] = [8.0, 1.5, 1.5, 1.5];
 
@@ -64,7 +65,14 @@ fn draw_view_arrow(
     let middle = [0, 1].map(|k| 0.5 * (min[k] + max[k]));
     let half = [0, 1].map(|k| 0.5 * (max[k] - min[k]));
     let edge = side[0].abs() * half[0] + side[1].abs() * half[1];
-    let tip = moved(middle, side, edge + VIEW_GAP_MM);
+    // The label of the parent is below its curves.
+    let is_over_label = side[1] < 0.0 && parent.show_label();
+    let gap = if is_over_label {
+        LABEL_ROOM_MM
+    } else {
+        VIEW_GAP_MM
+    };
+    let tip = moved(middle, side, edge + gap);
     let end = moved(tip, side, ARROW_MM);
     pen.line(SheetInk::Annotation, end, tip);
     closed_arrow(pen, SheetInk::Annotation, tip, end);
@@ -73,21 +81,34 @@ fn draw_view_arrow(
 }
 
 fn draw_cutting_line(pen: &mut dyn SheetPen, section: &DrawingSectionSpec, center: Point) {
-    let line = section.line_points_mm.iter();
-    let line: Vec<Point> = line.map(|at| moved(center, *at, 1.0)).collect();
-    if section.show_entire_line {
-        draw_chain(pen, &line);
-    } else {
-        draw_ends(pen, &line);
+    for leg in section.shown_legs(center) {
+        if section.show_entire_line {
+            draw_chain(pen, &leg);
+        } else {
+            pen.line(SheetInk::Annotation, leg[0], leg[1]);
+        }
     }
     let look = section.arrow_direction();
-    for end in [line[0], line[line.len() - 1]] {
-        let tip = moved(end, look, ARROW_MM);
+    let styles = [section.first_arrowhead, section.second_arrowhead];
+    for ([end, tip], style) in section.arrow_lines(center).into_iter().zip(styles) {
         pen.line(SheetInk::Annotation, end, tip);
-        closed_arrow(pen, SheetInk::Annotation, tip, end);
+        leader_arrow(pen, SheetInk::Annotation, [tip, end], arrowhead(style));
         let letter = moved(tip, look, LETTER_GAP_MM);
         let letter = centred_text(SheetInk::Annotation, letter, section.identifier.as_str());
         pen.text(letter);
+    }
+}
+
+/// A cutting line has closed arrowheads until the user selects a different form.
+fn arrowhead(style: SectionArrowheadStyle) -> DrawingArrowheadStyle {
+    match style {
+        SectionArrowheadStyle::ByStyle | SectionArrowheadStyle::Closed => {
+            DrawingArrowheadStyle::Closed
+        }
+        SectionArrowheadStyle::Open => DrawingArrowheadStyle::Open,
+        SectionArrowheadStyle::Filled => DrawingArrowheadStyle::Filled,
+        SectionArrowheadStyle::Circle => DrawingArrowheadStyle::Circle,
+        SectionArrowheadStyle::None => DrawingArrowheadStyle::None,
     }
 }
 
@@ -107,15 +128,6 @@ fn draw_chain(pen: &mut dyn SheetPen, points: &[Point]) {
             }
             from += part;
         }
-    }
-}
-
-fn draw_ends(pen: &mut dyn SheetPen, line: &[Point]) {
-    let last = line.len() - 1;
-    for [end, next] in [[line[0], line[1]], [line[last], line[last - 1]]] {
-        let (along, length) = direction(end, next);
-        let to = moved(end, along, END_MM.min(0.5 * length));
-        pen.line(SheetInk::Annotation, end, to);
     }
 }
 

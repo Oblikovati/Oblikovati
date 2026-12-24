@@ -3,6 +3,9 @@
 
 mod dimension;
 mod notes;
+mod section_edit;
+#[cfg(test)]
+mod section_edit_tests;
 mod sheet;
 #[cfg(test)]
 mod sheet_tests;
@@ -20,6 +23,7 @@ mod views_tests;
 
 pub(super) use dimension::dimension_tool;
 pub(super) use notes::{note_tool, turn_note};
+pub(super) use section_edit::{arrowhead_tool, reverse_section, section_tool, show_section_line};
 pub(super) use sheet::{CORNERS, format_tool, sheet_tool};
 pub(super) use table::HEADINGS;
 pub(super) use table_edit::table_tool;
@@ -174,6 +178,10 @@ pub(super) fn commit_panel(
         | "Drawing.SectionView"
         | "Drawing.DetailView"
         | "Drawing.AuxiliaryView" => views::commit(doc, &input, tool.launch_mode()),
+        "Drawing.EditSection" => section_edit::commit(doc, &input, tool.launch_mode()),
+        "Drawing.SectionArrowhead" => {
+            section_edit::commit_arrowhead(doc, &input, tool.launch_mode())
+        }
         "Drawing.BreakView" => view_changes::add_break(doc, &input),
         "Drawing.BreakOutView" => view_changes::add_break_out(doc, &input),
         "Drawing.SliceView" => view_changes::slice(doc, &input),

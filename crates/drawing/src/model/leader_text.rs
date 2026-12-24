@@ -286,7 +286,7 @@ impl DrawingDocument {
 }
 
 /// The distance between a point and the nearest point of a line with two ends.
-fn distance_to_line(at: [f64; 2], from: [f64; 2], to: [f64; 2]) -> f64 {
+pub(super) fn distance_to_line(at: [f64; 2], from: [f64; 2], to: [f64; 2]) -> f64 {
     let along = [0, 1].map(|k| to[k] - from[k]);
     let square = along[0] * along[0] + along[1] * along[1];
     let share = if square > 0.0 {

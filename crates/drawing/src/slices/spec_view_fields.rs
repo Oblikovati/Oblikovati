@@ -82,6 +82,9 @@ pub(super) const FIXED_FIELDS: &[&str] = &[
     "meshes",
     "work_features",
     "model_dimensions",
+    "method",
+    "cut_edges",
+    "view_projection",
 ];
 
 const DISPLAY_OPTIONS: SectionBlueprint = SectionBlueprint::new(
@@ -157,6 +160,7 @@ pub(super) const PROJECTED_VIEW_SECTIONS: &[SectionBlueprint] = &[
             // Each click makes one more view of the same parent.
             FieldBlueprint::selector("location", "Placement", SelectorKind::AnyEntity, 1, None),
             FILE,
+            MODEL_STATE,
             STYLE,
             STYLE_LINK,
             SCALE,
@@ -170,6 +174,25 @@ pub(super) const PROJECTED_VIEW_SECTIONS: &[SectionBlueprint] = &[
     DISPLAY_OPTIONS,
 ];
 
+const SECTION_DEPTH: FieldBlueprint =
+    FieldBlueprint::choice("depth", "Section Depth", &["Full", "Distance"], "Full");
+const DEPTH_MM: FieldBlueprint = millimetres("depth_mm", "Distance (mm)", "10");
+const INCLUDE_SLICE: FieldBlueprint =
+    FieldBlueprint::toggle("include_slice", "Include Slice", false);
+const WHOLE_SLICE: FieldBlueprint =
+    FieldBlueprint::toggle("only_cut", "Slice The Whole Part", false);
+/// The sheet turns no part of a section into the plane of the view.
+const METHOD: FieldBlueprint =
+    FieldBlueprint::choice("method", "Method", &["Projected", "Aligned"], "Projected");
+const CUT_EDGES: FieldBlueprint =
+    FieldBlueprint::choice("cut_edges", "Cut Edges", &["Smooth", "Jagged"], "Smooth");
+const PROJECTION: FieldBlueprint = FieldBlueprint::choice(
+    "view_projection",
+    "View Projection",
+    &["Projected", "Aligned"],
+    "Projected",
+);
+
 pub(super) const SECTION_VIEW_SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint::new(
         "derived_view",
@@ -179,24 +202,61 @@ pub(super) const SECTION_VIEW_SECTIONS: &[SectionBlueprint] = &[
             pick("start", "Start of Cutting Line"),
             pick("end", "End of Cutting Line"),
             LOCATION,
-            FieldBlueprint::choice("line", "Section Type", &["Full", "Half", "Stepped"], "Full"),
-            FieldBlueprint::toggle("reverse", "Reverse Direction", false),
-            FieldBlueprint::choice("depth", "Section Depth", &["Full", "Distance"], "Full"),
-            millimetres("depth_mm", "Distance (mm)", "10"),
-            FieldBlueprint::toggle("only_cut", "Show Only the Cut", false),
             FILE,
-            STYLE,
-            STYLE_LINK,
+            NAME,
             SCALE,
             SCALE_LINK,
-            NAME,
+            STYLE,
+            STYLE_LINK,
             SHOWN_LABEL,
             LABEL_TEXT,
             LABEL_RUNS,
+            FieldBlueprint::choice("line", "Section Type", &["Full", "Half", "Stepped"], "Full"),
+            FieldBlueprint::toggle("reverse", "Reverse Direction", false),
+            // The points of the line after its first two; the clicks on the sheet give them.
+            FieldBlueprint::text("bends", "Further Points").with_look(FieldLook::Hidden),
+        ],
+    ),
+    SectionBlueprint::new(
+        "section",
+        "Section",
+        &[
+            SECTION_DEPTH,
+            DEPTH_MM,
+            INCLUDE_SLICE,
+            WHOLE_SLICE,
+            METHOD,
+            CUT_EDGES,
+            PROJECTION,
         ],
     ),
     DISPLAY_OPTIONS,
 ];
+
+/// The values of a section that the menu of its cutting line opens.
+pub(super) const SECTION_PROPERTIES: &[SectionBlueprint] = &[SectionBlueprint::new(
+    "section",
+    "Section",
+    &[
+        SECTION_DEPTH,
+        DEPTH_MM,
+        INCLUDE_SLICE,
+        WHOLE_SLICE,
+        METHOD,
+        CUT_EDGES,
+    ],
+)];
+
+pub(super) const SECTION_ARROWHEAD: &[SectionBlueprint] = &[SectionBlueprint::new(
+    "arrowhead",
+    "Arrowhead",
+    &[FieldBlueprint::choice(
+        "arrowhead",
+        "Arrowhead",
+        &["By Style", "Open", "Closed", "Filled", "Circle", "None"],
+        "By Style",
+    )],
+)];
 
 pub(super) const DETAIL_VIEW_SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint::new(

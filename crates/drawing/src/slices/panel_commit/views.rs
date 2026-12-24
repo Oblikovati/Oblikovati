@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the views: OK makes a view, or it changes the view that the panel edits (#4399).
 
-use super::{PanelInput, notes, view_values::view_at};
+use super::{PanelInput, notes, sheet_position, view_values::view_at};
 use crate::{
     model::{
         DetailFenceShape, DrawingBaseViewDefinition, DrawingBaseViewEdit,
@@ -26,7 +26,7 @@ use oblikovati_api::{
         METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION, ViewResult,
     },
 };
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::DomainError;
 
 pub(super) fn commit(
@@ -342,25 +342,30 @@ fn change_section(
     view: &DrawingBaseViewDefinition,
     input: &PanelInput,
 ) -> Result<(), DomainError> {
-    let only_cut = input.is_checked("only_cut")?;
-    let is_full = input.shown("depth")? == "Full";
     let line = cutting_line(doc, sheet, view, input)?;
     let edit = DrawingSectionPropertiesEdit {
         reversed: Some(input.is_checked("reverse")?),
-        depth_mode: Some(if is_full {
-            SectionDepthMode::Full
-        } else {
-            SectionDepthMode::Distance
-        }),
-        depth_distance_mm: Some(input.length("depth_mm")?),
-        include_slice: Some(only_cut),
-        slice_whole_part: Some(only_cut),
         line_points_mm: Some(line),
         ends_at_line: Some(input.shown("line")? == "Half"),
-        ..DrawingSectionPropertiesEdit::default()
+        ..cut_values(input)?
     };
     doc.edit_section_properties(sheet, &view.name, edit)
         .map_err(|cause| wire_err("section", cause))
+}
+
+/// How deep the view looks behind the cut, and if it shows only the cut.
+pub(super) fn cut_values(input: &PanelInput) -> Result<DrawingSectionPropertiesEdit, DomainError> {
+    let depth_mode = match input.shown("depth")? {
+        "Full" => SectionDepthMode::Full,
+        _ => SectionDepthMode::Distance,
+    };
+    Ok(DrawingSectionPropertiesEdit {
+        depth_mode: Some(depth_mode),
+        depth_distance_mm: Some(input.length("depth_mm")?),
+        include_slice: Some(input.is_checked("include_slice")?),
+        slice_whole_part: Some(input.is_checked("only_cut")?),
+        ..DrawingSectionPropertiesEdit::default()
+    })
 }
 
 /// The line from the centre of the parent. A line that the user did not change keeps all its steps.
@@ -374,6 +379,11 @@ fn cutting_line(
     let parent = find_view(doc, sheet, parent)?;
     let from_center = |[x, y]: [f64; 2]| [x - parent.center_x_mm, y - parent.center_y_mm];
     let [start, end] = [input.point("start")?, input.point("end")?].map(from_center);
+    let bends = bends(input)?;
+    if !bends.is_empty() {
+        let bends = bends.into_iter().map(from_center);
+        return Ok([start, end].into_iter().chain(bends).collect());
+    }
     if input.shown("line")? != "Stepped" {
         return Ok(vec![start, end]);
     }
@@ -405,4 +415,18 @@ fn change_fence(
     };
     doc.edit_detail_properties(sheet, &view.name, edit)
         .map_err(|cause| wire_err("detail", cause))
+}
+
+/// The points of a new cutting line after its first two.
+fn bends(input: &PanelInput) -> Result<Vec<[f64; 2]>, DomainError> {
+    let Some(PanelValue::Text(points)) = input.picks.get("bends") else {
+        return Ok(Vec::new());
+    };
+    let points = points.split(';').filter(|point| !point.is_empty());
+    points
+        .map(|point| {
+            let refusal = || wire_err("bends", format!("a position as x,y, got {point:?}"));
+            sheet_position(point).ok_or_else(refusal)
+        })
+        .collect()
 }

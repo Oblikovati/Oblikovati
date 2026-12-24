@@ -129,17 +129,30 @@ fn label_values(
     Ok([("label_text".into(), text), ("label_runs".into(), runs)])
 }
 
+pub(super) fn cut_field_values(section: &DrawingSectionSpec) -> Values {
+    let depth = match section.depth_mode {
+        SectionDepthMode::Full => "Full",
+        SectionDepthMode::Distance => "Distance",
+    };
+    let distance = section.depth_distance_mm.to_string();
+    let values = [
+        ("depth", choice(depth)),
+        ("depth_mm", PanelValue::Expression(distance)),
+        ("include_slice", PanelValue::Toggle(section.include_slice)),
+        ("only_cut", PanelValue::Toggle(section.slice_whole_part)),
+    ];
+    values
+        .map(|(id, value)| (id.to_owned(), value))
+        .into_iter()
+        .collect()
+}
+
 fn section_values(
     values: &mut Values,
     (section, section_type): (&DrawingSectionSpec, Option<&str>),
     on_sheet: impl Fn([f64; 2]) -> [f64; 2],
 ) {
     let line = &section.line_points_mm;
-    let depth = match section.depth_mode {
-        SectionDepthMode::Full => "Full",
-        SectionDepthMode::Distance => "Distance",
-    };
-    let distance = section.depth_distance_mm.to_string();
     let kind = match section_type {
         Some(HALF_SECTION) => "Half",
         _ if line.len() > 2 => "Stepped",
@@ -151,12 +164,10 @@ fn section_values(
             ("end", location(on_sheet(line[line.len() - 1]))),
             ("line", choice(kind)),
             ("reverse", PanelValue::Toggle(section.reversed)),
-            ("depth", choice(depth)),
-            ("depth_mm", PanelValue::Expression(distance)),
-            ("only_cut", PanelValue::Toggle(section.slice_whole_part)),
         ]
         .map(|(id, value)| (id.to_owned(), value)),
     );
+    values.extend(cut_field_values(section));
 }
 
 fn fence_values(
@@ -174,7 +185,7 @@ fn fence_values(
     values.insert("fence".into(), choice(shape));
 }
 
-fn choice(label: &str) -> PanelValue {
+pub(super) fn choice(label: &str) -> PanelValue {
     PanelValue::Choice(label.to_owned())
 }
 

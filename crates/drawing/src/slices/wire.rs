@@ -2,7 +2,7 @@
 //! Canonical `drawing.*` wire router and view handlers over [`DrawingDocument`].
 
 use crate::{
-    model::{DrawingBaseViewDefinition, DrawingDocument, DrawingViewLabelEdit},
+    model::{DrawingBaseViewDefinition, DrawingDocument, DrawingViewLabelEdit, SectionDepthMode},
     projection::DrawingProjectionService,
     slices::{
         wire_annotations_ext::{try_dispatch_annotations_or_sketches, try_dispatch_read_only_ext},
@@ -374,7 +374,19 @@ pub(super) fn to_view_info(
         ..DrawingViewInfo::default()
     };
     populate_view_display_and_alignment(&mut info, view);
+    populate_section(&mut info, view);
     info
+}
+
+fn populate_section(info: &mut DrawingViewInfo, view: &DrawingBaseViewDefinition) {
+    let Some(section) = &view.section else {
+        return;
+    };
+    info.section_reverse = section.reversed;
+    info.section_type = view.section_type.clone().unwrap_or_default();
+    if section.depth_mode == SectionDepthMode::Distance {
+        info.section_depth_mm = section.depth_distance_mm;
+    }
 }
 
 fn populate_view_display_and_alignment(

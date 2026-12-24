@@ -39,20 +39,40 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
     match (is_new, is_base) {
         // The user finds the file of the model in a dialog, or types its name in the field above.
         (true, true) => add_button(panel, "model", ("browse", "Browse")),
-        (true, false) => remove(panel, "model"),
+        (true, false) => {
+            remove(panel, "model");
+            remove(panel, "model_state");
+        }
         (false, _) => {
             remove(panel, "projected");
             panel.set_enabled("model", false);
         }
     }
     add_button(panel, "label", ("edit_label", "Edit View Label"));
-    for field in FIXED_FIELDS {
-        panel.set_enabled(field, false);
-    }
+    lock_section(panel);
     for (link, field) in [("scale_link", "scale"), ("style_link", "style")] {
         let is_linked = is_checked(panel, link);
         panel.set_enabled(field, !is_linked);
     }
+}
+
+/// Lock the fields without an effect, and those that a different field of a section controls.
+pub(super) fn lock_section(panel: &mut PropertyPanelSpec) {
+    for field in FIXED_FIELDS {
+        panel.set_enabled(field, false);
+    }
+    let has_distance = chosen(panel, "depth") == Some("Distance");
+    panel.set_enabled("depth_mm", has_distance);
+    let has_slice = is_checked(panel, "include_slice");
+    panel.set_enabled("only_cut", has_slice);
+}
+
+fn chosen<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls.find_map(|control| match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } if id == field => Some(selected.as_str()),
+        _ => None,
+    })
 }
 
 /// Put a button below a field.
@@ -73,12 +93,7 @@ fn add_button(panel: &mut PropertyPanelSpec, field: &str, (id, label): (&str, &s
 
 fn remove(panel: &mut PropertyPanelSpec, field: &str) {
     for section in &mut panel.sections {
-        section.controls.retain(|control| match control {
-            PanelControlSpec::Selector { id, .. } | PanelControlSpec::TextInput { id, .. } => {
-                id != field
-            }
-            _ => true,
-        });
+        section.controls.retain(|control| control.id() != field);
     }
 }
 

@@ -21,6 +21,7 @@ pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values:
         "Drawing.AddSheet" => sheet_paper::lock_lengths(panel, values),
         // A format keeps the paper, the border, and the title block, and no views.
         "Drawing.CreateSheetFormat" => panel.set_enabled("fit", false),
+        "Drawing.EditSection" => view_panel::lock_section(panel),
         command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }
@@ -32,7 +33,7 @@ pub(super) fn title(command: &str, label: &str, mode: ToolLaunchMode) -> String 
     match command {
         "Drawing.BaseView" => view_panel::TITLE.to_owned(),
         // This panel always starts from a sheet, and it makes a new format.
-        "Drawing.CreateSheetFormat" => label.to_owned(),
+        "Drawing.CreateSheetFormat" | "Drawing.SectionArrowhead" => label.to_owned(),
         _ if is_new => label.to_owned(),
         "Drawing.AddSheet" => "Edit Sheet".to_owned(),
         // One editor changes each kind of view.

@@ -59,10 +59,12 @@ pub use ordinate_dimension::{
 };
 pub(crate) use text_note::sync_runs_with_text;
 pub use text_note::{DrawingTextNoteDefinition, DrawingTextStyleRun};
+mod cutting_line;
 mod section;
 mod section_legs;
 #[cfg(test)]
 mod section_legs_tests;
+pub(crate) use cutting_line::ARROW_MM;
 pub use section::{
     DEFAULT_SECTION_DEPTH_MM, DrawingSectionPropertiesEdit, DrawingSectionSpec,
     SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,

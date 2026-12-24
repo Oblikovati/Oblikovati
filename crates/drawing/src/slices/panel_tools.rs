@@ -37,6 +37,62 @@ impl DrawingCommandSlice {
         panel_commit::view_tool(doc, ordinal)
     }
 
+    /// The window for the depth of a section of the active sheet.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::section_tool(&DrawingDocument::new(), "A").is_err());
+    /// ```
+    pub fn section_tool(
+        doc: &DrawingDocument,
+        name: &str,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::section_tool(doc, name)
+    }
+
+    /// Let a section of the active sheet look to the other side of its cutting line.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::reverse_section(&mut DrawingDocument::new(), "A").is_err());
+    /// ```
+    pub fn reverse_section(doc: &mut DrawingDocument, name: &str) -> Result<(), DomainError> {
+        panel_commit::reverse_section(doc, name)
+    }
+
+    /// Show the entire cutting line of a section of the active sheet, or only its ends.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// let mut drawing = DrawingDocument::new();
+    /// assert!(DrawingCommandSlice::show_section_line(&mut drawing, "A", true).is_err());
+    /// ```
+    pub fn show_section_line(
+        doc: &mut DrawingDocument,
+        name: &str,
+        entire: bool,
+    ) -> Result<(), DomainError> {
+        panel_commit::show_section_line(doc, name, entire)
+    }
+
+    /// The window for the first or for the last arrowhead of a cutting line.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// assert!(DrawingCommandSlice::arrowhead_tool(&DrawingDocument::new(), "A", true).is_err());
+    /// ```
+    pub fn arrowhead_tool(
+        doc: &DrawingDocument,
+        name: &str,
+        is_first: bool,
+    ) -> Result<Box<dyn InteractiveTool>, DomainError> {
+        panel_commit::arrowhead_tool(doc, name, is_first)
+    }
+
     /// The panel of the table at a point of the active sheet, or `None` where the sheet has no
     /// table.
     ///
