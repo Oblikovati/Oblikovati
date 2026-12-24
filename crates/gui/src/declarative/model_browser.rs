@@ -149,7 +149,7 @@ impl DeclarativeModelBrowser {
         row: &BrowserFeatureRow,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
-        let Some(_ctx) = ui.begin_popup_context_item() else {
+        let Some(_ctx) = ui.item_menu(None) else {
             return;
         };
         self.selected = Some(row.id);

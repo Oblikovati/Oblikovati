@@ -142,7 +142,7 @@ impl FolderBrowser {
         }
     }
     fn row_menu(&mut self, ui: &Ui) -> Option<([f32; 2], [f32; 2])> {
-        let _menu = ui.begin_popup(ROW_MENU)?;
+        let _menu = ui.popup_menu(ROW_MENU)?;
         let name = self.menu_row.clone()?;
         let origin = ui.window_pos();
         let size = ui.window_size();

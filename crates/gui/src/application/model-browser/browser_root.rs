@@ -99,7 +99,7 @@ fn root_menu(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_menu) = ui.begin_popup(ROOT_MENU) else {
+    let Some(_menu) = ui.popup_menu(ROOT_MENU) else {
         return;
     };
     if browser.kind == crate::GuiBrowserKind::Assembly {

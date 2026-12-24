@@ -93,6 +93,7 @@ fn map_accessible_role(role: GuiAccessibleRole, checked: Option<bool>) -> Role {
         GuiAccessibleRole::ListItem => Role::MenuItem,
         GuiAccessibleRole::StatusBar => Role::Status,
         GuiAccessibleRole::Toolbar => Role::Toolbar,
+        GuiAccessibleRole::Menu => Role::Menu,
     }
 }
 

@@ -74,7 +74,7 @@ impl<'a> RepresentationRows<'a> {
         if opened && !row.active {
             actions.push(self.action(row.activate.clone()));
         }
-        if let Some(_menu) = ui.begin_popup_context_item() {
+        if let Some(_menu) = ui.item_menu(None) {
             self.menu(row, actions);
             if let Some(view) = view {
                 self.view_menu(view, actions);

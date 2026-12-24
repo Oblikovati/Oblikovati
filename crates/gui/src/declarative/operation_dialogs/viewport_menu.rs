@@ -125,7 +125,7 @@ fn draw_popup(
     look: &ViewportMenuLook<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_popup) = ui.begin_popup(POPUP) else {
+    let Some(_popup) = ui.popup_menu(POPUP) else {
         return;
     };
     let Some(menu) = menu else {

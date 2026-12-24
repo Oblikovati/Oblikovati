@@ -156,7 +156,7 @@ fn draw_menu(pen: &mut PanelPen, pane: &BrowserPaneSpec, node: &BrowserNodeSpec)
     if !items.is_empty() && ui.is_item_clicked_with_button(MouseButton::Right) {
         ui.open_popup(&popup);
     }
-    let Some(_menu) = ui.begin_popup(&popup) else {
+    let Some(_menu) = ui.popup_menu(&popup) else {
         return;
     };
     for item in items {

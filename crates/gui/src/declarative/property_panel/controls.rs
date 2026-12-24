@@ -221,7 +221,7 @@ fn draw_parameter_menu(ui: &Ui, id: &str) {
     if ui.small_push_button(format!("fx##fx-{id}")) {
         ui.open_popup(format!("##fx-popup-{id}"));
     }
-    if let Some(_popup) = ui.begin_popup(format!("##fx-popup-{id}")) {
+    if let Some(_popup) = ui.popup_menu(format!("##fx-popup-{id}")) {
         ui.muted_text("Enter expression or parameter name");
     }
 }

@@ -47,7 +47,7 @@ fn main_menu(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
     opened: bool,
 ) {
-    let Some(_menu) = ui.begin_popup(MAIN_MENU) else {
+    let Some(_menu) = ui.popup_menu(MAIN_MENU) else {
         return;
     };
     if opened {

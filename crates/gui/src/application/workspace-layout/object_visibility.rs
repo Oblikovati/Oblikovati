@@ -79,7 +79,7 @@ impl ObjectVisibility {
                 [ui.item_rect_min()[0], ui.item_rect_max()[1]],
             );
         }
-        let Some(_popup) = ui.begin_popup(MENU) else {
+        let Some(_popup) = ui.popup_menu(MENU) else {
             return false;
         };
         let before = self.categories;

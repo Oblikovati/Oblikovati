@@ -348,7 +348,7 @@ impl RibbonCustomization {
         group: bool,
         shortcut: impl FnOnce(),
     ) {
-        let Some(_menu) = ui.begin_popup("##builtin-command-context") else {
+        let Some(_menu) = ui.popup_menu("##builtin-command-context") else {
             return;
         };
         let label = if expanded {

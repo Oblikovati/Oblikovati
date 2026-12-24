@@ -4,6 +4,7 @@ use crate::accessible_controls::AccessibleControls;
 use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 
 pub(crate) const DENSITY_CONTROL_WIDTH: f32 = 52.;
+const DISPLAY_OPTIONS: &str = "Ribbon Display Options";
 const DENSITY_BUTTON_SIZE: [f32; 2] = [24., 22.];
 
 impl RibbonDisplayState {
@@ -48,7 +49,9 @@ impl RibbonDisplayState {
         tips: &crate::ribbon_key_tips::RibbonKeyTips,
         open_menu: bool,
     ) {
+        let name = crate::accessibility::name_hidden_caption(DISPLAY_OPTIONS);
         let clicked = crate::widget_abi::button(ui, "##ribbon-display-menu", [20., 22.]);
+        drop(name);
         let [left, top] = ui.item_rect_min();
         let [right, bottom] = ui.item_rect_max();
         let center = [(left + right) / 2., (top + bottom) / 2.];
@@ -62,7 +65,7 @@ impl RibbonDisplayState {
             .filled(true)
             .build();
         if ui.is_item_hovered() {
-            ui.tip_text("Ribbon Display Options");
+            ui.tip_text(DISPLAY_OPTIONS);
         }
         let activate = self.menu_press.button(ui, (), clicked);
         if tips.tabs() && tips.matching("X3") {
@@ -73,7 +76,7 @@ impl RibbonDisplayState {
         }
         self.keep_temporary_on_click =
             ui.is_item_hovered() && ui.is_mouse_clicked(imgui::MouseButton::Left);
-        if let Some(_menu) = ui.begin_popup("##ribbon-display-menu") {
+        if let Some(_menu) = ui.popup_menu("##ribbon-display-menu") {
             self.menu(ui);
         } else {
             self.display_menu_cursor = None;

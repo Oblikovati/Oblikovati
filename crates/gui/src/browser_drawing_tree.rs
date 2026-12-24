@@ -327,7 +327,7 @@ fn draw_break_entry(
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         ui.open_popup(&popup_id);
     }
-    if let Some(_popup) = ui.begin_popup(&popup_id) {
+    if let Some(_popup) = ui.popup_menu(&popup_id) {
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         if crate::accessibility::menu_item(ui, "Edit Break") {
             actions.extend(drawing_id.map(|drawing| {

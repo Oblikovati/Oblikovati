@@ -269,7 +269,7 @@ pub(crate) fn popup_choice<Row: AsRef<str>>(
     if button(ui, label, [0.; 2]) {
         ui.open_popup(popup);
     }
-    let _list = ui.begin_popup(popup)?;
+    let _list = ui.popup_menu(popup)?;
     rows.iter().position(|row| ui.menu_row(row.as_ref()))
 }
 /// Draw fields that scroll above a fixed row of `below` pixels.

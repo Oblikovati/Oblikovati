@@ -50,7 +50,7 @@ impl FavoritesPane {
         ui.muted_text(EMPTY);
     }
     fn view_menu(&mut self, ui: &Ui) {
-        let Some(_menu) = ui.begin_popup(VIEW_MENU) else {
+        let Some(_menu) = ui.popup_menu(VIEW_MENU) else {
             return;
         };
         for (view, label) in [

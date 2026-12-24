@@ -17,6 +17,8 @@ pub enum GuiAccessibleRole {
     ListItem,
     StatusBar,
     Toolbar,
+    /// The window of an open menu; its rows are list items.
+    Menu,
 }
 
 /// Real rendered widget rectangle captured during [`crate::GuiFrameEngine::frame`].
@@ -230,6 +232,11 @@ pub(crate) fn record_tree_item(ui: &imgui::Ui, label: &str, enabled: bool) {
 
 pub(crate) fn record_dialog(ui: &imgui::Ui, title: &str) {
     record_current_window(ui, GuiAccessibleRole::Dialog, title);
+}
+
+/// The caption is the same for each menu, because the owner knows only an internal id.
+pub(crate) fn record_menu(ui: &imgui::Ui) {
+    record_current_window(ui, GuiAccessibleRole::Menu, "Menu");
 }
 
 pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {

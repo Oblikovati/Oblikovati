@@ -62,7 +62,7 @@ impl ComponentRows<'_> {
 
     /// Only the open assembly can change its own components.
     fn menu(&self, row: &GuiBrowserOccurrence, actions: &mut Vec<GuiShellAction>) {
-        let Some(_menu) = self.ui.begin_popup_context_item() else {
+        let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
         self.edit_row(row, actions);

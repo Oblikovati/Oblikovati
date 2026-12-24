@@ -150,7 +150,7 @@ fn feature_menu(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_menu) = ui.begin_popup(FEATURE_MENU) else {
+    let Some(_menu) = ui.popup_menu(FEATURE_MENU) else {
         return;
     };
     edit_sketch_row(ui, state, browser, feature, actions);
@@ -240,7 +240,7 @@ pub(crate) fn body_row<'ui>(
             },
         });
     }
-    if let Some(_menu) = ui.begin_popup(BODY_MENU) {
+    if let Some(_menu) = ui.popup_menu(BODY_MENU) {
         if browser.has_solid(body.feature) && ui.menu_row("Properties") {
             view.body_properties.request(body.feature);
         }
@@ -275,7 +275,7 @@ pub(crate) fn bodies_menu(
     if ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right) {
         ui.open_popup(BODIES_MENU);
     }
-    let Some(_menu) = ui.begin_popup(BODIES_MENU) else {
+    let Some(_menu) = ui.popup_menu(BODIES_MENU) else {
         return;
     };
     let all_visible = browser.bodies.iter().all(|body| body.visible);

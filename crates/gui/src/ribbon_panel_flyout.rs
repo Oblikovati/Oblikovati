@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Measured expanded groups share the same icon-aware bounds in a flyout.
 use super::*;
+use crate::accessible_controls::AccessibleControls;
 pub(super) fn draw_panel_popup(
     context: &mut PanelDrawContext<'_>,
     tab: RibbonTab,
@@ -21,7 +22,7 @@ pub(super) fn draw_panel_popup(
         factor,
         command_height,
     );
-    let Some(_popup) = ui.begin_popup(identity) else {
+    let Some(_popup) = ui.popup_menu(identity) else {
         return;
     };
     let region = crate::widget_abi::scroll_region(ui, "##panel-contents", size);

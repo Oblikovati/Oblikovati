@@ -6,7 +6,7 @@
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{
     ShownValue, record_dialog, record_input, record_last_item, record_last_item_checked,
-    record_tip, record_value,
+    record_menu, record_tip, record_value,
 };
 use imgui::{
     ComboBoxFlags, ComboBoxToken, MenuToken, PopupToken, SelectableFlags, TabItemToken, Ui,
@@ -36,6 +36,10 @@ pub(crate) trait AccessibleControls {
     fn colored_text(&self, color: [f32; 4], text: impl AsRef<str>);
     /// A dialog that stops the rest of the window; example: `let _dialog = ui.modal_dialog("Save As")?;`.
     fn modal_dialog(&self, title: &str) -> Option<PopupToken<'_>>;
+    /// A menu at the pointer after `open_popup(id)`; example: `let _menu = ui.popup_menu("##row")?;`.
+    fn popup_menu(&self, id: impl AsRef<str>) -> Option<PopupToken<'_>>;
+    /// The menu of a right-click on the last item; example: `let _menu = ui.item_menu(None)?;`.
+    fn item_menu(&self, id: Option<&str>) -> Option<PopupToken<'_>>;
     /// The text beside the pointer; example: `ui.tip_text("Finish the sketch")`.
     fn tip_text(&self, text: impl AsRef<str>);
     /// A menu row that opens more rows; example: `if let Some(_rows) = ui.sub_menu("Size") { … }`.
@@ -128,6 +132,21 @@ impl AccessibleControls for Ui {
         Some(dialog)
     }
 
+    fn popup_menu(&self, id: impl AsRef<str>) -> Option<PopupToken<'_>> {
+        let menu = self.begin_popup(id)?;
+        record_menu(self);
+        Some(menu)
+    }
+
+    fn item_menu(&self, id: Option<&str>) -> Option<PopupToken<'_>> {
+        let menu = match id {
+            Some(id) => self.begin_popup_context_with_label(id),
+            None => self.begin_popup_context_item(),
+        }?;
+        record_menu(self);
+        Some(menu)
+    }
+
     fn tip_text(&self, text: impl AsRef<str>) {
         self.tooltip_text(text.as_ref());
         record_tip(self, text.as_ref());
@@ -145,6 +164,9 @@ impl AccessibleControls for Ui {
             bounds: [x, y, x + width, y + self.text_line_height()],
         };
         record_value(self, value, true);
+        if menu.is_some() {
+            record_menu(self);
+        }
         menu
     }
 
