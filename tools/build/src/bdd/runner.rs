@@ -32,7 +32,31 @@ pub(crate) fn run_steps(root: &Path, runner: &dyn Runner, opts: &StepsOptions) -
         reports.join("step-bindings.json").display()
     );
     println!("+ cargo {}", arg_refs.join(" "));
-    runner.stream_env(root, "cargo", &arg_refs, &env_refs)
+    runner.stream_env(root, "cargo", &arg_refs, &env_refs)?;
+    print!("{}", step_report(&reports.join("step-bindings.json"))?);
+    Ok(())
+}
+
+/// The steps without a binding and with too many bindings, one on each line (#4429).
+///
+/// `{"unbound": ["When I press OK"], "ambiguous": []}` gives "1 unbound step(s)" and the step.
+pub(super) fn step_report(path: &Path) -> BuildResult<String> {
+    let text =
+        fs::read_to_string(path).map_err(|cause| format!("read {}: {cause}", path.display()))?;
+    let report: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|cause| format!("parse {}: {cause}", path.display()))?;
+    ["unbound", "ambiguous"]
+        .into_iter()
+        .map(|kind| step_list(&report, kind))
+        .collect()
+}
+
+fn step_list(report: &serde_json::Value, kind: &str) -> BuildResult<String> {
+    let steps = report[kind].as_array();
+    let steps = steps.ok_or_else(|| format!("report field {kind:?}: expected a list of steps"))?;
+    let lines = steps.iter().filter_map(serde_json::Value::as_str);
+    let lines: String = lines.map(|step| format!("  {step}\n")).collect();
+    Ok(format!("{} {kind} step(s)\n{lines}", steps.len()))
 }
 
 /// Run focused native UI BDD scenarios under the selected compositor with fresh report allocation.
