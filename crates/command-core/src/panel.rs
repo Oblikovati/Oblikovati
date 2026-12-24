@@ -171,6 +171,9 @@ pub struct PanelLifecycleActions {
     pub can_apply: bool,
     pub can_ok: bool,
     pub can_cancel: bool,
+    /// The text of the button that closes the panel: "Done" after an Apply, because nothing is
+    /// then left to cancel.
+    pub cancel_label: &'static str,
 }
 
 impl Default for PanelLifecycleActions {
@@ -179,6 +182,7 @@ impl Default for PanelLifecycleActions {
             can_apply: true,
             can_ok: true,
             can_cancel: true,
+            cancel_label: "Cancel",
         }
     }
 }

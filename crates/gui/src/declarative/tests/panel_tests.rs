@@ -197,3 +197,17 @@ fn a_feature_panel_has_a_box_that_hides_its_preview() {
         "a new panel starts without a preview"
     );
 }
+
+#[test]
+fn a_selection_field_with_items_has_a_button_that_clears_it() {
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(full_test_panel_spec());
+    let mut ctx = small_context();
+    let two = PanelValue::Selection(vec!["P1".into(), "P2".into()]);
+    panel.edit_field("profiles", two);
+    let after = click(&mut panel, &mut ctx, "Clear Profiles");
+    let field = after.iter().find(|widget| widget.label == "Profiles");
+    let shown = field.and_then(|widget| widget.value.as_deref());
+    assert_eq!(shown, Some("0/4"), "{after:?}");
+    assert!(after.iter().all(|widget| widget.label != "Clear Profiles"));
+}

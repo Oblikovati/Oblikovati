@@ -94,7 +94,7 @@ fn draw_control(
         } => draw_selector(
             ui,
             (id, label, *kind),
-            (*min_count, *max_count, *selected_count),
+            (*min_count, *max_count, selected_count),
             active_selector,
             events,
         ),
@@ -178,7 +178,7 @@ fn draw_custom_view(
 fn draw_selector(
     ui: &Ui,
     meta: (&str, &str, SelectorKind),
-    counts: (usize, Option<usize>, usize),
+    counts: (usize, Option<usize>, &mut usize),
     active_selector: &mut Option<String>,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
@@ -206,6 +206,22 @@ fn draw_selector(
             kind,
         });
     }
+    if *selected_count > 0 && draw_clear_button(ui, id, label) {
+        *selected_count = 0;
+        events.push(PropertyPanelEvent::FieldChanged {
+            field_id: id.to_owned(),
+            value: PanelValue::Selection(Vec::new()),
+        });
+    }
+}
+
+/// Remove all items of a selection field in one step.
+fn draw_clear_button(ui: &Ui, id: &str, label: &str) -> bool {
+    ui.same_line();
+    let clicked = ui.button(format!("x##clear-{id}"));
+    let name = format!("Clear {label}");
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, &name, true);
+    clicked
 }
 
 fn draw_quantity_input(
@@ -404,7 +420,7 @@ pub(super) fn draw_lifecycle_actions(
     ui.same_line();
     draw_action_button(
         ui,
-        "Cancel##panel-cancel",
+        &format!("{}##panel-cancel", spec.actions.cancel_label),
         spec.actions.can_cancel,
         PropertyPanelEvent::Cancel,
         events,
