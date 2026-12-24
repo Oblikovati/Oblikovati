@@ -47,11 +47,11 @@ pub(super) const NOTE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         min_picks: 1,
         wire_endpoints: NOTE_ENDPOINTS,
     },
-    sections: &[SectionBlueprint {
-        id: "annotation",
-        title: "Annotation",
-        fields: &[FieldBlueprint::text("text", "Text"), ANCHOR_FIELD],
-    }],
+    sections: &[SectionBlueprint::new(
+        "annotation",
+        "Annotation",
+        &[FieldBlueprint::text("text", "Text"), ANCHOR_FIELD],
+    )],
     primary_quantity_id: None,
 };
 
@@ -72,17 +72,37 @@ pub(super) const LEADER_TEXT_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         min_picks: 2,
         wire_endpoints: NOTE_ENDPOINTS,
     },
-    sections: &[SectionBlueprint {
-        id: "annotation",
-        title: "Annotation",
-        fields: &[
+    sections: &[SectionBlueprint::new(
+        "annotation",
+        "Annotation",
+        &[
             FieldBlueprint::text("text", "Text"),
             FieldBlueprint::selector("arrow", "Arrow Point", SelectorKind::AnyEntity, 1, Some(1)),
             ANCHOR_FIELD,
         ],
-    }],
+    )],
     primary_quantity_id: None,
 };
+
+const TABLE_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::text("source", "Source"),
+    FieldBlueprint::toggle(
+        "first_row_headings",
+        "Use First Row for Column Headers",
+        true,
+    ),
+    FieldBlueprint::quantity("columns", "Columns", Dimension::Unitless, "4"),
+    FieldBlueprint::quantity("rows", "Rows", Dimension::Unitless, "10"),
+    FieldBlueprint::text("title", "Title"),
+    FieldBlueprint::choice("heading", "Heading", HEADINGS, HEADINGS[0]),
+    FieldBlueprint::selector(
+        "location",
+        "Sheet Location",
+        SelectorKind::AnyEntity,
+        1,
+        Some(1),
+    ),
+];
 
 pub(super) const GENERAL_TABLE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     meta: DrawingSliceMeta {
@@ -107,29 +127,7 @@ pub(super) const GENERAL_TABLE_SPEC: DrawingSliceSpec = DrawingSliceSpec {
             WireEndpoint::host_query(METHOD_DRAWING_ANNOTATIONS_LIST, "List drawing annotations"),
         ],
     },
-    sections: &[SectionBlueprint {
-        id: "table",
-        title: "Table",
-        fields: &[
-            FieldBlueprint::text("source", "Source"),
-            FieldBlueprint::toggle(
-                "first_row_headings",
-                "Use First Row for Column Headers",
-                true,
-            ),
-            FieldBlueprint::quantity("columns", "Columns", Dimension::Unitless, "4"),
-            FieldBlueprint::quantity("rows", "Rows", Dimension::Unitless, "10"),
-            FieldBlueprint::text("title", "Title"),
-            FieldBlueprint::choice("heading", "Heading", HEADINGS, HEADINGS[0]),
-            FieldBlueprint::selector(
-                "location",
-                "Sheet Location",
-                SelectorKind::AnyEntity,
-                1,
-                Some(1),
-            ),
-        ],
-    }],
+    sections: &[SectionBlueprint::new("table", "Table", TABLE_FIELDS)],
     primary_quantity_id: None,
 };
 
@@ -177,18 +175,18 @@ pub(super) const TOLERANCE_METHODS: &[&str] = &[
 pub(super) const PRECISIONS: &[&str] = &["0", "0.1", "0.12", "0.123", "0.1234"];
 
 const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
-    SectionBlueprint {
-        id: "text",
-        title: "Text",
-        fields: &[
+    SectionBlueprint::new(
+        "text",
+        "Text",
+        &[
             FieldBlueprint::text("text", "Dimension Text"),
             FieldBlueprint::toggle("hide_value", "Hide Dimension Value", false),
         ],
-    },
-    SectionBlueprint {
-        id: "precision",
-        title: "Precision and Tolerance",
-        fields: &[
+    ),
+    SectionBlueprint::new(
+        "precision",
+        "Precision and Tolerance",
+        &[
             FieldBlueprint::text("override", "Override Displayed Value"),
             FieldBlueprint::choice(
                 "tolerance",
@@ -200,14 +198,14 @@ const DIMENSION_SECTIONS: &[SectionBlueprint] = &[
             FieldBlueprint::quantity("lower", "Lower", Dimension::Unitless, "0"),
             FieldBlueprint::choice("precision", "Primary Unit", PRECISIONS, "0.12"),
         ],
-    },
-    SectionBlueprint {
-        id: "inspection",
-        title: "Inspection Dimension",
-        fields: &[
+    ),
+    SectionBlueprint::new(
+        "inspection",
+        "Inspection Dimension",
+        &[
             FieldBlueprint::choice("shape", "Shape", &["None", "Rounded", "Angular"], "None"),
             FieldBlueprint::text("label", "Label"),
             FieldBlueprint::text("rate", "Inspection Rate"),
         ],
-    },
+    ),
 ];

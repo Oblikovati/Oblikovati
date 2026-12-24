@@ -68,49 +68,47 @@ pub(super) const fn spec_for(kind: DrawingCommandKind) -> &'static DrawingSliceS
     ALL_SPECS[kind as usize].1
 }
 
-const SHEET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "sheet",
-    title: "Sheet",
-    fields: &[
-        FieldBlueprint::text("name", "Name"),
-        FieldBlueprint::choice("size", "Size", PAPER_SIZES, DEFAULT_SIZE),
-        millimetres("height", "Height", "297 mm"),
-        millimetres("width", "Width", "420 mm"),
-        FieldBlueprint::choice("orientation", "Orientation", ORIENTATIONS, "Landscape")
-            .with_look(FieldLook::Radio),
-        FieldBlueprint::choice("corner", "Title Block Corner", CORNERS, CORNERS[3])
-            .with_look(FieldLook::Radio),
-        FieldBlueprint::text("revision", "Revision"),
-        FieldBlueprint::toggle("no_count", "Exclude from count", false),
-        FieldBlueprint::toggle("no_print", "Exclude from printing", false),
-    ],
-}];
+const SHEET_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::text("name", "Name"),
+    FieldBlueprint::choice("size", "Size", PAPER_SIZES, DEFAULT_SIZE),
+    millimetres("height", "Height", "297 mm"),
+    millimetres("width", "Width", "420 mm"),
+    FieldBlueprint::choice("orientation", "Orientation", ORIENTATIONS, "Landscape")
+        .with_look(FieldLook::Radio),
+    FieldBlueprint::choice("corner", "Title Block Corner", CORNERS, CORNERS[3])
+        .with_look(FieldLook::Radio),
+    FieldBlueprint::text("revision", "Revision"),
+    FieldBlueprint::toggle("no_count", "Exclude from count", false),
+    FieldBlueprint::toggle("no_print", "Exclude from printing", false),
+];
+const SHEET_SECTIONS: &[SectionBlueprint] =
+    &[SectionBlueprint::new("sheet", "Sheet", SHEET_FIELDS)];
 
-const SHEET_FORMAT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "sheet_format",
-    title: "Sheet Format",
-    fields: &[
+const SHEET_FORMAT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
+    "sheet_format",
+    "Sheet Format",
+    &[
         FieldBlueprint::text("name", "Format Name").with_look(FieldLook::Required),
         FieldBlueprint::toggle("fit", "Fit views to sheet", false),
     ],
-}];
+)];
 
-const MODEL_REF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "model",
-    title: "Model",
-    fields: &[FieldBlueprint::text("model", "Model")],
-}];
+const MODEL_REF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
+    "model",
+    "Model",
+    &[FieldBlueprint::text("model", "Model")],
+)];
 
-const STANDARD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "standard",
-    title: "Drafting Standard",
-    fields: &[FieldBlueprint::choice(
+const STANDARD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint::new(
+    "standard",
+    "Drafting Standard",
+    &[FieldBlueprint::choice(
         "standard",
         "Standard",
         &["iso", "ansi"],
         "iso",
     )],
-}];
+)];
 
 const BASE_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
     meta: DrawingSliceMeta {
@@ -128,7 +126,7 @@ const BASE_VIEW_SPEC: DrawingSliceSpec = DrawingSliceSpec {
         ],
         default_chord: Some("Shift+B"),
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 0,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_DRAWING_VIEWS_ADD_BASE, "Add drawing base view"),
             WireEndpoint::host_query(METHOD_DRAWING_VIEWS_LIST, "List drawing views"),

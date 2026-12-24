@@ -212,7 +212,16 @@ pub(super) fn next_view_name(doc: &DrawingDocument, requested: &str) -> String {
     if !requested.is_empty() {
         return requested.into();
     }
-    format!("VIEW:{}", doc.sheets()[doc.active_sheet()].views.len() + 1)
+    let views = &doc.sheets()[doc.active_sheet()].views;
+    // After a delete, the number of views can be the number of a view that is still there.
+    let mut number = views.len() + 1;
+    while views
+        .iter()
+        .any(|view| view.name == format!("VIEW:{number}"))
+    {
+        number += 1;
+    }
+    format!("VIEW:{number}")
 }
 
 pub(super) fn handle_list_views(

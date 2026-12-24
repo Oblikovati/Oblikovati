@@ -2,10 +2,13 @@
 //! The panels of the drawing commands: open one for a dimension, and do the work of OK (#4399).
 
 use crate::{
-    drawing_sheet_scene::sheet_scene_of_copy, panel_values::text_value, types::WorkspaceError,
-    workspace::Workspace, workspace_tool_commit::domain_err,
+    OpenDocument, drawing_sheet_scene::sheet_scene_of_copy, panel_values::text_value,
+    types::WorkspaceError, workspace::Workspace, workspace_tool_commit::domain_err,
 };
-use oblikovati_command_core::{InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_api::wire::CommandLineResult;
+use oblikovati_command_core::{
+    InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
+};
 use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, SheetScene};
 use oblikovati_storage::DocumentFiles;
@@ -137,6 +140,70 @@ impl<F: DocumentFiles> Workspace<F> {
         sheet_scene_of_copy(&mut self.state, (id, &drawing), source).map(Some)
     }
 
+    /// Give a click on the sheet to the open panel of a drawing command.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// let click = oblikovati_command_core::ToolPick::Point2D([10.0, 20.0]);
+    /// assert!(!workspace.pick_on_drawing(click).error.is_empty(), "no panel is open");
+    /// ```
+    pub fn pick_on_drawing(&mut self, pick: ToolPick) -> CommandLineResult {
+        let reply = self.state.repl.apply_viewport_pick(pick);
+        self.follow_parent_view(reply)
+    }
+
+    /// The model that a new base view needs, when the user has not saved it. A drawing finds its
+    /// model by the path, thus the user must save the model first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.unsaved_model_of_base_view().is_none(), "no drawing is open");
+    /// ```
+    pub fn unsaved_model_of_base_view(&self) -> Option<DocumentId> {
+        let drawing = self.drawing_in_front().ok()?;
+        let model = last_used_model(self).filter(|_| drawing.model_reference().is_empty())?;
+        model.path().is_none().then(|| model.id())
+    }
+
+    /// The new panel of a view starts with values from the drawing. A model that has no file is
+    /// not a fault here, because the user can type the name of a different file.
+    pub(crate) fn start_drawing_panel(
+        &self,
+        tool: &mut dyn InteractiveTool,
+    ) -> Result<(), WorkspaceError> {
+        let Ok(drawing) = self.drawing_in_front() else {
+            return Ok(());
+        };
+        let current = drawing.model_reference();
+        let model = match current.is_empty() {
+            true => last_model(self).ok(),
+            false => Some(current.to_owned()),
+        };
+        DrawingCommandSlice::start_panel(drawing, tool, model.as_deref())?;
+        Ok(())
+    }
+
+    /// The linked fields of a view panel show the values of the parent view.
+    pub(crate) fn follow_parent_view(&mut self, mut reply: CommandLineResult) -> CommandLineResult {
+        let Some(id) = self.state.active_document_id() else {
+            return reply;
+        };
+        let Some(OpenDocument::Drawing(drawing)) = self.state.documents.get(&id) else {
+            return reply;
+        };
+        let Some(tool) = self.state.repl.active_tool_mut() else {
+            return reply;
+        };
+        if let Err(cause) = DrawingCommandSlice::follow_parent(drawing.document(), tool) {
+            reply.error = cause.to_string();
+        }
+        reply
+    }
+
     /// A copy of the drawing with the changes of the open panel, and the model that the panel
     /// gives to the drawing.
     fn drawing_after_tool(
@@ -224,10 +291,15 @@ fn model_of_new_view<F: DocumentFiles>(
     Ok(Some(wanted.to_owned()))
 }
 
-fn last_model<F: DocumentFiles>(ws: &Workspace<F>) -> Result<String, WorkspaceError> {
+/// The part or the assembly that the user had in front last.
+fn last_used_model<F: DocumentFiles>(ws: &Workspace<F>) -> Option<&OpenDocument> {
     let used = ws.state.session_scalars.activation_order.iter().rev();
     let mut open = used.filter_map(|id| ws.state.document(*id));
-    let model = open.find(|doc| matches!(doc.kind(), DocumentKind::Part | DocumentKind::Assembly));
+    open.find(|doc| matches!(doc.kind(), DocumentKind::Part | DocumentKind::Assembly))
+}
+
+fn last_model<F: DocumentFiles>(ws: &Workspace<F>) -> Result<String, WorkspaceError> {
+    let model = last_used_model(ws);
     let refusal = |cause: &str| WorkspaceError::Invalid(format!("base view model: {cause}"));
     let model = model.ok_or_else(|| refusal("expected an open part or assembly, got none"))?;
     let unsaved = || {

@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The values that a drawing gives to the panel of a view: a free identifier, and the scale and the
+//! style of the parent while they are linked (#4434).
+
+use super::{
+    spec_view_fields::{FIXED_FIELDS, STYLES},
+    wire::{find_view, next_view_name, style_name, wire_err},
+};
+use crate::model::{
+    DrawingBaseViewDefinition, DrawingDocument, format_scale, next_detail_identifier,
+};
+use oblikovati_command_core::{
+    InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+    ToolStepOutcome,
+};
+use oblikovati_foundation::DomainError;
+
+/// The title of the editor of a view, and of a new base view.
+pub(super) const TITLE: &str = "Drawing View";
+const VIEW_COMMANDS: &[&str] = &[
+    "Drawing.BaseView",
+    "Drawing.ProjectedView",
+    "Drawing.SectionView",
+    "Drawing.DetailView",
+    "Drawing.AuxiliaryView",
+];
+/// A detail starts with this multiple of the scale of its parent.
+pub(super) const DETAIL_SCALE: f64 = 2.0;
+
+pub(super) fn makes_a_view(command: &str) -> bool {
+    VIEW_COMMANDS.contains(&command)
+}
+
+/// Lock the fields that a parent or the application controls.
+pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode) {
+    let is_new = mode == ToolLaunchMode::Create;
+    let is_base = panel.command_id == "Drawing.BaseView";
+    // Only a new base view selects a model, and only it makes more views at the same time.
+    match (is_new, is_base) {
+        (true, true) => {}
+        (true, false) => remove(panel, "model"),
+        (false, _) => {
+            remove(panel, "projected");
+            panel.set_enabled("model", false);
+        }
+    }
+    for field in FIXED_FIELDS {
+        panel.set_enabled(field, false);
+    }
+    for (link, field) in [("scale_link", "scale"), ("style_link", "style")] {
+        let is_linked = is_checked(panel, link);
+        panel.set_enabled(field, !is_linked);
+    }
+}
+
+fn remove(panel: &mut PropertyPanelSpec, field: &str) {
+    for section in &mut panel.sections {
+        section.controls.retain(|control| match control {
+            PanelControlSpec::Selector { id, .. } | PanelControlSpec::TextInput { id, .. } => {
+                id != field
+            }
+            _ => true,
+        });
+    }
+}
+
+pub(super) fn is_checked(panel: &PropertyPanelSpec, field: &str) -> bool {
+    let controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let mut toggles = controls.filter_map(|control| match control {
+        PanelControlSpec::Toggle { id, checked, .. } => Some((id, *checked)),
+        _ => None,
+    });
+    toggles.any(|(id, checked)| id == field && checked)
+}
+
+/// A new view starts with a free identifier, and a new base view with the model in the middle of
+/// the sheet.
+pub(super) fn start(
+    doc: &DrawingDocument,
+    tool: &mut dyn InteractiveTool,
+    model: Option<&str>,
+) -> Result<(), DomainError> {
+    let command = tool.command_id().to_owned();
+    if !makes_a_view(&command) || tool.launch_mode() != ToolLaunchMode::Create {
+        return Ok(());
+    }
+    let name = match command.as_str() {
+        "Drawing.SectionView" | "Drawing.DetailView" => next_letter(doc),
+        _ => next_view_name(doc, ""),
+    };
+    give(tool, "name", PanelValue::Text(name))?;
+    if command != "Drawing.BaseView" {
+        return Ok(());
+    }
+    let paper = doc.sheets()[doc.active_sheet()].dimensions_mm();
+    let [width, height] = paper.map_err(|cause| wire_err("sheet", cause))?;
+    let middle = format!("pt2:{},{}", width / 2.0, height / 2.0);
+    give(tool, "placement", PanelValue::Selection(vec![middle]))?;
+    if let Some(model) = model {
+        give(tool, "model", PanelValue::Text(model.to_owned()))?;
+    }
+    Ok(())
+}
+
+/// Sections and details use one sequence of letters.
+fn next_letter(doc: &DrawingDocument) -> String {
+    let views = &doc.sheets()[doc.active_sheet()].views;
+    let has_letter =
+        |view: &&DrawingBaseViewDefinition| view.section.is_some() || view.detail.is_some();
+    let used = views.iter().filter(has_letter);
+    next_detail_identifier(used.map(DrawingBaseViewDefinition::display_identifier))
+}
+
+/// Give the linked fields the values that the parent has now.
+pub(super) fn follow_parent(
+    doc: &DrawingDocument,
+    tool: &mut dyn InteractiveTool,
+) -> Result<(), DomainError> {
+    let values = tool.commit_values();
+    let Some(PanelValue::Selection(tags)) = values.get("parent") else {
+        return Ok(());
+    };
+    let name = tags.first().and_then(|tag| tag.strip_prefix("view:"));
+    let Some(name) = name.filter(|_| makes_a_view(tool.command_id())) else {
+        return Ok(());
+    };
+    let sheet = doc.active_sheet();
+    let parent = find_view(doc, sheet, name)?;
+    let panel = tool.panel_spec();
+    if is_checked(&panel, "scale_link") {
+        set_scale(tool, parent.scale)?;
+    } else if !values.contains_key("scale") {
+        set_scale(tool, parent.scale * DETAIL_SCALE)?;
+    }
+    if is_checked(&panel, "style_link") {
+        let style = style_name(parent.resolved_style(&doc.sheets()[sheet].views));
+        let label = STYLES.iter().find(|(_, api)| *api == style);
+        if let Some((label, _)) = label {
+            give(tool, "style", PanelValue::Choice((*label).to_owned()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Give a value to a field. A field that refuses it is a fault of the panel, not of the user.
+fn give(tool: &mut dyn InteractiveTool, field: &str, value: PanelValue) -> Result<(), DomainError> {
+    match tool.on_panel_edit(field, value) {
+        ToolStepOutcome::Rejected { reason } => Err(wire_err(field, reason)),
+        _ => Ok(()),
+    }
+}
+
+fn set_scale(tool: &mut dyn InteractiveTool, scale: f64) -> Result<(), DomainError> {
+    give(tool, "scale", PanelValue::Text(shown_scale(scale)))
+}
+
+/// A scale as a ratio, for example `1:4`, or as a number when a ratio cannot give it exactly.
+pub(super) fn shown_scale(scale: f64) -> String {
+    let ratio = format_scale(scale);
+    if parse_scale(&ratio) == Some(scale) {
+        ratio
+    } else {
+        scale.to_string()
+    }
+}
+
+/// Read a scale as a number or as a ratio, for example `0.5` or `1:2`.
+pub(super) fn parse_scale(text: &str) -> Option<f64> {
+    let (up, down) = text.split_once(':').unwrap_or((text, "1"));
+    let (up, down): (f64, f64) = up.trim().parse().ok().zip(down.trim().parse().ok())?;
+    let scale = up / down;
+    (scale.is_finite() && scale > 0.0).then_some(scale)
+}
+
+#[cfg(test)]
+#[path = "view_panel_tests.rs"]
+mod tests;

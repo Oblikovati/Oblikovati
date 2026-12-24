@@ -65,7 +65,8 @@ impl DrawingInteractiveTool {
 
     fn record_pick(&mut self, tag: String) -> ToolStepOutcome {
         self.picks.push(tag.clone());
-        let is_full = self.next_selector_id().is_none();
+        // The panel of a view that is on the sheet has all its values, thus a click changes one.
+        let is_full = self.next_selector_id().is_none() || self.mode != ToolLaunchMode::Create;
         // After the last field is full, a click moves it: the user looks for the best location.
         let last = self.all_fields().filter_map(selector_bounds).last();
         let last = last.filter(|_| is_full).map(|(id, ..)| id);

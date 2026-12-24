@@ -2,8 +2,8 @@
 //! What one field of a panel does to the other fields: a value that follows, or a field that the
 //! user cannot change now (#4434).
 
-use super::sheet_paper;
-use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
+use super::{sheet_paper, view_panel};
+use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use std::collections::BTreeMap;
 
 type Values = BTreeMap<String, PanelValue>;
@@ -16,21 +16,27 @@ pub(super) fn after_edit(command: &str, field: &str, before: &Values, values: &m
 }
 
 /// Show which fields the user can change with these values.
-pub(super) fn adapt(panel: &mut PropertyPanelSpec, values: &Values) {
+pub(super) fn adapt(panel: &mut PropertyPanelSpec, mode: ToolLaunchMode, values: &Values) {
     match panel.command_id.as_str() {
         "Drawing.AddSheet" => sheet_paper::lock_lengths(panel, values),
         // A format keeps the paper, the border, and the title block, and no views.
         "Drawing.CreateSheetFormat" => panel.set_enabled("fit", false),
+        command if view_panel::makes_a_view(command) => view_panel::adapt(panel, mode),
         _ => {}
     }
 }
 
-/// The title of a panel that changes an item of the drawing.
-pub(super) fn edit_title(command: &str, label: &str) -> String {
+/// The title of a new item, or of an item that the panel changes.
+pub(super) fn title(command: &str, label: &str, mode: ToolLaunchMode) -> String {
+    let is_new = mode == ToolLaunchMode::Create;
     match command {
-        "Drawing.AddSheet" => "Edit Sheet".to_owned(),
+        "Drawing.BaseView" => view_panel::TITLE.to_owned(),
         // This panel always starts from a sheet, and it makes a new format.
         "Drawing.CreateSheetFormat" => label.to_owned(),
+        _ if is_new => label.to_owned(),
+        "Drawing.AddSheet" => "Edit Sheet".to_owned(),
+        // One editor changes each kind of view.
+        _ if view_panel::makes_a_view(command) => view_panel::TITLE.to_owned(),
         _ => format!("Edit {label}"),
     }
 }

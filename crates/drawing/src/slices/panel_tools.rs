@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the items that are on a drawing now, with the values of the items.
 
-use super::{DrawingCommandSlice, panel_commit, sheet_drawing};
+use super::{DrawingCommandSlice, panel_commit, sheet_drawing, view_panel};
 use crate::model::DrawingDocument;
 use oblikovati_command_core::InteractiveTool;
 use oblikovati_foundation::DomainError;
@@ -87,5 +87,43 @@ impl DrawingCommandSlice {
         ordinal: u64,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
         panel_commit::format_tool(doc, ordinal)
+    }
+
+    /// Give the panel of a new view a free identifier, and that of a new base view also `model`
+    /// and the middle of the sheet. A different panel stays as it is.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandSlice, Surface, ToolLaunchMode};
+    /// use oblikovati_drawing::{DrawingCommandKind, DrawingCommandSlice, DrawingDocument};
+    /// let slice = DrawingCommandSlice::new(DrawingCommandKind::BaseView);
+    /// let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else { return };
+    /// DrawingCommandSlice::start_panel(&DrawingDocument::new(), tool.as_mut(), Some("a.opd")).unwrap();
+    /// assert!(tool.panel_spec().is_valid(), "the view has a place");
+    /// ```
+    pub fn start_panel(
+        doc: &DrawingDocument,
+        tool: &mut dyn InteractiveTool,
+        model: Option<&str>,
+    ) -> Result<(), DomainError> {
+        view_panel::start(doc, tool, model)
+    }
+
+    /// Give the linked fields of a view panel the values that the parent view has now.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandSlice, Surface, ToolLaunchMode};
+    /// use oblikovati_drawing::{DrawingCommandKind, DrawingCommandSlice, DrawingDocument};
+    /// let slice = DrawingCommandSlice::new(DrawingCommandKind::ProjectedView);
+    /// let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else { return };
+    /// // No parent is selected, thus nothing follows.
+    /// DrawingCommandSlice::follow_parent(&DrawingDocument::new(), tool.as_mut()).unwrap();
+    /// ```
+    pub fn follow_parent(
+        doc: &DrawingDocument,
+        tool: &mut dyn InteractiveTool,
+    ) -> Result<(), DomainError> {
+        view_panel::follow_parent(doc, tool)
     }
 }

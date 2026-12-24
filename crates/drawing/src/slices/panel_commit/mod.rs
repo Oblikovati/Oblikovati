@@ -120,10 +120,23 @@ impl PanelInput {
 
     /// The sheet position that the user clicked for a selector.
     fn point(&self, id: &str) -> Result<[f64; 2], DomainError> {
-        let picked = self.picked(id);
-        let position = picked.and_then(|tag| sheet_position(tag.strip_prefix("pt2:")?));
-        position.ok_or_else(|| wire_err(id, format!("a click on the sheet, got {picked:?}")))
+        clicked_point(id, self.picked(id))
     }
+
+    /// All sheet positions of a selector that takes more than one click.
+    fn points(&self, id: &str) -> Result<Vec<[f64; 2]>, DomainError> {
+        let Some(PanelValue::Selection(tags)) = self.picks.get(id) else {
+            return Ok(Vec::new());
+        };
+        tags.iter()
+            .map(|tag| clicked_point(id, Some(tag)))
+            .collect()
+    }
+}
+
+fn clicked_point(id: &str, tag: Option<&str>) -> Result<[f64; 2], DomainError> {
+    let position = tag.and_then(|tag| sheet_position(tag.strip_prefix("pt2:")?));
+    position.ok_or_else(|| wire_err(id, format!("a click on the sheet, got {tag:?}")))
 }
 
 fn shown_text<'a>(control: &'a PanelControlSpec, field: &str) -> Option<&'a str> {

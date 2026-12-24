@@ -33,7 +33,8 @@ impl<F: DocumentFiles> Workspace<F> {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, WorkspaceError> {
-        let tool = self.state.start_command_tool(command_id, mode)?;
+        let mut tool = self.state.start_command_tool(command_id, mode)?;
+        self.start_drawing_panel(tool.as_mut())?;
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
         Ok(spec)
@@ -45,7 +46,8 @@ impl<F: DocumentFiles> Workspace<F> {
         field_id: &str,
         value: PanelValue,
     ) -> CommandLineResult {
-        self.state.repl.apply_panel_edit(field_id, value)
+        let reply = self.state.repl.apply_panel_edit(field_id, value);
+        self.follow_parent_view(reply)
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
@@ -132,8 +134,19 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.repl.record_commit_message(&message);
         if keep_open {
             restore_tool_for_apply(&mut self.state, tool);
+            self.start_restored_panel()?;
         }
         Ok(message)
+    }
+
+    /// The panel that stays open after Apply makes the next view, thus it starts as a new one.
+    fn start_restored_panel(&mut self) -> Result<(), WorkspaceError> {
+        let Some(mut tool) = self.state.repl.take_active_tool() else {
+            return Ok(());
+        };
+        let started = self.start_drawing_panel(tool.as_mut());
+        self.state.repl.restore_active_tool(tool);
+        started
     }
 
     fn take_active_tool_or_err(&mut self) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {

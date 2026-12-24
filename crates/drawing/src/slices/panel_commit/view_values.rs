@@ -11,12 +11,13 @@ use crate::{
         spec_table::spec_for,
         spec_view_fields::STYLES,
         tool::DrawingInteractiveTool,
+        view_panel::shown_scale,
         wire::{find_view, orientation_name, style_name, wire_err},
     },
 };
 use oblikovati_api::types::{
     DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED,
-    DRAWING_VIEW_SECTION,
+    DRAWING_VIEW_SECTION, FROM_BASE_VIEW_STYLE,
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DomainError, FeatureId};
@@ -71,7 +72,13 @@ fn view_values(
     view: &DrawingBaseViewDefinition,
 ) -> Result<Values, DomainError> {
     let mut values = Values::new();
-    let api_style = style_name(view.style);
+    let views = &doc.sheets()[sheet].views;
+    let model = view.resolved_model_reference(views, doc.model_reference());
+    values.insert("model".into(), PanelValue::Text(model.into()));
+    values.insert("label".into(), PanelValue::Toggle(view.show_label()));
+    let shows_tangent = PanelValue::Toggle(view.display_tangent_edges);
+    values.insert("tangent".into(), shows_tangent);
+    let api_style = style_name(view.resolved_style(views));
     if let Some((label, _)) = STYLES.iter().find(|(_, name)| *name == api_style) {
         values.insert("style".into(), choice(label));
     }
@@ -85,14 +92,17 @@ fn view_values(
         values.insert("orientation".into(), choice(&capitalized(orientation)));
         values.insert(
             "scale".into(),
-            PanelValue::Expression(view.scale.to_string()),
+            PanelValue::Expression(shown_scale(view.scale)),
         );
         values.insert("placement".into(), location(center));
         return Ok(values);
     };
-    if !view.scale_from_base() {
-        values.insert("scale".into(), PanelValue::Text(view.scale.to_string()));
-    }
+    let scale = PanelValue::Text(shown_scale(view.scale));
+    values.insert("scale".into(), scale);
+    let is_linked = view.scale_from_base();
+    values.insert("scale_link".into(), PanelValue::Toggle(is_linked));
+    let is_linked = view.style == FROM_BASE_VIEW_STYLE;
+    values.insert("style_link".into(), PanelValue::Toggle(is_linked));
     values.insert("parent".into(), selection(format!("view:{parent}")));
     values.insert("location".into(), location(center));
     let parent = find_view(doc, sheet, parent)?;

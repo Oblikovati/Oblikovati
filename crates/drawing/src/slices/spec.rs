@@ -134,6 +134,28 @@ pub(crate) struct SectionBlueprint {
     pub(crate) id: &'static str,
     pub(crate) title: &'static str,
     pub(crate) fields: &'static [FieldBlueprint],
+    /// The user must open the section to see its fields.
+    pub(crate) is_closed: bool,
+}
+
+impl SectionBlueprint {
+    pub(crate) const fn new(
+        id: &'static str,
+        title: &'static str,
+        fields: &'static [FieldBlueprint],
+    ) -> Self {
+        Self {
+            id,
+            title,
+            fields,
+            is_closed: false,
+        }
+    }
+
+    pub(crate) const fn closed(mut self) -> Self {
+        self.is_closed = true;
+        self
+    }
 }
 
 /// Complete declarative contract for one `DrawingCommandKind`.
@@ -219,19 +241,14 @@ pub(crate) fn build_panel(
     mode: ToolLaunchMode,
     values: &BTreeMap<String, PanelValue>,
 ) -> PropertyPanelSpec {
-    let title = match mode {
-        ToolLaunchMode::Create => spec.meta.label.to_owned(),
-        ToolLaunchMode::Edit { .. } => {
-            panel_rules::edit_title(spec.meta.command_id, spec.meta.label)
-        }
-    };
+    let title = panel_rules::title(spec.meta.command_id, spec.meta.label, mode);
     let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
     panel.sections = spec
         .sections
         .iter()
         .map(|sec| build_section(sec, values))
         .collect();
-    panel_rules::adapt(&mut panel, values);
+    panel_rules::adapt(&mut panel, mode, values);
     panel
 }
 
@@ -239,7 +256,7 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
     PanelSection {
         id: sec.id.into(),
         title: sec.title.into(),
-        collapsed: false,
+        collapsed: sec.is_closed,
         controls: sec
             .fields
             .iter()

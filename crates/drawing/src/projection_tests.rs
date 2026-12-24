@@ -247,7 +247,7 @@ fn interactive_tool_rejections_and_slice_errors() {
     };
     assert!(tool.command_id() == "Drawing.BaseView" && !tool.prompt().is_empty());
     assert!(!tool.options().is_empty() && tool.dimension_input_focused());
-    assert!(tool.panel_spec().title.starts_with("Edit ") && is_rej(tool.on_enter()));
+    assert!(tool.panel_spec().title == "Drawing View" && is_rej(tool.on_enter()));
     for (f, val) in [
         ("no_field", PV::Toggle(true)),
         ("scale", PV::Choice("Front".into())),
